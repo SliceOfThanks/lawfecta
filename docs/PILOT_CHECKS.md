@@ -257,6 +257,7 @@ How to read the "State" column:
 | 90b-4 | The full move ends with "Still to move 0" and the counts add up to the preview | The full run | Not yet | |
 | 90b-5 | The website copies a member's picture from the old site when asked (auto_image_import) | Look at a moved member with a picture | Not yet | |
 | 97a-1 | The Subscription page of a member on a paid plan reads "Platform fee on jobs: 5%" | Any paid test account, Settings, Subscription | Not yet | All eight plans hold 5% in the database since 2026-11-28 |
+| 98-1 | A real check notice (a freelancer sends a LinkedIn address) reaches the Team, opens To do on that check, and the daily email lists what waits | The first real freelancer after 2026-11-29 | Not yet | Released 2026-11-29; the daily email has only run in tests |
 | 96a-1 | A new freelancer lands on "Get started", has DELA draft the profile from a few lines with the real AI, and finishes all five screens | The freelancer test account, check file 43 | Not yet | Released 2026-11-28 for the Lawfecta Team and test accounts; the draft has only run against the test AI |
 | 96a-2 | The draft DELA writes from a real LinkedIn About or resume has nothing invented and no price the member did not name | Check file 43, steps 10 and 16 | Not yet | |
 | 95-1 | A listed test account signs up, and its license, LinkedIn check and business details pass by themselves within seconds; the agency page opens with no plan change by hand | The ChatGPT onboarding run, check files 40 to 42 | Not yet | |
