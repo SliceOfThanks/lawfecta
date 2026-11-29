@@ -109,6 +109,23 @@ def check(arts):
         for bad in ("—", "<script", "javascript:"):
             if bad in a["body"]:
                 errors.append(f"{where}: contains {bad!r}")
+    # Every guide a "?" tip offers under "Learn more" (D.HELP_GUIDE in shared/dela-core.js) must exist, and every
+    # word in D.HELP must have at least one guide, so each tip opens its full guide
+    core = (ROOT / "shared" / "dela-core.js").read_text(encoding="utf-8")
+    words = re.search(r"D\.HELP = \{(.*?)\n  \};", core, re.S)
+    guide = re.search(r"D\.HELP_GUIDE = \{(.*?)\n  \};", core, re.S)
+    if not words or not guide:
+        errors.append("shared/dela-core.js: D.HELP or D.HELP_GUIDE not found")
+    else:
+        keys = re.findall(r"^    ([a-z_]+):", words.group(1), re.M)
+        mapped = dict(re.findall(r"^    ([a-z_]+): \[([^\]]*)\]", guide.group(1), re.M))
+        for k in keys:
+            if k not in mapped:
+                errors.append(f"shared/dela-core.js: the tip word {k} has no guide in D.HELP_GUIDE")
+        for k, v in mapped.items():
+            for g in re.findall(r'"([a-z0-9-]+)"', v):
+                if g not in slugs:
+                    errors.append(f"shared/dela-core.js: D.HELP_GUIDE.{k} names {g}, which is not an article")
     return errors
 
 

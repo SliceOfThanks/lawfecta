@@ -160,6 +160,28 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(await dela(p).locator("ol.hc-flow li").count() === 5, "the flow line shows the five steps in order");
     await dela(p).locator("#hc-no").click();
     await waitFor(p, "Thank you. Your answer helps");
+    // "Learn more" inside a "?" tip: the proposal allowance tip on Work opens "Write a proposal that wins" beside the page
+    await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=work`);
+    await waitFor(p, "proposals");
+    await p.waitForTimeout(600); // the list of guides this member may open loads with the page
+    await dela(p).getByRole("button", { name: "What is the proposal allowance?" }).click();
+    ok(await dela(p).locator(".tipbox:not([hidden]) .tip-more:not([hidden])").count() === 1, "the \"?\" tip has a Learn more line when its guide is open to this member");
+    await dela(p).locator(".tipbox:not([hidden]) .tip-more").click();
+    t = await waitFor(p, "Write a proposal that wins");
+    ok(await dela(p).locator(".hc-panel").isVisible() && await dela(p).locator(".tipbox:not([hidden])").count() === 0, "Learn more closes the tip and opens the full guide in the help panel");
+    await dela(p).locator("#hc-close").click();
+    ok(await dela(p).locator(".hc-panel").count() === 0, "the panel closes again");
+    // Misuse: a tip never offers a guide the member may not open (the other side's, or one for a feature that is off)
+    ok(await p.evaluate(() => { const D = window.DELA; return D.guideFor(["pay-and-review-milestones"]) === null && D.guideFor(["pay-and-review-milestones", "deliver-a-milestone"]) === "deliver-a-milestone" && D.guideFor(["webhooks"]) === null; }),
+      "a tip skips a guide for attorneys or for a feature that is off, and picks the freelancer's own guide");
+    // With the Help Center off, the tip is as before: its words, no Learn more
+    await sql("update feature_switches set state = 'off' where key = 'help_center'");
+    await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=work`);
+    await waitFor(p, "proposals");
+    await p.waitForTimeout(600);
+    await dela(p).getByRole("button", { name: "What is the proposal allowance?" }).click();
+    ok(await dela(p).locator(".tipbox:not([hidden])").count() === 1 && await dela(p).locator(".tipbox:not([hidden]) .tip-more:not([hidden])").count() === 0, "with the Help Center off, the tip shows its words and no Learn more");
+    await sql("update feature_switches set state = 'everyone' where key = 'help_center'");
     await s.ctx.close();
 
     // ---------- Log in as the owner (admin area) ----------

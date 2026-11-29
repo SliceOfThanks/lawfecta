@@ -159,11 +159,15 @@
   // time. The tip is tied to the button with aria-controls and aria-describedby. Money, privacy and legal text always
   // stays on the page; a tip only explains a word or a feature.
   var tipN = 0, tipNow = null;
-  D.helpTip = function (text, label, onToggle, startOpen, title) {
+  // guides: the Help Center guides that explain this word in full, best first (step 99). The tip shows "Learn more"
+  // only when the member can see one of them (D.guideFor, set by the member app), and it opens that guide in the help
+  // panel beside the page. With the Help Center off, or no guide for this member, the tip is as before.
+  D.helpTip = function (text, label, onToggle, startOpen, title, guides) {
     if (!text) return [null, null];
     var id = "dela-tip-" + (++tipN), pinned = false, timer = null, on = false;
     var x = D.h("button", { class: "tip-x", type: "button", tabindex: "-1", "aria-hidden": "true" }, "×");
-    var box = D.h("div", { class: "tipbox", role: "tooltip", id: id, hidden: true }, x, title ? D.h("b", { class: "tip-h", text: title }) : null, typeof text === "string" ? D.h("span", { class: "tip-t", text: text }) : text);
+    var more = guides && guides.length ? D.h("button", { class: "linkish tip-more", type: "button", hidden: true }, "Learn more") : null;
+    var box = D.h("div", { class: "tipbox", role: "tooltip", id: id, hidden: true }, x, title ? D.h("b", { class: "tip-h", text: title }) : null, typeof text === "string" ? D.h("span", { class: "tip-t", text: text }) : text, more);
     var btn = D.h("button", { class: "help-q", type: "button", "aria-label": label || "What does this mean?", "aria-expanded": "false", "aria-controls": id, "aria-describedby": id }, "?");
     // Where the tip may be drawn: the window, or the side panel or pop-up window the icon sits in
     function bounds() {
@@ -203,6 +207,7 @@
       if (box.hidden === !open) return;
       if (open && tipNow && tipNow !== set) tipNow(false);
       box.hidden = !open; btn.setAttribute("aria-expanded", String(!!open));
+      if (more) { var g = open && D.guideFor ? D.guideFor(guides) : null; more.hidden = !g; more.setAttribute("data-guide", g || ""); more.setAttribute("aria-label", g ? "Learn more: open the guide" : "Learn more"); }
       if (open) { tipNow = set; listen(true); place(); } else { if (tipNow === set) tipNow = null; listen(false); }
       if (onToggle) onToggle(!!open);
     }
@@ -220,6 +225,7 @@
     btn.addEventListener("click", function (e) { e.stopPropagation(); if (!box.hidden && pinned) set(false); else set(true, true); });
     box.addEventListener("click", function (e) { e.stopPropagation(); });
     x.addEventListener("click", function () { set(false); });
+    if (more) more.addEventListener("click", function () { var g = more.getAttribute("data-guide"); set(false); if (g && D.openGuide) D.openGuide(g); });
     if (startOpen) setTimeout(function () { if (btn.isConnected) set(true, true); }, 0);
     return [btn, box];
   };
@@ -247,6 +253,33 @@
     proposal_allowance: "How many proposals you can send this month on your plan. It resets on the 1st. Proposals to gigs you were invited to do not count.",
     agency_share: "The part of the freelancer's payout an agency keeps on a bench job, agreed in the bench agreement. The attorney never sees it."
   };
+  // The Help Center guide behind each word above, best first: the first one this member can see is opened (step 99).
+  // A guide for the other side, an agency role the member does not have, or a feature that is off is skipped.
+  D.HELP_GUIDE = {
+    verified: ["verify-your-license", "linkedin-check"],
+    match_ready: ["become-match-ready", "how-matching-works"],
+    bench: ["agency-bench-and-split", "trusted-bench", "joining-a-bench", "joining-an-agency-bench"],
+    platform_fee: ["fees-minimums-refunds"],
+    milestone: ["pay-and-review-milestones", "deliver-a-milestone"],
+    checklist: ["pay-and-review-milestones", "deliver-a-milestone"],
+    dela_check: ["deliver-a-milestone", "pay-and-review-milestones"],
+    dispute: ["disputes-and-chargebacks", "cancel-and-refunds"],
+    weekly_units: ["monthly-and-repeat-work"],
+    billing_day: ["monthly-and-repeat-work"],
+    dela_actions: ["dela-actions-and-usage"],
+    read_only: ["plans-and-limits"],
+    sensitive: ["sensitive-data"],
+    confidential: ["sensitive-data"],
+    subcontractors: ["subcontracting", "words-you-will-see"],
+    quality_check: ["quality-check"],
+    raci: ["quality-check", "words-you-will-see"],
+    doc_types: ["library-and-document-types"],
+    next_review: ["quality-check", "review-approve-versions"],
+    proposal_allowance: ["write-a-proposal"],
+    agency_share: ["agency-bench-and-split", "joining-an-agency-bench"]
+  };
+  D.guideFor = null; // set by the member app: function (slugs) returning the first guide this member may open, or null
+  D.openGuide = null; // set by the member app: function (slug) opening that guide in the help panel
   // One look for every AI action (UX review part 3): any button whose label starts with the ✦ sign gets the AI style,
   // including buttons drawn later. Members can always tell which actions use DELA's AI (and AI credits).
   D.markAi = function (root) {
@@ -264,7 +297,7 @@
   // A label with its help tip after it, for headings and short terms
   D.term = function (label, key, tag) {
     var m = /^what (.+) means$/i.exec(label); // "What match-ready means" is asked as "What does match-ready mean?" (UX review 2026-11-08)
-    var t = D.helpTip(D.HELP[key], "What does " + (m ? m[1] : label).toLowerCase() + " mean?", null, false, m ? null : label);
+    var t = D.helpTip(D.HELP[key], "What does " + (m ? m[1] : label).toLowerCase() + " mean?", null, false, m ? null : label, D.HELP_GUIDE[key]);
     return D.h("span", { class: "term" }, D.h(tag || "span", { text: label }), t[0] ? " " : null, t[0], t[1]);
   };
 
@@ -566,7 +599,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .help-q{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-sizing:border-box;width:18px;height:18px;min-width:18px;min-height:0;margin:0;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font-size:11px;font-weight:700;line-height:1;text-decoration:none;box-shadow:none;cursor:pointer;vertical-align:middle}" +
     ".dela .help-q:before{content:'';position:absolute;inset:-5px;border-radius:50%}@media (pointer:coarse){.dela .help-q:before{inset:-13px}}.dela .help-q:hover,.dela .help-q[aria-expanded=true]{color:var(--ink);border-color:var(--ink);background:transparent}" +
     ".tipbox{position:fixed;left:0;top:0;z-index:40;box-sizing:border-box;width:max-content;max-width:min(300px,calc(100vw - 16px));margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 32px 10px 12px;box-shadow:0 4px 14px rgba(11,18,32,.1);font-size:14px;font-weight:400;font-style:normal;line-height:1.45;color:var(--ink);text-align:left;text-transform:none;letter-spacing:0;white-space:normal;overflow-wrap:anywhere}.tipbox[hidden]{display:none}" +
-    ".tip-h{display:block;margin:0 0 3px;font-weight:700}.tip-t{display:block}.dela .tip-x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:18px;font-weight:400;line-height:1;box-shadow:none;cursor:pointer}.dela .tip-x:hover{color:var(--ink);background:var(--sel)}",
+    ".tip-h{display:block;margin:0 0 3px;font-weight:700}.tip-t{display:block}.dela .tip-x{position:absolute;top:4px;right:4px;width:24px;height:24px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:18px;font-weight:400;line-height:1;box-shadow:none;cursor:pointer}.dela .tip-x:hover{color:var(--ink);background:var(--sel)}.dela .tip-more{display:block;margin:6px 0 0;padding:0;font-size:14px;font-weight:600}.dela .tip-more[hidden]{display:none}",
     "button,.btn{font:inherit;font-weight:700;border-radius:999px;border:1.5px solid var(--brand);background:var(--brand);color:var(--brand-ink);padding:10px 20px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;line-height:1.2}",
     "button.blue,.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}",
     "button.ghost{background:transparent;color:var(--brand)}button.danger{background:var(--bad);border-color:var(--bad);color:#fff}button.small,.btn.small{padding:6px 14px;font-size:14px}",

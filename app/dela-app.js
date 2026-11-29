@@ -4424,6 +4424,22 @@
     hc.screens = {}; hc.screensSide = me.side;
     api.get("/help/screens").then(function (r) { hc.screens = (r && r.screens) || {}; if (tab !== "help" && hc.screens[HC_PAGE[tab] || tab]) draw(); }).catch(function () { /* no links */ });
   }
+  // Step 99: "Learn more" inside the "?" tips. The member app tells the tips which guides this member may open (the
+  // same list the Help Center shows, so the other side's guides, agency roles they lack and features that are off are
+  // never offered), and opens the chosen one in the help panel.
+  function hcLoadVisible() {
+    if (!helpOn()) { hc.visible = null; hc.visibleSide = null; return; }
+    if (hc.visibleSide === me.side) return;
+    hc.visibleSide = me.side; hc.visible = null;
+    var side = me.side;
+    api.get("/help").then(function (r) { if (me.side !== side) return; var v = {}; ((r && r.articles) || []).forEach(function (a) { v[a.slug] = true; }); hc.visible = v; }).catch(function () { hc.visibleSide = null; });
+  }
+  D.guideFor = function (slugs) {
+    if (!helpOn() || !hc.visible || hc.visibleSide !== me.side) return null;
+    for (var i = 0; i < (slugs || []).length; i++) if (hc.visible[slugs[i]]) return slugs[i];
+    return null;
+  };
+  D.openGuide = function (slug) { if (helpOn()) hcShowPanel(slug); };
   function learnMore() {
     // Not on Home: its first screen on a phone keeps the greeting and the next step (step 33); Help is in the menu
     if (!helpOn() || tab === "help" || tab === "home") return null;
@@ -11796,7 +11812,7 @@
       // Step 96d, decision 1: waiting only for the LinkedIn check, the open gigs take proposals now
       if (r.checking) el.appendChild(h("p", { class: "notice", id: "work-checking", text: "Your LinkedIn check is with the Lawfecta Team, usually within " + checkDaysText() + ". You can send proposals to the open gigs below now. Attorneys find you in Talent once it has passed." }));
       else if (r.state && r.state.readiness !== "match_ready") el.appendChild(h("p", { class: "notice", text: "You are not match-ready yet, so attorneys cannot find you. Finish your Profile and confirm your availability." }));
-      var alTip = D.helpTip(D.HELP.proposal_allowance, "What is the proposal allowance?");
+      var alTip = D.helpTip(D.HELP.proposal_allowance, "What is the proposal allowance?", null, false, null, D.HELP_GUIDE.proposal_allowance);
       el.appendChild(h("p", { class: "notice ok" }, allowanceText(r.allowance), " ", alTip[0]));
       el.appendChild(alTip[1]);
       var engSlot = h("div");
@@ -19359,6 +19375,7 @@
     // Step 69: Recent activity sits under Home's own cards
     if (tab === "home" && me.side && (me.switches || {}).community && main.firstChild) main.firstChild.appendChild(activityCard());
     // Step 99: "Learn more about this page" goes in after the page has placed its own cards (Home adds cards to its first block)
+    if (me.side) hcLoadVisible();
     var lm = me.side ? learnMore() : null;
     if (lm) { var lmAt = main.firstChild; while (lmAt && (lmAt === subRow || /(^| )(notice|infonote)( |$)/.test(lmAt.className || ""))) lmAt = lmAt.nextSibling; main.insertBefore(lm, lmAt); }
     if (NL()) limitBanner(main); else if (me.side === "attorney") usageBanner(main);
