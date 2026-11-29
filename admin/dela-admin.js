@@ -399,6 +399,17 @@
         ["Jobs", "Background work DELA does every minute, such as emails and reminders, and anything that failed and why."],
       ] },
     ]],
+    ["g_team", "Help on each page", "\"How this page works\" at the top of six pages, for the Lawfecta Team", [
+      { p: "Six pages have a \"How this page works\" button at the top. Click it to open a short list: what the page is for, what each main button does, what the member sees after, and the mistake to avoid. Click it again to close it. This browser remembers your choice for each page." },
+      { terms: [
+        ["To do", "Every check that waits on the Team, how long it has waited against the target, \"Do it now\", and the \"Daily summary\" card with its two choices."],
+        ["Verification", "Freelancer LinkedIn checks (the two ticks, \"Checked\", \"More needed\", \"Not verified\") and attorney license checks (email or video call), and what the member sees after."],
+        ["Agencies", "The business check: \"Business details are right\" or \"Ask for a change\", and seat limits."],
+        ["Tech catalog", "The card \"Help addresses DELA reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
+        ["Jobs", "Background jobs, the \"Six-hour check\" and its lines (the email service too), and the guided path cards for freelancers, attorneys and agencies."],
+        ["Release Control", "What a version is, how Claude makes releases, \"Version history\", \"Activity\" and the release password."],
+      ] },
+    ]],
     ["g_who", "Who does what", "Claude, GitHub, you, and the services behind DELA", [
       { terms: [
         ["Claude", "Builds and tests every change, puts it on the test site, writes the notes for each version and the ChatGPT test prompt. Never touches Live."],
@@ -1340,7 +1351,7 @@
   function jobs() {
     api.get("/admin/jobs").then(function (r) {
       var c = r.data.counts || {};
-      body(h("div", null, pageHead("Jobs", "jobs"), h("p", { class: "muted", text: "Two things run by themselves. Background jobs, such as emails and reminders, run every minute and are tried again with growing waits when one fails. The check of Stripe, the website and the email service runs every 6 hours; its card is first." }),
+      body(h("div", null, pageHead("Jobs", "jobs"), pageGuide("jobs"), h("p", { class: "muted", text: "Two things run by themselves. Background jobs, such as emails and reminders, run every minute and are tried again with growing waits when one fails. The check of Stripe, the website and the email service runs every 6 hours; its card is first." }),
         h("div", { class: "grid" }, Object.keys(c).map(function (k) {
           var t = tipPair("job_" + k);
           return h("div", { class: "tile col" }, h("div", { class: "muted small" }, k, t[0] ? " " : null, t[0]), h("div", { class: "stat", text: String(c[k]) }), t[1]);
@@ -1582,6 +1593,7 @@
       var d = check(r);
       D.clear(el);
       el.appendChild(h("h1", { text: "To do" }));
+      el.appendChild(pageGuide("todo"));
       el.appendChild(h("p", { class: "muted", text: "Everything that waits on the Lawfecta Team. The target is " + d.target_days + (d.target_days === 1 ? " working day" : " working days") +
         " for each check. You get a notice when a new check comes in, one email a day listing what waits, and a reminder when a check passes the target." }));
       var list = h("div", { class: "card", id: "todo-list" }, h("h2", { text: "Waiting on the Team (" + d.waiting.length + ")" }));
@@ -2232,7 +2244,7 @@
 
   function agenciesTab() {
     var el = h("div", { class: "card" }, h("h2", { text: "Agencies" }), h("p", { class: "muted", text: "Loading..." }));
-    body(el);
+    body(h("div", null, pageGuide("agencies"), el));
     api.get("/admin/agencies").then(function (r) {
       var d = r.data || r;
       D.clear(el);
@@ -2459,7 +2471,7 @@
       var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
       var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses DELA reads" }), h("p", { class: "muted", text: "Loading..." }));
       var matCard = h("div", { class: "card", id: "tool-materials" }, h("h2", { text: "What DELA knows when a help site cannot be read" }), h("p", { class: "muted", text: "Loading..." }));
-      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, helpCard, matCard, hist));
+      body(h("div", null, pageHead("Tech catalog", "catalog"), pageGuide("catalog"), cats, up, listCard, helpCard, matCard, hist));
       categoriesCard(cats);
       toolHelpCard(helpCard);
       toolMaterialsCard(matCard);
@@ -2803,7 +2815,7 @@
         h("thead", null, h("tr", null, ["Workspace", "Where it stands", "Members"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, d.readiness.map(function (x) { return h("tr", null, h("td", { text: D.SIDE[x.side] || x.side }), h("td", { text: READY[x.state] || x.state }), h("td", { text: String(x.count) })); })))) : h("p", { class: "muted", text: "No profiles yet." }),
         h("p", { class: "small muted", text: "Target time to answer a request: " + d.target_days + " business days." }));
-      body(h("div", null, pageHead("Verification", "verify"), lic, li, ready));
+      body(h("div", null, pageHead("Verification", "verify"), pageGuide("verify"), lic, li, ready));
     }).catch(fail);
   }
 
@@ -3123,6 +3135,80 @@
     job_dead: "Failed every try and stopped. Look at Problems below, or ask Claude.",
     job_canceled: "Stopped on purpose, for example an email that could not be sent and should not be retried.",
   };
+
+  // Team help (2026-11-29): a short "How this page works" panel at the top of six pages, for the Lawfecta Team.
+  // Every button and card name below is written as the page shows it. Change the words here; nothing else needs to change.
+  var TEAM_HELP = {
+    todo: [
+      "What it is for: every check that waits on the Lawfecta Team, oldest first: LinkedIn checks, license checks, yearly license re-checks and agency business checks.",
+      "Each line says how many working days it has waited. The target at the top of the page comes from the setting verify.target_business_days. A red badge that says \"over the target\" means the member has waited longer than that.",
+      "\"Do it now\" opens the page where the check is done (Verification or Agencies) and scrolls to that member's card. You decide there. If someone did it in the meantime, the page says \"That item is no longer waiting.\"",
+      "Opening a line changes nothing and tells the member nothing. The member hears from DELA only when you click a decision button on Verification or Agencies.",
+      "The \"Daily summary\" card (owners only) shows the latest list of what waits, made each morning. Tick \"Show it in my notifications\", \"Send it to me by email\", or both, then click \"Save my choices\". With both unticked the summary is still kept here, and safety reminders still arrive.",
+      "Mistake to avoid: leaving a check over the target with no word to the member. If you need more from them, use \"More needed\" (Verification) or \"Ask for a change\" (Agencies) so they know what to do.",
+    ],
+    verify: [
+      "What it is for: attorney bar licenses and freelancer LinkedIn profiles that wait for a person to check them. Never ask anyone for ID documents.",
+      "Card \"Freelancer LinkedIn checks\": open the LinkedIn link on the member's card. Tick \"The name on LinkedIn matches\" when the name matches the name on the DELA profile, and \"LinkedIn shows its verified badge\" when the badge is there. \"Checked\" works only with both ticks.",
+      "\"More needed\" and \"Not verified\" need a reason of a few words in the box \"Reason the freelancer will see\". The freelancer gets a notice with your reason and fixes it on their Profile.",
+      "Card \"Attorney licenses\": open the state bar's own lookup and check the number, the name and that the license is active. Then choose how the attorney showed it is theirs: \"The email matches the state bar record\", \"The email is at the firm's own domain\" (never Gmail, Yahoo and the like) or \"We had the video call\", and click \"Verify\".",
+      "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the 10 minute call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
+      "A yearly re-check shows \"Still active: re-check done\" in place of \"Verify\". A red notice about the same license number on another account means: find out which account is real first. Verifying it then needs a note.",
+      "What the member sees after: their Profile shows the check passed (\"Verified\" for a license), or \"We need a little more\" with your reason, or \"Not verified\". They also get a notice. You cannot decide on your own account's check.",
+    ],
+    agencies: [
+      "What it is for: every agency (a freelancer on Freelancer Business who set up an agency), with its business details, seats, benches and the jobs it gave to its bench.",
+      "The business check is done once per agency. Compare \"Business name\" and \"State\" on the agency's line with the state's own business search. The badge says \"Not checked yet\", or \"Checked\" with the date.",
+      "\"Business details are right\" marks the agency checked and tells the owner. A gig the agency posted that waits for its checks goes live by itself once this check and the owner's LinkedIn check are both done.",
+      "\"Ask for a change\" needs a note in the box \"Note (shown to the owner if the details need a change)\". The owner sees your note and is asked to change the details. Say exactly what is wrong.",
+      "\"Save seat limit\" gives one agency more or fewer seats than its plan allows. Empty the box and click \"Save seat limit\" again to go back to the plan's limit.",
+      "\"Agency benches and splits\" and \"Bench assignments\" further down are for reading only. A split is private between the agency and the freelancer; never share it with the attorney.",
+    ],
+    catalog: [
+      "What it is for: the tools DELA recommends (upload a CSV under \"Upload a new catalog\"; nothing changes until \"Confirm and replace the catalog\"), the website categories, and the card \"Help addresses DELA reads\" near the bottom.",
+      "\"Help addresses DELA reads\": for each product, the public help site DELA reads to learn how a firm's tool works. \"Proposed\" means an address from Claude's starting list, or one DELA found or a firm pasted while reading for that firm. A proposed address is used for that firm only.",
+      "\"Confirm\": you opened the address and it is the product's real public help site. A confirmed address is used for every firm that uses the product, so DELA reads the right pages for all of them without asking each firm. Each product has one confirmed address.",
+      "\"Reject\": the address is wrong (a sales page, a login page, another product). It is not used for other firms.",
+      "\"Add and confirm\", under \"Add a help address\" at the bottom of the card: type the product name and its https help address. It is confirmed at once.",
+      "Some help sites block automatic readers. The column \"Last tried\" then shows a red \"Blocks readers\" and the date DELA last tried; the attorney reads that the Lawfecta Team adds what DELA needs. \"Review now\" on a confirmed address reads it again at once, with its changelog and release notes; DELA also does this by itself every 6 months.",
+      "\"What DELA knows when a help site cannot be read\", below it: pick the tool, then add its guides (PDF, Word, text), videos with their transcript, links and a short note. Never upload client information. DELA writes the tool's note from them, and every firm with that tool gets it. \"Edit the note\", \"Write the note again\" and \"Remove the note\" are under the note.",
+      "Mistake to avoid: confirming an address you have not opened yourself. A wrong confirmed address gives every firm with that product the wrong steps.",
+    ],
+    jobs: [
+      "What it is for: the work DELA does by itself. Background jobs (emails, reminders, the daily summary) run every minute. A job that fails is tried again, with a longer wait each time.",
+      "The tiles at the top count jobs by state: queued, running, succeeded, delayed (will try again), dead (gave up after every try) and canceled. Click a \"?\" for each one.",
+      "Card \"Six-hour check\": every 6 hours DELA checks Stripe, Stripe mode, the website, the old website, the email service, refunds, the code and its own database. Each line shows \"OK\" or \"Look\" with a note. When something is wrong you get an email at once, and again each day it stays wrong.",
+      "The \"Email service\" line should say \"Brevo answered.\" If it says emails are only written to the log, no email reaches anyone: tell Claude. \"Run the check now\" runs the whole check at once; look again in a minute.",
+      "Cards \"Guided path for new freelancers\", \"Guided path for new attorneys\" and \"Guided path for new agencies\": how many people reached each screen of \"Get started\". Counts only, no names. The percent is of the people who opened the first screen.",
+      "\"Chose to fill in the profile themselves\" (for agencies, \"Chose to set up the agency themselves\") counts people who put the path away. A big drop between two screens shows where people stop.",
+      "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. Tell Claude about any dead job.",
+    ],
+    control: [
+      "What it is for: the versions of DELA in one place. A version is one build of the code with a name, plain notes (\"What changes for members\"), its \"Database changes\" and its \"Proof it works\".",
+      "How releases are made: Claude builds the version, GitHub runs every automatic test, and Claude records the version here and puts it on the site. During the pilot there is one site (card \"One site for the pilot\"), so the Live card and \"Push to Live\" are not used.",
+      "The card for this site shows \"Version running\", \"Worker last ran\" (more than 10 minutes ago means something is stuck) and \"Problems, last 24 hours\" (0 is the goal; for any other number open Jobs).",
+      "\"Next version\" shows the six \"Steps to Live\". When a second copy is set up, the owner ticks \"I tested this version on the test site and it is ready\", clicks \"Push to Live\", and types the release password (and a code, when codes are on).",
+      "\"Version history\" lists every version, newest first. \"Go back to this\" (owner only, with the release password) returns Live to an earlier version. Member data is always kept.",
+      "\"Activity\" (click \"Show\"): pushes, go backs, wrong passwords, Live health, settings and pauses, from the audit log. Use its buttons to show one kind. Nobody can edit it.",
+      "Release password: set it in \"Set your release password\" or change it in \"Change your release password\". At least 12 characters, kept in your password manager, never pasted in chat. Five wrong tries lock pushing for 30 minutes.",
+    ],
+  };
+  // The panel starts closed; this browser remembers open or closed for each page (pref keeps it, inside try/catch)
+  function pageGuide(key) {
+    var lines = TEAM_HELP[key];
+    if (!lines) return null;
+    var open = pref("guide_" + key) === true;
+    var list = h("ol", { class: "small", id: "pg-" + key + "-body", hidden: !open, style: "margin:10px 0 0;padding-left:22px;line-height:1.5" }, lines.map(function (t) { return h("li", { style: "margin:0 0 6px", text: t }); }));
+    var btn = h("button", { class: "ghost small", type: "button", id: "pg-" + key + "-btn", "aria-expanded": String(open), "aria-controls": "pg-" + key + "-body" }, (open ? "Hide: " : "") + "How this page works");
+    btn.addEventListener("click", function () {
+      var opening = list.hidden;
+      list.hidden = !opening;
+      btn.setAttribute("aria-expanded", String(opening));
+      btn.textContent = (opening ? "Hide: " : "") + "How this page works";
+      pref("guide_" + key, opening);
+    });
+    return h("div", { class: "card", id: "pg-" + key, style: "padding:10px 14px" }, btn, list);
+  }
 
   // A page title with its "?" (each admin tab)
   function pageHead(title, key) {
@@ -3481,6 +3567,7 @@
       h("p", { class: "muted small", text: "To pause Live, open the Live admin area, Overview page, Emergency pause. It works at once, with no push." })]);
     body(h("div", null,
       h("h1", { text: "Release Control" }),
+      pageGuide("control"),
       h("p", { class: "muted", text: "Everything between the test site and Live in one place. Only you can push or go back, with your release password" + (d.settings.email_code ? " and a code sent to you." : ".") }),
       noticesFor(d),
       d.live_ref ? null : h("div", { class: "card", id: "one-site-note" }, h("h2", { text: "One site for the pilot" }),
