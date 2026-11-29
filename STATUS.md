@@ -6,6 +6,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
+BEFORE ANY RELEASE, from any branch: read the live code_version first (select value from settings where key = 'code_version'). On 2026-11-29 the site runs 6311e42 from claude/step-2a-ai-keys-voice-files (steps 96b, 96b-2, 96c and the Help Center of step 99). A release from a branch that does not contain that commit takes those steps off the site: merge claude/step-2a-ai-keys-voice-files into it first. Migration numbers are shared by both lines of work: 0178 to 0180 Help Center, 0181 tool reading, 0182 agency path; the next free one is 0183.
+
 Stacey 2026-11-29: build, test and release from cloud sessions without asking her (docs/SESSION_HANDOFF.md section 00). Never send her to her Mac for a step.
 
 ## Step 96c, 2026-11-29: RELEASED (code_version 6311e42, api function 174, migrations through 0182 (GitHub Tests passed, run 46287077290)), for the Lawfecta Team and test accounts (guided_onboarding at "staff")
