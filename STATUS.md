@@ -30,6 +30,10 @@ BEFORE ANY RELEASE, from any branch: read the live code_version first (select co
 
 Stacey 2026-11-29: build, test and release from cloud sessions without asking her (docs/SESSION_HANDOFF.md section 00). Never send her to her Mac for a step.
 
+## Step 99 last piece, 2026-11-29: RELEASED (code_version 552edd0, browser only (GitHub Tests passed, run 46321741463)), for the access list
+- The small "?" tips have a "Learn more" line that opens the full guide in the help panel. A tip offers only a guide the member may open; with the Help Center off, tips are as before. tools/help_seed.py --check fails if a tip word has no guide or names a missing one. Live version read first (923692e, contained); released with a note; sealed; health ok.
+- Testing: docs/tests/step-99-tip-learn-more-chatgpt-prompt.md (notes beside it). The Help Center member side is done; everything else is in docs/ROADMAP.md, "2027 review: Help Center".
+
 ## Step 99 wave 4, 2026-11-29: RELEASED (code_version d228561, api 176 unchanged, migration 0185 (GitHub Tests passed, run 46307904313)), for the access list
 - The rest of the member guides: 19 freelancer, 13 agency (owner and team member), set-up-your-firm and your-firms-tools for attorneys, your-next-step, act-on-a-notice and words-you-will-see for everyone, 5 journeys (solo attorney, firm on Business, freelancer, agency owner, agency team member), and an FAQ for each side. 3 new pictures. The site now has 92 published guides.
 - Live version read first (633d870); store copy of 0185 checked against its sha256 before applying; released with a note; sealed; health ok; picture set-up-payouts/1.png 200.

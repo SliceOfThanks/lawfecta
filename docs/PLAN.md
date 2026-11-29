@@ -2,7 +2,9 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-29, night): step 99 wave 4, the rest of the member guides, is on the site for the access list
+## Newest (2026-11-29, late night): step 99 finished: "Learn more" in the "?" tips is on the site (552edd0)
+Waiting: Stacey's ChatGPT check docs/tests/step-99-tip-learn-more-chatgpt-prompt.md. The Help Center member side is done; the rest waits for the 2027 review (docs/ROADMAP.md).
+## Earlier (2026-11-29, night): step 99 wave 4, the rest of the member guides, is on the site for the access list
 92 guides in all: every freelancer, agency owner and agency team member feature, journeys for five kinds of member, an FAQ for each side and a glossary. Tested: ChatGPT 19 of 22 PASS, the 3 FAILs were check mistakes (docs/tests/reports/check-99-wave4-report-2026-11-29.md). Left: "Learn more" inside the "?" help tips; help_center to everyone when Stacey is happy. Admin and Team help items belong to the onboarding chat.
 ## Earlier (2026-11-29, evening): step 99 wave 3, the 25 attorney guides, is on the site for the access list
 Waiting: Stacey's ChatGPT checks (docs/tests/step-99-help-center-chatgpt-prompt.md, docs/tests/step-99-wave3-attorney-guides-chatgpt-prompt.md). Next: wave 4, the freelancer guides (about 18), then agencies with journeys and FAQ. Open: step 96b-2 on claude/step-2a-ai-keys-voice-files must take migration 0181 or later (the site has 0178 to 0180 from step 99).
