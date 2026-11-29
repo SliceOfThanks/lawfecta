@@ -1,6 +1,6 @@
 # Help Center handoff from the onboarding chat (2026-11-29)
 
-For the chat that builds the Help Center (step 99, branch claude/festive-johnson-wzfv72). Stacey 2026-11-29: the onboarding chat does no Help Center work; everything for the Help Center goes in this file.
+For the chat that builds the Help Center (step 99, branch claude/festive-johnson-wzfv72). Stacey 2026-11-29: the onboarding chat does no Help Center work for members; member-facing items go in this file. Help for the admin area and the Lawfecta Team (DELA-Admin) stays with the onboarding chat, because the Help Center chat works only on what members see.
 
 ## Before you release anything
 - The site runs code_version 393a743 from branch claude/step-2a-ai-keys-voice-files (steps 98 with its fixes, 96b, 96b-2, 96c, 96d, and your step 99 as released at 8b567e7). A release from a branch that does not contain 393a743 takes those steps off the site. Merge claude/step-2a-ai-keys-voice-files into your branch first.
@@ -13,7 +13,6 @@ Each one shows only when its switch is on (CLAUDE.md: every feature ships with i
 | Guide | Audience | Switch | Where it is explained |
 |---|---|---|---|
 | Notices that open the right place, and the daily summary choices | everyone (summary part: owners) | none (step 98 is on for everyone) | docs/briefs/step-98-notice-links-team-checks-summaries.md |
-| To do: checks waiting on the Team | Lawfecta Team only (admin area) | none | the same brief, "What was built" |
 | Get started as a new freelancer (5 screens) | freelancers | guided_onboarding | docs/briefs/step-96a-freelancer-path.md |
 | Set up your firm with DELA (5 screens, the license asked when needed, a gig that goes live once the license is verified) | attorneys | guided_onboarding | docs/briefs/step-96b-attorney-path.md |
 | Your firm's tools, and how DELA learns them from their help pages | attorneys | tool_reading | docs/briefs/step-96b-2-tool-help-reading.md |
@@ -21,6 +20,8 @@ Each one shows only when its switch is on (CLAUDE.md: every feature ships with i
 | Your next step on Home, and proposals during the LinkedIn check | everyone | onboarding_nudges (and proposals_while_checking for the proposal part) | docs/briefs/step-96d-nudges.md, section "Help Center article (draft for step 99)", a ready draft in your template |
 
 Switch states on the site on 2026-11-29: guided_onboarding, tool_reading, onboarding_nudges and proposals_while_checking are at "staff" (the Lawfecta Team and the listed test accounts). Members outside that list do not see these features yet, so their guides must stay hidden for them.
+
+Not in this list, done by the onboarding chat: Team and admin help (the To do page, Verification, Agencies checks, Tech catalog help addresses, the Jobs page counts, Release Control).
 
 ## Words and buttons to copy exactly
 Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or from the ChatGPT check files, which were checked against the screens: docs/tests/step-98-todo-chatgpt-prompt.md, step-96b-attorney-path-chatgpt-prompt.md, step-96b-2-tool-reading-chatgpt-prompt.md, step-96c-agency-path-chatgpt-prompt.md, step-96d-nudges-chatgpt-prompt.md.
