@@ -144,6 +144,9 @@ function playbookAnswer(system: string, user: string): unknown {
   }
   if (system.includes("recorded in another tool")) return { playbook: { ...FULL, title: "File a motion", steps: [{ text: "Save the motion as a PDF", from: [1] }, { text: "Upload it to the court website", from: [2] }, { text: "Upload the filed copy to Clio", from: [3] }] }, questions: [] };
   if (system.includes("recorded their whole screen")) return { steps: [{ text: "Open the motion in Word and save it as a PDF", program: "Word", at_ms: 500, frames: [1], extra: [2] }, { text: "Upload the PDF to the court website", program: "Court site", at_ms: 2500, frames: [2] }], flagged: [] };
+  // Step 96b: the attorney's firm, drafted from a few sentences
+  if (system.includes("set up their law firm on Lawfecta")) return { firm_name: "Rivera Family Law", city: "Austin", state: "TX", size: "2-5", practice_areas: ["Family law", "Space law"], jurisdictions: ["TX", "Federal courts"],
+    software: ["Clio", "LawPay", "CaseTool Pro"], headline: "Family law for Texas parents", summary: "We help parents in Texas with divorce and custody.", questions: ["Which counties do you practice in?"] };
   if (system.includes("write their whole profile")) return { headline: "Litigation paralegal for small Texas firms", summary: "I draft discovery and prepare e-filings for small firms in Texas.", experience: "Litigation paralegal, small firms in Texas, eight years", practice_areas: ["Family law", "Space law"], software: ["Clio"], skills: ["Discovery", "E-filing"],
     services: [{ title: "Draft discovery responses", for_whom: "Solo litigators", price_from: 45, price_to: 60, unit: "hour" }, { title: "Prepare e-filings", for_whom: "Small firms", price_from: null, price_to: null, unit: "job" }], questions: ["Which courts do you file in?"] };
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", questions: ["Which courts do you file in?"] };
@@ -212,7 +215,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
 }
 // Webhook receiver stand-in (Step 7): hooks.example.com is a public address that records what it gets
 const webhookHits: Array<{ type: string; body: string; signature: string }> = [];
-const DNS: Record<string, string[]> = { "hooks.example.com": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"] };
+const DNS: Record<string, string[]> = { "hooks.example.com": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"], "www.casetool.example": ["93.184.216.34"], "intranet-tool.example": ["10.1.2.3"] };
 const deps = {
   rpc,
   storage,
