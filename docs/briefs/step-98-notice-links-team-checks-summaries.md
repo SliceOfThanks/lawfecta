@@ -1,7 +1,7 @@
 # Feature brief: Notices that open the right place, a Team to-do list for checks, and summaries you can turn off
 
 Step: 98   Source: Stacey's notes "DELA Updates 11-28-26" (Google Doc)
-Status: draft, waiting on Stacey's answers
+Status: answered and built (2026-11-29). Stacey: "Use your suggestions for all 7, build it, test and deploy" (built in a cloud session, released from her Mac)
 
 ## What Stacey found (11-28-26)
 1. Clicking a notification does not always take her to the action, task or section it is about.
@@ -65,6 +65,22 @@ Stacey cannot approve members she cannot find. Freelancers stay "not ready" and 
 5. Summaries: is the daily summary the summary you mean, or also something else (for example a summary in a member's own notifications)? If members should get a summary too, what should it contain and how often?
 6. When summaries are off in notifications, should they still be kept somewhere to read later (for example the Overview tab), or not made at all?
 7. Should staff with the verification role see the "Waiting on the Team" list, or only owners?
+
+## Stacey's answers (2026-11-29: "Use your suggestions for all 7")
+1. Not known: every notice kind is covered, and notices saved before this step open by their kind.
+2. Its own first page, "To do". The admin area opens on it (finance staff, who do no checks, still open on Release Control).
+3. A notice for each new check, plus one email a day listing what waits (email only, so the bell is not doubled).
+4. Yes: a reminder (notice and email) once a check has waited the target, the setting verify.target_business_days (2).
+5. The owner's daily summary only. Members get no summary.
+6. Kept: every summary is stored (team_summaries, append-only) and the latest shows on To do, even with both choices off.
+7. Owners, reviewers and support (the roles that may do checks) see To do and get the check notices; only owners get the summary.
+
+## What was built
+- Migration 0176_team_todo.sql: dela_alert gives every Team alert a link (dela_alert_link: the admin page by kind and the item id from its key), sends check alerts to owners, reviewers and support, and sends single check alerts without email. dela_notify can send email only. dela_team_waiting, dela_admin_todo, dela_admin_summary_prefs, dela_business_days. dela_daily_summary keeps the summary, sends it as each owner chose (a due safety reminder always arrives), emails the list of what waits, and sends reminders. member_prefs.summary_in_app and summary_email (default on). The agency alert names To do (it said "the People tab"), and a new save after "Ask for a change" alerts again.
+- api: GET /admin/todo, POST /admin/todo/summary.
+- App: a click anywhere on a notice opens it (bell panel, Notifications page; Home rows already did); Team notices open the admin page and item; older notices without a link open by their kind (ai_key: AI settings, file: Files, Team kinds: the admin page). The profile badge says "Add your license" or "Ask for the LinkedIn check" until the check is really with the Team.
+- Admin: the "To do" page (first in the menu, opened first), "Do it now" opens the page and marks the item (?item=), the Daily summary card with the two choices. A link to an item that is gone says so.
+- Tests: supabase/tests/team_todo_test.sql (30 checks), profiles_test.ts (1 test), tests/pw/todo-test.js (13 checks); foundation, workspace and profiles browser tests follow the new first page and wording.
 
 ## Success looks like
 - Every notice kind opens the exact item, by clicking anywhere on the row, in the bell panel, the Notifications page and Home.

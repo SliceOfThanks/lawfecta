@@ -276,6 +276,21 @@ Deno.test("LinkedIn check, availability, and match-ready", async () => {
   assertEquals((await call("POST", "/profile/availability", att.token, { state: "available" })).status, 403);
 });
 
+// Step 98 (Stacey 2026-11-28): the LinkedIn check is on the To do list and its notice opens it; the summary choices are the owner's
+Deno.test("the To do list shows a waiting LinkedIn check, and only an owner sets the summary choices", async () => {
+  const other = await member(4, "fl_free");
+  let r = (await call("POST", "/linkedin/submit", other.token, { url: "https://www.linkedin.com/in/second-lancer" })).body;
+  const id = (await pool.query("select id from linkedin_checks where person_id = $1 and status = 'pending'", [other.id])).rows[0]?.id;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  const t = (await call("GET", "/admin/todo", staff.token)).body.data;
+  const w = t.waiting.find((x: any) => x.id === id);
+  assertEquals([w?.kind, w?.tab, w?.overdue], ["linkedin", "verify", false], JSON.stringify(t));
+  const n = (await pool.query("select link from notifications where person_id = $1 and dedupe_key like 'lisub:%' and channel = 'in_app' and link like '%' || $2", [staff.id, id])).rows[0];
+  assertEquals(n?.link, "/dela-admin?tab=verify&item=" + id, "the reviewer's notice opens the check");
+  assertEquals((await call("GET", "/admin/todo", fl.token)).status, 403, "a member cannot open the To do list");
+  assertEquals((await call("POST", "/admin/todo/summary", staff.token, { in_app: false, email: true })).status, 403, "a reviewer may not set the owner's summary choices");
+});
+
 Deno.test("profile documents: tick, type, upload, check, show to attorneys, remove", async () => {
   assertEquals((await call("POST", "/profile/docs/start", att.token, { request_id: "d0", name: "cv.pdf", size_bytes: 10, ticked: true })).status, 403);
   assertEquals((await call("POST", "/profile/docs/start", fl.token, { request_id: "d1", name: "cv.pdf", size_bytes: 10, ticked: false })).body.reason, "tick_needed");

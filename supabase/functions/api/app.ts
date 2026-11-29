@@ -6485,6 +6485,8 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/confidential": (c, a) => rpc(c, "dela_admin_confidential", { p_actor: a }),
   "/admin/security": (c, a) => rpc(c, "dela_admin_security", { p_actor: a }),
   "/admin/agencies": (c, a) => rpc(c, "dela_admin_agencies", { p_actor: a }),
+  // Step 98: every check waiting on the Lawfecta Team, the latest daily summary and this person's summary choices
+  "/admin/todo": (c, a) => rpc(c, "dela_admin_todo", { p_actor: a }),
   "/admin/agencies/bench": (c, a) => rpc(c, "dela_admin_agency_bench", { p_actor: a }),
   "/admin/agencies/assignments": (c, a) => rpc(c, "dela_admin_assignments", { p_actor: a }),
   "/admin/confidential/review": (c, a) => rpc(c, "dela_conf_reviewer", { p_actor: a, p_agreement: need(uuid(c.url.searchParams.get("agreement"))), p_file: null }),
@@ -6663,6 +6665,8 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/settings/undo": (c, a) => rpc(c, "dela_admin_undo_setting", { p_actor: a, p_history: need(int(c.body.history_id)) }),
   "/admin/plans/restore": (c, a) => rpc(c, "dela_admin_plan_restore", { p_actor: a, p_version: need(int(c.body.version_id)), p_password: need(str(c.body.password, 200), "wrong_password") }),
   "/admin/security/handled": (c, a) => rpc(c, "dela_admin_security_handled", { p_actor: a, p_id: need(uuid(c.body.id)) }),
+  // Step 98: an owner turns the daily summary on or off, in notifications and by email
+  "/admin/todo/summary": (c, a) => rpc(c, "dela_admin_summary_prefs", { p_actor: a, p_in_app: c.body.in_app === true, p_email: c.body.email === true }),
   "/admin/agencies/check": (c, a) => rpc(c, "dela_admin_agency_check", { p_actor: a, p_org: need(uuid(c.body.org_id)), p_ok: c.body.ok === true, p_note: str(c.body.note, 300) }),
   "/admin/agencies/seats": (c, a) => rpc(c, "dela_admin_agency_seats", { p_actor: a, p_org: need(uuid(c.body.org_id)), p_limit: c.body.limit === null ? null : int(c.body.limit) }),
   "/admin/confidential/open": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_conf_reviewer", { p_actor: a, p_agreement: need(uuid(c.body.agreement_id)), p_file: need(uuid(c.body.file_id)) }); return r?.ok ? await confFilePayload(c, r, "open") : r; },

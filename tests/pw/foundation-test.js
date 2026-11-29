@@ -71,7 +71,12 @@ async function waitFor(page, words, ms) {
     // Admin area
     s = await open(browser, "DELA-Admin", 1, "");
     let t = await text(s.page);
-    ok(t.includes("Release Control") && t.includes("Live setup") && t.includes("Version history"), "the admin area opens on Release Control");
+    // Step 98: the Team opens on To do, what waits on them
+    ok(t.includes("To do") && t.includes("Waiting on the Team (") && t.includes("Daily summary"), "the admin area opens on To do, with the owner's daily summary card");
+    await dela(s.page).getByRole("tab", { name: "Release Control" }).click();
+    await waitFor(s.page, "Version history");
+    t = await text(s.page);
+    ok(t.includes("Release Control") && t.includes("Live setup") && t.includes("Version history"), "Release Control is one click away");
     ok(t.includes("One site for the pilot") && t.includes("Live: second copy, not set up") && t.includes("This site: ") && !t.includes("hirelegalhelp"), "with no second copy set up, Release Control says the pilot runs on one site");
     await dela(s.page).getByRole("tab", { name: "Overview" }).click();
     t = await text(s.page);

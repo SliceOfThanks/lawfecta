@@ -12,10 +12,12 @@
   var boot = api.boot || {};
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
-  var TABS = [["control", "Release Control"], ["guide", "Guide"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
+  var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
     ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
-  var current = (me.staff || []).length && (me.staff || []).every(function (x) { return x === "growth"; }) ? "pipeline" : "control";
+  // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
+  var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
+  var current = (me.staff || []).length && (me.staff || []).every(function (x) { return x === "growth"; }) ? "pipeline" : mayCheck ? "todo" : "control";
   var mainEl = null;
   var tabsEl = null;
 
@@ -63,7 +65,7 @@
   // The pages sit in a sidebar, in groups that open and close; one account button holds My account, Appearance,
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
-  var GROUPS = [["", ["control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "aifiles", "catalog", "trials", "usage", "code"]],
+  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "aifiles", "catalog", "trials", "usage", "code"]],
     ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
@@ -256,7 +258,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1360,6 +1362,78 @@
   var SOURCE = { lawfecta: "Lawfecta's key", own_key: "Member's own key", firm_key: "Firm key" };
   var TASK = { chat: "Chat", file: "Chat with files", voice: "Talking (speech to text)", key_test: "Key test", client_check: "Client information check" };
 
+  // ---------- Step 98 (Stacey 2026-11-28): To do, everything that waits on the Lawfecta Team ----------
+  // A notice or the To do page can name one item (?item=<id>): when its page has drawn, the item is scrolled to and marked.
+  var pendingItem = "";
+  function showItem() {
+    if (!pendingItem) return;
+    var want = pendingItem, tries = 0;
+    (function look() {
+      var el = null;
+      [].some.call(app.querySelectorAll("[data-item]"), function (x) { if (x.getAttribute("data-item") === want) { el = x; return true; } return false; });
+      if (el) {
+        pendingItem = "";
+        el.classList.add("item-picked");
+        el.setAttribute("tabindex", "-1");
+        el.scrollIntoView({ block: "center" });
+        el.focus({ preventScroll: true });
+        return;
+      }
+      if (++tries < 40) { setTimeout(look, 250); return; }
+      pendingItem = "";
+      D.toast(app, "That item is no longer waiting. It may have been done already.");
+    })();
+  }
+  function goItem(tab, id) { pendingItem = id || ""; go(tab); showItem(); }
+  var TODO_KIND = { linkedin: "LinkedIn check", license: "License check", license_recheck: "License re-check", agency: "Agency business check" };
+  function todoTab() {
+    var el = h("div", null, h("h1", { text: "To do" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/todo").then(function (r) {
+      var d = check(r);
+      D.clear(el);
+      el.appendChild(h("h1", { text: "To do" }));
+      el.appendChild(h("p", { class: "muted", text: "Everything that waits on the Lawfecta Team. The target is " + d.target_days + (d.target_days === 1 ? " working day" : " working days") +
+        " for each check. You get a notice when a new check comes in, one email a day listing what waits, and a reminder when a check passes the target." }));
+      var list = h("div", { class: "card", id: "todo-list" }, h("h2", { text: "Waiting on the Team (" + d.waiting.length + ")" }));
+      if (!d.waiting.length) list.appendChild(h("p", { class: "muted", id: "todo-none", text: "Nothing is waiting. New checks show up here." }));
+      d.waiting.forEach(function (w) {
+        list.appendChild(h("div", { class: "row todo-row", style: "gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0", "data-item": w.id },
+          h("span", { class: "grow", style: "min-width:220px" },
+            h("b", { text: (TODO_KIND[w.kind] || w.what) + ": " + (w.name || "A member") + (w.bd_member_id ? " (member " + w.bd_member_id + ")" : "") }),
+            h("span", { class: "small muted", style: "display:block", text: w.detail })),
+          h("span", { class: "badge " + (w.overdue ? "bad" : "held"), text: (w.days === 0 ? "Came in today or this weekend" : "Waiting " + w.days + (w.days === 1 ? " working day" : " working days")) + (w.overdue ? ", over the target" : "") }),
+          h("button", { class: "blue small", type: "button", onclick: function () { goItem(w.tab, w.id); } }, "Do it now")));
+      });
+      el.appendChild(list);
+      if (d.owner) el.appendChild(summaryCard(d));
+      showItem();
+    }).catch(function (e) { D.clear(el); el.appendChild(h("h1", { text: "To do" })); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  // The owner's daily summary: the latest one to read here, and where it arrives (a safety reminder always arrives)
+  function summaryCard(d) {
+    var p = d.prefs || {};
+    var inApp = h("input", { type: "checkbox", id: "sum-in-app", checked: p.summary_in_app !== false });
+    var email = h("input", { type: "checkbox", id: "sum-email", checked: p.summary_email !== false });
+    var save = h("button", { class: "blue small", type: "button", id: "sum-save" }, "Save my choices");
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      api.post("/admin/todo/summary", { in_app: inApp.checked, email: email.checked }).then(function (r) {
+        check(r);
+        ok(inApp.checked || email.checked ? "Saved. Your daily summary arrives " + (inApp.checked && email.checked ? "in notifications and by email." : inApp.checked ? "in notifications only." : "by email only.")
+          : "Saved. The daily summary is off. It is still kept here, and safety reminders still arrive.");
+      }).catch(fail).then(function () { save.disabled = false; });
+    });
+    return h("div", { class: "card", id: "todo-summary" },
+      h("h2", { text: "Daily summary" }),
+      d.summary ? h("div", null, h("p", { class: "small muted", text: "The latest, " + D.date(d.summary.day) + ":" }), h("p", { id: "sum-body", style: "white-space:pre-wrap", text: d.summary.body }))
+        : h("p", { class: "muted", text: "No daily summary yet. The first one is made at 8 in the morning, Lawfecta time." }),
+      h("p", { class: "small", style: "margin-top:10px", text: "Choose where the summary reaches you. It is always kept here. A safety reminder (the backup restore drill or the yearly change of secrets) arrives either way." }),
+      h("label", { for: "sum-in-app", style: "font-weight:400;display:flex;gap:8px;align-items:center;min-height:44px" }, inApp, h("span", { text: "Show it in my notifications" })),
+      h("label", { for: "sum-email", style: "font-weight:400;display:flex;gap:8px;align-items:center;min-height:44px" }, email, h("span", { text: "Send it to me by email" })),
+      h("div", { class: "row" }, save));
+  }
+
   // ---------- Verification (Step 3): licenses and LinkedIn checks ----------
   var LIC_ID = { bar_email: "The email matches the state bar record", firm_domain: "The email is at the firm's own domain", video: "We had the video call" };
   var READY = { incomplete: "Not complete", verification_pending: "Waiting for a check", match_ready: "Ready", availability_stale: "Availability out of date", unavailable: "Not taking work", restricted: "Paused", not_applicable: "Not used" };
@@ -1982,7 +2056,7 @@
         var note = h("input", { "aria-label": "Note for " + g.name, placeholder: "Note (shown to the owner if the details need a change)", maxlength: "300", style: "min-width:260px" });
         var seats = h("input", { type: "number", min: "1", max: "500", "aria-label": "Seat limit for " + g.name, style: "width:90px", value: g.seats && g.seats.override ? String(g.seats.limit) : "" });
         var st = g.seats || {};
-        el.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:10px 0" },
+        el.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:10px 0", "data-item": g.org_id },
           h("div", { class: "row" }, h("b", { class: "grow", text: g.name }), h("span", { class: "badge " + (g.checked ? "ready" : "C"), text: g.checked ? "Checked " + D.date(g.checked_at) : "Not checked yet" })),
           h("p", { class: "small", style: "margin:4px 0", text: "Business name: " + (g.business_name || "not given") + " | State: " + (g.business_state || "not given") + " | Owner: " + g.owner + " (" + (g.owner_email || "") + ")" +
             " | " + (g.active ? "Active" : "Not active (owner is not on Business)") + " | Seats: " + (st.used || 0) + " of " + (st.limit || 0) + " | Engagements: " + (g.engagements || 0) }),
@@ -2247,7 +2321,7 @@
       var lic = h("div", { class: "card" }, titled("h2", "Attorney licenses (" + d.licenses.length + ")", "verify"));
       if (!d.licenses.length) lic.appendChild(h("p", { class: "muted", text: "Nothing is waiting." }));
       d.licenses.forEach(function (l) {
-        var box = h("div", { class: "card", style: "margin:8px 0" },
+        var box = h("div", { class: "card", style: "margin:8px 0", "data-item": l.id },
           h("div", { class: "row" }, h("b", { class: "grow", text: l.name + " (" + l.bd_member_id + "): " + l.region + " bar number " + l.bar_number }),
             h("span", { class: "badge " + (l.recheck_due ? "held" : l.status === "needs_more" ? "bad" : "C"), text: l.recheck_due ? "Yearly re-check due" : l.status === "needs_more" ? "Asked for more" : "New" })),
           h("div", { class: "small", text: "Name on the record (as typed): " + l.name_on_record + ". Firm: " + (l.firm_name || "not given") + (l.firm_website ? ", " + l.firm_website : "") + "." }),
@@ -2285,7 +2359,7 @@
             if (!x.data.ok) throw new Error(x.data.reason); ok("Saved and the freelancer was told"); verifyTab();
           }).catch(fail);
         }
-        li.appendChild(h("div", { class: "card", style: "margin:8px 0" },
+        li.appendChild(h("div", { class: "card", style: "margin:8px 0", "data-item": c.id },
           h("b", { text: c.name + " (" + c.bd_member_id + ")" }), h("div", { class: "small", text: "Name on the DELA profile: " + (c.profile_name || "not filled in") }),
           // Only a LinkedIn address becomes a link; anything else shows as plain text (AI review 0.9.0, security 4)
           h("div", { class: "small" }, /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(String(c.url || "")) ? h("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", text: c.url }) : h("span", { text: String(c.url || "") })),
@@ -2992,8 +3066,13 @@
 
   // A link can open a page (the address carries ?tab= in the compact workspace)
   var startTab = current;
-  try { var wanted = new URLSearchParams(location.search).get("tab"); if (NLA && wanted && LABEL[wanted]) startTab = wanted; } catch (e) { /* the first page */ }
+  try {
+    var sp = new URLSearchParams(location.search), wanted = sp.get("tab");
+    if (wanted && LABEL[wanted]) startTab = wanted;
+    pendingItem = /^[0-9a-f-]{36}$/.test(sp.get("item") || "") ? sp.get("item") : "";
+  } catch (e) { /* the first page */ }
   current = startTab;
   frame();
   go(startTab);
+  showItem();
 })();
