@@ -119,7 +119,7 @@ begin
   -- (the sample checks would show in the queues the browser suites count)
   update licenses set status = 'withdrawn' where person_id = (select id from people where bd_member_id = 9805);
   update linkedin_checks set status = 'withdrawn' where person_id = (select id from people where bd_member_id = 9804);
-  update organizations set business_checked_at = now() where kind = 'agency' and business_name = 'Ace Agency LLC';
+  update organizations set kind = 'freelancer_personal' where kind = 'agency' and business_name = 'Ace Agency LLC';
   update feature_switches set state = 'off' where key in ('profiles', 'attorney_verification', 'freelancer_verification');
   update staff_roles set revoked_at = now() where person_id in (own, rev, (select id from people where bd_member_id = 9803));
 end $$;
