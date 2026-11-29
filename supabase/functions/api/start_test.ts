@@ -74,14 +74,14 @@ Deno.test("with the switch off nothing is offered and nothing is asked of the AI
   assertEquals(Number((await one("select count(*) n from start_progress where person_id = $1", [fl.id])).n), 0);
 });
 
-Deno.test("on: a freelancer is offered the path; an attorney is not", async () => {
+// Step 96b: an attorney is now offered their own path (start_attorney_test.ts); it never mixes with the freelancer's
+Deno.test("on: a freelancer is offered the path; an attorney gets the attorney's own path", async () => {
   await sw("everyone");
   const me = (await call("GET", "/me", fl.token)).body.me;
   assertEquals(me.start, { step: 1, steps: 5, started: false, done: false, dismissed: false });
-  assertEquals((await call("GET", "/me", att.token)).body.me.start, null);
-  assertEquals((await call("GET", "/start", att.token)).body.on, false);
-  assertEquals((await call("POST", "/start/step", att.token, { step: 2 })).body.reason, "start_off");
-  assertEquals((await call("POST", "/start/draft", att.token, { notes: NOTES })).status, 403);
+  assertEquals((await call("GET", "/me", att.token)).body.me.start, { step: 1, steps: 5, started: false, done: false, dismissed: false, skipped: [] });
+  assertEquals((await call("GET", "/start", att.token)).body.side, "attorney");
+  assertEquals((await call("POST", "/start/draft", att.token, { notes: "a few words" })).body.reason, "tell_us_more");
   const g = (await call("GET", "/start", fl.token)).body;
   assertEquals([g.on, g.steps, g.step, g.started, g.free_drafts_left], [true, 5, 1, false, 1]);
 });

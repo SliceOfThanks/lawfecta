@@ -7,7 +7,7 @@ import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/car
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
-import { GUIDE_SYSTEM, guideMessage, guidePrompt, readGuideReply, type GuideState } from "./lib/guide/guide.ts";
+import { GUIDE_SYSTEM, guideMessage, guidePrompt, pickStarters, readGuideReply, type GuideState } from "./lib/guide/guide.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { brevoDelivery } from "./lib/mail/brevo.ts";
 import { verifyPass } from "./lib/pass.ts";
@@ -30,7 +30,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { readStart, START_SYSTEM, startPrompt } from "./lib/profiles/start.ts";
+import { ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAttorneyStart, readStart, START_SYSTEM, startPrompt, systemsFor, toolNameFromUrl } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -298,10 +298,13 @@ async function member(ctx: Ctx): Promise<Session> {
 // Fix (Live candidate check 2026-11-06): with the sensitive data rule on (switch client_details_allowed), the page notice
 // says what never goes in DELA (the six sensitive kinds), not the old "no client names, case numbers" wording.
 // Step 96a: where a new freelancer is on the guided path, or null when it is not offered to them
+// Step 96b: and where a new attorney is on theirs, with the screens they skipped (Home names the first one)
 async function startAt(ctx: Ctx, person: string | null | undefined, side: string | null | undefined) {
-  if (!person || side !== "freelancer") return null;
+  if (!person || (side !== "freelancer" && side !== "attorney")) return null;
   const a = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: person, p_side: side }).catch(() => null);
-  return a?.on ? { step: a.step, steps: a.steps, started: a.started, done: a.done, dismissed: a.dismissed } : null;
+  if (!a?.on) return null;
+  const at = { step: a.step, steps: a.steps, started: a.started, done: a.done, dismissed: a.dismissed };
+  return side === "attorney" ? { ...at, skipped: Array.isArray(a.skipped) ? a.skipped : [] } : at;
 }
 
 async function pageNotice(ctx: Ctx, m: Record<string, any> | null | undefined): Promise<unknown> {
@@ -986,10 +989,29 @@ type AiRun = { ok: true; text: string; source: string } | { ok: false; reason: s
 // because OpenAI refuses JSON mode when the instructions never mention JSON.
 // "accept" is the caller's reader: when it says the answer cannot be used, the DELA actions are given back, exactly as
 // when the provider fails. A member is never charged for an answer DELA throws away (gap map 2026-11-19, defect 1).
+// Step 96b: requests the guided path makes on the member's behalf that do not use their monthly DELA actions (setting
+// onboarding.free_drafts). Only on Lawfecta's key: a member with their own key keeps using it, never Lawfecta's.
+const FREE_RUN = new WeakSet<Ctx>();
 async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: ChatMsg[], credits: number, asJson = true, accept?: (text: string) => boolean): Promise<AiRun> {
   const lawfectaOnce = ctx.body.lawfecta_once === true;
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: lawfectaOnce });
   if (!route?.ok) return { ok: false, reason: route?.reason ?? "ai_off" };
+  if (route.source === "lawfecta" && FREE_RUN.has(ctx)) {
+    const key = lawfectaKey(ctx, "openai");
+    if (!key) return { ok: false, reason: "ai_not_set_up" };
+    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    try {
+      const r = await chat(f(ctx), "openai", key, model, system + await memberContext(ctx, s) + await catalogContext(ctx, s, String(msgs.at(-1)?.content ?? "")), msgs, asJson);
+      let usable = true;
+      try { usable = !accept || accept(r.text) === true; } catch { usable = false; }
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: usable, ...(usable ? {} : { error: "bad_answer" }) });
+      return usable ? { ok: true, text: r.text, source: "lawfecta" } : { ok: false, reason: "ai_failed", code: "bad_request", source: "lawfecta" };
+    } catch (e) {
+      const code = e instanceof AiFail ? e.code : "provider_down";
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model, ok: false, error: code });
+      return { ok: false, reason: "ai_failed", code, source: "lawfecta" };
+    }
+  }
   if (route.source === "lawfecta") route.credits = credits;
   const attempt = Math.max(int(ctx.body.attempt) ?? 0, 0);
   const k = await routeKey(ctx, s, route, "chat", `${idem}:${attempt}${lawfectaOnce ? ":once" : ""}`);
@@ -1703,8 +1725,28 @@ async function docFirmSave(ctx: Ctx) {
   const text = [str(ctx.body.jurisdictions, 500), ...roles.map((r: any) => r.name), ...Object.values(systems).flat()].join("\n");
   const warn = (await sensitive(ctx, s, text, "ai"));
   if (warn) return json(ctx, warn);
-  return json(ctx, await rpc(ctx, "dela_doc_firm_save_side", { p_person: s.person_id, p_side: s.side, p: { size: str(ctx.body.size, 10), practice_areas: (Array.isArray(ctx.body.practice_areas) ? ctx.body.practice_areas : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 20),
-    jurisdictions: str(ctx.body.jurisdictions, 500), roles, systems } }));
+  const areas = (Array.isArray(ctx.body.practice_areas) ? ctx.body.practice_areas : []).map((x: unknown) => str(x, 80)).filter(Boolean).slice(0, 20);
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_firm_save_side", { p_person: s.person_id, p_side: s.side, p: { size: str(ctx.body.size, 10), practice_areas: areas,
+    jurisdictions: str(ctx.body.jurisdictions, 500), roles, systems } });
+  if (r?.ok) r.profile_updated = await firmFactsToProfile(ctx, s, areas, str(ctx.body.jurisdictions, 500));
+  return json(ctx, r);
+}
+
+// Step 96b, one source for firm facts: while the guided path reaches the firm's owner, the practice areas and states
+// saved in the firm profile for documents are written to the owner's own profile too (only the owner's own save: a
+// manager never changes the owner's profile). The profile's rules apply as on any save.
+async function firmFactsToProfile(ctx: Ctx, s: Session, areas: string[], jurisdictions: string): Promise<boolean> {
+  const facts = await rpc<Record<string, any>>(ctx, "dela_firm_facts", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  if (!facts?.on || !facts.owner || s.side !== "attorney") return false;
+  const cur = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "attorney" });
+  if (!cur?.ok) return false;
+  const juris = jurisdictions.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+  const body = normalizeProfile({ ...(cur.body ?? {}), practice_areas: areas, jurisdictions: juris });
+  const before = normalizeProfile(cur.body);
+  if (JSON.stringify(before.practice_areas) === JSON.stringify(body.practice_areas) && JSON.stringify(before.jurisdictions) === JSON.stringify(body.jurisdictions)) return false;
+  const rd = readiness(body, await requiredFor(ctx, "attorney"));
+  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: cur.directory !== false } });
+  return r?.ok === true;
 }
 
 const ANSWER_LABELS: Array<[keyof ProcessAnswers, string]> = [["trigger", "What starts it"], ["done", "What done looks like"], ["roles", "Which roles touch it"], ["systems", "Which systems it uses"],
@@ -2602,7 +2644,14 @@ async function profileDraft(ctx: Ctx) {
 // limits) applies unchanged.
 async function startGet(ctx: Ctx) {
   const s = await memberSide(ctx);
-  return await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  const r = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  // Step 96b: three tasks to hand off, for this practice (worked out in code, no AI, no DELA actions)
+  if (r?.on && s.side === "attorney") {
+    const p = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    const areas = Array.isArray(p?.body?.practice_areas) ? p!.body.practice_areas.map(String) : [];
+    r.suggestions = pickStarters([], 3, areas).map((x) => { const st0 = STARTERS.find((y) => y.id === x.id); return { ...x, type: st0?.type ?? "sop", trigger: st0?.trigger ?? "", done: st0?.done ?? "" }; });
+  }
+  return r;
 }
 async function startSet(ctx: Ctx) {
   const s = await memberSide(ctx);
@@ -2610,41 +2659,136 @@ async function startSet(ctx: Ctx) {
   const step = int(ctx.body.step);
   if (step !== null) p.step = step;
   for (const k of ["done", "dismissed", "reopen"]) if (ctx.body[k] === true) p[k] = true;
+  // Step 96b (attorneys): the firm size chosen on screen 2, and a screen skipped or done after all
+  if (typeof ctx.body.size === "string" && (FIRM_SIZES as readonly string[]).includes(ctx.body.size)) p.size = ctx.body.size;
+  for (const k of ["skip", "unskip"]) { const n = int(ctx.body[k]); if (n !== null) p[k] = n; }
   return await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p });
+}
+// One free draft per member and side (setting onboarding.free_drafts), then the member's DELA actions as for any draft
+async function startAiText(ctx: Ctx, s: Session, freeLeft: number, idemKey: string, system: string, msgs: ChatMsg[]): Promise<{ ok: true; text: string; source: string } | Record<string, unknown>> {
+  if (freeLeft > 0) {
+    const key = lawfectaKey(ctx, "openai");
+    if (!key) return { ok: false, reason: "ai_off" };
+    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    try {
+      const r = await chat(f(ctx), "openai", key, model, system, msgs, true);
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      return { ok: true, text: r.text, source: "lawfecta" };
+    } catch (e) {
+      return { ok: false, reason: "ai_failed", code: e instanceof AiFail ? e.code : "provider_down" };
+    }
+  }
+  const idem = idemKey + ":" + (await sha256Hex(s.person_id + s.side + JSON.stringify(msgs))).slice(0, 40);
+  const ai = await runAi(ctx, s, idem, system, msgs, Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  if (!ai.ok) return ai;
+  return { ok: true, text: ai.text, source: ai.source };
 }
 async function startDraft(ctx: Ctx) {
   const s = await memberSide(ctx);
-  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (s.side !== "freelancer" && s.side !== "attorney") throw new HttpError(403, "freelancers_only");
   const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
   if (!st?.on) return { ok: false, reason: "start_off" };
   const notes = str(ctx.body.notes, 8000).trim();
   if (notes.length < 20) return { ok: false, reason: "tell_us_more" };
   const warn = await sensitive(ctx, s, notes, "public");
   if (warn) return warn;
-  const msgs: ChatMsg[] = [{ role: "user", content: startPrompt(notes) }];
-  let text = "", source = "lawfecta";
-  if (Number(st.free_drafts_left) > 0) {
-    const key = lawfectaKey(ctx, "openai");
-    if (!key) return { ok: false, reason: "ai_off" };
-    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
-    try {
-      const r = await chat(f(ctx), "openai", key, model, START_SYSTEM, msgs, true);
-      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
-      text = r.text;
-    } catch (e) {
-      return { ok: false, reason: "ai_failed", code: e instanceof AiFail ? e.code : "provider_down" };
-    }
+  const att = s.side === "attorney";
+  const msgs: ChatMsg[] = [{ role: "user", content: att ? attorneyStartPrompt(notes) : startPrompt(notes) }];
+  const ai = await startAiText(ctx, s as Session, Number(st.free_drafts_left), att ? "startfirm" : "startdraft", att ? ATTORNEY_START_SYSTEM : START_SYSTEM, msgs);
+  if (ai.ok !== true) return ai;
+  const text = String(ai.text);
+  let draft: Record<string, unknown>;
+  if (att) {
+    const d = readAttorneyStart(readJson(text));
+    if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
+    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary) };
   } else {
-    const idem = "startdraft:" + (await sha256Hex(s.person_id + s.side + notes)).slice(0, 40);
-    const ai = await runAi(ctx, s as Session, idem, START_SYSTEM, msgs, Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
-    if (!ai.ok) return ai;
-    text = ai.text; source = ai.source;
+    const d = readStart(readJson(text));
+    if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
+    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
   }
-  const d = readStart(readJson(text));
-  if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
-  const draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
-  const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft, count_draft: true } });
-  return { ok: true, source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0) };
+  const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft: { ...(att && st.draft && typeof st.draft === "object" ? st.draft : {}), ...draft }, count_draft: true } });
+  return { ok: true, source: ai.source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0) };
+}
+
+// ---------- Step 96b: the guided path for a new attorney ----------
+// Screen 3, "What does your firm run on?": tools from the Tech catalog, or a product's website pasted in. DELA keeps
+// the name and the address; it does not open the page in this release (96b-2 reads the help pages, behind its own
+// switch). The address must be public https: an address inside a private network is refused.
+async function startToolCheck(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  if (!st?.on) return { ok: false, reason: "start_off" };
+  let raw = str(ctx.body.url, 500).trim();
+  if (!raw) return { ok: false, reason: "bad_url" };
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = "https://" + raw;
+  const c = await checkUrl(raw, resolverOf(ctx));
+  if (!c.ok) return { ok: false, reason: c.reason === "address_not_found" ? "tool_not_found" : c.reason };
+  const u = c.url;
+  const url = u.origin + (u.pathname === "/" ? "" : u.pathname);
+  const name = str(ctx.body.name, 60).trim() || toolNameFromUrl(u);
+  if (!name) return { ok: false, reason: "bad_url" };
+  const w = await sensitive(ctx, s, name, "public");
+  if (w) return w;
+  return { ok: true, tool: { name, url, source: "pasted" } };
+}
+// The whole list, saved at once. The firm profile for documents gets the same tools as its systems, the profile's
+// practice areas and states, and the firm size, so the first document can name the firm's own tools.
+async function startTools(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  if (!st?.on) return { ok: false, reason: "start_off" };
+  const tools = cleanTools(ctx.body.tools, FORM_LIMITS.software_max);
+  for (const t of tools.filter((x) => x.source === "pasted")) {
+    const c = await checkUrl(t.url, resolverOf(ctx));
+    if (!c.ok) return { ok: false, reason: c.reason === "address_not_found" ? "tool_not_found" : c.reason, name: t.name };
+  }
+  const w = await sensitive(ctx, s, tools.map((t) => t.name).join("\n"), "public");
+  if (w) return w;
+  const r = await rpc<Record<string, any>>(ctx, "dela_firm_tools_set", { p_person: s.person_id, p_tools: tools });
+  if (!r?.ok) return r;
+  // The firm profile for documents: kept as it is where it was saved before; only the systems, the practice and the
+  // states come from the path. A new one starts with the size chosen on screen 2 and DELA's usual roles.
+  const firm = await rpc<Record<string, any>>(ctx, "dela_doc_firm_side", { p_person: s.person_id, p_side: s.side });
+  const f0 = (firm?.firm ?? {}) as Record<string, any>;
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+  const pb = normalizeProfile(prof?.body);
+  const size = (FIRM_SIZES as readonly string[]).includes(String(ctx.body.size)) ? String(ctx.body.size) : (FIRM_SIZES as readonly string[]).includes(String(f0.size)) ? String(f0.size) : (FIRM_SIZES as readonly string[]).includes(String(st.draft?.size)) ? String(st.draft.size) : "solo";
+  const roles = Array.isArray(f0.roles) && f0.roles.length ? f0.roles : (size === "solo" ? DEFAULT_ROLES.filter((x) => SOLO_ROLES.includes(x.name)) : DEFAULT_ROLES).map((x) => ({ ...x, person_id: "", email: "" }));
+  const doc = firm?.can_edit === false ? { ok: false, reason: "owner_or_manager_only" } : await rpc<Record<string, any>>(ctx, "dela_doc_firm_save_side", { p_person: s.person_id, p_side: s.side, p: {
+    size, practice_areas: pb.practice_areas.length ? pb.practice_areas : (Array.isArray(f0.practice_areas) ? f0.practice_areas : []),
+    jurisdictions: pb.jurisdictions.length ? pb.jurisdictions.join(", ").slice(0, 500) : String(f0.jurisdictions ?? ""), roles, systems: systemsFor(tools, SYSTEM_GROUPS.map((g) => g[0])) } });
+  return { ok: true, tools: r.tools, added: r.added, removed: r.removed, firm_saved: doc?.ok === true, ...(doc?.ok ? {} : { firm_reason: doc?.reason }) };
+}
+// Screen 4: one task off the desk. DELA drafts the document with the firm's own tools named in the steps. The first
+// one is free of the member's monthly DELA actions (setting onboarding.free_drafts), as the guide's answers are.
+async function startDocument(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  if (!st?.on) return json(ctx, { ok: false, reason: "start_off" });
+  const requestId = str(ctx.body.request_id, 80);
+  if (!requestId) throw new HttpError(400, "bad_request");
+  const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40) && !x.high_risk) ?? null;
+  const task = str(ctx.body.task, 200).trim();
+  if (!starter && task.length < 5) return json(ctx, { ok: false, reason: "pick_a_task" });
+  const libs = await rpc<Array<Record<string, any>>>(ctx, "dela_pb_libraries_side", { p_person: s.person_id, p_side: s.side }) ?? [];
+  const org = libs.find((l) => l.mine)?.org_id;
+  if (!org) return json(ctx, { ok: false, reason: "no_library" });
+  const firm = await docFirm(ctx, s);
+  if (!firm.saved) return json(ctx, { ok: false, reason: "firm_profile_needed" });
+  const sub: Ctx = { ...ctx, body: { org_id: org, request_id: "start:" + requestId, type: starter?.type ?? "sop", starter_id: starter?.id ?? "", lifecycle: starter?.lifecycle ?? "",
+    answers: { name: starter?.title ?? task, trigger: starter?.trigger ?? "", done: starter?.done ?? "", systems: firm.systems.slice(0, 12) } } };
+  const free = Number(st.free_docs_left) > 0;
+  if (free) FREE_RUN.add(sub);
+  const out = await (await docDraft(sub)).json() as Record<string, any>;
+  if (!out?.ok) return json(ctx, out);
+  const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { doc_id: out.id, count_doc: free && !out.duplicate, step: 5 } });
+  return json(ctx, { ok: true, id: out.id, duplicate: !!out.duplicate, free, doc: now?.doc ?? null, check: out.check ? { blocking: out.check.blocking, attention: out.check.attention } : null, notices: out.notices ?? [] });
+}
+// "Post the gig" before the license is verified: the gig waits and goes live by itself once it is (decision 2)
+async function gigWait(ctx: Ctx) {
+  const s = await attorney(ctx);
+  return await rpc<Record<string, any>>(ctx, "dela_gig_wait", { p_person: s.person_id, p_gig: need(uuid(ctx.body.id)), p_on: ctx.body.on !== false });
 }
 
 // MVP 2026-11-09: the agency profile attorneys see. DELA drafts it from the owner's notes (DELA actions, like the
@@ -2802,6 +2946,11 @@ async function gigsMine(ctx: Ctx) {
   // Step 44: how many DELA actions a gig draft uses, shown before the member asks for one. The same setting gigDraft
   // charges; none when AI drafting is off, because DELA then builds the draft from the document alone.
   if (r && typeof r === "object") r.draft_actions = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }) ? (Number(await setting(ctx, "ai.credits.chat", "1")) || 1) : 0;
+  // Step 96b: drafts that wait for the license and go live by themselves
+  if (r && typeof r === "object" && s.side === "attorney" && Array.isArray(r.gigs)) {
+    const waiting = new Set(((await rpc<string[]>(ctx, "dela_gig_waiting_ids", { p_person: s.person_id }).catch(() => [])) ?? []).map(String));
+    for (const g of r.gigs as Array<Record<string, unknown>>) if (waiting.has(String(g.id))) g.go_live = true;
+  }
   return json(ctx, r);
 }
 
@@ -3204,6 +3353,8 @@ async function gigGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const id = need(uuid(ctx.url.searchParams.get("id")));
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: id });
+  // Step 96b: a draft that waits for the license (only for the firm's own managers)
+  if (r?.ok && s.side === "attorney") r.go_live = await rpc(ctx, "dela_gig_go_live_get", { p_person: s.person_id, p_gig: id }).catch(() => null);
   if (r?.ok && r.playbook && isDoc(r.playbook)) {
     const db = normalizeDoc(r.playbook);
     const part = gigPart(db, await gigStepNos(ctx, id));
@@ -7494,6 +7645,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /start": return json(ctx, await startGet(ctx));
       case "POST /start/step": return json(ctx, await startSet(ctx));
       case "POST /start/draft": return json(ctx, await startDraft(ctx));
+      case "POST /start/tools": return json(ctx, await startTools(ctx));
+      case "POST /start/tools/check": return json(ctx, await startToolCheck(ctx));
+      case "POST /start/document": return await startDocument(ctx);
+      case "POST /gigs/wait": return json(ctx, await gigWait(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }
       case "POST /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_mark", { p_person: s.person_id, p_side: s.side, p_step: ctx.body.step ? str(ctx.body.step, 20) : null,
         p_skip: ctx.body.skip === true, p_dismiss: typeof ctx.body.dismissed === "boolean" ? ctx.body.dismissed : null })); }
