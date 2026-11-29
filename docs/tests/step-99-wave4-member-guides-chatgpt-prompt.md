@@ -36,13 +36,13 @@ TEST FREELANCER (log in once)
 3. Misuse check on the same page: look through every heading.
    Expect: no heading "For attorneys", no "Questions attorneys ask", and no "Set up your firm with DELA".
 4. Do: click "Set up payouts".
-   Expect: the six headings "What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity". Under step 2 of "How to use it", a picture of the Earnings page with dark pink boxes numbered 1 and 2 on "Set up payouts with Stripe" and "Check my payout status". Wait up to 30 seconds for the picture. Write whether it shows.
+   Expect: the six headings "What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity". Under step 1 of "How to use it", a picture of the Earnings page with dark pink boxes numbered 1 and 2 on "Set up payouts with Stripe" and "Check my payout status". Wait up to 30 seconds for the picture. Write whether it shows.
 5. Learn more on Earnings. Go to: https://www.lawfecta.co/dela?tab=earnings
    Do: click the underlined "Learn more about this page" near the top right.
-   Expect: a panel on the right with "Set up payouts". Click "Close".
+   Expect: a panel on the right with "Set up payouts". Click "Close help".
 6. Learn more on Work. Go to: https://www.lawfecta.co/dela?tab=work
    Do: click "Learn more about this page".
-   Expect: the panel shows "The Work page". Click "Close".
+   Expect: the panel shows "The Work page". Click "Close help".
 7. A guide with a flow. Go to: https://www.lawfecta.co/dela?tab=help&article=deliver-a-milestone
    Expect: under "What it is", a row of six numbered round labels: "Milestone paid", "You start", "You submit", "DELA checks", "Attorney accepts", "You are paid". Under "Rules and common mistakes" the pass score is a number (for example 90), never curly brackets.
 8. The journey. Go to: https://www.lawfecta.co/dela?tab=help&article=journey-freelancer
@@ -52,8 +52,8 @@ TEST FREELANCER (log in once)
    Expect: the guide "Become match-ready" opens.
 10. Misuse: an attorney guide by its address. Go to: https://www.lawfecta.co/dela?tab=help&article=faq-attorney
    Expect: the line "This article is for attorneys." and nothing from the guide.
-11. Misuse: an agency owner's guide by its address. Go to: https://www.lawfecta.co/dela?tab=help&article=agency-bench-and-split
-   Expect: the line "This article is for agency owners." and nothing from the guide (the test freelancer does not own an agency).
+11. An agency owner's guide by its address. Go to: https://www.lawfecta.co/dela?tab=help&article=agency-bench-and-split
+   Expect: the guide "Your bench and the fee split" opens (the test freelancer owns the test agency, so this guide is for them).
 12. Find: the card "Was this helpful?" at the bottom of any guide you opened in steps 4 to 9 (open https://www.lawfecta.co/dela?tab=help&article=the-work-page).
    Do: click the dark red button "Yes".
    Expect: "Thank you. Your answer helps us improve this guide."
@@ -71,7 +71,7 @@ TEST ATTORNEY (log in once)
 OWNER (member area, then admin area; one login)
 18. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 19. Go to: https://www.lawfecta.co/dela?tab=help
-   Expect: you are on the Lawfecta Team, so you also see the guides for features open to the Team only, for example "Set up your firm with DELA", "Your firm's tools, and how DELA learns them" and "Your next step on Home". Write which of these three you see.
+   Expect: you are on the Lawfecta Team, so you also see guides for features open to the Team only. In the freelancer workspace that includes "Your next step on Home". The attorney ones ("Set up your firm with DELA", "Your firm's tools, and how DELA learns them") show only in the attorney workspace, so they are absent here. Write which you see and which workspace you are in.
 20. Go to: https://www.lawfecta.co/dela-admin?tab=help
    Expect: cards for "Every member", "Attorneys", "Freelancers", "Agency owners" and "Agency teams". Each row has a label at its right. Write the number in brackets after each card name. Write every label that is not "Showing" with the guide's name (several onboarding guides should say they show to the Lawfecta Team only).
 21. Do: click "See what a member sees", type 688 in the box, choose "Freelancer workspace", click "Show".
