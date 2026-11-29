@@ -5000,11 +5000,15 @@
       if (!tools.length) list.appendChild(h("p", { class: "muted", id: "ft-empty", text: "No tools yet. Add the tools your firm runs on below." }));
       tools.forEach(function (t, i) {
         var c = h("div", { class: "ft-tool", id: "ft-tool-" + i, "data-tool": t.name });
-        c.appendChild(h("div", { class: "row" }, h("h3", { class: "grow", text: t.name }), t.read_state === "done" ? h("span", { class: "badge ready", text: "Complete" }) : t.read_state === "needs_you" ? h("span", { class: "badge held", text: "Needs you" }) : t.read_state === "reading" ? h("span", { class: "badge", text: "Reading" }) : h("span", { class: "badge", text: "Not read yet" })));
+        c.appendChild(h("div", { class: "row" }, h("h3", { class: "grow", text: t.name }), t.read_state === "done" ? h("span", { class: "badge ready", text: "Complete" }) : t.read_state === "needs_you" && t.note === "blocked" ? h("span", { class: "badge", text: "The Team adds it" }) : t.read_state === "needs_you" ? h("span", { class: "badge held", text: "Needs you" }) : t.read_state === "reading" ? h("span", { class: "badge", text: "Reading" }) : h("span", { class: "badge", text: "Not read yet" })));
         if (t.read_state === "done" && (t.lines || []).length) c.appendChild(h("ul", { class: "ft-lines" }, t.lines.slice(0, 3).map(function (l) { return h("li", { text: l }); })));
+        if (t.read_state === "done" && t.from_team) c.appendChild(h("p", { class: "small muted ft-team", text: TEAM_WORDS + ". " + t.name + "'s help site cannot be read, so the Lawfecta Team added what DELA needs to know." }));
         else c.appendChild(h("p", { class: "small", style: "margin:6px 0", text: t.read_state === "not_read" ? "Not read yet. Click \"Read again\" to have DELA read its help pages." : toolLine(t) }));
-        if ((t.links || []).length) c.appendChild(h("div", { class: "small" }, h("span", { text: "Help pages DELA used: " }), h("ul", { class: "ft-links" }, t.links.slice(0, 8).map(function (l) {
+        if ((t.links || []).length && !t.from_team) c.appendChild(h("div", { class: "small" }, h("span", { text: "Help pages DELA used: " }), h("ul", { class: "ft-links" }, t.links.slice(0, 8).map(function (l) {
           return h("li", null, h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.title || l.url, "aria-label": (l.title || l.url) + " (" + t.name + " help, opens in a new tab)" }));
+        }))));
+        if ((t.team_sources || []).length) c.appendChild(h("div", { class: "small ft-team-sources" }, h("span", { text: TEAM_WORDS + ": " }), h("ul", { class: "ft-links" }, t.team_sources.slice(0, 10).map(function (x) {
+          return h("li", null, x.kind === "link" && x.url ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url, "aria-label": (x.title || x.url) + " (opens in a new tab)" }) : h("span", { text: x.title }));
         }))));
         if (edit && t.read_state === "needs_you" && (t.note === "no_help_pages" || t.note === "help_unreachable")) c.appendChild(toolHelpBox(t, i, "ft", function (nv) { paint(nv || view, "ft-again-" + i); watch(); }));
         if (edit) {
@@ -11855,9 +11859,12 @@
       if ((r.tool_help || []).length) el.appendChild(h("div", { class: "card", id: "tool-help-card" }, h("h2", { text: "Help pages for this job's tools" }),
         h("p", { class: "small muted", text: "The public help pages of the tools the firm uses for this work. The firm gives you any access you need; never share a login in a message." }),
         r.tool_help.map(function (t) {
+          // Step 96b-3: a file from the Lawfecta Team's materials shows as its title only, never as a link to the file
           return h("div", { style: "margin:6px 0" }, h("b", { text: t.name }), h("ul", { style: "margin:4px 0 0 18px;padding:0" }, (t.links || []).slice(0, 6).map(function (l) {
             return h("li", null, h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.title || l.url, "aria-label": (l.title || l.url) + " (" + t.name + " help, opens in a new tab)" }));
-          })));
+          }).concat((t.team || []).slice(0, 6).map(function (x) {
+            return h("li", { class: "tool-team-file" }, h("span", { text: x.title }), h("span", { class: "small muted", text: " (From the Lawfecta Team's materials)" }));
+          }))));
         })));
       var refsB = referencesBlock(r.references); if (refsB) el.appendChild(refsB);
       // Files
@@ -16377,7 +16384,7 @@
       if (st.rule && (st.rule.name || st.rule.link)) tags.appendChild(h("span", { class: "dp-tag", text: "Rule: " + (st.rule.name || st.rule.link) + (st.rule.verify_by ? " (verify by " + st.rule.verify_by + ")" : "") }));
       if (showBasis) tags.appendChild(h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }));
       // Step 96b-2: a step that follows a tool's help page links to it
-      if (st.source_url) tags.appendChild(sourceLink(st, word + " " + n));
+      if (st.source_url || st.source_label) tags.appendChild(sourceTag(st, word + " " + n));
       if (!ro && (st.basis === "proposed" || st.basis === "unknown")) tags.appendChild(h("button", { class: "linkish dp-confirm", type: "button", "aria-label": "Confirm " + word + " " + n, onclick: function () { st.basis = "said"; dpChanged(); } }, "Confirm"));
       var tools = ro ? null : h("div", { class: "dp-tools" },
         h("button", { class: "linkish", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { s.open[i] = !open; dpRedraw(); } }, open ? "Hide details" : "Details"),
@@ -17145,7 +17152,7 @@
       c.appendChild(h("div", { class: "row" }, h("b", { class: "grow", text: (wf ? "Stage " : "Step ") + (i + 1) }),
         st.attorney_decides ? h("span", { class: "badge bad", text: "Attorney decides" }) : null,
         st.basis && BASIS[st.basis] ? h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }) : null,
-        st.source_url ? sourceLink(st, "step " + (i + 1)) : null,
+        st.source_url || st.source_label ? sourceTag(st, "step " + (i + 1)) : null,
         ro ? null : h("button", { class: "ghost small", type: "button", "aria-label": "Move step " + (i + 1) + " up", disabled: i === 0, onclick: function () { var x = d.steps.splice(i, 1)[0]; d.steps.splice(i - 1, 0, x); drawDocument(); } }, "↑"),
         ro ? null : h("button", { class: "ghost small", type: "button", "aria-label": "Remove step " + (i + 1), onclick: function () { d.steps.splice(i, 1); drawDocument(); } }, "Remove"),
         slot && !ro && imagesOn(d) ? addImageButton(slot, (wf ? "stage " : "step ") + (i + 1)) : null));
@@ -17322,6 +17329,10 @@
 
   // What a freelancer sees of a document on a gig (only their part), and reference documents
   // Step 96b-2: where a step comes from, when it follows one of the firm's tools' help pages
+  function sourceTag(st, what) {
+    if (st.source_url) return sourceLink(st, what);
+    return h("span", { class: "dp-tag dp-source", title: st.source_label, "aria-label": "Where " + what + " comes from: " + st.source_label, text: "From the Lawfecta Team's materials" });
+  }
   function sourceLink(st, what) {
     var host = ""; try { host = new URL(st.source_url).hostname; } catch (e) { host = ""; }
     return h("a", { class: "dp-tag dp-source", href: st.source_url, target: "_blank", rel: "noopener noreferrer", "aria-label": "The help page " + what + " follows" + (host ? ", on " + host : "") + " (opens in a new tab)",
@@ -17335,7 +17346,7 @@
     box.appendChild(h("p", { class: "doc-h" }, h("b", { text: "Steps" })));
     box.appendChild(h("ol", null, (b.steps || []).map(function (st) {
       return h("li", null, (st.stage ? st.stage + ": " : "") + st.text, st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
-        st.source_url ? h("div", { class: "small" }, sourceLink(st, "this step")) : null,
+        st.source_url || st.source_label ? h("div", { class: "small" }, sourceTag(st, "this step")) : null,
         st.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney inside the engagement before you go on." }) : null, imagesRead(st.images, gig));
     })));
     if (b.timing) box.appendChild(h("p", null, h("b", { text: "Timing: " }), b.timing));
@@ -18395,15 +18406,20 @@
     ai_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.", read_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.",
     own_key_failed: "Your own AI key did not work, so DELA did not write its note. Check your key on the AI keys page, then click \"Read again\"."
   };
+  // Step 96b-3: a help site that turns automatic readers away, and a note from the Lawfecta Team's materials
+  var TEAM_WORDS = "From the Lawfecta Team's materials";
+  function blockedLine(name) { return name + "'s help site does not let automatic readers in. The Lawfecta Team adds what DELA needs to know about it."; }
   function toolsBusy(list) { return (list || []).some(function (t) { return t.read_state === "reading"; }); }
   function toolCovers(c) { c = (c || []).slice(0, 3); return c.length <= 1 ? c.join("") : c.slice(0, -1).join(", ") + " and " + c[c.length - 1]; }
   function toolLine(t) {
     if (t.read_state === "reading") return "DELA is reading " + t.name + "'s help pages...";
+    if (t.read_state === "done" && t.from_team) return ((t.covers || []).length ? "Done: DELA knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: DELA knows how " + t.name + " works.") + " " + TEAM_WORDS + ".";
     if (t.read_state === "done") return (t.covers || []).length ? "Done: DELA knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: DELA read " + t.name + "'s help pages.";
+    if (t.read_state === "needs_you" && t.note === "blocked") return blockedLine(t.name);
     if (t.read_state === "needs_you") return TOOL_NOTE[t.note] || (t.note ? "DELA could not read this one: " + D.errorText(t.note) : TOOL_NOTE.no_help_pages);
     return start.reading ? "DELA reads this one when you click \"Continue\"." : "Not read yet.";
   }
-  function toolTag(t) { return t.read_state === "done" ? dwTag("Complete", "ready") : t.read_state === "needs_you" ? dwTag("Needs you", "held") : t.read_state === "reading" ? dwTag("Reading", "dw-blue") : dwTag("Not read yet", "off"); }
+  function toolTag(t) { return t.read_state === "done" ? dwTag("Complete", "ready") : t.read_state === "needs_you" && t.note === "blocked" ? dwTag("The Team adds it", "off") : t.read_state === "needs_you" ? dwTag("Needs you", "held") : t.read_state === "reading" ? dwTag("Reading", "dw-blue") : dwTag("Not read yet", "off"); }
   function toolsSummary(list) {
     var d = (list || []).filter(function (t) { return t.read_state === "done"; }).length, n = (list || []).filter(function (t) { return t.read_state === "needs_you"; }).length, r = (list || []).filter(function (t) { return t.read_state === "reading"; }).length;
     return [d ? "DELA learned " + d + (d === 1 ? " tool" : " tools") : "", r ? r + " still being read" : "", n ? n + " " + (n === 1 ? "needs" : "need") + " you" : ""].filter(Boolean).join("; ") + (d || r || n ? "." : "");

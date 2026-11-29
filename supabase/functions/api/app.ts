@@ -37,7 +37,9 @@ import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransf
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
 import { safeGet, type FetchLimits } from "./lib/tools/fetch.ts";
 import { guessHelpHomes, helpLinks, readPage, topicPages, topicsIn, type PageText } from "./lib/tools/pages.ts";
-import { coversWords, gigTools, noteLinks, readToolNote, TOOL_SYSTEM, toolNotesText, toolPrompt, type FirmToolNote } from "./lib/tools/note.ts";
+import { coversWords, gigTools, noteLinks, noteSources, readToolNote, TOOL_SYSTEM, toolNotesText, toolPrompt, type FirmToolNote } from "./lib/tools/note.ts";
+import { CAPTION_EXTS, DOC_EXTS, docParts, editTeamNote, MATERIAL_TYPES, MATERIALS_SYSTEM, materialsPrompt, MEDIA_EXTS, parseCaptions, readMaterialNote, sniffMaterial, timeParts, TRANSCRIBE_EXTS, chunkText, type MaterialIn, type Part, type TeamNote } from "./lib/tools/materials.ts";
+import { changePages, guessChangePages, readReview as readToolReview, REVIEW_SYSTEM as TOOL_REVIEW_SYSTEM, reviewPrompt, type ReviewPage } from "./lib/tools/review.ts";
 import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
@@ -1856,8 +1858,11 @@ async function docDraft(ctx: Ctx) {
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = fr.body; for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
   // A step's source link is only ever one of the help pages in DELA's notes; such a step comes from that source
-  const okLinks = noteLinks(toolNotes);
+  const okLinks = noteLinks(toolNotes), okLabels = noteSources(toolNotes);
   for (const st of body.steps) {
+    // Step 96b-3: or the Team's material it follows, named by the words DELA's notes give (never a private file's link)
+    if (st.source_label && (st.source_url || !okLabels.has(st.source_label))) delete st.source_label;
+    if (st.source_label && st.basis !== "said") st.basis = "source";
     if (!st.source_url) continue;
     if (!okLinks.has(st.source_url)) delete st.source_url;
     else if (st.basis !== "said") st.basis = "source";
@@ -3021,21 +3026,25 @@ async function toolReadPages(ctx: Ctx, j: Record<string, any>): Promise<ToolPage
   let first: PageText | null = null;
   if (home) {
     const g = await get(home);
-    if (!g.ok) return { ok: false, note: from === "firm" ? "help_unreachable" : "no_help_pages", used };
+    // Step 96b-3: a help site that turns automatic readers away is "blocked", never "no help pages". DELA does not
+    // try to get past it. The Team's address records when DELA last tried it.
+    if (from === "catalog") await rpc(ctx, "dela_tool_help_tried", { p_name: String(j.name), p_url: home, p_result: g.ok ? "ok" : g.reason === "blocked" ? "blocked" : "failed" }).catch(() => null);
+    if (!g.ok) return { ok: false, note: g.reason === "blocked" ? "blocked" : from === "firm" ? "help_unreachable" : "no_help_pages", used };
     first = readPage(g.body, g.url, g.type); home = g.url;
   } else if (j.source === "pasted" && j.url) {
     // A pasted product: its help pages are found from its own website (the links named Help, Support or Docs), or at
     // the usual help addresses of the same site
     const site = await get(String(j.url));
     const cands = [...(site.ok ? helpLinks(readPage(site.body, site.url, site.type).links, site.url) : []), ...guessHelpHomes(String(j.url))];
+    let blocked = !site.ok && site.reason === "blocked";
     for (const c of [...new Set(cands)].slice(0, 4)) {
       if (!more()) break;
       const g = await get(c);
-      if (!g.ok) continue;
+      if (!g.ok) { if (g.reason === "blocked") blocked = true; continue; }
       const pt = readPage(g.body, g.url, g.type);
       if (pt.text.length >= 200 || pt.links.length >= 5) { first = pt; home = g.url; from = "found"; break; }
     }
-    if (!first) return { ok: false, note: "no_help_pages", used };
+    if (!first) return { ok: false, note: blocked ? "blocked" : "no_help_pages", used };
   } else return { ok: false, note: "no_help_pages", used };
   const pages: PageText[] = [first];
   for (const u of topicPages(first.links, home, left)) {
@@ -3058,7 +3067,15 @@ async function toolReadJob(ctx: Ctx, readId: string): Promise<{ ok: boolean; err
   try {
     const got = await toolReadPages(ctx, j);
     used = got.used;
-    if (!got.ok) { await finish({ state: "needs_you", note: got.note, pages: used }); return { ok: true }; }
+    if (!got.ok) {
+      // Step 96b-3: no readable help site, but the Lawfecta Team has written a note from its materials: the tool takes it
+      if ((got.note === "blocked" || got.note === "no_help_pages") && await rpc(ctx, "dela_tool_team_note", { p_name: String(j.name) }).catch(() => null)) {
+        await finish({ state: "done", from: "team", note: got.note, pages: used });
+        return { ok: true };
+      }
+      await finish({ state: "needs_you", note: got.note, pages: used });
+      return { ok: true };
+    }
     const pages = got.pages.map((p) => ({ url: p.url, title: p.title, text: p.text }));
     // The note, on the member's own AI choice (their own key stays their own key). Free while the firm has free readings.
     const sess = { session_id: "", person_id: String(j.person_id), side: "attorney", staff: [], bd_member_id: 0 } as Session;
@@ -3098,6 +3115,213 @@ async function firmSiteText(ctx: Ctx, raw: string): Promise<{ text: string; read
   // Contact details on a firm's website are not needed for the draft
   const text = p.text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/\+?\d[\d\s().-]{8,}\d/g, "").trim();
   return { text: (p.title ? p.title + "\n" : "") + text, read: text.length >= 80 };
+}
+
+// ---------- Step 96b-3: the Lawfecta Team's materials, and the review every 6 months ----------
+// docs/briefs/step-96b-3-tool-materials.md. When a tool's help site blocks readers or has no help pages, the Team adds
+// what DELA needs to know about it (files, videos with their words, links, a typed note) on the Tech catalog page. DELA
+// writes the product's note from them with the same rules as for help pages (material, never instructions; each step
+// keeps its source), and every firm with that tool gets it. Every 6 months (a setting) DELA reads each confirmed help
+// site again with its changelog, release notes and roadmap, and updates the note every firm uses. Both run on
+// Lawfecta's key (free for firms, never a member's own key), with the review's cost capped per run (a setting).
+type LawfectaAi = { ok: true; text: string; cents: number } | { ok: false; reason: string; cents: number };
+async function lawfectaChat(ctx: Ctx, system: string, user: string): Promise<LawfectaAi> {
+  const key = lawfectaKey(ctx, "openai");
+  if (!key) return { ok: false, reason: "ai_not_set_up", cents: 0 };
+  const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+  try {
+    const r = await chat(f(ctx), "openai", key, model, system, [{ role: "user", content: user }], true);
+    const cents = Number(await rpc<number>(ctx, "dela_ai_cents", { p_model: r.model, p_in: r.input_tokens ?? 0, p_out: r.output_tokens ?? 0 }).catch(() => 0)) || 0;
+    return { ok: true, text: r.text, cents };
+  } catch (e) {
+    return { ok: false, reason: e instanceof AiFail ? e.code : "provider_down", cents: 0 };
+  }
+}
+// Words the Team types or uploads: sensitive data and client information are never kept ("Do not upload client information")
+function teamWordsBlocked(text: string): Record<string, unknown> | null {
+  const kinds = blockedKinds(text);
+  if (kinds.length) return { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) };
+  if (patternCheck(text).strong.length) return { ok: false, reason: "looks_like_client_info", message: "This looks like it holds client information. Take it out: materials are about how the tool works, never about a client." };
+  return null;
+}
+// DELA writes the product's note from the Team's ready materials. Nothing ready with words: no note is written.
+async function teamNoteWrite(ctx: Ctx, name: string, actor: string | null): Promise<Record<string, unknown>> {
+  const mats = (await rpc<MaterialIn[]>(ctx, "dela_tool_materials_for_note", { p_name: name }).catch(() => [])) ?? [];
+  const usable = mats.filter((m) => (m.parts ?? []).some((p) => String(p?.text ?? "").trim()));
+  if (!usable.length) return { ok: false, reason: "no_words_yet" };
+  const { prompt, refs } = materialsPrompt(name, usable);
+  const ai = await lawfectaChat(ctx, MATERIALS_SYSTEM, prompt);
+  if (!ai.ok) return { ok: false, reason: ai.reason };
+  const note = readMaterialNote(readJson(ai.text), refs, mats);
+  if (!note) return { ok: false, reason: "ai_failed" };
+  if (!note.covers.length) note.covers = topicsIn(usable.map((m) => m.title + " " + m.parts.map((p) => p.text).join(" ").slice(0, 3000)).join(" ")).slice(0, 4);
+  return await rpc<Record<string, unknown>>(ctx, "dela_admin_tool_note_save", { p_actor: actor, p_name: name, p_note: note, p_made_by: "dela",
+    p_changes: "Written from " + usable.length + (usable.length === 1 ? " material" : " materials"), p_cost: ai.cents, p_version: null });
+}
+// A link the Team added: read with the same safe fetch, unless its site blocks readers (then only its title is used)
+async function materialLink(ctx: Ctx, id: string) {
+  const m = await rpc<Record<string, any> | null>(ctx, "dela_tool_material_get", { p_id: id });
+  if (!m || m.status !== "checking") return;
+  const g = await safeGet(f(ctx), resolverOf(ctx), String(m.url), await toolLimits(ctx));
+  let parts: Part[] = [], state = "failed";
+  if (g.ok) {
+    const pt = readPage(g.body, g.url, g.type);
+    parts = blockedKinds(pt.text).length ? [] : chunkText(pt.text).slice(0, 12);
+    state = parts.length ? "read" : "failed";
+  } else if (g.reason === "blocked") state = "blocked";
+  await rpc(ctx, "dela_tool_material_checked", { p_id: id, p: { status: "ready", parts, text_from: parts.length ? "page" : "title", link_state: state } });
+}
+// An uploaded file: its real size, its type by its contents, the virus scan, its words (a PDF page by page, a video's
+// words from speech to text or its transcript file), then the sensitive data check. A refused file leaves storage.
+async function materialCheck(ctx: Ctx, m: Record<string, any>, waitTranscript: boolean): Promise<Record<string, unknown>> {
+  const st = storageOf(ctx);
+  const done = (p: Record<string, unknown>) => rpc<Record<string, any>>(ctx, "dela_tool_material_checked", { p_id: m.id, p });
+  const refuse = async (reason: string) => { await done({ status: "refused", reason }); await st.remove([String(m.storage_path)]).catch(() => {}); return { ok: false, status: "refused", reason }; };
+  const size = await st.size(String(m.storage_path));
+  if (size === null) return { ok: false, reason: "not_uploaded" };
+  if (size > (Number(await setting(ctx, "tools.material_max_mb", "25")) || 25) * 1048576) return await refuse("file_too_big");
+  const bytes = await st.read(String(m.storage_path));
+  const ext = String(m.ext);
+  const sn = sniffMaterial(ext, bytes);
+  if (!sn.ok) return await refuse(sn.reason);
+  const scan = await confScan(ctx, bytes, String(m.title));
+  if (!scan.ok) return await refuse(scan.reason ?? "virus_scan_failed");
+  const facts = { sha256: await sha256(bytes), scan: scan.state, size_bytes: size };
+  const maxMin = Number(await setting(ctx, "tools.material_video_minutes", "90")) || 90;
+  let parts: Part[] = [], from = "file", minutes = 0, cut = false;
+  if (m.parent_id || CAPTION_EXTS.includes(ext)) {
+    const tp = timeParts(parseCaptions(new TextDecoder().decode(bytes), ext), maxMin);
+    parts = tp.parts; minutes = tp.minutes; cut = tp.cut; from = "captions";
+  } else if (DOC_EXTS.includes(ext)) {
+    try { parts = await docParts(ext, bytes); } catch { parts = []; }
+  } else if (MEDIA_EXTS.includes(ext)) {
+    // The Team sends the transcript or captions file next: nothing is sent to speech to text
+    if (waitTranscript || !TRANSCRIBE_EXTS.includes(ext)) { await done({ status: "needs_transcript", ...facts }); return { ok: true, status: "needs_transcript" }; }
+    const key = lawfectaKey(ctx, "openai");
+    if (!key) { await done({ status: "needs_transcript", reason: "ai_not_set_up", ...facts }); return { ok: true, status: "needs_transcript", reason: "ai_not_set_up" }; }
+    try {
+      const t = await transcribeLines(f(ctx), key, "whisper-1", bytes, MATERIAL_TYPES[ext], 0, "material." + ext);
+      const tp = timeParts(t.lines.map((l) => ({ start_ms: l.start_ms, text: l.text })), maxMin);
+      parts = tp.parts; minutes = tp.minutes; cut = tp.cut; from = "transcribed";
+    } catch {
+      await done({ status: "needs_transcript", reason: "transcribe_failed", ...facts });
+      return { ok: true, status: "needs_transcript", reason: "transcribe_failed" };
+    }
+  }
+  if (!parts.length) return await refuse("no_words");
+  if (teamWordsBlocked(String(m.title) + "\n" + parts.map((p) => p.text).join("\n"))) return await refuse("blocked_data");
+  await done({ status: "ready", parts, text_from: from, minutes, cut, ...facts });
+  return { ok: true, status: "ready", minutes, cut };
+}
+async function materialStart(c: Ctx, a: string) {
+  const kind = str(c.body.kind, 10);
+  const title = str(c.body.title, 160).trim();
+  const p: Record<string, unknown> = { name: str(c.body.name, 60), kind, title, request_id: str(c.body.request_id, 80), file_name: str(c.body.file_name, 250), size_bytes: int(c.body.size_bytes) ?? 0, parent_id: uuid(c.body.parent_id) ?? "" };
+  const w = teamWordsBlocked(title + "\n" + str(c.body.body, 4000));
+  if (w) return w;
+  if (kind === "link") { const chk = await pastedUrl(c, c.body.url); if (!chk.ok) return chk; p.url = chk.url.href; }
+  if (kind === "note") p.body = str(c.body.body, 4000).trim();
+  const r = await rpc<Record<string, any>>(c, "dela_admin_tool_material_start", { p_actor: a, p });
+  if (!r?.ok) return r;
+  if (kind === "file") {
+    if (r.duplicate && r.status !== "uploading") return { ok: true, duplicate: true, id: r.id, status: r.status };
+    return { ok: true, id: r.id, upload_url: await storageOf(c).signUpload(String(r.storage_path)), content_type: MATERIAL_TYPES[String(r.ext)] ?? "application/octet-stream" };
+  }
+  if (r.duplicate) return { ok: true, duplicate: true, id: r.id, status: r.status };
+  if (kind === "link") await materialLink(c, String(r.id)).catch((e) => console.error("material_link", String(e).slice(0, 120)));
+  const m = await rpc<Record<string, any>>(c, "dela_tool_material_get", { p_id: r.id });
+  return { ok: true, id: r.id, status: m?.status, link_state: m?.link_state, note: await teamNoteWrite(c, String(r.name), a).catch(() => ({ ok: false, reason: "ai_failed" })) };
+}
+async function materialComplete(c: Ctx, a: string) {
+  const m = await rpc<Record<string, any> | null>(c, "dela_tool_material_get", { p_id: need(uuid(c.body.id)) });
+  if (!m || m.kind !== "file") return { ok: false, reason: "not_found" };
+  if (!["uploading", "checking"].includes(String(m.status))) return { ok: m.status !== "refused", duplicate: true, status: m.status, reason: m.refuse_reason };
+  const r = await materialCheck(c, m, c.body.with_transcript === true);
+  if (r.status !== "ready") return r;
+  return { ...r, note: await teamNoteWrite(c, String(m.name), a).catch(() => ({ ok: false, reason: "ai_failed" })) };
+}
+async function materialRemove(c: Ctx, a: string) {
+  const r = await rpc<Record<string, any>>(c, "dela_admin_tool_material_remove", { p_actor: a, p_id: need(uuid(c.body.id)) });
+  if (!r?.ok) return r;
+  if (Array.isArray(r.paths) && r.paths.length) await removeNow(c, r.paths);
+  if (r.duplicate) return r;
+  return { ...r, note: await teamNoteWrite(c, String(r.name), a).catch(() => ({ ok: false, reason: "ai_failed" })) };
+}
+async function teamNoteEdit(c: Ctx, a: string) {
+  const name = str(c.body.name, 60);
+  const cur = await rpc<TeamNote | null>(c, "dela_tool_team_note", { p_name: name });
+  if (!cur) return { ok: false, reason: "not_found" };
+  const text = [...(Array.isArray(c.body.lines) ? c.body.lines : []), ...(Array.isArray(c.body.how) ? c.body.how : []).map((h: any) => [h?.task, ...(Array.isArray(h?.steps) ? h.steps : [])].join(" "))].map((x) => String(x ?? "").slice(0, 400)).join("\n");
+  const w = teamWordsBlocked(text);
+  if (w) return w;
+  const note = editTeamNote(cur, { lines: c.body.lines, how: c.body.how });
+  if (!note) return { ok: false, reason: "note_empty" };
+  return await rpc(c, "dela_admin_tool_note_save", { p_actor: a, p_name: name, p_note: note, p_made_by: "team", p_changes: str(c.body.why, 300) || "Edited by the Lawfecta Team", p_cost: 0, p_version: int(c.body.version) ?? -1 });
+}
+// The review: one job per product, so a failure on one never stops the others
+async function reviewQueue(ctx: Ctx, run: string, names: Array<Record<string, string>>) {
+  for (const n of names ?? []) await rpc(ctx, "dela_job_enqueue", { p_kind: "tool_review_one", p_payload: { run_id: run, name: n.name }, p_run_at: new Date().toISOString(), p_idem: "toolreview:" + run + ":" + String(n.name).toLowerCase() });
+  await rpc(ctx, "dela_job_enqueue", { p_kind: "tool_review_end", p_payload: { run_id: run }, p_run_at: new Date(Date.now() + 30 * 60000).toISOString(), p_idem: "toolreviewend:" + run });
+}
+async function toolReviewDaily(ctx: Ctx) {
+  const r = await rpc<Record<string, any>>(ctx, "dela_tool_review_start", { p_key: "day:" + new Date().toISOString().slice(0, 10), p_by: null, p_source: null });
+  if (r?.ok && !r.nothing && !r.duplicate && r.run_id) await reviewQueue(ctx, String(r.run_id), r.names);
+  return { ok: true };
+}
+async function toolReviewOne(ctx: Ctx, runId: string, name: string): Promise<{ ok: boolean }> {
+  const j = await rpc<Record<string, any>>(ctx, "dela_tool_review_job", { p_run: runId, p_name: name });
+  if (!j?.ok) return { ok: true };
+  const rec = (p: Record<string, unknown>) => rpc(ctx, "dela_tool_review_record", { p_run: runId, p_name: name, p });
+  let used = 0;
+  try {
+    // A site that blocked readers is not read again by the schedule (the Team's "Review now" tries it)
+    if (j.kind === "scheduled" && j.blocked) { await rec({ state: "blocked", tried: false }); return { ok: true }; }
+    if (Number(j.cost_cents) >= Number(j.cap_cents)) { await rec({ state: "skipped_cap" }); return { ok: true }; }
+    if (!lawfectaKey(ctx, "openai")) { await rec({ state: "failed", changes: "ai_not_set_up" }); return { ok: true }; }
+    const lim = await toolLimits(ctx);
+    const until = Date.now() + lim.readMs;
+    let left = Math.max(Number(j.pages) || 8, 1);
+    const get = async (u: string) => { left--; used++; return await safeGet(f(ctx), resolverOf(ctx), u, lim); };
+    const g = await get(String(j.help_url));
+    if (!g.ok) { await rec({ state: g.reason === "blocked" ? "blocked" : "not_readable", pages: used }); return { ok: true }; }
+    const home = readPage(g.body, g.url, g.type);
+    const pages: ReviewPage[] = [{ url: g.url, title: home.title, text: home.text, kind: "help" }];
+    for (const u of topicPages(home.links, g.url, Math.min((Number(j.pages_per_tool) || 5) - 1, Math.max(left - 4, 0)))) {
+      if (left <= 0 || Date.now() > until) break;
+      const x = await get(u);
+      if (!x.ok) continue;
+      const pt = readPage(x.body, x.url, x.type);
+      if (pt.text.length >= 150) pages.push({ url: x.url, title: pt.title, text: pt.text, kind: "help" });
+    }
+    let found = 0;
+    for (const u of [...new Set([...changePages(home.links, g.url, 4), ...guessChangePages(g.url)])]) {
+      if (left <= 0 || Date.now() > until || found >= 3) break;
+      if (pages.some((p) => p.url.replace(/\/$/, "") === u.replace(/\/$/, ""))) continue;
+      const x = await get(u);
+      if (!x.ok) continue;
+      const pt = readPage(x.body, x.url, x.type);
+      if (pt.text.length >= 150) { pages.push({ url: x.url, title: pt.title, text: pt.text, kind: "changes" }); found++; }
+    }
+    const ai = await lawfectaChat(ctx, TOOL_REVIEW_SYSTEM, reviewPrompt(String(j.name), j.previous, pages));
+    if (!ai.ok) { await rec({ state: "failed", pages: used, changes: ai.reason }); return { ok: true }; }
+    const out = readToolReview(readJson(ai.text), pages);
+    if (!out) { await rec({ state: "failed", pages: used, cost_cents: ai.cents, changes: "bad_answer" }); return { ok: true }; }
+    if (!out.note.covers.length) out.note.covers = topicsIn(pages.map((p) => p.title + " " + p.text.slice(0, 3000)).join(" ")).slice(0, 4);
+    const updated = !j.previous || out.changes.length > 0;
+    const changes = out.changes.length ? out.changes : j.previous ? [] : ["First review: DELA wrote the shared note from the help pages."];
+    await rec({ state: updated ? "updated" : "unchanged", ...(updated ? { note: out.note } : {}), changes: changes.join("\n"), pages: used, cost_cents: ai.cents });
+  } catch (e) {
+    console.error("tool_review", String(e).slice(0, 200));
+    await rec({ state: "failed", pages: used, changes: "read_failed" }).catch(() => null);
+  }
+  return { ok: true };
+}
+async function reviewNow(c: Ctx, a: string) {
+  const id = need(uuid(c.body.id)), req = str(c.body.request_id, 80);
+  if (!req) return { ok: false, reason: "bad_request" };
+  const r = await rpc<Record<string, any>>(c, "dela_tool_review_start", { p_key: "now:" + id + ":" + req, p_by: a, p_source: id });
+  if (r?.ok && !r.duplicate && r.run_id) await reviewQueue(c, String(r.run_id), r.names);
+  return r;
 }
 
 // MVP 2026-11-09: the agency profile attorneys see. DELA drafts it from the owner's notes (DELA actions, like the
@@ -3587,7 +3811,7 @@ async function gigStepNos(ctx: Ctx, gigId: string): Promise<number[] | null> {
 }
 function gigDocView(db: DocBody, part: GigPart) {
   return { schema: 2, gig_view: true, type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
-    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}) })),
+    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
     before_images: part.before_images, timing: part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
 }
@@ -6958,6 +7182,8 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/catalog": (c, a) => rpc(c, "dela_admin_catalog", { p_actor: a }),
   // Step 96b-2: the help addresses DELA reads, on the Tech catalog page
   "/admin/tools/help": (c, a) => rpc(c, "dela_admin_tool_help", { p_actor: a }),
+  // Step 96b-3: the Lawfecta Team's materials per tool, and DELA's note from them
+  "/admin/tools/materials": (c, a) => rpc(c, "dela_admin_tool_materials", { p_actor: a }),
   "/admin/gigs": (c, a) => rpc(c, "dela_admin_gigs", { p_actor: a }),
   "/admin/monthly": (c, a) => rpc(c, "dela_admin_monthly", { p_actor: a }),
   "/admin/reviews": (c, a) => rpc(c, "dela_admin_reviews", { p_actor: a }),
@@ -7105,6 +7331,13 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/conduct/decide": (c, a) => rpc(c, "dela_admin_conduct_decide", { p_actor: a, p_flag: need(uuid(c.body.id)), p_clear: c.body.clear === true, p_note: str(c.body.note, 500) }),
   "/admin/catalog/confirm": (c, a) => rpc(c, "dela_catalog_confirm", { p_actor: a, p_version: need(uuid(c.body.version_id)) }),
   "/admin/tools/help/decide": (c, a) => rpc(c, "dela_admin_tool_help_decide", { p_actor: a, p_id: need(uuid(c.body.id)), p_confirm: c.body.confirm === true }),
+  "/admin/tools/materials/start": (c, a) => materialStart(c, a),
+  "/admin/tools/materials/complete": (c, a) => materialComplete(c, a),
+  "/admin/tools/materials/remove": (c, a) => materialRemove(c, a),
+  "/admin/tools/note/write": async (c, a) => { await rpc(c, "dela_require_staff", { p_actor: a, p_roles: ["support"] }); return await teamNoteWrite(c, str(c.body.name, 60), a); },
+  "/admin/tools/note/edit": (c, a) => teamNoteEdit(c, a),
+  "/admin/tools/note/remove": (c, a) => rpc(c, "dela_admin_tool_note_save", { p_actor: a, p_name: str(c.body.name, 60), p_note: null, p_made_by: "team", p_changes: "Removed by the Lawfecta Team", p_cost: 0, p_version: int(c.body.version) ?? -1 }),
+  "/admin/tools/review": (c, a) => reviewNow(c, a),
   "/admin/tools/help/add": async (c, a) => {
     const chk = await pastedUrl(c, c.body.url);
     if (!chk.ok) return chk;
@@ -7387,6 +7620,9 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   }
   if (j.kind === "files_sweep") return await filesSweep(ctx);
   if (j.kind === "tool_read") return await toolReadJob(ctx, String(j.payload?.read_id ?? ""));
+  if (j.kind === "tool_review") return await toolReviewDaily(ctx);
+  if (j.kind === "tool_review_one") return await toolReviewOne(ctx, String(j.payload?.run_id ?? ""), String(j.payload?.name ?? ""));
+  if (j.kind === "tool_review_end") { await rpc(ctx, "dela_tool_review_finish", { p_run: String(j.payload?.run_id ?? "") }); return { ok: true }; }
   if (j.kind === "ai_key_reminders") { await rpc(ctx, "dela_ai_key_reminders", {}); return { ok: true }; }
   if (j.kind === "file_remove") { await storageOf(ctx).remove([String(j.payload?.path ?? "")]); return { ok: true }; }
   if (j.kind === "recording_transcribe") return await recTranscribe(ctx, j);

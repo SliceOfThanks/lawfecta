@@ -191,6 +191,9 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     t = await waitFor(p, "Help addresses DELA reads", 10000);
     await waitFor(p, "https://support.casetool.example/hc", 10000);
     ok((await text(p)).includes("Found while reading for a firm"), "the address DELA found for CaseTool Pro waits for the Team as \"Proposed\"");
+    // Step 96b-3: the confirmed Clio address DELA read shows when it was last tried, offers "Review now", and does not block readers
+    const clioRow = await sr(p, "const tr = [...r.querySelectorAll('#tool-help-table tr')].find((x) => x.textContent.includes('https://help.clio.com') && x.textContent.includes('Confirmed')); return tr ? tr.textContent : ''");
+    ok(/Nov|Dec|Jan|\d{1,2}:\d{2}/.test(clioRow) && clioRow.includes("Review now") && !clioRow.includes("Blocks readers"), "Clio's address shows when DELA last read it, and \"Review now\": " + clioRow);
     await dela(p).getByRole("button", { name: "Confirm CaseTool Pro: https://support.casetool.example/hc" }).click();
     // The card is drawn again once the decision is saved: CaseTool Pro's row then has no "Confirm" button
     await p.waitForFunction(() => ![...document.querySelector(".dela-host").shadowRoot.querySelectorAll("#tool-help button")].some((b) => (b.getAttribute("aria-label") || "").startsWith("Confirm CaseTool Pro")), null, { timeout: 10000 });

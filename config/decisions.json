@@ -1411,6 +1411,60 @@
           "note": "Each one is checked again: public https addresses only."
         },
         {
+          "key": "tools.material_max_mb",
+          "label": "Largest file the Lawfecta Team adds as material for a tool",
+          "value": 25,
+          "unit": "MB",
+          "status": "R",
+          "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
+          "note": "The same as the file storage limit and the most DELA can send to speech to text at once. A longer video goes in as its transcript or captions file."
+        },
+        {
+          "key": "tools.materials_per_tool",
+          "label": "Most materials (files, links and notes) for one tool",
+          "value": 20,
+          "unit": "materials",
+          "status": "R",
+          "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
+          "note": ""
+        },
+        {
+          "key": "tools.material_video_minutes",
+          "label": "Most minutes of one video or recording DELA learns from",
+          "value": 90,
+          "unit": "minutes",
+          "status": "R",
+          "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
+          "note": "What is said after this is not used."
+        },
+        {
+          "key": "tools.review_months",
+          "label": "How often DELA reviews what it knows about each tool",
+          "value": 6,
+          "unit": "months",
+          "status": "R",
+          "source": "Stacey 2026-11-29 (every 6 months)",
+          "note": "DELA reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses."
+        },
+        {
+          "key": "tools.review_pages_per_source",
+          "label": "Most pages DELA reads for one tool in a review",
+          "value": 8,
+          "unit": "pages",
+          "status": "R",
+          "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
+          "note": "The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages."
+        },
+        {
+          "key": "tools.review_cost_cap_cents",
+          "label": "Most Lawfecta spends on AI in one review run",
+          "value": 300,
+          "unit": "cents",
+          "status": "R",
+          "source": "Claude 2026-11-29 (step 96b-3, acceleration mode)",
+          "note": "Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day."
+        },
+        {
           "key": "guide.ai_replies_per_day",
           "label": "Free answers a member can get from the DELA guide each day",
           "value": 20,

@@ -201,10 +201,10 @@ export async function transcribe(f: typeof fetch, plainKey: string, model: strin
 
 // Speech to text with times (for recordings). whisper-1 returns timed segments; newer models return one block of text,
 // which is then timed as one line across the part.
-export async function transcribeLines(f: typeof fetch, plainKey: string, model: string, audio: Uint8Array, mime: string, partMs: number): Promise<{ lines: Array<{ start_ms: number; end_ms: number; text: string }>; model: string }> {
+export async function transcribeLines(f: typeof fetch, plainKey: string, model: string, audio: Uint8Array, mime: string, partMs: number, fileName = "speech.webm"): Promise<{ lines: Array<{ start_ms: number; end_ms: number; text: string }>; model: string }> {
   return await withModel(f, plainKey, model, pickTranscribeModel, async (m) => {
     const form = new FormData();
-    form.append("file", new Blob([audio as Uint8Array<ArrayBuffer>], { type: mime || "audio/webm" }), "speech.webm");
+    form.append("file", new Blob([audio as Uint8Array<ArrayBuffer>], { type: mime || "audio/webm" }), fileName);
     form.append("model", m);
     form.append("response_format", m === "whisper-1" ? "verbose_json" : "json");
     const r = await openaiFetch(f, plainKey, "/audio/transcriptions", { method: "POST", body: form });

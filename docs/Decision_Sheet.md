@@ -235,6 +235,12 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Longest DELA waits for one help page | 8 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
 | Longest DELA spends reading one tool's help pages | 60 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
 | Most redirects DELA follows for one help page. Each one is checked again: public https addresses only. | 3 redirects | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Largest file the Lawfecta Team adds as material for a tool. The same as the file storage limit and the most DELA can send to speech to text at once. A longer video goes in as its transcript or captions file. | 25 MB | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Most materials (files, links and notes) for one tool | 20 materials | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Most minutes of one video or recording DELA learns from. What is said after this is not used. | 90 minutes | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| How often DELA reviews what it knows about each tool. DELA reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses. | 6 months | Suggested | Stacey 2026-11-29 (every 6 months) | |
+| Most pages DELA reads for one tool in a review. The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages. | 8 pages | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Most Lawfecta spends on AI in one review run. Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day. | $3 | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
 | Free answers a member can get from the DELA guide each day. Lawfecta's key; does not use DELA actions. The work the guide leads to counts as usual. | 20 answers a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | Hours the DELA guide stays closed after the member pauses it. It opens sooner when something new needs the member, such as a new gig that fits. | 24 hours | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | New gig alerts a freelancer can get each day. One alert per gig per freelancer. | 3 alerts a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |

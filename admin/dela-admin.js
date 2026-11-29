@@ -2458,9 +2458,11 @@
           })))) : h("p", { class: "muted", text: "No uploads yet." }));
       var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
       var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses DELA reads" }), h("p", { class: "muted", text: "Loading..." }));
-      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, helpCard, hist));
+      var matCard = h("div", { class: "card", id: "tool-materials" }, h("h2", { text: "What DELA knows when a help site cannot be read" }), h("p", { class: "muted", text: "Loading..." }));
+      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, helpCard, matCard, hist));
       categoriesCard(cats);
       toolHelpCard(helpCard);
+      toolMaterialsCard(matCard);
     }).catch(fail);
   }
   // Step 96b-2: the help address of each product, which DELA reads for firms that use it. An address DELA found or a firm
@@ -2476,7 +2478,7 @@
       var rows = d.sources || [];
       if (!rows.length) card.appendChild(h("p", { class: "muted", text: "No help addresses yet." }));
       else card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "tool-help-table" },
-        h("thead", null, h("tr", null, ["Product", "Help address", "State", "From", "Firms using it", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("thead", null, h("tr", null, ["Product", "Help address", "State", "From", "Firms using it", "Last tried", ""].map(function (t) { return h("th", { text: t }); }))),
         h("tbody", null, rows.map(function (x) {
           var act = function (confirm) {
             return h("button", { class: confirm ? "blue small" : "ghost small", type: "button", "aria-label": (confirm ? "Confirm " : "Reject ") + x.name + ": " + x.help_url, onclick: function () {
@@ -2488,8 +2490,21 @@
             h("td", { "data-label": "State" }, h("span", { class: "badge " + (x.state === "confirmed" ? "ready" : x.state === "proposed" ? "held" : ""), text: { confirmed: "Confirmed", proposed: "Proposed", rejected: "Rejected" }[x.state] || x.state })),
             h("td", { "data-label": "From", text: { seed: "Claude's starting list", firm: "Found while reading for a firm", team: "Added by the Team" }[x.proposed_by] || x.proposed_by }),
             h("td", { "data-label": "Firms using it", text: String(x.firms) }),
-            h("td", null, x.state !== "confirmed" ? act(true) : null, x.state !== "rejected" ? act(false) : null));
+            // Step 96b-3: an address that turns automatic readers away, and when DELA last read or reviewed it
+            h("td", { "data-label": "Last tried" }, x.last_result === "blocked" ? h("span", { class: "badge bad", text: "Blocks readers" }) : null,
+              h("span", { class: "small", text: (x.last_tried_at ? " " + D.dateTime(x.last_tried_at) : x.last_result ? "" : "Not tried yet") + (x.reviewed_at ? ". Reviewed " + D.dateTime(x.reviewed_at) : "") +
+                (x.review ? " (" + ({ updated: "updated", unchanged: "nothing changed", blocked: "blocks readers", not_readable: "could not be read", failed: "did not finish", skipped_cap: "waits for the next day" }[x.review.state] || x.review.state) + ")" : "") +
+                (x.materials ? ". Team materials: " + x.materials : "") })),
+            h("td", null, x.state !== "confirmed" ? act(true) : null, x.state !== "rejected" ? act(false) : null, x.state === "confirmed" ? reviewBtn(x) : null));
         })))));
+      function reviewBtn(x) {
+        var b = h("button", { class: "ghost small", type: "button", "aria-label": "Review now: " + x.name }, "Review now");
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          api.post("/admin/tools/review", { id: x.id, request_id: "rv-" + Date.now() }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok("DELA is reviewing " + x.name + ". Reload this page in a minute or two to see what changed."); }).catch(function (e) { b.disabled = false; fail(e); });
+        });
+        return b;
+      }
       var nm = h("input", { type: "text", maxlength: "60", id: "tool-help-name", "aria-label": "Product name", placeholder: "Clio" });
       var url = h("input", { type: "url", maxlength: "500", id: "tool-help-url", "aria-label": "Help address", placeholder: "https://help.example.com" });
       var add = h("button", { class: "blue small", type: "button", id: "tool-help-add" }, "Add and confirm");
@@ -2502,6 +2517,188 @@
       });
       card.appendChild(h("h3", { text: "Add a help address" }));
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, nm, url, add));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  // Step 96b-3: what DELA knows about a tool when its help site cannot be read. The Team adds files (PDF, Word, text),
+  // videos and recordings with their words, links and a typed note for one product; DELA writes the product's note from
+  // them, which every firm with that tool uses. Files stay in private storage. Nobody may upload client information.
+  var MAT_STATE = { ready: "Ready", uploading: "Uploading", checking: "Checking", needs_transcript: "Waits for its transcript", refused: "Refused" };
+  var MAT_REASON = { blocked_data: "it looks like it holds sensitive data or client information", wrong_type: "the file is not the type its name says", active_content: "the file holds scripts or macros",
+    damaged: "the file could not be opened", no_words: "DELA found no words in it", file_too_big: "the file is too big", virus_found: "the virus scan found a problem", virus_scan_failed: "the virus scan did not answer",
+    virus_scan_not_set_up: "the virus scan is not set up", transcribe_failed: "speech to text did not work: add its transcript or captions file", ai_not_set_up: "speech to text is not set up: add its transcript or captions file" };
+  var MAT_ERR = { file_type: "DELA takes PDF, Word (DOCX), TXT, MD, MP4, MOV, M4A, MP3, WEBM, VTT and SRT files.", transcript_type: "A transcript or captions file is VTT, SRT or TXT.",
+    too_many_materials: "This tool has as many materials as it may hold. Remove one first.", not_a_help_source: "Add the tool's help address first, in \"Help addresses DELA reads\" above.",
+    note_too_short: "Write a little more in the note.", https_only: "Use the page's https address.", private_address: "That address is inside a private network.", bad_url: "That does not look like a website address.",
+    tool_not_found: "DELA could not find that website. Check the address.", sensitive_data: "That looks like sensitive data. Take it out: materials are about how the tool works, never about a client.",
+    looks_like_client_info: "That looks like client information. Take it out: materials are about how the tool works, never about a client.", changed_meanwhile: "Someone changed the note meanwhile. The page shows the newest one; edit again.",
+    note_empty: "Keep at least one line or one task.", no_words_yet: "No material with words is ready yet.", upload_failed: "The upload did not finish. Try again." };
+  var matPick = "";
+  function matKind(m) { return m.kind === "link" ? "Link" : m.kind === "note" ? "Typed note" : { pdf: "PDF", docx: "Word", txt: "Text", md: "Text", mp4: "Video", mov: "Video", webm: "Video", m4a: "Recording", mp3: "Recording", vtt: "Captions", srt: "Captions" }[m.ext] || "File"; }
+  function matSay(p) { return MAT_ERR[p && p.reason] || (p && p.message) || D.errorText((p && p.reason) || "server_error"); }
+  function toolMaterialsCard(card) {
+    api.get("/admin/tools/materials").then(function (r) {
+      var d = r.data || r;
+      D.clear(card);
+      card.appendChild(h("h2", { text: "What DELA knows when a help site cannot be read" }));
+      if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
+      var L = d.limits || {};
+      card.appendChild(h("p", { class: "small muted", text: "When a tool's help site does not let automatic readers in, or has no help pages, add what DELA needs to know about the tool here: its guides and help files, videos, links and a short note. DELA writes the tool's note from them, and every firm that uses the tool gets it (shown as \"From the Lawfecta Team's materials\"). Files stay private: firms and freelancers see only their titles. DELA reviews this every " + L.review_months + " months." }));
+      card.appendChild(h("p", { class: "notice", id: "tm-warning", text: "Do not upload client information. Materials are about how the tool works: no client names, matters, account numbers or logins." }));
+      var names = (d.names || []).slice();
+      (d.products || []).forEach(function (p) { if (names.indexOf(p.name) < 0) names.push(p.name); });
+      if (!names.length) { card.appendChild(h("p", { class: "muted", text: "No tools yet. Add a help address above first." })); return; }
+      var withM = (d.products || []).filter(function (p) { return p.materials.length || p.note || p.blocked; }).map(function (p) { return p.name; });
+      if (!matPick || names.indexOf(matPick) < 0) matPick = withM[0] || names[0];
+      var sel = h("select", { id: "tm-name", "aria-label": "Tool" }, names.map(function (n) { return h("option", { value: n, text: n + (withM.indexOf(n) >= 0 ? " (has materials or blocks readers)" : ""), selected: n === matPick }); }));
+      sel.addEventListener("change", function () { if (sel.value === matPick) return; matPick = sel.value; toolMaterialsCard(card); });
+      card.appendChild(h("div", { class: "row", style: "gap:8px;align-items:center" }, h("label", { for: "tm-name", text: "Tool" }), sel));
+      var p = (d.products || []).filter(function (x) { return x.name === matPick; })[0] || { name: matPick, materials: [], note: null, history: [], firms: 0, firms_team: 0 };
+      var box = h("div", { id: "tm-product", "data-tool": p.name });
+      card.appendChild(box);
+      var again = function () { toolMaterialsCard(card); };
+      box.appendChild(h("p", { class: "small", id: "tm-status", text: (p.blocked ? p.name + "'s help site blocks readers. " : "") + (p.firms === 1 ? "1 firm uses " : p.firms + " firms use ") + p.name + "; " +
+        (p.firms_team === 1 ? "1 gets" : p.firms_team + " get") + " DELA's note from these materials." }));
+      if (p.old) box.appendChild(h("p", { class: "notice", text: "These materials are older than " + L.review_months + " months. Check they are still current." }));
+      // The materials
+      box.appendChild(h("h3", { text: "Materials (" + p.materials.length + " of " + L.per_tool + ")" }));
+      if (!p.materials.length) box.appendChild(h("p", { class: "muted", id: "tm-none", text: "No materials for " + p.name + " yet." }));
+      else box.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "tm-table" },
+        h("thead", null, h("tr", null, ["Material", "Kind", "State", "Added", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, p.materials.map(function (m) {
+          var state = (MAT_STATE[m.status] || m.status) + (m.status === "refused" && m.reason ? ": " + (MAT_REASON[m.reason] || m.reason) : "") +
+            (m.status === "ready" && m.minutes ? ", " + m.minutes + " minutes" + (m.cut ? " (only the first " + L.video_minutes + " used)" : "") : "") +
+            (m.status === "ready" && m.text_from === "transcribed" ? ", words from speech to text" : "") + (m.transcript ? ", words from " + m.transcript : "") +
+            (m.kind === "link" && m.link_state === "blocked" ? ", the site blocks readers: DELA uses only its title" : m.kind === "link" && m.link_state === "failed" ? ", DELA could not read the page: only its title is used" : "");
+          var rm = h("button", { class: "ghost small", type: "button", "aria-label": "Remove " + m.title }, "Remove");
+          rm.addEventListener("click", function () {
+            rm.disabled = true;
+            api.post("/admin/tools/materials/remove", { id: m.id }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok(m.title + " removed"); again(); }).catch(function (e) { rm.disabled = false; fail(e); });
+          });
+          return h("tr", { "data-material": m.title }, h("td", { "data-label": "Material" }, m.kind === "link" ? h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", text: m.title }) : h("b", { text: m.title })),
+            h("td", { "data-label": "Kind", text: matKind(m) }),
+            h("td", { "data-label": "State" }, h("span", { class: "badge " + (m.status === "ready" ? "ready" : m.status === "refused" ? "bad" : "held"), text: MAT_STATE[m.status] || m.status }), h("span", { class: "small", text: state.slice((MAT_STATE[m.status] || m.status).length) })),
+            h("td", { "data-label": "Added", text: (m.by ? m.by + ", " : "") + D.dateTime(m.created_at) }), h("td", null, rm));
+        })))));
+      // DELA's note
+      box.appendChild(h("h3", { text: "DELA's note on " + p.name }));
+      var nb = h("div", { id: "tm-note" });
+      box.appendChild(nb);
+      var n = p.note && p.note.note;
+      var write = h("button", { class: "blue small", type: "button", id: "tm-write" }, n ? "Write the note again" : "Write the note");
+      write.addEventListener("click", function () {
+        write.disabled = true; write.textContent = "DELA is writing...";
+        api.post("/admin/tools/note/write", { name: p.name }).then(function (y) { var q = y.data || y; if (!q.ok) { write.disabled = false; write.textContent = "Write the note"; D.toast(app, matSay(q), true); return; } ok("DELA wrote the note on " + p.name); again(); }).catch(function (e) { write.disabled = false; fail(e); });
+      });
+      if (!n) nb.appendChild(h("p", { class: "muted", text: p.note ? "The note was removed. Click \"Write the note\" to have DELA write it again from the materials." : "No note yet. DELA writes it when a material is ready." }));
+      else {
+        nb.appendChild(h("p", { class: "small muted", text: "Version " + p.note.version + ", " + (p.note.made_by === "team" ? "edited by " + (p.note.by || "the Team") : "written by DELA") + ", " + D.dateTime(p.note.at) + (p.note.changes ? ". " + p.note.changes : "") }));
+        nb.appendChild(h("ul", { class: "ft-lines", id: "tm-lines" }, (n.lines || []).map(function (l) { return h("li", { text: l }); })));
+        (n.how || []).forEach(function (t, i) {
+          nb.appendChild(h("div", { class: "tm-task", style: "margin:6px 0" }, h("b", { text: "To " + t.task }), h("ol", { style: "margin:2px 0 0 18px;padding:0" }, (t.steps || []).map(function (x) { return h("li", { text: x }); })),
+            t.url ? h("div", { class: "small" }, h("span", { text: "Source: " }), h("a", { href: t.url, target: "_blank", rel: "noopener noreferrer", text: t.url })) : t.source ? h("div", { class: "small", text: "Source: " + t.source }) : null));
+        });
+        var edit = h("button", { class: "ghost small", type: "button", id: "tm-edit" }, "Edit the note");
+        var rmn = h("button", { class: "ghost small", type: "button", id: "tm-remove-note" }, "Remove the note");
+        rmn.addEventListener("click", function () {
+          rmn.disabled = true;
+          api.post("/admin/tools/note/remove", { name: p.name, version: p.note.version }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(matSay(q)); ok("The note on " + p.name + " is removed"); again(); }).catch(function (e) { rmn.disabled = false; fail(e); });
+        });
+        edit.addEventListener("click", function () {
+          D.clear(nb);
+          var lines = h("textarea", { id: "tm-edit-lines", rows: "4", "aria-label": "The three lines, one on each row" });
+          lines.value = (n.lines || []).join("\n");
+          nb.appendChild(h("label", { for: "tm-edit-lines", class: "small", text: "The three lines, one on each row" }));
+          nb.appendChild(lines);
+          var tasks = (n.how || []).map(function (t, i) {
+            var task = h("input", { type: "text", id: "tm-edit-task-" + i, maxlength: "120", "aria-label": "Task " + (i + 1) }); task.value = t.task;
+            var steps = h("textarea", { id: "tm-edit-steps-" + i, rows: "3", "aria-label": "Steps of task " + (i + 1) + ", one on each row" }); steps.value = (t.steps || []).join("\n");
+            nb.appendChild(h("div", { style: "margin:8px 0" }, h("label", { for: "tm-edit-task-" + i, class: "small", text: "Task " + (i + 1) + " (empty it to drop the task)" }), task, steps));
+            return { task: task, steps: steps };
+          });
+          var save = h("button", { class: "blue small", type: "button", id: "tm-edit-save" }, "Save the note");
+          save.addEventListener("click", function () {
+            save.disabled = true;
+            var rows = function (v) { return v.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); };
+            api.post("/admin/tools/note/edit", { name: p.name, version: p.note.version, lines: rows(lines.value), how: tasks.map(function (t) { return { task: t.task.value.trim(), steps: rows(t.steps.value) }; }) }).then(function (y) {
+              var q = y.data || y; if (!q.ok) { save.disabled = false; D.toast(app, matSay(q), true); if (q.reason === "changed_meanwhile") again(); return; } ok("The note on " + p.name + " is saved"); again();
+            }).catch(function (e) { save.disabled = false; fail(e); });
+          });
+          nb.appendChild(h("div", { class: "row", style: "gap:8px" }, save, h("button", { class: "ghost small", type: "button", onclick: again }, "Cancel")));
+        });
+        nb.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, edit, write, rmn));
+      }
+      if (!n) nb.appendChild(h("div", { class: "row" }, write));
+      // Adding materials
+      box.appendChild(h("h3", { text: "Add material for " + p.name }));
+      box.appendChild(h("p", { class: "small notice", text: "Do not upload client information." }));
+      var rid = function () { return "tm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
+      var file = h("input", { type: "file", id: "tm-file", accept: ".pdf,.docx,.txt,.md,.mp4,.mov,.m4a,.mp3,.webm,.vtt,.srt", "aria-label": "File" });
+      var ftitle = h("input", { type: "text", id: "tm-file-title", maxlength: "160", "aria-label": "Title of the file", placeholder: "Clio billing guide" });
+      var trans = h("input", { type: "file", id: "tm-transcript", accept: ".vtt,.srt,.txt", "aria-label": "Transcript or captions (for a video or recording)" });
+      var addFile = h("button", { class: "blue small", type: "button", id: "tm-add-file" }, "Add the file");
+      var fsay = h("p", { class: "small", role: "status", id: "tm-file-say" });
+      var put = function (f, extra) {
+        return api.post("/admin/tools/materials/start", { name: p.name, kind: "file", file_name: f.name, size_bytes: f.size, title: extra.title || "", parent_id: extra.parent || "", request_id: rid() }).then(function (y) {
+          var q = y.data || y; if (!q.ok) throw q; if (q.duplicate) return q;
+          return fetch(q.upload_url, { method: "PUT", headers: { "content-type": q.content_type, "x-upsert": "false" }, body: f }).then(function (res) {
+            if (!res.ok) throw { reason: "upload_failed" };
+            return api.post("/admin/tools/materials/complete", { id: q.id, with_transcript: !!extra.wait });
+          }).then(function (z) { var c = z.data || z; c.id = q.id; return c; });
+        });
+      };
+      addFile.addEventListener("click", function () {
+        if (!file.files.length) { fsay.textContent = "Choose the file first."; return; }
+        var f = file.files[0], t = trans.files.length ? trans.files[0] : null;
+        if (f.size > L.max_mb * 1048576) { fsay.textContent = "That file is bigger than " + L.max_mb + " MB. For a long video, add its transcript or captions file on its own, and the video's link below."; return; }
+        addFile.disabled = true; fsay.textContent = "Uploading and checking...";
+        put(f, { title: ftitle.value.trim(), wait: !!t }).then(function (c) {
+          if (c.ok === false && c.status === "refused") throw c;
+          if (!t) return c;
+          fsay.textContent = "Uploading the transcript...";
+          return put(t, { title: t.name, parent: c.id }).then(function (x) { if (x.ok === false) throw x; return x; });
+        }).then(function (c) {
+          addFile.disabled = false;
+          ok(c.status === "needs_transcript" ? "Added. It waits for its transcript or captions file." : "Added: DELA learned from it");
+          again();
+        }).catch(function (e) { addFile.disabled = false; fsay.textContent = e && e.status === "refused" ? "Refused: " + (MAT_REASON[e.reason] || e.reason) + "." : matSay(e && e.reason ? e : { reason: e && e.message }); });
+      });
+      box.appendChild(h("div", { class: "tm-add", id: "tm-add-file-box" }, h("h4", { text: "A file" }),
+        h("p", { class: "small muted", text: "PDF, Word (DOCX), TXT or MD, up to " + L.max_mb + " MB. Video or recording (MP4, M4A, MP3, WEBM): DELA writes down what is said, up to " + L.video_minutes + " minutes. For a MOV file, add its transcript or captions file (VTT, SRT or TXT) with it; for a video bigger than " + L.max_mb + " MB, add its transcript or captions file on its own and the video's link below." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-file", class: "small", text: "File" }), file, h("label", { for: "tm-file-title", class: "small", text: "Title" }), ftitle),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-transcript", class: "small", text: "Transcript or captions (VTT, SRT or TXT), for a video or recording" }), trans), addFile, fsay));
+      var link = h("input", { type: "url", id: "tm-link", maxlength: "500", "aria-label": "Link address", placeholder: "https://www.example.com/guide" });
+      var ltitle = h("input", { type: "text", id: "tm-link-title", maxlength: "160", "aria-label": "Title of the link" });
+      var addLink = h("button", { class: "blue small", type: "button", id: "tm-add-link" }, "Add the link");
+      var lsay = h("p", { class: "small", role: "status", id: "tm-link-say" });
+      addLink.addEventListener("click", function () {
+        if (!link.value.trim()) { lsay.textContent = "Paste the link first."; return; }
+        addLink.disabled = true; lsay.textContent = "Adding...";
+        api.post("/admin/tools/materials/start", { name: p.name, kind: "link", url: link.value, title: ltitle.value.trim(), request_id: rid() }).then(function (y) {
+          var q = y.data || y; addLink.disabled = false; if (!q.ok) { lsay.textContent = matSay(q); return; } ok(q.link_state === "blocked" ? "Added. Its site blocks readers, so DELA uses its title only." : "Link added"); again();
+        }).catch(function (e) { addLink.disabled = false; fail(e); });
+      });
+      box.appendChild(h("div", { class: "tm-add" }, h("h4", { text: "A link" }), h("p", { class: "small muted", text: "A page the Team can open, such as a guide or a video. DELA reads it when its site lets readers in; it is always shown as a source." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-link", class: "small", text: "Address" }), link, h("label", { for: "tm-link-title", class: "small", text: "Title" }), ltitle), addLink, lsay));
+      var note = h("textarea", { id: "tm-note-text", rows: "4", maxlength: "4000", "aria-label": "Note" });
+      var ntitle = h("input", { type: "text", id: "tm-note-title", maxlength: "160", "aria-label": "Title of the note" });
+      var addNote = h("button", { class: "blue small", type: "button", id: "tm-add-note" }, "Add the note");
+      var nsay = h("p", { class: "small", role: "status", id: "tm-note-say" });
+      addNote.addEventListener("click", function () {
+        if (note.value.trim().length < 10) { nsay.textContent = "Write a little more in the note."; return; }
+        addNote.disabled = true; nsay.textContent = "Adding...";
+        api.post("/admin/tools/materials/start", { name: p.name, kind: "note", body: note.value, title: ntitle.value.trim(), request_id: rid() }).then(function (y) {
+          var q = y.data || y; addNote.disabled = false; if (!q.ok) { nsay.textContent = matSay(q); return; } ok("Note added"); again();
+        }).catch(function (e) { addNote.disabled = false; fail(e); });
+      });
+      box.appendChild(h("div", { class: "tm-add" }, h("h4", { text: "A short note" }), h("p", { class: "small muted", text: "What the Team knows about how the tool works, in a few sentences." }),
+        h("label", { for: "tm-note-title", class: "small", text: "Title" }), ntitle, h("label", { for: "tm-note-text", class: "small", text: "Note" }), note, addNote, nsay));
+      // History
+      var ACT = { material_added: "Added", material_ready: "Ready", material_refused: "Refused", material_removed: "Removed", material_waits_for_transcript: "Waits for its transcript",
+        note_written: "DELA wrote the note", note_edited: "The Team edited the note", note_removed: "The note was removed", review_updated: "The review updated the shared note" };
+      box.appendChild(h("h3", { text: "History" }));
+      box.appendChild((p.history || []).length ? h("ul", { class: "list small", id: "tm-history" }, p.history.map(function (x) {
+        return h("li", { text: D.dateTime(x.at) + ": " + (ACT[x.action] || x.action) + (x.detail && x.detail.title ? " (" + x.detail.title + ")" : "") + (x.by ? ", by " + x.by : "") });
+      })) : h("p", { class: "muted", text: "Nothing yet." }));
     }).catch(function (e) { D.clear(card); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   // Step 17: DELA's copy of the website's member categories, used by Talent search and the freelancer Profile page

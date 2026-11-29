@@ -1,18 +1,28 @@
-# Notes for check 96b-2 (DELA reads the help pages of the firm's tools)
+# Notes for the rerun of check 96b-2 with step 96b-3 (Team materials when a help site blocks readers)
 
-Not part of the prompt. The prompt is docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md, sent whole, after the two placeholders are filled in.
+Not part of the prompt. The prompt is docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md, sent whole, after the two placeholders are filled in. The first run's notes are in git history; its report is docs/tests/reports/check-96b-2-report-2026-11-29.md.
 
-Before the run, on the site (Claude does this):
-1. Migration 0181 is applied and the switch tool_reading is set to "staff" (it is created off). The switch guided_onboarding stays at "staff".
-2. The test attorney (stacey+dela-attorney@lawfecta.com) is on the test account list (dela_test_member_set with its email; it was added for 96b until 2026-12-06; extend it if the run is later).
-3. Its guided path is put back on screen 3: in start_progress for its attorney side set step = 3, max_step = greatest(max_step, 3), done_at = null. Its profile and the first document from 96b stay.
-4. Its firm's tools are cleared so the reading starts fresh: firm_tools of its attorney organization set to status 'removed', removed_at = now(). Nothing is deleted.
-5. Clio's help address is confirmed, as the Team would on the Tech catalog page: dela_admin_tool_help_decide(<the owner's person id>, <the id of the row Clio / https://help.clio.com>, true). Every other address in Claude's starting list stays "Proposed" (DocuSign included, so step 9 shows "Needs you" and step 24 can confirm it).
-6. One gig of the test attorney's that uses Clio: the 96b gig "Answer new client inquiries (test 96b)" if it is open, or a new draft from one of its own Library documents; its public "tools" list holds "Clio"; status open; the test freelancer (person ccce3193-cc8a-4ef9-98e5-4e6653003e10) invited to it (a row in gig_invitations, status sent). Its id replaces TEST_GIG_ID and its title replaces TEST_GIG_TITLE in step 28.
-7. The Edge Function must reach the public help sites: help.clio.com, support.docusign.com, www.timesolv.com (and whatever TimeSolv's own pages link to), www.lawfecta.com is not read. Supabase Edge Functions reach public hosts by default; nothing to set.
+Before the run, on the test site (Claude does this, in Supabase SQL as the service role):
+1. The release with migration 0187_tool_materials.sql is live on Staging; the switch tool_reading stays at "staff".
+2. The test attorney (stacey+dela-attorney@lawfecta.com) is still on the test account list (dela_test_member_set with its email; extend it if it has run out).
+3. Find the owner's person id: `select id from people where lower(email) = 'stacey@lawfecta.com';` (OWNER below).
+4. Clio's help address https://help.clio.com stays confirmed (it was confirmed for the first run). Do not mark it blocked by hand: step 3 of the prompt ("Review now") records that.
+5. Confirm TimeSolv's help address, which DELA found while reading for the test attorney's firm:
+   `select dela_admin_tool_help_decide('OWNER'::uuid, (select id from tool_help_sources where lower(name) = 'timesolv' order by created_at desc limit 1), true);`
+   If there is no TimeSolv row, add it: `select dela_admin_tool_help_add('OWNER'::uuid, 'TimeSolv', 'https://help.timesolv.com');`
+6. Add Clio's typed note (ready at once):
+   `select dela_admin_tool_material_start('OWNER'::uuid, '{"name":"Clio","kind":"note","title":"How Clio names things","request_id":"prep-96b3-note","body":"In Clio a case is called a Matter. To open one, go to Matters, click New Matter, fill in the client and the practice area, then click Save Matter. Time and expenses are recorded as Activities on the matter. Bills are made under Billing: click New Bill, choose the matter, then Generate. Documents are kept on the matter, under its Documents tab."}'::jsonb);`
+7. Add Clio's link, then mark it ready without reading it (the api reads a link only when the Team adds it on the admin page; this one is shown as a source by its title):
+   `select dela_admin_tool_material_start('OWNER'::uuid, '{"name":"Clio","kind":"link","title":"Clio Help Center","url":"https://help.clio.com","request_id":"prep-96b3-link"}'::jsonb);`
+   `select dela_tool_material_checked((select id from tool_team_materials where request_id = 'prep-96b3-link'), '{"status":"ready","parts":[],"text_from":"title","link_state":"blocked"}'::jsonb);`
+   Do NOT write the note by SQL: the owner clicks "Write the note" in step 7 (it needs the AI through the api). A file cannot be added by SQL; files are covered by the automated tests (and docs/PILOT_CHECKS.md 96b3-1 for a real Clio PDF and video).
+8. The gig: the test attorney's open gig that uses Clio from the first run (b50ef630 "Answer new client inquiries (test 96b)" if still open; its public "tools" list holds "Clio"; the test freelancer invited). Its id replaces TEST_GIG_ID and its title replaces TEST_GIG_TITLE in step 18.
+9. Check: `select title, status from tool_team_materials where name = 'Clio';` shows two rows, both "ready"; `select dela_tool_team_note('Clio');` is null.
 
-What only the real run can show (docs/PILOT_CHECKS.md 96b2-1 to 96b2-3): that real help centers answer DELA's reader (some block readers or need JavaScript; those tools get "Needs you"), and that the AI's note from real pages is right and useful.
+The same thing through the admin routes (when a staff session is at hand): POST /admin/tools/materials/start with {"name":"Clio","kind":"note","title":"...","body":"...","request_id":"..."} or {"name":"Clio","kind":"link","url":"https://...","title":"...","request_id":"..."} (the api reads the link and writes the note at once); POST /admin/tools/note/write {"name":"Clio"}; POST /admin/tools/review {"id":"<help source id>","request_id":"..."}.
 
-After the run: the tools and notes the run saved stay on the test account. Set the switch back on Stacey's word only.
+What only real use can show (docs/PILOT_CHECKS.md 96b3-1 and 96b3-2): a real Clio PDF and video learned well, and the 6-month review on real help sites and changelogs.
 
-What the automated tests cover that this run does not: redirects into a private network or to plain http, too many redirects, pages that are too long or too slow, non-text answers, a page that gives DELA orders, the per-firm page cap, the free-reading cap, a member's own AI key that fails (never swapped for Lawfecta's), two clicks, the switch turned off while a reading waits (supabase/functions/api/tool_reading_test.ts, supabase/tests/tool_reading_test.sql, tests/pw/tool-reading-test.js).
+After the run: the materials and note stay on the test site; they are Clio's real note for the test firms. Remove the note on the Tech catalog page only on Stacey's word.
+
+What the automated tests cover that this run does not: 401, 429, a 200 challenge page and a captcha page; a PDF page by page, a video with captions, a recording transcribed, a MOV waiting for its transcript; wrong file types and files with sensitive data refused and removed from storage; a material that gives orders; the Team editing and removing the note, two edits at once; a document step "From the Lawfecta Team's materials"; the scheduled review updating a note from a changed changelog, skipping a blocked site, one notice, the daily summary line, the cost cap (supabase/functions/api/tool_materials_test.ts, supabase/tests/tool_materials_test.sql, tests/pw/tool-materials-test.js).

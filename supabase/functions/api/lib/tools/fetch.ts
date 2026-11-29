@@ -3,7 +3,10 @@
 //   cloud metadata addresses, no other ports, no logins in the address (checkUrl, the webhooks' own check);
 // - each redirect is checked again the same way, and only a few are followed;
 // - a time limit on each page, a size limit on what is read, only text/html and text/plain;
-// - never a cookie, a login or a key: the request carries no credentials at all.
+// - never a cookie, a login or a key: the request carries no credentials at all;
+// - step 96b-3: a site that turns automatic readers away (401, 403 or 429, or a bot check such as Cloudflare's "Just a
+//   moment...") is "blocked". DELA never tries to get past a bot check: no browser emulation, no other reader name, no
+//   retry tricks. The Lawfecta Team adds what DELA needs to know about that tool instead.
 import { checkUrl, type Resolver } from "../webhooks/deliver.ts";
 
 export type FetchLimits = { timeoutMs: number; maxBytes: number; maxRedirects: number };
@@ -12,6 +15,19 @@ export type Fetched = { ok: true; url: string; type: string; body: string; cut: 
 const TYPES = ["text/html", "text/plain", "application/xhtml+xml"];
 // A plain name for the reader, with no contact details (the sites it reads are public help centers)
 const AGENT = "Lawfecta-DELA-HelpReader/1 (reads public help pages)";
+// Answers that mean "no automatic readers here"
+const BLOCK_STATUS = [401, 403, 429];
+const CHALLENGE = /<title[^>]*>\s*(just a moment|attention required|please wait\b|access denied|are you a robot|verify you are human|security check)|\bcf-chl-|_cf_chl_opt|_incapsula_resource/i;
+// A captcha or a bot-check script on a page with almost no words is a bot check; a help page with a contact form, or
+// with the script a site adds to every page, is not
+const CAPTCHA = /g-recaptcha|hcaptcha|cf-turnstile|challenges\.cloudflare\.com|\/cdn-cgi\/challenge-platform|captcha-delivery|px-captcha/i;
+export function isChallenge(body: string): boolean {
+  const b = String(body ?? "").slice(0, 40000);
+  if (CHALLENGE.test(b)) return true;
+  if (!CAPTCHA.test(b)) return false;
+  const words = b.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return words.length < 1500;
+}
 
 export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, lim: FetchLimits): Promise<Fetched> {
   let url = String(raw ?? "").trim();
@@ -34,7 +50,13 @@ export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, l
       try { url = new URL(loc, c.url).href; } catch { return { ok: false, reason: "bad_redirect", url: c.url.href }; }
       continue;
     }
-    if (r.status !== 200) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "http_" + r.status, url: c.url.href }; }
+    if (BLOCK_STATUS.includes(r.status)) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "blocked", url: c.url.href }; }
+    if (r.status !== 200) {
+      // A bot check can also come as 503: only its first part is read, to tell it from a site that is down
+      if (r.status === 503) { const t = await r.text().catch(() => ""); if (isChallenge(t)) return { ok: false, reason: "blocked", url: c.url.href }; }
+      else await r.body?.cancel().catch(() => {});
+      return { ok: false, reason: "http_" + r.status, url: c.url.href };
+    }
     const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (!TYPES.includes(type)) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "not_a_web_page", url: c.url.href }; }
     // Read only the first part of a long page; the rest is never downloaded
@@ -58,7 +80,9 @@ export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, l
     const all = new Uint8Array(size);
     let at = 0;
     for (const p of parts) { all.set(p, at); at += p.length; }
-    return { ok: true, url: c.url.href, type, body: new TextDecoder("utf-8", { fatal: false }).decode(all), cut };
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(all);
+    if (type !== "text/plain" && isChallenge(text)) return { ok: false, reason: "blocked", url: c.url.href };
+    return { ok: true, url: c.url.href, type, body: text, cut };
   }
   return { ok: false, reason: "too_many_redirects", url };
 }

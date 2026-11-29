@@ -147,6 +147,13 @@ function playbookAnswer(system: string, user: string): unknown {
   }
   if (system.includes("recorded in another tool")) return { playbook: { ...FULL, title: "File a motion", steps: [{ text: "Save the motion as a PDF", from: [1] }, { text: "Upload it to the court website", from: [2] }, { text: "Upload the filed copy to Clio", from: [3] }] }, questions: [] };
   if (system.includes("recorded their whole screen")) return { steps: [{ text: "Open the motion in Word and save it as a PDF", program: "Word", at_ms: 500, frames: [1], extra: [2] }, { text: "Upload the PDF to the court website", program: "Court site", at_ms: 2500, frames: [2] }], flagged: [] };
+  // Step 96b-3: DELA's note from the Lawfecta Team's materials: a step from page 2 of a file, one from a video at 4:05
+  if (system.includes("material about one software product")) {
+    const r = [...user.matchAll(/<material ref=\\?"(m\d+p\d+)\\?" kind=\\?"(\w+)\\?" title=\\?"([^"\\]*)\\?"(?: where=\\?"([^"\\]*)\\?")?/g)].map((m) => ({ ref: m[1], kind: m[2], where: m[4] ?? "" }));
+    const pdf2 = r.find((x) => x.where === "page 2"), vid = r.find((x) => x.where.startsWith("at 4:"));
+    return { lines: ["Clio keeps each client's work as a matter, with its bills.", "Bills are made under Billing, from the time entries."], covers: ["billing", "matters"], terms: [{ thing: "case", called: "Matter" }],
+      how: [{ task: "create a bill", steps: ["Open Billing", "Click New bill", "Click Generate"], ref: pdf2?.ref ?? r[0]?.ref ?? "" }, { task: "send a bill", steps: ["Open the bill", "Click Send"], ref: vid?.ref ?? "" }] };
+  }
   // Step 96b-2: DELA's note on one tool, from the help pages it read (the first two pages' addresses are used)
   if (system.includes("public help pages of one software product")) {
     const u = [...user.matchAll(/<page url=\\?"([^"\\]+)/g)].map((m) => m[1]);
@@ -242,7 +249,7 @@ const HELP_SITES: Record<string, string> = {
   "https://help.docusign.example/": HELP_PAGE("DocuSign Support", "Send an envelope for signature.", [["/envelopes", "Send documents for e-signature"]]),
   "https://help.docusign.example/envelopes": HELP_PAGE("Send an envelope", "Click Start, then Send an Envelope."),
 };
-const DNS: Record<string, string[]> = { "hooks.example.com": ["93.184.216.34"], "help.clio.com": ["93.184.216.34"], "support.casetool.example": ["93.184.216.34"], "help.docusign.example": ["93.184.216.34"], "evil.example": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"], "www.casetool.example": ["93.184.216.34"], "intranet-tool.example": ["10.1.2.3"] };
+const DNS: Record<string, string[]> = { "hooks.example.com": ["93.184.216.34"], "help.clio.com": ["93.184.216.34"], "support.casetool.example": ["93.184.216.34"], "help.docusign.example": ["93.184.216.34"], "help.blocked-clio.example": ["93.184.216.34"], "evil.example": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"], "www.casetool.example": ["93.184.216.34"], "intranet-tool.example": ["10.1.2.3"] };
 const deps = {
   rpc,
   storage,
@@ -320,6 +327,8 @@ const deps = {
       const one = docs.find((d) => su.pathname === `/v1/documents/${d.id}/`);
       return one ? Response.json(one) : Response.json({ detail: "Not found." }, { status: 404 });
     }
+    // Step 96b-3: a help site behind a bot check, as Clio's was on 2026-11-29 (tool-materials-test.js)
+    if (u.startsWith("https://help.blocked-clio.example")) return new Response("<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>", { status: 403, headers: { "content-type": "text/html" } });
     if (HELP_SITES[u] !== undefined || HELP_SITES[u + "/"] !== undefined) return new Response(HELP_SITES[u] ?? HELP_SITES[u + "/"], { headers: { "content-type": "text/html; charset=utf-8" } });
     if (u.startsWith("https://hooks.example.com/")) {
       const hd = new Headers((url instanceof Request ? url.headers : opts.headers) ?? {});
