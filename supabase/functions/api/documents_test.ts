@@ -170,8 +170,10 @@ Deno.test("the block: export, sending for review and approval refused while a st
   assert(md.text.includes("Draft, not approved") && md.text.includes("**Decision points and escalation**") && md.name.includes("INT-01"), md.name);
   assertEquals((await call("POST", "/playbooks/status", att.token, { id: sop, action: "approve" })).body.ok, true);
   cur = (await call("GET", "/playbooks/get?id=" + sop, att.token)).body;
-  const months = (await one("select (extract(year from age(next_review_at, last_reviewed_at)) * 12 + extract(month from age(next_review_at, last_reviewed_at)))::int m from playbooks where id = $1", [sop])).m;
-  assertEquals(months, 3, "conflicts: reviewed every 3 months");
+  // Fix (2026-11-29): counted from the dates themselves. Counting whole months with age() said 2 at a month's end
+  // (Nov 29 plus 3 months is Feb 28, "2 months 30 days"), so this check failed on the last days of some months.
+  const rv = await one("select next_review_at = (last_reviewed_at + interval '3 months')::date three, next_review_at = (last_reviewed_at + interval '2 months')::date two from playbooks where id = $1", [sop]);
+  assertEquals([rv.three, rv.two], [true, false], "conflicts: reviewed every 3 months");
   assert(cur.changes.some((c: any) => c.what.startsWith("Fixed: Exactly one Accountable")) && cur.changes.some((c: any) => c.kind === "approval"), JSON.stringify(cur.changes));
   const docx = (await call("POST", "/playbooks/export", att.token, { id: sop, format: "docx" })).body;
   assert(docx.ok && docx.b64.length > 1000);
