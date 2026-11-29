@@ -34,6 +34,9 @@ import { ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, rea
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
+import { safeGet, type FetchLimits } from "./lib/tools/fetch.ts";
+import { guessHelpHomes, helpLinks, readPage, topicPages, topicsIn, type PageText } from "./lib/tools/pages.ts";
+import { coversWords, gigTools, noteLinks, readToolNote, TOOL_SYSTEM, toolNotesText, toolPrompt, type FirmToolNote } from "./lib/tools/note.ts";
 import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
@@ -279,7 +282,9 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const appearance = r.me?.person?.id ? await rpc<Record<string, unknown>>(ctx, "dela_appearance", { p_person: r.me.person.id }).catch(() => ({ on: false, mode: "device" })) : { on: false, mode: "device" };
   const home = r.me?.person?.id && r.me?.side ? await homeCounts(ctx, r.me.person.id, r.me.side) : null;
   const keyAsk = r.me?.person?.id && r.me?.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
-  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, start: await startAt(ctx, r.me?.person?.id, r.me?.side),
+  // Step 96b-2: whether DELA reads the firm's tools for this attorney
+  const toolReading = r.me?.side === "attorney" && r.me?.person?.id ? await readingOn(ctx, r.me.person.id) : false;
+  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
 
@@ -332,7 +337,9 @@ async function me(ctx: Ctx) {
   const keyAsk = s.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
   const hireGate = s.side === "freelancer" ? await rpc<Record<string, unknown>>(ctx, "dela_hire_gate_me", { p_person: s.person_id }).catch(() => null) : null;
   // Step 96a: where a new freelancer is on the guided path, so Home can offer it or pick it up
-  return json(ctx, { me: { ...m, start: await startAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
+  // Step 96b-2: whether DELA reads the firm's tools for this attorney (the Profile card "Your firm's tools")
+  const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
+  return json(ctx, { me: { ...m, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
 async function setSide(ctx: Ctx) {
@@ -540,6 +547,11 @@ async function chatContext(ctx: Ctx, s: Session, chatId: string, docIds: string[
   if (library) {
     const firm = await docFirm(ctx, s).catch(() => null);
     if (firm?.saved) { firmUsed = true; firmText = "<firm_profile>\n" + JSON.stringify(firm.facts).slice(0, 4000) + "\n</firm_profile>"; }
+    // Step 96b-2: "What can I delegate?" and the rest of Ask DELA fit the firm's real tools
+    if (s.side === "attorney") {
+      const tn = await toolNotesFor(ctx, s.person_id, await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: "attorney" }).catch(() => null));
+      if (tn.length) firmText += (firmText ? "\n" : "") + toolNotesText(tn, 4000);
+    }
   }
   // Step 46: the firm's approved guidance and this member's preferences
   const g = await rpc<Record<string, any>>(ctx, "dela_firm_rules_for_ai", { p_person: s.person_id, p_side: s.side }).catch(() => null);
@@ -1783,7 +1795,9 @@ async function docDraft(ctx: Ctx) {
   const full = await libraryFull(ctx, org);
   if (full) return json(ctx, full);
   const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + "\n" + str(ctx.body.text, 20000)).trim());
-  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
+  // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
+  const toolNotes = s.side === "attorney" ? await toolNotesFor(ctx, s.person_id, org) : [];
+  const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -1807,6 +1821,13 @@ async function docDraft(ctx: Ctx) {
     const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(body) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = fr.body; for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
+  }
+  // A step's source link is only ever one of the help pages in DELA's notes; such a step comes from that source
+  const okLinks = noteLinks(toolNotes);
+  for (const st of body.steps) {
+    if (!st.source_url) continue;
+    if (!okLinks.has(st.source_url)) delete st.source_url;
+    else if (st.basis !== "said") st.basis = "source";
   }
   const WORDS: Record<string, string> = { cred: "passwords, logins or account numbers", "social security numbers": "social security numbers", "dates of birth": "dates of birth", "case numbers": "case numbers", "client names": "client names", "case captions": "case names" };
   const removed = notices.map((k) => WORDS[k] ?? k);
@@ -2649,7 +2670,10 @@ async function startGet(ctx: Ctx) {
   if (r?.on && s.side === "attorney") {
     const p = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
     const areas = Array.isArray(p?.body?.practice_areas) ? p!.body.practice_areas.map(String) : [];
-    r.suggestions = pickStarters([], 3, areas).map((x) => { const st0 = STARTERS.find((y) => y.id === x.id); return { ...x, type: st0?.type ?? "sop", trigger: st0?.trigger ?? "", done: st0?.done ?? "" }; });
+    // Step 96b-2: with the reading on, tasks the firm's tools make easy to hand over come first
+    r.reading = await readingOn(ctx, s.person_id);
+    const toolNames = r.reading && Array.isArray(r.tools) ? (r.tools as Array<Record<string, unknown>>).map((t) => String(t.name)) : [];
+    r.suggestions = pickStarters([], 3, areas, toolNames).map((x) => { const st0 = STARTERS.find((y) => y.id === x.id); return { ...x, type: st0?.type ?? "sop", trigger: st0?.trigger ?? "", done: st0?.done ?? "" }; });
   }
   return r;
 }
@@ -2689,11 +2713,14 @@ async function startDraft(ctx: Ctx) {
   const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
   if (!st?.on) return { ok: false, reason: "start_off" };
   const notes = str(ctx.body.notes, 8000).trim();
-  if (notes.length < 20) return { ok: false, reason: "tell_us_more" };
-  const warn = await sensitive(ctx, s, notes, "public");
-  if (warn) return warn;
   const att = s.side === "attorney";
-  const msgs: ChatMsg[] = [{ role: "user", content: att ? attorneyStartPrompt(notes) : startPrompt(notes) }];
+  // Step 96b-2 (decision 5): with the reading on, the firm's website is read too, as material, with the same safe fetch
+  const siteAddr = att ? str(ctx.body.website, 300).trim() : "";
+  const site = siteAddr && await readingOn(ctx, s.person_id) ? await firmSiteText(ctx, siteAddr) : null;
+  if (notes.length < 20 && !site?.read) return { ok: false, reason: siteAddr && site && !site.read ? "site_not_read" : "tell_us_more" };
+  const warn = notes ? await sensitive(ctx, s, notes, "public") : null;
+  if (warn) return warn;
+  const msgs: ChatMsg[] = [{ role: "user", content: att ? attorneyStartPrompt(notes || "(nothing typed)", site?.read ? site.text : "") : startPrompt(notes) }];
   const ai = await startAiText(ctx, s as Session, Number(st.free_drafts_left), att ? "startfirm" : "startdraft", att ? ATTORNEY_START_SYSTEM : START_SYSTEM, msgs);
   if (ai.ok !== true) return ai;
   const text = String(ai.text);
@@ -2708,7 +2735,7 @@ async function startDraft(ctx: Ctx) {
     draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
   }
   const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft: { ...(att && st.draft && typeof st.draft === "object" ? st.draft : {}), ...draft }, count_draft: true } });
-  return { ok: true, source: ai.source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0) };
+  return { ok: true, source: ai.source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0), ...(site ? { site_read: site.read } : {}) };
 }
 
 // ---------- Step 96b: the guided path for a new attorney ----------
@@ -2758,7 +2785,14 @@ async function startTools(ctx: Ctx) {
   const doc = firm?.can_edit === false ? { ok: false, reason: "owner_or_manager_only" } : await rpc<Record<string, any>>(ctx, "dela_doc_firm_save_side", { p_person: s.person_id, p_side: s.side, p: {
     size, practice_areas: pb.practice_areas.length ? pb.practice_areas : (Array.isArray(f0.practice_areas) ? f0.practice_areas : []),
     jurisdictions: pb.jurisdictions.length ? pb.jurisdictions.join(", ").slice(0, 500) : String(f0.jurisdictions ?? ""), roles, systems: systemsFor(tools, SYSTEM_GROUPS.map((g) => g[0])) } });
-  return { ok: true, tools: r.tools, added: r.added, removed: r.removed, firm_saved: doc?.ok === true, ...(doc?.ok ? {} : { firm_reason: doc?.reason }) };
+  // Step 96b-2: DELA starts reading the help pages of each tool it has not read yet, while the attorney moves on
+  let listed = r.tools;
+  const reading = await readingOn(ctx, s.person_id);
+  if (reading) {
+    await toolReadNew(ctx, s.person_id, Array.isArray(r.tools) ? r.tools : []);
+    listed = (await toolsView(ctx, s.person_id))?.tools ?? r.tools;
+  }
+  return { ok: true, tools: listed, reading, added: r.added, removed: r.removed, firm_saved: doc?.ok === true, ...(doc?.ok ? {} : { firm_reason: doc?.reason }) };
 }
 // Screen 4: one task off the desk. DELA drafts the document with the firm's own tools named in the steps. The first
 // one is free of the member's monthly DELA actions (setting onboarding.free_drafts), as the guide's answers are.
@@ -2789,6 +2823,182 @@ async function startDocument(ctx: Ctx) {
 async function gigWait(ctx: Ctx) {
   const s = await attorney(ctx);
   return await rpc<Record<string, any>>(ctx, "dela_gig_wait", { p_person: s.person_id, p_gig: need(uuid(ctx.body.id)), p_on: ctx.body.on !== false });
+}
+
+// ---------- Step 96b-2: DELA reads the public help pages of the firm's tools ----------
+// docs/briefs/step-96b-2-tool-help-reading.md. Attorneys only, behind the switch tool_reading. A reading runs as a job
+// (kind tool_read): the help site is read with the safe fetch (lib/tools/fetch.ts), the pages become text, the AI
+// writes DELA's short note from them as material, and the note is kept on the tool with the links used. A failure
+// leaves the tool "Needs you" with a plain reason; it never stops the path or the Profile page.
+const readingOn = async (ctx: Ctx, person: string) => await rpc<boolean>(ctx, "dela_tool_reading_on", { p_person: person }).catch(() => false) === true;
+async function toolLimits(ctx: Ctx): Promise<FetchLimits & { readMs: number }> {
+  const n = async (k: string, d: number) => { const v = Number(await setting(ctx, k, String(d))); return Number.isFinite(v) && v > 0 ? v : d; };
+  return { timeoutMs: (await n("tools.fetch_seconds", 8)) * 1000, maxBytes: (await n("tools.page_max_kb", 600)) * 1024, maxRedirects: Math.min(await n("tools.max_redirects", 3), 10), readMs: (await n("tools.read_seconds", 60)) * 1000 };
+}
+// Start one reading and queue its job. The same request twice gives the same reading, and the job runs once.
+async function toolReadStart(ctx: Ctx, person: string, tool: string, reason: string, request: string) {
+  const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_read_start", { p_person: person, p_tool: tool, p_reason: reason, p_request: request.slice(0, 120) });
+  if (r?.ok && r.read_id) await rpc(ctx, "dela_job_enqueue", { p_kind: "tool_read", p_payload: { read_id: r.read_id }, p_run_at: new Date().toISOString(), p_idem: "toolread:" + r.read_id, p_person: person });
+  return r;
+}
+// Every tool saved that DELA has not read yet (the path's "Continue", a tool added on the Profile page)
+async function toolReadNew(ctx: Ctx, person: string, tools: Array<Record<string, any>>) {
+  for (const t of tools) if (t.read_state === "not_read" && uuid(t.id)) await toolReadStart(ctx, person, String(t.id), "saved", "saved:" + t.id).catch(() => null);
+}
+async function toolsView(ctx: Ctx, person: string) {
+  return await rpc<Record<string, any>>(ctx, "dela_firm_tools_view", { p_person: person });
+}
+// A product or help address the attorney pasted: public https only, the same check as on screen 3
+async function pastedUrl(ctx: Ctx, rawIn: unknown): Promise<{ ok: true; url: URL } | { ok: false; reason: string }> {
+  let raw = str(rawIn, 500).trim();
+  if (!raw) return { ok: false, reason: "bad_url" };
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = "https://" + raw;
+  const c = await checkUrl(raw, resolverOf(ctx));
+  return c.ok ? c : { ok: false, reason: c.reason === "address_not_found" ? "tool_not_found" : c.reason };
+}
+async function toolsGet(ctx: Ctx) {
+  const s = await attorney(ctx);
+  return await toolsView(ctx, s.person_id);
+}
+// "Read again" on a tool's card. Uses a free reading while the firm has some, then DELA actions.
+async function toolsRead(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const id = need(uuid(ctx.body.id)), req = str(ctx.body.request_id, 80);
+  if (!req) throw new HttpError(400, "bad_request");
+  const r = await toolReadStart(ctx, s.person_id, id, "again", "again:" + req);
+  return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
+}
+// "Paste a link to its help site" on a tool DELA could not find help pages for
+async function toolsHelp(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const id = need(uuid(ctx.body.id));
+  const c = await pastedUrl(ctx, ctx.body.url);
+  if (!c.ok) return c;
+  const url = c.url.origin + (c.url.pathname === "/" ? "" : c.url.pathname.replace(/\/$/, ""));
+  const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_help_set", { p_person: s.person_id, p_tool: id, p_url: url });
+  if (!r?.ok) return r;
+  const rd = await toolReadStart(ctx, s.person_id, id, "help_link", "help:" + (await sha256Hex(url + ":" + str(ctx.body.request_id, 80))).slice(0, 40));
+  return { ...rd, help_url: url, view: await toolsView(ctx, s.person_id) };
+}
+// "Add a tool" on the Profile card: a catalog name, or a product website
+async function toolsAdd(ctx: Ctx) {
+  const s = await attorney(ctx);
+  let tool: { name: string; url: string; source: string };
+  if (str(ctx.body.url, 500).trim()) {
+    const c = await pastedUrl(ctx, ctx.body.url);
+    if (!c.ok) return c;
+    const name = str(ctx.body.name, 60).trim() || toolNameFromUrl(c.url);
+    tool = { name, url: c.url.origin + (c.url.pathname === "/" ? "" : c.url.pathname), source: "pasted" };
+    const listed = cleanTools([{ name }], 1)[0];
+    if (listed?.source === "catalog") tool = { name: listed.name, url: "", source: "catalog" };
+  } else {
+    const t = cleanTools([{ name: ctx.body.name }], 1)[0];
+    if (!t) return { ok: false, reason: "bad_request" };
+    if (t.source !== "catalog") return { ok: false, reason: "paste_its_website" };
+    tool = t;
+  }
+  const w = await sensitive(ctx, s, tool.name, "public");
+  if (w) return w;
+  const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_add", { p_person: s.person_id, p_tool: tool, p_max: FORM_LIMITS.software_max });
+  if (r?.ok && !r.duplicate && r.id) await toolReadStart(ctx, s.person_id, String(r.id), "added", "added:" + r.id).catch(() => null);
+  return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
+}
+async function toolsRemove(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_remove", { p_person: s.person_id, p_tool: need(uuid(ctx.body.id)) });
+  return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
+}
+
+// Finding and reading the help pages of one tool, within the page and time limits
+type ToolPages = { ok: true; pages: PageText[]; used: number; home: string; from: string } | { ok: false; note: string; used: number };
+async function toolReadPages(ctx: Ctx, j: Record<string, any>): Promise<ToolPages> {
+  const lim = await toolLimits(ctx);
+  const until = Date.now() + lim.readMs;
+  let left = Math.max(Number(j.budget) || 0, 0), used = 0;
+  if (left <= 0) return { ok: false, note: "firm_cap", used };
+  const get = async (u: string) => { left--; used++; return await safeGet(f(ctx), resolverOf(ctx), u, lim); };
+  const more = () => left > 0 && Date.now() < until;
+  let home = String(j.help_url ?? ""), from = String(j.help_from ?? "");
+  let first: PageText | null = null;
+  if (home) {
+    const g = await get(home);
+    if (!g.ok) return { ok: false, note: from === "firm" ? "help_unreachable" : "no_help_pages", used };
+    first = readPage(g.body, g.url, g.type); home = g.url;
+  } else if (j.source === "pasted" && j.url) {
+    // A pasted product: its help pages are found from its own website (the links named Help, Support or Docs), or at
+    // the usual help addresses of the same site
+    const site = await get(String(j.url));
+    const cands = [...(site.ok ? helpLinks(readPage(site.body, site.url, site.type).links, site.url) : []), ...guessHelpHomes(String(j.url))];
+    for (const c of [...new Set(cands)].slice(0, 4)) {
+      if (!more()) break;
+      const g = await get(c);
+      if (!g.ok) continue;
+      const pt = readPage(g.body, g.url, g.type);
+      if (pt.text.length >= 200 || pt.links.length >= 5) { first = pt; home = g.url; from = "found"; break; }
+    }
+    if (!first) return { ok: false, note: "no_help_pages", used };
+  } else return { ok: false, note: "no_help_pages", used };
+  const pages: PageText[] = [first];
+  for (const u of topicPages(first.links, home, left)) {
+    if (!more()) break;
+    const g = await get(u);
+    if (!g.ok) continue;
+    const pt = readPage(g.body, g.url, g.type);
+    if (pt.text.length >= 150) pages.push(pt);
+  }
+  if (!pages.some((p) => p.text.length >= 200)) return { ok: false, note: "no_help_pages", used };
+  return { ok: true, pages, used, home, from };
+}
+async function toolReadJob(ctx: Ctx, readId: string): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  if (!uuid(readId)) return { ok: false, retry: false, error: "bad_request" };
+  const finish = (p: Record<string, unknown>) => rpc(ctx, "dela_firm_tool_read_finish", { p_read: readId, p });
+  // Checked again now: the switch, the member's role in the firm, the tool still there
+  const j = await rpc<Record<string, any>>(ctx, "dela_firm_tool_read_job", { p_read: readId });
+  if (!j?.ok) { if (j?.reason !== "done_already") await finish({ state: "stopped", note: String(j?.reason ?? "stopped").slice(0, 40) }); return { ok: true }; }
+  let used = 0;
+  try {
+    const got = await toolReadPages(ctx, j);
+    used = got.used;
+    if (!got.ok) { await finish({ state: "needs_you", note: got.note, pages: used }); return { ok: true }; }
+    const pages = got.pages.map((p) => ({ url: p.url, title: p.title, text: p.text }));
+    // The note, on the member's own AI choice (their own key stays their own key). Free while the firm has free readings.
+    const sess = { session_id: "", person_id: String(j.person_id), side: "attorney", staff: [], bd_member_id: 0 } as Session;
+    const sub: Ctx = { ...ctx, body: {} };
+    if (j.free) FREE_RUN.add(sub);
+    const ai = await runAi(sub, sess, "toolread:" + readId, TOOL_SYSTEM, [{ role: "user", content: toolPrompt(String(j.name), pages) }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+      (t) => !!readToolNote(readJson(t), pages));
+    if (!ai.ok) {
+      const own = ai.source && ai.source !== "lawfecta";
+      await finish({ state: "needs_you", note: ai.reason === "ai_failed" ? (own ? "own_key_failed" : "ai_failed") : String(ai.reason).slice(0, 40), pages: used });
+      return { ok: true };
+    }
+    const note = readToolNote(readJson(ai.text), pages)!;
+    if (!note.covers.length) note.covers = topicsIn(pages.map((p) => p.title + " " + p.text.slice(0, 3000)).join(" ")).slice(0, 4);
+    await finish({ state: "done", learned: note, help_url: got.home.replace(/\/$/, ""), help_from: got.from, pages: used });
+    return { ok: true };
+  } catch (e) {
+    console.error("tool_read", String(e).slice(0, 200));
+    await finish({ state: "needs_you", note: "read_failed", pages: used }).catch(() => null);
+    return { ok: true };
+  }
+}
+// The firm's notes as material for DELA's other work, only for a member of that firm while the switch reaches them
+async function toolNotesFor(ctx: Ctx, person: string, org: string | null | undefined): Promise<FirmToolNote[]> {
+  if (!org) return [];
+  const n = await rpc<FirmToolNote[]>(ctx, "dela_firm_tool_notes", { p_person: person, p_org: org }).catch(() => []);
+  return Array.isArray(n) ? n : [];
+}
+// Decision 5: the firm's own website, read with the same safe fetch, as material for the firm draft (one page)
+async function firmSiteText(ctx: Ctx, raw: string): Promise<{ text: string; read: boolean }> {
+  const c = await pastedUrl(ctx, raw);
+  if (!c.ok) return { text: "", read: false };
+  const lim = await toolLimits(ctx);
+  const g = await safeGet(f(ctx), resolverOf(ctx), c.url.href, lim);
+  if (!g.ok) return { text: "", read: false };
+  const p = readPage(g.body, g.url, g.type, 5000);
+  // Contact details on a firm's website are not needed for the draft
+  const text = p.text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/\+?\d[\d\s().-]{8,}\d/g, "").trim();
+  return { text: (p.title ? p.title + "\n" : "") + text, read: text.length >= 80 };
 }
 
 // MVP 2026-11-09: the agency profile attorneys see. DELA drafts it from the owner's notes (DELA actions, like the
@@ -2994,6 +3204,12 @@ async function gigDraft(ctx: Ctx) {
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
     const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
+  }
+  // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
+  // freelancers who know them are matched first
+  if (s.side === "attorney" && await readingOn(ctx, s.person_id)) {
+    const ft = ((await rpc<Array<Record<string, unknown>>>(ctx, "dela_firm_tools_list", { p_person: s.person_id }).catch(() => [])) ?? []).map((t) => String(t.name));
+    if (ft.length) pub.tools = gigTools(Array.isArray(pub.tools) ? pub.tools.map(String) : [], ft, JSON.stringify(body).slice(0, 40000));
   }
   // Step 70: the gig starts with its document's categories (never with categories the AI made up)
   delete pub.categories;
@@ -3271,7 +3487,7 @@ async function gigStepNos(ctx: Ctx, gigId: string): Promise<number[] | null> {
 }
 function gigDocView(db: DocBody, part: GigPart) {
   return { schema: 2, gig_view: true, type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
-    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images })),
+    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}) })),
     before_images: part.before_images, timing: part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
 }
@@ -3372,6 +3588,8 @@ async function gigGet(ctx: Ctx) {
   if (r?.ok) r.rules = await gigRules(ctx);
   // Step 21: a freelancer sees who posted the gig
   if (r?.ok && s.side === "freelancer") r.client = await clientFace(ctx, "dela_client_face_gig", { p_gig: id });
+  // Step 96b-2: the freelancer the gig is handed to (invited, applied or hired) gets the help pages of its tools
+  if (r?.ok && s.side === "freelancer" && ["invited", "applicant", "hired"].includes(String(r.access))) r.tool_help = await rpc(ctx, "dela_gig_tool_help", { p_gig: id }).catch(() => []);
   return json(ctx, r);
 }
 
@@ -6629,6 +6847,8 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/playbooks": (c, a) => rpc(c, "dela_admin_playbooks", { p_actor: a }),
   "/admin/mcp": (c, a) => rpc(c, "dela_admin_mcp", { p_actor: a }),
   "/admin/catalog": (c, a) => rpc(c, "dela_admin_catalog", { p_actor: a }),
+  // Step 96b-2: the help addresses DELA reads, on the Tech catalog page
+  "/admin/tools/help": (c, a) => rpc(c, "dela_admin_tool_help", { p_actor: a }),
   "/admin/gigs": (c, a) => rpc(c, "dela_admin_gigs", { p_actor: a }),
   "/admin/monthly": (c, a) => rpc(c, "dela_admin_monthly", { p_actor: a }),
   "/admin/reviews": (c, a) => rpc(c, "dela_admin_reviews", { p_actor: a }),
@@ -6757,6 +6977,14 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   },
   "/admin/conduct/decide": (c, a) => rpc(c, "dela_admin_conduct_decide", { p_actor: a, p_flag: need(uuid(c.body.id)), p_clear: c.body.clear === true, p_note: str(c.body.note, 500) }),
   "/admin/catalog/confirm": (c, a) => rpc(c, "dela_catalog_confirm", { p_actor: a, p_version: need(uuid(c.body.version_id)) }),
+  "/admin/tools/help/decide": (c, a) => rpc(c, "dela_admin_tool_help_decide", { p_actor: a, p_id: need(uuid(c.body.id)), p_confirm: c.body.confirm === true }),
+  "/admin/tools/help/add": async (c, a) => {
+    const chk = await pastedUrl(c, c.body.url);
+    if (!chk.ok) return chk;
+    const name = str(c.body.name, 60).trim();
+    if (!name) return { ok: false, reason: "bad_request" };
+    return await rpc(c, "dela_admin_tool_help_add", { p_actor: a, p_name: name, p_url: chk.url.origin + (chk.url.pathname === "/" ? "" : chk.url.pathname.replace(/\/$/, "")) });
+  },
   "/admin/catalog/pause": (c, a) => rpc(c, "dela_catalog_pause", { p_actor: a, p_tool: need(str(c.body.tool_id, 80)), p_pause: c.body.pause === true, p_reason: str(c.body.reason, 300) }),
   "/admin/mcp/disconnect": (c, a) => rpc(c, "dela_mcp_disconnect", { p_person: a, p_conn: need(uuid(c.body.id)), p_by_staff: true }),
   "/admin/settings": (c, a) => rpc(c, "dela_admin_set_setting", {
@@ -7031,6 +7259,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
     return { ok: true };
   }
   if (j.kind === "files_sweep") return await filesSweep(ctx);
+  if (j.kind === "tool_read") return await toolReadJob(ctx, String(j.payload?.read_id ?? ""));
   if (j.kind === "ai_key_reminders") { await rpc(ctx, "dela_ai_key_reminders", {}); return { ok: true }; }
   if (j.kind === "file_remove") { await storageOf(ctx).remove([String(j.payload?.path ?? "")]); return { ok: true }; }
   if (j.kind === "recording_transcribe") return await recTranscribe(ctx, j);
@@ -7649,6 +7878,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /start/tools/check": return json(ctx, await startToolCheck(ctx));
       case "POST /start/document": return await startDocument(ctx);
       case "POST /gigs/wait": return json(ctx, await gigWait(ctx));
+      case "GET /tools": return json(ctx, await toolsGet(ctx));
+      case "POST /tools/read": return json(ctx, await toolsRead(ctx));
+      case "POST /tools/help": return json(ctx, await toolsHelp(ctx));
+      case "POST /tools/add": return json(ctx, await toolsAdd(ctx));
+      case "POST /tools/remove": return json(ctx, await toolsRemove(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }
       case "POST /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_mark", { p_person: s.person_id, p_side: s.side, p_step: ctx.body.step ? str(ctx.body.step, 20) : null,
         p_skip: ctx.body.skip === true, p_dismiss: typeof ctx.body.dismissed === "boolean" ? ctx.body.dismissed : null })); }

@@ -4551,6 +4551,8 @@
     var m = panels.match;
     m.appendChild(statusCard(st));
     if (att) m.appendChild(section(firmCard(), "sec-firm"));
+    // Step 96b-2: the firm's tools, with what DELA learned from each one's help pages
+    if (att && me.tool_reading) m.appendChild(section(h("div", null, firmToolsCard()), "sec-tools"));
     m.appendChild(section(att ? licenseCard() : linkedinCard(), "sec-verify"));
     if (!att && panels.meet) panels.meet.appendChild(meetingAvailabilityCard());
     if (att) {
@@ -4643,6 +4645,85 @@
       card.appendChild(h("div", { class: "notice", id: "firm-missing", style: "margin-top:10px" }, h("span", { text: "Still needed before paid work: " + fmiss.map(function (k) { return FW[k] || k; }).join(", ") + ". " }),
         h("button", { class: "linkish", type: "button", onclick: function () { var f = app.querySelector("#sec-firm"); if (f) { if (prof.reveal) prof.reveal(f); f.scrollIntoView({ behavior: "smooth", block: "start" }); var i = f.querySelector("input:not([type=file]), textarea"); if (i) i.focus({ preventScroll: true }); } } }, "Go to Firm details")));
     }
+    return card;
+  }
+
+  // Step 96b-2: "Your firm's tools" on the attorney's Profile. Each tool as a card: its tag, what DELA learned in three
+  // lines, the help links it used, "Read again" and "Remove". Tools are added here too, from the list or by website.
+  function firmToolsCard() {
+    var card = h("div", { class: "card", id: "firm-tools" }, h("h2", { id: "ft-h", text: "Your firm's tools" }),
+      h("p", { class: "small muted", text: "DELA reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps and your gigs ask for the right tools. It never asks for your logins to these tools." }));
+    var list = h("div", { id: "ft-list", "aria-live": "polite" }, h("p", { class: "muted", text: "Loading your tools..." }));
+    var foot = h("div", { id: "ft-foot" });
+    card.appendChild(list); card.appendChild(foot);
+    var view = null;
+    var paint = function (v, focusId) {
+      if (!v || !card.isConnected && view) return;
+      view = v;
+      D.clear(list); D.clear(foot);
+      if (v.ok === false) { list.appendChild(h("p", { class: "notice", text: D.errorText(v.reason || "server_error") })); return; }
+      var tools = v.tools || [], edit = v.can_edit !== false;
+      if (!tools.length) list.appendChild(h("p", { class: "muted", id: "ft-empty", text: "No tools yet. Add the tools your firm runs on below." }));
+      tools.forEach(function (t, i) {
+        var c = h("div", { class: "ft-tool", id: "ft-tool-" + i, "data-tool": t.name });
+        c.appendChild(h("div", { class: "row" }, h("h3", { class: "grow", text: t.name }), t.read_state === "done" ? h("span", { class: "badge ready", text: "Complete" }) : t.read_state === "needs_you" ? h("span", { class: "badge held", text: "Needs you" }) : t.read_state === "reading" ? h("span", { class: "badge", text: "Reading" }) : h("span", { class: "badge", text: "Not read yet" })));
+        if (t.read_state === "done" && (t.lines || []).length) c.appendChild(h("ul", { class: "ft-lines" }, t.lines.slice(0, 3).map(function (l) { return h("li", { text: l }); })));
+        else c.appendChild(h("p", { class: "small", style: "margin:6px 0", text: t.read_state === "not_read" ? "Not read yet. Click \"Read again\" to have DELA read its help pages." : toolLine(t) }));
+        if ((t.links || []).length) c.appendChild(h("div", { class: "small" }, h("span", { text: "Help pages DELA used: " }), h("ul", { class: "ft-links" }, t.links.slice(0, 8).map(function (l) {
+          return h("li", null, h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.title || l.url, "aria-label": (l.title || l.url) + " (" + t.name + " help, opens in a new tab)" }));
+        }))));
+        if (edit && t.read_state === "needs_you" && (t.note === "no_help_pages" || t.note === "help_unreachable")) c.appendChild(toolHelpBox(t, i, "ft", function (nv) { paint(nv || view, "ft-again-" + i); watch(); }));
+        if (edit) {
+          var again = h("button", { class: "ghost small", type: "button", id: "ft-again-" + i, "aria-label": "Read again: " + t.name, disabled: t.read_state === "reading" }, "Read again");
+          var rm = h("button", { class: "ghost small", type: "button", id: "ft-remove-" + i, "aria-label": "Remove " + t.name }, "Remove");
+          var say = h("p", { class: "small", role: "status", id: "ft-say-" + i });
+          again.addEventListener("click", function () {
+            again.disabled = true; say.textContent = "Starting...";
+            api.post("/tools/read", { id: t.id, request_id: newId() }).then(function (r) {
+              if (!r || r.ok === false) { again.disabled = false; say.textContent = r && r.reason === "reading_off" ? "Reading is not turned on for your account." : attWords(r); return; }
+              paint(r.view || view, "ft-again-" + i); D.toast(app, "DELA is reading " + t.name + "'s help pages"); watch();
+            }).catch(function (e) { again.disabled = false; say.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
+          });
+          rm.addEventListener("click", function () {
+            rm.disabled = true;
+            api.post("/tools/remove", { id: t.id }).then(function (r) {
+              if (!r || r.ok === false) { rm.disabled = false; say.textContent = attWords(r); return; }
+              paint(r.view || view, "ft-add-select"); D.toast(app, t.name + " removed");
+            }).catch(function (e) { rm.disabled = false; say.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
+          });
+          c.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:6px" }, again, rm));
+          c.appendChild(say);
+        }
+        list.appendChild(c);
+      });
+      if (edit) {
+        var have = tools.map(function (t) { return String(t.name).toLowerCase(); });
+        var sel = h("select", { id: "ft-add-select", "aria-label": "Add a tool from DELA's list" }, [h("option", { value: "", text: "Choose a tool" })].concat(((prof.data || {}).tech_tools || []).filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; }).map(function (n) { return h("option", { value: n, text: n }); })));
+        var add = h("button", { class: "ghost small", type: "button", id: "ft-add" }, "Add");
+        var url = h("input", { type: "url", id: "ft-url", maxlength: "500", placeholder: "https://www.example.com", "aria-label": "Product website" });
+        var nm = h("input", { type: "text", id: "ft-name", maxlength: "60", "aria-label": "Its name (optional)" });
+        var addUrl = h("button", { class: "ghost small", type: "button", id: "ft-add-url" }, "Add this tool");
+        var msg = h("p", { class: "small", role: "status", id: "ft-msg" });
+        var send = function (body, btn) {
+          btn.disabled = true; msg.textContent = "Adding...";
+          api.post("/tools/add", body).then(function (r) {
+            btn.disabled = false;
+            if (!r || r.ok === false) { msg.textContent = r && r.reason === "too_many_tools" ? "That is the most tools DELA keeps for a firm (" + r.max + "). Remove one first." : r && r.reason === "paste_its_website" ? "That tool is not in DELA's list. Paste its website instead." : attWords(r); return; }
+            paint(r.view || view, body.url ? "ft-url" : "ft-add-select"); D.toast(app, r.duplicate ? "That tool is already on your list" : "Added. DELA is reading its help pages."); watch();
+          }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
+        };
+        add.addEventListener("click", function () { if (!sel.value) { msg.textContent = "Choose a tool first."; sel.focus(); return; } send({ name: sel.value }, add); });
+        addUrl.addEventListener("click", function () { if (!url.value.trim()) { msg.textContent = "Paste the product's website first."; url.focus(); return; } send({ url: url.value, name: nm.value }, addUrl); });
+        foot.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Add a tool" }));
+        foot.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, sel, add));
+        foot.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, field("Not listed? The product's website", url), field("Its name (optional)", nm), h("div", { style: "align-self:flex-end" }, addUrl)));
+        foot.appendChild(msg);
+      } else foot.appendChild(h("p", { class: "small muted", text: "Only the firm's owner or a manager can change the firm's tools." }));
+      if (typeof v.free_left === "number") foot.appendChild(h("p", { class: "small muted", id: "ft-free", text: v.free_left > 0 ? "Readings left that do not use your DELA actions: " + v.free_left + "." : "Your firm's free readings are used. \"Read again\" uses DELA actions." }));
+      if (focusId) { var fx = card.querySelector("#" + focusId); if (fx) fx.focus(); }
+    };
+    var watch = function () { if (view && toolsBusy(view.tools)) toolsWatch(function (v) { if (card.isConnected) paint(v); }); };
+    api.get("/tools").then(function (v) { paint(v); watch(); }).catch(function (e) { D.clear(list); list.appendChild(h("p", { class: "notice", text: D.errorText(e && e.message ? e.message : "server_error") })); });
     return card;
   }
 
@@ -11401,6 +11482,14 @@
       if (r.playbook) el.appendChild(h("div", { class: "card watermarked", "data-watermark": r.watermark || "" }, h("h2", { text: "The work handed to you" }), h("p", { class: "small muted", text: r.watermark }), r.playbook.gig_view ? partLine(r.playbook.part, true) : null, r.playbook.gig_view ? docGigView(r.playbook, g.id) : playbookPlain(r.playbook)));
       if (r.handoff && r.handoff.on && (r.handoff.inputs || []).length) el.appendChild(h("div", { class: "card", id: "needs-card" }, h("h2", { text: "What you need before you start" }),
         h("p", { class: "small muted", text: "The attorney lists what you must have to begin. If something is missing after you are hired, say so here." }), needsList(r.handoff.inputs, r.access === "hired" ? "hired" : "invited", function () { draw(); })));
+      // Step 96b-2: the public help pages of the tools this job uses, from what DELA read for the firm
+      if ((r.tool_help || []).length) el.appendChild(h("div", { class: "card", id: "tool-help-card" }, h("h2", { text: "Help pages for this job's tools" }),
+        h("p", { class: "small muted", text: "The public help pages of the tools the firm uses for this work. The firm gives you any access you need; never share a login in a message." }),
+        r.tool_help.map(function (t) {
+          return h("div", { style: "margin:6px 0" }, h("b", { text: t.name }), h("ul", { style: "margin:4px 0 0 18px;padding:0" }, (t.links || []).slice(0, 6).map(function (l) {
+            return h("li", null, h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.title || l.url, "aria-label": (l.title || l.url) + " (" + t.name + " help, opens in a new tab)" }));
+          })));
+        })));
       var refsB = referencesBlock(r.references); if (refsB) el.appendChild(refsB);
       // Files
       if (r.files.length) {
@@ -15911,6 +16000,8 @@
       if (wf && st.linked_sop) tags.appendChild(h("span", { class: "dp-tag", text: "SOP: " + st.linked_sop }));
       if (st.rule && (st.rule.name || st.rule.link)) tags.appendChild(h("span", { class: "dp-tag", text: "Rule: " + (st.rule.name || st.rule.link) + (st.rule.verify_by ? " (verify by " + st.rule.verify_by + ")" : "") }));
       if (showBasis) tags.appendChild(h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }));
+      // Step 96b-2: a step that follows a tool's help page links to it
+      if (st.source_url) tags.appendChild(sourceLink(st, word + " " + n));
       if (!ro && (st.basis === "proposed" || st.basis === "unknown")) tags.appendChild(h("button", { class: "linkish dp-confirm", type: "button", "aria-label": "Confirm " + word + " " + n, onclick: function () { st.basis = "said"; dpChanged(); } }, "Confirm"));
       var tools = ro ? null : h("div", { class: "dp-tools" },
         h("button", { class: "linkish", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { s.open[i] = !open; dpRedraw(); } }, open ? "Hide details" : "Details"),
@@ -16678,6 +16769,7 @@
       c.appendChild(h("div", { class: "row" }, h("b", { class: "grow", text: (wf ? "Stage " : "Step ") + (i + 1) }),
         st.attorney_decides ? h("span", { class: "badge bad", text: "Attorney decides" }) : null,
         st.basis && BASIS[st.basis] ? h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }) : null,
+        st.source_url ? sourceLink(st, "step " + (i + 1)) : null,
         ro ? null : h("button", { class: "ghost small", type: "button", "aria-label": "Move step " + (i + 1) + " up", disabled: i === 0, onclick: function () { var x = d.steps.splice(i, 1)[0]; d.steps.splice(i - 1, 0, x); drawDocument(); } }, "↑"),
         ro ? null : h("button", { class: "ghost small", type: "button", "aria-label": "Remove step " + (i + 1), onclick: function () { d.steps.splice(i, 1); drawDocument(); } }, "Remove"),
         slot && !ro && imagesOn(d) ? addImageButton(slot, (wf ? "stage " : "step ") + (i + 1)) : null));
@@ -16853,6 +16945,12 @@
   }
 
   // What a freelancer sees of a document on a gig (only their part), and reference documents
+  // Step 96b-2: where a step comes from, when it follows one of the firm's tools' help pages
+  function sourceLink(st, what) {
+    var host = ""; try { host = new URL(st.source_url).hostname; } catch (e) { host = ""; }
+    return h("a", { class: "dp-tag dp-source", href: st.source_url, target: "_blank", rel: "noopener noreferrer", "aria-label": "The help page " + what + " follows" + (host ? ", on " + host : "") + " (opens in a new tab)",
+      text: "From " + (st.system ? st.system + "'s" : "the tool's") + " help page" });
+  }
   function docGigView(b, gig) {
     var box = h("div");
     if (b.purpose) box.appendChild(h("p", null, h("b", { text: "Purpose: " }), b.purpose));
@@ -16861,6 +16959,7 @@
     box.appendChild(h("p", { class: "doc-h" }, h("b", { text: "Steps" })));
     box.appendChild(h("ol", null, (b.steps || []).map(function (st) {
       return h("li", null, (st.stage ? st.stage + ": " : "") + st.text, st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
+        st.source_url ? h("div", { class: "small" }, sourceLink(st, "this step")) : null,
         st.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney inside the engagement before you go on." }) : null, imagesRead(st.images, gig));
     })));
     if (b.timing) box.appendChild(h("p", null, h("b", { text: "Timing: " }), b.timing));
@@ -17828,6 +17927,8 @@
     el.appendChild(h("p", { class: "notice st-note", id: "st-note", role: "alert", hidden: !start.note }));
     if (start.att) el.appendChild(n === 1 ? attScreen1() : n === 2 ? attScreen2() : n === 3 ? attScreen3() : n === 4 ? attScreen4() : attScreen5());
     else el.appendChild(n === 1 ? startScreen1() : n === 2 ? startScreen2() : n === 3 ? startScreen3() : n === 4 ? startScreen4() : startScreen5());
+    // Step 96b-2: what DELA is reading and has learned about the saved tools, on the tools screen and after it
+    if (start.att && start.reading && n >= 3 && n <= 5 && (start.toolList || []).length) { el.appendChild(startToolsBox()); if (toolsBusy(start.toolList)) toolsWatch(startToolsSeen); }
     if (start.att && n > 1) el.appendChild(attFoot(n));
     else if (n > 1) el.appendChild(h("div", { class: "st-foot", id: "st-foot" },
       h("button", { class: "ghost", type: "button", id: "st-back", onclick: function () { startGo(n - 1, "back"); } }, "Back"),
@@ -17850,6 +17951,9 @@
     start.doc = s.doc || null;
     start.freeDocs = Number(s.free_docs_left) || 0;
     start.tools = (s.tools || []).map(function (t) { return { name: t.name, url: t.url || "", source: t.source }; });
+    // Step 96b-2: what DELA is reading, or learned, about each saved tool
+    start.reading = !!s.reading;
+    start.toolList = s.tools || [];
     // Nothing saved yet: start from the tools already on the profile, and the firm's systems for documents
     if (!start.tools.length) {
       var seen = {};
@@ -17870,11 +17974,88 @@
     return api.post("/start/tools", { tools: start.tools, size: start.firm.size || undefined }).then(function (r) {
       if (!r || r.ok === false) { start.saved = "Not saved"; start.note = (r && r.name ? r.name + ": " : "") + attWords(r); startStatus(); return false; }
       start.tools = (r.tools || []).map(function (t) { return { name: t.name, url: t.url || "", source: t.source }; });
+      start.reading = !!r.reading;
+      start.toolList = r.tools || [];
+      if (start.reading && toolsBusy(start.toolList)) toolsWatch(startToolsSeen);
       start.body.software = start.tools.map(function (t) { return t.name; });
       if (!start.tools.length) start.body.software_none = false;
       if (r.firm_saved === false && r.firm_reason) start.note = "Your tools are saved. The firm profile for documents was not: " + attWords({ reason: r.firm_reason });
       return true;
     }).catch(function (e) { start.saved = "Not saved"; start.note = D.errorText(e && e.message ? e.message : "server_error"); startStatus(); return false; });
+  }
+  // ---------- Step 96b-2: what DELA learns from the help pages of the firm's tools ----------
+  // Shown on the path (screens 3 to 5) and on the Profile page ("Your firm's tools"). The reading runs on the server;
+  // the page asks how it is going every few seconds while a tool is being read.
+  var TOOL_NOTE = {
+    no_help_pages: "DELA could not find help pages for this one. Paste a link to its help site.",
+    help_unreachable: "DELA could not open that help site. Check the link, or paste another one.",
+    firm_cap: "DELA has read as many help pages as it can for your firm today. Click \"Read again\" tomorrow.",
+    free_used: "Your firm's free readings are used. Click \"Read again\" to read this one with your DELA actions.",
+    ai_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.", read_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.",
+    own_key_failed: "Your own AI key did not work, so DELA did not write its note. Check your key on the AI keys page, then click \"Read again\"."
+  };
+  function toolsBusy(list) { return (list || []).some(function (t) { return t.read_state === "reading"; }); }
+  function toolCovers(c) { c = (c || []).slice(0, 3); return c.length <= 1 ? c.join("") : c.slice(0, -1).join(", ") + " and " + c[c.length - 1]; }
+  function toolLine(t) {
+    if (t.read_state === "reading") return "DELA is reading " + t.name + "'s help pages...";
+    if (t.read_state === "done") return (t.covers || []).length ? "Done: DELA knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: DELA read " + t.name + "'s help pages.";
+    if (t.read_state === "needs_you") return TOOL_NOTE[t.note] || (t.note ? "DELA could not read this one: " + D.errorText(t.note) : TOOL_NOTE.no_help_pages);
+    return start.reading ? "DELA reads this one when you click \"Continue\"." : "Not read yet.";
+  }
+  function toolTag(t) { return t.read_state === "done" ? dwTag("Complete", "ready") : t.read_state === "needs_you" ? dwTag("Needs you", "held") : t.read_state === "reading" ? dwTag("Reading", "dw-blue") : dwTag("Not read yet", "off"); }
+  function toolsSummary(list) {
+    var d = (list || []).filter(function (t) { return t.read_state === "done"; }).length, n = (list || []).filter(function (t) { return t.read_state === "needs_you"; }).length, r = (list || []).filter(function (t) { return t.read_state === "reading"; }).length;
+    return [d ? "DELA learned " + d + (d === 1 ? " tool" : " tools") : "", r ? r + " still being read" : "", n ? n + " " + (n === 1 ? "needs" : "need") + " you" : ""].filter(Boolean).join("; ") + (d || r || n ? "." : "");
+  }
+  var toolPoll = { timer: null, until: 0 };
+  function toolsWatch(seen) {
+    clearTimeout(toolPoll.timer);
+    if (!toolPoll.until) toolPoll.until = Date.now() + 180000;
+    var tick = function () {
+      api.get("/tools").then(function (v) {
+        seen(v);
+        if (v && v.on && toolsBusy(v.tools) && Date.now() < toolPoll.until) toolPoll.timer = setTimeout(tick, 4000); else toolPoll.until = 0;
+      }).catch(function () { toolPoll.until = 0; });
+    };
+    toolPoll.timer = setTimeout(tick, 3000);
+  }
+  function startToolsSeen(v) {
+    if (!v || !v.on || !start.el || !start.el.isConnected) return;
+    var was = {};
+    (start.toolList || []).forEach(function (t) { was[t.id] = t.read_state; });
+    start.toolList = v.tools || [];
+    var box = start.el.querySelector("#st-reading");
+    if (box) box.parentNode.replaceChild(startToolsBox(), box);
+    start.toolList.forEach(function (t) { if (was[t.id] === "reading" && t.read_state !== "reading") dwSay(toolLine(t)); });
+  }
+  // "Paste a link to its help site" on a tool that needs it, then DELA reads that link
+  function toolHelpBox(t, i, prefix, after) {
+    var inp = h("input", { type: "url", class: "st-in", id: prefix + "-help-" + i, maxlength: "500", placeholder: "https://help.example.com", "aria-label": "Link to " + t.name + "'s help site" });
+    var go = h("button", { class: "ghost small", type: "button", id: prefix + "-help-go-" + i }, "Read this link");
+    var msg = h("p", { class: "hsub", role: "status", id: prefix + "-help-msg-" + i });
+    go.addEventListener("click", function () {
+      if (!inp.value.trim()) { msg.textContent = "Paste the link to " + t.name + "'s help site first."; inp.focus(); return; }
+      go.disabled = true; msg.textContent = "Checking the link...";
+      api.post("/tools/help", { id: t.id, url: inp.value, request_id: newId() }).then(function (r) {
+        go.disabled = false;
+        if (!r || r.ok === false) { msg.textContent = r && r.reason === "free_used" ? TOOL_NOTE.free_used : attWords(r); inp.focus(); return; }
+        msg.textContent = "DELA is reading " + t.name + "'s help pages...";
+        after(r.view);
+      }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
+    });
+    return h("div", { class: "st-two tl-help" }, h("div", { class: "grow" }, inp), h("div", null, go), msg);
+  }
+  function startToolsBox() {
+    var box = h("section", { class: "card st-card", id: "st-reading", "aria-labelledby": "st-reading-h" }, h("h3", { class: "st-tgroup", id: "st-reading-h", text: "What DELA is learning about your tools" }));
+    var list = h("ul", { class: "st-status", id: "st-reading-list" });
+    (start.toolList || []).forEach(function (t, i) {
+      var li = h("li", { "data-tool": t.name }, h("div", { class: "grow" }, h("b", { text: t.name }), h("span", { class: "tl-line", text: toolLine(t) })), toolTag(t));
+      list.appendChild(li);
+      if (t.read_state === "needs_you" && (t.note === "no_help_pages" || t.note === "help_unreachable")) list.appendChild(h("li", { class: "tl-help-row" }, toolHelpBox(t, i, "st", function (v) { if (v) startToolsSeen(v); toolsWatch(startToolsSeen); })));
+    });
+    box.appendChild(list);
+    box.appendChild(h("p", { class: "hsub", text: "DELA reads public help pages only, and keeps its own short note and the links. Change the list later on your Profile, under \"Your firm's tools\"." }));
+    return box;
   }
   function attScreen1() {
     var b = start.body, regions = start.lists.regions || [];
@@ -17891,12 +18072,15 @@
     var go = h("button", { class: "blue dw-send st-go", type: "button", id: "st-draft" }, icon("sparkles"), " Draft with DELA");
     go.addEventListener("click", function () {
       if (go.disabled) return;
-      if (notes.value.trim().length < 20) { status.textContent = "Write or paste a little more first: two or three sentences are enough."; notes.focus(); return; }
+      // Step 96b-2 (decision 5): with the reading on, the firm's website is read too, so a website alone is enough
+      var site = me.tool_reading ? String(b.website || "").trim() : "";
+      if (notes.value.trim().length < 20 && !site) { status.textContent = "Write or paste a little more first: two or three sentences are enough."; notes.focus(); return; }
       go.disabled = true;
-      status.textContent = "DELA is reading what you wrote and setting up your firm. This takes up to a minute.";
-      api.post("/start/draft", { notes: notes.value }).then(function (r) {
+      status.textContent = site ? "DELA is reading what you wrote and your firm's website, and setting up your firm. This takes up to a minute." : "DELA is reading what you wrote and setting up your firm. This takes up to a minute.";
+      api.post("/start/draft", { notes: notes.value, website: site || undefined }).then(function (r) {
         go.disabled = false;
-        if (!r || r.ok === false) { status.textContent = attWords(r); return; }
+        if (!r || r.ok === false) { status.textContent = r && r.reason === "site_not_read" ? "DELA could not open your firm's website. Check the address, or write two or three sentences in the box instead." : r && r.reason === "tell_us_more" ? "Write or paste a little more first: two or three sentences are enough." : attWords(r); return; }
+        if (site && r.site_read === false) dwSay("DELA could not open your firm's website, so it used what you wrote.");
         var d = r.draft || {};
         ["firm_name", "city", "state", "headline", "summary"].forEach(function (k) { if (d[k] && !b[k]) b[k] = d[k]; });
         if ((d.practice_areas || []).length) b.practice_areas = d.practice_areas;
@@ -17922,7 +18106,7 @@
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your firm" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         h("div", { class: "st-two" }, field("Firm name", firmName), field("City", city)),
-        h("div", { class: "st-two" }, field("State", state), field("Firm website (optional)", website, "DELA does not open your website yet. Paste its About text in the box below instead.")),
+        h("div", { class: "st-two" }, field("State", state), field("Firm website (optional)", website, me.tool_reading ? "DELA reads your website's home page too, when you click \"Draft with DELA\"." : "DELA does not open your website yet. Paste its About text in the box below instead.")),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your firm" }), notes,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details. Never type Social Security numbers, account numbers or passwords." }),
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2, "next"); } }, "Skip this and fill in each screen myself")),
@@ -18031,7 +18215,8 @@
       seen,
       h("div", { class: "st-two" }, field("Product website", url), field("Its name (optional)", nm, "DELA reads a name from the address if you leave this empty.")),
       h("div", { class: "row" }, add), msg));
-    wrap.appendChild(dwNote("DELA keeps each tool's name, and the link for one you paste. It never asks for your logins to these tools."));
+    wrap.appendChild(dwNote(start.reading ? "When you click \"Continue\", DELA reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps. It never asks for your logins to these tools."
+      : "DELA keeps each tool's name, and the link for one you paste. It never asks for your logins to these tools."));
     return wrap;
   }
   function attScreen4() {
@@ -18090,7 +18275,8 @@
     var st = start.state || {}, miss = st.missing_labels || [], d = start.doc;
     var lic = st.verification === "verified" ? ["Verified.", dwTag("Complete", "ready")] : st.verification === "pending" ? ["With the Lawfecta Team. You get a notice when it is done.", dwTag("Being checked", "dw-blue")] : ["Asked when you first post a gig or write to a freelancer.", dwTag("Later", "off")];
     var rows = [["Your profile", miss.length ? "Still missing: " + miss.join(", ") + "." : "Complete.", miss.length ? dwTag("Needs you", "held") : dwTag("Complete", "ready")],
-      ["Your firm's tools", start.tools.length ? start.tools.map(function (t) { return t.name; }).join(", ") + "." : "None saved yet.", start.tools.length ? dwTag("Complete", "ready") : dwTag("Optional", "off")],
+      ["Your firm's tools", start.tools.length ? start.tools.map(function (t) { return t.name; }).join(", ") + "." + (start.reading ? " " + toolsSummary(start.toolList) : "") : "None saved yet.",
+        !start.tools.length ? dwTag("Optional", "off") : start.reading && (start.toolList || []).some(function (t) { return t.read_state === "needs_you"; }) ? dwTag("Needs you", "held") : start.reading && toolsBusy(start.toolList) ? dwTag("Reading", "dw-blue") : dwTag("Complete", "ready")],
       ["Bar license", lic[0], lic[1]]];
     var main = h("section", { class: "card st-card", "aria-labelledby": "st-doc-h" });
     if (d) {

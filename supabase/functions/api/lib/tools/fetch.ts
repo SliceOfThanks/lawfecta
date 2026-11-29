@@ -1,0 +1,64 @@
+// Step 96b-2: DELA reads public help pages. The one way DELA opens another website, so every rule is here:
+// - public https addresses only: no IP addresses inside a network, no localhost, private, link-local, carrier NAT or
+//   cloud metadata addresses, no other ports, no logins in the address (checkUrl, the webhooks' own check);
+// - each redirect is checked again the same way, and only a few are followed;
+// - a time limit on each page, a size limit on what is read, only text/html and text/plain;
+// - never a cookie, a login or a key: the request carries no credentials at all.
+import { checkUrl, type Resolver } from "../webhooks/deliver.ts";
+
+export type FetchLimits = { timeoutMs: number; maxBytes: number; maxRedirects: number };
+export type Fetched = { ok: true; url: string; type: string; body: string; cut: boolean } | { ok: false; reason: string; url?: string };
+
+const TYPES = ["text/html", "text/plain", "application/xhtml+xml"];
+// A plain name for the reader, with no contact details (the sites it reads are public help centers)
+const AGENT = "Lawfecta-DELA-HelpReader/1 (reads public help pages)";
+
+export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, lim: FetchLimits): Promise<Fetched> {
+  let url = String(raw ?? "").trim();
+  for (let hop = 0; hop <= lim.maxRedirects; hop++) {
+    const c = await checkUrl(url, resolve);
+    if (!c.ok) return { ok: false, reason: c.reason, url };
+    let r: Response;
+    try {
+      r = await f(c.url.href, {
+        method: "GET", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(Math.max(lim.timeoutMs, 500)),
+        headers: { accept: "text/html, text/plain;q=0.8", "user-agent": AGENT },
+      });
+    } catch (e) {
+      return { ok: false, reason: /timeout|timed out|abort/i.test(String(e)) ? "timeout" : "could_not_connect", url: c.url.href };
+    }
+    if (r.status >= 300 && r.status < 400) {
+      const loc = r.headers.get("location") ?? "";
+      await r.body?.cancel().catch(() => {});
+      if (!loc) return { ok: false, reason: "bad_redirect", url: c.url.href };
+      try { url = new URL(loc, c.url).href; } catch { return { ok: false, reason: "bad_redirect", url: c.url.href }; }
+      continue;
+    }
+    if (r.status !== 200) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "http_" + r.status, url: c.url.href }; }
+    const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!TYPES.includes(type)) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "not_a_web_page", url: c.url.href }; }
+    // Read only the first part of a long page; the rest is never downloaded
+    const reader = r.body?.getReader();
+    const parts: Uint8Array[] = [];
+    let size = 0, cut = false;
+    try {
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const room = lim.maxBytes - size;
+        if (value.length >= room) { parts.push(value.slice(0, Math.max(room, 0))); size += Math.max(room, 0); cut = true; break; }
+        parts.push(value); size += value.length;
+      }
+    } catch (e) {
+      if (!size) return { ok: false, reason: /timeout|timed out|abort/i.test(String(e)) ? "timeout" : "could_not_connect", url: c.url.href };
+      cut = true;
+    } finally {
+      if (cut) await reader?.cancel().catch(() => {});
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.length; }
+    return { ok: true, url: c.url.href, type, body: new TextDecoder("utf-8", { fatal: false }).decode(all), cut };
+  }
+  return { ok: false, reason: "too_many_redirects", url };
+}

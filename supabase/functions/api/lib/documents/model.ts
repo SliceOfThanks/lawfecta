@@ -47,6 +47,8 @@ export type Basis = "said" | "source" | "proposed" | "unknown";
 export const BASES: Basis[] = ["said", "source", "proposed", "unknown"];
 export type DocStep = {
   basis?: Basis;
+  // Step 96b-2: the help page of one of the firm's tools this step follows (only links from DELA's notes are kept)
+  source_url?: string;
   text: string; role: string; raci: Raci; attorney_decides: boolean; not_judgment: boolean; system: string; menu_path: string; minutes: number | null;
   rule: Rule | null; stage: string; handoff: string; target_time: string; linked_sop: string; screenshot: string; images: ImageRef[];
 };
@@ -120,6 +122,7 @@ export function normalizeDoc(raw: unknown): DocBody {
       screenshot: /^[0-9a-f-]{36}$/.test(String(o.screenshot ?? "")) ? String(o.screenshot) : "",
       images: stepsTakeImages(type) ? readRefs(o.images, (t) => s(t, 200)) : [],
       ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}),
+      ...(typeof o.source_url === "string" && /^https:\/\/[^\s"'<>]+$/i.test(o.source_url.trim()) && o.source_url.trim().length <= 500 ? { source_url: o.source_url.trim() } : {}),
     };
   }).filter((x: DocStep) => x.text);
   return {

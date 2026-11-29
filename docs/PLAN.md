@@ -8,6 +8,8 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - "What we agreed" in conversations: "LEAVE OUT". The AI tools menu keeps its three tools.
 - A "Bookmarks" link in the website's member menu: not needed. Her words: "WE ALREADY HAVE A BOOKMARKS TAB UNDER TALENT?" The Bookmarks tab in DELA is the place; the website's own page (/account/favorite-members) stays reachable by its address only. No BD connector prompt is owed.
 
+Built and tested, not released yet: step 96b-2, DELA reads the public help pages of the firm's tools (docs/briefs/step-96b-2-tool-help-reading.md): a note per tool with the links it used, the "What DELA is learning about your tools" card on the path, the Profile card "Your firm's tools", help links as each document step's source, the gig's Tools box, the freelancer's help links, the Team confirming help addresses on the Tech catalog page, and the firm's website read on screen 1. Behind its own switch tool_reading (created off; set to "staff" at release). Testing: docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md. Next: 96c (agencies).
+
 ## Newest (2026-11-23, late): the chat page after Stacey's look; the message box leads with Talk, Record my screen and Import from Scribe
 Built and tested, not released yet: step 96b, the guided path for a new attorney (docs/briefs/step-96b-attorney-path.md): five screens, the firm's tools picked or pasted, one source for practice areas and states, the license asked in place, and a gig that goes live by itself once the license is verified. Migration 0177. Next: release it, then run check docs/tests/step-96b-attorney-path-chatgpt-prompt.md; then 96b-2 (DELA reads the tools' help pages), 96c (agencies), 96d (nudges). Before it:
 
