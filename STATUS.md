@@ -6,6 +6,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
+Stacey 2026-11-29: build, test and release from cloud sessions without asking her (docs/SESSION_HANDOFF.md section 00). Never send her to her Mac for a step.
+
 ## Step 98, 2026-11-29: RELEASED (code_version 1b52cbc, api function 171, migrations through 0176 (GitHub Tests passed, run 46216655412))
 - Released from a cloud session on Stacey's word. Commit 1b52cbc is the merge of claude/friendly-hawking-jpmf57 (step 98, 79e119f, run 46214782550) into claude/step-2a-ai-keys-voice-files, which held the step 96a release notes; a fast-forward was not possible. Migration 0176 was read from jsDelivr at the commit and checked by its hash (dela_code_pull was given the full path; it takes the bare file name, 0176_team_todo.sql, so the store held no copy of the migration), then dela_code_release with a note, dela_code_seal. Health ok. On the site after release: To do lists 1 license check (DELA Test Attorney) and 1 LinkedIn check.
 - From Stacey's notes "DELA Updates 11-28-26" (brief docs/briefs/step-98-notice-links-team-checks-summaries.md; she took all seven suggested answers). Built in a cloud session on her word, on branch claude/friendly-hawking-jpmf57, which is claude/step-2a-ai-keys-voice-files plus step 98. Release from her Mac (SESSION_HANDOFF section 0 and 5): fast-forward claude/step-2a-ai-keys-voice-files to it, run the tests, then release migration 0176, the api function (app.ts changed), and the browser files.

@@ -6,7 +6,7 @@ What changes on the site during the test: the test freelancer sends a new Linked
 What Claude prepared: step 98 is released. The test freelancer's LinkedIn check is verified before the test starts.
 
 Before you paste this:
-1. The passwords are filled in on the ready-to-paste copy. This GitHub copy says TEST_PASSWORD.
+1. No password is in the prompt. You log in yourself each time ChatGPT reaches the login page (point 2). The ready copy says "I type the password myself" where this GitHub copy says TEST_PASSWORD.
 2. Each time ChatGPT reaches the login page: click "Take over", log in with the account it names, hand control back and type: I'm logged in, continue.
 3. Keep the browser window wide (a normal desktop window).
 4. Don't use www.lawfecta.co in other tabs while it runs.

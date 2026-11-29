@@ -2,7 +2,10 @@
 
 Read this first in a new session, then CLAUDE.md, STATUS.md and docs/PLAN.md. Start with section 0: this project is now worked on locally, never in a cloud session. This file says where things stand, how to work, and what is open. Older background is in docs/HANDOFF.md.
 
-## 0. This project is worked on LOCALLY from now on (Stacey 2026-11-12)
+## 00. Cloud sessions build, test and release (Stacey 2026-11-29, replaces section 0)
+Stacey's words: "Just build in the cloud if needed. Just build it and release it. You're asking way too much of me. I just need it built, tested, and released." So a cloud session builds, runs the tests (Postgres 16 is in the container: section 6), pushes, waits for GitHub Tests, and releases to the site through the Supabase connector (section 5), without asking her. Never ask her to do a step on her Mac. The test password stays out of the repository and out of chat: a ready check file made in a cloud session tells the agent to ask Stacey for the password in its chat, so she sends the file as it is. Step 98 was released this way (code_version 1b52cbc, api 171).
+
+## 0. This project is worked on LOCALLY (replaced by section 00 on 2026-11-29) (Stacey 2026-11-12)
 Stacey's instruction: use Claude Code on her own computer only, never a cloud session. Do not start, suggest or hand work to a cloud or remote session, a scheduled cloud task, or a remote agent. If a tool offers one, do not use it.
 
 The earlier sessions ran in a cloud container, so parts of this file describe that container. Where they differ, this section wins.
