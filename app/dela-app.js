@@ -17717,7 +17717,7 @@
     return h("div", { class: "dw-cols" },
       h("div", { class: "dw-main" }, h("section", { class: "card st-card", "aria-labelledby": "st-h" },
         h("h2", { id: "st-h", tabindex: "-1", text: ready ? "You are ready. Attorneys can find you." : miss.length ? "Almost there" : "Your profile is done" }),
-        h("p", { class: "dw-sub", text: ready ? "Your profile is complete, your check has passed and you are marked as available." : "Here is where things stand." }),
+        h("p", { class: "dw-sub", text: ready && check === "verified" ? "Your profile is complete, your check has passed and you are marked as available." : ready ? "Your profile is complete and you are marked as available." : "Here is where things stand." }),
         h("ul", { class: "st-status", id: "st-status" }, rows.map(function (r) { return h("li", null, h("div", { class: "grow" }, h("b", { text: r[0] }), h("span", { text: r[1] })), r[2]); })),
         h("div", { class: "st-foot" }, h("button", { class: "blue dw-send st-go", type: "button", id: "st-see-gigs", onclick: function () { goTab("work"); } }, "See open gigs"),
           h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),

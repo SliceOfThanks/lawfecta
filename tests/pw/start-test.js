@@ -197,7 +197,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await dela(p).locator("#st-linkedin").fill("https://www.linkedin.com/in/sam-start-5961");
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "What happens next?", 15000);
-    ok(t.includes("Your profile") && t.includes("Complete.") && t.includes("With the Lawfecta Team") && t.includes("Available for new work.") && t.includes("See open gigs"), "the last screen shows the profile complete, the check with the Team and availability confirmed: " + t.slice(0, 400).replace(/\n/g, " | "));
+    ok(t.includes("Your profile") && t.includes("Complete.") && t.includes("With the Lawfecta Team") && t.includes("Available for new work.") && t.includes("See open gigs") && !t.includes("your check has passed"), "the last screen shows the profile complete, the check with the Team and availability confirmed: " + t.slice(0, 400).replace(/\n/g, " | "));
     ok((await focusId(p)) === "st-h", "the keyboard is on the last screen's title");
     row = (await sql(`select dela_profile_get(${person(FL)}, 'freelancer') -> 'state' ->> 'availability' av, dela_profile_get(${person(FL)}, 'freelancer') -> 'state' ->> 'readiness' rd, (select count(*)::int from linkedin_checks l where l.person_id = ${person(FL)}) checks, (select done_at is not null from start_progress where person_id = ${person(FL)}) done, (select max_step from start_progress where person_id = ${person(FL)}) mx`))[0];
     ok(row.av === "available" && row.checks === 1 && row.done === true && row.mx === 5 && row.rd !== "incomplete", "on the server: available, one LinkedIn check waiting, the path finished, the profile no longer incomplete: " + JSON.stringify(row));
@@ -205,7 +205,9 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await p.screenshot({ path: path.join(SHOTS, "96a-6-ready.png"), fullPage: true });
     await dela(p).locator("#st-see-profile").click();
     t = await waitFor(p, "Profile details complete");
-    ok(t.includes("LinkedIn review in progress") && t.includes("Availability confirmed"), "\"See my profile\" opens the Profile, which says: details complete, LinkedIn review in progress, availability confirmed");
+    const line = (t.split("\n").find((x) => x.includes("Profile details complete")) || "").trim();
+    ok(line.includes("LinkedIn") && line.includes("Availability confirmed"), "\"See my profile\" opens the Profile, whose status line says the details are complete and availability is confirmed: " + line);
+    ok(!t.includes("your check has passed") , "nothing claims the LinkedIn check has passed while it is with the Team");
     await s.ctx.close();
     s = await open(browser, FL, "&tab=home"); p = s.page;
     t = await text(p);
