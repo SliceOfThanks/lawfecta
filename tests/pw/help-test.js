@@ -46,10 +46,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
 
 (async () => {
   const browser = await chromium.launch();
-  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings', 'dispute_center', 'byok', 'flex_gigs', 'playbook_library', 'recorder')");
+  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings', 'dispute_center', 'byok', 'flex_gigs', 'playbook_library', 'recorder', 'engagements')");
   let s, p, t;
   try {
-    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings', 'dispute_center', 'flex_gigs', 'playbook_library', 'recorder'); update feature_switches set state = 'off' where key in ('member_webhooks', 'byok')");
+    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings', 'dispute_center', 'flex_gigs', 'playbook_library', 'recorder', 'engagements'); update feature_switches set state = 'off' where key in ('member_webhooks', 'byok')");
     await makeMember(ATT, "attorney", "att_pro");
     await makeMember(FL, "freelancer", "fl_plus");
     await makeMember(OWNER, "attorney", "att_pro");
@@ -152,6 +152,8 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     s = await open(browser, "DELA-App", FL, "&tab=help"); p = s.page;
     t = await waitFor(p, "Freelancer quick start");
     ok(!t.includes("Attorney quick start") && !t.includes("For attorneys"), "the freelancer sees freelancer guides, not attorney ones");
+    ok(t.includes("Set up payouts") && t.includes("Write a proposal that wins") && t.includes("Questions and answers") && t.includes("Questions freelancers ask") && !t.includes("Questions attorneys ask"),
+      "wave 4: the freelancer guides and the freelancer FAQ are listed; the attorney FAQ is not");
     await dela(p).getByRole("button", { name: /Freelancer quick start/ }).click();
     t = await waitFor(p, "Pass the LinkedIn check");
     ok(t.includes("Set up payouts") && t.includes("Complete your profile"), "the freelancer quick start shows its five steps");

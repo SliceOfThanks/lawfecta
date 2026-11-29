@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = "http://127.0.0.1:8787";
 const OUT = path.join(ROOT, "docs", "images", "help");
-const ATT = 990001, FL = 990002, BOTH = 990003;
+const ATT = 990001, FL = 990002, BOTH = 990003, FL2 = 990004;
 
 // id: "<article slug>/<n>"; as: which test member; tab: the DELA page; click: buttons to press first (by their words);
 // boxes: the words of the elements to number, in order; height: how much of the page to keep
@@ -55,6 +55,10 @@ export const SHOTS = [
   { id: "post-a-gig/1", as: ATT, tab: "projects", boxes: ["+ New Gig"] },
   { id: "find-talent/1", as: ATT, tab: "talent", boxes: ["Search freelancers", "Find a freelancer with DELA"] },
   { id: "customize-home/1", as: ATT, tab: "home", boxes: ["Customize dashboard"] },
+  // Wave 4: freelancer and agency pages
+  { id: "set-up-payouts/1", as: FL, tab: "earnings", boxes: ["Set up payouts with Stripe", "Check my payout status"] },
+  { id: "run-your-agency/1", as: FL, tab: "agency", boxes: ["Run your own agency"] },
+  { id: "get-started-freelancer/1", as: FL2, tab: "start", boxes: ["Tell DELA about your work", "Paste my LinkedIn About"] },
 ];
 const DOCS = {};
 
@@ -148,6 +152,8 @@ async function main() {
   await makeMember(ATT, "attorney", "att_pro", "Avery Attorney");
   await makeMember(FL, "freelancer", "fl_plus", "Riley Freelancer");
   await makeMember(BOTH, "attorney", "att_plus", "Jordan Both");
+  await makeMember(FL2, "freelancer", "fl_free", "Sam Starter");
+  await sql(`update feature_switches set state = 'everyone' where key in ('guided_onboarding', 'agency_team', 'engagements'); select 1`);
   // Sample documents in the attorney's Library (made-up content), for the Library and document pictures
   await sql(`update feature_switches set state = 'everyone' where key in ('library_workspace', 'document_editor_v2', 'document_images', 'document_standard', 'automate_delegate', 'recorder', 'scribe_import', 'file_uploads', 'flex_gigs', 'talent_search', 'ai_helpers', 'bench', 'guided_setup', 'attorney_verification'); select 1`);
   const org = (await sql(`select dela_side_org(${person(ATT)}, 'attorney') org`))[0].org;

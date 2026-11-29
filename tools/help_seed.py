@@ -17,7 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARTICLES = ROOT / "docs" / "help" / "articles"
 # Each wave of articles gets its own seed migration, so a released migration never changes
-SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql"}
+SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
@@ -101,7 +101,8 @@ def check(arts):
                 errors.append(f"{where}: picture shot:{shot}.png is not listed in tools/help_shots.mjs")
         how = re.search(r"^## How to use it\n(.*?)(?=^## )", a["body"], re.M | re.S)
         for name in re.findall(r"\*\*([^*]+)\*\*", how.group(1) if how else ""):
-            if name in NOT_UI:
+            # A bold label ending in ":", "?" or "." starts a list item (a step title, a question, a word); it is not a screen name
+            if name in NOT_UI or name.rstrip().endswith((":", "?", ".")):
                 continue
             if name not in code:
                 errors.append(f"{where}: the step names **{name}**, which is not in the member app")

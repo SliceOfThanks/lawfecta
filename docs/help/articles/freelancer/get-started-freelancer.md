@@ -1,0 +1,47 @@
+---
+slug: get-started-freelancer
+title: Get started in five short screens
+audience: freelancer
+wave: 4
+kind: article
+switch: guided_onboarding
+screen: start
+sort: 1
+summary: Five short screens set up your whole profile. DELA drafts it from a few lines, your LinkedIn About or your resume; you check each screen and continue.
+---
+## What this guide covers
+The guided path for a new freelancer: what each screen asks, and how to finish fast.
+
+## What it is
+**Get started** is five screens that fill in your profile for you. DELA writes the first draft; you check every word.
+
+[[flow: Tell DELA about your work > What you do > Your services and prices > When you can work > Get verified, and you are ready]]
+
+## Why you would use it
+It is the quickest way to a complete profile. Attorneys only find freelancers whose profile is complete and checked.
+
+## How to use it
+1. On the first screen, **Tell DELA about your work**, add your name and a few lines in **About your work**. Or use **Paste my LinkedIn About** or **Paste my resume**.
+![Get started](shot:get-started-freelancer/1.png)
+2. Click **Draft my profile**. The first draft is free of your DELA actions.
+3. Check each screen and click **Continue**. Use **Back** to change an earlier screen, or **Skip for now** to come back later.
+4. On the last screen add your **LinkedIn profile address** and click **Finish**.
+
+## The goal
+The end screen says **You are ready. Attorneys can find you.**
+
+## Use it to full capacity
+- Name a price range for each service on **Your services and prices**. DELA never invents a price.
+- Click **See open gigs** at the end to send your first proposal straight away.
+
+## Rules and common mistakes
+- DELA never invents a qualification. Check every word before you continue.
+- Prefer to type it all yourself? Click **I will fill in my profile myself**.
+
+## If something goes wrong
+- **You left halfway:** Home takes you back to the same screen.
+
+## Related
+- [Become match-ready](help:become-match-ready)
+- [The LinkedIn check](help:linkedin-check)
+- [Freelancer quick start](help:quick-start-freelancer)
