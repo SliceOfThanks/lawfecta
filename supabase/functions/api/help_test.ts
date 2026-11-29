@@ -57,7 +57,7 @@ Deno.test("the Team writes and publishes through the admin routes; members canno
   const art = (title: string, audience: string, body: string, more: Record<string, unknown> = {}) => ({ audience, title, summary: "A summary for " + title, body, ...more });
   assertEquals((await call("POST", "/admin/help/save", att.token, { slug: S + "-x", article: art("Nope", "everyone", "x".repeat(50)) })).status, 403, "a member is refused");
   for (const [slug, a] of [
-    [S + "-payouts", art("Set up payouts " + S, "freelancer", "## How to use it\n1. Open **Earnings** and click **Set up payouts**. Stripe keeps your bank details " + S + "zz.\n![The payout card](shot:x/1.png)", { screen: "earnings" })],
+    [S + "-payouts", art("Set up payouts " + S, "freelancer", "## How to use it\n1. Open **Earnings** and click **Set up payouts**. Stripe keeps your bank details " + S + "zz.\n![The payout card](shot:x/1.png)", { screen: S + "-earn" })],
     [S + "-gig", art("Post a gig " + S, "attorney", "Open Projects and click Post a New Gig. Each side pays {pct:fee.client_bps}.", { screen: "projects" })],
     [S + "-hooks", art("Webhooks " + S, "everyone", "Add an https address in Settings to receive " + S + "zz notices.", { switch_key: "member_webhooks" })],
   ] as Array<[string, Record<string, unknown>]>) {
@@ -93,7 +93,8 @@ Deno.test("on: each side sees its own articles, with numbers filled in", async (
   const other = (await call("GET", "/help/article?slug=" + S + "-payouts", att.token)).body;
   assertEquals([other.ok, other.reason, other.for], [false, "other_side", "freelancers"]);
   const screens = (await call("GET", "/help/screens", fl.token)).body.screens;
-  assertEquals(screens.earnings, S + "-payouts");
+  // The test guide uses a page name of its own, so the real guides (Set up payouts on Earnings) never compete with it
+  assertEquals(screens[S + "-earn"], S + "-payouts");
   assertEquals(screens.projects, undefined);
 });
 
@@ -104,7 +105,7 @@ Deno.test("turning a feature's switch on shows its article at once", async () =>
 });
 
 Deno.test("search finds the right article", async () => {
-  const r = (await call("GET", "/help?q=" + encodeURIComponent("payouts stripe"), fl.token)).body;
+  const r = (await call("GET", "/help?q=" + encodeURIComponent(S + "zz"), fl.token)).body;
   assertEquals(r.articles[0]?.slug, S + "-payouts", JSON.stringify(r.articles.map((x: any) => x.slug)));
 });
 
