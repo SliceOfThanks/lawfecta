@@ -115,6 +115,7 @@ begin
   perform t_ok(n = 1, 'the test account gets one day 2 email, even if the job runs twice');
   perform t_ok((select title from notifications where person_id = tst and kind = 'guide_reminder' and channel = 'email') = 'One thing left: Add your first name', 'it names the one thing');
   perform t_ok((select link from notifications where person_id = tst and kind = 'guide_reminder' and channel = 'email') = '/dela?tab=home&next=field-first_name&side=freelancer', 'and links straight to it');
+  perform t_ok(not exists (select 1 from notifications where person_id = tst and kind = 'guide_reminder' and body like '%The button opens%'), 'the words fit the notice and the email (no "The button")');
   perform t_ok(not exists (select 1 from notifications where person_id = fl and kind = 'guide_reminder'), 'nothing left: no email');
   perform t_ok(not exists (select 1 from notifications where person_id = out1 and kind = 'guide_reminder' and title like 'One thing left%'), 'outside the reach: never the new email');
 
