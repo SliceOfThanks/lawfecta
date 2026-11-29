@@ -1343,12 +1343,12 @@
       var box = mainEl.querySelector("#start-card"), d = r.data || {}, sides = d.sides || {};
       if (!box) return;
       var onWords = d.on === "everyone" ? "on for everyone" : d.on === "staff" ? "on for the Lawfecta Team and the listed test accounts" : d.on === "list" ? "on for listed members only" : "off";
-      var one = function (f, id, title, names, extra) {
+      var one = function (f, id, title, names, extra, howMany) {
         var pct = function (n) { return f && f.started ? " (" + Math.round(n * 100 / f.started) + "%)" : ""; };
-        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had DELA draft the firm" : "Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
-          .concat(extra(f, pct)).concat([["Finished", f.finished, pct(f.finished)], ["Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
+        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had DELA draft the firm" : id === "start-funnel-ag" ? "Had DELA draft both profiles" : "Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
+          .concat(extra(f, pct)).concat([["Finished", f.finished, pct(f.finished)], [id === "start-funnel-ag" ? "Chose to set up the agency themselves" : "Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
         return h("div", { class: "card scroll", id: id }, h("h2", { text: title }),
-          h("p", { class: "muted", text: "How far members get on the five screens of \"Get started\". The switch \"guided_onboarding\" is " + onWords + "." }),
+          h("p", { class: "muted", text: "How far members get on the " + (howMany || "five") + " screens of \"Get started\". The switch \"guided_onboarding\" is " + onWords + "." }),
           rows.length ? h("table", null, h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: x[0] }), h("td", { text: String(x[1] || 0) + x[2] })); }))) : h("p", { class: "muted", id: id + "-none", text: "Nobody has opened it yet." }));
       };
       box.replaceChildren(
@@ -1356,7 +1356,14 @@
         one(sides.attorney, "start-funnel-att", "Guided path for new attorneys", ["Your practice", "What does your firm run on?", "What would you like off your desk?", "Your first document is ready"], function (f, pct) {
           return [["Saved the firm's tools", f.tools_saved, pct(f.tools_saved)], ["Got a first document", f.first_document, pct(f.first_document)], ["Sent a bar license", f.license_sent, pct(f.license_sent)],
             ["License verified", f.license_verified, pct(f.license_verified)], ["Had a gig wait for the license", f.gig_waited, pct(f.gig_waited)], ["That gig went live by itself", f.gig_live_by_itself, pct(f.gig_live_by_itself)]];
-        }));
+        }),
+        // Step 96c: new agency owners, with what they got from it (the agency profile, the team, the checks, gigs, a proposal)
+        one(sides.agency, "start-funnel-ag", "Guided path for new agencies", ["What your agency does", "Your agency's services", "You, the owner", "Your team", "Your agency is set up"], function (f, pct) {
+          return [["Agency profile complete", f.agency_profile_done, pct(f.agency_profile_done)], ["Invited a team member", f.team_invited, pct(f.team_invited)],
+            ["Asked for the owner's LinkedIn check", f.owner_check_sent, pct(f.owner_check_sent)], ["Owner's check passed", f.owner_check_passed, pct(f.owner_check_passed)],
+            ["Sent the business details", f.business_sent, pct(f.business_sent)], ["Business details checked", f.business_checked, pct(f.business_checked)],
+            ["Had a gig wait for the checks", f.gig_waited, pct(f.gig_waited)], ["That gig went live by itself", f.gig_live_by_itself, pct(f.gig_live_by_itself)], ["Sent an agency proposal", f.agency_proposal, pct(f.agency_proposal)]];
+        }, "six"));
     }).catch(function () {});
   }
 
@@ -2400,9 +2407,52 @@
               h("td", { "data-label": "State" }, h("span", { class: "badge " + (v.state === "active" ? "ready" : "C"), text: { active: "In use", replaced: "Replaced", preview: "Not confirmed" }[v.state] || v.state })));
           })))) : h("p", { class: "muted", text: "No uploads yet." }));
       var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
-      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, hist));
+      var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses DELA reads" }), h("p", { class: "muted", text: "Loading..." }));
+      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, helpCard, hist));
       categoriesCard(cats);
+      toolHelpCard(helpCard);
     }).catch(fail);
+  }
+  // Step 96b-2: the help address of each product, which DELA reads for firms that use it. An address DELA found or a firm
+  // pasted is proposed here; only a confirmed one is used for other firms. One confirmed address per product.
+  function toolHelpCard(card) {
+    api.get("/admin/tools/help").then(function (r) {
+      var d = r.data || r;
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Help addresses DELA reads" }));
+      if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
+      var on = { off: "Off", staff: "On for the Lawfecta Team and test accounts", list: "On for the access list", everyone: "On for everyone" }[d.on] || d.on;
+      card.appendChild(h("p", { class: "small muted", text: "DELA reads a tool's public help pages for each firm that uses it (switch tool_reading: " + on + "). An address DELA found or a firm pasted waits here as \"Proposed\" and is used for that firm only, until you confirm it. Readings in the last 7 days: " + d.reads_7d + ". Tools that need a firm's help link now: " + d.needs_you + "." }));
+      var rows = d.sources || [];
+      if (!rows.length) card.appendChild(h("p", { class: "muted", text: "No help addresses yet." }));
+      else card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "tool-help-table" },
+        h("thead", null, h("tr", null, ["Product", "Help address", "State", "From", "Firms using it", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, rows.map(function (x) {
+          var act = function (confirm) {
+            return h("button", { class: confirm ? "blue small" : "ghost small", type: "button", "aria-label": (confirm ? "Confirm " : "Reject ") + x.name + ": " + x.help_url, onclick: function () {
+              api.post("/admin/tools/help/decide", { id: x.id, confirm: confirm }).then(function (y) { if (!(y.data || y).ok) throw new Error((y.data || y).reason); ok(confirm ? x.name + "'s help address is confirmed" : x.name + "'s address is rejected"); toolHelpCard(card); }).catch(fail);
+            } }, confirm ? "Confirm" : "Reject");
+          };
+          return h("tr", null, h("td", { "data-label": "Product" }, h("b", { text: x.name })),
+            h("td", { "data-label": "Help address" }, h("a", { href: x.help_url, target: "_blank", rel: "noopener noreferrer", text: x.help_url })),
+            h("td", { "data-label": "State" }, h("span", { class: "badge " + (x.state === "confirmed" ? "ready" : x.state === "proposed" ? "held" : ""), text: { confirmed: "Confirmed", proposed: "Proposed", rejected: "Rejected" }[x.state] || x.state })),
+            h("td", { "data-label": "From", text: { seed: "Claude's starting list", firm: "Found while reading for a firm", team: "Added by the Team" }[x.proposed_by] || x.proposed_by }),
+            h("td", { "data-label": "Firms using it", text: String(x.firms) }),
+            h("td", null, x.state !== "confirmed" ? act(true) : null, x.state !== "rejected" ? act(false) : null));
+        })))));
+      var nm = h("input", { type: "text", maxlength: "60", id: "tool-help-name", "aria-label": "Product name", placeholder: "Clio" });
+      var url = h("input", { type: "url", maxlength: "500", id: "tool-help-url", "aria-label": "Help address", placeholder: "https://help.example.com" });
+      var add = h("button", { class: "blue small", type: "button", id: "tool-help-add" }, "Add and confirm");
+      add.addEventListener("click", function () {
+        if (!nm.value.trim() || !url.value.trim()) { fail(new Error("Type the product name and its help address first.")); return; }
+        add.disabled = true;
+        var ADD_ERR = { https_only: "Use the help site's https address, for example https://help.example.com.", private_address: "That address is inside a private network. Use the product's public help site.",
+          tool_not_found: "DELA could not find that website. Check the address.", port_not_allowed: "Use the usual address, without a port number.", bad_url: "That does not look like a website address." };
+        api.post("/admin/tools/help/add", { name: nm.value, url: url.value }).then(function (y) { add.disabled = false; var p = y.data || y; if (!p.ok) { if (ADD_ERR[p.reason]) { D.toast(app, ADD_ERR[p.reason], true); return; } throw new Error(p.reason); } ok(nm.value + "'s help address is confirmed"); toolHelpCard(card); }).catch(function (e) { add.disabled = false; fail(e); });
+      });
+      card.appendChild(h("h3", { text: "Add a help address" }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, nm, url, add));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   // Step 17: DELA's copy of the website's member categories, used by Talent search and the freelancer Profile page
   var CAT_ERR = { not_allowed: "The website refused: the API key may not read categories. In Brilliant Directories, Developer Hub, edit the DELA API key's permissions and allow list_professions and list_services.",

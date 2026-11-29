@@ -32,9 +32,23 @@ export function practiceOrder(areas: string[] = []): string[] {
 }
 
 // Three suggestions, the firm's practice first, skipping the parts of the practice the firm already documented
-export function pickStarters(lifecycles: string[] = [], limit = 3, areas: string[] = []): Array<{ id: string; title: string }> {
+// Step 96b-2: tasks the firm's tools make easy to hand over (a billing tool: the invoices; e-signature: the engagement
+// letter; an intake or scheduling tool: new inquiries; practice management: opening the matter)
+const BY_TOOL: Array<[RegExp, string]> = [
+  [/^(lawpay|quickbooks|cosmolex)$/i, "bil-invoice"], [/^(docusign|adobe acrobat)$/i, "eng-letter"], [/^(lawmatics|calendly)$/i, "int-inquiry"],
+  [/^(clio|mycase|practicepanther|smokeball|filevine|rocket matter|caret legal|litify|abacus)$/i, "mat-open"],
+];
+export function toolOrder(tools: string[] = []): string[] {
+  const out: string[] = [];
+  for (const t of tools) for (const [re, id] of BY_TOOL) if (re.test(String(t).trim()) && !out.includes(id)) out.push(id);
+  return out;
+}
+export function pickStarters(lifecycles: string[] = [], limit = 3, areas: string[] = [], tools: string[] = []): Array<{ id: string; title: string }> {
   const have = new Set(lifecycles);
-  const all = practiceOrder(areas).map((id) => STARTERS.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s && !s.high_risk);
+  // The practice's first task stays first; then what the firm's tools make easy; then the rest
+  const prac = practiceOrder(areas), byTool = toolOrder(tools);
+  const order = byTool.length ? [...new Set([...prac.slice(0, 1), ...byTool, ...prac])] : prac;
+  const all = order.map((id) => STARTERS.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s && !s.high_risk);
   const fresh = all.filter((s) => !have.has(s.lifecycle));
   return (fresh.length >= limit ? fresh : [...fresh, ...all.filter((s) => !fresh.includes(s))]).slice(0, limit).map((s) => ({ id: s.id, title: s.title }));
 }
