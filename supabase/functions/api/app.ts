@@ -30,6 +30,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
+import { readStart, START_SYSTEM, startPrompt } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -278,7 +279,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const appearance = r.me?.person?.id ? await rpc<Record<string, unknown>>(ctx, "dela_appearance", { p_person: r.me.person.id }).catch(() => ({ on: false, mode: "device" })) : { on: false, mode: "device" };
   const home = r.me?.person?.id && r.me?.side ? await homeCounts(ctx, r.me.person.id, r.me.side) : null;
   const keyAsk = r.me?.person?.id && r.me?.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
-  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me,
+  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, start: await startAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
 
@@ -296,6 +297,13 @@ async function member(ctx: Ctx): Promise<Session> {
 
 // Fix (Live candidate check 2026-11-06): with the sensitive data rule on (switch client_details_allowed), the page notice
 // says what never goes in DELA (the six sensitive kinds), not the old "no client names, case numbers" wording.
+// Step 96a: where a new freelancer is on the guided path, or null when it is not offered to them
+async function startAt(ctx: Ctx, person: string | null | undefined, side: string | null | undefined) {
+  if (!person || side !== "freelancer") return null;
+  const a = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: person, p_side: side }).catch(() => null);
+  return a?.on ? { step: a.step, steps: a.steps, started: a.started, done: a.done, dismissed: a.dismissed } : null;
+}
+
 async function pageNotice(ctx: Ctx, m: Record<string, any> | null | undefined): Promise<unknown> {
   if (m?.switches?.client_details_allowed === true) {
     const t = await rpc<unknown>(ctx, "dela_setting", { p_key: "data.notice_text_sensitive" }).catch(() => null);
@@ -320,7 +328,8 @@ async function me(ctx: Ctx) {
   // Step 63: Home asks once whether the member uses ChatGPT or Claude, and helps them add their own key
   const keyAsk = s.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
   const hireGate = s.side === "freelancer" ? await rpc<Record<string, unknown>>(ctx, "dela_hire_gate_me", { p_person: s.person_id }).catch(() => null) : null;
-  return json(ctx, { me: { ...m, hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
+  // Step 96a: where a new freelancer is on the guided path, so Home can offer it or pick it up
+  return json(ctx, { me: { ...m, start: await startAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
 async function setSide(ctx: Ctx) {
@@ -2584,6 +2593,58 @@ async function profileDraft(ctx: Ctx) {
   const d = normalizeProfile({ headline: out.headline, summary: plainText(String(out.summary ?? "")), skills: out.skills, software: out.software, services: s.side === "freelancer" ? out.services : [] });
   return json(ctx, { ok: true, source: ai.source, draft: { headline: d.headline, summary: d.summary, skills: d.skills, software: d.software, services: d.services },
     questions: (Array.isArray(out.questions) ? out.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 4) });
+}
+
+// ---------- Step 96a: the guided path for a new freelancer ----------
+// Five screens in place of an empty profile. DELA drafts the whole profile from a few lines; the first draft is free
+// of the member's monthly DELA actions (setting onboarding.free_drafts), like the guide's answers. The profile itself
+// is saved through /profile/save as always, so every rule of the profile (contact details, client information,
+// limits) applies unchanged.
+async function startGet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+}
+async function startSet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const p: Record<string, unknown> = {};
+  const step = int(ctx.body.step);
+  if (step !== null) p.step = step;
+  for (const k of ["done", "dismissed", "reopen"]) if (ctx.body[k] === true) p[k] = true;
+  return await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p });
+}
+async function startDraft(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const st = await rpc<Record<string, any>>(ctx, "dela_start_get", { p_person: s.person_id, p_side: s.side });
+  if (!st?.on) return { ok: false, reason: "start_off" };
+  const notes = str(ctx.body.notes, 8000).trim();
+  if (notes.length < 20) return { ok: false, reason: "tell_us_more" };
+  const warn = await sensitive(ctx, s, notes, "public");
+  if (warn) return warn;
+  const msgs: ChatMsg[] = [{ role: "user", content: startPrompt(notes) }];
+  let text = "", source = "lawfecta";
+  if (Number(st.free_drafts_left) > 0) {
+    const key = lawfectaKey(ctx, "openai");
+    if (!key) return { ok: false, reason: "ai_off" };
+    const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
+    try {
+      const r = await chat(f(ctx), "openai", key, model, START_SYSTEM, msgs, true);
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
+      text = r.text;
+    } catch (e) {
+      return { ok: false, reason: "ai_failed", code: e instanceof AiFail ? e.code : "provider_down" };
+    }
+  } else {
+    const idem = "startdraft:" + (await sha256Hex(s.person_id + s.side + notes)).slice(0, 40);
+    const ai = await runAi(ctx, s as Session, idem, START_SYSTEM, msgs, Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    if (!ai.ok) return ai;
+    text = ai.text; source = ai.source;
+  }
+  const d = readStart(readJson(text));
+  if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
+  const draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
+  const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft, count_draft: true } });
+  return { ok: true, source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0) };
 }
 
 // MVP 2026-11-09: the agency profile attorneys see. DELA drafts it from the owner's notes (DELA actions, like the
@@ -6404,6 +6465,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/audit": (c, a) => rpc(c, "dela_admin_audit", { p_actor: a, p_before: int(c.url.searchParams.get("before")), p_limit: 100 }),
   "/admin/jobs": (c, a) => rpc(c, "dela_admin_jobs", { p_actor: a }),
   "/admin/health": (c, a) => rpc(c, "dela_admin_health", { p_actor: a }),
+  "/admin/start": (c, a) => rpc(c, "dela_admin_start_funnel", { p_actor: a }),
   "/admin/holds": (c, a) => rpc(c, "dela_admin_holds", { p_actor: a }),
   "/admin/disputes": (c, a) => rpc(c, "dela_admin_disputes", { p_actor: a }),
   "/admin/guide": (c, a) => rpc(c, "dela_admin_guide_report", { p_actor: a }),
@@ -7425,6 +7487,9 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       }
       case "POST /monthly/change/decide": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_monthly_change_decide", { p_person: s.person_id, p_side: s.side, p_change: need(uuid(ctx.body.id)), p_approve: ctx.body.approve === true })); }
       case "POST /engagements/make-monthly": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_make_monthly", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.id)) })); }
+      case "GET /start": return json(ctx, await startGet(ctx));
+      case "POST /start/step": return json(ctx, await startSet(ctx));
+      case "POST /start/draft": return json(ctx, await startDraft(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }
       case "POST /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_mark", { p_person: s.person_id, p_side: s.side, p_step: ctx.body.step ? str(ctx.body.step, 20) : null,
         p_skip: ctx.body.skip === true, p_dismiss: typeof ctx.body.dismissed === "boolean" ? ctx.body.dismissed : null })); }

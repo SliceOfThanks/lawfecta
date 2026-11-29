@@ -281,7 +281,7 @@
     return svg;
   }
   var ICON_FOR = { home: "home", delegate: "ask", ask: "ask", library: "library", files: "files", projects: "projects", talent: "talent", setup: "check", profile: "profile", work: "work", earnings: "earnings", agency: "agency", members: "agency", community: "inbox", teamwork: "check", ai: "settings", help: "help", subscription: "plan", meetings: "meet", notices: "bell" };
-  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile" };
+  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started" };
   var WORKSPACE = { attorney: "Attorney workspace", freelancer: "Freelancer workspace" };
   // "Get set up" leaves the attorney's menu once it is finished or dismissed (Stacey 2026-11-11); it stays reachable from Help
   var setupDone = null;
@@ -702,7 +702,13 @@
         miss.forEach(function (k, i) { list.appendChild(hrow({ dot: "open", title: labels[i] || k, go: function () { goProfile(SECTION_FOR[k] || "sec-profile"); } })); });
         body.appendChild(list);
       }
-      var acts = h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", onclick: function () { goProfile(miss.length ? SECTION_FOR[miss[0]] || "sec-profile" : "sec-profile"); } }, "Continue setup"));
+      var guided = !att && startOn() && me.start && !me.start.done;
+      var acts = h("div", { class: "hacts" }, h("button", { class: guided ? "ghost" : "blue", type: "button", onclick: function () { goProfile(miss.length ? SECTION_FOR[miss[0]] || "sec-profile" : "sec-profile"); } }, guided ? "Open the full profile" : "Continue setup"));
+      // Step 96a: the guided path is the main way to finish, while it is not finished
+      if (guided) acts.insertBefore(h("button", { class: "blue", type: "button", id: "home-start", onclick: function () {
+        if (me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); }
+        startAuto = true; goTab("start");
+      } }, me.start.started && !me.start.dismissed ? "Continue with DELA: step " + Math.min(me.start.step || 1, 5) + " of 5" : "Let DELA fill in my profile"), acts.firstChild);
       if (miss.length > 1) {
         var word = "View all " + miss.length + " remaining details";
         var more = h("button", { class: "linkish hmore", type: "button", "aria-expanded": "false" }, word);
@@ -17340,15 +17346,425 @@
       } }, (ap.mode === o[0] ? "✓ " : "") + o[1]);
     }));
   }
+  // ---------- Step 96a: the guided path for a new freelancer ----------
+  // Five screens in place of an empty profile (docs/briefs/step-96a-freelancer-path.md). DELA drafts the profile from a
+  // few lines on screen 1; every later screen is already filled in, edited where it is read, and saved as the member
+  // goes. Built from the Ask DELA page's own parts (header, blue band, tinted cards, tags, the one dark red button).
+  // The profile is saved through /profile/save, so every profile rule applies unchanged.
+  var START_STEPS = [
+    ["Tell DELA about your work", "Paste your LinkedIn About or your resume, or write a few lines. DELA writes your profile from it."],
+    ["What you do", "Attorneys read this first. Check every word. Click anything to change it."],
+    ["Your services and prices", "Attorneys search and compare by what you do and what it costs."],
+    ["When you can work", "This is how DELA matches you to work that fits your week."],
+    ["Get verified, and you are ready", "One check by the Lawfecta Team, and attorneys can find you."]];
+  var START_TZ = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Indiana/Indianapolis": "Eastern", "America/Kentucky/Louisville": "Eastern", "America/Chicago": "Central", "America/Menominee": "Central",
+    "America/Denver": "Mountain", "America/Boise": "Mountain", "America/Phoenix": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "America/Juneau": "Alaska", "Pacific/Honolulu": "Hawaii" };
+  var start = { loaded: false, loading: false, failed: "", el: null, step: 1, max: 1, body: null, version: 0, lists: {}, saved: "", note: "", canConfirm: false, confirm: false, busy: false, timer: null, done: false, after: null, notes: "", questions: [], focus: false };
+  var startAuto = false;
+  // me.start is sent only to a member the path is offered to (the switch, or a listed test account while it is with the Team)
+  function startOn() { return me.side === "freelancer" && !!me.start && !!(me.switches || {}).profiles; }
+  function startBody(b) {
+    b = b || {};
+    ["practice_areas", "software", "skills", "services"].forEach(function (k) { if (!Array.isArray(b[k])) b[k] = []; });
+    ["first_name", "last_name", "headline", "summary", "experience", "timezone", "hours", "linkedin"].forEach(function (k) { if (typeof b[k] !== "string") b[k] = ""; });
+    return b;
+  }
+  function startView() {
+    var el = h("div", { class: "dw-wrap st-wrap", id: "start" });
+    start.el = el;
+    if (start.loaded) { startDraw(); return el; }
+    el.appendChild(h("p", { class: "muted", role: "status", id: "st-loading", text: "Getting your profile ready..." }));
+    if (start.loading) return el;
+    start.loading = true;
+    Promise.all([api.get("/profile"), api.get("/start")]).then(function (rs) {
+      var p = rs[0] || {}, s = rs[1] || {};
+      start.loading = false;
+      if (p.ok === false || s.ok === false || !s.on) { start.failed = "The guided path is not open for your account. Open your Profile to fill it in."; startDraw(); return; }
+      start.body = startBody(p.body);
+      start.version = Number(p.version) || 0;
+      start.lists = { areas: p.practice_areas || [], tools: p.tech_tools || [], zones: p.timezones || [] };
+      start.linkedin = p.linkedin || null;
+      start.state = p.state || {};
+      start.done = !!s.done;
+      start.step = start.done ? 6 : Math.min(Math.max(Number(s.step) || 1, 1), 5);
+      start.max = Math.max(Number(s.max_step) || 1, start.step > 5 ? 5 : start.step);
+      if (!start.body.timezone) { try { start.body.timezone = START_TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || ""; } catch (e) { /* the member chooses */ } }
+      if (!start.body.first_name && !start.body.last_name) {
+        var nm = String((me.person || {}).name || "").trim().split(/\s+/);
+        if (nm.length > 1) { start.body.first_name = nm[0]; start.body.last_name = nm.slice(1).join(" "); }
+      }
+      start.loaded = true;
+      startDraw();
+    }).catch(function (e) { start.loading = false; start.failed = D.errorText(e && e.message ? e.message : "server_error"); startDraw(); });
+    return el;
+  }
+  function startTime() { try { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+  function startStatus() {
+    var el = start.el;
+    if (!el) return;
+    var sv = el.querySelector("#st-saved"), nt = el.querySelector("#st-note");
+    if (sv) sv.textContent = start.saved;
+    if (nt) {
+      D.clear(nt);
+      nt.hidden = !start.note;
+      if (start.note) {
+        nt.appendChild(h("span", { text: start.note }));
+        if (start.canConfirm) nt.appendChild(h("button", { class: "ghost small", type: "button", id: "st-confirm", style: "margin-left:10px", onclick: function () { start.confirm = true; start.canConfirm = false; start.note = ""; startSave(); } }, "It has no client information: save it"));
+      }
+    }
+  }
+  // Save the profile as it stands. Resolves true when it was saved.
+  function startSave(listing) {
+    if (start.timer) { clearTimeout(start.timer); start.timer = null; }
+    var payload = { body: start.body, version: start.version, directory: !!listing };
+    if (start.confirm) payload.confirm_no_client_info = true;
+    start.saved = "Saving...";
+    startStatus();
+    return api.post("/profile/save", payload).then(function (r) {
+      if (r && r.ok === false && r.reason === "changed_elsewhere" && !payload.again) {
+        start.version = Number(r.version) || start.version;
+        payload.again = true;
+        return api.post("/profile/save", { body: start.body, version: start.version, directory: !!listing, confirm_no_client_info: start.confirm || undefined });
+      }
+      return r;
+    }).then(function (r) {
+      if (!r || r.ok === false) {
+        start.saved = "Not saved";
+        start.canConfirm = !!r && r.reason === "looks_like_client_info";
+        start.note = (r && (r.note || r.message)) || D.errorText(r && r.reason ? r.reason : "server_error");
+        startStatus();
+        return false;
+      }
+      start.version = Number(r.version) || start.version;
+      start.confirm = false; start.canConfirm = false;
+      start.state = r.state || start.state;
+      start.saved = "Saved " + startTime();
+      start.note = contactRemovedText(r);
+      if (r.removed) return api.get("/profile").then(function (p) { if (p && p.body) { start.body = startBody(p.body); start.version = Number(p.version) || start.version; } startDraw(); return true; });
+      startStatus();
+      return true;
+    }).catch(function (e) { start.saved = "Not saved"; start.note = D.errorText(e && e.message ? e.message : "server_error"); startStatus(); return false; });
+  }
+  function startTouch() {
+    start.saved = "Saving...";
+    startStatus();
+    if (start.timer) clearTimeout(start.timer);
+    start.timer = setTimeout(function () { start.timer = null; startSave(); }, 1200);
+  }
+  function startGo(n) {
+    if (start.busy) return;
+    start.busy = true;
+    var move = function (ok) {
+      start.busy = false;
+      if (!ok) return;
+      start.step = n;
+      start.max = Math.max(start.max, n);
+      start.note = "";
+      start.focus = true;
+      api.post("/start/step", { step: n }).catch(function () { /* the next screen still opens */ });
+      if (me.start) { me.start.step = n; me.start.started = true; }
+      startDraw();
+    };
+    // Nothing of the profile exists before the first screen is answered, so there is nothing to save yet
+    if (start.step === 1 && !start.version && !start.body.headline && !start.body.summary) move(true);
+    else startSave().then(move);
+  }
+  function startOwn() {
+    api.post("/start/step", { dismissed: true }).catch(function () { /* the Profile opens either way */ });
+    if (me.start) me.start.dismissed = true;
+    goTab("profile");
+  }
+  function startArea(id, label, key, o) {
+    o = o || {};
+    var ta = h("textarea", { id: id, class: "st-area", rows: String(o.rows || 3), placeholder: o.ph || "" });
+    ta.value = start.body[key] || "";
+    var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(Math.max(ta.scrollHeight + 2, 60), 520) + "px"; };
+    ta.addEventListener("input", function () { start.body[key] = ta.value; grow(); startTouch(); });
+    setTimeout(grow, 0);
+    var again = o.field ? h("button", { class: "linkish st-ai", type: "button", id: id + "-ai" }, icon("sparkles"), " Rewrite with DELA") : null;
+    if (again) again.addEventListener("click", function () {
+      again.disabled = true;
+      dwSay("DELA is rewriting " + label.toLowerCase() + ".");
+      api.post("/profile/draft", { field: o.field, notes: "", body: start.body }).then(function (r) {
+        again.disabled = false;
+        if (!r || r.ok === false) { D.toast(app, D.errorText(r && r.reason ? r.reason : "ai_failed"), true); return; }
+        ta.value = String(r.text || "").replace(/\*\*/g, "");
+        start.body[key] = ta.value;
+        grow(); startTouch();
+        dwSay("DELA rewrote " + label.toLowerCase() + ". Check every word.");
+      }).catch(function (e) { again.disabled = false; D.toast(app, D.errorText(e && e.message ? e.message : "ai_failed"), true); });
+    });
+    return h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: id, text: label }), again), ta, o.hint ? h("p", { class: "hsub st-hint", text: o.hint }) : null);
+  }
+  function startTags(id, label, key, all, addWord, hint) {
+    var box = h("div", { class: "st-part" });
+    var paint = function () {
+      D.clear(box);
+      var chosen = start.body[key] || [];
+      var sel = h("select", { id: id + "-add", "aria-label": addWord }, [h("option", { value: "", text: "+ " + addWord })].concat(all.filter(function (x) { return chosen.indexOf(x) < 0; }).map(function (x) { return h("option", { value: x, text: x }); })));
+      sel.addEventListener("change", function () {
+        if (!sel.value) return;
+        start.body[key] = chosen.concat([sel.value]);
+        if (key === "software") start.body.software_none = false;
+        paint(); startTouch();
+        var again = box.querySelector("select"); if (again) again.focus();
+      });
+      box.appendChild(h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: id + "-h", text: label + " (" + chosen.length + ")" })));
+      box.appendChild(h("ul", { class: "st-tags", id: id, "aria-labelledby": id + "-h" }, chosen.map(function (x) {
+        return h("li", { class: "st-tag" }, h("span", { text: x }), h("button", { type: "button", "aria-label": "Remove " + x, onclick: function () {
+          start.body[key] = (start.body[key] || []).filter(function (y) { return y !== x; });
+          paint(); startTouch();
+          var s2 = box.querySelector("select"); if (s2) s2.focus();
+        } }, icon("close")));
+      })));
+      if (!chosen.length) box.appendChild(h("p", { class: "st-empty", text: "None yet. Choose from the list below." }));
+      box.appendChild(sel);
+      if (hint) box.appendChild(h("p", { class: "hsub st-hint", text: hint }));
+    };
+    paint();
+    return box;
+  }
+  function startDollars(c) { return c === null || c === undefined ? "" : String(Math.round(c) / 100); }
+  function startServices() {
+    var wrap = h("div", { id: "st-svcs", class: "st-svcs" });
+    var paint = function () {
+      D.clear(wrap);
+      (start.body.services || []).forEach(function (sv, i) {
+        var n = i + 1;
+        var mk = function (id, value, ph, type) { var x = h("input", { id: id, type: type || "text", class: "st-in", placeholder: ph || "" }); x.value = value; return x; };
+        var title = mk("st-svc-" + n + "-title", sv.title || "", "Draft discovery responses");
+        var whom = mk("st-svc-" + n + "-whom", sv.for_whom || "", "Solo family law attorneys");
+        var from = mk("st-svc-" + n + "-from", startDollars(sv.price_from_cents), "", "number");
+        var to = mk("st-svc-" + n + "-to", startDollars(sv.price_to_cents), "", "number");
+        from.min = "0"; to.min = "0"; from.step = "1"; to.step = "1";
+        var unit = h("select", { id: "st-svc-" + n + "-unit", "aria-label": "Price for service " + n + " is" }, h("option", { value: "fixed", text: "per job" }), h("option", { value: "hour", text: "per hour" }));
+        unit.value = sv.unit === "hour" ? "hour" : "fixed";
+        var cents = function (v) { var x = Number(v); return v === "" || !isFinite(x) || x < 0 ? null : Math.round(x * 100); };
+        title.addEventListener("input", function () { sv.title = title.value; startTouch(); });
+        whom.addEventListener("input", function () { sv.for_whom = whom.value; startTouch(); });
+        from.addEventListener("input", function () { sv.price_from_cents = cents(from.value); startTouch(); });
+        to.addEventListener("input", function () { sv.price_to_cents = cents(to.value); startTouch(); });
+        unit.addEventListener("change", function () { sv.unit = unit.value; startTouch(); });
+        wrap.appendChild(h("section", { class: "st-svc", "aria-label": "Service " + n },
+          h("div", { class: "st-svc-top" }, h("b", { text: "Service " + n }), h("button", { class: "linkish", type: "button", id: "st-svc-" + n + "-remove", "aria-label": "Remove service " + n, onclick: function () {
+            start.body.services.splice(i, 1); paint(); startTouch(); dwSay("Service removed.");
+            var add = wrap.querySelector("#st-svc-add"); if (add) add.focus();
+          } }, "Remove")),
+          h("div", { class: "st-two" }, field("What you do", title), field("Who it is for", whom)),
+          h("div", { class: "st-price" }, field("From $", from), field("To $", to), field("Price is", unit)),
+          sv.price_from_cents === null && sv.price_to_cents === null ? h("p", { class: "hsub st-hint", text: "No price yet. Add a range if you have one, or leave it empty." }) : null));
+      });
+      if (!(start.body.services || []).length) wrap.appendChild(h("p", { class: "st-empty", text: "No services yet. Add the one thing attorneys hire you for most." }));
+      var full = (start.body.services || []).length >= 12;
+      wrap.appendChild(h("button", { class: "ghost", type: "button", id: "st-svc-add", disabled: full, onclick: function () {
+        start.body.services.push({ title: "", for_whom: "", price_from_cents: null, price_to_cents: null, unit: "fixed" });
+        paint();
+        var t = wrap.querySelector("#st-svc-" + start.body.services.length + "-title"); if (t) t.focus();
+      } }, icon("plus"), " Add a service"));
+    };
+    paint();
+    return wrap;
+  }
+  function startScreen1() {
+    var b = start.body;
+    var first = h("input", { id: "st-first", type: "text", autocomplete: "given-name" }), last = h("input", { id: "st-last", type: "text", autocomplete: "family-name" });
+    first.value = b.first_name; last.value = b.last_name;
+    first.addEventListener("input", function () { b.first_name = first.value; });
+    last.addEventListener("input", function () { b.last_name = last.value; });
+    var notes = h("textarea", { id: "st-notes", rows: "7", "aria-describedby": "st-notes-hint", placeholder: "For example: I have been a litigation paralegal for eight years at small firms in Texas. I draft discovery, prepare e-filings and keep the deadline calendar. I use Clio and Microsoft 365. I charge 45 to 60 dollars an hour." });
+    notes.value = start.notes;
+    notes.addEventListener("input", function () { start.notes = notes.value; });
+    var status = h("p", { class: "hsub", id: "st-draft-status", role: "status" });
+    var go = h("button", { class: "blue dw-send st-go", type: "button", id: "st-draft" }, icon("sparkles"), " Draft my profile");
+    go.addEventListener("click", function () {
+      if (notes.value.trim().length < 20) { status.textContent = "Write or paste a little more first: two or three sentences are enough."; notes.focus(); return; }
+      go.disabled = true;
+      status.textContent = "DELA is reading what you wrote and drafting your profile. This takes up to a minute.";
+      api.post("/start/draft", { notes: notes.value, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
+        go.disabled = false;
+        if (!r || r.ok === false) {
+          status.textContent = (r && (r.note || r.message)) || D.errorText(r && r.reason ? r.reason : "ai_failed");
+          if (r && r.reason === "looks_like_client_info") { start.confirm = true; status.textContent += " If it has none, click \"Draft my profile\" again."; }
+          return;
+        }
+        var d = r.draft || {};
+        ["headline", "summary", "experience"].forEach(function (k) { if (d[k]) b[k] = d[k]; });
+        ["practice_areas", "software", "skills"].forEach(function (k) { if ((d[k] || []).length) b[k] = d[k]; });
+        if ((d.services || []).length) b.services = d.services;
+        start.questions = d.questions || [];
+        start.confirm = false;
+        dwSay("DELA drafted your profile. Check every word on the next screens.");
+        startGo(2);
+      }).catch(function (e) { go.disabled = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
+    });
+    var ways = [["st-way-linkedin", "c-blue", "profile", "Paste my LinkedIn About", "Open your LinkedIn profile, copy the About section, and paste it here.", "Paste your LinkedIn About section here."],
+      ["st-way-resume", "c-teal", "doc", "Paste my resume", "Copy the text of your resume and paste it here. Leave out your address and phone.", "Paste the text of your resume here. Leave out your address and phone number."],
+      ["st-way-own", "c-peach", "pencil", "Describe it in my own words", "What you do, for whom, how long, the tools you use and what you charge.", ""]];
+    return h("div", { class: "dw-first" },
+      h("div", { class: "dw-first-top" },
+        h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { text: START_STEPS[0][1] })), dwHeroArt()),
+        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What DELA writes for you" })),
+          h("ul", { class: "st-list" }, ["Your headline and summary", "Your practice areas and tools", "The services attorneys can hire you for", "Your experience, in a few lines"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
+          h("p", { class: "hsub", text: "You check every word before attorneys see it." }))),
+      h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
+        h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
+        h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
+          h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and no phone number, email or links: DELA takes contact details out of a profile." }),
+          h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2); } }, "Skip this and fill in each screen myself")),
+          status)),
+      h("h2", { class: "dw-start-h", id: "st-ways-h", text: "Not sure where to start?" }),
+      h("div", { class: "dw-starts dw-starts-3", role: "group", "aria-labelledby": "st-ways-h" }, ways.map(function (w) {
+        return h("button", { class: "dw-start " + w[1], type: "button", id: w[0], onclick: function () {
+          if (w[5]) notes.placeholder = w[5];
+          else if (!notes.value.trim()) { notes.value = "I am a (your role) with (how many) years of experience. I help (who) with (what). I use (your tools). I charge (your rate or price)."; start.notes = notes.value; }
+          notes.focus();
+        } }, icon(w[2]), h("span", { class: "dw-start-t" }, h("b", { text: w[3] }), h("span", { text: w[4] })), icon("chev"));
+      })));
+  }
+  function startScreen2() {
+    var b = start.body;
+    var head = h("input", { id: "st-headline", type: "text", class: "st-in st-head-in", maxlength: "160", placeholder: "What you do in one line, for example: Litigation paralegal, e-filing and discovery" });
+    head.value = b.headline;
+    head.addEventListener("input", function () { b.headline = head.value; startTouch(); });
+    var none = h("input", { type: "checkbox", id: "st-notools" });
+    none.checked = !!b.software_none;
+    var tools = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool");
+    none.addEventListener("change", function () { b.software_none = none.checked; if (none.checked) { b.software = []; var nt = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool"); tools.parentNode.replaceChild(nt, tools); tools = nt; } startTouch(); });
+    return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
+      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("DELA could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" ") )) : null,
+      h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-headline", text: "Headline" })), head),
+      startArea("st-summary", "Summary", "summary", { rows: 5, field: "summary", ph: "Two or three sentences: what you do, for whom, and how you work." }),
+      startArea("st-experience", "Experience", "experience", { rows: 4, field: "experience", ph: "One role or fact per line, newest first." }),
+      startTags("st-areas", "Practice areas", "practice_areas", start.lists.areas, "Add a practice area"),
+      tools,
+      h("label", { class: "st-check" }, none, h("span", { text: "I do not use specific legal tech tools" })));
+  }
+  function startScreen3() {
+    return h("section", { class: "card st-card", "aria-labelledby": "st-h" }, dwNote("Each service shows on your profile as a card: what you do, who it is for, and the price range if you give one."), startServices());
+  }
+  function startScreen4() {
+    var b = start.body;
+    var hours = h("div", { class: "st-hours", id: "st-hours", role: "group", "aria-labelledby": "st-hours-h" });
+    var other = h("input", { id: "st-hours-other", type: "number", min: "0", max: "80", step: "1", class: "st-in st-num" });
+    var paintH = function () {
+      D.clear(hours);
+      [10, 20, 30, 40].forEach(function (n) {
+        hours.appendChild(h("button", { type: "button", class: "st-pick", "aria-pressed": String(b.capacity_hours_week === n), "data-h": String(n), onclick: function () { b.capacity_hours_week = n; other.value = String(n); paintH(); startTouch(); var x = hours.querySelector("[data-h='" + n + "']"); if (x) x.focus(); } }, n + " hours"));
+      });
+    };
+    other.value = b.capacity_hours_week ? String(b.capacity_hours_week) : "";
+    other.addEventListener("input", function () { var n = Math.round(Number(other.value)); b.capacity_hours_week = other.value === "" || !isFinite(n) ? null : Math.min(Math.max(n, 0), 80); paintH(); startTouch(); });
+    paintH();
+    var tz = h("select", { id: "st-tz" }, [h("option", { value: "", text: "Choose" })].concat((start.lists.zones || []).map(function (z) { return h("option", { value: z, text: z }); })));
+    tz.value = b.timezone || "";
+    tz.addEventListener("change", function () { b.timezone = tz.value; startTouch(); });
+    var usual = h("input", { id: "st-usual", type: "text", class: "st-in", maxlength: "200", placeholder: "Weekdays 9 to 5 Central" });
+    usual.value = b.hours || "";
+    usual.addEventListener("input", function () { b.hours = usual.value; startTouch(); });
+    var agree = h("input", { type: "checkbox", id: "st-agree" });
+    agree.checked = !!b.acknowledged;
+    agree.addEventListener("change", function () { b.acknowledged = agree.checked; startTouch(); });
+    return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
+      h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-hours-h", text: "Hours a week you can take on" })), hours, field("Or type another number", other)),
+      h("div", { class: "st-two" }, field("Time zone", tz), field("Usual hours (optional)", usual)),
+      h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", text: "The agreement" })),
+        h("label", { class: "st-check" }, agree, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." }))));
+  }
+  function startScreen5() {
+    var b = start.body;
+    var li = h("input", { id: "st-linkedin", type: "url", class: "st-in", placeholder: "https://www.linkedin.com/in/your-name", autocomplete: "url" });
+    li.value = b.linkedin || "";
+    li.addEventListener("input", function () { b.linkedin = li.value.trim(); });
+    return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
+      field("LinkedIn profile address", li, "Open your own LinkedIn profile and copy the address from the top of the browser."),
+      dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport."),
+      h("p", { class: "hsub", text: "Clicking \"Finish\" saves your profile, asks for the check, and marks you as available for new work." }));
+  }
+  function startFinish(skipCheck) {
+    var b = start.body;
+    if (start.busy) return;
+    if (!skipCheck && !/linkedin\.com\/in\/[A-Za-z0-9_%-]{3,}/i.test(b.linkedin || "")) { start.note = "Paste the address of your LinkedIn profile. It looks like https://www.linkedin.com/in/your-name"; startStatus(); var x = start.el.querySelector("#st-linkedin"); if (x) x.focus(); return; }
+    start.busy = true;
+    start.after = { check: "", why: "" };
+    startSave(true).then(function (ok) {
+      if (!ok) { start.busy = false; return null; }
+      var url = (b.linkedin || "").trim();
+      if (url && url.indexOf("http") !== 0) url = "https://" + url;
+      var steps = [api.post("/profile/availability", { state: "available" }).catch(function () { return null; })];
+      if (!skipCheck) steps.push(api.post("/linkedin/submit", { url: url }).then(function (r) {
+        if (r && r.ok === false) start.after.why = D.errorText(r.reason); else start.after.check = (r && r.status) || "pending";
+      }).catch(function (e) { start.after.why = D.errorText(e && e.message ? e.message : "server_error"); }));
+      return Promise.all(steps).then(function () { return api.post("/start/step", { step: 5, done: true }).catch(function () { return null; }); }).then(function () { return api.get("/profile"); }).then(function (p) {
+        start.busy = false;
+        if (p && p.state) start.state = p.state;
+        if (p && p.linkedin) start.linkedin = p.linkedin;
+        start.done = true; start.step = 6; start.focus = true; start.note = "";
+        if (me.start) me.start.done = true;
+        if (me.home && me.home.profile && p && p.state) me.home.profile = p.state;
+        dwSay("Your profile is saved.");
+        startDraw();
+      });
+    }).catch(function () { start.busy = false; });
+  }
+  function startDone() {
+    var st = start.state || {}, miss = st.missing_labels || [];
+    var check = (start.linkedin || {}).status || (start.after || {}).check || "";
+    var ready = st.readiness === "match_ready";
+    var rows = [
+      ["Your profile", miss.length ? "Still missing: " + miss.join(", ") + "." : "Complete.", miss.length ? dwTag("Needs you", "held") : dwTag("Complete", "ready")],
+      ["LinkedIn check", check === "verified" ? "Passed." : check === "pending" || check === "needs_more" ? "With the Lawfecta Team. You get a notice when it is done." : (start.after || {}).why || "Not asked for yet.", check === "verified" ? dwTag("Complete", "ready") : check ? dwTag("Being checked", "dw-blue") : dwTag("Needs you", "held")],
+      ["Availability", st.availability === "available" ? "Available for new work." : "Not confirmed yet.", st.availability === "available" ? dwTag("Complete", "ready") : dwTag("Needs you", "held")]];
+    return h("div", { class: "dw-cols" },
+      h("div", { class: "dw-main" }, h("section", { class: "card st-card", "aria-labelledby": "st-h" },
+        h("h2", { id: "st-h", tabindex: "-1", text: ready ? "You are ready. Attorneys can find you." : miss.length ? "Almost there" : "Your profile is done" }),
+        h("p", { class: "dw-sub", text: ready ? "Your profile is complete, your check has passed and you are marked as available." : "Here is where things stand." }),
+        h("ul", { class: "st-status", id: "st-status" }, rows.map(function (r) { return h("li", null, h("div", { class: "grow" }, h("b", { text: r[0] }), h("span", { text: r[1] })), r[2]); })),
+        h("div", { class: "st-foot" }, h("button", { class: "blue dw-send st-go", type: "button", id: "st-see-gigs", onclick: function () { goTab("work"); } }, "See open gigs"),
+          h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),
+      h("div", { class: "dw-side" }, h("section", { class: "card dw-next", "aria-labelledby": "st-next-h" }, h("h2", { id: "st-next-h", text: "What happens next?" }),
+        h("ul", { class: "st-list" }, ["Attorneys see you in Talent once your LinkedIn check has passed.", "DELA shows you gigs that fit under Work.", "Sending proposals is free. A paid plan is needed only when you accept a job.", "Add a photo and your meeting hours on your Profile when you have a minute."].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
+  }
+  function startDraw() {
+    var el = start.el;
+    if (!el) return;
+    D.clear(el);
+    el.appendChild(h("div", { class: "dw-head dw-head-ask" }, h("div", { class: "dw-head-row" }, h("span", { class: "dw-ico", "aria-hidden": "true" }, icon("profile")),
+      h("div", { class: "grow" }, h("h1", { style: "margin:0", text: "Get started" }), h("p", { class: "muted dw-sub", text: "Five short screens. DELA fills them in; you check and continue." })),
+      h("div", { class: "row dw-head-acts", style: "gap:8px;flex-wrap:wrap" }, start.loaded && !start.done ? h("button", { class: "ghost", type: "button", id: "st-own", onclick: startOwn }, "I will fill in my profile myself") : null))));
+    if (start.failed) { el.appendChild(h("p", { class: "notice", role: "alert", id: "st-failed", text: start.failed })); el.appendChild(h("button", { class: "blue", type: "button", onclick: function () { goTab("profile"); } }, "Open my Profile")); return; }
+    if (start.step >= 6) { el.appendChild(startDone()); if (start.focus) { start.focus = false; var hd = el.querySelector("#st-h"); if (hd) hd.focus(); } return; }
+    var n = start.step, meta = START_STEPS[n - 1];
+    el.appendChild(h("nav", { class: "st-nav", "aria-label": "The five screens" },
+      h("ol", { class: "st-steps", id: "st-steps" }, START_STEPS.map(function (s, i) {
+        var k = i + 1, open = k <= start.max;
+        return h("li", null, h("button", { type: "button", id: "st-step-" + k, disabled: !open || k === n, "aria-current": k === n ? "step" : null, "aria-label": "Screen " + k + ": " + s[0] + (k === n ? ", this screen" : open ? "" : ", not reached yet"), onclick: function () { startGo(k); } },
+          h("span", { class: "st-n", "aria-hidden": "true", text: String(k) }), h("span", { class: "st-name", "aria-hidden": "true", text: s[0] })));
+      })),
+      h("div", { class: "st-meta" }, h("span", { id: "st-count", text: "Step " + n + " of 5" }), h("span", { id: "st-saved", role: "status", class: "hsub", text: start.saved }))));
+    if (n > 1) el.appendChild(h("div", { class: "st-title" }, h("h2", { id: "st-h", tabindex: "-1", text: meta[0] }), h("p", { class: "dw-sub", text: meta[1] })));
+    el.appendChild(h("p", { class: "notice st-note", id: "st-note", role: "alert", hidden: !start.note }));
+    el.appendChild(n === 1 ? startScreen1() : n === 2 ? startScreen2() : n === 3 ? startScreen3() : n === 4 ? startScreen4() : startScreen5());
+    if (n > 1) el.appendChild(h("div", { class: "st-foot", id: "st-foot" },
+      h("button", { class: "ghost", type: "button", id: "st-back", onclick: function () { startGo(n - 1); } }, "Back"),
+      h("span", { class: "grow" }),
+      n === 5 ? h("button", { class: "linkish", type: "button", id: "st-skip", onclick: function () { startFinish(true); } }, "Finish without the check for now") : h("button", { class: "linkish", type: "button", id: "st-skip", onclick: function () { startGo(n + 1); } }, "Skip for now"),
+      n === 5 ? h("button", { class: "blue dw-send st-go", type: "button", id: "st-next", onclick: function () { startFinish(false); } }, "Finish")
+        : h("button", { class: "blue dw-send st-go", type: "button", id: "st-next", onclick: function () { startGo(n + 1); } }, "Continue")));
+    startStatus();
+    if (start.focus) { start.focus = false; var t = el.querySelector("#st-h"); if (t) t.focus(); dwSay("Step " + n + " of 5: " + meta[0]); }
+  }
+
   function draw() {
     applyTheme();
+    // Step 96a: a new freelancer with an unfinished profile lands on the guided path once per visit, not on an empty Home
+    if (tab === "home" && !startAuto && startOn() && me.start && !me.start.done && !me.start.dismissed && ((me.home || {}).profile || {}).readiness === "incomplete") { startAuto = true; tab = "start"; }
     closeMenu();
     var main = h("div", { class: "wrap" });
     // The full client information notice shows on Ask DELA, the Library and the recorder (where people describe processes).
     // Not on Home, Files, Projects, Talent, Work, Earnings, Profile or Settings (Stacey 2026-11-05). Files and profile
     // documents keep their short reminder and tick box at the upload, and the client information check still runs on save.
     // The Inbox shows the notice itself, at the top of the list and of a conversation (step 30)
-    var noNotice = ["home", "files", "projects", "talent", "work", "earnings", "profile", "ai", "help", "usage", "subscription", "inbox"];
+    var noNotice = ["home", "files", "projects", "talent", "work", "earnings", "profile", "ai", "help", "usage", "subscription", "inbox", "start"];
     if (me.notice && noNotice.indexOf(tab) < 0) main.appendChild(D.infoNotice(String(me.notice), "sensitive"));
     if (me.pause && me.pause.all) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "DELA is paused for members right now. You can still use it because you are on the Lawfecta Team." }));
     if (me.on_hold) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Some actions are paused on your account. Contact the Lawfecta Team." }));
@@ -17369,6 +17785,7 @@
     }
     else if (tab === "setup" && me.side === "attorney" && (me.switches || {}).guided_setup) main.appendChild(setupView());
     else if (tab === "connect") main.appendChild(connectView());
+    else if (tab === "start" && startOn()) main.appendChild(startView());
     else if (tab === "profile" && (me.switches || {}).profiles) main.appendChild(profileView());
     else if (tab === "projects" && canHire() && (me.switches || {}).flex_gigs) main.appendChild(projectsView());
     else if (tab === "talent" && canHire() && (me.switches || {}).talent_search) main.appendChild(talentView());

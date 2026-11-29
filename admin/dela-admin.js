@@ -1306,10 +1306,12 @@
           return h("div", { class: "tile col" }, h("div", { class: "muted small" }, k, t[0] ? " " : null, t[0]), h("div", { class: "stat", text: String(c[k]) }), t[1]);
         })),
         h("div", { id: "health-card" }),
+        h("div", { id: "start-card" }),
         h("div", { class: "card scroll" }, titled("h2", "Job problems", "jobs_problems"), r.data.recent_problems.length ? h("table", null, h("tbody", null, r.data.recent_problems.map(function (j) {
           return h("tr", null, h("td", { text: j.kind }), h("td", { text: j.status }), h("td", { text: "Tries: " + j.attempts }), h("td", { class: "small", text: j.last_error }), h("td", { text: D.dateTime(j.updated_at) }));
         }))) : h("p", { class: "muted", text: "No background job has a problem." }))));
       healthCard();
+      startCard();
     }).catch(fail);
   }
   // Step 93: the check DELA runs on its own every few hours, with its last results (owner only)
@@ -1329,6 +1331,21 @@
         runs.length > 1 ? h("p", { class: "small muted", text: "Earlier: " + runs.slice(1, 8).map(function (x) { return D.dateTime(x.at) + (x.ok ? " good" : " " + (x.issues || []).length + " to look at"); }).join(" \u00b7 ") }) : null,
         h("p", null, run));
       box.replaceChildren(card);
+    }).catch(function () {});
+  }
+
+  // Step 96a: how far new freelancers get on the guided path. Counts only, no names.
+  function startCard() {
+    api.get("/admin/start").then(function (r) {
+      var box = mainEl.querySelector("#start-card"), d = r.data || {}, f = (d.sides || {}).freelancer;
+      if (!box) return;
+      var names = ["What you do", "Your services and prices", "When you can work", "Get verified"];
+      var pct = function (n) { return f && f.started ? " (" + Math.round(n * 100 / f.started) + "%)" : ""; };
+      var rows = f ? [["Opened the first screen", f.started, ""], ["Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
+        .concat([["Finished", f.finished, pct(f.finished)], ["Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
+      box.replaceChildren(h("div", { class: "card scroll", id: "start-funnel" }, h("h2", { text: "Guided path for new freelancers" }),
+        h("p", { class: "muted", text: "How far members get on the five screens of \"Get started\". The switch \"guided_onboarding\" is " + (d.on === "everyone" ? "on for everyone" : d.on === "staff" ? "on for the Lawfecta Team only" : d.on === "list" ? "on for listed members only" : "off") + "." }),
+        rows.length ? h("table", null, h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: x[0] }), h("td", { text: String(x[1]) + x[2] })); }))) : h("p", { class: "muted", id: "start-none", text: "Nobody has opened it yet." })));
     }).catch(function () {});
   }
 
