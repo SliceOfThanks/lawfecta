@@ -7,7 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-BEFORE ANY RELEASE, from any branch: read the live code_version first (select commit from code_versions where sealed_at is not null order by sealed_at desc limit 1, or GET /functions/v1/api/health). On 2026-11-29 the site runs d228561 (claude/festive-johnson-wzfv72, which claude/step-2a-ai-keys-voice-files now holds too). A release from a branch that does not contain that commit takes work off the site: merge claude/step-2a-ai-keys-voice-files into it first. Migration numbers: 0178 to 0180 and 0185 Help Center, 0181 tool reading, 0182 agency path, 0183 onboarding nudges, 0184 step 98 fixes, 0185 reminder words (a second 0185 file from the onboarding chat; both run, in name order); the next free one is 0186.
+BEFORE ANY RELEASE, from any branch: read the live code_version first (select commit from code_versions where sealed_at is not null order by sealed_at desc limit 1, or GET /functions/v1/api/health). On 2026-11-29 the site runs 923692e from claude/step-2a-ai-keys-voice-files (it holds the Help Center through wave 4, the reminder words 0186 and the Team help in the admin area). A release from a branch that does not contain that commit takes work off the site: merge claude/step-2a-ai-keys-voice-files into it first. Migration numbers: 0178 to 0180 and 0185 Help Center, 0181 tool reading, 0182 agency path, 0183 onboarding nudges, 0184 step 98 fixes, 0186 reminder words (first numbered 0185, renumbered because the Help Center took 0185), 0187 reserved for the tool materials (Clio) work; the next free one is 0188.
+
+## Team help in the admin area, 2026-11-29: built on branch claude/admin-team-help (not released)
+- A "How this page works" button at the top of six admin pages: To do, Verification, Agencies, Tech catalog, Jobs and Release Control. It opens a short numbered list (6 or 7 lines): what the page is for, what each main button does (names as the screen writes them), what the member sees after, and the mistake to avoid. Closed at first; the browser remembers open or closed per page.
+- The words are in one place, TEAM_HELP in admin/dela-admin.js (function pageGuide). The Guide page has a new section "Help on each page" listing the six topics.
+- Browser files only (admin/dela-admin.js). No server, migration, setting or switch change. Member Help Center untouched.
+- Test: tests/pw/admin-help-test.js (57 checks: each page has the panel, it opens, two names per page are on the screen, the choice is remembered, the Guide lists the six, a non-Team member sees "Lawfecta Team only"); in tests.yml.
 
 Stacey 2026-11-29: build, test and release from cloud sessions without asking her (docs/SESSION_HANDOFF.md section 00). Never send her to her Mac for a step.
 
