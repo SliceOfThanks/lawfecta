@@ -120,7 +120,33 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     t = await waitFor(p, "Set up your gig");
     ok(t.includes("Post a gig") && t.includes("Review & post"), "Learn more on Projects opens the Post a gig guide");
     await p.keyboard.press("Escape");
+
+    // Fix (wave 3 ChatGPT check, step 5): a picture that cannot load says so in the guide, instead of vanishing
+    await p.route("**/docs/images/help/what-is-dela/2.png", (r) => r.fulfill({ status: 404, body: "" }));
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=what-is-dela`);
+    t = await waitFor(p, "The picture could not load.", 10000);
+    ok(await dela(p).locator(".hc-fig.hc-broken a").count() === 1 && await dela(p).locator(".hc-fig:not(.hc-broken) img.hc-img").count() >= 1,
+      "Fix: a picture that cannot load shows a line saying so, with a link to open it; the other picture still shows");
+    ok(await dela(p).locator("img.hc-img[loading=lazy]").count() === 0, "Fix: pictures in a guide load at once, not when scrolled to");
+    await p.unroute("**/docs/images/help/what-is-dela/2.png");
+
     await s.ctx.close();
+    // On a phone-size screen the pictures in a guide load at once, without scrolling
+    {
+      const ph = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pp = await ph.newPage();
+      await pp.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); const f = u.pathname.split("@")[1].split("/").slice(1).join("/"); const file = path.join(ROOT, f); if (!require("fs").existsSync(file)) return route.fulfill({ status: 404, body: "" }); route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" }); });
+      await pp.route("https://fonts.googleapis.com/**", (r) => r.abort());
+      await pp.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=quick-start-attorney`);
+      await waitFor(pp, "What this guide covers", 10000);
+      let loaded = false;
+      for (let i = 0; i < 25 && !loaded; i++) {
+        loaded = await pp.evaluate(() => { const imgs = [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".hc-img")]; return imgs.length > 0 && imgs.every((im) => im.complete && im.naturalWidth > 0); });
+        if (!loaded) await pp.waitForTimeout(200);
+      }
+      ok(loaded, "Fix: on a phone-size screen every picture in a guide loads without scrolling to it");
+      await ph.close();
+    }
 
     // ---------- Log in as the freelancer ----------
     s = await open(browser, "DELA-App", FL, "&tab=help"); p = s.page;

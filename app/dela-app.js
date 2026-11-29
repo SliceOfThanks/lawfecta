@@ -4146,9 +4146,15 @@
     return h("button", { class: "linkish hc-link", type: "button", "data-slug": slug, onclick: function () { hcOpen(slug); } }, label);
   }
   function hcPicture(alt, ref) {
-    var fig = h("figure", { class: "hc-fig" }), img = h("img", { class: "hc-img", loading: "lazy", alt: alt || "The screen for this step", src: D.asset(root, "docs/images/help/" + ref + ".png") });
-    // A picture not taken yet (or not served) leaves no broken box: the steps read on their own
-    img.onerror = function () { fig.hidden = true; };
+    // Fix (wave 3 ChatGPT check, step 5): pictures load at once (a guide has only a few), keep their space while they
+    // load, and one that cannot load says so with a link to open it, instead of vanishing without a trace
+    var src = D.asset(root, "docs/images/help/" + ref + ".png");
+    var fig = h("figure", { class: "hc-fig" }), img = h("img", { class: "hc-img", alt: alt || "The screen for this step", width: "1280", height: "760", decoding: "async", src: src });
+    img.onerror = function () {
+      fig.classList.add("hc-broken");
+      img.remove();
+      fig.insertBefore(h("p", { class: "notice hc-noimg" }, h("span", { text: "The picture could not load. " }), h("a", { href: src, target: "_blank", rel: "noopener", text: "Open the picture" })), fig.firstChild);
+    };
     fig.appendChild(img);
     if (alt) fig.appendChild(h("figcaption", { class: "hsub", text: alt }));
     return fig;
