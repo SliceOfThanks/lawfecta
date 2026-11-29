@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-29, later): step 99 round 2, the Help Center, is on the site for the access list
+## Newest (2026-11-29, latest): step 96d built and tested, not released yet
+Home's "Complete your profile" card shows one next thing with one button, the day 2 and day 7 reminder emails name it and open it, the expected time of a check is shown from verify.target_business_days, and (decision 1) a freelancer whose LinkedIn check is with the Team sends proposals while the attorney sees "LinkedIn check in progress" and chooses after it passes (docs/briefs/step-96d-nudges.md). Migration 0183; switches onboarding_nudges and proposals_while_checking created off, to "staff" at release. Testing: docs/tests/step-96d-nudges-chatgpt-prompt.md (notes beside it). Next: release it; then step 97b (custom plans) or what Stacey picks.
+
+## Earlier (2026-11-29, later): step 99 round 2, the Help Center, is on the site for the access list
 The Help Center with 24 guides (every member, plus a quick start for each side), Learn more on each page, Was this helpful, the admin Help Center tab and Ask DELA answering from the guides. Waiting: Stacey's ChatGPT check (docs/tests/step-99-help-center-chatgpt-prompt.md). Next: wave 3, the attorney guides (about 26), then freelancers, then agencies with journeys and FAQ.
 
 ## Earlier (2026-11-29): step 99, the Help Center, is planned

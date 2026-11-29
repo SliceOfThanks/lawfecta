@@ -285,7 +285,7 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const keyAsk = r.me?.person?.id && r.me?.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
   // Step 96b-2: whether DELA reads the firm's tools for this attorney
   const toolReading = r.me?.side === "attorney" && r.me?.person?.id ? await readingOn(ctx, r.me.person.id) : false;
-  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side),
+  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
 
@@ -314,6 +314,16 @@ async function startAt(ctx: Ctx, person: string | null | undefined, side: string
   const at = { step: a.step, steps: a.steps, started: a.started, done: a.done, dismissed: a.dismissed };
   const skipped = Array.isArray(a.skipped) ? a.skipped : [];
   return path === "agency" ? { ...at, agency: true, skipped } : side === "attorney" ? { ...at, skipped } : at;
+}
+// Step 96d: the one next thing for this member on this side (Home's card and the reminder emails say the same), and
+// how long a check by the Lawfecta Team usually takes (the setting verify.target_business_days). next is null when the
+// switch onboarding_nudges does not reach the member or nothing is left; send_while_checking is decision 1's switch.
+async function nudgeAt(ctx: Ctx, person: string | null | undefined, side: string | null | undefined) {
+  if (!person || (side !== "freelancer" && side !== "attorney")) return { next: null, checks: null };
+  const next = await rpc<Record<string, unknown> | null>(ctx, "dela_next_thing", { p_person: person, p_side: side }).catch(() => null);
+  const days = Number(await setting(ctx, "verify.target_business_days", "2"));
+  const send = side === "freelancer" ? await rpc<boolean>(ctx, "dela_checking_send_on", { p_person: person }).catch(() => false) : false;
+  return { next: next && typeof next === "object" && (next as Record<string, unknown>).key ? next : null, checks: { days: Number.isFinite(days) && days > 0 ? days : null, send_while_checking: send === true } };
 }
 // Step 96c: which path a member is on. A freelancer who owns an active agency, within the path's reach, is on the
 // agency path; every other freelancer, an agency's team members included, keeps the freelancer path. prepare: a new
@@ -351,7 +361,7 @@ async function me(ctx: Ctx) {
   // Step 96a: where a new freelancer is on the guided path, so Home can offer it or pick it up
   // Step 96b-2: whether DELA reads the firm's tools for this attorney (the Profile card "Your firm's tools")
   const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
-  return json(ctx, { me: { ...m, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
+  return json(ctx, { me: { ...m, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
 async function setSide(ctx: Ctx) {
