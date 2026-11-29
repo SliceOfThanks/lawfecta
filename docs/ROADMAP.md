@@ -30,3 +30,14 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 2027 (Stacey 2026-11-12): tell a freelancer when an attorney bookmarks them; being seen shows progress and value on the platform. In 2026 bookmarks are silent.
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
+
+## 2027 review: Help Center (Stacey 2026-11-29: "only do the tooltips and anything that is critical - otherwise add it to roadmap for 2027 review")
+The member side of the Help Center is built and on the site for the access list (92 guides, Learn more on pages and in the "?" tips). Left for the 2027 review, none built:
+- Turn the Help Center on for everyone (admin area, Switches page, "Help Center"), Stacey's call after the pilot.
+- Run the first Help Center check (docs/tests/step-99-help-center-chatgpt-prompt.md); it has no report yet.
+- See Ask DELA answer a "how do I" question from the guides on Lawfecta's real AI key (PILOT_CHECKS 99-1).
+- A test freelancer with no agency, so the refusal of an agency owner's guide can be checked on the site (covered by automated tests today).
+- "Learn more" in a tip opened in the first second after a page loads: load the member's guide list earlier, so it shows at once.
+- The glossary guide's "Use it to full capacity" could mention "Learn more" in the tips (a wording change in the admin Help Center tab, no release).
+- Retake the guide pictures after a release that changes a screen (tools/help_shots.mjs), and reminders when a guide is due for review.
+- More "?" tips: about 40 more words from docs/help/EVALUATION.md, each with its guide.
