@@ -175,6 +175,9 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     await ctx.close();
 
     // ---------- 6. A link to an item that is gone says so as soon as the page has loaded, and keeps saying it ----------
+    // (with the compact workspace, as on the site, so the address follows the page)
+    const layoutBefore = (await sql("select state from feature_switches where key = 'new_layout'"))[0];
+    await sql("update feature_switches set state = 'everyone' where key = 'new_layout'");
     ctx = await context(browser); p = await newPage(ctx);
     await load(p, "DELA-Admin", OWN, "&tab=verify&item=00000000-0000-0000-0000-000000000000");
     await waitFor(p, "That item is no longer waiting. It may have been done already.", 3000);
@@ -182,7 +185,23 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     t = await text(p);
     ok(t.includes("That item is no longer waiting. It may have been done already.") && t.includes("Freelancer LinkedIn checks"), "the message comes within 3 seconds and is still on the Verification page 6 seconds later");
     await p.screenshot({ path: path.join(SHOTS, "step98-item-gone.png") });
+
+    // ---------- 7. "Do it now" on To do: the address names the item opened, never one from an earlier visit ----------
+    // The rerun of the step 98 check (2026-11-29): Verification opened at the right check, but the address kept the
+    // item of an earlier link. The page above was opened with an item that is gone; now To do, then "Do it now".
+    await dela(p).locator("button.nl-item, [role=tab]").filter({ hasText: /^To do$/ }).first().click();
+    await waitFor(p, "Waiting on the Team (");
+    ok(!new URL(p.url()).searchParams.get("item"), "on To do the address names no item: " + new URL(p.url()).search);
+    await dela(p).locator(`.todo-row[data-item="${li.id}"]`).getByRole("button", { name: "Do it now" }).click();
+    await waitFor(p, "Freelancer LinkedIn checks");
+    await p.waitForFunction((id) => { const h = document.querySelector(".dela-host"); return !!(h && h.shadowRoot && h.shadowRoot.querySelector(`[data-item="${id}"].item-picked`)); }, li.id, { timeout: 10000 });
+    const at = new URL(p.url());
+    ok(at.searchParams.get("tab") === "verify" && at.searchParams.get("item") === li.id, "Do it now opens Verification at the check, and the address names that check: " + at.search);
+    await p.reload();
+    await p.waitForFunction((id) => { const h = document.querySelector(".dela-host"); return !!(h && h.shadowRoot && h.shadowRoot.querySelector(`[data-item="${id}"].item-picked`)); }, li.id, { timeout: 10000 });
+    ok(true, "a reload of that address opens the same check");
     await ctx.close();
+    await sql(`update feature_switches set state = '${layoutBefore ? layoutBefore.state : "off"}' where key = 'new_layout'`);
 
     // Leave the freelancer verified again, as the ChatGPT check does
     await sql(`update linkedin_checks set status = 'verified' where id = '${li.id}'; select 1`);

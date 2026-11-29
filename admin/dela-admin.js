@@ -235,8 +235,16 @@
     window.addEventListener("resize", fitNav);
   }
   // The address follows the page, so a reload stays there and a link can open a page
+  // Fix (rerun of the step 98 check, 2026-11-29): the address kept the item of an earlier visit. It now names the item
+  // being opened ("Do it now", a notice), or none.
   function syncAddress() {
-    try { var u = new URL(location.href); if (u.searchParams.get("tab") === current) return; u.searchParams.set("tab", current); window.history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
+    try {
+      var u = new URL(location.href), item = pendingItem || "";
+      if (u.searchParams.get("tab") === current && (u.searchParams.get("item") || "") === item) return;
+      u.searchParams.set("tab", current);
+      if (item) u.searchParams.set("item", item); else u.searchParams.delete("item");
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays */ }
   }
 
   function frame() {
