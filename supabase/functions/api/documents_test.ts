@@ -170,7 +170,8 @@ Deno.test("the block: export, sending for review and approval refused while a st
   assert(md.text.includes("Draft, not approved") && md.text.includes("**Decision points and escalation**") && md.name.includes("INT-01"), md.name);
   assertEquals((await call("POST", "/playbooks/status", att.token, { id: sop, action: "approve" })).body.ok, true);
   cur = (await call("GET", "/playbooks/get?id=" + sop, att.token)).body;
-  const months = (await one("select (extract(year from age(next_review_at, last_reviewed_at)) * 12 + extract(month from age(next_review_at, last_reviewed_at)))::int m from playbooks where id = $1", [sop])).m;
+  // Counted from the dates, so the 29th to the 31st pass too (three months after November 29 is February 28: two months and 30 days by age())
+  const months = (await one("select round((next_review_at::date - last_reviewed_at::date) / 30.44)::int m from playbooks where id = $1", [sop])).m;
   assertEquals(months, 3, "conflicts: reviewed every 3 months");
   assert(cur.changes.some((c: any) => c.what.startsWith("Fixed: Exactly one Accountable")) && cur.changes.some((c: any) => c.kind === "approval"), JSON.stringify(cur.changes));
   const docx = (await call("POST", "/playbooks/export", att.token, { id: sop, format: "docx" })).body;
