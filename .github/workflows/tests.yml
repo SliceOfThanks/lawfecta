@@ -103,6 +103,7 @@ jobs:
           SHOTS=shots node tests/pw/tool-reading-test.js
           SHOTS=shots node tests/pw/todo-test.js
           SHOTS=shots node tests/pw/nudges-test.js
+          SHOTS=shots node tests/pw/step98-check-test.js
       - name: Screens from the browser tests
         if: always()
         uses: actions/upload-artifact@v4

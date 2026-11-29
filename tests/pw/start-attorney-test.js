@@ -156,9 +156,12 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent.includes("https"));
     ok(true, "an address without https is refused");
     await dela(p).locator("#st-tool-url").fill("https://intranet-tool.example");
+    // Fix (step 96b check, 2026-11-29): the https hint stayed after the box held an https address, and the agent read it as the answer
+    const stale = await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent);
+    ok(!stale.includes("https address"), "the https hint goes as soon as the box holds an https address: \"" + stale + "\"");
     await dela(p).locator("#st-tool-add").click();
     await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent.includes("private network"));
-    ok(true, "an address inside a private network is refused");
+    ok(!(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent)).includes("https address"), "an address inside a private network is refused, and the answer replaces the hint");
     await dela(p).locator("#st-tool-url").fill("www.casetool.example");
     await dela(p).locator("#st-tool-name").fill("CaseTool Pro");
     await dela(p).locator("#st-tool-add").click();

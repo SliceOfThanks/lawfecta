@@ -5683,17 +5683,19 @@ async function healthCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok
     await new Promise((res) => setTimeout(res, 2000));
     return await ask();
   };
+  const HELPER = "Open Claude Code (the Claude session that builds DELA for you)", HELPER_LOW = "open Claude Code (the Claude session that builds DELA for you)";
   // The words of a problem say what happened and what to do: a refused key is the owner's to put right, a service that
-  // is down is not
+  // is down is not. Fix (step 98 check, 2026-11-29): "Tell Claude" did not say who that is; the words name the place
+  // (Claude Code, the session that builds DELA) and what to do first.
   const said = (what: string, status: number, error: string, secret: string, waits: string): { title: string; body: string } =>
     status === 401 || status === 403
-      ? { title: what + " refused DELA's key", body: what + " answered \"" + error.slice(0, 120) + "\". The key was changed or lost a permission. It is the Supabase secret " + secret + ". Tell Claude, who will say exactly what to do." }
+      ? { title: what + " refused DELA's key", body: what + " answered \"" + error.slice(0, 120) + "\". The key was changed or lost a permission. It is the Supabase secret " + secret + " (Supabase, Lawfecta AI project, Edge Functions, Secrets). " + HELPER + " and paste this message: it says exactly what to do." }
       : soft(status)
-      ? { title: what + " did not answer", body: what + " itself has a problem: it did not answer twice in a row (" + (error.slice(0, 80) || "no answer") + "). Nothing for you to do now: " + waits + " If this email comes again tomorrow, tell Claude." }
-      : { title: what + " gave an answer DELA did not expect", body: what + " answered \"" + error.slice(0, 120) + "\". Tell Claude." };
+      ? { title: what + " did not answer", body: what + " itself has a problem: it did not answer twice in a row (" + (error.slice(0, 80) || "no answer") + "). Nothing for you to do now: " + waits + " If this email comes again tomorrow, " + HELPER_LOW + " and paste this message." }
+      : { title: what + " gave an answer DELA did not expect", body: what + " answered \"" + error.slice(0, 120) + "\". " + HELPER + " and paste this message." };
   // 1. The database
   const db = await rpc<HealthIssue[]>(ctx, "dela_health_db", {}).catch(() => null);
-  if (!db) line("Database", false, "The check of the database did not run.", { code: "db_check", title: "The check of the database did not run", body: "Ask Claude to read the function logs." });
+  if (!db) line("Database", false, "The check of the database did not run.", { code: "db_check", title: "The check of the database did not run", body: "The database did not answer DELA's check. " + HELPER + " and ask it to read the function logs." });
   else { line("Database", db.length === 0, db.length ? db.map((x) => x.title).join("; ") : "Jobs, emails, payments, payouts, refunds and plan fees look right."); issues.push(...db); }
   // 2. Stripe
   const key = ctx.deps.env("STRIPE_SECRET_KEY"), mode = keyMode(key);
@@ -5740,7 +5742,12 @@ async function healthCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok
       catch (e) { return { ok: false, status: 0, error: String((e as Error)?.message ?? e).slice(0, 80) }; }
     });
     const ms = said("The email service", m.ok ? 200 : m.status, m.ok ? "" : m.error, "BREVO_API_KEY", "emails wait and are sent when it is back.");
-    line("Email service", m.ok, m.ok ? "Brevo answered." : ms.title + " (" + m.error + ").", { code: "email_down", ...ms });
+    // Fix (step 96b check, 2026-11-29): Brevo's account page answered status 500 while emails went out fine. When only
+    // that page fails (not a refused key) and emails were sent in the last check period, sending works: say so, no alarm.
+    const refused = m.status === 401 || m.status === 403;
+    const sent = !m.ok && !refused ? Number(await rpc<number>(ctx, "dela_health_emails_sent", {}).catch(() => 0)) || 0 : 0;
+    if (!m.ok && !refused && sent > 0) line("Email service", true, "Brevo's account page did not answer (" + m.error + "); emails are being sent (" + sent + " in the last check period).");
+    else line("Email service", m.ok, m.ok ? "Brevo answered." : ms.title + " (" + m.error + ").", { code: "email_down", ...ms });
   } else if (provider === "log" && live) {
     line("Email service", false, "Emails are only written to the log.", { code: "email_log", once: true, title: "DELA is not sending emails", body: "The setting email.provider is \"log\", so emails are written down and not sent." });
   } else line("Email service", true, "Emails go through the website's own email.");
@@ -5755,8 +5762,8 @@ async function healthCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok
     });
     line("Code", c.ok, c.ok ? (own ? "The pages load from DELA's own copy." : "The pages load through jsDelivr, which needs the GitHub repository to be public.") : "The pages' code did not load (" + c.error + ").",
       { code: "code_down", title: "DELA's pages cannot load their code", body: own
-        ? "The live version is missing from DELA's own storage (" + c.error + "). Members may see \"DELA could not load\". Tell Claude at once."
-        : "jsDelivr did not serve the live version (" + c.error + "). The usual cause: the GitHub repository was made private. Make it public again (GitHub, the repository's Settings, Danger Zone, Change visibility), or tell Claude at once." });
+        ? "The live version is missing from DELA's own storage (" + c.error + "). Members may see \"DELA could not load\". " + HELPER + " at once and paste this message."
+        : "jsDelivr did not serve the live version (" + c.error + "). The usual cause: the GitHub repository was made private. Make it public again (GitHub, the repository's Settings, Danger Zone, Change visibility), or " + HELPER_LOW + " at once and paste this message." });
   }
   await rpc(ctx, "dela_health_save", { p_trigger: payload?.trigger === "manual" ? "manual" : "timer", p_checks: checks, p_issues: issues });
   return { ok: true };

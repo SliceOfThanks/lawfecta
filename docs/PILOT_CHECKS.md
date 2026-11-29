@@ -299,6 +299,13 @@ How to read the "State" column:
 | 80c-3 | Decision points, links and the court rule button work for a person | Check 36 | Seen 2026-11-25 (ChatGPT, check 36) | Every step passed |
 | 87-1 | A word that was just given a link stays when you press Enter or type straight after | Add a link to a word, then type without clicking first | Not yet | Covered by a browser test; not seen by a person on the live site |
 
+## Step 98 fixes, after the ChatGPT check of 2026-11-29 (not released yet)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 98-1 | With an older owner login left in a browser, the admin area opened after a member used DELA there stops with "This browser last used DELA as ..." and shows no To do | Check step 98 rerun, step 6, in the same ChatGPT browser | Not yet | Covered by a browser test; the real website's older login could not be made again on purpose |
+| 98-2 | The owner is not stopped by mistake on her own computer after a normal sign out | Stacey uses the admin area for a week | Not yet | Any DELA sign out clears it; a sign out only from the website's own menu does not, and then one click on "This is my Lawfecta Team account" opens the admin area |
+
 ## Step 99, the Help Center (released 2026-11-29, Access list)
 
 | # | What must be seen working | How we will know | State | Notes |

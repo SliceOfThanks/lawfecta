@@ -5166,13 +5166,34 @@
     var url = h("input", { type: "url", "aria-label": "LinkedIn profile address", style: "width:100%", placeholder: "linkedin.com/in/your-name" });
     url.value = li ? li.url : prof.body.linkedin || "";
     var go = h("button", { class: li && li.status === "verified" ? "ghost small" : "blue small" }, li ? "Send for a new check" : "Ask for the check");
+    // Fix (step 98 check, 2026-11-29): the answer to the button stays in the card under it. It was only a box at the
+    // bottom of the screen for 4 seconds, which the ChatGPT check missed, and the same address sent again said nothing
+    // that explained why nothing changed.
+    var msg = h("p", { class: "small", id: "li-msg", role: "status", "aria-live": "polite" });
+    function say(text, bad) { msg.textContent = text; msg.className = "small notice" + (bad ? " bad" : ""); }
+    if (prof.liMsg) { say(prof.liMsg); prof.liMsg = ""; }
     go.addEventListener("click", function () {
       var u = url.value.trim();
       if (u && !/^https?:/i.test(u)) u = "https://" + u;
-      api.post("/linkedin/submit", { url: u }).then(function (x) { if (x.ok === false) throw new Error(x.reason); D.toast(app, x.duplicate ? "Already sent" : "Sent to the Lawfecta Team"); prof.body.linkedin = u; loadProfile(); }).catch(err);
+      u = u.replace(/^http:/i, "https:");
+      // The same rule as the server (dela_linkedin_submit): a LinkedIn profile address, linkedin.com/in/your-name
+      if (!/^https:[/][/]([a-z]{2,3}[.])?linkedin[.]com[/]in[/][A-Za-z0-9_%-]{3,100}[/]?$/i.test(u)) { say(D.errorText("bad_linkedin"), true); D.toast(app, D.errorText("bad_linkedin"), true); return; }
+      go.disabled = true;
+      api.post("/linkedin/submit", { url: u }).then(function (x) {
+        go.disabled = false;
+        if (x.ok === false) throw new Error(x.reason);
+        if (x.duplicate) {
+          var t = x.status === "verified" ? "This LinkedIn address is already checked and verified. Nothing new was sent. To ask for a new check, enter a different LinkedIn address." : "This LinkedIn address is already with the Lawfecta Team. Nothing new was sent. You get a notice when the check is done.";
+          say(t); D.toast(app, x.status === "verified" ? "Already verified" : "Already sent"); return;
+        }
+        D.toast(app, "Sent to the Lawfecta Team");
+        prof.liMsg = "Sent to the Lawfecta Team. You get a notice when the check is done.";
+        prof.body.linkedin = u; loadProfile();
+      }).catch(function (e) { go.disabled = false; say(D.errorText(e && e.message ? e.message : String(e)), true); err(e); });
     });
     card.appendChild(field("LinkedIn profile address", url));
     card.appendChild(h("div", { class: "row" }, go));
+    card.appendChild(msg);
     return card;
   }
 
@@ -18572,6 +18593,10 @@
     var nm = h("input", { id: "st-tool-name", type: "text", class: "st-in", maxlength: "60" });
     var msg = h("p", { class: "hsub", id: "st-tool-status", role: "status" });
     var add = h("button", { class: "ghost", type: "button", id: "st-tool-add" }, icon("plus"), " Add this tool");
+    // Fix (step 96b check, 2026-11-29): the answer to the last click stayed after the box changed, so the https hint was
+    // still on screen next to an https address and read as the answer. The line now follows the box as it changes
+    // (the https hint only while the box holds an http address), and the next click's answer replaces it.
+    url.addEventListener("input", function () { msg.textContent = /^http:[/][/]/i.test(url.value.trim()) ? TOOL_ERR.https_only : ""; });
     add.addEventListener("click", function () {
       if (!url.value.trim()) { msg.textContent = "Paste the product's website first."; url.focus(); return; }
       if (start.tools.length >= max) { msg.textContent = "That is the most tools DELA keeps for a firm (" + max + "). Remove one first."; return; }
@@ -19743,6 +19768,7 @@
   }
   function signOutNow() {
     show(frame("Signing you out...", "One moment."));
+    D.whoForget();
     var clearLocal = idb.clear().then(function () { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.rec.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ } });
     Promise.all([clearLocal, api.signOut()]).then(function () { location.href = logoutUrl; }, function () { location.href = logoutUrl; });
   }
@@ -19850,13 +19876,17 @@
     if (drawer) { closeDrawer(); return; }
     var nb = h("div", null, h("p", { class: "muted", text: "Loading..." }));
     showDrawer(h("div", { class: "drawer", role: "dialog", "aria-label": "Notifications" }, nb));
-    api.get("/notifications").then(function (r) {
+    // Fix (step 98 check, 2026-11-29): the panel drew its updates, then moved them down when "Needs your action" filled
+    // in, so a click aimed at one notice could land on the next (the LinkedIn notice opened Agencies). It now draws once,
+    // when both are known.
+    Promise.all([api.get("/notifications"), liveActions().catch(function () { var x = []; x.failed = true; return x; })]).then(function (rs) {
+      var r = rs[0], acts = rs[1];
       D.clear(nb);
       // The same number as the bell: every unread notification, not only the ones loaded into this panel
       var unread = typeof me.unread === "number" ? me.unread : r.items.filter(function (n) { return !n.read; }).length;
       nb.appendChild(h("div", { class: "row", style: "padding-right:84px;align-items:center;gap:10px;min-height:40px;margin-bottom:18px" }, h("h2", { class: "grow", style: "margin:0", text: "Notifications" }),
         h("span", { class: "badge " + (unread ? "held" : ""), id: "notices-unread", text: unread + " unread" })));
-      var actBox = h("div", null, h("h3", { text: "Needs your action" }), h("p", { class: "muted small", text: "Checking your work..." }));
+      var actBox = h("div");
       nb.appendChild(actBox);
       var updBox = h("div");
       nb.appendChild(updBox);
@@ -19879,8 +19909,7 @@
               "View " + g.more.length + " earlier " + (g.more.length === 1 ? "update" : "updates") + " for this job →") : null), n, btn);
         })));
       }
-      drawUpdates(4);
-      liveActions().then(function (items) {
+      (function (items) {
         D.clear(actBox);
         actBox.appendChild(h("div", { class: "row", style: "align-items:baseline;gap:8px" }, h("h3", { class: "grow", text: "Needs your action" }), h("span", { class: "small muted", id: "notices-pending", text: items.length + " pending" })));
         if (items.length) actBox.appendChild(h("ul", { class: "list", id: "notices-action" }, items.slice(0, 2).map(function (x) {
@@ -19892,7 +19921,7 @@
         else if (!items.length) actBox.appendChild(h("p", { class: "muted small" }, "Nothing waits on you right now. ", me.side === "attorney" ? openWork : null));
         // Six things in all: what is not used by actions goes to updates
         drawUpdates(Math.max(2, 6 - Math.min(items.length, 2)));
-      });
+      })(acts);
       nb.appendChild(h("div", { class: "row", style: "gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)" },
         h("button", { class: "linkish", type: "button", onclick: function () { api.post("/notifications/read", { all: true }).then(function () { closeDrawer(); refresh(); }); } }, "Mark all read"),
         h("span", { class: "grow" }),
@@ -20030,8 +20059,8 @@
   var conflict = D.loginConflict(root);
   if (pastToken && /^[A-Za-z0-9_-]{10,200}$/.test(pastToken)) show(h("div", null, h("div", { class: "top" }, brand()), pastReviewPage(pastToken)));
   else if (conflict) show(frame("Two website logins in this browser", D.LOGIN_CONFLICT_TEXT.join(" ")));
-  else if (boot.route === "here" && me) draw();
+  else if (boot.route === "here" && me) { D.whoSeen(me); draw(); }
   else if (boot.route === "paused") show(frame("DELA is paused for a moment", boot.message || "Please try again soon."));
   else if (boot.route === "denied") show(denied(boot.reason));
-  else show(signedOut(false));
+  else { if (boot.route === "signed_out") D.whoForget(); show(signedOut(false)); }
 })();
