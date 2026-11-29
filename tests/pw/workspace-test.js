@@ -83,7 +83,7 @@ async function makeMember(bd, side, plan, name) {
       await a0.route("https://fonts.googleapis.com/**", (r) => r.abort());
       await a0.goto(`${BASE}/page/DELA-Admin?uid=5104&plan=`);
       await a0.locator(".dela-host").getByRole("tab", { name: "Payments" }).waitFor({ timeout: 15000 });
-      ok(await a0.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.querySelectorAll("[role=tab]").length === 28 && !r.querySelector(".nl-frame"); }), "switch off: the admin area keeps its row of 27 tabs");
+      ok(await a0.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.querySelectorAll("[role=tab]").length === 29 && !r.querySelector(".nl-frame"); }), "switch off: the admin area keeps its row of 29 tabs (step 98 added To do)");
       await a0.locator(".dela-host").getByRole("tab", { name: "Payments" }).click();
       await a0.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText.includes("Needs attention ("));
       ok(await a0.evaluate(() => { const t = document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText; return t.indexOf("Needs attention (") < t.indexOf("Money on DELA"); }), "switch off: Needs attention is on the Payments tab in the old layout too");
@@ -470,7 +470,7 @@ async function makeMember(bd, side, plan, name) {
       // The sidebar: two pages on top, five groups that open and close, the current page marked
       const groups = await ain((root) => [...root.querySelectorAll(".nl-side .nl-group")].map((b) => b.innerText.trim().toUpperCase() + ":" + b.getAttribute("aria-expanded")));
       ok(groups.join(",") === "MEMBERS:false,PLANS AND SETTINGS:false,MARKETPLACE:false,PAYMENTS:false,SAFETY:false", "admin: the sidebar has the five groups, closed at first: " + groups.join(","));
-      ok(await ain((root) => root.querySelector(".nl-side [aria-current=page]").innerText.trim()) === "Release Control" && await ain((root) => !root.querySelector("[role=tab]")), "admin: Release Control is the current page and the old tab row is gone");
+      ok(await ain((root) => root.querySelector(".nl-side [aria-current=page]").innerText.trim()) === "To do" && await ain((root) => !root.querySelector("[role=tab]")), "admin: To do is the current page (step 98) and the old tab row is gone");
       await ah.getByRole("button", { name: "Payments", exact: true }).click();
       await ah.getByRole("button", { name: "Safety", exact: true }).click();
       ok(await ain((root) => [...root.querySelectorAll(".nl-side .nl-group[aria-expanded=true]")].length) === 2, "admin: more than one group can be open");

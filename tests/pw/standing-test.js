@@ -171,7 +171,7 @@ const ATT = 4400, FL = 4401, TEAM = 4402;
     await s.ctx.close();
 
     // ---------- The Lawfecta Team: the Recurring tab lists it ----------
-    s = await open(browser, "DELA-Admin", TEAM, "");
+    s = await open(browser, "DELA-Admin", TEAM, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Recurring", exact: true }).click();
     t = await waitFor(p, "hires Member 4401", 10000);

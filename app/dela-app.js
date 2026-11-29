@@ -1881,7 +1881,7 @@
         h("div", { class: "eyebrow", text: "Match readiness" }),
         h("h2", { text: "Your profile, through an attorney's eyes" }),
         h("p", { text: ready }),
-        h("span", { class: "badge " + (s.readiness_state === "match_ready" ? "ready" : "held"), text: STATE_BADGE[s.readiness_state] || s.readiness_state })),
+        h("span", { class: "badge " + (s.readiness_state === "match_ready" ? "ready" : "held"), text: stateBadge(s.readiness_state, s.verification_state, "freelancer") })),
       h("div", { class: "stats" },
         stat("✉", props ? (props.unlimited ? "No cap" : props.remaining) : 0, "Proposals left this month"),
         me.home ? stat("★", me.home.invitations, "Invitations") : null,
@@ -4297,6 +4297,13 @@
     freelancer: { incomplete: "A few profile items are still needed before attorneys can be matched with you.", verification_pending: "Your profile is complete. Your LinkedIn check is next.", availability_stale: "Confirm your availability so attorneys know you can take work.", unavailable: "You are marked as not taking new work.", match_ready: "You are match-ready. Attorneys can find and invite you.", restricted: "Matching is paused on your account. Contact the Lawfecta Team." },
   };
   var STATE_BADGE = { incomplete: "Not complete", verification_pending: "Waiting for a check", match_ready: "Ready", availability_stale: "Availability out of date", unavailable: "Not taking work", restricted: "Paused" };
+  // Step 98 (Stacey 2026-11-28): "Waiting for a check" only while the check is with the Lawfecta Team. Before the member
+  // has asked for it (or after it was turned down), the badge says what the member has to do.
+  function stateBadge(readiness, verification, side) {
+    if (readiness === "verification_pending" && verification !== "pending")
+      return (side || me.side) === "attorney" ? (verification === "expired" ? "License check out of date" : "Add your license") : "Ask for the LinkedIn check";
+    return STATE_BADGE[readiness] || readiness;
+  }
   var LIC_WORDS = { pending: "Waiting for the Lawfecta Team", needs_more: "We need a little more", verified: "Verified", not_verified: "Not verified", expired: "Check out of date" };
 
   // Step 17: the website categories a freelancer works in, picked by search or by browsing category, then specialty
@@ -4567,7 +4574,7 @@
     var goal = att ? "Ready to post and hire" : "Match-ready";
     var jump = function (id) { var el = app.querySelector("#" + id); if (!el) return; if (prof.reveal) prof.reveal(el); if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); var f = el.querySelector("input, select, textarea, button"); if (f) f.focus({ preventScroll: true }); };
     var card = h("div", { class: "card", id: "ready-card" },
-      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: STATE_BADGE[st.readiness] || st.readiness })),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: goal + ": " + done + " of " + total + " steps done" }), h("span", { class: "badge " + (ready ? "ready" : "held"), text: stateBadge(st.readiness, st.verification) })),
       h("div", { class: "bar ready-bar", role: "progressbar", "aria-label": "Progress to " + goal.toLowerCase(), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-valuetext": done + " of " + total + " steps done" }, h("span", { style: "width:" + pct + "%" + (ready ? ";background:#21613d" : "") })),
       h("p", { id: "ready-say", text: paused ? (READY_WORDS[me.side] || {}).restricted : ready ? (READY_WORDS[me.side] || {}).match_ready : total - done === 1 ? "One step to go." : (total - done) + " steps to go." }));
     // Stacey 2026-11-13: say plainly whether attorneys can see this profile in Talent, and why not
@@ -18224,7 +18231,27 @@
     inbox: "Open Inbox", meetings: "Open Meetings", profile: "Open your profile", earnings: "Open Earnings", ai: "Open AI settings", agency: "Open Agency",
     delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page" };
   var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout"];
+  // Step 98: a Team notice opens its page in the admin area (the address names the page and, when there is one, the item)
+  var ADMIN_NOTICE = { todo: "Open To do", verify: "Open the check", agencies: "Open the agency check", disputes: "Open Disputes", pay: "Open Payments", reviews: "Open Reviews",
+    meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs" };
+  // Older notices were saved without a link: the place each kind belongs, so every notice opens somewhere
+  var KIND_HOME = { ai_key: "/dela?tab=ai", file: "/dela?tab=files" };
+  var KIND_ADMIN = { daily_summary: "todo", verification: "verify", agency: "agencies", disputes: "disputes", payments: "pay", reviews: "reviews", conduct: "reviews",
+    report: "meet", meetings: "meet", milestones: "gigs", security: "security", release: "control", live_health: "control", health: "jobs" };
+  function noticeLink(n) {
+    if (n.link) return n.link;
+    if (KIND_HOME[n.kind]) return KIND_HOME[n.kind];
+    if (KIND_ADMIN[n.kind] && !n.side && (me.staff || []).length) return "/dela-admin?tab=" + KIND_ADMIN[n.kind];
+    return "";
+  }
   function noticeAction(link) {
+    if (typeof link === "string" && link.indexOf("/dela-admin") === 0) {
+      if (!(me.staff || []).length) return null;
+      var aq;
+      try { aq = new URLSearchParams(link.split("?")[1] || ""); } catch (e) { return null; }
+      var at = aq.get("tab") || "todo";
+      return ADMIN_NOTICE[at] ? { label: ADMIN_NOTICE[at], href: link, admin: true } : { label: "Open the admin area", href: "/dela-admin?tab=todo", admin: true };
+    }
     if (typeof link !== "string" || link.indexOf("/dela") !== 0) return null;
     var q;
     try { q = new URLSearchParams(link.split("?")[1] || ""); } catch (e) { return null; }
@@ -18254,12 +18281,24 @@
     return ["updates", "Update"];
   }
   function noticeBtn(n) {
-    var go = noticeAction(n.link);
+    var go = noticeAction(noticeLink(n));
     if (!go) return null;
     var t = n.title || "", c = noticeCat(n)[0];
     var label = /signature/i.test(t) ? "Review and sign" : n.kind === "gig_proposal" ? "Review proposals" : n.kind === "gig_invitation" ? "View invitation" : n.kind === "review_due" ? "Write review"
-      : c === "payments" ? "View payment" : c === "disputes" ? "View details" : go.label;
+      : go.admin ? go.label : c === "payments" ? "View payment" : c === "disputes" ? "View details" : go.label;
     return { label: label, href: go.href };
+  }
+  // Step 98 (Stacey 2026-11-28): a click anywhere on a notice opens it, not only on its button. Clicks on the
+  // notice's own controls (its button, the tick box, the "more" menu, a link) keep their own job.
+  function noticeClick(row, n, btn) {
+    if (!btn) return row;
+    row.classList.add("notice-click");
+    row.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t && t.closest && t.closest("button, a, input, label, details, summary, select, textarea")) return;
+      noticeGo(n, btn);
+    });
+    return row;
   }
   function noticeGo(n, btn) {
     var done = function () { location.assign(btn.href); };
@@ -18310,12 +18349,12 @@
         });
         updBox.appendChild(h("ul", { class: "list", id: "notices-updates" }, groups.slice(0, room).map(function (g) {
           var n = g.first, btn = noticeBtn(n);
-          return h("li", { class: n.read ? "" : "notice-new" }, h("strong", { text: n.title }), n.read ? null : h("span", { class: "badge G", style: "margin-left:6px", text: "New" }),
+          return noticeClick(h("li", { class: n.read ? "" : "notice-new" }, h("strong", { text: n.title }), n.read ? null : h("span", { class: "badge G", style: "margin-left:6px", text: "New" }),
             n.body ? h("p", { class: "small notice-line", text: n.body }) : null,
             h("div", { class: "row small", style: "gap:8px;align-items:center;flex-wrap:wrap" }, h("span", { class: "muted", text: D.dateTime(n.created_at) }),
               btn ? h("button", { class: "linkish", type: "button", onclick: function () { noticeGo(n, btn); } }, btn.label) : null),
             g.more.length ? h("button", { class: "linkish small", type: "button", onclick: function () { openNoticesPage("all", n.gig_id, n.title); } },
-              "View " + g.more.length + " earlier " + (g.more.length === 1 ? "update" : "updates") + " for this job →") : null);
+              "View " + g.more.length + " earlier " + (g.more.length === 1 ? "update" : "updates") + " for this job →") : null), n, btn);
         })));
       }
       drawUpdates(4);
@@ -18426,12 +18465,12 @@
           if (n.gig_id && !noticeState.gig) item("Show this job's history", function () { noticeState.gig = n.gig_id; noticeState.gigName = n.title; noticeState.f = "all"; paint(true); });
           more.appendChild(panel);
           more.addEventListener("keydown", function (e) { if (e.key === "Escape" && more.open) { e.stopPropagation(); more.open = false; more.querySelector("summary").focus(); } });
-          list.appendChild(h("div", { class: "notice-row" + (n.read ? "" : " unread") },
+          list.appendChild(noticeClick(h("div", { class: "notice-row" + (n.read ? "" : " unread") },
             cb, h("span", { class: "notice-dot" + (n.read ? "" : " on"), "aria-hidden": "true" }),
             h("span", { class: "notice-main" }, h("span", { class: "notice-title", text: n.title }), n.read ? null : h("span", { class: "sr", text: " (unread)" }), n.body ? h("span", { class: "notice-body small", text: n.body }) : null),
             h("span", { class: "notice-tag " + cat[0], text: cat[1] }), h("span", { class: "notice-when small muted", text: D.dateTime(n.created_at) }),
             btn ? h("button", { class: (cat[0] === "action" ? "blue" : "ghost") + " small", type: "button", onclick: function () { noticeGo(n, btn); } }, btn.label) : h("span", { class: "notice-nobtn" }),
-            more));
+            more), n, btn));
         });
         if (rows.length) foot.appendChild(h("span", { class: "small muted", text: "Showing " + page.length + " of " + rows.length + (rows.length === 1 ? " notification." : " notifications.") + (r.total > all.length ? " Older ones are kept; the newest " + all.length + " are listed." : "") }));
         if (rows.length > noticeState.shown) foot.appendChild(h("button", { class: "ghost", type: "button", onclick: function () { noticeState.shown += 25; paint(); } }, "Show more notifications"));

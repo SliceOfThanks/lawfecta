@@ -109,7 +109,7 @@ const ATT = 4200, TEAM = 4201;
     await sql("update feature_switches set state = 'off' where key = 'usage_limits_enforced'; select 1");
 
     // ---------- The Lawfecta Team: the Usage tab and bonus actions ----------
-    s = await open(browser, "DELA-Admin", TEAM, "");
+    s = await open(browser, "DELA-Admin", TEAM, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Usage", exact: true }).click();
     t = await waitFor(p, "Member 4200");

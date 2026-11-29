@@ -268,7 +268,7 @@ async function sign(page, name, version) {
     await s.ctx.close();
 
     // ---------- Owner: the human review in the Payments tab ----------
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Payments", exact: true }).click();
     t = await waitFor(p, "Milestones waiting for a human review (1)");
@@ -392,7 +392,7 @@ async function sign(page, name, version) {
     await s.ctx.close();
 
     // ---------- Check the results: the owner sees the dispute ----------
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Payments", exact: true }).click();
     t = await waitFor(p, "Disputes (1)");

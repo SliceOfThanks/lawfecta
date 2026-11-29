@@ -140,7 +140,7 @@ async function makeMember(bd, side, plan) {
     const d2 = (await sql(`select dela_dispute_start((select id from people where bd_member_id = 4800), 'attorney', '${agId}', '${ms[1].id}', 'not_delivered', 'refund', null, 'The final packet never arrived.') r`))[0].r;
     await sql(`select dela_dispute_say((select id from people where bd_member_id = 4801), 'freelancer', '${d2.id}', 'It is half done; I need one more week.', 'split', 15000);
       update disputes set notice_ends_at = now() - interval '1 minute' where id = '${d2.id}'; select dela_dispute_tick(jsonb_build_object('dispute_id', '${d2.id}', 'kind', 'notice_end'))`);
-    s = await open(browser, "DELA-Admin", 1, ""); p = s.page;
+    s = await open(browser, "DELA-Admin", 1, "&tab=control"); p = s.page;
     await dela(p).getByRole("tab", { name: "Disputes", exact: true }).click();
     t = await waitFor(p, "Ready for your decision", 15000);
     ok(t.includes("Settled by offer") && t.includes("It is half done"), "owner: the queue shows the case ready for a decision, both sides, and the settled one");

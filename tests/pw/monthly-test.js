@@ -184,7 +184,7 @@ const ATT = 4100, FL = 4101;
     await s.ctx.close();
 
     // ---------- The Lawfecta Team: the Recurring tab and the emergency stop ----------
-    s = await open(browser, "DELA-Admin", ATT, "");
+    s = await open(browser, "DELA-Admin", ATT, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Recurring", exact: true }).click();
     t = await waitFor(p, "Monthly intake help");

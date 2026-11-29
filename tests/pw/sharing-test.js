@@ -241,7 +241,7 @@ const SENS = "This job involves sensitive data (SSN, medical, financial, or ID d
 
     // ---------- The admin Security tab ----------
     await sql("select dela_security_contact('{\"name\": \"Pat\", \"email\": \"pat@example.com\", \"topic\": \"Encryption\", \"message\": \"Is my data encrypted at rest?\", \"ip_hash\": \"sharing-test\"}'::jsonb)");
-    s = await open(browser, "DELA-Admin", OWNER, "");
+    s = await open(browser, "DELA-Admin", OWNER, "&tab=control");
     ok(await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).count() === 1, "the admin area has Sign out");
     await dela(s.page).getByRole("tab", { name: "Security", exact: true }).click();
     t = await waitFor(s.page, "Security questions from the website");

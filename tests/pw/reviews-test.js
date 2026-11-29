@@ -196,7 +196,7 @@ async function rate(page, labels, n) { for (const l of labels) await label(page,
     await s.ctx.close();
 
     // ---------- Owner: the reported review stays up ----------
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Reviews and bench" }).click();
     t = await waitFor(p, "Reported reviews (1)");

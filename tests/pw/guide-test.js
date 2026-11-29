@@ -204,7 +204,7 @@ async function makeMember(bd, side, plan) {
 
     // ---------- Log in as the owner (admin area) ----------
     await sql("insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = 1 and not exists (select 1 from staff_roles s where s.person_id = people.id and s.role = 'owner')");
-    s = await open(browser, "DELA-Admin", 1, ""); p = s.page;
+    s = await open(browser, "DELA-Admin", 1, "&tab=control"); p = s.page;
     await dela(p).getByRole("tab", { name: "Overview" }).first().click();
     t = await waitFor(p, "DELA guide", 15000);
     t = await waitFor(p, "Members who saw it");

@@ -71,7 +71,12 @@ async function waitFor(page, words, ms) {
     // Admin area
     s = await open(browser, "DELA-Admin", 1, "");
     let t = await text(s.page);
-    ok(t.includes("Release Control") && t.includes("Live setup") && t.includes("Version history"), "the admin area opens on Release Control");
+    // Step 98: the Team opens on To do, what waits on them
+    ok(t.includes("To do") && t.includes("Waiting on the Team (") && t.includes("Daily summary"), "the admin area opens on To do, with the owner's daily summary card");
+    await dela(s.page).getByRole("tab", { name: "Release Control" }).click();
+    await waitFor(s.page, "Version history");
+    t = await text(s.page);
+    ok(t.includes("Release Control") && t.includes("Live setup") && t.includes("Version history"), "Release Control is one click away");
     ok(t.includes("One site for the pilot") && t.includes("Live: second copy, not set up") && t.includes("This site: ") && !t.includes("hirelegalhelp"), "with no second copy set up, Release Control says the pilot runs on one site");
     await dela(s.page).getByRole("tab", { name: "Overview" }).click();
     t = await text(s.page);
@@ -257,7 +262,7 @@ async function waitFor(page, words, ms) {
     await sql("select dela_release_record('v0.1.0', repeat('e', 40), 'api-0.3.0', array['0001_foundation_tables.sql'], 'Step 1 foundation: sign in, plans, admin area', 'https://github.com/SliceOfThanks/lawfecta/actions/runs/1')");
     await sql("update releases set status = 'live', live_at = now() - interval '1 day' where version = 'v0.1.0'");
     await sql("select dela_release_record('v0.2.0', repeat('f', 40), 'api-0.4.0', array['0001_foundation_tables.sql', '0010_release_control.sql'], 'Release Control dashboard for pushes and going back', 'https://github.com/SliceOfThanks/lawfecta/actions/runs/2')");
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     t = await text(s.page);
     ok(t.includes("Built on the test site") && t.includes("v0.2.0") && t.includes("Set your release password"), "Release Control shows the next version and asks for a release password");
     ok(t.includes("Tick that you tested it") && t.includes("The ChatGPT test report is not saved yet"), "it says plainly why Push is not ready");
@@ -377,7 +382,7 @@ async function waitFor(page, words, ms) {
     await s.ctx.close();
 
     // Release Control on a phone
-    s = await open(browser, "DELA-Admin", 1, "", { viewport: { width: 390, height: 844 } });
+    s = await open(browser, "DELA-Admin", 1, "&tab=control", { viewport: { width: 390, height: 844 } });
     await text(s.page);
     const sideways = await s.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     ok(!sideways, "Release Control has no sideways scrolling on a phone");
@@ -386,7 +391,7 @@ async function waitFor(page, words, ms) {
     await sql("update releases set watch_result = 'passed' where watch_result = ''");
 
     // Emergency pause: owner pauses everything, a member sees the pause message, then it is turned back on
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     await text(s.page);
     await dela(s.page).getByRole("tab", { name: "Overview" }).click();
     await s.page.waitForTimeout(400);
@@ -416,19 +421,19 @@ async function waitFor(page, words, ms) {
     await s.ctx.close();
 
     // Two saved website logins in one browser (an older test account and the owner): DELA signs nobody in and says how to fix it
-    s = await open(browser, "DELA-Admin", 1, "&cookie=" + encodeURIComponent("userid=688; PHPSESSID=x; userid=1"));
+    s = await open(browser, "DELA-Admin", 1, "&tab=control&cookie=" + encodeURIComponent("userid=688; PHPSESSID=x; userid=1"));
     t = await text(s.page);
     ok(t.includes("Two website logins in this browser") && t.includes("688 and 1") && !t.includes("Release Control"), "two saved logins: the admin area refuses and explains");
     await s.ctx.close();
     s = await open(browser, "DELA-App", 1100, "12&cookie=" + encodeURIComponent("userid=1100; userid=1200"));
     ok((await text(s.page)).includes("Two website logins in this browser"), "two saved logins: the member app refuses and explains");
     await s.ctx.close();
-    s = await open(browser, "DELA-Admin", 1, "&cookie=" + encodeURIComponent("userid=1; userid=1"));
+    s = await open(browser, "DELA-Admin", 1, "&tab=control&cookie=" + encodeURIComponent("userid=1; userid=1"));
     ok((await text(s.page)).includes("Release Control"), "the same login saved twice still signs in");
     await s.ctx.close();
 
     // A member cannot open the admin area
-    s = await open(browser, "DELA-Admin", 1100, "12");
+    s = await open(browser, "DELA-Admin", 1100, "12&tab=control");
     t = await text(s.page);
     ok(t.includes("Lawfecta Team only"), "members cannot open the admin area");
     ok(t.includes("You are signed in as") && t.includes("BD member 1100"), "the refusal says which account this browser is signed in with");

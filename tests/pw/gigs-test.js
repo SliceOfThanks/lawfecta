@@ -222,7 +222,7 @@ const PB = JSON.stringify({ title: "New client intake", outcome: "An opened file
     await s.ctx.close();
 
     // ---------- Lawfecta Team: held message, gigs list ----------
-    s = await open(browser, "DELA-Admin", 1, "");
+    s = await open(browser, "DELA-Admin", 1, "&tab=control");
     p = s.page;
     await dela(p).getByRole("tab", { name: "Gigs" }).click();
     t = await waitFor(p, "Held for a check (1)");

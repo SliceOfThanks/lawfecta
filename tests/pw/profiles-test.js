@@ -99,8 +99,8 @@ async function waitFor(page, words, ms) {
     await click(p, "Family law");
     await label(p, "Where you are licensed or practice").fill("TX");
     await click(p, "Save");
-    t = await waitFor(p, "Waiting for a check");
-    ok(t.includes("Profile saved") || t.includes("Waiting for a check"), "a complete profile waits for the license check");
+    t = await waitFor(p, "Add your license");
+    ok(!t.includes("Waiting for a check"), "a complete profile with no license yet says to add one, not that a check is waiting (step 98)");
 
     // License: a free email is refused, then the firm email
     await label(p, "State that issued the license").selectOption("TX");
@@ -213,7 +213,8 @@ async function waitFor(page, words, ms) {
     await unfold(p, "prof-bio");
     await label(p, "Summary").fill("I support solo attorneys with e-filing and discovery in Texas courts.");
     await click(p, "Save");
-    t = await waitFor(p, "Waiting for a check");
+    t = await waitFor(p, "Ask for the LinkedIn check");
+    ok(!t.includes("Waiting for a check"), "before the LinkedIn check is asked for, the badge says to ask for it (step 98)");
     const saved = (await sql("select body from member_profiles mp join people pe on pe.id = mp.person_id where pe.bd_member_id = 2501 and side = 'freelancer'"))[0].body;
     ok(saved.services[0].price_from_cents === 15000 && saved.services[0].price_to_cents === 40000, "prices are saved in cents");
     ok(saved.software.includes("Clio") && saved.software.includes("MyCase") && saved.software.includes("Casemark"), "tech tools are saved from the choices and the other box");
