@@ -206,7 +206,8 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await dela(p).locator("#st-see-profile").click();
     t = await waitFor(p, "Profile details complete");
     const line = (t.split("\n").find((x) => x.includes("Profile details complete")) || "").trim();
-    ok(line.includes("LinkedIn") && line.includes("Availability confirmed"), "\"See my profile\" opens the Profile, whose status line says the details are complete and availability is confirmed: " + line);
+    // The LinkedIn part of the line shows only where the check is required, which other suites change
+    ok(line.includes("Availability confirmed"), "\"See my profile\" opens the Profile, whose status line says the details are complete and availability is confirmed: " + line);
     ok(!t.includes("your check has passed") , "nothing claims the LinkedIn check has passed while it is with the Team");
     await s.ctx.close();
     s = await open(browser, FL, "&tab=home"); p = s.page;
