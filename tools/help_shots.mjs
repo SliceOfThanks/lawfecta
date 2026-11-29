@@ -39,7 +39,24 @@ export const SHOTS = [
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
   { id: "quick-start-freelancer/1", as: FL, tab: "profile", boxes: ["Headline", "Summary"] },
   { id: "quick-start-freelancer/2", as: FL, tab: "work", boxes: ["Work"] },
+  // Wave 3: attorney guides. {approved} and {draft} are the sample documents made in main()
+  { id: "get-set-up/1", as: ATT, tab: "setup", boxes: ["Your profile and verification", "Skip for now"] },
+  { id: "verify-your-license/1", as: ATT, tab: "profile", boxes: ["License verification", "Add a license"], scroll: "text=License verification" },
+  { id: "firm-details/1", as: ATT, tab: "profile", boxes: ["Firm details", "Save firm details"], scroll: "text=Save firm details" },
+  { id: "library-and-document-types/1", as: ATT, tab: "library", boxes: ["Create a document", "Import", "Ready to use"] },
+  { id: "create-a-document/1", as: ATT, tab: "library", click: ["Create a document"], boxes: ["Your firm profile for documents", "✦ Help me describe my firm"] },
+  { id: "quality-check/1", as: ATT, tab: "library", query: "&pb={draft}", boxes: ["Quality check"], scroll: "text=Quality check" },
+  { id: "review-approve-versions/1", as: ATT, tab: "library", query: "&pb={approved}", boxes: ["Comments", "Activity", "Versions"] },
+  { id: "pictures-in-documents/1", as: ATT, tab: "library", query: "&pb={draft}", boxes: ["🖼 Add image"], scroll: "text=Send the intake questionnaire." },
+  { id: "export-a-document/1", as: ATT, tab: "library", query: "&pb={draft}", boxes: ["Word", "PDF", "Markdown", "Web page", "Step checklist"], scroll: "text=Step checklist" },
+  { id: "record-a-process/1", as: ATT, tab: "record", boxes: ["Start recording", "Upload a recording"] },
+  { id: "files/1", as: ATT, tab: "files", boxes: ["Upload", "+ New folder"] },
+  { id: "automate-or-delegate/1", as: ATT, tab: "library", query: "&pb={approved}", click: ["Delegate"], boxes: ["✦ Find what to automate or delegate"] },
+  { id: "post-a-gig/1", as: ATT, tab: "projects", boxes: ["+ New Gig"] },
+  { id: "find-talent/1", as: ATT, tab: "talent", boxes: ["Search freelancers", "Find a freelancer with DELA"] },
+  { id: "customize-home/1", as: ATT, tab: "home", boxes: ["Customize dashboard"] },
 ];
+const DOCS = {};
 
 async function sql(q) {
   const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) });
@@ -54,7 +71,7 @@ async function makeMember(bd, side, plan, name) {
     insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
 }
 
-async function open(browser, bd, tab) {
+async function open(browser, bd, tab, query) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { try { localStorage.setItem("dela_theme", "light"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
@@ -66,7 +83,7 @@ async function open(browser, bd, tab) {
     route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
-  await page.goto(`${BASE}/page/DELA-App?uid=${bd}&plan=&tab=${tab}`);
+  await page.goto(`${BASE}/page/DELA-App?uid=${bd}&plan=&tab=${tab}${String(query || "").replace(/\{(\w+)\}/g, (_m, k) => DOCS[k] || "")}`);
   await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); const d = h && h.shadowRoot && h.shadowRoot.querySelector(".dela"); return d && d.textContent.length > 40 && !/Loading\.\.\.$/.test(d.innerText.trim()); }, null, { timeout: 15000 });
   await page.waitForTimeout(900);
   return { ctx, page };
@@ -104,7 +121,7 @@ async function mark(page, words, menu, within) {
 }
 
 async function shoot(browser, s) {
-  const { ctx, page } = await open(browser, s.as, s.tab);
+  const { ctx, page } = await open(browser, s.as, s.tab, s.query);
   try {
     for (const c of s.click || []) {
       const host = page.locator(".dela-host");
@@ -131,6 +148,24 @@ async function main() {
   await makeMember(ATT, "attorney", "att_pro", "Avery Attorney");
   await makeMember(FL, "freelancer", "fl_plus", "Riley Freelancer");
   await makeMember(BOTH, "attorney", "att_plus", "Jordan Both");
+  // Sample documents in the attorney's Library (made-up content), for the Library and document pictures
+  await sql(`update feature_switches set state = 'everyone' where key in ('library_workspace', 'document_editor_v2', 'document_images', 'document_standard', 'automate_delegate', 'recorder', 'scribe_import', 'file_uploads', 'flex_gigs', 'talent_search', 'ai_helpers', 'bench', 'guided_setup', 'attorney_verification'); select 1`);
+  const org = (await sql(`select dela_side_org(${person(ATT)}, 'attorney') org`))[0].org;
+  const STEP = (t, x) => Object.assign({ text: t, role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" } }, x || {});
+  const body = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle: "INT", owner_role: "Attorney", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" },
+    purpose: "Bring a new client in the same way every time.", scope: "Every new client.", trigger: "The engagement letter is signed.", before_you_start: ["Access to the practice management system"],
+    steps: [STEP("Send the intake questionnaire."), STEP("Send a reminder if it is not back in 2 days."), STEP("Log the returned form in the matter."),
+      STEP("Decide whether the matter needs a second attorney.", { attorney_decides: true, role: "Attorney", raci: { Attorney: "R,A" } })],
+    quality_check: ["The form is logged"], done_when: "The form is in the matter.", kpis: [{ name: "Days to intake", target: "2" }, { name: "Forms returned", target: "90%" }, { name: "Rework", target: "0" }] }).split("'").join("''");
+  for (const [k, title, status] of [["approved", "New client intake (sample)", "approved"], ["draft", "Monthly invoice reminders (sample)", "draft"]]) {
+    let row = (await sql(`select id from playbooks where org_id = '${org}' and title = '${title}'`))[0];
+    if (!row) {
+      row = (await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle)
+        values ('${org}', '${title}', '${status}', 1, ${status === "approved" ? 1 : "null"}, 100, 'help-shots-${k}', ${person(ATT)}, 'sop', 'INT') returning id`))[0];
+      await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${row.id}', 1, '${body(title)}', ${person(ATT)}); select 1`);
+    }
+    DOCS[k] = row.id;
+  }
   await sql(`select dela_ensure_side(${person(BOTH)}, 'freelancer', 'fl_plus', 'staff_grant')`);
   const browser = await chromium.launch();
   const problems = [];

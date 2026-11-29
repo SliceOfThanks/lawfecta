@@ -46,10 +46,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
 
 (async () => {
   const browser = await chromium.launch();
-  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings', 'dispute_center', 'byok')");
+  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings', 'dispute_center', 'byok', 'flex_gigs', 'playbook_library', 'recorder')");
   let s, p, t;
   try {
-    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings', 'dispute_center'); update feature_switches set state = 'off' where key in ('member_webhooks', 'byok')");
+    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings', 'dispute_center', 'flex_gigs', 'playbook_library', 'recorder'); update feature_switches set state = 'off' where key in ('member_webhooks', 'byok')");
     await makeMember(ATT, "attorney", "att_pro");
     await makeMember(FL, "freelancer", "fl_plus");
     await makeMember(OWNER, "attorney", "att_pro");
@@ -60,6 +60,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     t = await waitFor(p, "Help Center");
     ok(t.includes("Start here") && t.includes("Attorney quick start") && t.includes("For every member") && t.includes("Fees, minimums and refunds"), "the attorney's Help Center opens with Start here and the guides for every member");
     ok(!t.includes("Freelancer quick start") && !t.includes("For freelancers"), "no freelancer guide shows in the attorney workspace");
+    ok(t.includes("For attorneys") && t.includes("Post a gig") && t.includes("The Library and the four document types") && t.includes("Record a process"), "wave 3: the attorney guides are listed under For attorneys");
     ok(!t.includes("Webhooks (advanced)"), "a guide for a feature that is off (webhooks) does not show");
     ok(t.includes("Contact the Lawfecta Team") && t.includes("Sensitive data: what never goes in DELA"), "the old Help links and the sensitive data rule stay under the guides");
     await shot(p, "help-center-attorney");
@@ -113,6 +114,12 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     await shot(p, "help-learn-more");
     await p.keyboard.press("Escape");
     ok(await dela(p).locator(".hc-panel").count() === 0, "Escape closes the panel");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=projects`);
+    await waitFor(p, "Learn more about this page", 10000);
+    await dela(p).locator("#hc-learn").click();
+    t = await waitFor(p, "Set up your gig");
+    ok(t.includes("Post a gig") && t.includes("Review & post"), "Learn more on Projects opens the Post a gig guide");
+    await p.keyboard.press("Escape");
     await s.ctx.close();
 
     // ---------- Log in as the freelancer ----------

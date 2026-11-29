@@ -113,7 +113,7 @@ begin
   -- ---------- 5. An article for a feature that is off: hidden until its switch goes on ----------
   update feature_switches set state = 'off' where key = 'team_assignments';
   perform dela_admin_help_save(own, 'team-work-test', jsonb_build_object('audience', 'attorney', 'title', 'Assign work to your team', 'summary', 'Team work without a gig.',
-    'switch_key', 'team_assignments', 'screen', 'teamwork', 'body', 'Open an approved SOP and click Assign to your team.'), null);
+    'switch_key', 'team_assignments', 'screen', 'teamwork', 'sort', 0, 'body', 'Open an approved SOP and click Assign to your team.'), null);
   r := dela_admin_help_status(own, 'team-work-test', 'publish', 1);
   perform t_ok(r->'state'->>'code' = 'waiting' and r->'state'->>'text' like 'Hidden: waiting on switch %', 'published, but the Team sees it waits on its switch: ' || (r->'state'->>'text'));
   perform t_ok(dela_help_get(att, 'attorney', 'team-work-test')->>'reason' = 'not_found', 'members do not see it while the feature is off');
