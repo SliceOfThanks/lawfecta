@@ -11,6 +11,10 @@ BEFORE ANY RELEASE, from any branch: read the live code_version first (select va
 
 Stacey 2026-11-29: build, test and release from cloud sessions without asking her (docs/SESSION_HANDOFF.md section 00). Never send her to her Mac for a step.
 
+## Help Center pictures restored again, 2026-11-29: RELEASED (code_version 633d870, browser only (GitHub Tests passed, run 46302309263))
+- 393a743 (the step 98 fixes, from claude/fix-step-98-check) went live one minute after 8b33025 and again lacked the wave 3 pictures and the picture fix. 633d870 is 393a743's branch (claude/step-2a-ai-keys-voice-files at 337ec98) merged into claude/festive-johnson-wzfv72: server (api 176) and migrations as live, plus the pictures and the fix. Live version read first; released with a note; sealed; health ok; picture 200.
+- Stacey 2026-11-29: claude/step-2a-ai-keys-voice-files was fast-forwarded to hold the Help Center (e8e6c12), so every session now builds on it. The Help Center chat builds only what members see; anything for the admin area or the Lawfecta Team is built in the onboarding chat (docs/briefs/help-center-handoff-from-onboarding-chat.md). Next free migration number: 0185.
+
 ## Help Center restored, 2026-11-29: RELEASED (code_version 8b33025, browser only (GitHub Tests passed, run 46298282103))
 - Step 96d (1d553ab, from claude/step-2a-ai-keys-voice-files) went live two minutes after 9bea233 and did not carry step 99 wave 3's pictures or the picture fix (that branch merged step 99 only as of 8b567e7). The rerun of the wave 3 check found the picture address at 1d553ab answering 404 NoSuchKey.
 - 8b33025 is claude/festive-johnson-wzfv72 with claude/step-2a-ai-keys-voice-files (8e982fc, step 96d) merged in. Server code and migrations are the same as 1d553ab (api 175; 0180 was already applied), so only the browser files changed. Live version read before releasing; store copy ready; released with a note; sealed; health ok; the picture loads (200).
