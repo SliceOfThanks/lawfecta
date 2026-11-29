@@ -1111,6 +1111,27 @@ D.openTab = function (getUrl, onFail, opts) {
     "To fix it: 1. Log out of the website. 2. Clear this website's cookies: in Chrome, click the icon left of the web address, then Cookies and site data, then Manage on-device site data, and delete every " + SITE_HOST + " entry. In Safari or Firefox, open Settings, then Privacy, and remove the data for " + SITE_HOST + ". 3. Log in again with your own account and reload this page.",
     "Tip: test accounts are easiest in a private window, so your own login stays separate.",
   ];
+  // Fix (step 98 check, 2026-11-29): the ChatGPT check opened the admin area while the test freelancer was signed in,
+  // and the website's page said the owner was the one logged in there (an older owner login the browser still held).
+  // DELA keeps no sign in between pages: each page signs in afresh from the website's login. So the browser
+  // remembers which website member last used DELA here (number and first name only, until a DELA sign out), and the
+  // admin area stops when the website now names a different member, instead of opening on what may be an old login.
+  var WHO = "dela.who";
+  function whoBd(me) { return me && me.person && me.person.bd_member_id != null ? String(me.person.bd_member_id) : ""; }
+  D.whoSeen = function (me) {
+    var bd = whoBd(me);
+    if (!bd) return;
+    try { localStorage.setItem(WHO, JSON.stringify({ bd: bd, name: String((me.person.name || "").split(" ")[0]).slice(0, 40), at: Date.now() })); } catch (e) { /* storage is off */ }
+  };
+  D.whoForget = function () { try { localStorage.removeItem(WHO); } catch (e) { /* storage is off */ } };
+  // The member who used DELA in this browser before, when it is someone else and within one sign in's length; or null
+  D.whoBefore = function (me, hours) {
+    var bd = whoBd(me), w = null;
+    try { w = JSON.parse(localStorage.getItem(WHO) || "null"); } catch (e) { w = null; }
+    if (!bd || !w || !w.bd || String(w.bd) === bd) return null;
+    if (!(Date.now() - Number(w.at || 0) < (Number(hours) > 0 ? Number(hours) : 8) * 3600000)) return null;
+    return w;
+  };
   D.asset = function (root, rel) { return (root.getAttribute("data-base") || "") + "/" + rel; };
   // The Lawfecta logo (Stacey 2026-11-09: the round mark everywhere the name shows). Also sets the browser tab icon
   // when the page has none of its own, so BD's site-wide icon is never replaced.

@@ -170,7 +170,7 @@ Deno.test("the six-hour check: the owner only; a website that does not answer is
   const mails = async (word: string) => Number((await one("select count(*) n from notifications where person_id = $1 and channel = 'email' and kind = 'health' and title like $2", [owner.id, "%" + word + "%"])).n);
   assertEquals([await mails("website refused"), await mails("Stripe refused")], [1, 1], "the owner gets one email for each problem, and it says the key was refused");
   const siteBox = (second.issues as Array<Record<string, any>>).find((i) => i.code === "site_down")!;
-  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Tell Claude"), "a refused key names where the key lives: " + siteBox.body);
+  assert(siteBox.body.includes("BD_API_KEY") && siteBox.body.includes("Edge Functions, Secrets") && siteBox.body.includes("Claude Code (the Claude session that builds DELA for you)") && !/tell claude/i.test(siteBox.body), "a refused key names where the key lives and who to ask, in plain words: " + siteBox.body);
   // Six hours later it is still down: the same day brings no second email
   await runCheck();
   assertEquals(await mails("website refused"), 1, "one email a day for a problem that stays");

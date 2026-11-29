@@ -42,6 +42,35 @@
       D.LOGIN_CONFLICT_TEXT.map(function (t) { return h("p", { text: t }); }))));
     return;
   }
+  // Fix (step 98 check, 2026-11-29): this browser last used DELA as another member, who has not signed out of DELA, and the
+  // website now names a Lawfecta Team account on this page. That can be an older website login the browser still holds,
+  // so the admin area does not open on it: the person checks first (see D.whoBefore in shared/dela-core.js).
+  var before = boot.route === "here" && (me.staff || []).length ? D.whoBefore(me, boot.expires_in_hours) : null;
+  if (before) {
+    D.clear(app);
+    app.appendChild(h("div", { class: "wrap" }, h("div", { class: "card", id: "who-check", style: "max-width:600px;margin:40px auto;text-align:center" },
+      h("h1", { text: "Lawfecta Team only" }),
+      h("p", { class: "muted", text: "This page is for the Lawfecta Team." }),
+      h("p", { class: "notice", style: "text-align:left", text: "This browser last used DELA as " + (before.name || "another member") + " (website member " + before.bd + "), who has not signed out of DELA. The website now says a Lawfecta Team account is logged in on this page. A browser can keep an older website login, so DELA does not open the admin area until you check." }),
+      h("p", { class: "small", style: "text-align:left", text: "If you are " + (before.name || "that member") + ", click \"Sign out\", then log in again with your own account. If this is your own Lawfecta Team account, click \"This is my Lawfecta Team account\"." }),
+      h("div", { class: "row", style: "justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px" },
+        h("button", { class: "blue", type: "button", id: "who-signout", onclick: function (e) {
+          e.currentTarget.disabled = true;
+          D.whoForget();
+          var out = function () { location.href = root.getAttribute("data-logout-url") || "/logout"; };
+          api.signOut().then(out).catch(out);
+        } }, "Sign out"),
+        h("button", { class: "ghost", type: "button", id: "who-mine", onclick: function (e) {
+          e.currentTarget.disabled = true;
+          // A fresh page signs in again from the website's login; this browser now remembers the Team account
+          D.whoSeen(me);
+          var again = function () { location.reload(); };
+          api.signOut().then(again).catch(again);
+        } }, "This is my Lawfecta Team account")))));
+    return;
+  }
+  if (boot.route === "here") D.whoSeen(me);
+  else if (boot.route === "signed_out") D.whoForget();
   if (boot.route !== "here" || !(me.staff || []).length) {
     D.clear(app);
     app.appendChild(h("div", { class: "wrap" }, h("div", { class: "card", style: "max-width:560px;margin:40px auto;text-align:center" },
@@ -54,6 +83,7 @@
       h("div", { class: "row", id: "gate-acts", style: "justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px" },
         me.person ? h("button", { class: "blue", type: "button", id: "gate-signout", onclick: function (e) {
           e.currentTarget.disabled = true;
+          D.whoForget();
           var out = function () { location.href = root.getAttribute("data-logout-url") || "/logout"; };
           api.signOut().then(out).catch(out);
         } }, "Sign out") : h("a", { class: "btn blue", id: "gate-login", href: root.getAttribute("data-login-url") || "/login" }, "Log in"),
@@ -148,7 +178,7 @@
         } }, (ap.mode === o[0] ? "\u2713 " : "") + o[1]);
       })) : null,
       h("a", { role: "menuitem", href: "/dela" }, "Member view"),
-      h("button", { role: "menuitem", type: "button", onclick: function () { api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; }); } }, "Sign out"));
+      h("button", { role: "menuitem", type: "button", onclick: function () { D.whoForget(); api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; }); } }, "Sign out"));
     topEl.appendChild(acctMenu);
     topEl.querySelector(".acctbtn").setAttribute("aria-expanded", "true");
     var first = acctMenu.querySelector("button");
@@ -233,7 +263,7 @@
     top.appendChild(h("a", { class: "btn small ghost", href: "/dela", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent" }, "Member view"));
     // Sign out ends the DELA session, then logs out of Lawfecta too, the same as in the member area
     top.appendChild(h("button", { class: "btn small ghost", type: "button", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent", onclick: function () {
-      api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; });
+      D.whoForget(); api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; });
     } }, "Sign out"));
     tabsEl = h("div", { class: "tabs", role: "tablist" });
     mainEl = h("div", { class: "wrap" });
@@ -1380,11 +1410,19 @@
 
   // ---------- Step 98 (Stacey 2026-11-28): To do, everything that waits on the Lawfecta Team ----------
   // A notice or the To do page can name one item (?item=<id>): when its page has drawn, the item is scrolled to and marked.
+  // Fix (step 98 check, 2026-11-29): a link to an item that is gone said so only after 10 seconds, in a box that went
+  // away 4 seconds later, so on the real site the message was missed. Now the answer comes as soon as the page has
+  // loaded, and it stays at the top of the page as well.
   var pendingItem = "";
+  var ITEM_GONE = "That item is no longer waiting. It may have been done already.";
+  function pageLoading() {
+    return !mainEl || !mainEl.firstChild || [].some.call(mainEl.querySelectorAll("p"), function (p) { return p.textContent === "Loading..."; });
+  }
   function showItem() {
     if (!pendingItem) return;
-    var want = pendingItem, tries = 0;
+    var want = pendingItem, tries = 0, settle = 0;
     (function look() {
+      if (pendingItem !== want) return;
       var el = null;
       [].some.call(app.querySelectorAll("[data-item]"), function (x) { if (x.getAttribute("data-item") === want) { el = x; return true; } return false; });
       if (el) {
@@ -1395,9 +1433,13 @@
         el.focus({ preventScroll: true });
         return;
       }
-      if (++tries < 40) { setTimeout(look, 250); return; }
+      // Still loading (or the page has not drawn its answer yet): look again, for at most 20 seconds
+      if (pageLoading() && ++tries < 80) { setTimeout(look, 250); return; }
+      // Loaded: two more looks, for a card that draws just after the page
+      if (settle++ < 2) { setTimeout(look, 250); return; }
       pendingItem = "";
-      D.toast(app, "That item is no longer waiting. It may have been done already.");
+      if (mainEl && mainEl.firstChild) mainEl.insertBefore(h("p", { class: "notice", id: "item-gone", role: "status", text: ITEM_GONE }), mainEl.firstChild);
+      D.toast(app, ITEM_GONE);
     })();
   }
   // ---------- Step 99: the Help Center articles (docs/briefs/step-99-help-center.md) ----------
