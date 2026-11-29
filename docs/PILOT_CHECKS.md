@@ -311,9 +311,9 @@ How to read the "State" column:
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | 99-1 | Ask DELA answers a question about how DELA works from the guides, on Lawfecta's real AI key, and names real pages and buttons | Check step 99, step 11, or a pilot member's question | Not yet | Covered by an API test with a stand-in AI; the real model's answer is not yet seen |
-| 99-2 | The pictures in the guides load on www.lawfecta.co (served with the code from jsDelivr) | Check step 99, step 8 | Not yet | Locally they load from the files; jsDelivr needs the repository to be public at the release commit |
+| 99-2 | The pictures in the guides load on www.lawfecta.co (served with the code from jsDelivr) | Check step 99, step 8 | Confirmed 2026-11-29 | Locally they load from the files; jsDelivr needs the repository to be public at the release commit |
 | 99-3 | A guide changed in the admin Help tab shows to members at once, with no release | Check step 99, steps 22 to 24 | Not yet | Covered by browser and API tests |
-| 99-5 | The pictures in the attorney guides match the screens attorneys see on the site | Wave 3 check, step 5, or a pilot attorney | Not yet | Taken from the local test server at bbb99d2; retake with tools/help_shots.mjs after a release that changes a screen |
+| 99-5 | The pictures in the attorney guides match the screens attorneys see on the site | Wave 3 check, step 5, or a pilot attorney | Confirmed 2026-11-29 (ChatGPT, "Find work to automate or delegate" at 633d870) | Taken from the local test server at bbb99d2; retake with tools/help_shots.mjs after a release that changes a screen |
 | 99-4 | Members find what they need: answers to "Was this helpful?" | The admin Help tab, counts and notes, after two weeks of the pilot | Not yet | Wave 3 (attorney guides) uses what members wrote |
 
 ## How this list is kept
