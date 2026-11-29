@@ -195,5 +195,8 @@ begin
   update feature_switches set state = st_ag where key = 'agency_team';
   delete from access_list where bd_member_id = 9904;
   update staff_roles set revoked_at = now() where person_id in (own, sup, fin);
+  -- The browser suites share this database and look for "the" agency, so the test agency goes
+  delete from org_members where org_id = ag;
+  delete from organizations where id = ag;
 end $$;
 select 'help center tests passed';
