@@ -101,7 +101,8 @@ def check(arts):
                 errors.append(f"{where}: picture shot:{shot}.png is not listed in tools/help_shots.mjs")
         how = re.search(r"^## How to use it\n(.*?)(?=^## )", a["body"], re.M | re.S)
         for name in re.findall(r"\*\*([^*]+)\*\*", how.group(1) if how else ""):
-            if name in NOT_UI:
+            # A bold label ending in ":", "?" or "." starts a list item (a step title, a question, a word); it is not a screen name
+            if name in NOT_UI or name.rstrip().endswith((":", "?", ".")):
                 continue
             if name not in code:
                 errors.append(f"{where}: the step names **{name}**, which is not in the member app")
