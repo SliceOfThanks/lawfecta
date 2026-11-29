@@ -1343,12 +1343,12 @@
       var box = mainEl.querySelector("#start-card"), d = r.data || {}, sides = d.sides || {};
       if (!box) return;
       var onWords = d.on === "everyone" ? "on for everyone" : d.on === "staff" ? "on for the Lawfecta Team and the listed test accounts" : d.on === "list" ? "on for listed members only" : "off";
-      var one = function (f, id, title, names, extra) {
+      var one = function (f, id, title, names, extra, howMany) {
         var pct = function (n) { return f && f.started ? " (" + Math.round(n * 100 / f.started) + "%)" : ""; };
-        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had DELA draft the firm" : "Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
-          .concat(extra(f, pct)).concat([["Finished", f.finished, pct(f.finished)], ["Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
+        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had DELA draft the firm" : id === "start-funnel-ag" ? "Had DELA draft both profiles" : "Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
+          .concat(extra(f, pct)).concat([["Finished", f.finished, pct(f.finished)], [id === "start-funnel-ag" ? "Chose to set up the agency themselves" : "Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
         return h("div", { class: "card scroll", id: id }, h("h2", { text: title }),
-          h("p", { class: "muted", text: "How far members get on the five screens of \"Get started\". The switch \"guided_onboarding\" is " + onWords + "." }),
+          h("p", { class: "muted", text: "How far members get on the " + (howMany || "five") + " screens of \"Get started\". The switch \"guided_onboarding\" is " + onWords + "." }),
           rows.length ? h("table", null, h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: x[0] }), h("td", { text: String(x[1] || 0) + x[2] })); }))) : h("p", { class: "muted", id: id + "-none", text: "Nobody has opened it yet." }));
       };
       box.replaceChildren(
@@ -1356,7 +1356,14 @@
         one(sides.attorney, "start-funnel-att", "Guided path for new attorneys", ["Your practice", "What does your firm run on?", "What would you like off your desk?", "Your first document is ready"], function (f, pct) {
           return [["Saved the firm's tools", f.tools_saved, pct(f.tools_saved)], ["Got a first document", f.first_document, pct(f.first_document)], ["Sent a bar license", f.license_sent, pct(f.license_sent)],
             ["License verified", f.license_verified, pct(f.license_verified)], ["Had a gig wait for the license", f.gig_waited, pct(f.gig_waited)], ["That gig went live by itself", f.gig_live_by_itself, pct(f.gig_live_by_itself)]];
-        }));
+        }),
+        // Step 96c: new agency owners, with what they got from it (the agency profile, the team, the checks, gigs, a proposal)
+        one(sides.agency, "start-funnel-ag", "Guided path for new agencies", ["What your agency does", "Your agency's services", "You, the owner", "Your team", "Your agency is set up"], function (f, pct) {
+          return [["Agency profile complete", f.agency_profile_done, pct(f.agency_profile_done)], ["Invited a team member", f.team_invited, pct(f.team_invited)],
+            ["Asked for the owner's LinkedIn check", f.owner_check_sent, pct(f.owner_check_sent)], ["Owner's check passed", f.owner_check_passed, pct(f.owner_check_passed)],
+            ["Sent the business details", f.business_sent, pct(f.business_sent)], ["Business details checked", f.business_checked, pct(f.business_checked)],
+            ["Had a gig wait for the checks", f.gig_waited, pct(f.gig_waited)], ["That gig went live by itself", f.gig_live_by_itself, pct(f.gig_live_by_itself)], ["Sent an agency proposal", f.agency_proposal, pct(f.agency_proposal)]];
+        }, "six"));
     }).catch(function () {});
   }
 
