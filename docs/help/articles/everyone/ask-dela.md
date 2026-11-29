@@ -1,0 +1,50 @@
+---
+slug: ask-dela
+title: Ask DELA, start to finish
+audience: everyone
+wave: 2
+kind: article
+switch: ai_generation
+screen: ask
+sort: 6
+summary: Ask DELA is the AI assistant inside DELA. Type or talk, add your own documents as sources, paste screenshots, and turn a good chat into a document draft.
+---
+## What this guide covers
+How to ask, how to give DELA the right sources, how to talk instead of type, and how to keep what DELA writes.
+
+## What it is
+**Ask DELA** is a chat with DELA's AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers use it to plan work, draft checklists and tidy a process.
+
+## Why you would use it
+It turns a rough idea into a clear plan, checklist or document in minutes, using your own firm's words and documents.
+
+## How to use it
+1. Open **Ask DELA** in the menu.
+![Ask DELA](shot:ask-dela/1.png)
+2. Type what you need in the message box, or click **Talk** and speak. Your words appear in the box so you can check them before you click **Send**.
+3. To have DELA read your documents, open **Manage sources** and pick up to 3.
+4. Paste or upload up to 3 screenshots if they help explain the task.
+5. When the answer is good, click **Create a draft from this chat** to keep it as a document.
+
+## The goal
+You leave the chat with a usable result: a plan, a checklist, a reply, or a saved draft in your Library.
+
+## Use it to full capacity
+- Click **Improve my request** before sending. DELA rewrites your request so the answer is better ({num:ai.credits.improve_request} action).
+- Teach DELA how you like answers once, instead of repeating yourself (see [Teach DELA how you work](help:teach-dela)).
+- Use **Stop** if an answer is going the wrong way. Your typed message is kept.
+- Save chats you want to keep. Chats are deleted after 90 days unless saved to the Library.
+
+## Rules and common mistakes
+- A chat costs 1 DELA action, 2 with files, unless you use your own key.
+- Client names and case facts may be used in Ask DELA. Sensitive data never may (see [What never goes in DELA](help:sensitive-data)).
+- DELA does not give legal advice and never invents court rules.
+
+## If something goes wrong
+- **"You have used this month's DELA actions":** see [DELA actions and your usage](help:dela-actions-and-usage).
+- **The answer ignores your document:** check it is selected under **Manage sources**.
+
+## Related
+- [Teach DELA how you work](help:teach-dela)
+- [Use your own AI key](help:own-ai-key)
+- [DELA actions and your usage](help:dela-actions-and-usage)

@@ -1,0 +1,149 @@
+// Step 99: the pictures in the Help Center articles. Each picture is a real DELA screen, opened as a test member on the
+// local test server, with numbered boxes drawn around the buttons and cards the article's steps name. Saved to
+// docs/images/help/<slug>/<n>.png and served with the code, so a release carries pictures that match its screens.
+// Run again after a release that changes a screen:
+//   tools/dbtest.sh; (npx deno run -A tests/pw/server.ts &); sleep 12; node tools/help_shots.mjs [slug ...]
+// Only test accounts (bd 99xx01 to 99xx09) and made-up names appear in the pictures.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const BASE = "http://127.0.0.1:8787";
+const OUT = path.join(ROOT, "docs", "images", "help");
+const ATT = 990001, FL = 990002, BOTH = 990003;
+
+// id: "<article slug>/<n>"; as: which test member; tab: the DELA page; click: buttons to press first (by their words);
+// boxes: the words of the elements to number, in order; height: how much of the page to keep
+export const SHOTS = [
+  { id: "what-is-dela/1", as: ATT, tab: "home", boxes: ["Needs your attention"] },
+  { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask DELA", "Library"], menu: true },
+  { id: "switching-sides/1", as: BOTH, tab: "home", click: [".acctbtn"], boxes: ["Switch to freelancer workspace"] },
+  { id: "plans-and-limits/1", as: ATT, tab: "subscription", boxes: ["My Subscription", "Usage & Limits", "Compare Plans"] },
+  { id: "dela-actions-and-usage/1", as: ATT, tab: "usage", boxes: ["DELA actions"] },
+  { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI DELA uses"] },
+  { id: "ask-dela/1", as: ATT, tab: "delegate", boxes: ["Talk", "Send"] },
+  { id: "teach-dela/1", as: ATT, tab: "ai", boxes: ["What DELA knows about you"] },
+  { id: "sensitive-data/1", as: ATT, tab: "help", boxes: ["Sensitive data: what never goes in DELA"], scroll: "#help-sensitive" },
+  { id: "inbox-and-messages/1", as: ATT, tab: "inbox", boxes: ["Inbox"] },
+  { id: "meetings-and-calls/1", as: ATT, tab: "meetings", boxes: ["Meetings"] },
+  { id: "notifications-and-emails/1", as: ATT, tab: "notices", boxes: ["Notifications"] },
+  { id: "settings-and-account/1", as: ATT, tab: "ai", boxes: ["Account and security"] },
+  { id: "change-plan/1", as: ATT, tab: "subscription", click: ["Compare Plans"], boxes: ["Compare Plans"] },
+  { id: "community/1", as: ATT, tab: "community", boxes: ["Events", "Blog"] },
+  { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
+  { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
+  { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
+  { id: "quick-start-freelancer/1", as: FL, tab: "profile", boxes: ["Headline", "Summary"] },
+  { id: "quick-start-freelancer/2", as: FL, tab: "work", boxes: ["Work"] },
+];
+
+async function sql(q) {
+  const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) });
+  const j = await r.json();
+  if (j.error) throw new Error("sql: " + j.error);
+  return j.rows;
+}
+const person = (bd) => `(select id from people where bd_member_id = ${bd})`;
+async function makeMember(bd, side, plan, name) {
+  await sql(`insert into people (bd_member_id, display_name, email) values (${bd}, '${name}', '${bd}@test.invalid') on conflict (bd_member_id) do nothing;
+    select dela_ensure_side(${person(bd)}, '${side}', '${plan}', 'staff_grant');
+    insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
+}
+
+async function open(browser, bd, tab) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  await ctx.addInitScript(() => { try { localStorage.setItem("dela_theme", "light"); } catch (e) { /* no storage */ } });
+  const page = await ctx.newPage();
+  await page.route("https://cdn.jsdelivr.net/**", (route) => {
+    const u = new URL(route.request().url());
+    const f = u.pathname.split("@")[1].split("/").slice(1).join("/");
+    route.fulfill({ path: path.join(ROOT, f), contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
+  });
+  await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await page.goto(`${BASE}/page/DELA-App?uid=${bd}&plan=&tab=${tab}`);
+  await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); const d = h && h.shadowRoot && h.shadowRoot.querySelector(".dela"); return d && d.textContent.length > 40 && !/Loading\.\.\.$/.test(d.innerText.trim()); }, null, { timeout: 15000 });
+  await page.waitForTimeout(900);
+  return { ctx, page };
+}
+
+// Draws numbered boxes around the first element that shows each set of words (buttons, links, headings, labels)
+async function mark(page, words, menu) {
+  return await page.evaluate(({ words, menu }) => {
+    const root = document.querySelector(".dela-host").shadowRoot;
+    root.querySelectorAll(".hc-mark").forEach((x) => x.remove());
+    const pick = (w) => {
+      const sel = menu ? ".nl-side .nl-item" : "button, a, h1, h2, h3, label, [role=tab], summary, .nl-item";
+      const all = [...root.querySelectorAll(sel)].filter((e) => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
+      return all.find((e) => e.innerText.trim() === w) || all.find((e) => e.innerText.trim().startsWith(w)) || all.find((e) => e.innerText.includes(w));
+    };
+    const missing = [];
+    words.forEach((w, i) => {
+      const el = pick(w);
+      if (!el) { missing.push(w); return; }
+      const r = el.getBoundingClientRect();
+      const box = document.createElement("div");
+      box.className = "hc-mark";
+      box.style.cssText = `position:fixed;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;border:3px solid #d23b62;border-radius:8px;z-index:9999;pointer-events:none;box-shadow:0 0 0 3px rgba(210,59,98,.18)`;
+      const n = document.createElement("span");
+      n.textContent = String(i + 1);
+      n.style.cssText = "position:absolute;left:-14px;top:-14px;width:24px;height:24px;border-radius:50%;background:#d23b62;color:#fff;font:700 14px/24px Inter,system-ui,sans-serif;text-align:center";
+      box.appendChild(n);
+      root.appendChild(box);
+    });
+    return missing;
+  }, { words, menu: !!menu });
+}
+
+async function shoot(browser, s) {
+  const { ctx, page } = await open(browser, s.as, s.tab);
+  try {
+    for (const c of s.click || []) {
+      const host = page.locator(".dela-host");
+      if (c.startsWith(".")) await host.locator(c).first().click();
+      else await host.getByRole("button", { name: c }).first().click().catch(() => host.getByRole("tab", { name: c }).first().click());
+      await page.waitForTimeout(500);
+    }
+    if (s.scroll) await page.locator(".dela-host").locator(s.scroll).first().scrollIntoViewIfNeeded().catch(() => null);
+    await page.waitForTimeout(200);
+    const missing = await mark(page, s.boxes || [], s.menu);
+    const file = path.join(OUT, s.id + ".png");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 1280, height: s.height || 760 } });
+    return missing;
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function main() {
+  const only = process.argv.slice(2);
+  await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'profiles', 'ai_generation', 'playbook_library', 'flex_gigs', 'talent_search', 'meetings', 'guided_setup', 'community', 'mcp_connector', 'member_webhooks', 'byok', 'engagements', 'help_center', 'voice_input')`);
+  await makeMember(ATT, "attorney", "att_pro", "Avery Attorney");
+  await makeMember(FL, "freelancer", "fl_plus", "Riley Freelancer");
+  await makeMember(BOTH, "attorney", "att_plus", "Jordan Both");
+  await sql(`select dela_ensure_side(${person(BOTH)}, 'freelancer', 'fl_plus', 'staff_grant')`);
+  const browser = await chromium.launch();
+  const problems = [];
+  try {
+    for (const s of SHOTS) {
+      if (only.length && !only.some((o) => s.id.startsWith(o))) continue;
+      try {
+        const missing = await shoot(browser, s);
+        console.log((missing.length ? "partial " : "ok      ") + s.id + (missing.length ? "  (no box for: " + missing.join(", ") + ")" : ""));
+        if (missing.length) problems.push(s.id + ": no box for " + missing.join(", "));
+      } catch (e) {
+        console.log("FAILED  " + s.id + "  " + String(e.message || e).split("\n")[0]);
+        problems.push(s.id + ": " + String(e.message || e).split("\n")[0]);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (problems.length) { console.log("\n" + problems.length + " picture(s) need a look:\n" + problems.join("\n")); process.exitCode = 1; }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

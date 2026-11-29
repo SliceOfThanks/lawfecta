@@ -505,7 +505,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -4094,21 +4094,229 @@
     box.appendChild(emailsCard());
     return box;
   }
-  function helpView() {
+  // ---------- Step 99: the Help Center (docs/briefs/step-99-help-center.md) ----------
+  // Articles come from the server, already filtered to this member's side, agency role and the switches that are on.
+  // An article is plain text with a few marks, turned into elements here (never HTML): ## and ### headings, numbered
+  // and bulleted lists, **bold**, a picture ![what it shows](shot:<slug>/<n>.png) kept with the code under
+  // docs/images/help, a flow line [[flow: A > B > C]], and links to another article (help:<slug>) or a page (tab:<page>).
+  var hc = { list: null, q: "", slug: null, art: null, screens: null, loading: false, err: "", fb: {} };
+  try { var hcq = new URLSearchParams(location.search).get("article"); if (hcq && /^[a-z0-9-]{2,80}$/.test(hcq)) hc.slug = hcq; } catch (e) { /* no deep link */ }
+  function helpOn() { return !!(me.switches || {}).help_center && (me.side === "attorney" || me.side === "freelancer"); }
+  var HC_PAGE = { delegate: "ask" };
+  function hcInline(text) {
+    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\[([^\]\n]{1,120})\]\((help|tab):([a-z0-9-]{1,80})\))/;
+    while (rest) {
+      var m = re.exec(rest);
+      if (!m) { out.push(rest); break; }
+      if (m.index) out.push(rest.slice(0, m.index));
+      if (m[1]) out.push(h("b", { text: m[2] }));
+      else if (m[5] === "help") out.push(hcLink(m[4], m[6]));
+      else out.push(h("button", { class: "linkish", type: "button", onclick: (function (t) { return function () { hcClosePanel(); goTab(t); }; })(m[6]) }, m[4]));
+      rest = rest.slice(m.index + m[0].length);
+    }
+    return out;
+  }
+  function hcLink(label, slug) {
+    return h("button", { class: "linkish hc-link", type: "button", "data-slug": slug, onclick: function () { hcOpen(slug); } }, label);
+  }
+  function hcPicture(alt, ref) {
+    var fig = h("figure", { class: "hc-fig" }), img = h("img", { class: "hc-img", loading: "lazy", alt: alt || "The screen for this step", src: D.asset(root, "docs/images/help/" + ref + ".png") });
+    // A picture not taken yet (or not served) leaves no broken box: the steps read on their own
+    img.onerror = function () { fig.hidden = true; };
+    fig.appendChild(img);
+    if (alt) fig.appendChild(h("figcaption", { class: "hsub", text: alt }));
+    return fig;
+  }
+  function hcRender(body) {
+    var box = h("div", { class: "hc-body" }), list = null, kind = "";
+    var put = function (node) { list = null; kind = ""; box.appendChild(node); };
+    String(body || "").split("\n").forEach(function (raw) {
+      var l = raw.trim(), m;
+      if (!l) { list = null; kind = ""; return; }
+      if ((m = /^!\[([^\]\n]{0,160})\]\(shot:([a-z0-9-]{2,80}\/[0-9]{1,2})\.png\)$/.exec(l))) {
+        // A picture under a step belongs to that step
+        var fig = hcPicture(m[1], m[2]);
+        if (list && list.lastChild) list.lastChild.appendChild(fig); else put(fig);
+        return;
+      }
+      if ((m = /^\[\[flow:(.+)\]\]$/.exec(l))) {
+        var parts = m[1].split(">").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 10);
+        put(h("ol", { class: "gd-flow hc-flow", "aria-label": "The steps in order" }, parts.map(function (t, i) { return h("li", null, h("i", { "aria-hidden": "true", text: String(i + 1) }), h("span", { text: t })); })));
+        return;
+      }
+      if ((m = /^(#{2,3}) (.+)$/.exec(l))) { put(h(m[1].length === 2 ? "h2" : "h3", { class: "hc-h" }, hcInline(m[2]))); return; }
+      var li = /^[-*] (.+)$/.exec(l), ol = /^[0-9]{1,2}[.)] (.+)$/.exec(l), k = li ? "ul" : ol ? "ol" : "";
+      if (k) {
+        if (!list || kind !== k) { list = h(k, { class: k === "ol" ? "hc-steps" : "hc-list" }); kind = k; box.appendChild(list); }
+        list.appendChild(h("li", null, hcInline((li || ol)[1])));
+        return;
+      }
+      put(h("p", null, hcInline(l)));
+    });
+    return box;
+  }
+  var HC_PLAN = { free: "Free", plus: "Plus", pro: "Pro", business: "Business" };
+  function hcPlanLine(a) {
+    if (!a || a.on_plan || !a.plans || !a.plans.length) return null;
+    return h("p", { class: "notice hc-plan", text: "This feature is part of the " + a.plans.map(function (x) { return HC_PLAN[x] || x; }).join(" or ") + " plan. You can read how it works now; see Subscription to change your plan." });
+  }
+  function hcLoadList() {
+    if (hc.loading) return;
+    hc.loading = true; hc.err = "";
+    api.get("/help" + (hc.q ? "?q=" + encodeURIComponent(hc.q) : "")).then(function (r) { hc.list = r || { articles: [] }; }).catch(function () { hc.err = "Help could not load. Try again."; })
+      .then(function () { hc.loading = false; if (tab === "help") draw(); });
+  }
+  function hcLoadArticle(slug, then) {
+    api.get("/help/article?slug=" + encodeURIComponent(slug)).then(function (r) { then(r || { ok: false, reason: "not_found" }); }).catch(function () { then({ ok: false, reason: "error" }); });
+  }
+  function hcOpen(slug) {
+    hcClosePanel();
+    hc.slug = slug; hc.art = null;
+    if (tab !== "help") { tab = "help"; }
+    draw();
+  }
+  function hcAddress() {
+    try {
+      var u = new URL(location.href);
+      if (tab === "help" && hc.slug) u.searchParams.set("article", hc.slug); else u.searchParams.delete("article");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* the address stays as it was */ }
+  }
+  var HC_REASON = { not_found: "This article is not available. It may have moved, or its feature is not on for you yet.", help_off: "The Help Center is not on for you yet.", error: "The article could not load. Try again." };
+  function hcArticleBlock(r, inPanel) {
+    var el = h("div", { class: "hc-article" });
+    if (!r || !r.ok) {
+      if (r && r.reason === "other_side") {
+        el.appendChild(h("p", { class: "notice", id: "hc-other", text: "This article is for " + r.for + "." }));
+        var mine = r.other_side && (me.sides || []).some(function (x) { return (x.side || x) === r.other_side; });
+        if (mine) el.appendChild(h("button", { class: "blue small", type: "button", onclick: function () { switchSide(r.other_side, "help"); } }, "Switch to the " + r.other_side + " workspace"));
+      } else el.appendChild(h("p", { class: "notice", id: "hc-missing", text: HC_REASON[(r && r.reason) || "error"] || HC_REASON.error }));
+      return el;
+    }
+    var a = r.article;
+    el.appendChild(h(inPanel ? "h2" : "h1", { class: "hc-title", id: "hc-title", tabindex: "-1", text: a.title }));
+    if (a.summary) el.appendChild(h("p", { class: "hc-sum", text: a.summary }));
+    var pl = hcPlanLine(a); if (pl) el.appendChild(pl);
+    el.appendChild(hcRender(a.body));
+    el.appendChild(hcFeedback(a));
+    if (a.related && a.related.length && !inPanel) {
+      el.appendChild(h("h2", { class: "hc-h", text: "More on this" }));
+      el.appendChild(h("div", { class: "card hc-rel" }, h("div", { class: "hl" }, a.related.slice(0, 6).map(function (x) { return hrow({ title: x.title, sub: x.summary, go: function () { hcOpen(x.slug); } }); }))));
+    }
+    if (a.last_checked) el.appendChild(h("p", { class: "hsub", text: "Last checked " + String(a.last_checked).slice(0, 10) + "." }));
+    return el;
+  }
+  function hcFeedback(a) {
+    var box = h("div", { class: "card soft hc-fb", id: "hc-fb" }), done = a.answered || hc.fb[a.slug + ":" + a.version];
+    if (done) { box.appendChild(h("p", { class: "hsub", id: "hc-fb-done", text: "Thank you. Your answer helps us improve this guide." })); return box; }
+    var note = h("textarea", { id: "hc-fb-note", rows: 2, maxlength: "500", style: "width:100%", placeholder: "What was missing or unclear? (optional, no client details)", "aria-label": "What was missing or unclear" });
+    var msg = h("p", { class: "hsub", role: "status" });
+    var send = function (yes) {
+      return function () {
+        [].forEach.call(box.querySelectorAll("button"), function (b) { b.disabled = true; });
+        api.post("/help/feedback", { slug: a.slug, helpful: yes, note: note.value }).then(function (r) {
+          if (r && r.ok) { hc.fb[a.slug + ":" + a.version] = true; D.clear(box); box.appendChild(h("p", { class: "hsub", id: "hc-fb-done", text: "Thank you. Your answer helps us improve this guide." })); }
+          else { msg.textContent = "Your answer was not saved. Try again."; [].forEach.call(box.querySelectorAll("button"), function (b) { b.disabled = false; }); }
+        }).catch(function () { msg.textContent = "Your answer was not saved. Try again."; [].forEach.call(box.querySelectorAll("button"), function (b) { b.disabled = false; }); });
+      };
+    };
+    box.appendChild(h("h2", { text: "Was this helpful?" }));
+    box.appendChild(note);
+    box.appendChild(h("div", { class: "row", style: "gap:8px;margin-top:8px" },
+      h("button", { class: "blue small", type: "button", id: "hc-yes", onclick: send(true) }, "Yes"),
+      h("button", { class: "ghost small", type: "button", id: "hc-no", onclick: send(false) }, "No")));
+    box.appendChild(msg);
+    return box;
+  }
+  var HC_GROUPS = [["quick_start", "Start here"], ["everyone", "For every member"], ["attorney", "For attorneys"], ["freelancer", "For freelancers"], ["agency_owner", "For agency owners"], ["agency_member", "For agency teams"], ["faq", "Questions and answers"]];
+  function helpCenterView() {
+    var el = h("div", { class: "hc" });
+    if (hc.slug) {
+      el.appendChild(h("button", { class: "linkish", type: "button", id: "hc-back", onclick: function () { hc.slug = null; hc.art = null; draw(); } }, "‹ Help Center"));
+      if (!hc.art || hc.art.slug !== hc.slug || hc.art.side !== me.side) {
+        el.appendChild(h("p", { class: "muted", text: "Loading..." }));
+        var want = hc.slug;
+        hcLoadArticle(want, function (r) { if (hc.slug !== want) return; hc.art = { slug: want, side: me.side, r: r }; if (tab === "help") { draw(); var t = app.querySelector("#hc-title"); if (t) t.focus(); } });
+      } else el.appendChild(hcArticleBlock(hc.art.r, false));
+      hcAddress();
+      return el;
+    }
+    hcAddress();
+    el.appendChild(h("h1", { text: "Help Center" }));
+    el.appendChild(h("p", { class: "dw-sub", text: me.side === "attorney" ? "Guides for the attorney workspace: what each feature is, why to use it, and how, step by step." : "Guides for the freelancer workspace: what each feature is, why to use it, and how, step by step." }));
+    var q = h("input", { type: "search", id: "hc-q", value: hc.q, placeholder: "Search the guides, for example \"payouts\" or \"post a gig\"", "aria-label": "Search the guides", style: "width:100%" });
+    var go = function () { hc.q = q.value.trim().slice(0, 120); hc.list = null; hcLoadList(); };
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    el.appendChild(h("div", { class: "row", style: "gap:8px;margin:0 0 16px" }, q, h("button", { class: "blue", type: "button", id: "hc-search", onclick: go }, "Search"),
+      hc.q ? h("button", { class: "ghost", type: "button", id: "hc-clear", onclick: function () { hc.q = ""; hc.list = null; hcLoadList(); } }, "Clear") : null));
+    if (hc.err) el.appendChild(h("p", { class: "notice bad", role: "alert", text: hc.err }));
+    if (hc.list && hc.list.side && hc.list.side !== me.side) hc.list = null;
+    if (!hc.list) { el.appendChild(h("p", { class: "muted", text: "Loading..." })); hcLoadList(); return el; }
+    var arts = hc.list.articles || [];
+    if (hc.q) {
+      el.appendChild(h("h2", { class: "hc-h", id: "hc-results", text: arts.length ? arts.length + (arts.length === 1 ? " guide" : " guides") + " for \"" + hc.q + "\"" : "No guides match \"" + hc.q + "\"" }));
+      if (!arts.length) el.appendChild(h("p", { class: "hsub", text: "Try fewer or other words, or ask DELA." }));
+      else el.appendChild(h("div", { class: "card" }, h("div", { class: "hl", id: "hc-list" }, arts.map(function (a) { return hrow({ title: a.title, sub: a.summary, go: function () { hcOpen(a.slug); } }); }))));
+    } else {
+      HC_GROUPS.forEach(function (g) {
+        var some = arts.filter(function (a) { return g[0] === "quick_start" || g[0] === "faq" ? a.kind === g[0] : a.audience === g[0] && a.kind !== "quick_start" && a.kind !== "faq"; });
+        if (!some.length) return;
+        el.appendChild(h("h2", { class: "hc-h", text: g[1] }));
+        el.appendChild(h("div", { class: "card" }, h("div", { class: "hl", "data-group": g[0] }, some.map(function (a) { return hrow({ title: a.title, sub: a.summary, go: function () { hcOpen(a.slug); } }); }))));
+      });
+    }
+    el.appendChild(helpLinks());
+    return el;
+  }
+  // "Learn more about this page": the article for the page the member is on, in a panel beside it
+  var hcPanel = null;
+  function hcLoadScreens() {
+    if ((hc.screens && hc.screensSide === me.side) || !helpOn()) return;
+    hc.screens = {}; hc.screensSide = me.side;
+    api.get("/help/screens").then(function (r) { hc.screens = (r && r.screens) || {}; if (tab !== "help" && hc.screens[HC_PAGE[tab] || tab]) draw(); }).catch(function () { /* no links */ });
+  }
+  function learnMore() {
+    if (!helpOn() || tab === "help") return null;
+    hcLoadScreens();
+    var slug = hc.screens && hc.screens[HC_PAGE[tab] || tab];
+    if (!slug) return null;
+    return h("div", { class: "hc-more" }, h("button", { class: "linkish", type: "button", id: "hc-learn", "aria-haspopup": "dialog", onclick: function () { hcShowPanel(slug); } }, icon("help"), h("span", { text: "Learn more about this page" })));
+  }
+  function hcClosePanel() { if (hcPanel) { hcPanel.remove(); hcPanel = null; var b = app.querySelector("#hc-learn"); if (b) b.focus(); } }
+  function hcShowPanel(slug) {
+    hcClosePanel();
+    var inner = h("div", { class: "hc-pin" }, h("p", { class: "muted", text: "Loading..." }));
+    hcPanel = h("aside", { class: "hc-panel", role: "dialog", "aria-modal": "false", "aria-label": "Help for this page" },
+      h("div", { class: "row hc-ptop" }, h("span", { class: "grow hmini", text: "Help" }),
+        h("button", { class: "ghost small", type: "button", id: "hc-full", onclick: function () { hcOpen(slug); } }, "Open in Help Center"),
+        h("button", { class: "ghost small", type: "button", id: "hc-close", "aria-label": "Close help", onclick: hcClosePanel }, "Close")), inner);
+    hcPanel.addEventListener("keydown", function (e) { if (e.key === "Escape") hcClosePanel(); });
+    app.appendChild(hcPanel);
+    hcLoadArticle(slug, function (r) { if (!hcPanel) return; D.clear(inner); inner.appendChild(hcArticleBlock(r, true)); var t = inner.querySelector("#hc-title"); if (t) t.focus(); });
+  }
+  // The links that were the whole Help page before step 99; they stay under the guides
+  function helpLinks() {
     var sw = me.switches || {}, att = me.side === "attorney";
-    var el = h("div", null, h("h1", { text: "Help" }));
-    var list = h("div", { class: "hl" });
+    var el = h("div", null), list = h("div", { class: "hl" });
     if (sw.ai_generation) list.appendChild(hrow({ title: "Ask DELA", sub: "Ask how something in DELA works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
     if (att && sw.guided_setup) list.appendChild(hrow({ title: "See all setup steps", sub: "The six steps of getting set up, with what is done and what is left.", go: function () { goTab("setup"); } }));
     if (sw.profiles) list.appendChild(hrow({ title: "Your profile", sub: att ? "Firm details, license verification and your profile." : "Your profile, the LinkedIn check and your availability.", go: function () { goProfile(null); } }));
     list.appendChild(h("a", { class: "hrow", href: "/security#contact", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "Contact the Lawfecta Team" }), h("span", { class: "sub", text: "Opens the contact form on the Security page." })), icon("chev")));
     list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How DELA keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
+    if (helpOn()) el.appendChild(h("h2", { class: "hc-h", text: "More help" }));
     el.appendChild(h("div", { class: "card" }, list));
     // The sensitive data rule is always readable here, also after the notice was dismissed on other pages (Stacey's
     // notice instructions of 2026-11-17: the guidance stays available from a stable Help link after dismissal)
     if (me.notice) el.appendChild(h("div", { class: "card", id: "help-sensitive" }, h("h2", { text: "Sensitive data: what never goes in DELA" }),
       h("p", { text: String(me.notice) }),
       h("p", { class: "small muted", text: "This rule always applies. Closing the blue notice on a page only hides the reminder; DELA still checks what you type and upload." })));
+    return el;
+  }
+
+  function helpView() {
+    if (helpOn()) return helpCenterView();
+    var el = h("div", null, h("h1", { text: "Help" }));
+    el.appendChild(helpLinks());
     return el;
   }
 
@@ -17777,6 +17985,9 @@
     if (me.on_hold) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Some actions are paused on your account. Contact the Lawfecta Team." }));
     var subRow = me.side ? subNav() : null;
     if (subRow) main.appendChild(subRow);
+    if (hcPanel) { hcPanel.remove(); hcPanel = null; }
+    var lm = me.side ? learnMore() : null;
+    if (lm) main.appendChild(lm);
     if (!me.side) main.appendChild(noSide());
     else if (tab === "usage" && me.side === "attorney") main.appendChild(usageView());
     else if (tab === "home") main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome());
