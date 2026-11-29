@@ -63,7 +63,7 @@ const OWN = 4980, FL = 4981, AG = 4982;
 
     // ---------- 1. The notice opens the check when clicked anywhere on it ----------
     s = await open(browser, "DELA-App", OWN, "");
-    await dela(s.page).locator("button.bell").first().click();
+    await dela(s.page).locator("button.bell[aria-label^=Notifications]").first().click();
     await waitFor(s.page, "A freelancer LinkedIn profile is waiting for a check");
     t = await text(s.page);
     ok(t.includes("Open the check"), "the Team notice has a button that names where it goes");
@@ -134,7 +134,7 @@ const OWN = 4980, FL = 4981, AG = 4982;
 
     // ---------- 7. A member never gets a link into the admin area ----------
     s = await open(browser, "DELA-App", FL, "");
-    await dela(s.page).locator("button.bell").first().click();
+    await dela(s.page).locator("button.bell[aria-label^=Notifications]").first().click();
     await waitFor(s.page, "Notifications");
     t = await text(s.page);
     ok(!t.includes("Open the check") && !t.includes("Open To do"), "the freelancer's notices hold no admin buttons");
