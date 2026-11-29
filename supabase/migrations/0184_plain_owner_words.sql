@@ -33,3 +33,12 @@ begin
 end
 $mig$;
 
+-- Fix (step 96b check, 2026-11-29): Brevo's account page (GET /v3/account) answered status 500 on three six-hour checks
+-- while 20 emails were sent fine, and the check called the email service down. How many emails went out within the
+-- last check period (setting health.check_hours), so the check can tell a broken account page from broken sending.
+create or replace function dela_health_emails_sent() returns int language sql stable set search_path = public, extensions, pg_temp as $$
+  select count(*)::int from jobs
+  where kind = 'send_email' and status = 'succeeded'
+    and finished_at > now() - make_interval(hours => greatest(dela_int_setting('health.check_hours', 6), 1))
+$$;
+revoke all on function dela_health_emails_sent() from public, anon, authenticated;

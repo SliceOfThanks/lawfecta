@@ -17,11 +17,14 @@ const STRIPE_KEY = "sk_test_" + "x".repeat(24); // rules-ok: a made-up key for t
 let siteUp = true, stripeUp = true;
 // Step 93c: how many times in a row the stand-in website answers "server error" before it answers well again
 let siteHiccups = 0, siteAsked = 0;
+// Step 96b check: what the stand-in Brevo account page answers
+let brevoStatus = 200;
 const asked: string[] = [];
 const fakeFetch = ((input: string | URL | Request, _init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   asked.push(url.hostname + url.pathname);
   if (url.hostname === "api.stripe.com") return Promise.resolve(stripeUp ? Response.json({ object: "balance" }) : Response.json({ error: { message: "Invalid API Key provided" } }, { status: 401 }));
+  if (url.hostname === "api.brevo.com") return Promise.resolve(brevoStatus === 200 ? Response.json({ email: "x@test.invalid" }) : new Response("error", { status: brevoStatus }));
   if (url.hostname === "bd.test") siteAsked++;
   if (url.hostname === "bd.test" && siteHiccups > 0) { siteHiccups--; return Promise.resolve(new Response("upstream error", { status: 500 })); }
   if (url.hostname === "bd.test") return Promise.resolve(siteUp ? Response.json({ status: "success", message: [{ user_id: "1" }] }) : Response.json({ status: "error", message: "not allowed" }, { status: 403 }));
@@ -199,6 +202,35 @@ Deno.test("the six-hour check: the owner only; a website that does not answer is
   await runCheck();
   assertEquals(siteAsked, 1, "a refused key is a problem at once");
   siteUp = true;
+});
+
+Deno.test("Fix: the email service is not called down when only Brevo's account page fails and emails are being sent", async () => {
+  const was = (await one("select value from settings where key = 'email.provider'"))?.value ?? null;
+  const by = (run: Record<string, any>, name: string) => (run.checks as Array<Record<string, any>>).find((c) => c.name === name);
+  const codes = (run: Record<string, any>) => (run.issues as Array<Record<string, any>>).map((i) => i.code);
+  try {
+    await pool.query("insert into settings (key, value) values ('email.provider', '\"brevo\"') on conflict (key) do update set value = excluded.value");
+    await pool.query("update jobs set finished_at = now() - interval '2 days' where kind = 'send_email' and status = 'succeeded'");
+    // No email went out lately, and the account page answers 500 twice: the email service is reported, as before
+    brevoStatus = 500;
+    let run = (await runCheck()).runs[0];
+    assertEquals([by(run, "Email service")?.ok, codes(run).includes("email_down")], [false, true], JSON.stringify(by(run, "Email service")));
+    // Emails were sent within the check period: only the account page is broken, and the check says so without an alarm
+    await pool.query("insert into jobs (kind, payload, status, finished_at, idempotency_key) values ('send_email', '{}', 'succeeded', now() - interval '1 hour', $1)", ["audit-sent:" + RUN]);
+    run = (await runCheck()).runs[0];
+    const e = by(run, "Email service")!;
+    assertEquals([e.ok, codes(run).includes("email_down")], [true, false], JSON.stringify(e));
+    assert(e.note.includes("Brevo's account page did not answer (status 500); emails are being sent"), e.note);
+    // A refused key is still a problem, even with emails sent earlier
+    brevoStatus = 401;
+    run = (await runCheck()).runs[0];
+    assertEquals([by(run, "Email service")?.ok, codes(run).includes("email_down")], [false, true], "a refused key is reported");
+  } finally {
+    brevoStatus = 200;
+    if (was === null) await pool.query("delete from settings where key = 'email.provider'");
+    else await pool.query("update settings set value = $1::jsonb where key = 'email.provider'", [JSON.stringify(was)]);
+    await pool.query("update jobs set status = 'canceled' where idempotency_key = $1", ["audit-sent:" + RUN]);
+  }
 });
 
 Deno.test("the timer queues a check only on the live site, one for each period", async () => {

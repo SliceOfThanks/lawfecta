@@ -5732,7 +5732,12 @@ async function healthCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok
       catch (e) { return { ok: false, status: 0, error: String((e as Error)?.message ?? e).slice(0, 80) }; }
     });
     const ms = said("The email service", m.ok ? 200 : m.status, m.ok ? "" : m.error, "BREVO_API_KEY", "emails wait and are sent when it is back.");
-    line("Email service", m.ok, m.ok ? "Brevo answered." : ms.title + " (" + m.error + ").", { code: "email_down", ...ms });
+    // Fix (step 96b check, 2026-11-29): Brevo's account page answered status 500 while emails went out fine. When only
+    // that page fails (not a refused key) and emails were sent in the last check period, sending works: say so, no alarm.
+    const refused = m.status === 401 || m.status === 403;
+    const sent = !m.ok && !refused ? Number(await rpc<number>(ctx, "dela_health_emails_sent", {}).catch(() => 0)) || 0 : 0;
+    if (!m.ok && !refused && sent > 0) line("Email service", true, "Brevo's account page did not answer (" + m.error + "); emails are being sent (" + sent + " in the last check period).");
+    else line("Email service", m.ok, m.ok ? "Brevo answered." : ms.title + " (" + m.error + ").", { code: "email_down", ...ms });
   } else if (provider === "log" && live) {
     line("Email service", false, "Emails are only written to the log.", { code: "email_log", once: true, title: "DELA is not sending emails", body: "The setting email.provider is \"log\", so emails are written down and not sent." });
   } else line("Email service", true, "Emails go through the website's own email.");
