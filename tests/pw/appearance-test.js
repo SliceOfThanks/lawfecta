@@ -140,7 +140,7 @@ async function lowContrast(page) {
     await s.ctx.close();
 
     // ---------- The admin area has the same choice ----------
-    s = await open(browser, "DELA-Admin", TEAM, "", "light"); p = s.page;
+    s = await open(browser, "DELA-Admin", TEAM, "&tab=control", "light"); p = s.page;
     await waitFor(p, "Member view", 15000);
     await dela(p).getByLabel("Appearance", { exact: true }).selectOption("dark");
     await waitFor(p, "Appearance saved");
