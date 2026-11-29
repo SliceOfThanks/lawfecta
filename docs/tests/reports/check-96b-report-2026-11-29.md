@@ -1,0 +1,4 @@
+# Check 96b report (ChatGPT, 2026-11-29), summary
+33 steps: 30 PASS and 3 FAIL on the first run (14, 15, 16 on the Step 3 "Paste the product's website" box); all three PASS on a retest in the same session. Cause of the first-run failures: the https hint stayed on screen after the box changed, so the agent read it as the answer (fix on branch claude/fix-step-98-check).
+Notes: the tools summary said "Needs you" for Clio and DocuSign (their help addresses were still "Proposed"); the admin Jobs page showed "The email service did not answer (status 500)" while emails were being sent (Brevo's /v3/account check; 20 send_email jobs succeeded that day).
+Left on the test attorney: the firm tools Clio, DocuSign, TimeSolv; the document "Respond to a New Inquiry"; a TX license sent and passed as a test account; the conversation with the test freelancer (no message).
