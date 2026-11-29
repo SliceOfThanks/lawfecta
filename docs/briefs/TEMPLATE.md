@@ -21,6 +21,9 @@ Why it matters to the member, and how it helps Lawfecta (engagements, repeat hir
 ## How it could go wrong
 Mistakes, misuse, attempts to go around the platform, races (two clicks, two people), outages, expired plans, revoked access.
 
+## Help article
+The Help Center article this feature ships with (docs/help/TEMPLATE.md): its title, audience, plans and switch. It is written with the build and stays hidden until the switch is on.
+
 ## Settings and switches it uses
 Every number comes from config/decisions.json or admin settings. List them, and list the switches that keep it off until approved.
 

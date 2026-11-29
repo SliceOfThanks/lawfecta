@@ -2,6 +2,9 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-11-29): step 99, the Help Center, is planned
+Review of every feature against the help members get: docs/help/EVALUATION.md. Members have no help articles today, no pictures of member screens, and Ask DELA has no product knowledge. Brief with answers: docs/briefs/step-99-help-center.md; article template: docs/help/TEMPLATE.md. Stacey chose: inside DELA, annotated screenshots and flow diagrams, articles for off features hidden until their switch is on, built in waves. Next: wave 2, the Help Center itself (help_articles, /help, admin Help tab, Learn more links, Ask DELA grounding, screenshot tool) with the Everyone articles and the two quick starts.
+
 ## Decided by Stacey 2026-11-17 (four open points closed)
 - The Talent filters on a phone: "REVISIT IN 2027". They open in place under the search row until then.
 - The dismissed sensitive data notice: "KEEP AS IS". Remembered per browser, until the wording changes.
