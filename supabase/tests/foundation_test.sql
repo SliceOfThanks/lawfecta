@@ -122,7 +122,7 @@ begin
 
   -- Plans: a new version replaces the old one, which stays on record and cannot change
   r := dela_admin_plan_draft(owner_id, 'att_plus', '{"monthly_cents": 2400, "features": {"att.gigs_active": {"enabled": true, "limit": 5}}}');
-  perform t_ok((r->>'version')::int = 2, 'draft is version 2');
+  perform t_ok((r->>'version')::int = (select max(version) from plan_versions where plan_code = 'att_plus'), 'the draft is the newest version');
   perform t_ok((dela_admin_plan_approve(owner_id, (r->>'version_id')::bigint)->>'ok')::boolean, 'approve');
   perform t_ok((select monthly_cents from plan_versions where plan_code = 'att_plus' and status = 'approved') = 2400, 'new price applies');
   perform t_ok((select quota_limit from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'exports') = 2, 'untouched limits are copied');
@@ -150,7 +150,9 @@ begin
   perform t_ok((r->'me'->'trial'->>'active')::boolean, 'new registration gets a trial');
   perform t_ok((select trial_ends_at::date from people where bd_member_id = 300) = (now() - interval '2 days' + interval '7 days')::date, 'trial runs 7 days from registration');
   select e into ent from jsonb_array_elements(r->'me'->'entitlements') e where e->>'key' = 'fl.proposals';
-  perform t_ok((ent->>'limit')::int = 50, 'trial gives Pro limits');
+  -- Step 9 (Stacey 2026-11-07, answer 5): one trial, in BD. DELA's old trial no longer changes the plan DELA uses
+  perform t_ok((select pv.plan_code from plan_versions pv where pv.id = dela_effective_version((select id from people where bd_member_id = 300), 'freelancer'))
+    = (select sp.plan_code from side_profiles sp join people pe on pe.id = sp.person_id where pe.bd_member_id = 300 and sp.side = 'freelancer'), 'DELA allowances follow the BD plan only, not the old trial');
   perform dela_admin_access_grant(owner_id, 301, 'access', 'old member');
   r := dela_exchange(t_pass(301, '20', 'p-trial-2') || jsonb_build_object('registered_at', '2025-05-01T00:00:00Z'));
   perform t_ok(not (r->'me'->'trial'->>'active')::boolean, 'members who registered before the start date get no trial');
@@ -184,6 +186,11 @@ begin
   perform 1 from dela_job_lease(10, 30);
   update jobs set lease_until = now() - interval '1 second' where id = v_job;
   perform t_ok(exists (select 1 from dela_job_lease(10, 30) where id = v_job), 'a job whose worker died is picked up again');
+  -- Launch review fix 5: a job whose worker stops on every try is not picked up forever
+  update jobs set max_attempts = 2, lease_until = now() - interval '1 second' where id = v_job;
+  perform t_ok(not exists (select 1 from dela_job_lease(10, 30) where id = v_job), 'after the last allowed try, a job whose worker stopped is not picked up again');
+  perform t_ok((select status from jobs where id = v_job) = 'dead', 'it stops for good');
+  perform t_ok(exists (select 1 from audit_log where action = 'job_dead' and object_id = v_job::text), 'and that is in the audit log');
 
   -- Notifications
   r := dela_notify(jsonb_build_object('person_id', fl_id, 'kind', 'test', 'title', 'Hello', 'email', true, 'dedupe_key', 'n-1'));
@@ -193,11 +200,13 @@ begin
   perform t_ok(exists (select 1 from jobs where kind = 'send_email'), 'email job created');
   perform t_ok(dela_notifications_read_all(fl_id) = 1, 'mark read');
 
-  -- The Live copy sends test accounts to Staging
+  -- The "Test site account" list is gone (AI review 0.9.0, security 5): it cannot be added, and Live sends no one to Staging
   update settings set value = '"live"' where key = 'environment';
-  perform dela_admin_access_grant(owner_id, 400, 'staging_tester', 'Test attorney on staging');
+  perform t_ok(dela_admin_access_grant(owner_id, 400, 'staging_tester', 'Test attorney on staging')->>'reason' = 'bad_channel', 'the test site account list cannot be added to');
+  insert into access_list (bd_member_id, channel, note) values (400, 'staging_tester', 'leftover from before migration 0057');
   r := dela_exchange(t_pass(400, '12', 'p-stage-1'));
-  perform t_ok(r->>'route' = 'staging' and r->>'session_id' is null, 'staging testers are routed, with no live session');
+  perform t_ok(coalesce(r->>'route', '') <> 'staging' and r->>'session_id' is null, 'even a leftover row routes no one to Staging, and no session opens');
+  update access_list set revoked_at = now() where bd_member_id = 400 and channel = 'staging_tester';
   update settings set value = '"staging"' where key = 'environment';
 
   -- Nobody but the service role can call DELA functions or read tables

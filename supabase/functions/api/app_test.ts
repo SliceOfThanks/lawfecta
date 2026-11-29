@@ -94,7 +94,10 @@ Deno.test("cors falls back to the DELA BD site when DELA_ORIGINS is not set", as
   assertEquals((await req("https://www.hirelegalhelp.com")).headers.get("access-control-allow-origin"), "https://www.hirelegalhelp.com");
   assertEquals((await req("https://hirelegalhelp.com")).headers.get("access-control-allow-origin"), "https://hirelegalhelp.com");
   assertEquals((await req("https://www.lawfecta.com")).headers.get("access-control-allow-origin"), "https://www.lawfecta.com");
-  assertEquals((await req("https://evil.invalid")).headers.get("access-control-allow-origin"), "https://www.hirelegalhelp.com");
+  // The pilot's address (Stacey 2026-11-11): lawfecta.co is allowed next to the old one, and is the default
+  assertEquals((await req("https://lawfecta.co")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
+  assertEquals((await req("https://www.lawfecta.co")).headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
+  assertEquals((await req("https://evil.invalid")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
 });
 
 let ownerSession = "";
@@ -177,15 +180,33 @@ Deno.test("notifications and the worker", async () => {
   const st = (await pool.query("select status, provider from notifications where channel = 'email' and kind = 'test' order by created_at desc limit 1")).rows[0];
   assertEquals(st, { status: "sent", provider: "log" });
   assertEquals((await call("POST", "/notifications/read", { session: ownerSession, body: { all: true } })).body.ok, true);
+  // Step 31: the Notifications page. The history with dismissed ones, and marking or dismissing several at once.
+  const page1 = (await call("GET", "/notifications?all=1", { session: ownerSession })).body;
+  assert(Array.isArray(page1.items) && page1.items.length >= 1 && typeof page1.total === "number" && page1.items.every((n: any) => n.dismissed === false), "the page lists the history: " + JSON.stringify(page1).slice(0, 200));
+  const nid = page1.items[0].id;
+  assertEquals((await call("POST", "/notifications/set", { session: ownerSession, body: { ids: [nid], action: "unread" } })).body, { ok: true, count: 1 });
+  assertEquals((await call("GET", "/notifications?all=1", { session: ownerSession })).body.items.find((n: any) => n.id === nid).read, false);
+  assertEquals((await call("POST", "/notifications/set", { session: ownerSession, body: { ids: [nid], action: "dismiss" } })).body.count, 1);
+  const after = (await call("GET", "/notifications?all=1", { session: ownerSession })).body.items.find((n: any) => n.id === nid);
+  assertEquals([after.dismissed, after.read, after.action], [true, true, false], "dismissed: read, never an action, kept in the history");
+  assert(!(await call("GET", "/notifications", { session: ownerSession })).body.items.some((n: any) => n.id === nid), "a dismissed notification leaves the panel");
+  assertEquals((await call("POST", "/notifications/set", { session: ownerSession, body: { ids: [nid], action: "restore" } })).body.count, 1);
+  assert((await call("GET", "/notifications", { session: ownerSession })).body.items.some((n: any) => n.id === nid), "restoring brings it back");
+  assertEquals((await call("POST", "/notifications/set", { session: ownerSession, body: { ids: [nid], action: "delete" } })).body.reason, "bad_request", "nothing can be deleted");
+  assertEquals((await call("POST", "/notifications/set", { session: ownerSession, body: { ids: ["not-an-id"], action: "read" } })).body.reason, "bad_request");
 });
 
-Deno.test("staging testers are handed to Staging by Live", async () => {
+// Fix (AI review 0.9.0, security 5): the "Test site account" list is gone. Live never sends a member to the test site,
+// because the two sites number their members separately.
+Deno.test("no one can be added as a test site account, so Live never sends a member to the test site", async () => {
   await pool.query("update settings set value = '\"live\"' where key = 'environment'");
-  await call("POST", "/admin/access/grant", { session: ownerSession, body: { bd_member_id: 9200, channel: "staging_tester" } });
+  const g = await call("POST", "/admin/access/grant", { session: ownerSession, body: { bd_member_id: 9200, channel: "staging_tester" } });
+  assertEquals((g.body.data ?? g.body).reason, "bad_channel");
+  // Fix (AI review 0.9.1, tests 6): even a leftover row on the old list sends no one to the test site
+  await pool.query("insert into access_list (bd_member_id, channel, note) values (9200, 'staging_tester', 'leftover')");
   const r = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9200 }) } });
-  assertEquals(r.body.route, "staging");
-  assertEquals(r.body.api, "https://staging.example.invalid/functions/v1/api");
-  assertEquals(r.body.session, undefined);
+  assert(r.body.route !== "staging" && !r.body.session, "not sent to the test site: " + JSON.stringify(r.body));
+  await pool.query("update access_list set revoked_at = now() where bd_member_id = 9200 and channel = 'staging_tester'");
   await pool.query("update settings set value = '\"staging\"' where key = 'environment'");
 });
 
@@ -244,7 +265,9 @@ Deno.test("release control: code by email and text, steps, watch, Live check", a
   const text = outbox.find((o) => o.url.endsWith("/v3/transactionalSMS/sms"));
   const code = String(mail.body.subject).split(": ")[1];
   assertEquals(code.length, 6);
-  assert(mail.body.subject.startsWith("[Staging]"));
+  assert(mail.body.subject.startsWith("[Test site]"));
+  const postal = (await pool.query("select value #>> '{}' v from settings where key = 'email.postal_address'")).rows[0].v;
+  assert(postal.length > 10 && String(mail.body.textContent).includes(postal), "the code email carries Lawfecta's postal address");
   assert(String(text.body.content).includes(code), "same code by text");
   assertEquals(text.body.recipient, "15555550123");
   assertEquals(text.key, "brevo-test-key");
@@ -311,8 +334,10 @@ Deno.test("BD email: notices go through BD's email outbox on the DELA site", asy
   const sent = outbox.find((o) => o.url.endsWith("/api/v2/email_outbox/create"));
   assertEquals(sent.url, "https://hirelegalhelp.com/api/v2/email_outbox/create");
   assertEquals(sent.key, "bd-test-key");
-  assertEquals(sent.form.subject, "[Staging] DELA test notice");
-  assert(sent.form.html.includes("https://hirelegalhelp.com/dela"), "links point to the DELA site");
+  assertEquals(sent.form.subject, "[Test site] DELA test notice");
+  // Each link is read as an address and its site compared exactly (a text search could be fooled by a look-alike address)
+  const links = [...String(sent.form.html).matchAll(/href="([^"]+)"/g)].map((m) => new URL(m[1].replaceAll("&amp;", "&")));
+  assert(links.some((u) => u.origin === "https://hirelegalhelp.com" && u.pathname.startsWith("/dela")), "links point to the DELA site");
   const n = (await pool.query("select status, provider, provider_ref from notifications where channel = 'email' and kind = 'test' order by created_at desc limit 1")).rows[0];
   assertEquals([n.status, n.provider, n.provider_ref], ["sent", "bd", "bd-outbox-901"]);
   await pool.query(`update settings set value = '"log"' where key = 'email.sender'`);
@@ -402,14 +427,186 @@ Deno.test("bad requests", async () => {
   assertEquals((await call("GET", "/me", { session: ownerSession })).status, 401, "signed out");
 });
 
+// Pilot plan step 7 (launch review item 23): reminder and alert emails carry a postal address and a way to stop them
+// with no login; emails about the account, payments and signed work always arrive
+Deno.test("email footer: the postal address on every email; an unsubscribe link on reminders and alerts; unsubscribing stops only those", async () => {
+  const owner = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } })).body.session;
+  await pool.query(`update settings set value = '"brevo"' where key = 'email.sender'`);
+  const notice = async (title: string, essential: boolean) => {
+    await pool.query(`select dela_notify(jsonb_build_object('person_id', dela_session_resolve($1)->>'person_id', 'kind', 'test', 'email', true, 'essential', $3::boolean,
+      'title', $2::text, 'body', 'Footer test', 'dedupe_key', 'footer-test:' || gen_random_uuid()))`, [await sessionHashOf(owner), title, essential]);
+    outbox.length = 0;
+    await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+    return outbox.find((o) => o.url.startsWith("https://api.brevo.com/") && String(o.body?.subject ?? "").includes(title));
+  };
+  try {
+    const alert = await notice("A new gig fits you", false);
+    assert(alert, "the alert is sent");
+    assert(String(alert.body.htmlContent).includes("967 Kendall Dr Ste A, #271, San Bernardino, CA 92407") && String(alert.body.textContent).includes("967 Kendall Dr"), "the postal address is in the email");
+    const token = (String(alert.body.htmlContent).match(/\/security\?unsubscribe=([0-9a-f]{48})"/) ?? [])[1];
+    assert(token, "the unsubscribe link opens the public Security page: " + String(alert.body.htmlContent).slice(-600));
+    assert(String(alert.body.headers?.["List-Unsubscribe"]).includes("/public/unsubscribe?t=" + token) && alert.body.headers?.["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click", "mail apps get the one-click unsubscribe");
+    const money = await notice("Milestone 1 is paid", true);
+    assert(String(money.body.htmlContent).includes("967 Kendall Dr") && !String(money.body.htmlContent).includes("unsubscribe"), "an email about a payment has the address and no unsubscribe link");
+    assertEquals(money.body.headers?.["List-Unsubscribe"], undefined);
+    // No login: the token is the proof. A wrong one changes nothing and says nothing about anyone.
+    assertEquals((await call("POST", "/public/unsubscribe", { body: { t: "0".repeat(48) } })).body.reason, "bad_link");
+    assertEquals((await call("POST", "/public/unsubscribe", { body: { t: "not a token" } })).body.reason, "bad_link");
+    assertEquals((await call("GET", "/prefs", { session: owner })).body.optional_emails, true);
+    assertEquals((await call("POST", "/public/unsubscribe", { body: { t: token } })).body.ok, true);
+    assertEquals((await call("POST", "/public/unsubscribe?t=" + token, { body: {} })).body.ok, true, "a mail app's own unsubscribe button, and a second click, also answer ok");
+    const offNow = (await call("GET", "/prefs", { session: owner })).body;
+    assertEquals([offNow.optional_emails, offNow.emails_off_from, typeof offNow.emails_off_since], [false, "email_link", "string"], "Settings can say since when and how the emails were turned off");
+    assertEquals(await notice("Another gig fits you", false), undefined, "no more alert emails");
+    const held = (await pool.query("select status, error from notifications where channel = 'email' and title = 'Another gig fits you'")).rows[0];
+    assertEquals([held.status, held.error], ["suppressed", "unsubscribed"]);
+    assert(await notice("Milestone 2 is paid", true), "payment emails still arrive");
+    // Each choice is saved on its own: turning emails back on leaves the read-receipt choice as it was
+    await call("POST", "/prefs", { session: owner, body: { read_receipts: false } });
+    const back = (await call("POST", "/prefs", { session: owner, body: { optional_emails: true } })).body;
+    assertEquals([back.ok, back.optional_emails, back.read_receipts], [true, true, false]);
+    assertEquals([back.emails_off_since, back.emails_off_from], [null, null]);
+    const offHere = (await call("POST", "/prefs", { session: owner, body: { optional_emails: false } })).body;
+    assertEquals([offHere.optional_emails, offHere.emails_off_from], [false, "settings"]);
+    await call("POST", "/prefs", { session: owner, body: { optional_emails: true } });
+    await call("POST", "/prefs", { session: owner, body: { read_receipts: true } });
+    assert(await notice("A third gig fits you", false), "the member can turn them back on in their settings");
+  } finally { await pool.query(`update settings set value = '"log"' where key = 'email.sender'`); await pool.query("delete from email_optouts"); }
+});
+
+// Launch review 2026-11-10, fix 5: two overlapping worker runs could both send the same email
+Deno.test("an email is sent by one run only: it is claimed first, and a claim that was not used is given back", async () => {
+  const owner = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } })).body.session;
+  const key = "claim-test:" + crypto.randomUUID();
+  await pool.query(`select dela_notify(jsonb_build_object('person_id', dela_session_resolve($1)->>'person_id', 'kind', 'test', 'email', true, 'title', 'Claim test', 'body', 'x', 'dedupe_key', $2::text))`, [await sessionHashOf(owner), key]);
+  const id = (await pool.query("select id from notifications where dedupe_key = $1", [key + ":email"])).rows[0].id;
+  const claim = async () => (await pool.query("select dela_email_claim($1) c", [id])).rows[0].c;
+  assertEquals([await claim(), await claim()], [true, false], "the first run gets it; an overlapping run does not");
+  await pool.query("select dela_email_release($1)", [id]);
+  assertEquals(await claim(), true, "given back after a send that did not happen");
+  await pool.query("update notifications set claimed_at = now() - interval '5 minutes' where id = $1", [id]);
+  assertEquals(await claim(), true, "a claim left by a run that stopped runs out before the job is tried again");
+  // Through the worker: a run that finds the email claimed does not send it; it is sent once the claim is free
+  await pool.query(`update settings set value = '"brevo"' where key = 'email.sender'`);
+  try {
+    outbox.length = 0;
+    await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+    assertEquals(outbox.filter((o) => String(o.body?.subject ?? "").includes("Claim test")).length, 0, "claimed by another run: not sent by this one");
+    assertEquals((await pool.query("select status from notifications where id = $1", [id])).rows[0].status, "queued");
+    await pool.query("select dela_email_release($1)", [id]);
+    await pool.query("update jobs set run_at = now(), status = 'queued' where kind = 'send_email' and payload->>'notification_id' = $1", [id]);
+    await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+    await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+    assertEquals(outbox.filter((o) => String(o.body?.subject ?? "").includes("Claim test")).length, 1, "sent once");
+  } finally { await pool.query(`update settings set value = '"log"' where key = 'email.sender'`); }
+});
+
 Deno.test("notice emails stay on the Lawfecta site", () => {
   const base = { title: "Hi <b>", body: "Line", siteUrl: "https://lawfecta.com/", appPath: "/dela", environment: "staging" };
   assertEquals(noticeLink({ ...base, link: "https://evil.invalid" }), "https://lawfecta.com/dela");
   assertEquals(noticeLink({ ...base, link: "//evil.invalid" }), "https://lawfecta.com/dela");
   assertEquals(noticeLink({ ...base, link: "/dela?x=1" }), "https://lawfecta.com/dela?x=1");
   const m = buildNotice({ ...base, link: "" });
-  assert(m.subject.startsWith("[Staging]"));
+  assert(m.subject.startsWith("[Test site]"));
   assert(m.html.includes("Hi &lt;b&gt;"));
+});
+
+Deno.test("texts the database writes say page and Settings, not tab, AI settings or Dashboard (0099)", async () => {
+  const r = await pool.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f'
+      and (p.prosrc ~ '(Agency|Earnings|Files|Work|Gigs|Payments|Disputes|Security|People|Projects|Library|Talent|Recurring|Jobs|Verification|Release Control) tab'
+        or p.prosrc like '%AI settings%' or p.prosrc like '%on your Dashboard%')`);
+  assertEquals(r.rows.map((x: any) => x.proname), []);
+  const g = await pool.query(`select count(*)::int n from pg_proc where prosrc like '%then Settings, then "Suggestions and alerts"%'`);
+  assert(g.rows[0].n >= 1, "the gig alert text says where to turn alerts off");
+});
+
+Deno.test("step 62: the Members page lists, filters and opens members; only the owner closes and reopens an account", async () => {
+  const ownerSession = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } })).body.session;
+  const g0 = await call("POST", "/admin/access/grant", { session: ownerSession, body: { bd_member_id: 9150, channel: "access", note: "Members page test" } });
+  assertEquals(g0.body?.data?.ok, true, JSON.stringify([g0.status, g0.body]));
+  const m = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
+  assertEquals(m.body.route, "here");
+  const mSession = m.body.session;
+  // A member cannot read the list, one member, or change a status
+  assertEquals((await call("GET", "/admin/members", { session: mSession })).status, 403);
+  assertEquals((await call("GET", "/admin/members/one?bd=9150", { session: mSession })).status, 403);
+  assertEquals((await call("POST", "/admin/members/status", { session: mSession, body: { bd_member_id: 9150, status: "closed", reason: "I want to" } })).status, 403);
+  // The list: search by name, by member ID, and the filters
+  const all = (await call("GET", "/admin/members", { session: ownerSession })).body.data;
+  assert(all.ok && all.owner === true && all.total >= 2 && all.people.length <= 25);
+  const byName = (await call("GET", "/admin/members?q=morgan", { session: ownerSession })).body.data;
+  assertEquals([byName.total, byName.people[0].bd_member_id, byName.people[0].access, byName.people[0].sides[0].side], [1, 9150, true, "attorney"]);
+  assertEquals((await call("GET", "/admin/members?q=9150", { session: ownerSession })).body.data.total, 1);
+  const team = (await call("GET", "/admin/members?filter=team", { session: ownerSession })).body.data;
+  assert(team.people.every((p: any) => p.staff.length > 0) && team.people.some((p: any) => p.bd_member_id === 9001));
+  assertEquals((await call("GET", "/admin/members?filter=closed", { session: ownerSession })).body.data.total, 0);
+  // One member
+  const one = (await call("GET", "/admin/members/one?bd=9150", { session: ownerSession })).body.data;
+  assertEquals([one.ok, one.person.name, one.person.status, one.person.may_open, one.access.note, one.holds.length], [true, "Morgan Member", "active", true, "Members page test", 0]);
+  assertEquals((await call("GET", "/admin/members/one?bd=77777777", { session: ownerSession })).body.data.reason, "not_found");
+  assert(["access_list", "everyone"].includes(one.access_mode), "the member page is told whether the access list decides who gets in (check 17)");
+  // Closing needs a reason, cannot be yourself or a Team member, and ends the member's session at once
+  const close = (b: Record<string, unknown>) => call("POST", "/admin/members/status", { session: ownerSession, body: b });
+  assertEquals((await close({ bd_member_id: 9150, status: "closed", reason: "" })).body.data.reason, "reason_needed");
+  assertEquals((await close({ bd_member_id: 9001, status: "closed", reason: "Closing myself" })).body.data.reason, "not_yourself");
+  assertEquals((await close({ bd_member_id: 9150, status: "gone", reason: "Not a status" })).body.data.reason, "bad_status");
+  assertEquals((await close({ bd_member_id: 9150, status: "closed", reason: "Asked to leave the pilot" })).body.data.status, "closed");
+  assertEquals((await close({ bd_member_id: 9150, status: "closed", reason: "Asked to leave the pilot" })).body.data.duplicate, true, "closing twice changes nothing");
+  assertEquals((await call("GET", "/me", { session: mSession })).status, 401, "the open session ended");
+  const again = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
+  assertEquals([again.body.route, again.body.reason], ["denied", "closed"], "a closed account cannot open DELA");
+  assertEquals((await call("GET", "/admin/members?filter=closed", { session: ownerSession })).body.data.total, 1);
+  const hist = (await call("GET", "/admin/members/one?bd=9150", { session: ownerSession })).body.data.history;
+  assertEquals([hist[0].action, hist[0].detail.reason], ["account_closed", "Asked to leave the pilot"], "the reason is on the member's record");
+  // A Team member who is not the owner can read but not close or reopen
+  await pool.query("insert into people (bd_member_id, display_name) values (9151, 'Riley Reviewer') on conflict (bd_member_id) do nothing");
+  await pool.query("insert into staff_roles (person_id, role) select id, 'reviewer' from people where bd_member_id = 9151");
+  const rv = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9151, name: "Riley Reviewer" }) } });
+  assertEquals((await call("GET", "/admin/members", { session: rv.body.session })).body.data.owner, false);
+  assertEquals((await call("POST", "/admin/members/status", { session: rv.body.session, body: { bd_member_id: 9150, status: "active" } })).status, 403);
+  assertEquals((await close({ bd_member_id: 9151, status: "closed", reason: "A Team member" })).body.data.reason, "team_member");
+  // Reopen: the member can sign in again and nothing was lost
+  assertEquals((await close({ bd_member_id: 9150, status: "active" })).body.data.status, "active");
+  const back = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
+  assertEquals([back.body.route, back.body.me.sides[0].plan_code], ["here", "att_plus"]);
+  await pool.query("update staff_roles set revoked_at = now() where person_id = (select id from people where bd_member_id = 9151)");
+});
+
+Deno.test("step 65: the owner adds code to DELA's pages in three places; members load only what is on; every save is kept", async () => {
+  const ownerSession = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } })).body.session;
+  const m = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } });
+  assertEquals(m.body.site_code, {}, "nothing is added until the owner saves code");
+  assertEquals((await call("GET", "/admin/site-code", { session: m.body.session })).status, 403);
+  assertEquals((await call("POST", "/admin/site-code", { session: m.body.session, body: { slot: "head", code: "<script>1</script>" } })).status, 403, "a member cannot add code");
+  const page = (await call("GET", "/admin/site-code", { session: ownerSession })).body.data;
+  assertEquals([page.owner, page.slots.map((s: any) => s.slot), page.slots[0].code], [true, ["head", "footer", "body_end"], ""]);
+  const save = (b: Record<string, unknown>, session = ownerSession) => call("POST", "/admin/site-code", { session, body: b });
+  assertEquals((await save({ slot: "sidebar", code: "x" })).body.data.reason, "bad_slot");
+  assertEquals((await save({ slot: "head", code: "x".repeat(20001) })).body.data.reason, "too_long");
+  assertEquals((await save({ slot: "head", code: "<meta name=\"one\">" })).body.data.ok, true);
+  assertEquals((await save({ slot: "head", code: "<meta name=\"one\">" })).body.data.duplicate, true, "saving the same thing twice keeps one version");
+  assertEquals((await save({ slot: "head", code: "<meta name=\"two\">" })).body.data.chars, 17);
+  assertEquals((await save({ slot: "body_end", code: "<script>window.x=1</script>" })).body.data.ok, true);
+  assertEquals((await save({ slot: "footer", code: "<p>Footer</p>", enabled: false })).body.data.enabled, false);
+  let got = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } })).body.site_code;
+  assertEquals(got, { head: "<meta name=\"two\">", body_end: "<script>window.x=1</script>" }, "members load the places that are on; the footer is off");
+  // Put the first version back, by its place in the history
+  const hist = (await call("GET", "/admin/site-code", { session: ownerSession })).body.data.slots[0].history;
+  assertEquals(hist.length, 2);
+  assertEquals((await save({ slot: "head", restore: hist[1].id })).body.data.ok, true);
+  assertEquals((await save({ slot: "head", restore: 99999999 })).body.data.reason, "not_found");
+  got = (await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9150, sub: "31", name: "Morgan Member" }) } })).body.site_code;
+  assertEquals(got.head, "<meta name=\"one\">");
+  // A Team member who is not the owner reads but cannot save
+  await pool.query("update staff_roles set revoked_at = null where person_id = (select id from people where bd_member_id = 9151)");
+  const rv = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9151, name: "Riley Reviewer" }) } });
+  assertEquals((await call("GET", "/admin/site-code", { session: rv.body.session })).body.data.owner, false);
+  assertEquals((await save({ slot: "head", code: "<script>bad()</script>" }, rv.body.session)).status, 403);
+  await pool.query("update staff_roles set revoked_at = now() where person_id = (select id from people where bd_member_id = 9151)");
+  assertEquals((await pool.query("select count(*)::int n from audit_log where action = 'site_code_saved'")).rows[0].n, 5, "each save is in the audit log");
+  // Clean up so later pages load nothing
+  for (const slot of ["head", "footer", "body_end"]) await save({ slot, code: "" });
 });
 
 Deno.test("teardown", async () => {

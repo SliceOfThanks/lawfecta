@@ -30,6 +30,12 @@ Things no button can undo: money that moved, emails already sent. Those are fixe
 - The health check fails (503) if the database or the background worker stops. It also reports whether DELA is paused.
 - Every morning at 8 (Lawfecta time) owners get a DELA daily summary: sign ins, people turned away, failed background jobs, active holds, plus any reminders below.
 
+## The six-hour check (step 93)
+- Every six hours (setting health.check_hours) DELA checks its own database, asks Stripe, the website and Brevo whether they answer, and asks Stripe how each refund of the last 30 days ended.
+- Each problem is emailed to the owner at once, and once a day while it lasts. A fact that does not change by itself (a missing key, Stripe in test mode while real payments are on) is said once.
+- See it and run it by hand: admin area, menu group "Safety", "Jobs", card "Six-hour check", button "Run the check now".
+- It runs on DELA's own server, so it does not need Stacey's Mac or the Claude app to be on.
+
 ## Backups and the quarterly restore drill
 - The Supabase Pro plan makes a daily backup of each database automatically. Files (when DELA stores them) are backed up separately.
 - Point-in-time recovery (restore to any minute) is a Supabase add-on, about $100 a month. Turn it on for Live before real payments start.
@@ -51,6 +57,22 @@ The daily summary reminds you once a year.
 - **Supabase access token (GitHub secret SUPABASE_ACCESS_TOKEN):** create a new token in Supabase, replace the GitHub secret, then delete the old token in Supabase.
 - **GitHub push trigger (Staging secret GITHUB_DISPATCH_TOKEN):** create a new fine-grained token (lawfecta only, Actions read and write), replace the Staging secret, delete the old token.
 - **RELEASE_CI_SECRET:** make a new value and replace it in both GitHub and Staging at the same time.
+
+## OpenAI account settings (Stacey 2026-11-05)
+The security page promises that OpenAI does not train on DELA's data. Two settings on Lawfecta's OpenAI account back that up. Only the OpenAI organization owner can change them.
+1. Training off (check once a quarter):
+   - Go to https://platform.openai.com/settings/organization/data-controls (log in with the Lawfecta OpenAI owner account).
+   - On the "Data controls" page, find the "Sharing" section. Every choice there ("Share inputs and outputs with OpenAI", "Share evaluations and fine-tuning data", feedback) must be off, or "Disabled", for the organization and every project.
+   - OpenAI's default is off. If anything is on, turn it off.
+   - Write the date you checked, and what you saw, at the bottom of this section.
+2. Zero Data Retention (one request, then wait):
+   - Zero Data Retention is not a switch you can turn on yourself. OpenAI approves it for eligible accounts.
+   - Go to https://openai.com/contact-sales and ask for "Zero Data Retention for our API organization". Say that Lawfecta is a legal services platform for attorneys, that the API is used for drafting process documents and checking uploads for client information, and give the organization ID (Settings, Organization, General, "Organization ID").
+   - When OpenAI approves it, tell Claude. Claude then sets security.openai_zdr to true in the admin area settings, and the security page changes its OpenAI sentence by itself.
+   - Until then the page says OpenAI may keep inputs for up to 30 days for abuse monitoring and does not train on them.
+
+Checked:
+- (date, who, what the Sharing settings said)
 
 ## Rules Claude follows for every version
 - All automatic tests must pass on GitHub (workflow "Tests"). A version is recorded with its passing test run and plain release notes, or not at all.

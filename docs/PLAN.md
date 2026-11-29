@@ -1,0 +1,493 @@
+# DELA Phase 1 plan
+
+Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
+
+## Decided by Stacey 2026-11-17 (four open points closed)
+- The Talent filters on a phone: "REVISIT IN 2027". They open in place under the search row until then.
+- The dismissed sensitive data notice: "KEEP AS IS". Remembered per browser, until the wording changes.
+- "What we agreed" in conversations: "LEAVE OUT". The AI tools menu keeps its three tools.
+- A "Bookmarks" link in the website's member menu: not needed. Her words: "WE ALREADY HAVE A BOOKMARKS TAB UNDER TALENT?" The Bookmarks tab in DELA is the place; the website's own page (/account/favorite-members) stays reachable by its address only. No BD connector prompt is owed.
+
+## Newest (2026-11-23, late): the chat page after Stacey's look; the message box leads with Talk, Record my screen and Import from Scribe
+code_version 1a2a7b9, api function 169, migrations through 0174: step 97a, every plan shows the 5% that is charged. Next, in this order (plan approved 2026-11-28, docs/briefs/step-96-fast-onboarding.md): 97b custom plans with a lower fee; 96a the guided path for freelancers; 96b for attorneys with the firm's tools; 96b-2 DELA reads the tools' help pages; 96c for agencies; 96d nudges. Testing: check files 40 to 42 (the onboarding as it is today, the "before" picture). Waiting on Stacey: the three test accounts created with her password; the eight decisions at the end of the step 96 brief (answered with the recommended choice unless she says otherwise).
+
+code_version 1df945d, api function 167, migrations through 0171 (run 46097791105): step 94, DELA's own code store. Waiting on Stacey: the three widgets installed by hand. Then Claude: code.source to "storage" and a look at the pages. Next build, step 94b: release the server function without a public address (Supabase's command-line tool on Stacey's Mac, one login by her; pin its version), then the GitHub token in Supabase (secret GITHUB_CODE_TOKEN), one proven copy with it, and only then the repository private. After that: CLAUDE.md and RUNBOOK.md for one site, the security scan on the live branch.
+
+code_version dc490e1, api function 165, migrations through 0170 (run 46093320888): steps 93b (the recovery section in the admin Guide; no restore run, Stacey 2026-11-27 will not pay for a test copy for now) and 93c (fixes from check 39, which passed). Needs work next, in this order: serve DELA's browser code and the function's code without a public repository (the repository must stay public until that is live; a private repository stops every release); CLAUDE.md and RUNBOOK.md rewritten for one site; the security scan on the live branch; widgets that never load main. Waiting on Stacey: who may decide a dispute, the test accounts' new password, the 3-member trial of the move.
+
+code_version 0bafec4, api function 164, migrations through 0170 (run 45680701287): step 93, the fixes from the audit of 2026-11-25 (brief docs/briefs/step-93-audit-fixes.md). Testing: check file 39. Needs work next: one restore drill with its written steps (docs/RECOVERY.md), CLAUDE.md and RUNBOOK.md rewritten for one site, the security scan on the live branch, widgets that never load main, the audit's smaller list. Waiting on Stacey: who may decide a dispute (today reviewer, finance and support), the test accounts' new password, the 3-member trial of the move.
+
+code_version a091d85, api function 163, migrations through 0169 (run 45670407939): step 90b, the move itself (Stacey: "Build 90b now", before the first real reading). On "Move members": three example documents to read and approve, one chosen for moved attorneys; "Try with 3 members first"; "Move everyone" after typing the count; pause and go on; failures with reasons; the file for the owner's own "set your password" email. The job move_create makes fifteen members a turn through the website's API with a throwaway password, asks for the email before every create, never asks for the welcome email, and keeps the pair of member numbers (move_links). An attorney's workspace and Library are made ahead of first login (dela_move_person) with the example as a draft (source_ref lawfecta_example). Differs from the plan: one example for all attorneys (the old site has no practice area on attorney accounts), and the example counts as one saved document. Nothing has run on Live: the old site's key is not set, no example is approved, no plan is mapped. Next: 91 (new site to old site for the Apple app), then 92. Not built: the path through the website's own import, which only matters if the password test shows it keeps passwords.
+
+code_version d37b51b, api function 162, migrations through 0168 (run 45665876839): step 90a, the first part of moving the old website's members here (brief docs/briefs/step-90-member-move.md; the approved plan covers steps 90 to 92). The old site is www.lawfecta.com (2,596 members, 19 plans on 2026-11-25); the new one is www.lawfecta.co. 90a reads only: the admin page "Move members" (owner), the job move_read with the old site's own key (secret BD_OLD_API_KEY, setting bd_old.site_url), an allow-list of fields, the plan map with nothing pre-chosen, categories matched by name and place, and the preview with a file. Switch member_move is on for the Lawfecta Team. Check file 38. Next: 90b (the move, "try with 3 first", the pair of member numbers, the password list, an example document for every moved attorney), 91 (new site to old site for the Apple app), 92 (the end of the free period in 2027). Waiting on Stacey: the old site's API key in Supabase, the ten-minute password test, the plan map. Open: the plans address of the website API (/api/v2/subscription_types/get) is not proven on the real sites; if it fails, plan names are empty and DELA's own plans are offered.
+
+code_version e522c3d, api function 161, migrations through 0167 (run 45654419631): step 89, from the reports of checks 36 and 37 (both passed in full, 2026-11-25). Fix: the first click on "Play" right after a video is added did nothing, because the text drew itself again when the click moved the focus onto the card; the same held for the small buttons on a picture or a video. Also: the line "Your changes ... are back" goes away once the typing is taken out again, and "Saved" beside the version adds ", not a version yet" while the typing differs from the saved version. Note: GitHub started no Tests run for the push of 5ff0c5d; the next push (e522c3d, the same code) ran and passed.
+
+code_version 5451d28, api function 161, migrations through 0167 (run 45535604587): step 88, the full set of tools in the document editor (brief docs/briefs/step-88-editor-tools.md; Stacey 2026-11-24 with a picture of wysiwyghtml.com). 88a: a style list (Text, Heading, Small heading), underline, a numbered list, four alignments, Clear, Undo, Redo. 88b: tables, with "+ Row", "+ Column", "- Row", "- Column", "Remove table". 88c: a picture inside a text (caption optional, the tick required, migration 0167) and a video from YouTube, Vimeo or Loom that loads only after Play. All kept as marks in the plain text (lib/documents/marks.ts) and carried into Word, the web page, PDF and Markdown. Switch document_editor_tools is on for everyone on Live since 2026-11-24 (Stacey: "turn the editor tools on for everyone"). Check file 37 (docs/tests/editor-tools-chatgpt-prompt.md). Not seen by a person: any of it on Live; a picture inside a text (an agent cannot upload a file); the exports with the new looks. Open: the bar has three rows while the cursor is in a table and covers more of the lines above; text colour, indent and a source view were left out on purpose.
+
+code_version 552e07f, api function 159, migrations through 0165 (run 45528310025): step 80c, the last release of the in-place editor (brief docs/briefs/step-80-playbook-editor.md, "Release 80c"). Found first: every playbook on Live is already in the current format. Built: a notice with "Move to the current format" on a playbook still in the older format (POST /documents/convert-now); restoring an older-format version moves its words to the current format instead of dropping the document back to the older page; "View" on a version reads as the document reads; decision points, escalations and related links are lines typed in place; the court rule under Timing opens on request. Check file 36 (docs/tests/playbook-page-lines-chatgpt-prompt.md). Not seen on Live: the move button (no older-format playbook exists there). Open: the court rule on a step stays behind "Details"; document_editor_v2 is on for everyone on Live since 2026-11-24 (Stacey: "turn the new editor on for everyone").
+
+code_version f5791d9, api function 158, migrations through 0165 (run 45524123539): step 87, from the second run of check 32 (2026-11-24, all steps passed but step 7). After "Add" in the link bar the linked words stayed chosen, so the next key replaced them; the cursor now goes to the end of them. The bar sits over the right end of the line above the text, and its link button is named "Link the chosen words". Check 33 passed in full on its second run. Not reproduced: Community showing Events for a moment when Blog is clicked while the page is still loading.
+
+code_version a5ed2a0, api function 158, migrations through 0165 (run 45518844748): step 86, from the reports of checks 32 to 35 (2026-11-24). A Library card's title opens the document. The Pipeline's stage table says who records each stage. An event's note says where its link goes and what the calendar button saves. No product fault was found by the four checks: 32 pointed at a Workflow (no "Purpose" heading), 33 did not allow for hired freelancers showing their full name or for no hourly service, 34 and 35 passed. Checks 31 and 32 now use the draft SOP "Send the welcome packet 2". Open: Stacey reruns 32 and 33.
+
+code_version da7c3e9, api function 158, migrations through 0165 (run 45500168947): step 85. Blog cards and articles show the article's picture above the heading (Stacey 2026-11-24: "blog need images above headings"); an event's button link is read from the website field post_url (the test event, website post 69, showed that post_org_url is not the one). Live copy after the release: 5 of 5 articles have a picture, the test event has its link. Open: starter topics for the four Community boards are drafted and wait for Stacey to say who posts them.
+
+code_version faf1940, api function 157, migrations through 0164 (run 45491521185): step 84, Events as the first tab of Community for attorneys, freelancers and agencies (the website's Event post type, soonest first, the website's own event categories, cards or list, an event page with its link, a calendar file and the organizer's profile; check file 35). Open: the website has no events yet, and the Event post type still has the placeholder categories; an event's own link comes from the website field post_org_url, and it is not known yet whether members can fill that field on the website's event form.
+
+code_version 1c812ec, api function 156, migrations through 0163 (run 45452421974): step 82a (the Lawfecta Team connector at /mcp/admin for the owner and the team role "growth"; the attorney pipeline by website member number with stages, the stalled list, the proposal check and counts; the admin page "Pipeline"; switch mcp_admin on "Lawfecta Team only"; check file 34) and step 82b (a playbook prepared for a pipeline attorney from their public website, waiting until they claim; switch pipeline_prefill OFF until the lawyer's review) and step 82c (claim listings from a reviewed sheet: the connector checks rows into a draft batch, an owner clicks "Create these listings" on the Pipeline page, a job creates them on the website's claim plans with no welcome email; switch claim_listings OFF until Stacey's website steps and the lawyer's review). Step 82 is built. Next: whatever the checks and the pilot turn up; older-format playbooks in the new editor (80c). Waiting on Stacey before claim_listings is turned on: the plan "Agency Claim Listing" and its number in the setting claim.plan_ids, "Listing Searchable" off on the three claim plans, the permission to create and change members on DELA's website API key, and the placeholder email domain (setting claim.placeholder_domain). Open: the five stalled rules are proposed numbers (setting pipeline.stalled); the practice area to playbook list is Claude's first version (setting pipeline.practice_playbooks); a listing's email is not passed to the connector.
+
+code_version f787d66, api function 155, migrations through 0160 (run 45313331353): step 80b (bold, italic, bullets and links in the document editor, carried into the exports; check file 32) and step 83 (the master pages: Services and Promotions under Talent for attorneys, the Blog as the first view of Community; switch master_pages on the Access list; check file 33). Next: step 82, the admin connector for the attorney pipeline, in two releases (plan approved 2026-11-24: /Users/mini.boss/.claude/plans/dreamy-dreaming-river.md). Open from 83: the Blog's topics are the website's placeholders until Stacey renames them in the post type "Community Article"; the Home card "Recent activity" still keeps its own small copy of the posts; Talent search and Bookmarks keep their own category lists.
+
+code_version ad70ce6, api function 154, migrations through 0159 (run 45304065919): step 80a (the in-place document editor, switch document_editor_v2 on the Access list) and step 81 (the shorter menu). Next: 80b formatting (bold, italic, bullets, links, into the exports), then 80c. Open from 80a: decision points, links and court rule fields are still boxes inside the page; the workflow strip sits under the document.
+
+code_version 836599e, api function 153, migrations through 0158 (run 45295137550): step 79, the two buttons beside Talk and screenshots into the playbook draft. Next: step 80, the what-you-see-is-what-you-get playbook editor (plan approved 2026-11-24: looks finished and click to edit, playbook first with a side panel, step details as tags, bold, italic, bullets and links; switch document_editor_v2; releases 80a page and editor, 80b formatting, 80c old playbooks).
+
+code_version ef09de8, api function 152, migrations through 0157 (run 45290097285): step 78, the Ask DELA conversation to the second mockup, with answers tied to real playbook steps and the source picker. To watch: the real AI writing TASK lines (78-1); a chat stays limited to three playbooks (setting ai.chat_context_documents).
+
+code_version fed5ac2 (browser only, run 45284050887): step 77, the Ask DELA first screen rebuilt to Stacey's mockup of 2026-11-23. Waiting on her look and on her answers about the top notice text, the actions-left line and the back office sentence.
+
+code_version 169af60, api function 151, migrations through 0156 (run 45269705733): step 76, a firm connects its Scribe account with a key and picks a guide from a list (switch scribe_connect, Access list). Needs a real Scribe key to be proven: plan, screenshot addresses (pilot checks 76-1 to 76-3). Found on the way and softened, not solved: an editor invited to another firm's Library keeps screenshots in their own firm, so that Library takes their imported steps without screenshots (file import and Scribe connection alike); the page now says so in place of failing.
+
+code_version 4e1fd33 (browser only, run 45249427307). Open question for Stacey: whether she wants a direct connection to a Scribe account (today DELA reads a guide exported from Scribe as a file).
+
+## Earlier (2026-11-23, night): the review of steps 74 and 75 is done and its main faults are fixed
+code_version 5c1b91f (browser only, run 45232081694). docs/reviews/step-74-75-review-2026-11-23.md. Open from it: the name and budget of a handoff of several tasks (server), the wording and mockup differences (sections E and F), the table and wide-screen layout (D4, D5), and the sensitive data check when client_details_allowed is off (section H).
+
+## Earlier (2026-11-23, later): the old places open the new Ask DELA pages
+code_version 0e69622 (browser only, run 45225010275). See STATUS.md, step 75, "Routing". Next: Stacey's look and checks 25 to 29, then the switch for everyone on her word.
+
+## Earlier (2026-11-23): step 75d is on the site; all ten mockup screens exist
+code_version 9b3b390 (browser only, run 45208765203). "Playbook Changes & Version Approval" and "Decisions, Blockers & Work Progress" are pages of the Ask DELA workspace. Check files 26 to 29, not run.
+Next, after Stacey has looked and the checks are run: fix what they find; make the old places open the new pages so there is one way to do each thing; turn dela_workspace_v2 on for everyone on her word. Not tested by a person: "Apply to draft" on the changes page (no proposed change waits on the test site; it uses the same command as "Accept" in the Library, which is tested).
+
+## Earlier (2026-11-21, night): step 75a, 75b and 75c are on the site for the Access list
+code_version 203b1ff, api 150, migrations through 0155 (run 44865765454). Eight of the ten mockup screens are pages of the Ask DELA workspace (switch dela_workspace_v2, "Access list"): the chat, My Playbooks, Delegation Opportunities, Partial Delegation & Dependencies, DELA Instructions & Firm Context, Create a Gig from DELA, Invitation & Sharing Review, Recipient Review & Acceptance. Check files 26, 27, 28, not run.
+Next: 75d, "Playbook Changes & Version Approval" (screen 7) and "Decisions, Blockers & Work Progress" (screen 10). Then the old places (the card on a document, the panel in the Library, "Post a New Gig" in Projects) open the new pages, and the switch goes to everyone on Stacey's word.
+
+## Newest (2026-11-21, later): step 74 is on the site, and step 75 (the ten mockups) has its plan and first release built
+Step 74: code_version 20e278f, api 150, migrations through 0154 (run 44854092834). Tags and a private note on bookmarked freelancers, filters by tag and the three category levels, the profile header in blue. Check file 25, not run.
+Step 75: Stacey asked for DELA to match the ten workflow mockups end to end. Plan in docs/briefs/step-75-ask-dela-workspace-mockups.md: one Ask DELA workspace, ten pages on one skeleton, four releases. 75a (screens 1, 2 and 5) is built behind the switch dela_workspace_v2. Then 75b (screens 3, 4), 75c (6, 8, 9), 75d (7, 10).
+
+## Newest (2026-11-21): step 73, team work with no gig, is on the site
+code_version d216f17, api 149, migrations through 0153 (run 44830167164). With it, every item of the Lapt evaluation is built except changing the scope after signing. To test on the site, a second person is needed on the test attorney's Library team: waiting for Stacey's yes to prepare it, then check 24. Seven check files are with Stacey: 15, 18, 19, 20, 21, 22, 23.
+
+## Newest (2026-11-21, early): step 72, where each step comes from, is on the site
+code_version 100fb3d, api 148 (run 44827284366). To test: ChatGPT check 23 (one login, saves nothing). Seven check files are with Stacey: 15, 18, 19, 20, 21, 22, 23. Nothing more from the Lapt evaluation can be built without her word. Waiting for it: scope changes after signing, staff work with no gig, the website's public listing, how new freelancers sign up, the address for "Write an article", a link to the website's member record. Next without her: act on the check reports as they come.
+
+## Newest (2026-11-20, after midnight): step 71 is on the site
+code_version d9b4754, api 147, migrations through 0152 (run 44823822152). Prerequisites in a partial handoff, the separate status facts on the workflow card, Stop and the kept message in Ask DELA. To test: ChatGPT check 22, after Stacey sets "Handoff kit" to "Access list". Also with Stacey: checks 15, 18, 19, 20, 21. Next from the Lapt evaluation: source labels on instructions. Waiting for Stacey's word: scope changes after signing, staff work with no gig, the website's public listing, how new freelancers sign up, the address for "Write an article", a link to the website's member record.
+
+## Newest (2026-11-20, late night): step 70, categories on documents and gigs, is on the site
+code_version 989e75a, api 145, migrations through 0151 (run 44813666975). To test: ChatGPT check 21 (one login). Checks 15 and 17 to 20 are also with Stacey. Next, from the Lapt evaluation: prerequisites when only part of a playbook is handed over, the separate status line, "Stop" and the kept message in the chat; then source labels. Waiting for Stacey's word: scope changes after signing, staff work with no gig, the website's public listing (full names and old contact fields), how new freelancers sign up on the website, the address for "Write an article".
+
+## Newest (2026-11-20, night): step 69, community, is on the site
+code_version 310e946, api 144, migrations through 0150 (run 44810853041). Discussions inside DELA by audience, Articles on the profile, Recent activity on Home. To test: ChatGPT check 20, after Stacey's BD connector prompt creates one test article. Open with Stacey: the website address for "Write an article"; whether Free freelancers may write articles (a website plan setting); whether the public article pages stay public. Next: categories on gigs and documents; then the Lapt gaps (prerequisites in a partial handoff, separate status facts, Stop and the kept message).
+
+## Newest (2026-11-20, evening): step 68, free until hired, is on the site
+code_version 6d3c502, api 143, migrations through 0149 (run 44807441329). The rule is on: Freelancer Plus is the least plan needed to sign. To test: ChatGPT check 19. Waiting for Stacey: the seven questions of the community brief (step 69), first of all whether discussions live inside DELA or on the website's public pages; and how new freelancers sign up on the website (Free or a trial). Then: step 69, then categories on gigs and documents.
+
+## Newest (2026-11-20, later): steps 65 to 67 are on the site
+code_version 4201abe, api 142, migrations through 0148 (run 44802231594). Site code in the admin area (65), last names hidden until hired (66), contact details removed from freelancer profiles (67). To test: ChatGPT check 18. Waiting for Stacey's answers: free until hired (step 68 brief) and community articles, activity feed and discussions (step 69 brief). After that, in order: those two, then categories on gigs and documents.
+
+## Newest (2026-11-20): steps 61 to 64 are on the site
+code_version 268968a, api 141, migrations through 0145 (run 44793726503). The author approves (61), the Members page inside DELA (62), the ChatGPT or Claude question with the steps to add a key (63), the whole back office in DELA's instructions and wording (64). To test: ChatGPT check 17. Next, in order: categories on gigs and documents with matching by category (the rest of step 64); prerequisites in a partial handoff, separate status facts, "Stop" and the kept message; source labels; then scope changes after signing and staff work with no gig, which wait for Stacey.
+
+## Newest (2026-11-18): step 40, Projects after the implementation brief, is on the site
+code_version 6383c01, api 136, migrations through 0137 (2026-11-19, run 44575197825). Acceleration mode (Stacey 2026-11-19): Claude answers its own brief questions, builds and releases, then reports the questions and answers. Released in it, all behind ask_dela_workspace (on "Access list") or always on: step 46 DELA instructions (firm guidance proposed, approved by the Library administrator, followed in Ask DELA; personal preferences; docs/briefs/step-46-dela-instructions.md), step 47 a suggested edit shown now and proposed side by side (docs/briefs/step-47-change-review.md), step 48 the sharing list on the invitation page (docs/briefs/step-48-sharing-review.md), and the fixes from ChatGPT check 12 (10 PASS, 2 FAIL that were the check file's mistake: the test freelancer owns an agency). ChatGPT check 13 passed 11 of 11 on 2026-11-19 (docs/tests/reports/2026-11-19-chatgpt-check-13-instructions-review-sharing.md); its two wording notes were fixed and released the same day as code_version 3880a70, api 137 (run 44588796538): DELA words a document change as a suggestion, and the comparison column reads "Now, in this document". After it, the same day, two requests from Stacey, both live as code_version cdb5fec (run 44619092149): Home stacks each column of cards on its own, and step 49, "View my live profile" with the text parts edited in place (docs/briefs/step-49-live-profile.md). Needs testing: ChatGPT check 14 (docs/tests/live-profile-home-columns-chatgpt-prompt.md). Stacey asked for the picture, services, skills and software in place too; live the same day as code_version 4648ebc (run 44623782880). Still on the form only: ready-made pictures, categories, practice areas, availability, hours and time zone. Then step 50, also live the same day (code_version 59a4001, api 138, migration 0138, run 44631311040): a formatting bar, a live preview, pictures in the text and "Write with DELA" in the editor of the summary, experience and education (docs/briefs/step-50-profile-formatting.md). Stacey asked for the true WYSIWYG box: step 51, live. Then two sets of mockups from her the same day: step 52, the Profile page in tabs and sections, and step 53, the public profile; both live as code_version 2f2df8f (run 44643762512). Needs testing: ChatGPT check 14 (rewritten for all of it). Then the goal Stacey set for the pilot (documents a newcomer can work from, and assigning only a part): steps 55 to 59, the handoff kit, live behind the switch handoff_kit (off) as code_version db9bffd, api 139, migrations 0139 to 0141 (run 44674196213). Needs testing: ChatGPT check 15 (docs/tests/handoff-kit-chatgpt-prompt.md) after she turns the switch on, and a human test Claude recommends before inviting anyone: three real processes written by DELA and tried by someone who never worked with that firm. Follow-ups left open in the briefs: whether a document must be "Ready for someone new" before it can become a gig, whether an unsupplied need blocks the work, notices to the other side when a need is marked or a note arrives, and the MCP gig draft path, which does not use chosen steps. Open for Stacey: her written profile page brief (not readable from the Codex folder; the build follows the mockups), links in profile text (left out on purpose), "Verified member" on search cards against "LinkedIn check completed" on the profile, the count behind "Would hire again", folding category ratings and paging reviews, icons in "At a glance", the formatting bar on the Profile form's own boxes, and the agency profile. Left from that report, not changed: the client information notice repeats, the document's tab row scrolls sideways on a narrow window, and the QA gig's proposals close after its deadline (test data). Stacey reviews Claude's answers in the three briefs. Open question for her from step 48: an invited freelancer can open the gig's steps from the document and the gig's files before any proposal; the page now says so. Stacey decided 2026-11-19: keep as it is. Left from the handoff: inputs with a supplier and a state and the recipient preview (mockups 4 and 9), the decision queue (mockup 10), "Why this task?" (mockup 3), source labels, internal staff assignments. Note for whoever watches test runs: several watchers at once used up GitHub's hourly API limit; watch one run at a time and poll slowly.
+Before it: code_version 60485e0 (2026-11-19, run 44567355429, browser only): the admin's "Lawfecta Team only" screen has "Sign out" and "Open DELA" for someone signed in with another account, and "Log in" for someone not signed in. The website footer is hidden on /dela-admin (the page's own "Hide Footer" setting, turned on through the BD connector at Stacey's request). Check files are whole-file prompts from now on (CLAUDE.md, docs/tests/AGENT-RULES.md). A security scan of the public website was reviewed the same day: the "high" finding is the public HockeyStack analytics key in the site-wide head, which loads on /dela, /dela-admin and /login as "latest"; lawfecta.co has no SPF or DMARC record (Stacey adds them at Namecheap); the missing headers and old jQuery and Bootstrap are Brilliant Directories' platform. Waiting on Stacey: whether HockeyStack stays.
+Before it: code_version 490b470, api 135, migrations through 0136 (2026-11-19). Step 45a, live (api 134, run 44559236561): three foundation fixes from the gap map: no DELA action charged for an AI answer DELA cannot use, the right to create checked before the AI runs, the file check never cleared by an unreadable AI answer. The fourth suspect (dela_pb_file_texts) was read again and is right as it is. Step 45, live behind the switch ask_dela_workspace, which is OFF (run 44562639072: 443 server tests, 46 Library and Ask DELA browser checks): "What DELA is using" with up to 3 chosen Library documents and the firm profile, read again with the member's rights at every message; one next question with choices read in code; "Create a draft from this chat" with the draft linked to the chat; suggested next actions. Needs testing: Stacey turns the switch to "Access list" (admin, Switches, "Ask DELA workspace"), then ChatGPT check 12 (docs/tests/ask-dela-workspace-chatgpt-prompt.md). Not built from the handoff yet, each its own step with a brief: firm rules for the AI, inputs and blockers on a handoff, the recipient preview, change review side by side, the sharing review before an invitation, the decision queue, source labels, internal staff assignments. Still open from the gap map's section 6: a repeated request runs the model again (defect 2).
+Earlier the same day, no code: Stacey's "DELA: Product, UX, AI and Engineering Handoff" and its ten mockups were reviewed. The gap map is docs/handoff/dela-build-handoff/GAP-MAP.md (her files are in its source folder) and the Phase 1 brief is docs/briefs/step-45-ask-dela-chat-first-workspace.md. Stacey answered the ten questions the same day (in the brief): burgundy, "document" and the administrator as approver all stay; internal staff work and direct invitation come later; Ask DELA is one page with panels. Next: step 45a, the four foundation fixes (billing on an unreadable AI answer, the right to create checked before the AI runs, the file check failing open, the file-text org check), each with a test; then step 45. The gap map's section 6 lists six defects in the AI code to confirm and fix with tests as their own step.
+Newest release: code_version fc0ed16, api 133 (2026-11-18, run 44468507696): Library messages say "Suggested edits" (the tab's name) in the page and in the connector's answers; "Accept" on a suggestion that removes an attorney decision shows to the administrator only.
+Before it: code_version ea4cecf (2026-11-18, run 44467192785), api 132, migrations through 0135: fixes from the handoff readers. Meeting "Cancel" works (it read a value that was not defined), rows that are buttons open with Enter or Space, the footer usage link opens Subscription "Usage & Limits", "Signed" says who pays, the next action card names a paused or canceled engagement and an open dispute, and switching workspaces from the wrong-side page lands on the page asked for. Checked and left as they are: DELA's draft takes "State" and "Practice area" from the document's jurisdiction and practice area, by design; agreement status "sent" is never set. Still open from the handoff's section 7: Library comments and suggestions wording, the "Ready for review" step while a recording saves, "Use suggestion" and "Edit" doing the same thing, profile "Send message" and "Book a call" for an agency that hires, the standing arrangement list preselecting its first freelancer, one name for the attorney's fee, and one confirmation pattern in place of browser pop-ups.
+Before it: code_version 85e24eb, api 132, migrations through 0135 (2026-11-18). Step 43: "Agreement and work" starts with the next action, a review step before any payment (saved card by brand and last four digits, read from Stripe), an on-page confirmation before accepting a milestone, milestone progress with payment, delivery and acceptance apart, the agreement summary, "What happens next?", "How milestone payments work" and folded sections (docs/briefs/step-43-agreement-work-payment.md; run 44462185150, 79 engagement checks). Step 44: step 1 of "Post a New Gig" is one form with three headings, no side panels, the estimate under the budget, Monthly showing only what applies, and the DELA actions a draft uses from the server (docs/briefs/step-44-new-gig-step-1.md; run 44464104206, 35 new gig checks). Needs testing: ChatGPT check 11 (docs/tests/agreement-work-new-gig-chatgpt-prompt.md); it replaces steps 13 to 16 of check 10, whose words for step 1 are out of date. Also written the same day: the UX/UI overhaul handoff, docs/handoff/ux-overhaul (start with 00-START-HERE.md); seven things in its section 9 wait for Stacey. Possible defects its readers found are listed in its section 7 and are not fixed yet; first is "Cancel" on a meeting card (meetingCard reads r.rules, which is not defined there).
+Before it: code_version fc8a34f (step 42 third round, Stacey's note on the Overview: Upcoming milestones moved out of the right column into its own full-width row, Needs your attention and Quick actions end at the same line; run 44458149462, 66 Projects checks). Before it ad70c4b (step 42, with a second round the same day after the recheck: tab filters reset, panel not a keyboard stop). Before it 9f1546c (step 42 fixed the three fails of ChatGPT check 10 and reordered the Overview on Stacey's word: Your gigs first, tables at full width, About projects removed), api 130, migrations through 0134. Needs testing: ChatGPT check 10 again (docs/tests/projects-workspace-chatgpt-prompt.md), regenerated for step 42. Needs work: the open gigs count on the Post a New Gig page (says 1 of 10 with 4 open). Waiting on Stacey, not blocking: the three questions in docs/briefs/step-40-projects-brief.md (days for "Due soon", a status filter on Engagements, naming open jobs before ending an arrangement).
+
+## Earlier (2026-11-18): step 39, one help tip for the whole site, is on the site
+code_version 755462f, api 130, migrations through 0134. Needs testing: ChatGPT check 10 (docs/tests/projects-workspace-chatgpt-prompt.md), which now also checks the tip in step 2. Waiting on Stacey, not blocking: the two questions in docs/briefs/step-39-help-tips.md.
+
+## Earlier (2026-11-17): steps 37 and 38, the Projects workspace and posting a gig in three steps, are on the site
+code_version 6dee56e, api 130, migrations through 0134. Needs testing: ChatGPT check 10 (docs/tests/projects-workspace-chatgpt-prompt.md), one login, the test attorney. Checks 9 (Home) and 4 (Inbox) came back and their notes are fixed and live. Waiting on Stacey, none of it blocking: the four questions in docs/briefs/step-37-projects-workspace.md and the four in docs/briefs/step-38-new-gig.md (the main ones: may attorneys choose the proposal deadline, and should step 1 of a new gig be saved on the server). Possible next builds if she wants them: the freelancer's Work page in the same four-tab style; agency proposals counted apart from the owner's own; one search box for the whole site.
+
+## Earlier (2026-11-17): step 36, Home after the UX and accessibility review, is on the site
+code_version ce53e6a, api 130, migrations through 0133. All 18 changes of the review are built (docs/briefs/step-36-home-ux-accessibility.md). Needs testing: ChatGPT check 9 (docs/tests/home-review-fixes-chatgpt-prompt.md), which replaces checks 6, 7 and 8; check 4 (Inbox) is still out. Waiting on Stacey: the four questions in the brief (Overdue for delivered work, a visual on Earnings and Spend, separating agency proposals, how long "Dismiss" lasts). Possible next build if she wants it: agency proposals and gigs counted apart from the owner's own.
+
+## Earlier (2026-11-17): agencies have no manager role
+code_version 17919e7, migrations through 0132. Decided by Stacey ("Yes, remove it"). Nothing waits on her for this. ChatGPT check 7 already expects no role list.
+
+## Newest (2026-11-17): step 35, the agency Home, is on the site
+code_version cc453f0, api 129, migrations through 0131. Needs testing: ChatGPT check 7 (docs/tests/agency-home-chatgpt-prompt.md) with the test freelancer, who owns the one agency on the site; checks 6 (Home by role) and 4 (Inbox) are still out. Not tested by a person: a team member's view and the "Ask to set hours" button (the test agency has no team member).
+
+## Newest (2026-11-17): step 34, Home widgets by role, is on the site for attorneys and freelancers
+code_version 1e6de60, api 128, migrations through 0130. Needs testing: ChatGPT check 6 (rewritten, docs/tests/home-dashboard-chatgpt-prompt.md) and Stacey's own look; check 4 (Inbox) is still out. Waiting on Stacey: the four questions for the agency Home and any of the six decisions in docs/briefs/step-34-role-dashboards.md. Next work once she answers: the agency Home (needs a rule for who sees agency money, and whether DELA starts recording team members' weekly hours). Not built on purpose: anything that would show numbers DELA does not record.
+
+## Newest (2026-11-17): step 33, the Home each member arranges, is on the site
+code_version bbe9e47, api 127, migrations through 0129. Needs testing: ChatGPT check 6 (docs/tests/home-dashboard-chatgpt-prompt.md) and Stacey's own look at Home; ChatGPT check 4 (Inbox) is still out. Waiting on Stacey: any of the ten decisions in docs/briefs/step-33-home-dashboard.md she wants changed. Not built: choosing a card's width, counting how often widgets are used.
+
+## AI review 0.10.0 (GitHub issue 11): checked again 2026-11-17
+Every code fix from that review is in. Four of its missing tests were added on 2026-11-17 (tests only, nothing on the site changed): a freelancer's sign-in queues one trial check a day and an attorney's queues none; the engagements list says "review" and "pay" to the attorney only; the monthly date test now requires signed dates; a schedule in business days is not repeated in calendar days. Added later the same day: the queued sign-in check itself, run by the worker in Dry run (lists only) and in Live (plan changed once), in trial_test.ts. Not to be written: a test of the one-time monthly date correction (it was a one-off block in migration 0061 that already ran and cannot run again; the rule it applied, dela_monthly_dates, is tested). Still open from that review: a test of the Inbox hint with the sensitive data switch on and off (waits until Stacey's Inbox check 4 is back).
+
+## Planned for 2027, not built: "Save draft" on step 1 of Post a New Gig
+Stacey 2026-11-18 (step 44, question 1): "Add for 2027 build". Today nothing is stored before DELA writes the draft, and the page says so. Real saving needs a stored record of an unfinished step 1 (document, type, budget, deadline, details) that survives closing the browser, a way to reopen it from Projects, and deleting it.
+
+## Planned for 2027, not built: sharing logins through password.link
+Evaluation and plan approved by Stacey 2026-11-13: docs/briefs/2027-login-handoff-password-link.md. Five questions in it wait for her answers before any build. No code, no setting.
+
+## Newest (2026-11-13): ChatGPT checks 1 to 3 done, three small changes on the site
+code_version f2b953b, api 120, migrations through 0123. Waiting on Stacey: one look at the website page /account/favorite-members after bookmarking in DELA; the two-person call is parked. See STATUS.md.
+
+## Newest (2026-11-13): Meetings in the menu, quick-view page, 10-minute join, grey bands, step 28 are on the site
+code_version a801cb7, api 120, migrations through 0122. Waiting on Stacey: ChatGPT checks 1 (by Nov 19), 2 and 3 (by Nov 16); the two-person call is parked. See STATUS.md.
+
+## Newest (2026-11-13): meetings moved to VideoSDK (step 25, part 1)
+Decision changed by Stacey 2026-11-13: meetings run on VideoSDK, not Vectera ("Meetings stay on Vectera" below is replaced). Part 1 is on the site and the first real room was made. Needs testing: Stacey joins the test meeting from two browser windows. Waiting on Stacey: the five questions for part 2 in docs/briefs/step-25-videosdk-meetings.md, limiting the VideoSDK key to the website, and adding credit before members book.
+
+## Newest (2026-11-13): step 23 is on the site
+"Book a call" before a gig is released (STATUS.md, top section). Needs work: bring the Talent journey ChatGPT prompt in line (one more button on the profile, a changed sentence in the conversation, a booking step). Waiting on Stacey: the five questions in docs/briefs/step-23-intro-calls.md and a first real booking on the site.
+
+## Newest (2026-11-13): steps 21 and 22 are on the site
+The firm logo with the client card for freelancers (step 21) and the Talent and profile revision to mockup 02 (step 22) are released (STATUS.md, top section). Needs work: rewrite the Talent journey ChatGPT prompt for the new labels; "Book a call" before a gig. Waiting on Stacey: the questions in docs/briefs/step-21-firm-logo-client-face.md and docs/briefs/step-22-talent-mockup-02.md, and her look at Talent, a profile and "Firm details".
+
+## Newest (2026-11-13): step 20 is on the site, with five sample freelancers
+Talent "Load more" (10 at a time) and the match-ready progress card are released (STATUS.md, top section). Fifteen sample freelancers are listed in Talent for testing (five website members and ten DELA-only); remove them before real members arrive (tools/demo_freelancers_remove.sql). Needs testing: Stacey's two ChatGPT checks in docs/tests/RUN-NEXT.md and her own look at Talent. Waiting on Stacey: the decisions in docs/briefs/step-20-match-ready.md (should categories or a photo be required, the 14-day availability window).
+
+## Newest (2026-11-13): steps 18 and 19 are on the site
+The Talent redesign (step 18, all four parts with bookmarks and avatars) and the Subscription redesign (step 19) are released (STATUS.md, top sections). Needs testing: Stacey's two ChatGPT checks in docs/tests/RUN-NEXT.md. Waiting on Stacey: the decisions listed in docs/briefs/step-18-talent-marketplace.md and docs/briefs/step-19-subscription-redesign.md, the test jobs that ask for payment, PHP on her Mac. Not built: "Book a call" before a gig.
+
+## Newest (2026-11-13): step 17 is on the site
+Talent search by the website's categories and the category picker on the freelancer Profile page are released (STATUS.md, top section). Needs testing: Stacey's look at Talent and Profile, then one ChatGPT check for both workspaces; the second Subscription run. Waiting on Stacey: the three step 17 questions in docs/briefs/step-17-talent-categories.md, the test jobs that ask for payment, PHP on her Mac.
+
+## Next work (2026-11-10): the launch review fixes
+The MVP is on the test site. Before launch, make the 24 fixes from the launch review, in the order given in docs/HANDOFF.md (money safety, disputes, the guide, the Pro trial check, the first push to Live). Then the AI review workflow, the release record, and one ChatGPT money test once Stripe's test keys are in.
+
+## Decisions for this plan (Stacey 2026-11-04)
+- Beta users wait for hiring. Nobody outside the test accounts uses DELA until matching, gigs, proposals, meetings and payments (Steps 4 to 6) are built and tested. Everything stays on the test site (hirelegalhelp.com) until then.
+- Meetings stay on Vectera. Branded rooms and join links run on Vectera. Automatic transcripts and off-platform monitoring are built around what Vectera allows (see Step 5).
+
+## 1. Where things stand
+
+Everything below is on the test site, for the access list only. Live (lawfecta.com) is not set up and is unchanged.
+
+| Step | What it is | Built | Claude's tests | Stacey's ChatGPT test |
+|---|---|---|---|---|
+| 0 | Setup and decisions | Done. Email goes through Brevo; Vectera checked | n/a | n/a |
+| 1 | Foundation: BD sign in, access list, roles, plans and limits, admin, audit, notices | Done | Passing | Done |
+| 1b | Release Control: push to Live, codes, watch, go back | Done | Passing | Done; the real push waits for Live |
+| 1c | Safety kit: rule checker, AI review, monthly health report | Done | Passing | GitHub settings still to turn on |
+| 2a | Bring your own AI key (BYOK: OpenAI or Claude), talking to the AI, Files | Done | Passing, real AI checked | Passed (2026-11-05, short screens test 34 of 36); your Talk recheck to do |
+| 2 | Playbook library, versions, comments, exports, Import from Scribe | Done | Passing, real AI checked | Passed (2026-11-05) with 7 fixes; a short recheck to do |
+| 2r | Process Recorder beta | Done (no Chrome extension) | Passing | Not run yet |
+| 2b | DELA in ChatGPT and Claude (connector) | Done | Passing, checked on the real site | Passed (2026-11-05), in your Claude and ChatGPT |
+| 3 | Profiles and verification, tech tools, the AI reads the member's own profile | Done | Passing, BD listing read and write checked | Passed (2026-11-05), with 8 fixes from your testing |
+| 4 | Tech catalog, Flex Gigs, matching, proposals, Talent, Work, off-platform checks, what DELA learned | Done | Passing (api and browser, both sides and misuse) | Not run yet: docs/tests/step-4-chatgpt-prompt.md |
+| 5 | Messages, booking and meetings (Vectera rooms wait for Vectera's API access) | Done | Passing (api and browser, both sides and misuse) | Not run yet: docs/tests/step-5-chatgpt-prompt.md |
+| 6 | Agreements, e-signature, milestone payments (Stripe test mode), DELA's milestone check, payouts, refunds, disputes, chargebacks | Done | Passing (api and browser with a Stripe stand-in, both sides and misuse) | Waiting for the Stripe setup (docs/STRIPE_SETUP.md), then docs/tests/step-6-chatgpt-prompt.md |
+| 7 | Reviews after completed work and from past clients, the trusted talent bench (personal and firm) with bench conversations and suggestions, member webhooks | Done | Passing (api and browser, both sides and misuse) | Not run yet: docs/tests/step-7-chatgpt-prompt.md (after the Step 6 test) |
+| 2d | The document standard: Policy, Workflow, SOP and Playbook, the self-check and block, RACI, KPIs, IDs, the change log, review reminders, conversion of older playbooks | Done | Passing (api and browser, misuse included); conversion checked with the real AI | Not run yet: docs/tests/step-2d-documents-chatgpt-prompt.md |
+| 2e | Images in documents: screenshots on steps and sections, the text reader and blur, captions, the client-data check, exports, gigs and review | Done | Passing (api and browser, misuse included) | Not run yet: docs/tests/step-2e-images-chatgpt-prompt.md |
+
+### Bring your own AI key (BYOK), built in Step 2a
+- Members on every plan, on both sides, can add their own OpenAI or Claude key in AI settings: https://www.hirelegalhelp.com/dela?tab=ai
+- A firm owner on the Business plan can add one key for the whole firm. A person's own key is used first.
+- DELA tests the key before saving it, then stores it locked. Nobody, including the Lawfecta Team, can read it. Only the last 4 characters show.
+- The member's key runs Ask DELA, playbooks, Import from Scribe, the Process Recorder, DELA in ChatGPT and Claude, and profile drafts.
+- DELA never moves to Lawfecta's AI on its own. If the member's key fails, DELA says why, and the member can click "Use Lawfecta credits this time".
+- Claude keys cannot turn speech into text, so talking and the recorder use Lawfecta's speech to text, from the member's included credits.
+- The admin area shows each key's status, never the key. Members get a reminder when their key stops working.
+- Tested: Claude's tests pass with stand-ins for OpenAI and Claude, and Lawfecta's own key works on the real test site. A real member key is not tested yet. That is part C of the short screens test, with your own OpenAI key: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2-short-chatgpt-prompt.md
+- Setting to confirm: BYOK is on every plan today (your Step 2a answer).
+
+### Import from Scribe, built in Step 2
+- Separate from the Process Recorder. Both end on the same review screen and the same "Build my playbook" button.
+- How a member brings a Scribe guide:
+  1. In Scribe, they export the guide as HTML or Markdown. Scribe's paid plans appear to be needed for these exports; this is still to confirm.
+  2. In DELA they open Library: https://www.hirelegalhelp.com/dela?tab=library
+  3. They click "Import from Scribe", tick the no-client-information box, and choose the file.
+- What DELA takes from the file:
+  - DELA reads the file in the browser, and nothing in it runs. It takes the title, each step and each screenshot.
+  - Screenshots inside the file go to DELA's private storage. Screenshots linked from Scribe's own addresses are fetched by DELA's server. Any other address is skipped.
+- What the member checks: on the review screen they fix wording, add notes on why, blur parts of screenshots (the blur is permanent), and untick screenshots.
+- What the AI does: it reads the steps, the notes and the member's own profile, but not the pictures. It writes the full playbook, merges small clicks into real steps, keeps each screenshot with its step, and asks up to 5 questions about what Scribe cannot show.
+- Where it ends up: the playbook joins the firm library, marked "Built from a Scribe guide".
+- How we get Scribe's data: only from the member's export file. Scribe has no public API for reading guides (its only API is an Enterprise search API).
+- Not yet tested with a real Scribe export.
+- Proposed add-on "2s" (brief: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-2s-scribe-import-plus.md):
+  - Word and PDF exports
+  - several guides at once
+  - a Scribe share link, if Scribe allows it
+  - an optional setting that lets the AI see the screenshots
+
+Tests today: 8 database test files, 84 API tests, 15 script tests and 198 browser checks. GitHub Tests: https://github.com/SliceOfThanks/lawfecta/actions
+
+## 2a. Running now: two tests at the same time (2026-11-05)
+- **Track A, ChatGPT:** the document standard, then images. https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2d-documents-chatgpt-prompt.md then https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2e-images-chatgpt-prompt.md
+- **Track B, Claude in Chrome:** gigs, proposals, messages and meetings (Steps 4 and 5). https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/claude-track-b-gigs-messages-meetings.md
+- The two tracks use different documents (track A: DOC-02, BIL-01 and the new documents it makes; track B: ENG-01), so they do not collide.
+- Every agent test now starts with the "How to work" block (docs/tests/AGENT-RULES.md) and says where to click at each step. The older prompts are marked "Not rewritten yet" until Claude rewrites them.
+
+## 2. What needs testing, in this order
+- Done: the Appearance choice, 2026-11-07, passed; the narrow-screen layout issues it found are fixed.
+- Done: the other eight AI helpers, 2026-11-07, 9 of 12 passed; the two real issues fixed, one prompt error corrected. Optional re-run of its steps 2 and 7.
+- Done: the checks before a commitment, 2026-11-07, 12 of 13 passed (step 4 was a prompt error, corrected).
+- Done: standing arrangements test, 2026-11-06, 18 of 19 passed (step 11 was a prompt error, corrected).
+- Next: the Live candidate check (docs/tests/step-9-live-candidate-chatgpt-prompt.md), freelancer, attorney, then owner; look only, about 15 minutes. Covers the sensitive data notice, Home counts, the bench share box and the admin Access list.
+- The approved-version page (docs/tests/step-8a-approved-version-chatgpt-prompt.md), attorney then owner, before the usage limits test.
+- Now (before 2026-11-07, 2:49 PM Pacific): the standing arrangements test (docs/tests/step-7c-standing-chatgpt-prompt.md), freelancer, attorney, then owner. Items prepared 2026-11-06.
+- Then: the usage limits test (docs/tests/step-9b-usage-limits-chatgpt-prompt.md), after the other two; Claude prepares and restores the test attorney.
+- Now: the monthly engagements test (docs/tests/step-7c-monthly-chatgpt-prompt.md), freelancer, attorney, then owner. Items prepared 2026-11-06.
+- Then: the part 3 check (docs/tests/step-8-ux-part-3-chatgpt-prompt.md), then the attorney UX review again to compare.
+- Now: the step 8 UX check (docs/tests/step-8-ux-parts-0-2-chatgpt-prompt.md), freelancer then attorney, look and type only.
+1. Logging in during ChatGPT tests: BD's reCAPTCHA cannot be turned off and blocks ChatGPT's agent. Stacey clicks "Take over" in ChatGPT, logs in herself at https://www.hirelegalhelp.com/login, and hands control back. Tests are grouped by login, so this happens about three times per test.
+2. Step 3 test (profiles and verification), passed 2026-11-05: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-3-chatgpt-prompt.md
+3. Short screens test (Ask DELA, Files, library, exports, own key): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2-short-chatgpt-prompt.md
+4. Connector test in your own Claude and ChatGPT: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2b-connector-test.md
+5. Recorder check on a real computer (Chrome, then Edge and Firefox): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2-recorder-chatgpt-prompt.md
+6. Step 4 test (gigs, matching, proposals): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-4-chatgpt-prompt.md
+7. Step 5 test (messages, booking, meetings), after Step 4: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-5-chatgpt-prompt.md
+8. Step 6 test (agreements, payments, delivery, payouts), after the Stripe setup and Step 4: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-6-chatgpt-prompt.md
+9. Step 7 test (reviews, bench, webhooks), after Step 6: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-7-chatgpt-prompt.md
+10. Document standard test (no other test needed first): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2d-documents-chatgpt-prompt.md
+11. Images test (after the document standard test): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2e-images-chatgpt-prompt.md
+12. The owner group of the polish recheck (ChatGPT ran out before it on 2026-11-05).
+13. For each report you send: Claude fixes what failed (a Fix commit with a test), puts it on the test site again, and gives you the part to run again.
+
+After a step's report passes, Claude records that version for Release Control, runs the AI review and attaches your report. No version after 0.2.0 is recorded yet.
+
+## 3. What needs revisions or work
+
+**Checked 2026-11-13.** The items from the two reviews of 2026-11-08 listed below are closed. Already done in steps 8b and 15: the Home counts, the attorney profile's "Still needed before paid work" line, the list of unfilled gaps in the Quality check, the RACI key, read receipts on their own card, file versions and dates, the default listing photo, "Get set up" leaving the menu, the microphone wait in the Files test. Done on 2026-11-13 (migration 0098): "Message removed" says who removed it; the notice "A message was not delivered" opens that conversation; a monthly change shows the freelancer what they receive, now and proposed; finished and canceled engagements fold away on a long list; the availability card says when the profile's time zone differs and has a date picker for days off. Both leftovers are closed: an approved monthly change stays in view as "Approved change, not started yet" (already built), and a saved message draft is flagged under the message box before sending (built 2026-11-13, waiting for release until the website is back).
+
+Code and tests (Claude)
+- Disputes (step 11) are on the test site; waiting on Stacey's ChatGPT test (docs/tests/step-11-disputes-chatgpt-prompt.md). Later: a chargeback evidence pack, connector tools for disputes. Live: dispute_center stays off until the lawyer reviews terms clause 6.
+- From the two reviews of 2026-11-08 (UI review: docs/reviews/test-reports/2026-11-08-step-10-ui-review.txt; UX review on a phone: 2026-11-08-step-10-ux-review.txt). Fixed for the next version: one color per state on every page, dark links, filters and boxes, Team roles lined up, no empty box under the meeting times, the AI button in the same blue, Home badges matching the Profile, one count of DELA actions, plain Library footer, "Coming soon" only where a feature is really off, no "accepted 0 of 0", the match-ready help name, and a bottom menu that scrolls instead of squeezing when there are more than seven tabs. Still to do:
+  - Home: "2 open gigs" next to "9 of 10 available". Check how each is counted and use one count.
+  - The monthly change: show the freelancer's own payout before and after in the comparison, and keep the approved change (new price, new amount, start date) on the agreement until it starts.
+  - Freelancer Work: put invitations and things to do above the long engagement list, and fold finished and canceled engagements.
+  - Freelancer profile: the meetings time zone and the "How you work" time zone can differ. Show both together and say when they differ. Days off: a date picker instead of typed dates.
+  - Attorney profile: "Ready" sits above empty firm details needed for a paid engagement. Say what is still needed before the first paid job.
+  - Notices: "A message was not delivered" should open that conversation.
+  - Messages: "Message removed" should say why. A saved draft that looks sensitive should be flagged before sending.
+  - An approved document with "[Add the menu path in your system]" left in it: list those gaps next to "Ready to use". RACI letters need a short key on the reading view.
+  - Read receipts sit under AI settings; move them to a messages setting.
+  - Files: two files with the same name look alike; show the version or date more clearly.
+  - Outside DELA (Stacey, in BD): the BD sidebar plan name ("Attorney Free", "Free") differs from the DELA plan.
+- Merge the work into main. 25 commits sit on the work branch. This needs a pull request with Tests green. Merging by itself starts once you turn on auto-merge and the main rule (Step 1c).
+- The Files browser test's Talk step failed once on GitHub, because the test microphone started slowly. Make the test wait for it.
+- Listing photo: a member with no photo shows the site's default logo. Hide default pictures.
+- Practice areas on the BD listing as categories. This waits on the BD key permission (below).
+- Clean up test data on the test site (smoke-test playbooks, chats, sessions) before the beta. Claude asks you before deleting anything.
+
+Settings that hold a suggested value (you confirm; none of these block building)
+- Playbook limits per plan. Suggested: Free 10, Plus 40, Pro 90, Business 140.
+- AI credit costs per task, and the AI model names.
+- Recorder: longest recording per plan, days videos are kept, credits per recording.
+- Connector: which plans include it (all for now), and whether members may post or send from ChatGPT and Claude (off).
+- Profile documents (10 files, 10 MB each), the yearly license re-check, and 30 grace days.
+- A booking link for the 10 minute verification video call (empty: the team emails the attorney).
+
+Things only you can provide
+- BD key permission for categories:
+  1. In the hirelegalhelp.com BD admin, open the API keys page (search the admin for "API").
+  2. Open DELA's key and click Permissions.
+  3. Turn on list_professions and the services list.
+- A real Scribe export (HTML and Markdown) to confirm the Scribe importer.
+- Vectera: answers to the 11 questions (https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/research/vectera-meetings-evaluation.md), API access, and the custom domain (for example meet.lawfecta.com).
+- A Chrome Web Store developer account in your name, if we build the recorder extension.
+- Stripe account in test mode, Connect, and the two secrets in Supabase: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/STRIPE_SETUP.md
+- A lawyer's review of the agreement terms template and the chargeback rule, before live payments.
+
+## 4. What we build next
+- MVP (2026-11-09): all 16 items built and on the test site (see STATUS). Next: Stacey runs docs/tests/mvp-chatgpt-prompt.md; confirm Stripe test keys and run one test-mode payment and payout; then the Live setup (LIVE_READINESS sections 3 and 6).
+- Step 13, the DELA guide (docs/briefs/step-13-dela-guide.md): built and on the test site 2026-11-09. Waiting on Stacey's ChatGPT test (docs/tests/step-13-dela-guide-chatgpt-prompt.md). Later: a connector tool for the next step.
+- Next: step 12, the new layout (docs/briefs/step-12-layout.md). Mockup done (desktop and phone); waiting on Stacey's answers, then build it behind the new_layout switch. The Lawfecta logo is already in place everywhere (2026-11-09).
+- Done: UX review parts 0 to 3 and step 7c part 2 (standing arrangements) on the test site. Phase 4 (docs/briefs/step-8a-phase-4.md, answered 2026-11-06): parts A (the approved-version page) and B (the checks before a commitment, with the freelancer helpers) are on the test site. All 14 AI helpers and the Appearance choice are on the test site (2026-11-07), so Phase 4 is built except the first ten minutes, which waits for the onboarding widget after the MVP launch.
+- Built: attorney plan usage limits (step 9b), on the test site with blocking off. Turn blocking on after the test.
+- Pro trial and downgrade to Free (docs/briefs/step-9-pro-trial-downgrade.md): built 2026-11-08 with a stand-in for BD (rules, run, emails, summary, admin Trials tab, Dry run mode; DELA's own trials switch removed from the plan logic). BD connected 2026-11-08 (lib/trial/bd-live.ts). Next: Stacey allows Users, User Metadata, Single Image Posts and Multi Image Posts (and any billing read permission) on DELA's BD key, runs a Dry run, sets bd_trial_downgrade to Everyone for 3 dry-run days, then switches to Live. Before Live: confirm BD's post type values for trial.free_hidden_types and the Active status value for trial.bd_active_value.
+- Built 2026-11-07, on the test site behind client_details_allowed: the client information check follows the sensitive data rule (docs/briefs/step-9c-client-information-check.md). Its ChatGPT test: docs/tests/step-9c-client-details-chatgpt-prompt.md (freelancer, attorney, owner).
+- Step 8b (docs/briefs/step-8b-ux-retest.md, answered 2026-11-07): Part A built and on the test site; its ChatGPT check is docs/tests/step-8b-part-a-chatgpt-prompt.md. Part B (the plain-language Library, from Stacey's own brief and mockup) built behind library_workspace and on the test site: Stacey reviews it on computer and phone (B10), Claude adjusts from her notes, then writes its ChatGPT check. Part C built and on the test site; its ChatGPT check is docs/tests/step-8b-part-c-chatgpt-prompt.md. After Part C's check: the same look-only attorney review again, compared with the 2026-11-07 retest (brief question 10).
+
+Every step follows the same path:
+1. Claude writes a brief with a suggested answer for every question.
+2. You answer.
+3. Claude builds the whole journey for attorneys and freelancers, including mistakes and misuse, on the test site.
+4. Claude tests it.
+5. You run one ChatGPT test.
+6. Then the next step.
+
+Each step also adds its tools to DELA in ChatGPT and Claude.
+
+### Step 4: Matching, Flex Gigs, proposals, tech catalog
+- Attorneys post a gig from an approved playbook: budget range, deadline, milestones, files shared with the chosen freelancer. Only verified attorneys can post.
+- Matching checks eligibility first, then ranks. Eligibility means match-ready, availability confirmed, the right skills and practice areas, states the freelancer excludes, and no hold. DELA shows fewer matches rather than inactive people.
+- Freelancers see matches and send proposals (price, milestones, schedule, qualifications) within their plan's monthly proposals. The attorney compares proposals and asks questions.
+- Tech catalog: legal tools, linked to the tech tools members pick on their profile.
+- Questions for you in the brief: gig rules and limits, what a proposal must include, how matches are ranked, invitations, and what freelancers see before using a proposal.
+
+### Step 5: Booking, calendars, meetings and chat (Vectera)
+- Booking against both people's calendars. Each booking makes a Vectera room through Vectera's API. Both join by link on Lawfecta's own address with Lawfecta branding, with nobody from Lawfecta in the room.
+- Messages between attorney and freelancer happen in DELA, not in Vectera's chat. DELA reads every message and catches talk about paying outside Lawfecta: the member is warned and the Lawfecta Team is flagged.
+- Both people consent before anything is recorded or transcribed.
+- Transcripts depend on Vectera's answers:
+  - If Vectera can start notes or recording and hand them over by API, DELA takes the transcript after each meeting. The AI learns what each side needs, helps the attorney hire, and checks for off-platform payment talk.
+  - If not, DELA asks both people for a short summary after the meeting ("what did you agree?"), and automatic transcripts move to later.
+
+### Step 6: Contracts and payments (Stripe test mode)
+- A fixed-fee agreement naming the firm and who signs for it (firm details from Step 3), signed electronically.
+- Each milestone is funded before work starts. Freelancer payouts and Lawfecta fees come from settings. All money is kept in cents, and records are never edited or deleted.
+- Payments stay in Stripe test mode until you turn on live payments. Disputes, refunds and chargebacks follow the Decision Sheet.
+- Built 2026-11-05 with your 18 answers as suggested. Waiting for the Stripe setup, then your ChatGPT test.
+
+### Step 7: Reviews, benches and webhooks
+- Reviews after completed work, kept separate from reviews by past clients.
+- A personal or firm bench of trusted freelancers.
+- Webhooks so members can connect DELA to their own tools.
+- Built 2026-11-05 with your 18 answers as suggested: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-7-reviews-bench-webhooks.md
+- Next: Step 7c, monthly recurring engagements and limited automatic repeat hiring (its own brief, after your Step 6 test passes).
+
+### Step 7b: Affiliates and referrals (Partnero)
+- Part 1 runs on the current BD site.
+- Part 2, inside DELA, comes after Step 6: a credit ledger and Refer and earn cards. The brief's questions are still open: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-7b-partnero-referrals.md
+
+### Beta launch (after Steps 4 to 6 pass their tests)
+- The full Live guide (2026-11-07): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/LIVE_READINESS.md. Version 0.9.2 (0.9.0 plus the fixes from both AI reviews) is recorded as the first Live candidate.
+1. Set up Live in the Lawfecta Live Supabase organization. Upgrade it to Pro, then add the secrets and the GitHub environment (https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/STACEY_CHECKLIST.md, Part C).
+2. First push from Release Control, then install the DELA widgets on lawfecta.com.
+3. The beta uses real payments (Stacey 2026-11-07): the lawyer's review, live Stripe keys, point-in-time recovery, the uptime monitor, a restore drill and one real end-to-end payment first (docs/LIVE_READINESS.md section 6).
+4. Add beta members to Live's access list in small groups. Feedback through Userback if you want it.
+
+### Step 8: Launch readiness
+- A full test on Live, a security review, a backup restore drill and the uptime monitor.
+- Point-in-time recovery turned on, and live payments turned on by you.
+
+### Agencies (step 7d), Stacey answered 2026-11-05; parts 1 to 2c on the test site, part 3 built
+- Brief and answers: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-7d-agencies.md
+- Part 1, on the test site and tested by Stacey (25 of 28; the 3 failures fixed):
+  - A Freelancer Business member's own organization becomes their agency, with an "Agency" tab: business name and state, team, 3 seats (owner included), roles (owner, manager, member), invitations, and the agency's jobs.
+  - Agency proposals: "Send as" the agency and "Who will do this work (required)", with each person's role. They share the agency's proposal allowance.
+  - The attorney sees the agency, the people and their roles on the proposal, and "Who's working on this" after the hire. Changes to the team send the attorney an information-only notice.
+  - Only the owner and managers sign, change, cancel or dispute. Team members do the work and open the job's files.
+  - Reviews go to the agency and to each person named.
+  - Admin area, "Agencies" tab: the one-time business check and a hand-raised seat limit for one agency.
+- Part 2a and 2b, on the test site (Stacey's ChatGPT test: docs/tests/step-7d-bench-chatgpt-prompt.md): the bench agreement with the signed split and the Plus minimum; bench work on attorney engagements with the split for the job, split payouts, payout holds with reminders, and chargebacks taken back from both shares.
+- Part 2c, on the test site and tested by Stacey 2026-11-06 (18 of 18 passed; the 3 confusing messages fixed): the agency's own gigs (its Library, posting after the business check, Talent, the bench first, the agency as the client, and on a bench hire the agency pays both fees).
+- Part 3, on the test site and tested by Stacey 2026-11-06 (16 of 17; the failure fixed): the subcontracting disclosure on agency proposals and agreements, the attorney's "No subcontractors on this engagement" before signing, linked gigs whose hire appears on the attorney's "Who's working on this", confidentiality and no-poaching terms for every subcontractor, and the copy flag for the Lawfecta Team.
+
+### Security and sensitive data (step 6d), built 2026-11-05
+- Built and on the test site, with Confidential materials (step 6c). Next: Stacey's ChatGPT test (docs/tests/step-6d-security-chatgpt-prompt.md), the /security page install (docs/STACEY_SECURITY_PAGE.md) and the OpenAI settings (docs/RUNBOOK.md).
+- Before Live: a virus scanner, a lawyer's review of the confidentiality clause, and the Live database in a US region (docs/STACEY_CHECKLIST.md Part C).
+
+### Monthly recurring engagements and repeat hiring (step 7c), Stacey answered 2026-11-06
+- Part 1, monthly engagements: built 2026-11-06 (next: the test site and Stacey's ChatGPT test).
+- Part 2, standing arrangements for repeat hiring: on the test site 2026-11-06 (migrations 0052 and 0053), test accounts only. Off on Live until counsel approves the wording.
+
+### Before the beta: guided setup and "Automate or delegate" (step 4d), Stacey answered 2026-11-06; parts B and C built (next: the test site and her ChatGPT test)
+- DELA reviews a playbook and recommends specific steps (never the whole playbook) to automate with a tool from the tech catalog, or to delegate to a freelancer.
+- The delegate path runs on one screen: the SOP for that task, its metrics and KPIs, then posting the gig.
+- A one-screen "Get set up" sequence for attorneys: profile, teach DELA about the firm, first playbook, automate or delegate, first gig.
+- Brief: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-4d-guided-setup-delegate-automate.md
+
+### 2027: confirm a new sign-in email (roadmap only)
+- Stacey 2026-11-12: for the pilot it is fine that the Lawfecta website (Brilliant Directories) changes a sign-in email without confirming the new address. In 2027: get a confirmation step, done through Brilliant Directories (their setting or a request to their support), because sign-in, email and password all run through BD and DELA follows what BD does.
+
+### 2027: attorney team seats (roadmap only)
+- docs/briefs/roadmap-2027-attorney-team-seats.md. First task in 2027: a feasibility review of BD Sub Accounts and seat billing, with a written estimate. No build before then.
+
+### End of Phase 1, after the MVP launch (Stacey 2026-11-05)
+- **Onboarding widget** for attorneys and freelancers when they sign up. Each step can be skipped; the goal is to get people active.
+  - Attorneys: profile, first playbook, first gig (reuses the "Get set up" sequence).
+  - Freelancers: every part of DELA, to finish the profile, become match-ready, gain visibility and teach DELA how they work.
+  - Brief: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-4d-guided-setup-delegate-automate.md (part A)
+- **Evaluate the tech catalog** (Stacey 2026-11-05) with the other features above, then decide whether to include it.
+  - It is already built (Step 4) and stays on the test site for testing. It is not part of the MVP: its switch (tech_catalog) stays off on Live.
+  - While it is off, two things change:
+    - Ask DELA must name no specific products, apart from the tools the member lists in their own profile. Without the catalog, the AI could otherwise name any product, as it did with "Google Workspace" in the track B test.
+    - In "Automate or delegate" (step 4d), the Automate path suggests only tools the firm already lists in its firm profile.
+- **Evaluate live chat and the "Ask DELA about a freelancer" assistant** on freelancer profiles, then decide whether to build them.
+  - Brief: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs/step-4c-freelancer-profile-chat.md
+
+### Later (Phases 1B and 1C)
+- Recorder Chrome extension.
+- Playbook marketplace (15% commission, in the Decision Sheet).
+- More actions from ChatGPT and Claude.
+- Automatic meeting transcripts, if Vectera allows them later.
+
+### Phase 2: connect the tools members already use (Stacey 2026-11-05)
+Attorneys and freelancers connect the tools they already use, so that:
+- playbooks can read contacts, matters and other records, and import data, to support the attorney's work
+- the attorney can give a freelancer the contacts they need for one engagement
+
+How it fits the specs:
+- Phase 1B (docs/specs/02) already plans read-only connections first: Google and Outlook calendars, selected files, and Clio Manage selected records.
+- Phase 2 (docs/specs/04) adds actions that write back to those tools, each approved by the member.
+- Stacey's direction: plan all of this as one connected Phase 2 track, starting read-only.
+
+First tools to consider:
+- Practice management: Clio, MyCase, PracticePanther, Smokeball, Filevine.
+- Calendars and contacts: Google and Microsoft 365.
+- Storage: Google Drive, Dropbox, OneDrive, Box.
+- E-signature and intake forms.
+
+The final order follows what members actually use, from the firm profile's "systems" answers and the tech catalog.
+
+How it works:
+1. **Connect.** A member clicks "Connect" on a tool in a new Integrations card.
+   - Sign-in goes through the tool's own secure login (OAuth), asking for the fewest permissions and read-only first.
+   - DELA never sees or stores the member's password for that tool.
+   - The connection is locked to that firm. The member can disconnect at any time, and disconnecting deletes the stored access at once.
+2. **Playbooks read live data.** A playbook step that names a tool (for example "open the matter in Clio") can show the matching record, contact or task when the attorney runs it.
+3. **Import.**
+   - The attorney picks what to import: contacts, a matter's details, or a document from storage.
+   - Nothing is imported in bulk without a choice.
+   - Imported records show where they came from and when.
+4. **Contacts for a freelancer.**
+   - The attorney picks the contacts a freelancer needs for one engagement.
+   - They go into that engagement's Confidential materials, never to the whole matter or the attorney's address book.
+   - The freelancer's access ends with the engagement, under the same expiry and deletion rules as other shared files.
+5. **Writing back (later in Phase 2).**
+   - DELA proposes an action, for example "create this task in Clio".
+   - The attorney approves it, and DELA keeps a record that can be undone where the tool allows.
+   - Delete actions are never requested.
+
+Rules this must follow (checked again in its brief):
+- Client contact details (names, phone numbers, emails, addresses) count as normal data under the security rules, but they belong only inside an engagement's Confidential materials when shared with a freelancer.
+- Sensitive data (SSNs, IDs, account numbers, medical) is never imported. Fields that hold it are not requested from the tool.
+- **AI access:** by default, imported client records are never sent to the AI. The attorney can choose to let DELA read a specific record for a specific task, and never anything inside Confidential materials. This is an open question for the brief.
+- Each connection follows the security brief (step-6d): logging, the admin "pause this connection" switch and the emergency stop.
+- The firm can export or delete everything imported.
+
+To prepare in Phase 1 so Phase 2 plugs in cleanly:
+- Tie the tools named in playbooks and firm profiles to tech catalog IDs. Today they are stored as plain names. With IDs, a connected tool can be matched to the steps that use it. This is small, and fits the "Automate or delegate" build (step 4d), which already checks tool names against the catalog.
+- The connector for ChatGPT and Claude and the outgoing webhooks already use the same permission checks the integrations will use.
+
+A brief with questions comes before the build, when Phase 2 starts.
+
+## 5. Where to find things
+- Build status, detail by step: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/STATUS.md
+- Roadmap: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/ROADMAP.md
+- Briefs (each step's questions and answers): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/briefs
+- ChatGPT test prompts: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests
+- Decision Sheet: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/Decision_Sheet.md
+- Your setup checklist (Live): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/STACEY_CHECKLIST.md
+
+## Step 15: the compact workspace (2026-11-11, replaces step 12)
+Brief and decisions: docs/briefs/step-15-compact-workspace.md. Mockup page: https://claude.ai/artifact/9Fp5SWMoaue7YARdpvmXcL (11 boards; waiting for Stacey's approval).
+Build order after approval, all behind the switch `new_layout`:
+1. The switch (config/decisions.json, migration) and `me.profile_summary` in GET /me (score, missing details with labels, readiness, verification).
+2. The shell: `tabsFor()` returns groups; sidebar on desktop (folds, remembered with `localPref`), five-item bottom bar with a "More" sheet on phones, 56px and 52px top bars, the address follows the tab, one SVG icon set (shared/dela-core.js, app/dela-app.js `nav`, `header`, `draw`).
+3. Density and colors under `.dela.nl`: card, heading and control sizes from the specs board; `button.blue` takes the burgundy; dark values; reduced motion.
+4. Home for both sides: profile box with deep links (`&section=` in `drawProfile`), Work, one-line Ask DELA with "Pause suggestions", plan line; the hero, guide bubble and "What DELA will do for you" list are not shown.
+5. Settings (today's `tab=ai`) and a new Help page.
+6. Admin sidebar with the 25 tabs in groups.
+7. Tests: layout-test.js rewritten (320 to 1440 widths, first-screen check at 390 x 844, More, fold, keyboard, zoom), guide, foundation, profiles and appearance tests updated, a switch-off run, the accessibility check in both themes.
+8. AGENT-RULES.md and the 36 prompts that repeat its page description; one ChatGPT test; then the switch on for everyone before pilot members are invited.
+9. From revision 2 of the mockups (behavior changes, each with tests): "Paid out this month" next to the all-time total (dela_home_counts, calendar month, Pacific); "Get set up" leaves the attorney menu when finished or dismissed; number tiles open filtered lists; an admin account button and admin groups that stay open; "side" renamed "workspace" in every text members read; Inbox with its count in the phone top bar; the eligibility block (LinkedIn check and Availability, with their real states) on Home.
+10. Revision 3 (Stacey 2026-11-12), done and on the site for the Lawfecta Team: the phone bar's edge check and holder, the modal More sheet, "Account and security" (member Settings, account menu, admin "My account"; migration 0095), Home with work before setup, the accurate profile card, the simpler Ask DELA card. Waiting on Stacey: open "Change email" and "Change password" once each to confirm the website pages; decide on the website's unverified email change; look at Home on her phone again.
+11. Done 2026-11-12 and on the site behind the switch (on for the Lawfecta Team and the two test accounts): the admin sidebar with one account button and the phone "Menu" sheet, "Payment overview", "workspace" in every text, numbers on Home that open their list, the accessibility pass, the new-layout lines in AGENT-RULES.md, and the ChatGPT test docs/tests/workspace-chatgpt-prompt.md.
+11b. Done 2026-11-13: "Needs attention" as the first card on the admin Payments page (admin/dela-admin.js `attentionCard`, `showCard`), with checks in tests/pw/workspace-test.js.
+12. Done 2026-11-13 on Stacey's yes: new_layout is on for everyone; AGENT-RULES.md and the older prompts carry the new page description. The old shell is removed one release later.
+12b. Done 2026-11-12: Stacey ran the new layout ChatGPT test, 20 of 21 passed; step 17 was a narrow browser window, no defect (docs/reviews/test-reports/2026-11-12-new-layout.txt).
+15. Done 2026-11-12: step 16, the Subscription page and the limit banner (docs/briefs/step-16-subscription.md). Open: whether members on the plans DELA does not list need their own cards; a ChatGPT check of the page after Stacey has looked at it.
+14. Done 2026-11-12: test money cleared, live Stripe key and webhook in, live_payments on, the site marked live. Real test payments skipped by Stacey; the first real payment must be checked against Stripe. Left: pilot members on the access list, uptime monitor, restore drill, the fuller ChatGPT test, a virus scanner before confidential materials go back on.
+13. Done 2026-11-13: all 52 older prompts checked step by step; 26 carry an "Open point" line at the top saying what must be prepared before they are sent again (none is sent before the test data is cleared). The leftovers the check found in the screens and database texts are fixed (migration 0099).
+Not in this step: search, "+ New", the money chart, an admin date filter.
+

@@ -2,19 +2,27 @@
 
 Read docs/specs/00 (Program Guide) and the spec for the current phase before building. They are the source of truth for scope.
 Read STATUS.md first in every new session. It says what is built, what is live and what is waiting on Stacey.
+Then read docs/PLAN.md, the plan for what needs testing, what needs work and what comes next. Keep it up to date at the end of each step.
+docs/PILOT_CHECKS.md lists what still has to be seen working for real during the pilot (Stacey 2026-11-13). Add a line with every release that leaves something only real use can prove, and fill in the state and date when Stacey or a member reports a result.
 config/decisions.json holds every approved or proposed business number. Never hard-code a price, fee, limit or deadline in code; read it from settings.
 
 ## Owner
 Stacey. Not technical with GitHub. She installs code in Brilliant Directories and changes settings; she does not run tests.
 Live testing goes to ChatGPT through one ready-to-paste prompt per release.
+A check file sent to Stacey is the whole prompt and nothing else (Stacey 2026-11-19, a hard rule): she sends the file to the agent complete, without copying a part or editing it. No preface for her, no "copy below the line". What she must do herself goes in the chat message, not in the file.
+Agent tests (ChatGPT and Claude) must never make the agent search (Stacey 2026-11-05: searching burns credits). Start every prompt with the "How to work" block in docs/tests/AGENT-RULES.md, and write every step as "Go to" (the exact link), "Find" (the card heading, how far down, left or right), "Do" (the exact button or box name in quotes, as the screen writes it) and "Expect". Check names against the code or a rendered screen before sending. Mark any button that opens a browser OK/Cancel pop-up as (POP-UP) in Claude tests: Claude's browser cancels those pop-ups, so the prompt tells Claude to make the page answer OK first (see AGENT-RULES.md). Claude tests run in Stacey's own Chrome: tell her not to use hirelegalhelp.com in other tabs while one runs. No phone-width checks in agent tests. When Stacey can run two agents at once, split the tests into tracks (ChatGPT and Claude) that use different items so they do not collide.
+Group every test (ChatGPT prompts and by-hand steps) by login: all freelancer steps together, then all attorney steps, then the owner (admin area), so each account logs in once. Checks that depend on another account go in one short last group, "Check the results", saying which login each needs. Start each group with "Log in as ..." and end it with signing out. Each account logs in once per test, never more (Stacey 2026-11-05, after the bench test made her log in five times). When a flow goes back and forth between accounts (an invitation, then an answer, then a signature), Claude sets up the earlier states on the test site before the test, and the prompt says what was prepared, so each login group runs once.
 Writing style for anything she reads: plain, direct, no em dashes, no "it's not X, it's Y", no punchy negation strings.
 Every step Stacey must do is spelled out in full every time, even when it repeats an earlier step: the exact website or app, where to click, what to type or paste, and the file (sent again) or link. Never say "run the SQL" without saying where (Supabase, Lawfecta AI project, SQL Editor), and never assume she remembers an earlier message. Prefer doing a step yourself when a tool allows it.
+Say exactly where on the page each thing is: which card or heading it sits under, roughly how far down (top, middle, bottom of the page), and the button or box name in quotes. For example: 'On the Profile page, scroll down to the "Your profile" card, then to the "How you work" heading near the bottom; the "Usual hours" box is under "Time zone".' Never name a box or button without where to find it.
+Always give a direct, clickable link for every step: the exact page (for example https://www.hirelegalhelp.com/dela?tab=record), and for every file Stacey needs, send it again in that message and also link it on GitHub (https://github.com/SliceOfThanks/lawfecta/blob/<branch>/<path>). Never point her to a file or page without its link. Paste short prompts straight into the message as well.
+Anything Stacey must do in Brilliant Directories (members, plans, API keys, settings, pages) is given as one ready-to-paste prompt for her BD connector, in a code block, not as click-by-click steps (Stacey 2026-11-08). The prompt names the site (hirelegalhelp.com or lawfecta.com), says exactly what to create or change with every value, says what must not be touched, and ends by asking the connector to report what it did (IDs, plan, values) so she can paste the answer back. Widget code installs still go by hand.
 End every update to Stacey with three clear headings, in this order: "What you need to do next" (numbered steps, or "Nothing right now"), "Next steps in general" (where things stand), and "What I'll build next".
 
 ## Every build starts with a feature brief
 Before building any feature, write docs/briefs/<step>-<feature>.md from docs/briefs/TEMPLATE.md:
 Who, What, Where, When, Why, How it could go wrong, and Questions to make it better.
-Stacey answers the questions before the build starts. Build comprehensively: whole journeys for attorneys and freelancers, misuse and edge cases included, never a small slice.
+Stacey answers the questions before the build starts. Acceleration mode (Stacey 2026-11-19, until she ends it): Claude answers its own questions with its recommended choice, records each question and answer in the brief, builds, tests and releases, and tells Stacey the questions and answers when the release is ready to test, so she can ask for a revision. The critical actions in "Safety rules" and anything in Stripe, deleting data, acting as one of her accounts or changing a business number still wait for her words. Build comprehensively: whole journeys for attorneys and freelancers, misuse and edge cases included, never a small slice.
 Every release ends with one comprehensive ChatGPT test prompt that covers both sides, mistakes and misuse.
 
 ## Two sides, always separate
@@ -25,7 +33,7 @@ One person can hold both sides; each side has its own plan and nothing mixes.
 - Brilliant Directories (Lawfecta site): member accounts, logins, BD plans, admin. DELA never stores BD passwords.
 - Two Supabase projects: DELA Staging and DELA Live. All app data and secure work. Tables have RLS with no public policies; reach them only through the Edge Function `api` with the service role.
 - Code in this repo, served by jsDelivr, pinned to commit IDs (releases.json; git tags cannot be pushed).
-- Test accounts on the staging_testers list load the Staging copy; everyone else loads Live. Live shows nothing to anyone outside the access list until Stacey opens it.
+- Two BD sites, one per copy (Stacey 2026-11-03). hirelegalhelp.com is the test site: its widgets talk only to DELA Staging, and every new version goes there first. lawfecta.com is the main site: its widgets talk only to DELA Live and are installed there when DELA launches. In everything Stacey reads, Staging is called "the test site (hirelegalhelp.com)" and Live is "Live (lawfecta.com)". Testers test on hirelegalhelp.com; the staging_testers list is not needed. Live shows nothing to anyone outside the access list until Stacey opens it.
 - Money: Stripe Connect through a provider adapter. Stripe stays in test mode until Stacey turns on the live_payments switch.
 - AI: Lawfecta's OpenAI key by default; members may bring their own OpenAI or Anthropic key (BYOK). Never silently fall back to Lawfecta's key.
 - Email: BD internal email if BD can be triggered from Supabase, otherwise Brevo. All email goes through the mail adapter.
@@ -35,7 +43,7 @@ One person can hold both sides; each side has its own plan and nothing mixes.
 DELA-Auth (helper), DELA-App, DELA-Admin. Keep them tiny. BD widget rules: no backslashes, no regex functions, no example URLs with https://, no literal widget shortcodes in widget code, helper widgets start with <?php and end with ?>.
 
 ## Staging first, and only Stacey pushes to Live
-- Build and deploy only to DELA Staging. Never apply migrations, deploy functions or change settings on DELA Live, even if a tool allows it.
+- Build and deploy only to DELA Staging (the test site, hirelegalhelp.com). Never apply migrations, deploy functions or change settings on DELA Live, even if a tool allows it.
 - When a version is ready on Staging and the GitHub "Tests" run passed, record it: select dela_release_record(version, commit, api_version, migrations, notes, tests_run_url, breaking_migrations). Notes are plain words for Stacey. Then give her the ChatGPT test prompt and save her report with dela_release_attach_report.
 - A migration that removes or renames something older versions use goes in the breaking list; it blocks going back past it. Prefer splitting it so nothing breaks.
 - Pin every outside library to an exact version. Follow docs/RUNBOOK.md for monitoring, backups, restore drills and secret changes.
@@ -44,7 +52,7 @@ DELA-Auth (helper), DELA-App, DELA-Admin. Keep them tiny. BD widget rules: no ba
 - The current Lawfecta site stays unchanged. DELA is added next to it.
 
 ## Safety rules that never change
-- Confidential client data does not belong in DELA. Show the notice where people type or upload. Members are responsible for what they enter.
+- Sensitive data is never uploaded to DELA, only linked from the firm's own storage. Sensitive data means: SSNs and ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords. Client names, dates of birth, contact details, case numbers and case facts are normal data, stored only where the security rules allow (Stacey 2026-11-05, docs/briefs/step-6d-security-sensitive-data.md). Show the notice where people type or upload.
 - Money in integer cents. Financial and audit history is append-only; corrections are new records.
 - Every consequential command is idempotent and re-checks permission at the moment it runs.
 - Open decisions ship as a switch or a setting that is off, never as a guess.

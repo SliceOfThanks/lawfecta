@@ -15,6 +15,8 @@ async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POS
 
 async function open(browser, widget, uid, plan, opts) {
   const ctx = await browser.newContext(opts || { viewport: { width: 1200, height: 900 } });
+  // Step 43: the folded sections of "Agreement and work" are open, as with "Open all sections" (the folded page has its own checks in engagements-test.js)
+  await ctx.addInitScript((all) => { try { if (all) (localStorage.setItem("dela_eg_all", "1"), localStorage.setItem("dela_pf_all", "1")); else localStorage.removeItem("dela_eg_all"); } catch (e) { /* no storage */ } }, true);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "Checked in test" : undefined));
@@ -32,7 +34,7 @@ async function open(browser, widget, uid, plan, opts) {
 // Text inside the DELA shadow root
 // Opens a folded admin section by its id (sections remember their state only inside one browser)
 async function unfold(page, id) {
-  await dela(page).locator("#sec-" + id).evaluate((el) => { if (el.hidden) el.parentElement.querySelector("button[aria-controls]").click(); });
+  await dela(page).locator("#sec-" + id).evaluate((el, sid) => { if (el.hidden) el.parentElement.querySelector('button[aria-controls="sec-' + sid + '"]').click(); }, id);
   await page.waitForTimeout(200);
 }
 
@@ -42,6 +44,11 @@ async function text(page) {
   return page.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText);
 }
 const dela = (page) => page.locator(".dela-host");
+async function click(page, name) { await dela(page).getByRole("button", { name, exact: true }).first().click(); }
+async function waitFor(page, words, ms) {
+  const end = Date.now() + (ms || 10000);
+  for (;;) { const t = await text(page); if (t.includes(words)) return t; if (Date.now() > end) throw new Error("FAILED: never saw " + words); await page.waitForTimeout(150); }
+}
 
 (async () => {
   const browser = await chromium.launch();
@@ -65,6 +72,7 @@ const dela = (page) => page.locator(".dela-host");
     s = await open(browser, "DELA-Admin", 1, "");
     let t = await text(s.page);
     ok(t.includes("Release Control") && t.includes("Live setup") && t.includes("Version history"), "the admin area opens on Release Control");
+    ok(t.includes("One site for the pilot") && t.includes("Live: second copy, not set up") && t.includes("This site: ") && !t.includes("hirelegalhelp"), "with no second copy set up, Release Control says the pilot runs on one site");
     await dela(s.page).getByRole("tab", { name: "Overview" }).click();
     t = await text(s.page);
     ok(t.includes("Overview") && t.includes("Plans not linked to BD"), "owner opens the Overview");
@@ -91,10 +99,10 @@ const dela = (page) => page.locator(".dela-host");
     // Guide: a plain manual, first section open, the rest fold open on Show
     await dela(s.page).getByRole("tab", { name: "Guide" }).click();
     t = await text(s.page);
-    ok(t.includes("Start here") && t.includes("There are two copies of DELA") && !t.includes("Moves to Live") && t.includes("On this page"), "the Guide opens on Start here with other sections folded");
+    ok(t.includes("Start here") && t.includes("The pilot runs on one site, lawfecta.co") && !t.includes("Moves to Live") && t.includes("On this page"), "the Guide opens on Start here with other sections folded");
     await dela(s.page).getByRole("button", { name: "What a push moves" }).click();
     await s.page.waitForTimeout(300);
-    ok((await text(s.page)).includes("A push never copies data from Staging to Live"), "the Guide's contents link opens and shows what a push moves to Live");
+    ok((await text(s.page)).includes("A push never copies data from the test site to Live"), "the Guide's contents link opens and shows what a push moves to Live");
     await dela(s.page).getByRole("button", { name: "How a version gets to Live" }).click();
     await s.page.waitForTimeout(300);
     await s.page.screenshot({ path: path.join(SHOTS, "admin-guide.png"), fullPage: true });
@@ -138,12 +146,58 @@ const dela = (page) => page.locator(".dela-host");
     rows = await sql("select value from settings where key = 'engagement.minimum_cents'");
     ok(rows[0].value === 20000, "dollars typed in the admin area are saved as cents");
 
+    // A setting with one value per plan shows each plan and saves each box (Stacey's recorder check 2026-11-05: "[object Object] minutes")
+    await unfold(s.page, "set_process_recorder");
+    t = await text(s.page);
+    ok(!t.includes("[object Object]") && t.includes("Attorney Free: 20 minutes") && t.includes("Attorney Business: 60 minutes"), "per-plan settings read plainly");
+    const rrow = dela(s.page).locator("tr", { hasText: "Longest recording per plan" });
+    await rrow.getByRole("button", { name: "Change" }).click();
+    await dela(s.page).getByLabel("Attorney Free", { exact: true }).fill("25");
+    await dela(s.page).getByPlaceholder("Why (saved with the decision)").fill("Test");
+    await dela(s.page).getByRole("button", { name: "Save", exact: true }).click();
+    await s.page.waitForTimeout(400);
+    rows = await sql("select value from settings where key = 'recorder.max_minutes'");
+    ok(rows[0].value.att_free === 25 && rows[0].value.att_business === 60, "each plan's box saves its own number");
+
+    // Tech catalog (Step 4): upload Stacey's CSV, preview, confirm, pause one tool
+    await dela(s.page).getByRole("tab", { name: "Tech catalog" }).click();
+    await waitFor(s.page, "Upload a new catalog");
+    await dela(s.page).getByLabel("Tech catalog CSV").setInputFiles(path.join(__dirname, "..", "..", "data", "tech-catalog", "catalog-2026-11-05.csv"));
+    await click(s.page, "Check the file");
+    t = await waitFor(s.page, "This is the first catalog");
+    ok(t.includes("33 tools will be added") && (await sql("select count(*)::int n from tech_catalog_versions where state = 'active'"))[0].n === 0, "the upload is previewed and nothing changes before Confirm");
+    await click(s.page, "Confirm and replace the catalog");
+    t = await waitFor(s.page, "Tools in the catalog now (33)");
+    ok(t.includes("Clio Manage") && t.includes("In use"), "after Confirm the catalog lists every tool and the version is in use");
+    await dela(s.page).locator("tr", { hasText: "Clio Manage" }).getByRole("button", { name: "Pause" }).click();
+    await waitFor(s.page, "Clio Manage is paused");
+    ok((await sql("select count(*)::int n from tech_catalog_events where tool_id = 'clio-manage' and action = 'paused'"))[0].n === 1, "a tool can be paused from the admin area");
+
     // Switches
     await dela(s.page).getByRole("tab", { name: "Switches" }).click();
     await dela(s.page).getByLabel("DELA AI help").selectOption("staff");
     await s.page.waitForTimeout(300);
     rows = await sql("select state from feature_switches where key = 'ai_generation'");
     ok(rows[0].state === "staff", "owner turns a switch on for the Lawfecta Team only");
+    // Stacey 2026-11-12: sections A to Z with a shaded heading and a line saying what each is for, switches A to Z
+    // inside a section, and a search box
+    const sw = await s.page.evaluate(() => {
+      const root = document.querySelector(".dela-host").shadowRoot;
+      const bands = [...root.querySelectorAll("tr.sw-band")];
+      const names = bands.map((b) => b.querySelector(".sw-name").textContent).filter((n) => n !== "Other");
+      const firstRows = []; let el = bands[0].nextElementSibling;
+      while (el && !el.classList.contains("sw-band")) { firstRows.push(el.querySelector("strong").textContent.toLowerCase()); el = el.nextElementSibling; }
+      return { names, sortedNames: names.slice().sort((x, y) => x.toLowerCase() < y.toLowerCase() ? -1 : 1), firstRows, sortedRows: firstRows.slice().sort(),
+        about: bands.every((b) => b.querySelector(".sw-about").textContent.length > 20), bg: getComputedStyle(bands[0].querySelector("th")).backgroundColor, card: getComputedStyle(root.querySelector(".card")).backgroundColor };
+    });
+    ok(sw.names.length >= 6 && JSON.stringify(sw.names) === JSON.stringify(sw.sortedNames) && sw.firstRows.length > 1 && JSON.stringify(sw.firstRows) === JSON.stringify(sw.sortedRows), "Switches: sections are A to Z and so are the switches inside one: " + sw.names.join(", "));
+    ok(sw.about && sw.bg !== sw.card, "Switches: every section heading says what it is for and has its own background");
+    await dela(s.page).getByLabel("Find a switch").fill("stripe");
+    await s.page.waitForTimeout(200);
+    t = await text(s.page);
+    ok(t.includes("Real money through Stripe") && !t.includes("Member webhooks") && t.includes("switches shown"), "Switches: the search box narrows the list");
+    await s.page.screenshot({ path: path.join(SHOTS, "admin-switches.png"), fullPage: true });
+    await dela(s.page).getByLabel("Find a switch").fill("");
     await dela(s.page).getByRole("tab", { name: "Audit log" }).click();
     t = await text(s.page);
     ok(t.includes("switch changed") && t.includes("plan approved") && t.includes("setting changed"), "every change is in the audit log");
@@ -158,8 +212,8 @@ const dela = (page) => page.locator(".dela-host");
     ok(t.includes("Plan. Delegate.") && t.includes("Verification") && t.includes("Attorney Pro"), "attorney sees Attorney DELA on their plan");
     ok(t.includes("Delegate") && t.includes("Talent"), "attorney has the attorney tabs");
     ok(t.includes(" of 12 available") && !t.includes("Proposals sent per month"), "attorney sees attorney limits only, with the approved change");
-    ok(t.includes("Do not enter confidential client information"), "the confidential information notice shows");
-    ok(t.includes("Staging"), "staging badge shows");
+    ok(!t.includes("DELA is for operations work"), "Home has no client information banner; it shows where people type (Stacey 2026-11-05)");
+    ok(t.includes("Test site"), "the test site badge shows");
     await s.page.screenshot({ path: path.join(SHOTS, "attorney-home.png"), fullPage: true });
     await dela(s.page).getByRole("button", { name: "Talent" }).click();
     ok((await text(s.page)).includes("trusted bench"), "attorney tabs open their sections");
@@ -190,7 +244,7 @@ const dela = (page) => page.locator(".dela-host");
     ok(t.includes("Almost there"), "owner without a plan sees the setup message");
     await dela(s.page).getByRole("button", { name: "Account menu" }).click();
     ok((await text(s.page)).includes("Admin area"), "the account menu has the admin link for the Lawfecta Team");
-    await dela(s.page).getByRole("button", { name: "Notices" }).click();
+    await dela(s.page).locator("button.bell[aria-label^=Notifications]").first().click();
     await s.page.waitForTimeout(400);
     ok((await text(s.page)).includes("DELA test notice"), "the test notice arrives in Notices");
     await s.page.screenshot({ path: path.join(SHOTS, "notices.png") });
@@ -205,7 +259,7 @@ const dela = (page) => page.locator(".dela-host");
     await sql("select dela_release_record('v0.2.0', repeat('f', 40), 'api-0.4.0', array['0001_foundation_tables.sql', '0010_release_control.sql'], 'Release Control dashboard for pushes and going back', 'https://github.com/SliceOfThanks/lawfecta/actions/runs/2')");
     s = await open(browser, "DELA-Admin", 1, "");
     t = await text(s.page);
-    ok(t.includes("Built on Staging") && t.includes("v0.2.0") && t.includes("Set your release password"), "Release Control shows the next version and asks for a release password");
+    ok(t.includes("Built on the test site") && t.includes("v0.2.0") && t.includes("Set your release password"), "Release Control shows the next version and asks for a release password");
     ok(t.includes("Tick that you tested it") && t.includes("The ChatGPT test report is not saved yet"), "it says plainly why Push is not ready");
     ok(t.includes("1 addition (0010_release_control.sql)") && t.includes("going back stays safe"), "database changes and going back are explained");
     // Help: every section and number has a "?" that explains it in plain words
@@ -224,7 +278,7 @@ const dela = (page) => page.locator(".dela-host");
     await dela(s.page).getByRole("button", { name: "Save password" }).click();
     await s.page.waitForTimeout(500);
     ok((await text(s.page)).includes("Change your release password"), "release password saved");
-    await dela(s.page).getByLabel("I tested v0.2.0 on Staging").check();
+    await dela(s.page).getByLabel("I tested v0.2.0 on the test site").check();
     await s.page.waitForTimeout(500);
     ok(await dela(s.page).getByRole("button", { name: "Push to Live" }).isDisabled(), "Push stays off until the ChatGPT report is saved");
     await sql("select dela_release_attach_report((select id from releases where version = 'v0.2.0'), 'PASS: both sides, mistakes and misuse')");
@@ -378,6 +432,15 @@ const dela = (page) => page.locator(".dela-host");
     t = await text(s.page);
     ok(t.includes("Lawfecta Team only"), "members cannot open the admin area");
     ok(t.includes("You are signed in as") && t.includes("BD member 1100"), "the refusal says which account this browser is signed in with");
+    // Stacey 2026-11-19: the screen has its own "Sign out" (signed in as someone else) and "Log in" (not signed in)
+    ok(await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).count() === 1 && await dela(s.page).locator("#gate-login").count() === 0 && await dela(s.page).locator("#gate-dela").getAttribute("href") === "/dela", "a member on the admin page gets Sign out and a way to DELA");
+    await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).click();
+    await s.page.waitForURL(/logout/, { timeout: 8000 }).catch(() => {});
+    ok(/logout/.test(s.page.url()), "Sign out ends the session and goes to the website's log out page (" + s.page.url() + ")");
+    await s.ctx.close();
+    s = await open(browser, "DELA-Admin", 0, "");
+    t = await text(s.page);
+    ok(t.includes("Lawfecta Team only") && await dela(s.page).locator("#gate-login").count() === 1 && /login/.test(await dela(s.page).locator("#gate-login").getAttribute("href")) && await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).count() === 0, "not signed in: the admin page offers Log in, and no Sign out");
     await s.ctx.close();
 
     // Removing access takes effect on the next page load

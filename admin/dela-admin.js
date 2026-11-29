@@ -6,14 +6,16 @@
   if (!D || !root) return;
   var m = D.mount(root);
   var app = m.app;
+  D.markAi(app);
   var h = D.h;
   var api = D.client(root, function () { body(h("div", { class: "notice bad", text: "Your sign in ended. Refresh the page." })); });
   var boot = api.boot || {};
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["control", "Release Control"], ["guide", "Guide"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["team", "Lawfecta Team"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
-  var current = "control";
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+  // Someone whose only team role is "growth" starts on the one page they may open
+  var current = (me.staff || []).length && (me.staff || []).every(function (x) { return x === "growth"; }) ? "pipeline" : "control";
   var mainEl = null;
   var tabsEl = null;
 
@@ -43,16 +45,194 @@
     app.appendChild(h("div", { class: "wrap" }, h("div", { class: "card", style: "max-width:560px;margin:40px auto;text-align:center" },
       h("h1", { text: "Lawfecta Team only" }), h("p", { class: "muted", text: "This page is for the Lawfecta Team. Log in with a Lawfecta Team account." }),
       // Test accounts share look-alike addresses, so say plainly which account this browser is signed in with
-      me.person ? h("p", { class: "notice", style: "text-align:left", text: "You are signed in as " + (me.person.name || "a member") + (me.person.email ? " (" + me.person.email + ")" : "") + ", BD member " + me.person.bd_member_id + ". To use the admin area, log out of the website and log in with your Lawfecta Team account." }) : null)));
+      me.person ? h("p", { class: "notice", style: "text-align:left", text: "You are signed in as " + (me.person.name || "a member") + (me.person.email ? " (" + me.person.email + ")" : "") + ", BD member " + me.person.bd_member_id + ". To use the admin area, use \"Sign out\" below, then log in with your Lawfecta Team account." }) : null,
+      // Stacey 2026-11-19: this screen has its own way in and out, so nobody needs the website's header or footer here.
+      // Signed in as someone else: "Sign out" ends the DELA session and the website login, as in the member area.
+      // Not signed in: "Log in" opens the website's login page.
+      h("div", { class: "row", id: "gate-acts", style: "justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px" },
+        me.person ? h("button", { class: "blue", type: "button", id: "gate-signout", onclick: function (e) {
+          e.currentTarget.disabled = true;
+          var out = function () { location.href = root.getAttribute("data-logout-url") || "/logout"; };
+          api.signOut().then(out).catch(out);
+        } }, "Sign out") : h("a", { class: "btn blue", id: "gate-login", href: root.getAttribute("data-login-url") || "/login" }, "Log in"),
+        me.person ? h("a", { class: "btn ghost", id: "gate-dela", href: "/dela" }, "Open DELA") : null))));
     return;
   }
 
+  // ---------- Step 15: the admin area in the compact workspace (switch new_layout) ----------
+  // The pages sit in a sidebar, in groups that open and close; one account button holds My account, Appearance,
+  // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
+  var NLA = !!((me.switches || {}).new_layout);
+  var GROUPS = [["", ["control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "aifiles", "catalog", "trials", "usage", "code"]],
+    ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
+  var LABEL = { account: "My account" };
+  TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
+  function pref(key, val) {
+    try {
+      if (val === undefined) return JSON.parse(localStorage.getItem("dela.admin." + key) || "null");
+      localStorage.setItem("dela.admin." + key, JSON.stringify(val));
+    } catch (e) { /* the browser keeps no choices: the defaults apply */ }
+    return val === undefined ? null : val;
+  }
+  var sideSlot = null, whereEl = null, topEl = null, acctMenu = null, navSheet = null;
+  function svg(d) {
+    var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), pth = document.createElementNS(NS, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ic"); s.setAttribute("aria-hidden", "true"); pth.setAttribute("d", d); s.appendChild(pth);
+    return s;
+  }
+  function groupOf(tab) { var g = GROUPS.filter(function (x) { return x[1].indexOf(tab) >= 0; })[0]; return g ? g[0] : ""; }
+  function navList(inSheet) {
+    var folded = !inSheet && pref("folded") === true, open = pref("groups") || [];
+    var nav = h("nav", { class: inSheet ? "anav" : "nl-side anav" + (folded ? " mini" : ""), "aria-label": "Admin pages" });
+    if (!inSheet) nav.appendChild(h("div", { class: "nl-brand" }, D.logo(root, 32), h("b", { text: "LAWFECTA ADMIN" })));
+    if (!folded) GROUPS.forEach(function (g) {
+      var isOpen = !g[0] || open.indexOf(g[0]) >= 0 || g[0] === groupOf(current), gid = "ag-" + g[0].split(" ").join("-") + (inSheet ? "-s" : "");
+      if (g[0]) {
+        nav.appendChild(h("button", { class: "nl-group", type: "button", "aria-expanded": String(isOpen), "aria-controls": gid, onclick: function () {
+          var now = (pref("groups") || []).filter(function (x) { return x !== g[0]; });
+          if (!isOpen) now.push(g[0]);
+          pref("groups", now);
+          // The group that holds the page in view stays open
+          if (isOpen && g[0] === groupOf(current)) return;
+          redrawNav(g[0]);
+        } }, h("span", { text: g[0] }), svg(isOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6")));
+      }
+      var box = h("div", { class: "nl-items", id: gid, hidden: !isOpen });
+      g[1].forEach(function (k) {
+        box.appendChild(h("button", { class: "nl-item", type: "button", "aria-current": k === current ? "page" : null, onclick: function () { closeNavSheet(); go(k); } }, h("span", { class: "lbl", text: LABEL[k] })));
+      });
+      nav.appendChild(box);
+    });
+    if (!inSheet) {
+      nav.appendChild(h("div", { class: "nl-grow" }));
+      var word = folded ? "Expand sidebar" : "Collapse sidebar";
+      nav.appendChild(h("button", { class: "nl-item nl-fold", type: "button", "aria-label": folded ? word : null, "aria-expanded": String(!folded), title: folded ? word : null, onclick: function () { pref("folded", !folded); redrawNav(); var b = sideSlot.querySelector(".nl-fold"); if (b) b.focus(); } },
+        svg(folded ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"), h("span", { class: "lbl", text: word })));
+    }
+    return nav;
+  }
+  function fitNav() {
+    var s = sideSlot && sideSlot.firstChild;
+    if (!s || window.innerWidth < 900) return;
+    s.style.height = Math.max(320, window.innerHeight - Math.max(s.getBoundingClientRect().top, 0)) + "px";
+  }
+  function redrawNav(focusGroup) {
+    if (!sideSlot) return;
+    D.clear(sideSlot); sideSlot.appendChild(navList(false)); fitNav();
+    if (whereEl) whereEl.textContent = LABEL[current] || "";
+    if (navSheet) { var old = navSheet.sheet.querySelector(".anav"); if (old) old.replaceWith(navList(true)); }
+    if (focusGroup) {
+      var where = navSheet ? navSheet.sheet : sideSlot;
+      var b = [].filter.call(where.querySelectorAll(".nl-group"), function (x) { return x.textContent === focusGroup; })[0];
+      if (b) b.focus();
+    }
+  }
+  function closeAcct(back) {
+    if (!acctMenu) return;
+    acctMenu.remove(); acctMenu = null;
+    var b = topEl && topEl.querySelector(".acctbtn");
+    if (b) { b.setAttribute("aria-expanded", "false"); if (back) b.focus(); }
+  }
+  function openAcct() {
+    if (acctMenu) { closeAcct(true); return; }
+    var ap = me.appearance || {};
+    acctMenu = h("div", { class: "menu", role: "menu" },
+      h("div", { class: "small muted", style: "padding:8px 12px", text: me.person.name + " (" + me.staff.join(", ") + ")" }),
+      h("button", { role: "menuitem", type: "button", onclick: function () { closeAcct(); go("account"); } }, "My account"),
+      ap.on ? [h("div", { class: "small muted", style: "padding:8px 12px 2px", text: "Appearance" })].concat([["device", "Match my device"], ["light", "Light"], ["dark", "Dark"]].map(function (o) {
+        return h("button", { role: "menuitemradio", type: "button", "aria-checked": String(ap.mode === o[0]), onclick: function () {
+          api.post("/me/appearance", { mode: o[0] }).then(function (x) { if (!x.ok) throw x; me.appearance = { on: true, mode: x.mode }; D.setTheme(app, x.mode); closeAcct(true); ok("Appearance: " + o[1]); })
+            .catch(function (e) { fail(new Error((e && (e.reason || e.message)) || "error")); });
+        } }, (ap.mode === o[0] ? "\u2713 " : "") + o[1]);
+      })) : null,
+      h("a", { role: "menuitem", href: "/dela" }, "Member view"),
+      h("button", { role: "menuitem", type: "button", onclick: function () { api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; }); } }, "Sign out"));
+    topEl.appendChild(acctMenu);
+    topEl.querySelector(".acctbtn").setAttribute("aria-expanded", "true");
+    var first = acctMenu.querySelector("button");
+    if (first) first.focus();
+  }
+  function closeNavSheet(back) {
+    if (!navSheet) return;
+    navSheet.scrim.remove(); navSheet.sheet.remove();
+    document.documentElement.style.overflow = navSheet.overflow;
+    navSheet.behind.forEach(function (n) { n.removeAttribute("inert"); });
+    navSheet = null;
+    var b = topEl && topEl.querySelector(".amenu");
+    if (b) { b.setAttribute("aria-expanded", "false"); if (back) b.focus(); }
+  }
+  function openNavSheet() {
+    if (navSheet) { closeNavSheet(true); return; }
+    var head = h("b", { tabindex: "-1", text: "Admin pages" });
+    var sheet = h("div", { class: "nl-sheet full", role: "dialog", "aria-modal": "true", "aria-label": "Admin pages" },
+      h("div", { class: "nl-sheethead" }, head, h("button", { class: "nl-x", type: "button", "aria-label": "Close menu", onclick: function () { closeNavSheet(true); } }, svg("M6 6l12 12M18 6L6 18"))), navList(true));
+    var sc = h("div", { class: "nl-scrim", "aria-hidden": "true", onclick: function () { closeNavSheet(true); } });
+    sheet.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var f = sheet.querySelectorAll("button:not([hidden])"), list = [].filter.call(f, function (x) { return x.offsetParent !== null; }), at = sheet.getRootNode().activeElement;
+      if (e.shiftKey && (at === list[0] || at === head)) { e.preventDefault(); list[list.length - 1].focus(); }
+      else if (!e.shiftKey && at === list[list.length - 1]) { e.preventDefault(); list[0].focus(); }
+    });
+    var behind = [].slice.call(app.querySelectorAll(".nl-main"));
+    behind.forEach(function (n) { n.setAttribute("inert", ""); });
+    app.appendChild(sc); app.appendChild(sheet);
+    navSheet = { scrim: sc, sheet: sheet, behind: behind, overflow: document.documentElement.style.overflow };
+    document.documentElement.style.overflow = "hidden";
+    topEl.querySelector(".amenu").setAttribute("aria-expanded", "true");
+    head.focus();
+  }
+  function frameNew() {
+    D.setTheme(app, (me.appearance || {}).mode);
+    app.classList.add("nl");
+    whereEl = h("span", { class: "where", text: LABEL[current] || "" });
+    topEl = h("div", { class: "top" },
+      h("button", { class: "ghost small amenu", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: openNavSheet }, "Menu"),
+      whereEl,
+      h("span", { class: "badge " + (me.environment === "live" ? "C" : "stage"), title: me.environment === "live" ? "Live: lawfecta.co, real members" : "Test mode on lawfecta.co: test data only", text: me.environment === "live" ? "Live" : "Test site" }),
+      h("span", { class: "grow" }),
+      h("button", { class: "ghost small acctbtn", type: "button", "aria-haspopup": "true", "aria-expanded": "false", onclick: openAcct }, me.person.name + " (" + me.staff.join(", ") + ")"));
+    sideSlot = h("div", { class: "aside-slot" });
+    mainEl = h("div", { class: "wrap awide" });
+    tabsEl = null;
+    D.clear(app);
+    app.appendChild(h("div", { class: "nl-frame" }, sideSlot, h("div", { class: "nl-main" }, topEl, mainEl)));
+    redrawNav();
+    app.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeAcct(true); closeNavSheet(true); } });
+    app.addEventListener("click", function (e) { if (acctMenu && !(e.target.closest && (e.target.closest(".menu") || e.target.closest(".acctbtn")))) closeAcct(); });
+    window.addEventListener("scroll", fitNav, { passive: true });
+    window.addEventListener("resize", fitNav);
+  }
+  // The address follows the page, so a reload stays there and a link can open a page
+  function syncAddress() {
+    try { var u = new URL(location.href); if (u.searchParams.get("tab") === current) return; u.searchParams.set("tab", current); window.history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
+  }
+
   function frame() {
-    var top = h("div", { class: "top" }, h("span", { class: "brand" }, h("img", { src: D.asset(root, "brand/lawfecta-mark-96.png"), alt: "" }), h("b", { text: "LAWFECTA" }), h("span", { text: "DELA Admin" })));
-    top.appendChild(h("span", { class: "badge " + (me.environment === "live" ? "C" : "stage"), text: me.environment === "live" ? "Live" : "Staging" }));
+    if (NLA) { frameNew(); return; }
+    // "atop": the admin bar holds more buttons than the member bar, so on a narrow screen it wraps onto a second line
+    var top = h("div", { class: "top atop" }, h("span", { class: "brand" }, D.logo(root), h("span", { text: "DELA Admin" })));
+    top.appendChild(h("span", { class: "badge " + (me.environment === "live" ? "C" : "stage"), title: me.environment === "live" ? "Live: lawfecta.co, real members" : "Test mode on lawfecta.co: test data only", text: me.environment === "live" ? "Live" : "Test site" }));
     top.appendChild(h("span", { class: "grow" }));
     top.appendChild(h("span", { class: "small", style: "opacity:.85", text: me.person.name + " (" + me.staff.join(", ") + ")" }));
+    // How DELA looks, the same choice as in the member area (UX review Phase 4 part D)
+    var ap = me.appearance || {};
+    D.setTheme(app, ap.mode);
+    if (ap.on) {
+      var look = h("select", { "aria-label": "Appearance", class: "small", style: "background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:4px 10px" },
+        [["device", "Match my device"], ["light", "Light"], ["dark", "Dark"]].map(function (o) { return h("option", { value: o[0], text: o[1], selected: ap.mode === o[0], style: "color:#1c2230" }); }));
+      look.addEventListener("change", function () {
+        api.post("/me/appearance", { mode: look.value }).then(function (x) { if (!x.ok) throw x; me.appearance = { on: true, mode: x.mode }; D.setTheme(app, x.mode); ok("Appearance saved"); })
+          .catch(function (e) { fail(new Error((e && (e.reason || e.message)) || "error")); });
+      });
+      top.appendChild(look);
+    }
+    // My account: the team member's own sign-in email and where to change it and the password, without leaving the admin area
+    top.appendChild(h("button", { class: "btn small ghost", type: "button", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent", onclick: function () { go("account"); } }, "My account"));
     top.appendChild(h("a", { class: "btn small ghost", href: "/dela", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent" }, "Member view"));
+    // Sign out ends the DELA session, then logs out of Lawfecta too, the same as in the member area
+    top.appendChild(h("button", { class: "btn small ghost", type: "button", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent", onclick: function () {
+      api.signOut().then(function () { location.href = root.getAttribute("data-logout-url") || "/logout"; });
+    } }, "Sign out"));
     tabsEl = h("div", { class: "tabs", role: "tablist" });
     mainEl = h("div", { class: "wrap" });
     D.clear(app);
@@ -63,6 +243,7 @@
   }
 
   function drawTabs() {
+    if (NLA) { redrawNav(); syncAddress(); return; }
     D.clear(tabsEl);
     TABS.forEach(function (t) {
       tabsEl.appendChild(h("button", { role: "tab", "aria-selected": String(t[0] === current), onclick: function () { go(t[0]); } }, t[1]));
@@ -75,7 +256,31 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, team: team, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+  }
+
+  // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
+  // Stripe balance. If Stripe sends the balance to the bank by itself, a later payout to a freelancer fails.
+  // A balance can be below zero (refunds went out after the balance was paid to the bank): write it with the word minus
+  function bal(c) { return c < 0 ? "minus " + D.money(-c) : D.money(c); }
+  function stripeWarnings(d) {
+    var s = d.stripe_account, t = d.totals || {}, box = h("div", null);
+    if (!s) return box;
+    var words = { daily: "every day", weekly: "every week", monthly: "every month" };
+    if (s.payout_interval && s.payout_interval !== "manual") box.appendChild(h("p", { class: "notice bad", text: "Stripe sends Lawfecta's balance to the bank by itself, " + (words[s.payout_interval] || s.payout_interval) + ". Money held for milestones leaves Stripe before it is released, and a payout to a freelancer then fails. In Stripe, set the payout schedule to Manual, and move only Lawfecta's own fees to the bank." }));
+    if (typeof s.available_cents === "number") {
+      var short = s.available_cents < (t.held_now || 0);
+      box.appendChild(h("p", { class: short ? "notice bad" : "small muted", text: "Stripe balance available now: " + bal(s.available_cents) + ". Held for milestones in DELA: " + D.money(t.held_now || 0) + "." + (short ? " Stripe holds less than DELA owes. Payouts and releases can fail until the balance covers it." : "") }));
+    }
+    return box;
+  }
+
+  // ---------- My account ----------
+  // The signed-in team member's own account only. Other people's accounts are managed on the People page and on the website.
+  function accountTab() {
+    body(h("div", { style: "max-width:760px" }, h("h1", { text: "My account" }),
+      h("p", { class: "muted", text: "Signed in as " + me.person.name + " (" + me.staff.join(", ") + "). This page is about your own sign-in. It changes nothing for other members." }),
+      D.accountCard(me)));
   }
 
   // ---------- Guide ----------
@@ -86,27 +291,28 @@
     ["g_start", "Start here", "What this admin area is and how to read it", [
       { p: "DELA is the part of Lawfecta where solo attorneys hand work to freelance paralegals. This admin area is where the Lawfecta Team runs it: who can use DELA, plans and prices, which features are on, and sending new versions to members." },
       { terms: [
-        ["Two copies", "There are two copies of DELA, Staging (practice) and Live (real members). The badge at the top, next to DELA Admin, always says which one you are in."],
+        ["One site for the pilot", "The pilot runs on one site, lawfecta.co. Claude puts each new version on it after every automatic test has passed, and you test it there. The badge at the top, next to DELA Admin, says whether the site is still in test mode or is Live for real members."],
+        ["Two copies, later", "DELA can also run as two copies: a test site where every new version goes first, and Live for real members, which gets a version only when you push it. The Releases tab was built for that. It is not needed while there is one site."],
         ["The ? buttons", "Click a ? next to a title or number to see what it means. Click it again to close it."],
         ["Show and Hide", "Long sections fold. Click Show to open one and Hide to close it. This browser remembers your choice."],
       ] },
-      { note: "New here? Read Staging and Live, then How a version gets to Live, before you change anything." },
+      { note: "New here? Read One site for the pilot above first. Test site and Live, and How a version gets to Live, describe the two-copy setup that is not in use during the pilot." },
     ]],
-    ["g_copies", "Staging and Live", "The two copies of DELA and why there are two", [
+    ["g_copies", "Test site and Live", "How it works when a second copy is set up (not during the pilot)", [
       { two: [
-        ["Staging", "stage", ["The practice copy.", "Used by the Lawfecta Team and test accounts only.", "Every new version runs here first.", "Claude builds and changes things here."]],
+        ["Test site", "stage", ["Where you try every new version.", "Used by the Lawfecta Team and the people on its access list.", "Every new version runs here first, as soon as Claude finishes it.", "Claude builds and changes things here."]],
         ["Live", "live", ["The real copy.", "Used by real members.", "Changes only when you push a tested version.", "Claude never changes Live."]],
       ] },
-      { p: "Each copy has its own database. Nothing typed on Staging ever shows up for real members. If a new version has a problem, it shows up on Staging, where nobody real is affected." },
-      { terms: [["Test accounts", "Accounts on the Staging test account list (Access list tab) are sent to Staging even when they open DELA on the normal website. That is how testers try new versions safely."]] },
+      { p: "Each copy has its own database. Nothing typed on the test site ever shows up for real members. If a new version has a problem, it shows up on the test site, where nobody real is affected." },
+      { terms: [["Testers", "Testers use the test site. Add them to the access list in the test site's admin area. Nobody needs to be sent between sites."]] },
     ]],
     ["g_push", "How a version gets to Live", "The six steps, from Claude's build to members", [
-      { flow: ["Built on Staging", "Automatic tests", "Your ChatGPT test", "You mark it tested", "Push to Live", "15 minute watch"] },
+      { flow: ["Built on the test site", "Automatic tests", "Your ChatGPT test", "You mark it tested", "Push to Live", "15 minute watch"] },
       { steps: [
-        ["Built on Staging", "Claude builds the change and switches Staging to it. It appears at the top of Release Control as Ready to test."],
+        ["Built on the test site", "Claude builds the change and switches the test site to it. It appears at the top of Release Control as Ready to test."],
         ["Automatic tests", "GitHub runs every automatic test on that exact code. The step turns green only when all of them pass."],
-        ["Your ChatGPT test", "Claude gives you one test prompt. Paste it into ChatGPT and test Staging with it. Send ChatGPT's report to Claude, who saves it with the version."],
-        ["You mark it tested", "On Release Control, tick \"I tested this version on Staging and it is ready\"."],
+        ["Your ChatGPT test", "Claude gives you one test prompt. Paste it into ChatGPT and test the site with it. Send ChatGPT's report to Claude, who saves it with the version."],
+        ["You mark it tested", "On Release Control, tick \"I tested this version on the test site and it is ready\"."],
         ["Push to Live", "Click Push to Live, enter your release password, then the 6 digit code sent to you. The button stays grey until steps 1 to 4 are done, and says what is missing."],
         ["15 minute watch", "Release Control shows each part of the push as it happens. Live is then checked every minute for 15 minutes. If all is well, the version shows as Live now."],
       ] },
@@ -116,7 +322,7 @@
         ["Moves to Live", "ok", ["New screens.", "New server code.", "New database parts the version needs, such as a new table. These only add; nothing members saved is removed or changed."]],
         ["Stays on its own copy", "soft", ["Everything people did or entered: accounts, projects, messages, the audit log.", "Settings, plans, prices and switches.", "The access list and test accounts."]],
       ] },
-      { note: "A push never copies data from Staging to Live. A price you change on Staging changes Staging only. To change it for real members, open the admin area on Live (the badge says Live) and make the same change there." },
+      { note: "A push never copies data from the test site to Live. A price you change on the test site changes the test site only. To change it for real members, open the admin area on Live (the badge says Live) and make the same change there." },
       { p: "A brand new setting that comes with a version arrives on Live with its starting value. If it is still Open or Suggested, decide it on Live before you switch that feature on." },
     ]],
     ["g_back", "Going back", "Returning Live to an earlier version", [
@@ -130,23 +336,24 @@
     ]],
     ["g_wrong", "When something goes wrong", "Pause, alerts and where to look", [
       { terms: [
-        ["Emergency pause", "On the Live Overview tab, pause all of DELA or one part (for example payments or AI help) in one click, with no push. Members see a short message. The Lawfecta Team keeps access. Turn it off the same way."],
+        ["Emergency pause", "On the Live Overview page, pause all of DELA or one part (for example payments or AI help) in one click, with no push. Members see a short message. The Lawfecta Team keeps access. Turn it off the same way."],
         ["Alerts", "You get an email (and a text, once texts are set up) when Live fails 3 health checks in a row, when a push fails, when DELA goes back by itself, and after 5 wrong release passwords."],
-        ["Problems count", "Problems, last 24 hours on Release Control should be 0. If not, open the Jobs tab to see what failed and tell Claude."],
+        ["Problems count", "Problems, last 24 hours on Release Control should be 0. If not, open the Jobs page to see what failed and tell Claude."],
       ] },
       { note: "When in doubt, pause first, then tell Claude. A pause is safe and quick to undo." },
     ]],
-    ["g_tabs", "Every tab", "What each tab at the top is for", [
+    ["g_tabs", "Every page", "What each page in the menu is for", [
       { terms: [
-        ["Release Control", "Where versions go from Staging to Live: both copies, the next version and its steps, Push to Live, history, activity and one-time setup."],
+        ["Release Control", "Where versions go from the test site to Live: both copies, the next version and its steps, Push to Live, history, activity and one-time setup."],
         ["Guide", "This page."],
         ["Overview", "A quick picture of this copy: people using it, who was turned away, open decisions, paused parts, the emergency pause and a test notice button."],
-        ["Access list", "Who may open DELA while it is not open to everyone, added by BD member ID. The second list holds test accounts that Live sends to Staging."],
-        ["People", "Everyone who has opened DELA, with their side (attorney or freelancer) and plan. Give someone a plan for testing, or place a hold."],
-        ["Plans", "The eight plans, four per side, with price, fee and limits. Changes start as a draft and apply only when you approve them."],
+        ["Access list", "Who may open DELA while it is not open to everyone, added by BD member ID. The second list holds test accounts that Live sends to the test site."],
+        ["People", "Everyone who has opened DELA, with their workspace (attorney or freelancer) and plan. Give someone a plan for testing, or place a hold."],
+        ["Plans", "The eight plans, four per workspace, with price, fee and limits. Changes start as a draft and apply only when you approve them."],
         ["Settings", "Every business number (fees, minimums, deadlines, limits), grouped by topic. Each change keeps the old value, records why, and can be undone."],
         ["Switches", "Features stay off until you switch them on: Lawfecta Team only first, then Access list, then Everyone."],
-        ["Lawfecta Team", "The people who run DELA and their roles: owner, reviewer, support, finance."],
+        ["Lawfecta Team", "The people who run DELA and their roles: owner, reviewer, support, finance, growth."],
+        ["Pipeline", "Attorneys the team is reaching out to: the counts by stage, who is stuck, and the address of the Team connector for ChatGPT and Claude."],
         ["Holds", "Pause new actions for one person while you check something, then release with a note."],
         ["Audit log", "Every sign in, refusal and change, with who and when. Nobody can edit or delete it."],
         ["Jobs", "Background work DELA does every minute, such as emails and reminders, and anything that failed and why."],
@@ -154,11 +361,11 @@
     ]],
     ["g_who", "Who does what", "Claude, GitHub, you, and the services behind DELA", [
       { terms: [
-        ["Claude", "Builds and tests every change, puts it on Staging, writes the notes for each version and the ChatGPT test prompt. Never touches Live."],
+        ["Claude", "Builds and tests every change, puts it on the test site, writes the notes for each version and the ChatGPT test prompt. Never touches Live."],
         ["GitHub", "Stores the code, runs the automatic tests, and does the push to Live after you approve it."],
         ["You (owner)", "Test with ChatGPT, mark versions tested, push to Live, go back if needed, and make the business decisions on Live."],
         ["Brilliant Directories", "The website, member accounts and logins. DELA sits inside BD pages and never sees BD passwords."],
-        ["Supabase", "Where DELA's data and server code live. Staging and Live are two separate Supabase projects."],
+        ["Supabase", "Where DELA's data and server code live. The test site and Live are two separate Supabase projects."],
       ] },
     ]],
     ["g_words", "Words you will see", "Short meanings for the terms on these pages", [
@@ -175,6 +382,44 @@
         ["Open", "Not decided yet. DELA uses a safe default."],
       ] },
     ]],
+    // Step 93b (Stacey 2026-11-27): when, where, how and why to get data back from a backup. The pictures were taken
+    // in Supabase on 27 November 2026, up to the screen that shows the cost; no restore was run.
+    ["g_backup", "Getting data back from a backup", "When you would need it, where it is done, how, why, and what it costs", [
+      { p: "Why: DELA's database holds every workspace, document, gig, agreement, message and money record. If it is damaged, by a mistake, a bad release or a problem at Supabase, a backup is the only way back. Supabase makes one backup of the database every day by itself and keeps the last seven." },
+      { note: "No restore has been tested yet. On 27 November 2026 Stacey decided not to pay for a test copy for now. Until one test has been done, treat a restore as unproven, and do the first one as a test copy (the first way below), never straight over the live site." },
+      { terms: [
+        ["What is in a backup", "The database: members' workspaces, documents and their versions, gigs, agreements, messages, the ledger, settings and switches."],
+        ["What is not", "Files that members uploaded (they stay in Supabase Storage and a database restore does not touch them), the code (it is in GitHub), the secret keys for Stripe, the website, Brevo and the AI providers (a copy does not carry them), and members' logins and plans (they are on the website, which has its own backups)."],
+        ["How much can be lost", "Everything written after the backup you choose. With one backup a day, that is up to 24 hours of work."],
+        ["What it costs", "Restoring over the live site costs nothing. A separate copy is charged like any Supabase project while it exists: on 27 November 2026 the screen read 9.68 US dollars a month. Supabase charges by the hour, so a copy deleted the same day should come to a few cents (an estimate, not a quote)."],
+        ["Where", "In Supabase, not in DELA: the project \"Lawfecta AI\", left menu \"Database\", then \"Backups\". Only the owner's Supabase login can open it."],
+      ] },
+      { two: [
+        ["A separate copy (safe)", "ok", ["To test that backups work, once every three months", "To look at how something was yesterday without changing today", "To take back one thing that was deleted by mistake: Claude reads it from the copy and puts it into the live site", "The live site is never touched, and nobody is offline"]],
+        ["Over the live site (last resort)", "warn", ["Only when the live data is damaged so badly that going back a day is better than repairing it", "Everything written since that backup is lost for every member", "The site is offline while it runs", "Only the owner starts it, after Claude has written down what would be lost"]],
+      ] },
+      { p: "How, the first way: a separate copy. Five steps." },
+      { steps: [
+        ["Open the backups page.", "Sign in to Supabase and open the project \"Lawfecta AI\". In the left menu click \"Database\", then \"Backups\", then the tab \"Restore to new project\". You see one line for each of the last seven days, each marked \"COMPLETED\".", "1-backups-list.jpg", "https://supabase.com/dashboard/project/ojshgsxgsypbywtqhkch/database/backups/restore-to-new-project"],
+        ["Choose the backup.", "Click \"Restore\" at the right end of the line you want: the top line for a test, or the last one from before the damage. A panel opens that lists what is copied and what is not. Click the green button \"Continue\".", "2-restore-panel.jpg"],
+        ["Name the copy and give it a password.", "In the box \"New Project Name\" type a name that cannot be taken for the live one, such as \"DELA restore drill\". Under \"Database password\" click the underlined words \"Generate a password\". You do not need to keep it for a test.", "3-name-and-password.jpg"],
+        ["Read the cost, then confirm.", "Scroll to the bottom of the panel. It shows what the copy costs each month, and a warning that its disk is larger than your Spend Cap allows (the restore still completes). If you agree, click the green button \"Restore to new project\". This spends money, so only the owner clicks it.", "4-cost-and-confirm.jpg"],
+        ["Tell Claude, then delete the copy.", "The copy shows in your list of projects after a few minutes. Tell Claude \"the restore is done\". Claude counts the members, workspaces, documents, gigs, agreements and messages in the copy, compares them with the live site and writes the result down. Then open the copy, click \"Project Settings\" at the bottom of the left menu, then \"General\", and click \"Delete project\" at the bottom of that page. Before you click, check that the name at the top of the page is the copy's name and not \"Lawfecta AI\"."],
+      ] },
+      { p: "How, the second way: over the live site. Five steps. Do this only with Claude in the conversation." },
+      { steps: [
+        ["Stop new writing.", "In this admin area open \"Security\" in the menu group \"Safety\" and turn on the emergency pause, so nobody saves anything while the data goes back."],
+        ["Open the scheduled backups.", "In Supabase open the project \"Lawfecta AI\", left menu \"Database\", \"Backups\", tab \"Scheduled backups\".", "", "https://supabase.com/dashboard/project/ojshgsxgsypbywtqhkch/database/backups/scheduled"],
+        ["Choose the last good backup.", "Find the last line from before the damage and click \"Restore\" on it. Read the warning: everything written after that backup is lost."],
+        ["Confirm and wait.", "Confirm. The project is offline for some minutes. Wait until it shows as healthy again, then tell Claude."],
+        ["Claude checks, then you open the site again.", "Claude checks the counts and the health address, puts back any database change that was released after the backup, and tells you what was lost. Then turn the emergency pause off."],
+      ] },
+      { terms: [
+        ["If the whole project is gone", "The copy from the first way becomes the new home. It then needs, in this order: the server function put on it again (Claude), every secret key typed in again (you), the worker that runs every minute (Claude), and the three website widgets pointed at the new address (you, with code Claude sends). Uploaded files are not in the copy."],
+        ["Back to any minute", "Supabase sells an add-on, \"Point in time\", that can go back to any minute instead of the last daily backup. It is the second tab on the Backups page. Worth turning on once real money moves every day. Your decision."],
+        ["How you would know", "The six-hour check (menu \"Jobs\") and the uptime alert tell you when something is wrong. Neither one restores anything by itself."],
+      ] },
+    ]],
   ];
 
   function guideBlock(b) {
@@ -184,7 +429,10 @@
       return h("li", null, h("i", { "aria-hidden": "true", text: String(i + 1) }), h("span", { text: t }));
     }));
     if (b.steps) return h("ol", { class: "gd-steps" }, b.steps.map(function (s, i) {
-      return h("li", null, h("i", { "aria-hidden": "true", text: String(i + 1) }), h("div", null, h("b", { text: s[0] }), h("span", { text: s[1] })));
+      // A step may carry a picture of the screen (kept with the code, under docs/images/recovery) and a link to the page
+      var link = s[3] && s[3].indexOf("https://") === 0 ? h("a", { class: "gd-link", href: s[3], target: "_blank", rel: "noopener", text: "Open this page" }) : null;
+      var pic = s[2] ? h("img", { class: "gd-img", loading: "lazy", alt: "The screen for this step: " + s[0], src: (root.getAttribute("data-base") || "") + "/docs/images/recovery/" + s[2] }) : null;
+      return h("li", null, h("i", { "aria-hidden": "true", text: String(i + 1) }), h("div", null, h("b", { text: s[0] }), h("span", { text: s[1] }), link, pic));
     }));
     if (b.terms) return h("dl", { class: "gd-terms" }, b.terms.map(function (t) {
       return h("div", null, h("dt", { text: t[0] }), h("dd", { text: t[1] }));
@@ -227,13 +475,13 @@
         h("div", { class: "grid" },
           stat("People who opened DELA", d.people, d.signed_in_7d + " in the last 7 days", "ov_people"),
           stat("On the access list", d.access_list, null, "ov_access"),
-          stat("Staging test accounts", d.staging_testers, null, "ov_testers"),
           stat("Turned away (7 days)", d.denied_7d, "Not on the access list", "ov_denied"),
           stat("Decisions to make", (dec.O || 0) + (dec.R || 0), (dec.O || 0) + " open, " + (dec.R || 0) + " suggested, " + (dec.G || 0) + " need a gate", "ov_decisions"),
-          stat("Plans not linked to BD", d.unmapped_plans, "Link them on the Plans tab", "ov_unmapped"),
+          stat("Plans not linked to BD", d.unmapped_plans, "Link them on the Plans page", "ov_unmapped"),
           stat("Switches on", d.switches_on, null, "ov_switches"),
           stat("Active holds", d.holds_active, null, "ov_holds")),
         emergencyCard(),
+        guideCard(),
         h("div", { class: "card" }, titled("h2", "Check notices", "ov_notices"),
           h("p", { class: "muted small", text: "Sends a test notice to you. Email uses the service in the email.sender setting (log means it is recorded, not sent)." }),
           h("div", { class: "row" },
@@ -244,9 +492,35 @@
     }).catch(fail);
   }
 
+  // ---------- The DELA guide (step 13): how many members it reaches and where they are ----------
+  var GUIDE_STEPS = { firm: "Tell DELA about the firm", agency_profile: "Agency profile", pick_task: "Pick a first task", approve_playbook: "Approve the playbook", delegate: "Hand off steps", continue_delegation: "Handing off",
+    verify: "License check before posting", post_gig: "Post the gig", invite: "Invite freelancers", review_proposals: "Compare proposals", next_task: "Next task",
+    profile: "Finish the profile", verify_linkedin: "LinkedIn check", verify_waiting: "Waiting on the LinkedIn check", availability: "Confirm availability",
+    invitations: "Answer invitations", new_gigs: "New gigs that fit", first_proposal: "First proposal", teach: "Teach DELA", restricted: "On hold" };
+  function guideCard() {
+    var box = h("div", { class: "card" }, h("h2", { text: "DELA guide" }), h("p", { class: "muted small", text: "Loading..." }));
+    api.get("/admin/guide").then(function (r) {
+      var d = r.data || {};
+      D.clear(box);
+      box.appendChild(h("h2", { text: "DELA guide" }));
+      box.appendChild(h("p", { class: "muted small", text: "The proactive chat on members' Home pages, in the last 30 days. Each member is counted once per step they reached." }));
+      box.appendChild(h("div", { class: "grid" },
+        h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Members who saw it" }), h("div", { class: "stat", text: String(d.people || 0) })),
+        h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Buttons chosen" }), h("div", { class: "stat", text: String(d.chose || 0) })),
+        h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Questions answered" }), h("div", { class: "stat", text: String(d.ai_replies || 0) })),
+        h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Paused" }), h("div", { class: "stat", text: String(d.paused || 0) })),
+        h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Gig alerts sent today" }), h("div", { class: "stat", text: String(d.alerts_today || 0) }))));
+      var steps = Object.keys(d.steps || {});
+      box.appendChild(steps.length ? h("ul", { class: "list" }, steps.sort(function (a, b) { return d.steps[b] - d.steps[a]; }).map(function (k) {
+        return h("li", { class: "small" }, h("strong", { text: GUIDE_STEPS[k] || k }), ": " + d.steps[k] + (d.steps[k] === 1 ? " member" : " members"));
+      })) : h("p", { class: "muted small", text: "No member has seen the guide yet." }));
+    }).catch(function () { D.clear(box); box.appendChild(h("h2", { text: "DELA guide" })); box.appendChild(h("p", { class: "muted small", text: "Could not load the guide numbers." })); });
+    return box;
+  }
+
   // ---------- Emergency pause (no push needed; members see a short message, the team keeps working) ----------
 
-  var PAUSE_AREAS = [["all", "All of DELA"], ["ai", "AI help"], ["checkout", "New payments"], ["payouts", "Payouts"], ["renewals", "Monthly renewals"], ["external", "Outside connections"], ["email", "Emails"]];
+  var PAUSE_AREAS = [["all", "All of DELA"], ["ai", "AI help"], ["checkout", "New payments"], ["payouts", "Payouts"], ["renewals", "Monthly renewals"], ["external", "Outside connections"], ["email", "Emails"], ["connector", "ChatGPT and Claude connector"], ["confidential", "Confidential materials"]];
   function emergencyCard() {
     var box = h("div", { class: "card" }, titled("h2", "Emergency pause", "ov_pause"), h("p", { class: "muted small", text: "Loading..." }));
     api.get("/admin/pause").then(function (r) {
@@ -286,17 +560,15 @@
       };
       var idIn = h("input", { type: "number", min: "1", placeholder: "BD member ID", "aria-label": "BD member ID" });
       var noteIn = h("input", { placeholder: "Note (for example: test attorney)", "aria-label": "Note" });
-      var chIn = h("select", { "aria-label": "List" }, h("option", { value: "access", text: "Access list (may open this copy of DELA)" }), h("option", { value: "staging_tester", text: "Staging test account (Live sends them to Staging)" }));
       body(h("div", null,
         pageHead("Access list", "acc"),
         h("p", { class: "muted", text: "Find a member's ID in BD admin under Members. The Lawfecta Team can always open DELA." }),
-        ownerOnly(h("div", { class: "card" }, titled("h2", "Add someone", "acc_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, noteIn, chIn,
+        ownerOnly(h("div", { class: "card" }, titled("h2", "Add someone", "acc_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, noteIn,
           h("button", { onclick: function () {
-            api.post("/admin/access/grant", { bd_member_id: idIn.value, channel: chIn.value, note: noteIn.value }).then(check).then(function (d) { ok(d.duplicate ? "Already on that list" : "Added"); access(); }).catch(fail);
+            api.post("/admin/access/grant", { bd_member_id: idIn.value, channel: "access", note: noteIn.value }).then(check).then(function (d) { ok(d.duplicate ? "Already on that list" : "Added"); access(); }).catch(fail);
           } }, "Add")))),
-        section("acc_list", "May open DELA", "acc_list", true, h("span", { class: "badge", text: String(rows.filter(function (a) { return a.channel === "access"; }).length) }), list("access")),
-        section("acc_staging", "Staging test accounts", "acc_staging", true, h("span", { class: "badge", text: String(rows.filter(function (a) { return a.channel === "staging_tester"; }).length) }),
-          [h("p", { class: "muted small", style: "margin-top:8px", text: "These accounts load the Staging copy with test data and Stripe test mode. Add them on the Live admin area. On Staging, add them to the access list too." }), list("staging_tester")])));
+        // The "Test site account" list is gone: each site has its own members (AI review 0.9.0, security 5)
+        section("acc_list", "May open DELA", "acc_list", true, h("span", { class: "badge", text: String(rows.filter(function (a) { return a.channel === "access"; }).length) }), list("access"))));
     }).catch(fail);
   }
 
@@ -305,19 +577,46 @@
   var planList = null;
   function loadPlans() { return planList ? Promise.resolve(planList) : api.get("/admin/plans").then(function (r) { planList = r.data; return planList; }); }
 
+  var peopleQ = "";
+  // Step 26: every firm logo, with a way to take one down. The firm's owner is told the reason.
+  function firmLogosCard(card) {
+    api.get("/admin/firm-logos").then(check).then(function (d) {
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Firm logos" }));
+      card.appendChild(h("p", { class: "muted", text: "Logos that firms uploaded. Freelancers see them next to the firm's name. Remove one only when it is offensive, misleading or not the firm's own; the firm's owner is told your reason and can upload another." }));
+      var list = d.logos || [];
+      if (!list.length) { card.appendChild(h("p", { class: "muted", text: "No firm has uploaded a logo yet." })); return; }
+      card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["Logo", "Firm", "Owner", "Uploaded", "Action"].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, list.map(function (l) {
+          return h("tr", null,
+            h("td", { "data-label": "Logo" }, l.logo_url ? h("img", { src: l.logo_url, alt: "Logo of " + l.firm, style: "width:56px;height:56px;object-fit:contain;border:1px solid #e6e7ec;border-radius:8px;background:#fff" }) : h("span", { class: "muted", text: "Could not be shown" })),
+            h("td", { "data-label": "Firm", text: l.firm || "" }), h("td", { "data-label": "Owner", text: (l.owner || "") + (l.bd_member_id ? " (" + l.bd_member_id + ")" : "") }),
+            h("td", { "data-label": "Uploaded", text: D.dateTime(l.updated_at) }),
+            h("td", { "data-label": "Action" }, h("button", { class: "ghost small", type: "button", "aria-label": "Remove the logo of " + l.firm, onclick: function () {
+              var why = prompt("Why are you removing this logo? The firm's owner is told this reason.");
+              if (why === null) return;
+              if (!why.trim()) { fail(new Error("Write a reason first.")); return; }
+              api.post("/admin/firm-logos/remove", { org_id: l.org_id, reason: why }).then(check).then(function () { ok("Logo removed. The owner was told."); firmLogosCard(card); }).catch(fail);
+            } }, "Remove logo")));
+        })))));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Firm logos" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
   function people(q) {
+    peopleQ = q || "";
     Promise.all([api.get("/admin/people?q=" + encodeURIComponent(q || "")), loadPlans()]).then(function (res) {
       var rows = res[0].data;
       var plansData = res[1].plans;
       var qIn = h("input", { placeholder: "Search name, email or BD member ID", value: q || "", "aria-label": "Search" });
+      var logos = h("div", { class: "card", id: "firm-logos" }, h("h2", { text: "Firm logos" }), h("p", { class: "muted", text: "Loading..." }));
+      firmLogosCard(logos);
       body(h("div", null,
         pageHead("People", "people"),
         h("div", { class: "row" }, qIn, h("button", { onclick: function () { people(qIn.value); } }, "Search")),
         h("div", { class: "card scroll" }, h("table", null,
-          h("thead", null, h("tr", null, h("th", { text: "Person" }), h("th", { text: "Sides and plans" }), h("th", { text: "Flags" }), h("th", { text: "Actions" }))),
+          h("thead", null, h("tr", null, h("th", { text: "Person" }), h("th", { text: "Workspaces and plans" }), h("th", { text: "Flags" }), h("th", { text: "Actions" }))),
           h("tbody", null, rows.map(function (p) {
-            var sides = p.sides.length ? p.sides.map(function (s) { return h("div", { text: D.SIDE[s.side] + ": " + s.plan_code + (s.plan_source === "staff_grant" ? " (set by team)" : "") }); }) : h("span", { class: "muted", text: "No side yet" });
-            var flags = [p.staff.length ? "Team: " + p.staff.join(", ") : "", p.access ? "Access list" : "", p.staging_tester ? "Staging tester" : "", p.status !== "active" ? p.status : ""].filter(Boolean).join(" | ");
+            var sides = p.sides.length ? p.sides.map(function (s) { return h("div", { text: D.SIDE[s.side] + ": " + s.plan_code + (s.plan_source === "staff_grant" ? " (set by team)" : "") }); }) : h("span", { class: "muted", text: "No workspace yet" });
+            var flags = [p.staff.length ? "Team: " + p.staff.join(", ") : "", p.access ? "Access list" : "", p.staging_tester ? "Test site tester" : "", p.status !== "active" ? p.status : ""].filter(Boolean).join(" | ");
             return h("tr", null,
               h("td", null, h("strong", { text: p.name || "(no name)" }), h("div", { class: "muted small", text: "BD " + p.bd_member_id + (p.email ? " | " + p.email : "") }), h("div", { class: "muted small", text: "Last seen " + D.dateTime(p.last_seen_at) })),
               h("td", null, sides), h("td", { class: "small", text: flags }),
@@ -327,21 +626,21 @@
                 api.post("/admin/holds", { bd_member_id: p.bd_member_id, reason: why, severity: "medium" }).then(check).then(function () { ok("Hold placed"); }).catch(fail);
               } }, "Place hold")));
           })))),
-        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." })));
+        h("p", { class: "muted small", text: "Showing up to 50 people, most recently seen first." }), logos));
     }).catch(fail);
   }
 
   function sideForm(p, plansData) {
-    var sel = h("select", { "aria-label": "Plan to give" }, h("option", { value: "", text: "Give a side and plan..." }),
+    var sel = h("select", { "aria-label": "Plan to give" }, h("option", { value: "", text: "Give a workspace and plan..." }),
       plansData.map(function (pl) { return h("option", { value: pl.side + ":" + pl.code, text: pl.name }); }));
     var wrap = h("div", { class: "row" }, sel, h("button", { class: "small", onclick: function () {
       if (!sel.value) return;
       var parts = sel.value.split(":");
-      api.post("/admin/sides/grant", { bd_member_id: p.bd_member_id, side: parts[0], plan_code: parts[1] }).then(check).then(function () { ok("Done. It applies on their next page load."); people(); }).catch(fail);
+      api.post("/admin/sides/grant", { bd_member_id: p.bd_member_id, side: parts[0], plan_code: parts[1] }).then(check).then(function () { ok("Done. It applies on their next page load."); people(peopleQ); }).catch(fail);
     } }, "Give"));
     p.sides.filter(function (s) { return s.plan_source === "staff_grant"; }).forEach(function (s) {
       wrap.appendChild(h("button", { class: "ghost small", onclick: function () {
-        api.post("/admin/sides/release", { bd_member_id: p.bd_member_id, side: s.side }).then(check).then(function () { ok("Back on their BD plan from their next sign in"); people(); }).catch(fail);
+        api.post("/admin/sides/release", { bd_member_id: p.bd_member_id, side: s.side }).then(check).then(function () { ok("Back on their BD plan from their next sign in"); people(peopleQ); }).catch(fail);
       } }, "Use BD plan for " + D.SIDE[s.side]));
     });
     return wrap;
@@ -395,7 +694,8 @@
     var base = p.draft || p.approved;
     var monthly = h("input", { type: "number", min: "0", step: "0.01", value: dollars(base.monthly_cents), "aria-label": "Monthly price in dollars" });
     var annual = h("input", { type: "number", min: "0", step: "0.01", value: dollars(base.annual_cents), placeholder: "Leave empty for no yearly price", "aria-label": "Yearly price in dollars" });
-    var fee = h("input", { type: "number", min: "0", max: "50", step: "0.01", value: String(base.fee_bps / 100), "aria-label": "Fee percent" });
+    // Step 97a: every standard plan shows the fee that is charged, so the box is read only (the server refuses another number)
+    var fee = h("input", { type: "number", min: "0", max: "50", step: "0.01", value: String(base.fee_bps / 100), "aria-label": "Fee percent", id: "plan-fee", disabled: true });
     var bd = h("input", { type: "number", min: "1", value: p.bd_plan_id ? String(p.bd_plan_id) : "", placeholder: "BD plan ID", "aria-label": "BD plan ID" });
     var note = h("input", { placeholder: "Why this change (saved with the version)", value: base.note || "", style: "width:100%" });
     var inputs = {};
@@ -423,7 +723,8 @@
         h("label", { text: "Monthly price (dollars)" }), monthly,
         h("label", { text: "Yearly price (dollars)" }), annual,
         h("label", null, "Platform fee this side pays (percent of the project price) ", tipPair("plan_fee")[0]), fee,
-        h("p", { class: "muted small", text: "The minimum fee per side is a separate setting (fees.floor_cents_per_party), on the Settings tab." }),
+        h("p", { class: "muted small", id: "plan-fee-note", text: "Every standard plan charges the same fee, so it cannot be changed here. The fee itself is on the Settings page (fee.client_bps for attorneys, fee.freelancer_bps for freelancers). Custom plans that charge less are being built." }),
+        h("p", { class: "muted small", text: "The minimum fee per side is a separate setting (fees.floor_cents_per_party), on the Settings page." }),
         h("label", { text: "Note" }), note),
       h("div", { class: "card scroll" }, titled("h2", "Limits", "plan_limits"), h("p", { class: "muted small", text: "Leave a limit empty for no cap. Untick to leave it out of the plan." }),
         h("table", null, h("thead", null, h("tr", null, h("th", { text: "Limit" }), h("th", { text: "Included" }), h("th", { text: "Amount" }))), h("tbody", null, rows))),
@@ -481,8 +782,22 @@
     }).catch(fail);
   }
 
+  // Settings that hold one value per plan (for example {"att_free":20,"att_plus":30}) or a small map
+  // (Stacey's recorder check 2026-11-05: they showed as "[object Object] minutes")
+  var TIERS = { free: "Free", plus: "Plus", pro: "Pro", business: "Business" };
+  function keyName(k) {
+    var parts = String(k).split("_");
+    if (parts.length === 2 && TIERS[parts[1]] && (parts[0] === "att" || parts[0] === "fl")) return (parts[0] === "att" ? "Attorney " : "Freelancer ") + TIERS[parts[1]];
+    return String(k).split("_").join(" ");
+  }
+  function isMap(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function flatMap(v) { return Object.keys(v).every(function (k) { return v[k] === null || typeof v[k] !== "object"; }); }
   function shown(s) {
     var v = s.value;
+    if (isMap(v)) {
+      if (!flatMap(v)) return JSON.stringify(v);
+      return Object.keys(v).map(function (k) { return keyName(k) + ": " + (v[k] === null ? "no cap" : String(v[k]) + (s.unit ? " " + s.unit : "")); }).join("; ");
+    }
     if (typeof v === "boolean") return v ? "Yes" : "No";
     if (s.unit === "cents" && typeof v === "number") return D.money(v);
     if (s.unit === "basis points" && typeof v === "number") return D.pct(v);
@@ -506,12 +821,28 @@
     if (typeof v === "boolean") input = h("select", null, h("option", { value: "true", text: "Yes" }), h("option", { value: "false", text: "No" }));
     else if (typeof v === "number") input = h("input", { type: "number", step: s.unit === "cents" ? "0.01" : "1", value: s.unit === "cents" ? String(v / 100) : String(v) });
     else if (Array.isArray(v)) input = h("input", { value: v.join(", ") });
+    else if (isMap(v) && flatMap(v)) {
+      input = h("div", { class: "kv" }, Object.keys(v).map(function (k) {
+        return h("label", null, keyName(k), h("input", { "data-key": k, type: typeof v[k] === "number" ? "number" : "text", value: v[k] === null ? "" : String(v[k]), "aria-label": keyName(k) }));
+      }));
+    }
+    else if (isMap(v)) input = h("textarea", { style: "width:100%;min-height:120px", text: JSON.stringify(v, null, 2) });
     else input = h("input", { value: String(v), style: "width:100%" });
     if (typeof v === "boolean") input.value = String(v);
     var status = h("select", null, ["C", "R", "O", "G"].map(function (k) { return h("option", { value: k, text: D.STATUS[k] }); }));
     status.value = "C";
     var reason = h("input", { placeholder: "Why (saved with the decision)", style: "width:100%" });
     function parse() {
+      if (isMap(v) && flatMap(v)) {
+        var o = {};
+        Object.keys(v).forEach(function (k) {
+          var el = input.querySelector("[data-key='" + k + "']"), t = el.value.trim();
+          if (typeof v[k] === "number" || v[k] === null) { if (t === "") { o[k] = null; return; } var n = Number(t); if (!isFinite(n)) throw new Error("wrong_type"); o[k] = n; }
+          else o[k] = t;
+        });
+        return o;
+      }
+      if (isMap(v)) { try { return JSON.parse(input.value); } catch (e) { throw new Error("wrong_type"); } }
       var x = input.value;
       if (typeof v === "boolean") return x === "true";
       if (typeof v === "number") { var n = Number(x); if (!isFinite(n) || String(x).trim() === "") throw new Error("wrong_type"); return s.unit === "cents" ? Math.round(n * 100) : n; }
@@ -553,21 +884,367 @@
 
   // ---------- Switches ----------
 
+  // Stacey 2026-11-12: the page was one long unsorted list. Now: sections A to Z, each with a shaded heading and a line
+  // saying what it is for, switches A to Z inside, a search box and an on/off filter. A switch whose key is not listed
+  // here shows under "Other".
+  var SWITCH_GROUPS = [
+    ["Accounts, profiles and plans", "Who members are and what their plan gives them: profiles, the checks of attorneys and freelancers, the link to the Lawfecta directory, trials and usage limits.",
+      ["profiles", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
+    ["Agencies", "Freelancer agencies: their team, their bench of freelancers, their own gigs and handing work to subcontractors.",
+      ["agency_team", "agency_bench", "agency_hiring", "agency_subcontracting", "agency_extra_seats"]],
+    ["DELA's AI", "What DELA's AI may do for members: answers and drafts, talking, their own AI key, the connection to ChatGPT and Claude, and suggestions on Home.",
+      ["ai_generation", "ai_helpers", "ask_dela_workspace", "dela_workspace_v2", "byok", "voice_input", "mcp_connector", "member_insights", "tech_catalog", "onboarding_widget"]],
+    ["Documents and files", "The attorney's Library and Files: document types, images, the recorder, imports, and client information rules.",
+      ["playbook_library", "document_standard", "document_images", "document_conversion", "approved_view", "document_editor_v2", "library_workspace", "recorder", "scribe_import", "scribe_connect", "file_uploads", "automate_delegate", "handoff_kit", "team_assignments", "confidential_materials", "client_details_allowed"]],
+    ["Gigs and hiring", "Posting work and finding people: gigs, proposals, Talent, gig alerts, the bench and reviews.",
+      ["flex_gigs", "public_gigs", "talent_search", "gig_alerts", "bench", "bench_suggestions", "reviews", "past_client_reviews", "multiple_hires", "hide_last_names", "profile_contact_rule", "community", "gig_categories"]],
+    ["Layout and look", "How DELA looks: the menu layout, light and dark, and the Get set up page.",
+      ["new_layout", "appearance_choice", "guided_setup"]],
+    ["Messages and meetings", "Talking inside a gig: messages, DELA's help in a conversation, booking, recording and the check for plans to work outside Lawfecta.",
+      ["gig_chat", "chat_assistant", "meetings", "meeting_recording", "calendar_sync", "transcript_training_use", "conduct_review"]],
+    ["Payments and agreements", "Money and contracts: agreements, milestone payments and payouts through Stripe, fees, monthly work, disputes and exports. Change these with care.",
+      ["live_payments", "milestone_funding", "engagements", "fee_per_milestone", "recurring_engagements", "auto_repeat_hiring", "admin_acceptance_timeout", "milestone_check", "dispute_center", "engagement_export", "consultation_export_grant"]]
+  ];
+  function switchName(s) { return String(s.label || s.key).split(" (step ").map(function (part, i) { return i === 0 ? part : part.slice(part.indexOf(")") + 1); }).join(""); }
   function switches() {
     api.get("/admin/switches").then(function (r) {
       var label = { off: "Off", staff: "Lawfecta Team only", list: "Access list", everyone: "Everyone" };
+      var known = {}, groups = SWITCH_GROUPS.map(function (g) { g[2].forEach(function (k) { known[k] = 1; }); return { name: g[0], about: g[1], keys: g[2], rows: [] }; });
+      var other = { name: "Other", about: "Switches that are not sorted into a section yet.", keys: [], rows: [] };
+      var find = h("input", { type: "search", placeholder: "Find a switch", "aria-label": "Find a switch", style: "max-width:320px" });
+      var show = h("select", { "aria-label": "Show", style: "max-width:200px" }, h("option", { value: "", text: "Show all" }), h("option", { value: "on", text: "Only switched on" }), h("option", { value: "off", text: "Only switched off" }));
+      var count = h("p", { class: "muted small", role: "status", style: "margin:0" });
+      var tbody = h("tbody");
+      r.data.forEach(function (s) {
+        var g = groups.filter(function (x) { return x.keys.indexOf(s.key) >= 0; })[0] || other;
+        var sel = h("select", { "aria-label": s.label, disabled: !isOwner }, ["off", "staff", "list", "everyone"].map(function (k) { return h("option", { value: k, text: label[k] }); }));
+        sel.value = s.state;
+        sel.addEventListener("change", function () {
+          if (s.key === "live_payments" && sel.value !== "off" && !confirm("Turning this on lets real money move through Stripe for these people. A payments lawyer review is recommended first. Continue?")) { sel.value = s.state; return; }
+          api.post("/admin/switches", { key: s.key, state: sel.value }).then(check).then(function () { ok(s.label + ": " + label[sel.value]); s.state = sel.value; filter(); }).catch(function (e) { sel.value = s.state; fail(e); });
+        });
+        var name = switchName(s);
+        g.rows.push({ s: s, name: name, tr: h("tr", null, h("td", null, h("strong", { text: name }), h("div", { class: "muted small", text: s.key })), h("td", { class: "small", text: s.gate }), h("td", null, sel)) });
+      });
+      if (other.rows.length) groups.push(other);
+      groups.forEach(function (g) {
+        if (!g.rows.length) return;
+        g.rows.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        g.band = h("tr", { class: "band sw-band" }, h("th", { colspan: "3", scope: "colgroup", title: g.about }, h("span", { class: "sw-name", text: g.name }), h("span", { class: "sw-about", text: g.about })));
+        tbody.appendChild(g.band);
+        g.rows.forEach(function (x) { tbody.appendChild(x.tr); });
+      });
+      function filter() {
+        var q = find.value.trim().toLowerCase(), want = show.value, n = 0, all = 0;
+        groups.forEach(function (g) {
+          if (!g.band) return;
+          var seen = 0;
+          g.rows.forEach(function (x) {
+            all++;
+            var hit = (!q || (x.name + " " + x.s.key + " " + g.name).toLowerCase().indexOf(q) >= 0) && (!want || (want === "off") === (x.s.state === "off"));
+            x.tr.hidden = !hit; if (hit) { seen++; n++; }
+          });
+          g.band.hidden = !seen;
+        });
+        count.textContent = n === all ? all + " switches" : n + " of " + all + " switches shown";
+      }
+      find.addEventListener("input", filter); show.addEventListener("change", filter);
       body(h("div", null, pageHead("Switches", "switches"),
-        h("p", { class: "muted", text: "Features that are built stay off until you turn them on. Try a feature with Lawfecta Team only first, then the access list, then everyone." }),
-        h("div", { class: "card scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Switch" }), h("th", { text: "Before it goes on" }), h("th", { text: "State" }))),
-          h("tbody", null, r.data.map(function (s) {
-            var sel = h("select", { "aria-label": s.label, disabled: !isOwner }, ["off", "staff", "list", "everyone"].map(function (k) { return h("option", { value: k, text: label[k] }); }));
-            sel.value = s.state;
-            sel.addEventListener("change", function () {
-              if (s.key === "live_payments" && sel.value !== "off" && !confirm("Turning this on lets real money move through Stripe for these people. A payments lawyer review is recommended first. Continue?")) { sel.value = s.state; return; }
-              api.post("/admin/switches", { key: s.key, state: sel.value }).then(check).then(function () { ok(s.label + ": " + label[sel.value]); s.state = sel.value; }).catch(function (e) { sel.value = s.state; fail(e); });
+        h("p", { class: "muted", text: "Features that are built stay off until you turn them on. Try a feature with Lawfecta Team only first, then the access list, then everyone. Sections and switches are in A to Z order." }),
+        h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px" }, find, show, count),
+        h("div", { class: "card scroll" }, h("table", { class: "sw-table" }, h("thead", null, h("tr", null, h("th", { text: "Switch" }), h("th", { text: "Before it goes on" }), h("th", { text: "State" }))), tbody))));
+      filter();
+    }).catch(fail);
+  }
+
+  // ---------- Step 82: the attorney pipeline (Stacey 2026-11-24) ----------
+  // The same numbers the Team connector gives to ChatGPT or Claude, for a person to look at: the counts by stage, who is
+  // stuck, and every attorney with the day each stage was reached. Outreach is never sent from here; it is recorded.
+  // Step 86 (check 34: "Playbook made" had no explanation): how each stage gets its date, shown beside the counts
+  var STAGE_HOW = { listing_built: "DELA, when the attorney is added and their website plan is a claim listing", playbook_made: "DELA, when the team's connector prepares a document for the attorney",
+    emailed: "You, with \"Record email\" below (or the team's connector)", claimed: "DELA, at the attorney's first login on a real plan", playbook_opened: "DELA, when the attorney first opens the prepared document",
+    gig_posted: "DELA, when the attorney posts a gig", proposals_received: "DELA, at the first proposal", hired: "DELA, when an agreement is signed" };
+  var STAGE_WORD = { added: "Added", listing_built: "Listing built", playbook_made: "Playbook made", emailed: "Emailed", claimed: "Claimed", playbook_opened: "Playbook opened", gig_posted: "Gig posted", proposals_received: "Proposals received", hired: "Hired" };
+  var pipeSeq = 0;
+  // Step 82c: batches of claim listings. The agent checks the rows; an owner's click here is what creates them.
+  var CLAIM_WORD = { ready: "ready", invalid: "with problems", duplicate: "duplicates", created: "created", failed: "failed", removed: "taken down" };
+  function claimsCard() {
+    var card = h("div", { class: "card", id: "pipe-claims" }, titled("h2", "Listing batches", "pipeline_claims"), h("p", { class: "muted small", text: "Loading..." }));
+    var draw = function (openId) {
+      api.get("/admin/claims").then(check).then(function (r) {
+        while (card.children.length > 1) card.removeChild(card.lastChild);
+        if (card.lastChild && card.lastChild.tagName === "P") card.removeChild(card.lastChild);
+        if (!r.on) { card.appendChild(h("p", { class: "notice", text: "Creating claim listings is switched off. Before it is turned on (Switches, \"Create claim listings on the website\"): the plan \"Agency Claim Listing\" exists on the website, \"Listing Searchable\" is off on the claim plans, the website's API key may create members, and the lawyer has reviewed listing people who have not signed up." })); return; }
+        card.appendChild(h("p", { class: "small muted", text: "The Team connector checks rows from your reviewed sheet and keeps them here as a draft. Nothing is on the website until an owner clicks \"Create these listings\". No welcome email is sent." }));
+        if (!(r.batches || []).length) { card.appendChild(h("p", { class: "muted", id: "claims-none", text: "No batches yet." })); return; }
+        var detail = h("div", { id: "claims-detail" });
+        card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Checked" }), h("th", { text: "State" }), h("th", { text: "Rows" }), h("th", { text: "" }))),
+          h("tbody", null, r.batches.map(function (b) {
+            var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + CLAIM_WORD[k]; }).join(", ");
+            return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", null, h("span", { class: "badge", text: { draft: "Waiting for an owner", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
+              h("td", { text: words || "No rows" }), h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { show(b.batch_id); } }, "Open")));
+          })))));
+        card.appendChild(detail);
+        function show(id) {
+          api.get("/admin/claims/one?id=" + encodeURIComponent(id)).then(check).then(function (b) {
+            D.clear(detail);
+            var c = b.counts || {};
+            detail.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Batch of " + D.dateTime(b.created_at) }));
+            detail.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Row" }), h("th", { text: "Kind" }), h("th", { text: "Who" }), h("th", { text: "Where" }), h("th", { text: "State of the row" }))),
+              h("tbody", null, b.rows.map(function (x) {
+                return h("tr", null, h("td", { text: String(x.row) }), h("td", { text: x.kind }), h("td", null, h("strong", { text: x.name || x.company }), x.name && x.company ? h("div", { class: "muted small", text: x.company }) : null, x.website ? h("div", { class: "muted small", text: x.website }) : null),
+                  h("td", { text: [x.city, x.state].filter(Boolean).join(", ") }), h("td", null, h("span", { class: "badge" + (x.status === "ready" || x.status === "created" ? " ready" : x.status === "invalid" || x.status === "failed" ? " bad" : ""), text: CLAIM_WORD[x.status] === "with problems" ? "Problem" : x.status.charAt(0).toUpperCase() + x.status.slice(1) }),
+                    x.problem ? h("div", { class: "small", text: x.problem }) : null, x.listing_path ? h("div", { class: "small muted", text: "Website member " + x.bd_member_id + ", /" + x.listing_path }) : null));
+              })))));
+            if (b.status === "draft") detail.appendChild(ownerOnly(h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:10px" },
+              h("button", { type: "button", id: "claims-approve", disabled: !c.ready, onclick: function () {
+                if (!confirm("Create " + c.ready + (c.ready === 1 ? " listing" : " listings") + " on the website now? Rows with problems and duplicates are left out. No email is sent to anyone.")) return;
+                api.post("/admin/claims/approve", { id: b.batch_id }).then(check).then(function () { ok("Approved. DELA is creating the listings; this takes a minute or two."); draw(b.batch_id); }).catch(fail);
+              } }, "Create these listings" + (c.ready ? " (" + c.ready + ")" : "")),
+              h("button", { class: "ghost", type: "button", id: "claims-cancel", onclick: function () {
+                if (!confirm("Cancel this batch? Nothing has been created from it.")) return;
+                api.post("/admin/claims/cancel", { id: b.batch_id }).then(check).then(function () { ok("Canceled"); draw(); }).catch(fail);
+              } }, "Cancel this batch"))));
+          }).catch(fail);
+        }
+        if (openId) show(openId);
+      }).catch(fail);
+    };
+    draw();
+    return card;
+  }
+  // ---------- Step 90a: Move members (docs/briefs/step-90-member-move.md) ----------
+  // The old website's members read into DELA, the owner's map of plans and categories, and a preview. Nothing on this
+  // page writes to either website.
+  var MOVE_DECISION = { move: "Moves", skip: "Not moved (your choice for the plan)", no_plan: "Plan not chosen yet", on_new: "Already on the new site (linked, not made again)", duplicate: "Same email as another member", bad_email: "Email missing or not an email address" };
+  var MOVE_ACTIVE = { 1: "Not active", 2: "Active", 3: "Canceled", 4: "On hold", 5: "Past due", 6: "Incomplete" };
+  function moveTab() {
+    Promise.all([api.get("/admin/move").then(check), api.get("/admin/move/run").then(check), api.get("/admin/move/examples").then(check)]).then(function (all) {
+      var r = all[0], run = all[1] || {}, exs = (all[2] || {}).examples || [];
+      var st = r.state || {}, reading = st.status === "reading";
+      var page = h("div", { id: "move-page" }, pageHead("Move members", "move"),
+        h("p", { class: "muted", text: "Members of the old website (" + (r.site || "not set") + ") are read into DELA, you choose which plan each old plan becomes, and a preview shows what a move would do. Only \"6. Move\" changes anything, and only on this website. The old website is never changed, and nobody is emailed." }));
+      if (!r.on) { page.appendChild(h("p", { class: "notice", id: "move-off", text: "The member move is switched off. Turn it on under Switches, \"Move members from the old website\"." })); body(page); return; }
+
+      // 1. Read
+      var readBtn = h("button", { class: "blue", type: "button", id: "move-read", disabled: reading || !r.key_set }, st.status === "read" || st.status === "failed" ? "Read the old site again" : "Read the old site");
+      readBtn.addEventListener("click", function () { readBtn.disabled = true; api.post("/admin/move/read", {}).then(check).then(function () { ok("Reading the old site. This page updates by itself."); moveTab(); }).catch(function (e) { readBtn.disabled = false; fail(e); }); });
+      var readCard = h("div", { class: "card", id: "move-read-card" }, titled("h2", "1. Read the old site", "move_read"));
+      if (!r.key_set) readCard.appendChild(h("p", { class: "notice", id: "move-no-key", text: "The old site's API key is not set yet. Add it in Supabase as the secret BD_OLD_API_KEY (Edge Functions, Secrets). It is never typed here." }));
+      readCard.appendChild(h("p", { id: "move-state", role: "status", text: reading ? "Reading now: " + (st.members || 0) + " members so far (" + (st.pages || 0) + " pages)." :
+        st.status === "read" ? "Read " + (st.members || 0) + " members on " + D.dateTime(st.finished_at) + "." :
+        st.status === "failed" ? "The last reading stopped: " + (st.problem || "no reason given") : "Not read yet." }));
+      readCard.appendChild(h("div", { class: "row" }, readBtn));
+      page.appendChild(readCard);
+      if (reading) setTimeout(function () { if (current === "move" && document.visibilityState !== "hidden") moveTab(); }, 5000);
+
+      if (st.status === "read") {
+        // 2. Plans
+        var plans = r.old_plans || [], left = plans.filter(function (p) { return !p.skip && !p.new_plan; }).length;
+        var money = function (p) { var out = []; if (Number(p.monthly) > 0) out.push(p.monthly + " a month"); if (Number(p.yearly) > 0) out.push(p.yearly + " a year"); if (Number(p.initial) > 0) out.push(p.initial + " once"); return out.join(", ") || "free"; };
+        var planCard = h("div", { class: "card", id: "move-plans" }, titled("h2", "2. Which plan each old plan becomes", "move_plans", h("span", { class: "small muted", id: "move-plans-left", text: left ? left + " not chosen yet" : "Every plan has a choice" })),
+          h("p", { class: "small muted", text: "Nothing is chosen for you. \"Do not move\" leaves those members on the old site. The new site charges nobody for a plan given here." }),
+          h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Old plan" }), h("th", { text: "Members" }), h("th", { text: "Price on the old site" }), h("th", { text: "Becomes on the new site" }))),
+            h("tbody", null, plans.map(function (p) {
+              var sel = h("select", { "aria-label": "New plan for " + (p.name || "plan " + p.plan_id) }, [h("option", { value: "", text: "Choose", selected: !p.skip && !p.new_plan }), h("option", { value: "skip", text: "Do not move", selected: !!p.skip })]
+                .concat((r.new_plans || []).map(function (n) { return h("option", { value: String(n.plan_id), selected: !p.skip && Number(p.new_plan) === Number(n.plan_id), text: n.name + (n.side ? " (" + n.side + " in DELA)" : " (no DELA plan)") }); })));
+              sel.addEventListener("change", function () {
+                api.post("/admin/move/plan", { old_plan: p.plan_id, new_plan: sel.value && sel.value !== "skip" ? Number(sel.value) : null, skip: sel.value === "skip" }).then(check).then(function () { ok("Saved"); moveTab(); }).catch(fail);
+              });
+              return h("tr", { "data-plan": String(p.plan_id) }, h("td", null, h("strong", { text: p.name || "Plan " + p.plan_id }), h("div", { class: "muted small", text: "Plan " + p.plan_id + (p.profile_type ? ", " + p.profile_type : "") })),
+                h("td", { text: String(p.members) }), h("td", { text: p.name ? money(p) : "" }), h("td", null, sel));
+            })))));
+        page.appendChild(planCard);
+
+        // 3. Categories
+        var cat = r.categories || {}, un = cat.unmatched || [];
+        var catCard = h("div", { class: "card", id: "move-cats" }, titled("h2", "3. Categories", "move_cats"),
+          h("p", { id: "move-cats-sum", text: (cat.matched || 0) + " of " + (cat.total || 0) + " categories of the old site match one on this site by name. " + (un.length ? un.length + " that members use have no match:" : "Every category that members use has a match.") }));
+        if (un.length) catCard.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Old category" }), h("th", { text: "Members" }), h("th", { text: "On this site" }))),
+          h("tbody", null, un.map(function (c) {
+            var sel = h("select", { "aria-label": "Category on this site for " + c.name }, [h("option", { value: "", text: "Leave out" })].concat((r.new_categories || []).filter(function (n) { return (n.kind === "top") === (c.kind === "p"); }).map(function (n) { return h("option", { value: n.key, text: n.path }); })));
+            sel.addEventListener("change", function () { api.post("/admin/move/category", { kind: c.kind, id: c.id, new_key: sel.value }).then(check).then(function () { ok("Saved"); moveTab(); }).catch(fail); });
+            return h("tr", null, h("td", { text: c.path }), h("td", { text: String(c.members) }), h("td", null, sel));
+          })))));
+        catCard.appendChild(h("p", { class: "small muted", text: "A category that is left out is simply not put on the moved member. No category is ever made on this site by the move." }));
+        page.appendChild(catCard);
+
+        // 4. Preview
+        var out = h("div", { id: "move-preview-out" });
+        var pvBtn = h("button", { class: "blue", type: "button", id: "move-preview" }, "Work out the preview");
+        pvBtn.addEventListener("click", function () {
+          pvBtn.disabled = true;
+          api.get("/admin/move/preview").then(check).then(function (p) {
+            pvBtn.disabled = false; D.clear(out);
+            var d = p.decisions || {};
+            out.appendChild(h("div", { class: "kv", id: "move-pv-counts" }, ["move", "on_new", "duplicate", "no_plan", "skip", "bad_email"].map(function (k) { return h("div", null, MOVE_DECISION[k], h("b", { text: String(d[k] || 0) })); })));
+            if ((p.by_new_plan || []).length) out.appendChild(h("div", { class: "scroll" }, h("table", { id: "move-pv-plans" }, h("thead", null, h("tr", null, h("th", { text: "New plan" }), h("th", { text: "Members" }), h("th", { text: "Shown to visitors" }))),
+              h("tbody", null, p.by_new_plan.map(function (x) { return h("tr", null, h("td", { text: x.name || "Plan " + x.plan_id }), h("td", { text: String(x.members) }), h("td", { text: x.searchable ? "Yes" : "No" })); })))));
+            var stat = Object.keys(p.statuses || {}).map(function (k) { return p.statuses[k] + " " + (MOVE_ACTIVE[k] || "status " + k).toLowerCase(); }).join(", ");
+            out.appendChild(h("p", { class: "small", id: "move-pv-notes", text: "Of the members who would move: " + (stat || "none") + ". " + (p.visible || 0) + " would show to visitors of this site. " + (p.attorneys || 0) + " are on an attorney plan. " +
+              (p.no_category ? p.no_category + " have a main category with no match here and would move without one." : "") }));
+            var csv = function (v) { var t = v === null || v === undefined ? "" : String(v); return '"' + t.split('"').join('""') + '"'; };
+            var dl = h("button", { class: "ghost", type: "button", id: "move-download" }, "Download the list (" + (p.rows || []).length + " members)");
+            dl.addEventListener("click", function () {
+              var lines = [["Old member number", "Email", "First name", "Last name", "Company", "Old plan", "New plan", "Status", "Last login", "What happens", "Same email as member"].map(csv).join(",")];
+              (p.rows || []).forEach(function (x) { lines.push([x.old_id, x.email, x.first_name, x.last_name, x.company, x.old_plan, x.new_plan, MOVE_ACTIVE[x.active] || x.active, x.last_login ? String(x.last_login).slice(0, 10) : "", MOVE_DECISION[x.decision] || x.decision, x.other || ""].map(csv).join(",")); });
+              var url = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv" })), a = h("a", { href: url, download: "member-move-preview.csv" });
+              app.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
             });
-            return h("tr", null, h("td", null, h("strong", { text: s.label }), h("div", { class: "muted small", text: s.key })), h("td", { class: "small", text: s.gate }), h("td", null, sel));
-          }))))));
+            out.appendChild(h("div", { class: "row" }, dl));
+          }).catch(function (e) { pvBtn.disabled = false; fail(e); });
+        });
+        page.appendChild(h("div", { class: "card", id: "move-preview-card" }, titled("h2", "4. Preview", "move_preview"),
+          h("p", { class: "small muted", text: "What a move would do with every member, worked out from your choices above. It changes nothing." }), h("div", { class: "row" }, pvBtn), out));
+        // 5. The example document for attorneys (step 90b)
+        var exCard = h("div", { class: "card", id: "move-examples" }, titled("h2", "5. Example playbook for attorneys", "move_examples"),
+          h("p", { class: "small muted", text: "Every attorney who moves gets one example in their Library, as a draft they can change or delete. Read each one, approve the ones you are happy with, then choose the one they get. Nothing is given that you have not approved." }));
+        (exs || []).forEach(function (e) {
+          var b = e.body || {}, open = h("div", { class: "move-ex-body", hidden: true });
+          var part = function (label, v) { if (!v || (Array.isArray(v) && !v.length)) return; open.appendChild(h("h4", { style: "margin:10px 0 2px", text: label })); if (Array.isArray(v)) open.appendChild(h("ul", { style: "margin:0;padding-left:20px" }, v.map(function (x) { return h("li", { text: String(x) }); }))); else open.appendChild(h("p", { style: "margin:0", text: String(v) })); };
+          part("Purpose", b.purpose); part("Scope", b.scope); part("Trigger", b.trigger); part("Before you start", b.before_you_start);
+          open.appendChild(h("h4", { style: "margin:10px 0 2px", text: "Steps" }));
+          open.appendChild(h("ol", { style: "margin:0;padding-left:22px" }, (b.steps || []).map(function (s) { return h("li", null, s.text + " ", h("span", { class: "muted small", text: "(" + (s.role || "") + (s.attorney_decides ? ", attorney decides" : "") + ")" })); })));
+          part("Decision points", (b.decisions || []).map(function (d) { return "If " + d.if + ": " + d.then; }));
+          part("Timing", b.timing); part("Quality check", b.quality_check); part("Done when", b.done_when); part("Saved in", b.saved_in);
+          var readBtn2 = h("button", { class: "ghost small", type: "button", "aria-expanded": "false", "aria-label": "Read the example " + e.title }, "Read");
+          readBtn2.addEventListener("click", function () { open.hidden = !open.hidden; readBtn2.textContent = open.hidden ? "Read" : "Close"; readBtn2.setAttribute("aria-expanded", String(!open.hidden)); });
+          var act = !e.approved ? h("button", { class: "blue small", type: "button", "aria-label": "Approve the example " + e.title }, "Approve this example")
+            : e.given ? h("button", { class: "ghost small", type: "button", "aria-label": "Give no example" }, "Give none")
+            : h("button", { class: "blue small", type: "button", "aria-label": "Give the example " + e.title + " to moved attorneys" }, "Give this one");
+          act.addEventListener("click", function () {
+            var call = !e.approved ? api.post("/admin/move/example/approve", { key: e.key }) : api.post("/admin/move/example/give", { key: e.given ? "" : e.key });
+            call.then(check).then(function () { ok("Saved"); moveTab(); }).catch(fail);
+          });
+          exCard.appendChild(h("div", { class: "move-ex", "data-key": e.key, style: "border-top:1px solid var(--line);padding:10px 0" },
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("span", { class: "grow" }, h("strong", { text: e.title }), h("span", { class: "muted small", text: " " + e.steps + " steps. " + e.about })),
+              e.given ? h("span", { class: "badge ready", text: "Moved attorneys get this one" }) : e.approved ? h("span", { class: "badge", text: "Approved" }) : h("span", { class: "badge held", text: "Not approved yet" }), readBtn2, act), open));
+        });
+        page.appendChild(exCard);
+
+        // 6. The move (step 90b)
+        var rs = run.run || {}, running = rs.status === "running", given = (exs || []).filter(function (e) { return e.given; })[0];
+        var mvCard = h("div", { class: "card", id: "move-run" }, titled("h2", "6. Move", "move_run", h("span", { class: "badge " + (running ? "held" : rs.status === "done" ? "ready" : ""), id: "move-run-state", text: { idle: "Not started", running: rs.trying ? "Trying 3 members now" : "Moving now", paused: "Paused", done: "Finished" }[rs.status] || rs.status })),
+          h("p", { class: "small muted", text: "This makes members on this website. Each gets a password nobody knows, so they set their own; no email is sent by DELA or by the website. " + (given ? "Attorneys get the example \"" + given.title + "\"." : "No example is chosen, so attorneys get none.") }),
+          h("div", { class: "kv", id: "move-run-counts" }, [["Still to move", run.todo], ["Made on this site", run.created], ["Linked to an account already here", run.linked], ["Could not be moved", run.failed], ["Examples placed", run.examples_given], ["Logged in since", run.logged_in]].map(function (x) { return h("div", null, x[0], h("b", { text: String(x[1] || 0) })); })));
+        var tryIn = h("input", { type: "text", id: "move-try-ids", "aria-label": "Old member numbers to try", placeholder: "Up to 3 old member numbers, with commas", style: "max-width:320px" });
+        var tryBtn = h("button", { class: "ghost", type: "button", id: "move-try", disabled: running }, "Try with these members");
+        tryBtn.addEventListener("click", function () {
+          var ids = tryIn.value.split(",").join(" ").split(" ").map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0; });
+          if (!ids.length || ids.length > 3) { fail(new Error("three_at_most")); return; }
+          tryBtn.disabled = true;
+          api.post("/admin/move/start", { ids: ids }).then(check).then(function () { ok("Moving " + ids.length + (ids.length === 1 ? " member" : " members") + ". This page updates by itself."); moveTab(); }).catch(function (e) { tryBtn.disabled = false; fail(e); });
+        });
+        mvCard.appendChild(h("h3", { style: "margin:14px 0 4px", text: "Try with 3 members first" }));
+        mvCard.appendChild(h("p", { class: "small muted", style: "margin-top:0", text: "Their old member numbers are in the first column of the preview's file. Look at them on this website afterwards, then move everyone." }));
+        mvCard.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, tryIn, tryBtn));
+        var todo = Number(run.todo) || 0;
+        var allIn = h("input", { type: "text", id: "move-all-confirm", "aria-label": "Type the number of members to confirm", placeholder: "Type " + todo, style: "max-width:160px", disabled: running || !todo });
+        var allBtn = h("button", { class: "blue", type: "button", id: "move-all", disabled: true }, "Move " + todo + (todo === 1 ? " member" : " members"));
+        allIn.addEventListener("input", function () { allBtn.disabled = running || !todo || parseInt(allIn.value, 10) !== todo; });
+        allBtn.addEventListener("click", function () {
+          allBtn.disabled = true;
+          api.post("/admin/move/start", { confirm: todo }).then(check).then(function () { ok("The move has started. This page updates by itself."); moveTab(); }).catch(function (e) { fail(e); moveTab(); });
+        });
+        mvCard.appendChild(h("h3", { style: "margin:16px 0 4px", text: "Move everyone" }));
+        mvCard.appendChild(h("p", { class: "small muted", style: "margin-top:0", text: todo ? "Type the number of members (" + todo + ") to confirm, then click the button. It takes about a minute for every 40 members and can be paused." : "Nobody is waiting to be moved. Choose plans above, or work out the preview to see why." }));
+        var pauseBtn = running || rs.status === "paused" ? h("button", { class: "ghost", type: "button", id: "move-pause" }, running ? "Pause" : "Go on") : null;
+        if (pauseBtn) pauseBtn.addEventListener("click", function () { pauseBtn.disabled = true; api.post("/admin/move/pause", { on: running }).then(check).then(function () { ok(running ? "Paused" : "Going on"); moveTab(); }).catch(fail); });
+        mvCard.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, allIn, allBtn, pauseBtn));
+        if ((run.failures || []).length) {
+          var again = h("button", { class: "ghost small", type: "button", id: "move-retry" }, "Let these be tried again");
+          again.addEventListener("click", function () { api.post("/admin/move/retry", {}).then(check).then(function () { ok("They count as waiting again. Start the move to try them."); moveTab(); }).catch(fail); });
+          mvCard.appendChild(h("h3", { style: "margin:16px 0 4px", text: "Could not be moved" }));
+          mvCard.appendChild(h("div", { class: "scroll" }, h("table", { id: "move-failures" }, h("thead", null, h("tr", null, h("th", { text: "Old member" }), h("th", { text: "Email" }), h("th", { text: "Why" }), h("th", { text: "Tries" }))),
+            h("tbody", null, run.failures.map(function (x) { return h("tr", null, h("td", { text: String(x.old_id) }), h("td", { text: x.email }), h("td", { text: x.problem }), h("td", { text: String(x.attempts) })); })))));
+          mvCard.appendChild(h("div", { class: "row" }, again));
+        }
+        if ((run.recent || []).length) {
+          mvCard.appendChild(h("h3", { style: "margin:16px 0 4px", text: "Moved most recently" }));
+          mvCard.appendChild(h("div", { class: "scroll" }, h("table", { id: "move-recent" }, h("thead", null, h("tr", null, h("th", { text: "Old member" }), h("th", { text: "New member" }), h("th", { text: "Who" }), h("th", { text: "How" }), h("th", { text: "Example" }))),
+            h("tbody", null, run.recent.map(function (x) { return h("tr", null, h("td", { text: String(x.old_id) }), h("td", { text: String(x.new_id) }), h("td", null, x.name || x.email, x.name ? h("div", { class: "muted small", text: x.email }) : null), h("td", { text: x.how === "linked" ? "Linked to an account already here" : "Made" }), h("td", { text: x.example ? "Yes" : "" })); })))));
+          var pwBtn = h("button", { class: "ghost", type: "button", id: "move-moved-list" }, "Download the list for your \"set your password\" email");
+          pwBtn.addEventListener("click", function () {
+            api.get("/admin/move/moved").then(check).then(function (m) {
+              var q = function (v) { var t = v === null || v === undefined ? "" : String(v); return '"' + t.split('"').join('""') + '"'; };
+              var lines = [["Email", "First name", "Last name", "New plan", "Where to set a password", "Made or linked", "Logged in since", "Old member number", "New member number"].map(q).join(",")];
+              (m.rows || []).forEach(function (x) { lines.push([x.email, x.first_name, x.last_name, x.new_plan, location.origin + "/login", x.how === "linked" ? "Linked (already had an account)" : "Made", x.logged_in ? "Yes" : "No", x.old_id, x.new_id].map(q).join(",")); });
+              var url = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv" })), a = h("a", { href: url, download: "moved-members.csv" });
+              app.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            }).catch(fail);
+          });
+          mvCard.appendChild(h("p", { class: "small muted", text: "Members made here have no password yet. The file lists each one with the login page, where \"Forgot password\" lets them set one. DELA sends nothing; you send the email from your own tool." }));
+          mvCard.appendChild(h("div", { class: "row" }, pwBtn));
+        }
+        page.appendChild(mvCard);
+        if (running) setTimeout(function () { if (current === "move" && document.visibilityState !== "hidden") moveTab(); }, 6000);
+      }
+      body(page);
+    }).catch(fail);
+  }
+
+  function pipelineTab() {
+    api.get("/admin/pipeline").then(check).then(function (r) {
+      var c = r.counts || {}, rules = (r.rules || {}).stalled_rules || {};
+      var idsIn = h("textarea", { rows: "2", id: "pipe-add-ids", "aria-label": "Website member numbers", placeholder: "Website member numbers, separated by commas or spaces", style: "width:100%" });
+      var addMsg = h("span", { class: "small", role: "status", id: "pipe-add-msg" });
+      var addBtn = h("button", { type: "button", id: "pipe-add" }, "Add to the pipeline");
+      addBtn.addEventListener("click", function () {
+        if (!idsIn.value.trim()) { addMsg.textContent = "Type at least one website member number."; idsIn.focus(); return; }
+        addBtn.disabled = true; addMsg.textContent = "Reading the listings from the website...";
+        api.post("/admin/pipeline/add", { bd_member_ids: idsIn.value }).then(check).then(function (x) {
+          var bad = (x.not_added || []).map(function (n) { return n.bd_member_id + " (" + ({ not_on_website: "not on the website", website_refused: "the website refused", website_unreachable: "the website did not answer" }[n.reason] || n.reason) + ")"; });
+          ok("Added " + x.added + ", refreshed " + x.refreshed + (bad.length ? ". Not added: " + bad.join(", ") : ""));
+          pipelineTab();
+        }).catch(function (e) { addBtn.disabled = false; addMsg.textContent = D.errorText(e && e.message ? e.message : String(e)); });
+      });
+      // Where outreach went out from, written once and used by every "Record" button on the page
+      var lastTool = ""; try { lastTool = localStorage.getItem("dela_pipe_tool") || ""; } catch (e) { lastTool = ""; }
+      var toolIn = h("input", { type: "text", id: "pipe-tool", maxlength: "60", value: lastTool, placeholder: "For example Gmail", style: "width:100%;max-width:320px" });
+      var url = h("input", { readonly: true, value: r.url || "", id: "pipe-url", "aria-label": "The Team connector's address", style: "flex:1;min-width:260px" });
+      var mark = function (a, kind) {
+        return h("button", { class: "ghost small", type: "button", "aria-label": (kind === "emailed" ? "Record that an email went to " : "Record a follow-up to ") + (a.name || a.bd_member_id), onclick: function () {
+          var tool = toolIn.value.trim();
+          try { localStorage.setItem("dela_pipe_tool", tool); } catch (e) { /* not kept */ }
+          api.post("/admin/pipeline/mark", { bd_member_ids: [a.bd_member_id], kind: kind, tool: tool, request_id: "admin-" + Date.now() + "-" + (++pipeSeq) }).then(check).then(function () { ok("Recorded. Nothing was sent."); pipelineTab(); }).catch(fail);
+        } }, kind === "emailed" ? "Record email" : "Record follow-up");
+      };
+      var day = function (v) { return v ? D.date(v) : ""; };
+      body(h("div", { id: "pipeline-page" }, pageHead("Pipeline", "pipeline"),
+        h("p", { class: "muted", text: "Attorneys the team is reaching out to, from a listing on the website to a first hire. DELA sends nothing from here: outreach goes out from your own tool and is recorded here. What an attorney does (claims, posts a gig, gets proposals, hires) is read from DELA and never typed in." }),
+        h("div", { class: "card", id: "pipe-counts" }, titled("h2", "This week by stage", "pipeline_counts", h("span", { class: "small muted", text: (c.from ? D.date(c.from) + " to " + D.date(c.to) : "") + " | " + (c.attorneys_in_pipeline || 0) + " in the pipeline" })),
+          h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Stage" }), h("th", { text: "Reached this week" }), h("th", { text: "Reached ever" }), h("th", { text: "At this stage now" }), h("th", { text: "Who records it" }))),
+            h("tbody", null, (c.stages || []).map(function (s) { return h("tr", null, h("td", { text: STAGE_WORD[s.stage] || s.stage }), h("td", { text: String(s.reached_in_period) }), h("td", { text: String(s.reached_ever) }), h("td", { text: String(s.at_this_stage_now) }), h("td", { class: "small muted", text: STAGE_HOW[s.stage] || "" })); }))))),
+        h("div", { class: "card", id: "pipe-tool-card" }, h("label", { for: "pipe-tool", style: "font-weight:700" }, "Where your outreach is sent from"), h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:6px" }, toolIn,
+          h("span", { class: "small muted", text: "Kept with each email or follow-up you record below. DELA sends nothing." }))),
+        h("div", { class: "card", id: "pipe-stalled" }, titled("h2", "Stuck (" + (r.stalled || []).length + ")", "pipeline_stalled"),
+          (r.stalled || []).length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Attorney" }), h("th", { text: "Why" }), h("th", { text: "Waiting" }), h("th", { text: "Last reached out" }), h("th", { text: "" }))),
+            h("tbody", null, r.stalled.map(function (s) {
+              return h("tr", null, h("td", null, h("strong", { text: s.name || "Member " + s.bd_member_id }), h("div", { class: "muted small", text: (s.firm ? s.firm + " | " : "") + "Website member " + s.bd_member_id })),
+                h("td", { text: s.reason + (s.gig ? ": \"" + s.gig + "\"" : "") }), h("td", { text: s.days_waiting + (s.days_waiting === 1 ? " day" : " days") }), h("td", { text: s.last_touch ? day(s.last_touch) : "Not recorded" }), h("td", null, mark(s, "follow_up")));
+            })))) : h("p", { class: "muted", text: "Nobody is stuck right now." }),
+          h("p", { class: "small muted", text: "The rules: emailed and not claimed after " + (rules.emailed_not_claimed_days || 7) + " days; claimed and the prepared playbook not opened after " + (rules.claimed_playbook_unopened_days || 2) + " days; claimed and no gig after " + (rules.claimed_no_gig_days || 3) + " days; a gig with no proposals after " + (rules.gig_no_proposals_hours || 48) + " hours; proposals and nobody hired after " + (rules.proposals_no_hire_days || 5) + " days. Change them in Settings, under \"Pipeline\"." })),
+        h("div", { class: "card", id: "pipe-add-card" }, titled("h2", "Add attorneys", "pipeline_add"), idsIn, h("div", { class: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" }, addBtn, addMsg),
+          h("p", { class: "small muted", text: "DELA reads each listing from the Lawfecta website: name, firm, city, state, website, category and plan. A listing on a claim plan counts as \"Listing built\". Adding sends nothing to anyone." })),
+        h("div", { class: "card", id: "pipe-list" }, titled("h2", "Attorneys (" + (r.attorneys || []).length + ")", "pipeline_list"),
+          (r.attorneys || []).length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Attorney" }), h("th", { text: "Stage" }), h("th", { text: "Emailed" }), h("th", { text: "Claimed" }), h("th", { text: "Gig posted" }), h("th", { text: "Proposals" }), h("th", { text: "Hired" }), h("th", { text: "" }))),
+            h("tbody", null, r.attorneys.map(function (a) {
+              var st = a.stages || {};
+              return h("tr", null, h("td", null, h("strong", { text: a.name || "Member " + a.bd_member_id }), h("div", { class: "muted small", text: [a.firm, [a.city, a.state].filter(Boolean).join(", "), a.practice_area, "Website member " + a.bd_member_id].filter(Boolean).join(" | ") })),
+                h("td", null, h("span", { class: "badge", text: STAGE_WORD[a.stage] || a.stage })), h("td", { text: day(st.emailed) }), h("td", { text: day(st.claimed) }), h("td", { text: day(st.gig_posted) }), h("td", { text: day(st.proposals_received) }), h("td", { text: day(st.hired) }),
+                h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, mark(a, st.emailed ? "follow_up" : "emailed"),
+                  h("button", { class: "ghost small", type: "button", "aria-label": "Take " + (a.name || a.bd_member_id) + " off the list", onclick: function () {
+                    if (!confirm("Take " + (a.name || "member " + a.bd_member_id) + " off the pipeline list? Nothing is deleted, and adding the number again puts them back.")) return;
+                    api.post("/admin/pipeline/leave", { bd_member_id: a.bd_member_id }).then(check).then(function () { ok("Taken off the list"); pipelineTab(); }).catch(fail);
+                  } }, "Take off the list"))));
+            })))) : h("p", { class: "muted", text: "Nobody yet. Add attorneys by their website member number above, or ask the Team connector to add them." })),
+        claimsCard(),
+        h("div", { class: "card", id: "pipe-connect" }, titled("h2", "Use it in ChatGPT or Claude", "pipeline_connect"),
+          r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to DELA to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, url, h("button", { class: "ghost small", type: "button", onclick: function () { url.select(); try { navigator.clipboard.writeText(url.value); ok("Copied"); } catch (e) { ok("Select the address and copy it."); } } }, "Copy")),
+            (r.connections || []).length ? h("ul", { class: "small" }, r.connections.map(function (x) { return h("li", { text: x.name + ", from " + x.client_name + ", last used " + D.dateTime(x.last_used_at) }); })) : h("p", { class: "small muted", text: "No one has connected yet." })]
+            : h("p", { class: "notice", text: "The Team connector is switched off. An owner turns it on in Switches (\"The Lawfecta Team connector\"). This page works either way." }),
+          h("p", { class: "small muted", text: "To let someone use it: Lawfecta Team page, add them with the role \"Growth\". Taking the role away stops their connection at once." }))));
     }).catch(fail);
   }
 
@@ -576,7 +1253,7 @@
   function team() {
     api.get("/admin/staff").then(function (r) {
       var idIn = h("input", { type: "number", min: "1", placeholder: "BD member ID", "aria-label": "BD member ID" });
-      var roleIn = h("select", { "aria-label": "Role" }, h("option", { value: "reviewer", text: "Reviewer (checks attorneys and milestones)" }), h("option", { value: "support", text: "Support (access list, holds, jobs)" }), h("option", { value: "finance", text: "Finance (payments and holds)" }), h("option", { value: "owner", text: "Owner (everything)" }));
+      var roleIn = h("select", { "aria-label": "Role" }, h("option", { value: "reviewer", text: "Reviewer (checks attorneys and milestones)" }), h("option", { value: "support", text: "Support (access list, holds, jobs)" }), h("option", { value: "finance", text: "Finance (payments and holds)" }), h("option", { value: "growth", text: "Growth (the attorney pipeline and its connector, nothing else)" }), h("option", { value: "owner", text: "Owner (everything)" }));
       body(h("div", null, pageHead("Lawfecta Team", "team"),
         h("p", { class: "muted", text: "Team members can open DELA and this admin area. Only owners can change settings, plans and switches. A person must open DELA once before they can be added." }),
         ownerOnly(h("div", { class: "card" }, titled("h2", "Add a team member", "team_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, roleIn,
@@ -596,7 +1273,7 @@
   function holds() {
     api.get("/admin/holds").then(function (r) {
       body(h("div", null, pageHead("Holds", "holds"),
-        h("p", { class: "muted", text: "A hold pauses new actions for a person (new allowances, and later hiring and payments). Their records stay readable. Place one from the People tab." }),
+        h("p", { class: "muted", text: "A hold pauses new actions for a person (new allowances, and later hiring and payments). Their records stay readable. Place one from the People page." }),
         r.data.length ? h("div", { class: "card scroll" }, h("table", null, h("tbody", null, r.data.map(function (x) {
           return h("tr", null, h("td", null, h("strong", { text: x.name || x.scope_id }), h("div", { class: "muted small", text: "BD " + (x.bd_member_id || "") })), h("td", { text: x.reason }), h("td", { text: x.severity }), h("td", { text: D.dateTime(x.created_at) }),
             h("td", null, h("button", { class: "ghost small", onclick: function () {
@@ -623,30 +1300,1144 @@
   function jobs() {
     api.get("/admin/jobs").then(function (r) {
       var c = r.data.counts || {};
-      body(h("div", null, pageHead("Jobs", "jobs"), h("p", { class: "muted", text: "Background work such as emails and reminders. The worker runs every minute and retries problems with growing waits." }),
+      body(h("div", null, pageHead("Jobs", "jobs"), h("p", { class: "muted", text: "Two things run by themselves. Background jobs, such as emails and reminders, run every minute and are tried again with growing waits when one fails. The check of Stripe, the website and the email service runs every 6 hours; its card is first." }),
         h("div", { class: "grid" }, Object.keys(c).map(function (k) {
           var t = tipPair("job_" + k);
           return h("div", { class: "tile col" }, h("div", { class: "muted small" }, k, t[0] ? " " : null, t[0]), h("div", { class: "stat", text: String(c[k]) }), t[1]);
         })),
-        h("div", { class: "card scroll" }, titled("h2", "Problems", "jobs_problems"), r.data.recent_problems.length ? h("table", null, h("tbody", null, r.data.recent_problems.map(function (j) {
+        h("div", { id: "health-card" }),
+        h("div", { id: "start-card" }),
+        h("div", { class: "card scroll" }, titled("h2", "Job problems", "jobs_problems"), r.data.recent_problems.length ? h("table", null, h("tbody", null, r.data.recent_problems.map(function (j) {
           return h("tr", null, h("td", { text: j.kind }), h("td", { text: j.status }), h("td", { text: "Tries: " + j.attempts }), h("td", { class: "small", text: j.last_error }), h("td", { text: D.dateTime(j.updated_at) }));
-        }))) : h("p", { class: "muted", text: "No problems." }))));
+        }))) : h("p", { class: "muted", text: "No background job has a problem." }))));
+      healthCard();
+      startCard();
+    }).catch(fail);
+  }
+  // Step 93: the check DELA runs on its own every few hours, with its last results (owner only)
+  function healthCard() {
+    api.get("/admin/health").then(function (r) {
+      var box = mainEl.querySelector("#health-card"), d = r.data || {}, runs = d.runs || [], last = runs[0];
+      if (!box) return;
+      var run = h("button", { class: "blue small", type: "button", id: "health-run" }, "Run the check now");
+      run.addEventListener("click", function () { run.disabled = true; api.post("/admin/health/run", {}).then(check).then(function () { ok("The check is running. Look again in a minute."); setTimeout(healthCard, 70000); }).catch(function (e) { run.disabled = false; fail(e); }); });
+      var card = h("div", { class: "card scroll", id: "health" }, titled("h2", "Six-hour check", "health"),
+        h("p", { class: "muted", text: "Every " + (d.hours || 6) + " hours DELA checks Stripe, the website, the email service and its own database. You get an email at once when something is wrong, and again each day it is still wrong." }),
+        last ? h("p", { id: "health-last" }, h("b", { text: last.ok ? "All good. " : (last.issues || []).length + " to look at. " }), h("span", { class: "muted", text: "Last check " + D.dateTime(last.at) + (last.trigger === "manual" ? ", run by hand" : "") + "." })) : h("p", { class: "muted", id: "health-last", text: "No check has run yet." }),
+        last ? h("table", null, h("tbody", null, (last.checks || []).map(function (c) {
+          return h("tr", null, h("td", { text: c.name }), h("td", null, h("span", { class: "badge " + (c.ok ? "C" : "stage"), text: c.ok ? "OK" : "Look" })), h("td", { class: "small", text: c.note }));
+        }))) : null,
+        last && (last.issues || []).length ? h("div", { id: "health-issues" }, (last.issues || []).map(function (i) { return h("p", { class: "notice" }, h("b", { text: i.title + ". " }), h("span", { text: i.body })); })) : null,
+        runs.length > 1 ? h("p", { class: "small muted", text: "Earlier: " + runs.slice(1, 8).map(function (x) { return D.dateTime(x.at) + (x.ok ? " good" : " " + (x.issues || []).length + " to look at"); }).join(" \u00b7 ") }) : null,
+        h("p", null, run));
+      box.replaceChildren(card);
+    }).catch(function () {});
+  }
+
+  // Step 96a: how far new freelancers get on the guided path. Counts only, no names.
+  function startCard() {
+    api.get("/admin/start").then(function (r) {
+      var box = mainEl.querySelector("#start-card"), d = r.data || {}, f = (d.sides || {}).freelancer;
+      if (!box) return;
+      var names = ["What you do", "Your services and prices", "When you can work", "Get verified"];
+      var pct = function (n) { return f && f.started ? " (" + Math.round(n * 100 / f.started) + "%)" : ""; };
+      var rows = f ? [["Opened the first screen", f.started, ""], ["Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
+        .concat([["Finished", f.finished, pct(f.finished)], ["Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
+      box.replaceChildren(h("div", { class: "card scroll", id: "start-funnel" }, h("h2", { text: "Guided path for new freelancers" }),
+        h("p", { class: "muted", text: "How far members get on the five screens of \"Get started\". The switch \"guided_onboarding\" is " + (d.on === "everyone" ? "on for everyone" : d.on === "staff" ? "on for the Lawfecta Team only" : d.on === "list" ? "on for listed members only" : "off") + "." }),
+        rows.length ? h("table", null, h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: x[0] }), h("td", { text: String(x[1]) + x[2] })); }))) : h("p", { class: "muted", id: "start-none", text: "Nobody has opened it yet." })));
+    }).catch(function () {});
+  }
+
+  // ---------- AI and files (Step 2a): use, keys and storage. Never a key, never what a file says. ----------
+
+  function mb(bytes) {
+    if (bytes === null || bytes === undefined) return "No cap";
+    if (bytes < 1048576) return (bytes ? Math.max(1, Math.round(bytes / 1024)) : 0) + " KB";
+    var v = bytes / 1048576;
+    return v >= 1000 ? String(Math.round(v / 100) / 10) + " GB" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " MB";
+  }
+  var SOURCE = { lawfecta: "Lawfecta's key", own_key: "Member's own key", firm_key: "Firm key" };
+  var TASK = { chat: "Chat", file: "Chat with files", voice: "Talking (speech to text)", key_test: "Key test", client_check: "Client information check" };
+
+  // ---------- Verification (Step 3): licenses and LinkedIn checks ----------
+  var LIC_ID = { bar_email: "The email matches the state bar record", firm_domain: "The email is at the firm's own domain", video: "We had the video call" };
+  var READY = { incomplete: "Not complete", verification_pending: "Waiting for a check", match_ready: "Ready", availability_stale: "Availability out of date", unavailable: "Not taking work", restricted: "Paused", not_applicable: "Not used" };
+  // ---------- Meetings and messages (Step 5) ----------
+  var ROOM_WORDS = { pending: "Being made", ready: "Ready", failed: "Could not be made (retrying)", waiting_for_provider: "Waiting for the meeting service" };
+  function meetTab() {
+    api.get("/admin/meetings").then(function (r) {
+      var d = r.data, c = d.counts || {};
+      var top = h("div", { class: "card" }, titled("h2", "The last 30 days", "meet"),
+        h("div", { class: "kv" },
+          h("div", null, "Meetings booked", h("b", { text: String(c.booked_30d || 0) })), h("div", null, "Both confirmed they met", h("b", { text: String(c.attended_30d || 0) })),
+          h("div", null, "Canceled", h("b", { text: String(c.canceled_30d || 0) })), h("div", null, "Late cancels", h("b", { text: String(c.late_30d || 0) })),
+          h("div", null, "Did not happen", h("b", { text: String(c.no_show_30d || 0) })), h("div", null, "Messages", h("b", { text: String(c.messages_30d || 0) })),
+          h("div", null, "Conversations", h("b", { text: String(c.threads || 0) }))),
+        h("p", { class: d.provider_ready ? "small muted" : "notice", text: d.provider === "vectera"
+          ? (d.provider_ready ? "Vectera is connected: DELA makes a meeting room for each booking." : "Vectera is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join link. It needs the VECTERA_API_KEY secret in Supabase.")
+          : (d.provider_ready ? "VideoSDK is connected: DELA makes a meeting room for each booking, and the meeting happens inside DELA." : "VideoSDK is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join button. It needs two secrets in Supabase: VIDEOSDK_API_KEY and VIDEOSDK_SECRET.") }));
+      var up = h("div", { class: "card" }, h("h2", { text: "Upcoming meetings (" + d.upcoming.length + ")" }));
+      if (!d.upcoming.length) up.appendChild(h("p", { class: "muted", text: "None booked." }));
+      else up.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["When", "Gig", "Attorney", "Freelancer", "Room"].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, d.upcoming.map(function (m) {
+          return h("tr", null, h("td", { "data-label": "When", text: D.dateTime(m.start_at) + " (" + m.length_min + " min)" }), h("td", { "data-label": "Gig", text: m.gig_title }),
+            h("td", { "data-label": "Attorney", text: m.attorney }), h("td", { "data-label": "Freelancer", text: m.freelancer }), h("td", { "data-label": "Room", text: ROOM_WORDS[m.room_status] || m.room_status }));
+        })))));
+      var reps = h("div", { class: "card" }, h("h2", { text: "Reports (" + d.reports.length + ")" }));
+      if (!d.reports.length) reps.appendChild(h("p", { class: "muted", text: "No open reports." }));
+      d.reports.forEach(function (x) {
+        reps.appendChild(h("div", { class: "card", style: "margin:8px 0" }, h("div", { class: "row" }, h("b", { class: "grow", text: x.reporter + " reported a conversation on \"" + x.gig_title + "\"" }), x.blocked ? h("span", { class: "badge held", text: "Blocked" }) : null),
+          h("p", { class: "small", text: "Reason: " + (x.reason || "none given") }), x.message ? h("p", { class: "small muted", text: "Message: " + x.message }) : null, h("div", { class: "small muted", text: D.dateTime(x.created_at) }),
+          h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/admin/reports/close", { id: x.id }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Closed"); meetTab(); }).catch(fail); } }, "Mark as handled")));
+      });
+      var pat = h("div", { class: "card" }, h("h2", { text: "Repeated late cancels or no-shows" }),
+        d.patterns.length ? h("ul", null, d.patterns.map(function (x) { return h("li", { text: x.name + " (" + x.bd_member_id + "): " + x.late + " late cancels, " + x.no_shows + " did not happen" }); })) : h("p", { class: "muted", text: "Nobody right now." }));
+      var trc = h("div", { class: "card", id: "transcript-flags" }, h("h2", { text: "Meeting transcripts flagged by DELA's AI" }), h("p", { class: "muted", text: "Loading..." }));
+      transcriptFlagsCard(trc);
+      body(h("div", null, pageHead("Meetings and messages", "meet"), top, up, trc, reps, pat));
     }).catch(fail);
   }
 
-  // ---------- Release Control (Staging to Live, owner only, with the release password and a code) ----------
+  // Step 25 part 2: transcripts DELA's AI flagged for talk about paying or working outside Lawfecta. A transcript can
+  // be opened only when it was flagged or a member reported the conversation, and every opening is recorded.
+  var TR_KIND = { contact_details: "Contact details to continue elsewhere", payment_outside: "Paying outside Lawfecta", off_platform: "Working outside Lawfecta" };
+  function transcriptFlagsCard(card) {
+    api.get("/admin/transcripts").then(check).then(function (d) {
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Meeting transcripts flagged by DELA's AI" }));
+      card.appendChild(h("p", { class: "muted", text: "DELA's AI reads each transcript once and flags talk about paying or working outside Lawfecta. Meetings that a member reported are listed here too. Nothing happens to a member by itself: you decide. Opening a transcript is written to the meeting's record each time, with your name. Transcripts that were not flagged or reported cannot be opened." }));
+      var list = d.flags || [];
+      if (!list.length) { card.appendChild(h("p", { class: "muted", text: "No transcript has been flagged." })); card.appendChild(h("p", { class: "muted", text: "No meeting has been reported." })); return; }
+      list.forEach(function (x) {
+        var box = h("div", { class: "soft", style: "margin:8px 0;padding:10px 12px;border-radius:12px" },
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("b", { class: "grow", text: x.attorney + " and " + x.freelancer + ": " + x.title }),
+            h("span", { class: "badge " + (x.state === "open" ? "held" : x.state === "confirmed" ? "bad" : "ready"), text: x.flagged ? ({ open: "To review", cleared: "No problem found", confirmed: "Confirmed" }[x.state] || x.state) : x.state === "open" ? "Reported" : "Report closed" })),
+          h("p", { class: "small muted", style: "margin:4px 0", text: "Meeting of " + D.dateTime(x.start_at) + "." + (x.flagged ? " Flagged for: " + ((x.kinds || []).map(function (k) { return TR_KIND[k] || k; }).join(", ") || "talk outside Lawfecta") + "." : "") }),
+          (x.reports || []).map(function (rp) {
+            return h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin:4px 0" }, h("span", { class: "grow", text: rp.by + " reported on " + D.dateTime(rp.at) + ": \"" + rp.reason + "\"" + (rp.status === "closed" ? " (closed" + (rp.close_note ? ": " + rp.close_note : "") + ")" : "") }),
+              rp.status === "open" ? h("button", { class: "ghost small", type: "button", onclick: function () {
+                var note = prompt("A short note on what you did about this report. It is kept with the report.");
+                if (note === null) return;
+                api.post("/admin/meeting-reports/close", { id: rp.id, note: note }).then(check).then(function () { ok("Report closed"); transcriptFlagsCard(card); }).catch(fail);
+              } }, "Close report") : null);
+          }),
+          x.note ? h("p", { style: "margin:4px 0", text: "Passage: \"" + x.note + "\"" }) : null,
+          x.decision_note ? h("p", { class: "small muted", style: "margin:4px 0", text: "Decision note: " + x.decision_note }) : null);
+        var out = h("div", { hidden: true, style: "white-space:pre-wrap;max-height:360px;overflow:auto;border:1px solid #e6e7ec;border-radius:8px;padding:10px;margin-top:8px;background:#fff", tabindex: "0", "aria-label": "Transcript text" });
+        var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" });
+        if (x.has_text) acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
+          if (!confirm("Open this transcript? Your name and the time are written to the meeting's record.")) return;
+          api.post("/admin/transcripts/open", { meeting_id: x.meeting_id }).then(check).then(function (r) { out.textContent = r.text; out.hidden = false; }).catch(fail);
+        } }, "Open transcript"));
+        else acts.appendChild(h("span", { class: "small muted", text: x.flagged ? "The transcript text is no longer kept (deleted by a member or after its keeping time)." : "This meeting has no transcript text (it was not transcribed, or the text is no longer kept)." }));
+        if (x.flagged && x.state === "open") {
+          var decide = function (action, word) { return h("button", { class: "ghost small", type: "button", onclick: function () {
+            var note = prompt("A short note on your decision (" + word + "). It is kept with the flag.");
+            if (note === null) return;
+            api.post("/admin/transcripts/decide", { meeting_id: x.meeting_id, action: action, note: note }).then(check).then(function () { ok("Saved"); transcriptFlagsCard(card); }).catch(fail);
+          } }, word); };
+          acts.appendChild(decide("cleared", "No problem found")); acts.appendChild(decide("confirmed", "Confirmed"));
+        }
+        box.appendChild(acts); box.appendChild(out);
+        card.appendChild(box);
+      });
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Meeting transcripts flagged by DELA's AI" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+
+  // ---------- Reviews and bench (Step 7): held reviews, reports, appeals, past-client reviews, paused webhooks ----------
+  function reviewsTab() {
+    api.get("/admin/reviews").then(function (r) {
+      var d = r.data, c = d.counts || {}, sw = d.switches || {};
+      function decide(kind, id, action, note, done) {
+        api.post("/admin/reviews/decide", { kind: kind, id: id, action: action, note: note }).then(function (y) {
+          if (!y.data.ok) throw new Error(y.data.reason === "say_why" ? "Write the reason first. Both members may see it." : y.data.reason); ok(done); reviewsTab();
+        }).catch(fail);
+      }
+      function noteBox(label) { return h("textarea", { rows: 2, style: "width:100%", "aria-label": label || "Reason (kept with the decision)" }); }
+      function list(title, items, empty, row) {
+        var x = h("div", { class: "card" }, h("h2", { text: title + " (" + items.length + ")" }));
+        if (!items.length) x.appendChild(h("p", { class: "muted", text: empty }));
+        items.forEach(function (i) { x.appendChild(row(i)); });
+        return x;
+      }
+      var top = h("div", { class: "card" }, titled("h2", "Reviews, the bench and webhooks", "reviews"),
+        h("p", { class: "small muted", text: ["reviews", "past_client_reviews", "bench", "bench_suggestions", "member_webhooks"].map(function (k) { return k + ": " + (sw[k] || "off"); }).join(" | ") }),
+        h("div", { class: "kv" },
+          h("div", null, "Published reviews", h("b", { text: String(c.published || 0) })), h("div", null, "Held for a check", h("b", { text: String(c.held || 0) })),
+          h("div", null, "Removed", h("b", { text: String(c.removed || 0) })), h("div", null, "Past-client reviews", h("b", { text: String(c.past_published || 0) })),
+          h("div", null, "Past-client requests (30 days)", h("b", { text: String(c.past_requests_30d || 0) })), h("div", null, "Bench members", h("b", { text: String(c.bench_active || 0) })),
+          h("div", null, "Active webhook endpoints", h("b", { text: String(c.webhook_endpoints || 0) })), h("div", null, "Paused after failures", h("b", { text: String(c.webhooks_paused || 0) }))),
+        h("p", { class: "small", text: "The policy: a negative opinion stays up. Hold or remove only client information, threats, hate or harassment, impersonation, contact details or payment outside Lawfecta. Every decision needs a reason and is kept." }));
+      var held = list("Reviews held for a check", d.held || [], "Nothing is waiting.", function (x) {
+        var n = noteBox();
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.author + " about " + x.subject + (x.direction === "of_freelancer" ? " (attorney about freelancer)" : " (freelancer about attorney)") }),
+          h("p", { class: "small", text: "DELA found: " + (x.kinds || []).join(", ") }), h("p", { style: "white-space:pre-wrap", text: x.body }), n,
+          h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("held", x.id, "publish", n.value, "Published"); } }, "Publish"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { decide("held", x.id, "remove", n.value, "Not published; the writer was told"); } }, "Do not publish")));
+      });
+      var heldResp = list("Responses held for a check", d.held_responses || [], "Nothing is waiting.", function (x) {
+        var n = noteBox();
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: "Response by " + x.subject }), h("p", { style: "white-space:pre-wrap", text: x.response }), n,
+          h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("response", x.id, "publish", n.value, "Published"); } }, "Publish"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { decide("response", x.id, "remove", n.value, "Not published"); } }, "Do not publish")));
+      });
+      var heldPast = list("Past-client reviews held for a check", d.held_past || [], "Nothing is waiting.", function (x) {
+        var n = noteBox();
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.by + " (" + x.state + " bar " + x.bar_number + ") about " + x.freelancer }), h("p", { class: "small", text: "DELA found: " + (x.kinds || []).join(", ") }),
+          h("p", { style: "white-space:pre-wrap", text: x.body }), n,
+          h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("past", x.id, "publish", n.value, "Published"); } }, "Publish"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { decide("past", x.id, "remove", n.value, "Not published"); } }, "Do not publish")));
+      });
+      var reports = list("Reported reviews", d.reports || [], "No open reports.", function (x) {
+        var n = noteBox();
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: "Reported by " + x.by + (x.by_author ? " (the writer)" : " (the person reviewed)") }),
+          h("p", { class: "small", text: "Reason: " + x.reason }), h("p", { style: "white-space:pre-wrap", text: x.body }), n,
+          h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("report", x.id, "keep", n.value, "Kept up; both were told"); } }, "Keep it up"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { if (!confirm("Remove this review? Only for the policy reasons, never for being negative.")) return; decide("report", x.id, "remove", n.value, "Removed; both were told"); } }, "Remove")));
+      });
+      var appeals = list("Appeals", d.appeals || [], "No open appeals.", function (x) {
+        var n = noteBox();
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: "Appeal by " + x.author }), h("p", { class: "small", text: "Removed because: " + (x.reason_removed || "") }),
+          h("p", { class: "small", text: "Appeal: " + x.appeal }), h("p", { style: "white-space:pre-wrap", text: x.body }), n,
+          h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("appeal", x.id, "reverse", n.value, "Published again"); } }, "Reverse: publish it"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { decide("appeal", x.id, "uphold", n.value, "The decision stays"); } }, "Uphold the decision")));
+      });
+      var past = list("Recent past-client reviews (spot check the bar numbers)", d.past_checks || [], "None yet.", function (x) {
+        return h("p", { class: "small", text: D.dateTime(x.created_at) + ": " + x.by + ", " + x.state + " bar " + x.bar_number + ", about " + x.freelancer });
+      });
+      var wh = list("Webhook endpoints paused after failures", d.webhooks_paused || [], "None.", function (x) {
+        return h("p", { class: "small", text: x.person + " (" + x.side + "): " + x.host + ", " + x.failures + " failures, last problem " + (x.last_error || "unknown").split("_").join(" ") + ". The member was emailed and can resume it." });
+      });
+      body(h("div", null, pageHead("Reviews and bench", "reviews"), top, held, heldResp, heldPast, reports, appeals, past, wh));
+    }).catch(fail);
+  }
+
+  // ---------- Payments (Step 6): money held and paid, human reviews, disputes, chargebacks ----------
+  var AGW = { signing: "Waiting for signatures", signed: "Signed", active: "Active", completed: "Complete", canceled: "Canceled", paused: "Paused", draft: "Draft" };
+  // ---------- Step 11: the Disputes page (docs/briefs/step-11-disputes.md) ----------
+  // The queue (team review first), each case with both sides, links, offers, DELA's check and an AI draft; the team asks,
+  // extends, flags for the lawyer and decides. Money tools: retry a failed refund or payout, release a held payout, lift a pause.
+  var D_CAT = { not_delivered: "Not delivered", late: "Late", not_as_agreed: "Not what was agreed", quality: "Quality", not_accepted: "Payment or acceptance withheld", other: "Other" };
+  var D_KIND = { opening: "Opened", answer: "Answer", note: "Note", question: "Our question", reply: "Answer to our question" };
+  function disputesTab() {
+    api.get("/admin/disputes").then(function (r) {
+      var d = r.data || {}, rep2 = d.report || {}, all = d.disputes || [];
+      var dollars = function (v) { var n = parseFloat(String(v || "").replace(/[$,]/g, "")); return isFinite(n) ? Math.round(n * 100) : null; };
+      var top = h("div", { class: "card" }, h("h2", { text: "Disputes" }),
+        h("p", { class: "small muted", text: "Members settle most disputes themselves with offers; unanswered ones are granted automatically. You decide the rest within " + d.team_days + " business days. Lawfecta is not a court or an arbitrator, and DELA's draft is only a suggestion." }),
+        h("div", { class: "kv" },
+          h("div", null, "Open now", h("b", { text: String(rep2.open || 0) })), h("div", null, "Last 90 days", h("b", { text: String(rep2.last_90_days || 0) })),
+          h("div", null, "Settled by offer", h("b", { text: String(rep2.by_offer || 0) })), h("div", null, "Granted, no answer", h("b", { text: String(rep2.by_auto || 0) })),
+          h("div", null, "Decided by the team", h("b", { text: String(rep2.by_team || 0) })), h("div", null, "Withdrawn", h("b", { text: String(rep2.withdrawn || 0) })),
+          h("div", null, "Released to freelancers", h("b", { text: D.money(rep2.released_cents || 0) })), h("div", null, "Refunded to attorneys", h("b", { text: D.money(rep2.refunded_cents || 0) })),
+          h("div", null, "Average days to close", h("b", { text: rep2.avg_days === null || rep2.avg_days === undefined ? "None yet" : String(rep2.avg_days) }))));
+      function caseCard(x) {
+        var m = x.milestone || {}, live = x.status === "notice" || x.status === "team_review";
+        var st = x.status === "team_review" ? (x.question_open ? "Waiting for an answer to our question" : "Ready for your decision") : x.status === "notice" ? (x.answered_at ? "Members are settling" : "Waiting for an answer") : x.status === "resolved" ? (x.settled_by === "offer" ? "Settled by offer" : x.settled_by === "auto" ? "Granted, no answer" : "Decided") : "Withdrawn";
+        var c = h("div", { class: "card", style: "margin:8px 0", "data-dispute": x.id },
+          h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, h("b", { class: "grow", text: x.gig_title + ", milestone " + (m.seq || "") + ". " + (m.title || "") + " (" + D.money(m.amount_cents || 0) + ")" }),
+            h("span", { class: "badge " + (x.status === "team_review" ? "held" : live ? "R" : "off"), text: st }), x.needs_lawyer ? h("span", { class: "badge bad", text: "Needs the lawyer" }) : null, x.chargeback_open ? h("span", { class: "badge bad", text: "Bank chargeback open" }) : null),
+          h("p", { class: "small", text: "Attorney: " + (x.attorney || "") + ". Freelancer: " + (x.freelancer || "") + ". Opened by the " + x.opened_by_role + " on " + D.date(x.created_at) + ": " + (D_CAT[x.category] || "Problem") + "." +
+            (x.wants_release_cents !== null && x.wants_release_cents !== undefined ? " Asks for " + D.money(x.wants_release_cents) + " to the freelancer." : "") }),
+          h("p", { class: "small muted", text: x.status === "notice" ? "Notice period ends " + D.dateTime(x.notice_ends_at) + (x.answered_at ? "." : ". No answer yet: the request is granted then unless the other side answers.") : x.status === "team_review" ? "Decide by " + D.date(x.review_due_at) + "." : x.status === "resolved" ? D.money(x.release_cents || 0) + " to the freelancer, " + D.money(x.refund_cents || 0) + " back to the attorney, " + D.date(x.resolved_at) + "." : "" }));
+        if (m.deliverables) c.appendChild(h("p", { class: "small", text: "Agreed deliverables: " + m.deliverables + (m.due_date ? " (due " + m.due_date + ")" : "") }));
+        if (x.check) c.appendChild(h("p", { class: "small", text: "DELA's milestone check: " + x.check.status + (x.check.score !== null && x.check.score !== undefined ? ", score " + x.check.score : "") + (x.check.statement ? ". Delivery note: " + x.check.statement : "") }));
+        (x.statements || []).forEach(function (s2) { c.appendChild(h("div", { class: "msg", style: "margin:6px 0" }, h("div", { class: "small muted", text: (s2.role === "team" ? "Lawfecta Team to the " + s2.to_role : "The " + s2.role) + " | " + (D_KIND[s2.kind] || s2.kind) + " | " + D.dateTime(s2.at) }), h("div", { text: s2.body }))); });
+        if ((x.evidence || []).length) c.appendChild(h("ul", { class: "small" }, x.evidence.map(function (e) { return h("li", null, "The " + e.role + ": ", h("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: e.label })); })));
+        if ((x.offers || []).length) c.appendChild(h("ul", { class: "small" }, x.offers.map(function (o) { return h("li", { text: "The " + o.from_role + " offered " + D.money(o.release_cents) + " to the freelancer (" + o.status + ")" }); })));
+        if (!live) return c;
+        // Decide (presets, the AI draft, the note both members see)
+        var rel = h("input", { inputmode: "decimal", "aria-label": "To the freelancer ($)", style: "width:130px" }), back = h("span", { class: "small muted" });
+        var note = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Decision and reasons (both members see this)" });
+        var showBack = function () { var c2 = dollars(rel.value); back.textContent = c2 === null ? "" : "and " + D.money(Math.max((m.amount_cents || 0) - c2, 0)) + " back to the attorney"; };
+        rel.addEventListener("input", showBack);
+        var set = function (cents) { rel.value = (cents / 100).toFixed(2); showBack(); };
+        var lastOffer = function (role) { var o = (x.offers || []).filter(function (y) { return y.from_role === role; }).slice(-1)[0]; return o ? o.release_cents : null; };
+        var presets = h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" },
+          h("button", { class: "ghost small", type: "button", onclick: function () { set(m.amount_cents || 0); } }, "All to the freelancer"),
+          h("button", { class: "ghost small", type: "button", onclick: function () { set(0); } }, "All back to the attorney"),
+          h("button", { class: "ghost small", type: "button", onclick: function () { set(Math.round((m.amount_cents || 0) / 2)); } }, "Half each"),
+          lastOffer("attorney") !== null ? h("button", { class: "ghost small", type: "button", onclick: function () { set(lastOffer("attorney")); } }, "The attorney's last offer") : null,
+          lastOffer("freelancer") !== null ? h("button", { class: "ghost small", type: "button", onclick: function () { set(lastOffer("freelancer")); } }, "The freelancer's last offer") : null);
+        var draftOut = h("div");
+        var draftBtn = h("button", { class: "ghost small", type: "button", onclick: function () {
+          D.clear(draftOut); draftOut.appendChild(h("p", { class: "small muted", text: "DELA is drafting..." }));
+          api.post("/admin/disputes/draft", { id: x.id }).then(function (y) {
+            D.clear(draftOut);
+            if (!y.data.ok) throw new Error(y.data.reason === "ai_off" ? "Lawfecta's AI key is not set up." : y.data.reason);
+            var g = y.data;
+            draftOut.appendChild(h("div", { class: "soft", style: "margin:6px 0" }, D.aiLabel(), h("p", { text: g.summary }),
+              (g.terms || []).length ? h("ul", { class: "small" }, g.terms.map(function (t) { return h("li", { text: t }); })) : null,
+              h("p", { class: "small", text: "Suggested: " + D.money(g.release_cents) + " to the freelancer, " + D.money(g.refund_cents) + " back. " + (g.why || "") }),
+              h("button", { class: "ghost small", type: "button", onclick: function () { set(g.release_cents); note.value = g.note || ""; } }, "Use this draft"),
+              h("p", { class: "small muted", text: g.note_ai })));
+          }).catch(function (e) { D.clear(draftOut); fail(e); });
+        } }, "✦ Draft with DELA");
+        c.appendChild(h("details", { open: x.status === "team_review" && !x.question_open }, h("summary", { text: "Decide" }),
+          x.status === "notice" ? h("p", { class: "small notice", text: "The notice period is not over. You can decide after " + D.dateTime(x.notice_ends_at) + "." } ) : null,
+          presets, draftBtn, draftOut, h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;align-items:center" }, h("label", null, "To the freelancer ($)", rel), back), note,
+          h("button", { class: "blue small", type: "button", onclick: function () {
+            var c2 = dollars(rel.value);
+            if (c2 === null) { fail(new Error("Type the amount to the freelancer.")); return; }
+            if (!confirm("Decide this dispute? " + D.money(c2) + " goes to the freelancer and " + D.money((m.amount_cents || 0) - c2) + " back to the attorney, through Stripe straight away.")) return;
+            api.post("/admin/disputes/resolve", { id: x.id, release_cents: c2, refund_cents: (m.amount_cents || 0) - c2, note: note.value }).then(function (y) {
+              if (!y.data.ok) throw new Error(y.data.reason === "notice_not_over" ? "The notice period is not over yet" : y.data.reason === "say_why" ? "Write the decision and reasons" : y.data.reason === "chargeback_open" ? "A bank chargeback is open on this engagement" : y.data.reason);
+              ok("Decided. Both members were told and the money moves."); disputesTab();
+            }).catch(fail);
+          } }, "Decide")));
+        // Ask a question, extend, needs the lawyer
+        var to = h("select", { "aria-label": "Ask whom" }, [["both", "Both"], ["attorney", "The attorney"], ["freelancer", "The freelancer"]].map(function (o) { return h("option", { value: o[0], text: o[1] }); }));
+        var q = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Your question" });
+        var days = h("input", { type: "number", min: "1", max: "14", value: "7", "aria-label": "More days", style: "width:80px" });
+        c.appendChild(h("details", null, h("summary", { text: "Ask a question, give more time, or flag for the lawyer" }),
+          h("label", null, "Ask whom", to), q, h("button", { class: "ghost small", type: "button", onclick: function () {
+            api.post("/admin/disputes/ask", { id: x.id, to: to.value, body: q.value }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Asked. The decision clock waits for the answer."); disputesTab(); }).catch(fail);
+          } }, "Send the question"),
+          x.status === "notice" && !x.extended ? h("div", { class: "row", style: "margin-top:8px;gap:8px;align-items:center" }, h("label", null, "More days to settle (once)", days), h("button", { class: "ghost small", type: "button", onclick: function () {
+            api.post("/admin/disputes/extend", { id: x.id, days: Number(days.value) }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("More time given. Both members were told."); disputesTab(); }).catch(fail);
+          } }, "Give more time")) : null,
+          h("button", { class: "ghost small", type: "button", style: "margin-top:8px", onclick: function () {
+            api.post("/admin/disputes/lawyer", { id: x.id, on: !x.needs_lawyer }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); disputesTab(); }).catch(fail);
+          } }, x.needs_lawyer ? "Clear the lawyer flag" : "Flag: needs the lawyer")));
+        return c;
+      }
+      var openC = h("div", { class: "card" }, h("h2", { text: "Open disputes (" + all.filter(function (x) { return x.status === "notice" || x.status === "team_review"; }).length + ")" }));
+      var doneC = h("div", { class: "card" }, h("h2", { text: "Closed in the last 90 days" }));
+      all.forEach(function (x) { ((x.status === "notice" || x.status === "team_review") ? openC : doneC).appendChild(caseCard(x)); });
+      if (!openC.querySelector("[data-dispute]")) openC.appendChild(h("p", { class: "muted", text: "No open disputes." }));
+      if (!doneC.querySelector("[data-dispute]")) doneC.appendChild(h("p", { class: "muted", text: "None." }));
+      // Money tools (finance)
+      var tools = h("div", { class: "card" }, h("h2", { text: "Money tools" }), h("p", { class: "small muted", text: "Failed refunds and payouts are retried every day, 3 times, then listed here. Only the finance role can use these." }));
+      (d.refunds_failed || []).forEach(function (x) {
+        tools.appendChild(h("div", { class: "row small", style: "gap:8px;flex-wrap:wrap;margin:4px 0" }, h("span", { class: "grow", text: "Refund failed: " + D.money(x.amount_cents) + ", " + x.gig_title + " (" + x.retries + " retries)" }),
+          h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/admin/money/retry", { kind: "refund", id: x.id }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Sent to Stripe again."); disputesTab(); }).catch(fail); } }, "Retry now")));
+      });
+      (d.payouts_waiting || []).forEach(function (x) {
+        tools.appendChild(h("div", { class: "row small", style: "gap:8px;flex-wrap:wrap;margin:4px 0" }, h("span", { class: "grow", text: (x.status === "failed" ? "Payout failed: " : "Payout held: ") + D.money(x.amount_cents) + " to " + x.freelancer + ", " + x.gig_title + (x.reason === "payout_account" ? " (waiting for the freelancer's payout setup)" : x.reason ? " (" + x.reason + ")" : "") }),
+          x.status === "failed" ? h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/admin/money/retry", { kind: "payout", id: x.id }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Sent to Stripe again."); disputesTab(); }).catch(fail); } }, "Retry now")
+            : h("button", { class: "ghost small", type: "button", onclick: function () {
+              var why = prompt("Why release this payout now?"); if (!why) return;
+              api.post("/admin/payouts/release", { id: x.id, note: why }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason === "payout_account_not_ready" ? "The freelancer's payout setup is not ready yet" : y.data.reason === "in_dispute" ? "That milestone is in dispute" : y.data.reason); ok("Released."); disputesTab(); }).catch(fail);
+            } }, "Release now")));
+      });
+      (d.paused || []).forEach(function (x) {
+        tools.appendChild(h("div", { class: "row small", style: "gap:8px;flex-wrap:wrap;margin:4px 0" }, h("span", { class: "grow", text: "Paused since " + D.date(x.since) + ": " + x.gig_title + (x.chargeback_open ? " (bank chargeback still open)" : "") }),
+          x.chargeback_open ? null : h("button", { class: "ghost small", type: "button", onclick: function () {
+            var why = prompt("Why lift the pause?"); if (!why) return;
+            api.post("/admin/engagements/unpause", { id: x.agreement_id, note: why }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("The engagement is running again. Both members were told."); disputesTab(); }).catch(fail);
+          } }, "Lift the pause")));
+      });
+      if (!(d.refunds_failed || []).length && !(d.payouts_waiting || []).length && !(d.paused || []).length) tools.appendChild(h("p", { class: "muted", text: "Nothing waiting." }));
+      body(h("div", null, top, openC, doneC, tools));
+    }).catch(fail);
+  }
+
+  // Bring a card into view by its heading and put focus there (lists load a moment after the page opens)
+  function showCard(heading, tab) {
+    if (tab && tab !== current) go(tab);
+    var tries = 0, timer = setInterval(function () {
+      var hd = [].filter.call(mainEl.querySelectorAll("h2, .notice.bad"), function (x) { return x.textContent.indexOf(heading) === 0; })[0];
+      if (hd || ++tries > 25 || (tab && current !== tab)) clearInterval(timer);
+      if (!hd) return;
+      hd.setAttribute("tabindex", "-1");
+      (hd.closest(".card") && hd.tagName === "H2" ? hd.closest(".card") : hd).scrollIntoView({ block: "start" });
+      hd.focus({ preventScroll: true });
+    }, 200);
+  }
+  // "Needs attention" on the Payments page (Stacey's review of the mockups, board 5; built 2026-11-13): everything about
+  // money that waits on the Lawfecta Team, most urgent first, each with one action that names where it goes. It uses what
+  // the Payments page loads, plus the Disputes page's failed refunds, waiting payouts and paused engagements (dd; null
+  // when that could not be read). No new numbers.
+  function attentionCard(d, dd) {
+    var rows = [], s = d.stripe_account, t = d.totals || {};
+    var add = function (title, sub, act, fn) { rows.push({ title: title, sub: sub, act: act, fn: fn }); };
+    var notice = function () { showCard("Stripe sends Lawfecta's balance"); }, tools = function () { showCard("Money tools", "disputes"); };
+    if (s && s.payout_interval && s.payout_interval !== "manual") add("Stripe pays Lawfecta's balance to the bank by itself", "Held milestone money can leave Stripe before it is released. Set the payout schedule to Manual in Stripe.", "See the notice", notice);
+    if (s && typeof s.available_cents === "number" && s.available_cents < (t.held_now || 0)) add("Stripe holds less than DELA owes", bal(s.available_cents) + " available at Stripe, " + D.money(t.held_now || 0) + " held for milestones.", "See the notice", function () { showCard("Stripe balance available now"); });
+    var payouts = dd ? (dd.payouts_waiting || []) : (d.payouts_held || []);
+    payouts.forEach(function (x) {
+      var why = x.reason === "payout_account" ? "Waiting for the freelancer's payout setup." : x.reason ? "Stripe said: " + x.reason : "";
+      add((x.status === "failed" ? "Payout failed: " : x.status === "held" ? "Payout held: " : "Payout not sent: ") + D.money(x.amount_cents) + " to " + x.freelancer + (x.gig_title ? ", " + x.gig_title : ""), why, "View held payout", tools);
+    });
+    ((dd || {}).refunds_failed || []).forEach(function (x) { add("Refund failed: " + D.money(x.amount_cents) + ", " + x.gig_title, "Retried " + (x.retries || 0) + (x.retries === 1 ? " time." : " times."), "View failed refund", tools); });
+    (d.disputes || []).filter(function (x) { return x.status === "team_review"; }).forEach(function (x) { add("Dispute waiting for the Lawfecta Team: " + x.gig_title, x.milestone ? "Milestone: " + x.milestone + (x.milestone_amount_cents ? ", " + D.money(x.milestone_amount_cents) : "") + "." : "", "Review dispute", function () { showCard("Disputes", "disputes"); }); });
+    (d.chargebacks || []).forEach(function (x) { add("Bank chargeback open: " + D.money(x.amount_cents), x.reason || "", "View chargeback", function () { showCard("Chargebacks"); }); });
+    var hr = (d.human_reviews || []).length, od = (d.overdue_reviews || []).length;
+    if (hr) add(hr + (hr === 1 ? " milestone waiting for a human review" : " milestones waiting for a human review"), "A freelancer asked for a person to check DELA's result.", "Review milestones", function () { showCard("Milestones waiting for a human review"); });
+    if (od) add(od + (od === 1 ? " review is past the attorney's deadline" : " reviews are past the attorney's deadline"), "The attorney has not accepted or asked for changes in time.", "View overdue reviews", function () { showCard("Reviews past their deadline"); });
+    ((dd || {}).paused || []).forEach(function (x) { add("Engagement paused: " + x.gig_title, "Paused since " + D.date(x.since) + (x.chargeback_open ? ". The bank chargeback is still open." : "."), "View paused engagement", tools); });
+    var card = h("div", { class: "card", id: "pay-attention" }, h("h2", { text: "Needs attention (" + rows.length + ")" }));
+    if (!rows.length) card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Nothing needs you right now." }));
+    else card.appendChild(h("div", { class: "hl" }, rows.map(function (x) {
+      return h("button", { class: "hrow", type: "button", onclick: x.fn }, h("span", { class: "what" }, h("b", { text: x.title }), x.sub ? h("span", { class: "sub", text: x.sub }) : null), h("span", { class: "act", text: x.act }), svg("M9 6l6 6-6 6"));
+    })));
+    if (!dd) card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "Failed refunds and paused engagements could not be checked just now. They are on the Disputes page." }));
+    return card;
+  }
+
+  function payTab() {
+    Promise.all([api.get("/admin/payments"), api.get("/admin/disputes").then(function (x) { return x.data || null; }).catch(function () { return null; })]).then(function (both) {
+      var r = both[0], dd = both[1];
+      var d = r.data, t = d.totals || {}, sw = d.switches || {};
+      var STATE_WORD = { off: "off", staff: "on for the Lawfecta Team", list: "on for the access list", everyone: "on for everyone" };
+      var SW_WORD = { engagements: "Engagements", milestone_funding: "Paying milestones", milestone_check: "DELA's milestone check", engagement_export: "Agreement export" };
+      var top = h("div", { class: "card" }, titled("h2", NLA ? "Payment overview" : "Money on DELA", "pay"),
+        stripeWarnings(d),
+        h("p", { class: d.stripe_ready ? "small muted" : "notice", text: d.stripe_ready ? "Stripe is connected in " + (d.mode === "live" ? "LIVE mode (real money)" : "test mode (no real money)") + ". Live payments switch: " + (d.live_payments || "off") + "." : "Stripe is not connected yet. Attorneys see \"Payments are not set up\". It needs the STRIPE_SECRET_KEY (test key) and STRIPE_WEBHOOK_SECRET secrets in Supabase." }),
+        h("ul", { class: "small muted", style: "margin:6px 0 10px;padding-left:18px" }, ["engagements", "milestone_funding", "milestone_check", "engagement_export"].map(function (k) { return h("li", { text: SW_WORD[k] + ": " + (STATE_WORD[sw[k] || "off"] || sw[k]) }); })),
+        h("h3", { style: "margin:10px 0 2px", text: "All time" }),
+        h("p", { class: "small muted", style: "margin:0 0 6px", text: "Every payment, payout, refund and fee since DELA started. There is no date filter yet." }),
+        h("div", { class: "kv" },
+          h("div", null, "Charged", h("b", { text: D.money(t.charged || 0) })), h("div", null, "Paid out", h("b", { text: D.money(t.paid_out || 0) })),
+          h("div", null, "Refunded", h("b", { text: D.money(t.refunded || 0) })), h("div", null, "Attorney fees", h("b", { text: D.money(t.attorney_fees || 0) })),
+          h("div", null, "Freelancer fees", h("b", { text: D.money(t.freelancer_fees || 0) }))),
+        h("h3", { style: "margin:12px 0 2px", text: "Current balance" }),
+        h("p", { class: "small muted", style: "margin:0 0 6px", text: "Milestones that are paid and not yet accepted, refunded or released." }),
+        h("div", { class: "kv" }, h("div", null, "Held now", h("b", { text: D.money(t.held_now || 0) }))));
+      function list(title, items, empty, row) {
+        var c = h("div", { class: "card" }, h("h2", { text: title + " (" + items.length + ")" }));
+        if (!items.length) c.appendChild(h("p", { class: "muted", text: empty }));
+        items.forEach(function (x) { c.appendChild(row(x)); });
+        return c;
+      }
+      var human = list("Milestones waiting for a human review", d.human_reviews || [], "Nothing is waiting.", function (x) {
+        var note = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Your note to the freelancer" });
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.gig_title + ", milestone " + x.seq + ": " + x.milestone }),
+          h("p", { class: "small", text: "DELA's score: " + (x.score === null || x.score === undefined ? "none (DELA could not check it)" : x.score + " of 100") }),
+          h("p", { class: "small", style: "white-space:pre-wrap", text: x.statement }),
+          (x.findings || []).length ? h("ul", null, x.findings.map(function (f) { return h("li", { class: "small", text: (f.met === "yes" ? "Met" : f.met === "no" ? "Missing" : "Could not tell") + (f.required ? " (required)" : "") + ": " + f.text }); })) : null,
+          note, h("div", { class: "row" },
+            h("button", { class: "blue small", type: "button", onclick: function () { api.post("/admin/submissions/decide", { id: x.id, pass: true, note: note.value }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Sent to the attorney for review"); payTab(); }).catch(fail); } }, "Passes: send to the attorney"),
+            h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/admin/submissions/decide", { id: x.id, pass: false, note: note.value }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("Sent back to the freelancer"); payTab(); }).catch(fail); } }, "Needs more work")));
+      });
+      var disputes = h("div", { class: "card" }, h("h2", { text: "Disputes (" + (d.disputes || []).length + ")" }), h("p", { class: "small", text: (d.disputes || []).length ? "Open disputes are in the Disputes page, with both sides, offers and the decision." : "No open disputes." }),
+        h("button", { class: "ghost small", type: "button", onclick: function () { go("disputes"); } }, "Open the Disputes page"));
+      var oldDisputes = list("Disputes", d.disputes || [], "No open disputes.", function (x) {
+        var rel = h("input", { type: "number", min: "0", step: "0.01", "aria-label": "To the freelancer ($)" }), ref = h("input", { type: "number", min: "0", step: "0.01", "aria-label": "Back to the attorney ($)" });
+        var note = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Decision and reasons (both members see this)" });
+        var cents = function (v) { return Math.round(Number(v || 0) * 100); };
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.gig_title + (x.milestone ? ", " + x.milestone + " (" + D.money(x.milestone_amount_cents) + ")" : "") }),
+          h("p", { class: "small", text: "Opened by " + x.opened_by + ": " + x.reason }),
+          h("p", { class: "small muted", text: x.status === "notice" ? "Notice period: the members talk it through until " + D.dateTime(x.notice_ends_at) + ". You can decide after that." : "Ready for your decision." }),
+          h("div", { class: "row" }, h("label", null, "To the freelancer ($)", rel), h("label", null, "Back to the attorney ($)", ref)), note,
+          h("button", { class: "blue small", type: "button", onclick: function () {
+            if (!confirm("Decide this dispute? The money moves through Stripe straight away.")) return;
+            api.post("/admin/disputes/resolve", { id: x.id, release_cents: cents(rel.value), refund_cents: cents(ref.value), note: note.value }).then(function (y) {
+              if (!y.data.ok) throw new Error(y.data.reason === "split_must_equal" ? "The two amounts must add up to " + D.money(y.data.amount_cents) : y.data.reason === "notice_not_over" ? "The notice period is not over yet" : y.data.reason); ok("Decided. Both members were told."); payTab();
+            }).catch(fail);
+          } }, "Decide"));
+      });
+      var cbs = list("Chargebacks (open)", d.chargebacks || [], "None open.", function (x) {
+        return h("p", { class: "small", text: D.dateTime(x.created_at) + ": " + D.money(x.amount_cents) + " (" + (x.reason || "no reason given") + "). The engagement is paused. Answer it in Stripe's dashboard before Stripe's deadline." });
+      });
+      var waiting = list("Payments waiting or failed (30 days)", d.waiting_payment || [], "None.", function (x) {
+        return h("p", { class: "small", text: D.dateTime(x.created_at) + ", " + x.gig_title + ": " + D.money(x.amount_cents) + ", " + x.status + (x.failure ? " (" + x.failure + ")" : "") });
+      });
+      var held = list("Payouts held or failed", d.payouts_held || [], "None.", function (x) {
+        return h("p", { class: "small", text: x.freelancer + ": " + D.money(x.amount_cents) + " (" + (x.reason === "payout_account" ? "waiting for the freelancer's payout setup" : x.reason || "failed") + ")" });
+      });
+      var late = list("Reviews past their deadline", d.overdue_reviews || [], "None.", function (x) {
+        return h("p", { class: "small", text: x.gig_title + ", milestone " + x.seq + ": " + x.attorney + " was due " + D.dateTime(x.due) + ". Contact the attorney. Silence never pays out on its own." });
+      });
+      var long = list("Money held a long time", d.long_held || [], "None.", function (x) {
+        return h("p", { class: "small", text: x.gig_title + ", milestone " + x.seq + ": " + D.money(x.amount_cents) + " paid " + D.date(x.funded_at) });
+      });
+      var eng = h("div", { class: "card" }, h("h2", { text: "Engagements (last 60 days)" }));
+      if (!(d.engagements || []).length) eng.appendChild(h("p", { class: "muted", text: "None yet." }));
+      else eng.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["Gig", "Attorney", "Freelancer", "Total", "Status", "Updated"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, d.engagements.map(function (e) {
+          return h("tr", null, h("td", { "data-label": "Gig", text: e.gig_title }), h("td", { "data-label": "Attorney", text: e.attorney }), h("td", { "data-label": "Freelancer", text: e.freelancer }),
+            h("td", { "data-label": "Total", text: D.money(e.total_cents) }), h("td", { "data-label": "Status", text: AGW[e.status] || e.status }), h("td", { "data-label": "Updated", text: D.dateTime(e.updated_at) }));
+        })))));
+      var led = h("details", { class: "card" }, h("summary", { text: "The ledger (latest 50 entries, never edited)" }),
+        h("ul", null, (d.ledger || []).map(function (l) { return h("li", { class: "small", text: D.dateTime(l.created_at) + " | " + l.gig_title + " | " + l.kind.split("_").join(" ") + " " + D.money(l.amount_cents) + (l.note ? " | " + l.note : "") }); })));
+      body(h("div", null, pageHead("Payments", "pay"), attentionCard(d, dd), top, human, disputes, cbs, waiting, held, late, long, eng, led));
+    }).catch(fail);
+  }
+
+  // ---------- Gigs (Step 4): open gigs, proposals by plan, held messages ----------
+  var GIG_WORDS = { draft: "Draft", open: "Open", paused: "Paused", closed: "Closed", filled: "Filled", canceled: "Canceled" };
+  var KIND_WORDS = { contact_details: "contact details", payment_outside: "payment outside Lawfecta", off_platform: "working outside Lawfecta", copied_engagement: "copies an engagement's text but is not linked to it" };
+  function gigsTab() {
+    api.get("/admin/gigs").then(function (r) {
+      var d = r.data;
+      var sw = d.switches || {};
+      var swText = ["flex_gigs", "public_gigs", "talent_search", "conduct_review", "member_insights", "multiple_hires"].map(function (k) { return k + ": " + (sw[k] || "off"); }).join(" | ");
+      var flags = h("div", { class: "card" }, titled("h2", "Held for a check (" + d.flags.length + ")", "gigs"));
+      if (!d.flags.length) flags.appendChild(h("p", { class: "muted", text: "Nothing is waiting." }));
+      d.flags.forEach(function (f) {
+        var note = h("input", { style: "width:100%", placeholder: "Note (saved in the audit log)", "aria-label": "Note" });
+        function decide(clear) {
+          api.post("/admin/conduct/decide", { id: f.id, clear: clear, note: note.value }).then(function (x) { if (!x.data.ok) throw new Error(x.data.reason); ok(f.object_type === "gig" ? (clear ? "Cleared; the gig stays open" : "Gig paused; the agency was told") : clear ? "Delivered" : "Not delivered; the member was told"); gigsTab(); }).catch(fail);
+        }
+        flags.appendChild(h("div", { class: "card", style: "margin:8px 0" },
+          h("div", { class: "row" }, h("b", { class: "grow", text: f.person + " (" + f.bd_member_id + "): a " + f.object_type + (f.gig_title ? " on \"" + f.gig_title + "\"" : "") }), h("span", { class: "badge held", text: (f.kinds || []).map(function (k) { return KIND_WORDS[k] || k; }).join(", ") })),
+          h("p", { class: "small", text: f.excerpt }), h("div", { class: "small muted", text: "Found by " + (f.source === "ai" ? "DELA's AI" : "DELA's rules") + ", " + D.dateTime(f.created_at) }), note,
+          h("div", { class: "row", style: "margin-top:6px" }, h("button", { class: "blue small", type: "button", onclick: function () { decide(true); } }, f.object_type === "gig" ? "It is fine" : "It is fine: deliver it"),
+            h("button", { class: "danger small", type: "button", onclick: function () { decide(false); } }, f.object_type === "gig" ? "Pause the gig" : "Do not deliver"))));
+      });
+      var list = h("div", { class: "card" }, h("h2", { text: "Gigs (" + d.gigs.length + ")" }), h("p", { class: "small muted", text: "Open and paused gigs, and gigs changed in the last 30 days. Switches: " + swText }));
+      if (!d.gigs.length) list.appendChild(h("p", { class: "muted", text: "No gigs yet." }));
+      else list.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" },
+        h("thead", null, h("tr", null, ["Gig", "Firm", "Status", "Budget", "Proposals", "Matches", "Held", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, d.gigs.map(function (g) {
+          var paused = g.paused_by_team;
+          return h("tr", null, h("td", { "data-label": "Gig" }, h("b", { text: g.title }), h("div", { class: "small muted", text: "by " + g.by + (g.closes_at ? ", closes " + D.dateTime(g.closes_at) : "") })),
+            h("td", { "data-label": "Firm", text: g.firm }), h("td", { "data-label": "Status" }, h("span", { class: "badge " + (g.status === "open" ? "ready" : g.status === "paused" ? "held" : "C"), text: GIG_WORDS[g.status] || g.status }), paused && g.pause_reason ? h("div", { class: "small muted", text: g.pause_reason }) : null),
+            h("td", { "data-label": "Budget", text: D.money(g.budget_min_cents) + " to " + D.money(g.budget_max_cents) }), h("td", { "data-label": "Proposals", text: String(g.proposals) }),
+            h("td", { "data-label": "Matches", text: String(g.matches) }), h("td", { "data-label": "Held", text: String(g.flags) }),
+            h("td", null, g.status === "open" || g.status === "paused" ? h("button", { class: "ghost small", type: "button", onclick: function () {
+              var why = paused ? "" : prompt("Why pause \"" + g.title + "\"? The attorney is told.");
+              if (!paused && why === null) return;
+              api.post("/admin/gigs/pause", { id: g.id, pause: !paused, reason: why || "" }).then(function (x) { if (!x.data.ok) throw new Error(x.data.reason); ok(paused ? "Open again" : "Paused"); gigsTab(); }).catch(fail);
+            } }, paused ? "Resume" : "Pause") : null));
+        })))));
+      var plans = h("div", { class: "card" }, h("h2", { text: "Proposals sent this month, by plan" }),
+        d.proposals_by_plan.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Plan", "Proposals", "Freelancers"].map(function (t) { return h("th", { text: t }); }))),
+          h("tbody", null, d.proposals_by_plan.map(function (x) { return h("tr", null, h("td", { text: planName(x.plan) }), h("td", { text: String(x.sent) }), h("td", { text: String(x.senders) })); })))) : h("p", { class: "muted", text: "None yet this month." }));
+      body(h("div", null, pageHead("Gigs", "gigs"), flags, list, plans));
+    }).catch(fail);
+  }
+
+  // ---------- Tech catalog (Step 4): upload a CSV, preview what changes, confirm; pause one tool; history ----------
+  // ---------- Security: questions from the /security page, Confidential materials counts, dispute reviews ----------
+  // Agencies (Step 7d): the one-time business name and state check, and a hand-raised seat limit for one agency
+  // ---------- Step 7c: monthly recurring engagements (renewals due, failed and paused, cancellations, the emergency stop) ----------
+  function recurringTab() {
+    var el = h("div", { class: "card" }, h("h2", { text: "Recurring" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/monthly").then(function (r) {
+      var d = r.data || r;
+      D.clear(el);
+      el.appendChild(h("h2", { text: "Recurring" }));
+      el.appendChild(h("p", { class: "small muted", text: "Monthly engagements: renewals due, failed and paused ones, and cancellations. Renewals run every hour; each month is charged once, on its billing day, with the saved payment method." }));
+      el.appendChild(h("div", { class: "row", style: "margin:6px 0" },
+        h("span", { class: "badge " + (d.stopped ? "bad" : "ready"), text: d.stopped ? "Renewal charges are stopped" : "Renewal charges are running" }),
+        h("button", { class: d.stopped ? "blue small" : "danger small", type: "button", onclick: function () {
+          api.post("/admin/monthly/stop", { on: !d.stopped }).then(function (x) { if (!(x.data || x).ok) throw new Error("not saved"); ok(d.stopped ? "Renewal charges run again" : "Renewal charges stopped. Reminders still go out; nothing is charged."); recurringTab(); }).catch(fail);
+        } }, d.stopped ? "Start renewal charges again" : "Emergency stop: no renewal charges")));
+      var list = d.engagements || [];
+      if (!list.length) { el.appendChild(h("p", { class: "muted", text: "No monthly engagements yet." })); return; }
+      var words = { setup: "Not started", active: "Running", paused: "Paused: payment failed", ended: "Ended" };
+      list.forEach(function (x) {
+        el.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:8px 0" },
+          h("div", { class: "row" }, h("b", { class: "grow", text: x.title }), h("span", { class: "badge " + (x.status === "paused" ? "bad" : x.status === "active" ? "ready" : "C"), text: words[x.status] || x.status })),
+          h("p", { class: "small", style: "margin:4px 0", text: x.attorney + " hires " + x.freelancer + " | " + D.money(x.price_cents) + " a month | months paid: " + x.months_paid +
+            (x.next_bill_on ? " | next charge " + D.date(x.next_bill_on) : "") + (x.failed_on ? " | failed " + D.date(x.failed_on) : "") + (x.cancel_effective ? " | canceled, ends " + D.date(x.cancel_effective) : "") + (x.ended_reason ? " | ended: " + x.ended_reason : "") }),
+          d.staging && (x.status === "active" || x.status === "paused") ? h("button", { class: "ghost small", type: "button", onclick: function () {
+            api.post("/admin/monthly/run-now", { agreement_id: x.agreement_id }).then(function (y) { var z = y.data || y; if (z.ok === false) throw new Error(z.reason); ok("Renewal run: " + JSON.stringify(z.run || {})); recurringTab(); }).catch(fail);
+          } }, "Run the renewal now (test site)") : null));
+      });
+    }).catch(fail);
+    // Step 7c part 2: standing arrangements and their spend this month
+    var st = h("div", { class: "card", id: "admin-standing" }, h("h2", { text: "Standing arrangements" }), h("p", { class: "muted", text: "Loading..." }));
+    mainEl.appendChild(st);
+    api.get("/admin/standing").then(function (r) {
+      var d = r.data || r;
+      D.clear(st);
+      st.appendChild(h("h2", { text: "Standing arrangements" }));
+      st.appendChild(h("p", { class: "small muted", text: "Limited automatic repeat hiring. Each one names a price per job, a monthly cap, the most jobs open at once and an end date. Off on Live until counsel approves (switch auto_repeat_hiring)." }));
+      var list = d.arrangements || [];
+      if (!list.length) { st.appendChild(h("p", { class: "muted", text: "No standing arrangements yet." })); return; }
+      list.forEach(function (x) {
+        st.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:8px 0" }, h("div", { class: "row" }, h("b", { class: "grow", text: x.firm + " hires " + x.freelancer }), h("span", { class: "badge " + (x.status === "active" ? "ready" : x.status === "needs_review" ? "bad" : "C"), text: x.status })),
+          h("p", { class: "small", style: "margin:4px 0", text: D.money(x.price_cents) + " per job | spend this month " + D.money(x.spend_cents) + " of " + D.money(x.cap_cents) + " | " + x.open + " of " + x.max_open + " open | jobs " + x.hires + ", declined " + x.declined + " | until " + D.date(x.end_on) })));
+      });
+    }).catch(fail);
+  }
+
+  // Step 9: the Pro trial check (docs/briefs/step-9-pro-trial-downgrade.md). The mode, a run on demand, the run log and
+  // every member the last 3 runs would change (Dry run) or changed (Live). Dry run changes nothing in BD or by email.
+  var TRIAL_ACTION = { track: "Start tracking the trial", remind: "Send the \"Your Pro trial ends soon\" email", convert: "Mark converted", downgrade: "Move to Free", restore: "Bring back hidden content", error: "Could not check" };
+  var TRIAL_WHY = { new_pro_signup: "New signup on Pro", ends_soon: "Trial ends soon (the reminder setting)", paid_pro: "Paid Pro invoice", paid_plus: "Paid Plus invoice", upgraded_to_agency: "Upgraded to Agency Business",
+    trial_ended_unpaid: "Trial ended, Pro invoice not paid", plus_unpaid_at_trial_end: "Trial ended, moved to Plus but the Plus invoice is not paid", finishing_downgrade: "Finishing a downgrade that stopped halfway",
+    upgraded_after_downgrade: "Upgraded after the downgrade", read_failed: "BD could not be read" };
+  var TRIAL_HOW = { daily: "Daily", manual: "Run now", login: "At sign-in" };
+  // Plain words for why a run stopped (functionality test 2026-11-08: the code name showed)
+  function TRIAL_STOP(e) {
+    e = String(e || "");
+    if (e.indexOf("bd_trial_api_not_confirmed") >= 0) return "BD is not connected yet, so nothing was checked. The run is in the list below.";
+    if (e.indexOf("bd_permission_needed") >= 0) return "BD refused the check: DELA's BD API key needs more permissions (Users, User Metadata, Single Image Posts). The run is in the list below.";
+    if (e === "another_check_running") return "Another check is running. Try again in a few minutes.";
+    return "The check stopped: " + e;
+  }
+  function trialsTab() {
+    var el = h("div", { class: "card", id: "admin-trials" }, h("h2", { text: "Pro trial check" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/trial").then(function (r) {
+      var d = r.data || r, cfg = d.settings || {}, live = cfg.mode === "live", runs = d.runs || [];
+      D.clear(el);
+      el.appendChild(h("h2", { text: "Pro trial check" }));
+      // The rule in words, from the settings (AI review 0.10.0, payments 6)
+      var pl = cfg.plans || {}, hour = Number(cfg.run_hour), at = hour === 0 ? "12:00 AM" : hour < 12 ? hour + ":00 AM" : hour === 12 ? "12:00 PM" : (hour - 12) + ":00 PM";
+      el.appendChild(h("p", { class: "small muted", text: "Every day at " + at + " Pacific, DELA checks freelancers on plans " + (pl.trial || []).join(" or ") + " whose trial is active. An unpaid trial moves to Free (" + pl.free + "); a paid invoice for the plan they are on marks them converted. Plans " + (pl.never || []).join(", ") + " are never changed (the attorney and lifetime plans). Dry run lists what it would do and changes nothing." }));
+      // Only the latest run says whether BD is connected now; an older run from before the connection does not count (2026-11-08)
+      var notConnected = !!runs[0] && String(runs[0].error || "").indexOf("bd_trial_api_not_confirmed") >= 0;
+      el.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin:6px 0" },
+        h("span", { class: "badge " + (cfg.on ? "ready" : "C"), text: cfg.on ? "Daily check: on" : "Daily check: off (switch bd_trial_downgrade)" }),
+        h("span", { class: "badge " + (live ? "bad" : "ready"), id: "trial-mode", text: "Trial downgrade mode: " + (live ? "Live" : "Dry run") + (live && !cfg.on ? " (lists only while the daily check is off)" : "") }),
+        notConnected ? h("span", { class: "badge held", text: "BD not connected yet: waiting for the BD check" }) : null));
+      var runBtn = h("button", { class: "blue small", type: "button" }, live ? "Run the check now (Live: changes BD)" : "Run the check now (Dry run)");
+      runBtn.addEventListener("click", function () {
+        if (live && !confirm("Live mode: this moves unpaid trial members to Free in BD and emails them. Run it now?")) return;
+        runBtn.disabled = true;
+        api.post("/admin/trial/run", {}).then(function (x) { var y = x.data || x; ok(y.error ? TRIAL_STOP(y.error) : "Checked " + y.checked + (y.checked === 1 ? " member." : " members.")); trialsTab(); }).catch(function (e) { runBtn.disabled = false; fail(e); });
+      });
+      var modeBtn = h("button", { class: live ? "ghost small" : "danger small", type: "button" }, live ? "Switch to Dry run" : "Switch to Live");
+      modeBtn.addEventListener("click", function () {
+        if (!live && !confirm("Switch the trial check to Live? From the next run it changes plans in BD, cancels unpaid trial invoices and sends the trial emails. Do this only after 3 clean dry-run days.")) return;
+        api.post("/admin/settings", { key: "trial.downgrade_mode", value: live ? "dry_run" : "live", status: "C", reason: "Changed in the Trials page" }).then(function (x) { var y = x.data || x; if (y.ok === false) throw new Error(y.reason || "not saved"); ok(live ? "Dry run: the check lists and changes nothing." : "Live: the next run changes BD."); trialsTab(); }).catch(fail);
+      });
+      el.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, runBtn, modeBtn));
+      el.appendChild(h("h3", { text: "Runs" }));
+      if (!runs.length) el.appendChild(h("p", { class: "muted", text: "No runs yet." }));
+      else el.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", style: "width:100%" },
+        h("thead", null, h("tr", null, ["Started", "How", "Mode", "Members checked", "What it found", "Problem"].map(function (t) { return h("th", { scope: "col", text: t }); }))),
+        h("tbody", null, runs.map(function (x) {
+          var c = x.counts || {}, keys = Object.keys(c);
+          return h("tr", null, h("td", { "data-label": "Started", text: D.dateTime ? D.dateTime(x.started_at) : new Date(x.started_at).toLocaleString() }), h("td", { "data-label": "How", text: TRIAL_HOW[x.trigger] || x.trigger }),
+            h("td", { "data-label": "Mode", text: x.mode === "live" ? "Live" : "Dry run" }), h("td", { "data-label": "Members checked", text: String(x.checked) }),
+            h("td", { "data-label": "What it found", text: keys.length ? keys.map(function (k) { return c[k] + " " + (TRIAL_ACTION[k] || k).toLowerCase(); }).join("; ") : "Nothing to do" }),
+            h("td", { "data-label": "Problem", text: x.error ? (x.error.indexOf("bd_trial_api_not_confirmed") >= 0 ? "BD not connected yet" : x.error.indexOf("bd_permission_needed") >= 0 ? "DELA's BD key needs more permissions" : x.error) : "" }));
+        })))));
+      var ev = d.events || [];
+      el.appendChild(h("h3", { text: "Members in the last 3 runs" }));
+      if (!ev.length) { el.appendChild(h("p", { class: "muted", text: "No member to change in the last 3 runs." })); return; }
+      el.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", style: "width:100%", id: "trial-members" },
+        h("thead", null, h("tr", null, ["Member", "BD user ID", "Plan", "What", "Why", "Trial ends", "Invoice", "Result"].map(function (t) { return h("th", { scope: "col", text: t }); }))),
+        h("tbody", null, ev.map(function (x) {
+          var dry = x.mode !== "live";
+          return h("tr", null, h("td", { "data-label": "Member", text: x.name }), h("td", { "data-label": "BD user ID", text: String(x.bd_user_id) }), h("td", { "data-label": "Plan", text: String(x.plan_id || "") }),
+            h("td", { "data-label": "What" }, h("span", { text: (dry ? "Would: " : "") + (TRIAL_ACTION[x.action] || x.action) }), x.next_step ? h("div", { class: "small muted", style: "margin-top:4px", text: x.next_step }) : null), h("td", { "data-label": "Why", text: TRIAL_WHY[x.reason] || x.reason }),
+            h("td", { "data-label": "Trial ends", text: x.trial_ends_at ? D.date(x.trial_ends_at) : "" }), h("td", { "data-label": "Invoice", text: { paid: "Paid", unpaid: "Unpaid", none: "None" }[x.invoice_status] || x.invoice_status }),
+            h("td", { "data-label": "Result" }, h("span", { text: dry ? "Listed only" : x.done ? "Done" : "Not finished: " + x.error }),
+              x.manual ? h("div", { class: "small", style: "margin-top:4px;font-weight:700", text: "To do in BD admin: " + x.manual }) : null));
+        })))));
+    }).catch(fail);
+  }
+
+  // Step 9b: every attorney's plan, usage and AI cost this month; Resync plan from BD; bonus credits with a note
+  function usageTab() {
+    var el = h("div", { class: "card" }, h("h2", { text: "Usage" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/usage").then(function (r) {
+      var d = r.data || r;
+      D.clear(el);
+      el.appendChild(h("h2", { text: "Usage" }));
+      el.appendChild(h("p", { class: "small muted", text: "Attorneys' saved documents, DELA actions this month (weighted AI credits on Lawfecta's AI) and storage. AI cost is worked out from the provider prices in Settings (ai.price_cents_per_mtok). Anyone above " + D.money(d.flag_cents) + " this month is flagged. Blocking at 100% follows the switch usage_limits_enforced, now: " + (d.enforced_switch || "off") + "." }));
+      var list = d.attorneys || [];
+      if (!list.length) { el.appendChild(h("p", { class: "muted", text: "No attorneys yet." })); return; }
+      function frac(u, l) { return l === null || l === undefined ? u + " (no limit)" : u + " of " + l; }
+      function mb(b) { return b === null || b === undefined ? "" : (b >= 1073741824 ? (Math.round(b / 107374182.4) / 10) + " GB" : Math.round(b / 1048576) + " MB"); }
+      el.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", style: "width:100%" },
+        h("thead", null, h("tr", null, ["Attorney", "Plan", "Documents", "DELA actions", "Storage", "AI cost this month", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, list.map(function (x) {
+          var flagged = Number(x.ai_cost_cents) > d.flag_cents;
+          var amt = h("input", { type: "number", min: "1", max: "100000", step: "1", "aria-label": "Bonus actions for " + x.name, style: "width:90px" });
+          var note = h("input", { "aria-label": "Note for the bonus for " + x.name, placeholder: "Why (required)", style: "width:160px" });
+          return h("tr", null,
+            h("td", { "data-label": "Attorney" }, h("b", { text: x.name }), h("div", { class: "small muted", text: (x.email || "") + " | BD " + x.bd_member_id })),
+            h("td", { "data-label": "Plan", text: x.plan + (x.plan_source === "staff_grant" ? " (set by the team)" : "") }),
+            h("td", { "data-label": "Documents", text: frac(x.playbooks, x.playbooks_limit) }),
+            h("td", { "data-label": "DELA actions", text: frac(x.actions, x.actions_limit) + (x.bonus ? " (includes " + x.bonus + " bonus)" : "") + (x.shared_with ? ", shared with " + x.shared_with : "") }),
+            h("td", { "data-label": "Storage", text: mb(x.storage_bytes) + (x.storage_limit_bytes ? " of " + mb(x.storage_limit_bytes) : "") }),
+            h("td", { "data-label": "AI cost this month" }, h("span", { class: flagged ? "badge bad" : "", text: D.money(Math.round(Number(x.ai_cost_cents) || 0)) + (flagged ? " over " + D.money(d.flag_cents) : "") })),
+            h("td", null, h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" },
+              h("button", { class: "ghost small", type: "button", onclick: function () {
+                api.post("/admin/usage/resync", { person_id: x.person_id }).then(function (y) { var z = y.data || y; if (z.ok === false) throw new Error(z.reason); ok(z.changed ? "Plan updated: " + z.from + " to " + z.to : "The plan is up to date."); usageTab(); }).catch(fail);
+              } }, "Resync plan"),
+              amt, note, (function () {
+                // One request ID per form, and the button waits for the answer, so a double click adds the bonus once
+                // (AI review 0.9.0, payments 2)
+                var req = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "b" + Date.now() + Math.random().toString(36).slice(2);
+                var go = h("button", { class: "ghost small", type: "button" }, "Grant bonus actions");
+                // A changed amount or note is a new request (AI review 0.9.1, payments 1)
+                [amt, note].forEach(function (el) { el.addEventListener("input", function () { req = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "b" + Date.now() + Math.random().toString(36).slice(2); }); });
+                go.addEventListener("click", function () {
+                  if (go.disabled) return;
+                  go.disabled = true;
+                  api.post("/admin/usage/bonus", { person_id: x.person_id, amount: Number(amt.value), note: note.value, request_id: req }).then(function (y) {
+                    var z = y.data || y; if (z.ok === false) throw new Error(z.reason); ok("Bonus actions added for this month."); usageTab();
+                  }).catch(function (e) { go.disabled = false; fail(e); });
+                });
+                return go;
+              })())));
+        })))));
+    }).catch(fail);
+  }
+
+  function agenciesTab() {
+    var el = h("div", { class: "card" }, h("h2", { text: "Agencies" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/agencies").then(function (r) {
+      var d = r.data || r;
+      D.clear(el);
+      el.appendChild(h("h2", { text: "Agencies" }));
+      var sw = d.switches || {};
+      el.appendChild(h("p", { class: "small muted", text: "A Business freelancer becomes an agency. Check each agency's business name and state once. Switches: " +
+        Object.keys(sw).sort().map(function (k) { return k + " " + sw[k]; }).join(", ") + "." }));
+      if (!(d.agencies || []).length) { el.appendChild(h("p", { class: "muted", text: "No agencies yet." })); return; }
+      (d.agencies || []).forEach(function (g) {
+        var note = h("input", { "aria-label": "Note for " + g.name, placeholder: "Note (shown to the owner if the details need a change)", maxlength: "300", style: "min-width:260px" });
+        var seats = h("input", { type: "number", min: "1", max: "500", "aria-label": "Seat limit for " + g.name, style: "width:90px", value: g.seats && g.seats.override ? String(g.seats.limit) : "" });
+        var st = g.seats || {};
+        el.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:10px 0" },
+          h("div", { class: "row" }, h("b", { class: "grow", text: g.name }), h("span", { class: "badge " + (g.checked ? "ready" : "C"), text: g.checked ? "Checked " + D.date(g.checked_at) : "Not checked yet" })),
+          h("p", { class: "small", style: "margin:4px 0", text: "Business name: " + (g.business_name || "not given") + " | State: " + (g.business_state || "not given") + " | Owner: " + g.owner + " (" + (g.owner_email || "") + ")" +
+            " | " + (g.active ? "Active" : "Not active (owner is not on Business)") + " | Seats: " + (st.used || 0) + " of " + (st.limit || 0) + " | Engagements: " + (g.engagements || 0) }),
+          g.note ? h("p", { class: "small muted", text: "Last note: " + g.note }) : null,
+          h("div", { class: "row", style: "flex-wrap:wrap" }, note,
+            h("button", { class: "blue small", type: "button", onclick: function () { api.post("/admin/agencies/check", { org_id: g.org_id, ok: true, note: note.value }).then(done("Checked. The owner was told.")).catch(fail); } }, "Business details are right"),
+            h("button", { class: "ghost small", type: "button", onclick: function () {
+              if (!note.value.trim()) { D.toast(app, "Write a note saying what to change.", true); return; }
+              api.post("/admin/agencies/check", { org_id: g.org_id, ok: false, note: note.value }).then(done("Sent. The owner was asked to change the details.")).catch(fail);
+            } }, "Ask for a change")),
+          h("div", { class: "row", style: "flex-wrap:wrap;margin-top:6px" }, h("span", { class: "small", text: "Seat limit for this agency (empty for the plan's limit):" }), seats,
+            h("button", { class: "ghost small", type: "button", onclick: function () {
+              var v = seats.value.trim();
+              api.post("/admin/agencies/seats", { org_id: g.org_id, limit: v === "" ? null : Number(v) }).then(done(v === "" ? "Back to the plan's seat limit" : "Seat limit set to " + v)).catch(fail);
+            } }, "Save seat limit"))));
+      });
+    }).catch(function (e) { D.clear(el); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    function done(msg) { return function (x) { var p = x.data || x; if (p && p.ok === false) { fail({ message: p.reason }); return; } ok(msg); agenciesTab(); }; }
+    // Every agency bench and its split (members see only their own; the attorney never sees a split)
+    var bc = h("div", { class: "card" }, h("h2", { text: "Agency benches and splits" }), h("p", { class: "muted", text: "Loading..." }));
+    if (el.parentNode) el.parentNode.appendChild(bc);
+    api.get("/admin/agencies/bench").then(function (r) {
+      var d = r.data || r, pc = function (b) { var n = b / 100; return (n % 1 === 0 ? String(n) : n.toFixed(1)) + "%"; };
+      D.clear(bc);
+      bc.appendChild(h("h2", { text: "Agency benches and splits" }));
+      bc.appendChild(h("p", { class: "small muted", text: "The split is private between the agency and the freelancer. The agency pays the freelancer platform fee from its share." }));
+      if (!(d.bench || []).length) { bc.appendChild(h("p", { class: "muted", text: "No benches yet." })); return; }
+      (d.bench || []).forEach(function (b) {
+        bc.appendChild(h("div", { class: "small", style: "border-top:1px solid var(--line);padding:6px 0", text: b.agency + " | " + b.name + " (" + (b.email || "") + ") | " + b.status +
+          (b.split ? " | split " + pc(b.split.agency_bps) + " agency / " + pc(10000 - b.split.agency_bps) + " freelancer (version " + b.split.version + ")" : " | not signed by both yet") +
+          (b.waiting ? " | proposed " + pc(b.waiting.agency_bps) + " agency, waiting for " + (b.waiting.agency_signed ? "the freelancer" : "the agency") : "") + (b.inactive ? " | Inactive: Free plan" : "") }));
+      });
+    }).catch(function (e) { D.clear(bc); bc.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    // Every milestone an agency gave to a bench member, with the split for that job
+    var ac = h("div", { class: "card" }, h("h2", { text: "Bench assignments" }), h("p", { class: "muted", text: "Loading..." }));
+    if (el.parentNode) el.parentNode.appendChild(ac);
+    api.get("/admin/agencies/assignments").then(function (r) {
+      var d = r.data || r, pc = function (b) { var n = b / 100; return (n % 1 === 0 ? String(n) : n.toFixed(1)) + "%"; };
+      D.clear(ac);
+      ac.appendChild(h("h2", { text: "Bench assignments" }));
+      if (!(d.assignments || []).length) { ac.appendChild(h("p", { class: "muted", text: "None yet." })); return; }
+      (d.assignments || []).forEach(function (x) {
+        ac.appendChild(h("div", { class: "small", style: "border-top:1px solid var(--line);padding:6px 0", text: x.agency + " | " + x.job + ", milestone " + x.seq + " | " + x.name + " | split " + pc(x.agency_bps) + " agency / " + pc(10000 - x.agency_bps) + " | " + x.status + " | milestone " + x.milestone_status }));
+      });
+    }).catch(function (e) { D.clear(ac); ac.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  // ---------- Step 65: Site code (Stacey 2026-11-20): code added to DELA's member pages in three places ----------
+  var CODE_SLOTS = { head: ["Header code", "Added inside the page's head, on every DELA page a member opens. Use it for analytics, tag managers, fonts and meta tags.", "For example a script tag from your analytics tool"],
+    footer: ["Footer code", "Added at the page's footer, under the page content. Use it for something people see at the bottom of the page: a notice, a badge, a line of links.", "For example a line of text or links in HTML"],
+    body_end: ["Before the closing body tag", "Added as the last thing on the page, right before the closing body tag. Use it for chat bubbles and scripts that must load after the page.", "For example a chat widget's script tag"] };
+  function siteCodeTab() {
+    api.get("/admin/site-code").then(check).then(function (v) {
+      var cards = v.slots.map(function (s) {
+        var info = CODE_SLOTS[s.slot];
+        var ta = h("textarea", { id: "code-" + s.slot, "aria-label": info[0], spellcheck: "false", placeholder: info[2], disabled: !v.owner, style: "width:100%;min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px" });
+        ta.value = s.code;
+        var on = h("input", { type: "checkbox", id: "code-on-" + s.slot, checked: s.enabled, disabled: !v.owner });
+        var count = h("span", { class: "small muted" });
+        var note = h("p", { role: "status", class: "small", style: "margin:6px 0 0" });
+        var tally = function () { count.textContent = ta.value.length + " of " + v.max + " characters"; };
+        ta.addEventListener("input", tally); tally();
+        var save = function (body, done) {
+          note.textContent = "Saving...";
+          api.post("/admin/site-code", body).then(check).then(function (r) { siteCodeTab(); ok(r.duplicate ? "Nothing changed" : done); }).catch(function (e) {
+            note.textContent = e.message === "too_long" ? "This is longer than " + v.max + " characters. Shorten it, or load the code from a file with one script tag." : D.errorText(e.message);
+          });
+        };
+        return h("div", { class: "card", id: "code-card-" + s.slot }, h("h2", { text: info[0] }), h("p", { class: "muted small", style: "margin-top:0", text: info[1] }), ta,
+          h("div", { class: "row", style: "flex-wrap:wrap;margin-top:6px" }, h("label", { style: "display:flex;gap:6px;align-items:center;font-weight:400" }, on, h("span", { text: "On (turn off to stop using this code without deleting it)" })), h("span", { class: "grow" }), count),
+          ownerOnly(h("div", { class: "row", style: "margin-top:8px" }, h("button", { type: "button", id: "code-save-" + s.slot, onclick: function () { save({ slot: s.slot, code: ta.value, enabled: on.checked }, on.checked && ta.value.trim() ? "Saved. Members get it at their next page load." : "Saved. This place adds nothing now."); } }, "Save " + info[0].toLowerCase()))),
+          note,
+          h("p", { class: "small muted", style: "margin-bottom:0", text: s.updated_at ? "Last saved " + D.dateTime(s.updated_at) + (s.updated_by ? " by " + s.updated_by : "") + (s.enabled ? "" : ". Off now.") : "Nothing saved yet." }),
+          s.history.length > 1 ? h("details", { style: "margin-top:6px" }, h("summary", { class: "small", text: "Earlier versions" }), h("ul", { class: "small", style: "margin:6px 0 0;padding-left:18px" }, s.history.slice(1).map(function (x) {
+            return h("li", null, D.dateTime(x.saved_at) + (x.by ? ", " + x.by : "") + ", " + x.chars + " characters" + (x.enabled ? "" : ", off") + " ",
+              ownerOnly(h("button", { class: "ghost small", type: "button", onclick: function () { save({ slot: s.slot, restore: x.id, enabled: on.checked }, "The earlier version is back in use"); } }, "Put back")));
+          }))) : null);
+      });
+      body(h("div", null, pageHead("Site code", "code"),
+        h("div", { class: "notice", role: "note" }, h("b", { text: "This code runs for every member on every DELA page. " }),
+          "Paste only code from a service you trust. Never paste a password or a secret key here: members' browsers can read everything on this page's code. It is not added to the admin area. For the rest of the website (the home page, the login page, public profiles), use the website's own settings."),
+        v.owner ? null : h("p", { class: "muted", text: "Only the owner can change this." }), cards));
+    }).catch(fail);
+  }
+
+  function securityTab() {
+    var el = h("div");
+    var msgs = h("div", { class: "card" }, h("h2", { text: "Security questions from the website" }), h("p", { class: "muted", text: "Loading..." }));
+    var conf = h("div", { class: "card" }, h("h2", { text: "Confidential materials" }), h("p", { class: "muted", text: "Loading..." }));
+    el.appendChild(msgs); el.appendChild(conf);
+    body(el);
+    api.get("/admin/security").then(function (r) {
+      var d = r.data || r;
+      D.clear(msgs);
+      msgs.appendChild(h("h2", { text: "Security questions from the website (" + (d.open || 0) + " open)" }));
+      msgs.appendChild(h("p", { class: "small muted", text: "Sent from the contact form on the /security page. Each one is also emailed to the team. Reply from your own email." }));
+      if (!(d.messages || []).length) msgs.appendChild(h("p", { class: "muted", text: "None yet." }));
+      (d.messages || []).forEach(function (m) {
+        msgs.appendChild(h("div", { style: "border-top:1px solid var(--line);padding:8px 0" },
+          h("div", { class: "row" }, h("b", { class: "grow", text: (m.name || "No name") + " (" + m.email + ")" + (m.topic ? ": " + m.topic : "") }), h("span", { class: "small muted", text: D.dateTime(m.at) })),
+          h("p", { style: "white-space:pre-wrap;margin:4px 0", text: m.message }),
+          m.handled ? h("span", { class: "badge ready", text: "Handled" }) : h("button", { class: "ghost small", type: "button", onclick: function () {
+            api.post("/admin/security/handled", { id: m.id }).then(function () { ok("Marked as handled"); securityTab(); }).catch(fail);
+          } }, "Mark as handled")));
+      });
+    }).catch(function (e) { D.clear(msgs); msgs.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    api.get("/admin/confidential").then(function (r) {
+      var d = r.data || r;
+      D.clear(conf);
+      conf.appendChild(h("h2", { text: "Confidential materials" }));
+      conf.appendChild(h("p", { class: "small muted", text: "Counts only. The team never sees file names, messages or links here. Switch: " + (d.switch || "off") + (d.paused ? ". Paused by the emergency stop." : ".") + " Virus scanner: " + (d.scanner === "none" ? "none (test site only)" : d.scanner) + "." }));
+      var kv = [["Engagements with files", d.engagements], ["Files", d.files], ["Messages", d.messages], ["Storage used (MB)", Math.round((d.bytes || 0) / 104857.6) / 10],
+        ["Files not virus scanned", d.not_scanned], ["Uploads refused, last 30 days", d.refused_30d], ["Files due for deletion in 7 days", d.deletions_due_7d], ["Files deleted, last 30 days", d.deleted_30d],
+        ["Secure links open", d.links_open], ["Links expired, last 30 days", d.links_expired_30d], ["Jobs marked sensitive", d.sensitive_jobs]];
+      conf.appendChild(h("div", { class: "kv" }, kv.map(function (x) { return h("div", null, x[0], h("b", { text: String(x[1] || 0) })); })));
+      conf.appendChild(h("h3", { text: "Disputes asking to open the materials" }));
+      conf.appendChild(h("p", { class: "small muted", text: "A reviewer may open the materials only when both people agreed in DELA. Every open is logged and shown to both people." }));
+      if (!(d.reviews || []).length) conf.appendChild(h("p", { class: "muted", text: "None open." }));
+      (d.reviews || []).forEach(function (rv) {
+        var area = h("div");
+        conf.appendChild(h("div", { class: "row" }, h("span", { class: "grow", text: "Dispute on engagement " + String(rv.agreement_id).slice(0, 8) + ": " + rv.agreed + " of 2 agreed" }),
+          rv.agreed >= 2 ? h("button", { class: "ghost small", type: "button", onclick: function () { reviewerView(area, rv.agreement_id); } }, "Open the materials") : null));
+        conf.appendChild(area);
+      });
+    }).catch(function (e) { D.clear(conf); conf.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  function reviewerView(area, agreementId) {
+    D.clear(area);
+    api.get("/admin/confidential/review?agreement=" + agreementId).then(function (r) {
+      var d = r.data || r;
+      if (!d.ok) { area.appendChild(h("p", { class: "notice", text: d.reason === "both_must_agree" ? "Both people must agree first." : D.errorText(d.reason) })); return; }
+      area.appendChild(h("p", { class: "small notice", text: "Logged: both people see that a Lawfecta reviewer opened these materials." }));
+      d.files.forEach(function (f) {
+        area.appendChild(h("div", { class: "row" }, h("span", { class: "grow", text: f.name + " (" + f.by + ", " + D.date(f.at) + ")" }), h("button", { class: "ghost small", type: "button", onclick: function () {
+          // The tab opens during the click (pop-up blockers allow it); a file shown from memory is released a minute later
+          D.openTab(function () { return api.post("/admin/confidential/open", { agreement_id: agreementId, file_id: f.id }).then(function (x) {
+            var p = x.data || x;
+            if (!p.ok) throw { message: p.reason };
+            if (p.kind === "download") return p.url;
+            var blob = new Blob([Uint8Array.from(atob(p.b64), function (c) { return c.charCodeAt(0); })], { type: p.kind === "pdf" ? "application/pdf" : "image/" + (p.ext === "png" ? "png" : "jpeg") });
+            return URL.createObjectURL(blob);
+          }); }, fail);
+        } }, "Open")));
+      });
+      if (d.messages.length) area.appendChild(h("h3", { text: "Messages" }));
+      d.messages.forEach(function (m) { area.appendChild(h("p", { class: "small", style: "white-space:pre-wrap", text: m.by + ", " + D.dateTime(m.at) + ": " + m.body })); });
+    }).catch(fail);
+  }
+
+  function catalogTab() {
+    api.get("/admin/catalog").then(function (r) {
+      var d = r.data;
+      var preview = h("div");
+      var file = h("input", { type: "file", accept: ".csv,text/csv", "aria-label": "Tech catalog CSV" });
+      var check = h("button", { class: "blue small", type: "button" }, "Check the file");
+      check.addEventListener("click", function () {
+        if (!file.files.length) { fail(new Error("Choose the CSV file first.")); return; }
+        var f = file.files[0];
+        check.disabled = true;
+        f.text().then(function (text) {
+          return api.post("/admin/catalog/preview", { file_name: f.name, text: text });
+        }).then(function (x) {
+          check.disabled = false;
+          D.clear(preview);
+          var p = x.data;
+          if (p.reason === "catalog_problems") {
+            preview.appendChild(h("div", { class: "notice bad" }, h("p", { style: "margin:0 0 6px", text: "Nothing was changed. Fix these in the spreadsheet, export it as CSV again, and check it again." }),
+              h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Row", "Column", "What to fix"].map(function (t) { return h("th", { text: t }); }))),
+                h("tbody", null, p.problems.map(function (q) { return h("tr", null, h("td", { text: String(q.row) }), h("td", { text: q.column }), h("td", { text: q.problem })); }))))));
+            return;
+          }
+          if (!p.ok) throw new Error(p.reason);
+          var lines = [h("p", { style: "margin:0 0 6px", text: p.first_upload ? "This is the first catalog: " + p.rows + " tools will be added." : p.rows + " tools in the file: " + p.added + " new, " + p.changed + " changed, " + p.removed + " removed." })];
+          if (p.added_names.length && !p.first_upload) lines.push(h("p", { class: "small", text: "New: " + p.added_names.join(", ") }));
+          if (p.changed_tools.length) lines.push(h("p", { class: "small", text: "Changed: " + p.changed_tools.map(function (c) { return c.name + " (" + c.fields.join(", ") + ")"; }).join("; ") }));
+          if (p.removed_names.length) lines.push(h("p", { class: "small", text: "Removed (DELA stops recommending them): " + p.removed_names.join(", ") }));
+          var confirmBtn = h("button", { class: "blue small", type: "button" }, "Confirm and replace the catalog");
+          confirmBtn.addEventListener("click", function () {
+            confirmBtn.disabled = true;
+            api.post("/admin/catalog/confirm", { version_id: p.version_id }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok("The catalog is replaced"); catalogTab(); }).catch(function (e) { confirmBtn.disabled = false; fail(e); });
+          });
+          preview.appendChild(h("div", { class: "notice" }, lines, h("div", { class: "row" }, confirmBtn, h("button", { class: "ghost small", type: "button", onclick: function () { D.clear(preview); } }, "Cancel"))));
+        }).catch(function (e) { check.disabled = false; fail(e); });
+      });
+      var up = h("div", { class: "card" }, titled("h2", "Upload a new catalog", "catalog"),
+        h("p", { class: "small muted", text: "One CSV with every tool. Save it from Google Sheets (File, Download, Comma separated values) or Excel (Save as, CSV UTF-8). Nothing changes until you confirm." }),
+        h("div", { class: "row" }, file, check), preview);
+      var on = { off: "Off", staff: "On for the Lawfecta Team", list: "On for the access list", everyone: "On for everyone" }[d.on_for] || d.on_for;
+      var listCard = h("div", { class: "card" }, h("h2", { text: "Tools in the catalog now (" + d.tools.length + ")" }),
+        h("p", { class: "small muted", text: "DELA recommends these to members: " + on + " (switch tech_catalog). Paused tools stay listed but are never recommended. A partner label never moves a tool up." }));
+      if (!d.tools.length) listCard.appendChild(h("p", { class: "muted", text: "No catalog yet. Upload the first one above." }));
+      else listCard.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" },
+        h("thead", null, h("tr", null, ["Tool", "Category", "Status", "Partner", "Last checked", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, d.tools.map(function (t) {
+          var paused = t.status === "paused";
+          return h("tr", null, h("td", { "data-label": "Tool" }, h("b", { text: t.name }), h("div", { class: "small muted", text: t.tool_id })), h("td", { "data-label": "Category", text: t.category }),
+            h("td", { "data-label": "Status" }, h("span", { class: "badge " + (paused ? "held" : "ready"), text: paused ? "Paused" : "Active" })),
+            h("td", { "data-label": "Partner", text: t.partner ? "Yes" : "No" }), h("td", { "data-label": "Last checked", text: t.last_reviewed || "" }),
+            h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () {
+              var why = paused ? "" : prompt("Why pause " + t.name + "? (saved in the audit log)");
+              if (!paused && why === null) return;
+              api.post("/admin/catalog/pause", { tool_id: t.tool_id, pause: !paused, reason: why || "" }).then(function (y) { if (!y.data.ok) throw new Error(y.data.reason); ok(paused ? t.name + " is active again" : t.name + " is paused"); catalogTab(); }).catch(fail);
+            } }, paused ? "Resume" : "Pause")));
+        })))));
+      var hist = h("div", { class: "card" }, h("h2", { text: "Earlier versions" }),
+        d.versions.length ? h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["Uploaded", "By", "File", "Tools", "Changes", "State"].map(function (t) { return h("th", { text: t }); }))),
+          h("tbody", null, d.versions.map(function (v) {
+            return h("tr", null, h("td", { "data-label": "Uploaded", text: D.dateTime(v.created_at) }), h("td", { "data-label": "By", text: v.uploaded_by }), h("td", { "data-label": "File", text: v.file_name }),
+              h("td", { "data-label": "Tools", text: String(v.rows) }), h("td", { "data-label": "Changes", text: v.added + " new, " + v.changed + " changed, " + v.removed + " removed" }),
+              h("td", { "data-label": "State" }, h("span", { class: "badge " + (v.state === "active" ? "ready" : "C"), text: { active: "In use", replaced: "Replaced", preview: "Not confirmed" }[v.state] || v.state })));
+          })))) : h("p", { class: "muted", text: "No uploads yet." }));
+      var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
+      body(h("div", null, pageHead("Tech catalog", "catalog"), cats, up, listCard, hist));
+      categoriesCard(cats);
+    }).catch(fail);
+  }
+  // Step 17: DELA's copy of the website's member categories, used by Talent search and the freelancer Profile page
+  var CAT_ERR = { not_allowed: "The website refused: the API key may not read categories. In Brilliant Directories, Developer Hub, edit the DELA API key's permissions and allow list_professions and list_services.",
+    no_top_categories: "The website answered with no categories, so DELA kept its last copy." };
+  function categoriesCard(card) {
+    api.get("/admin/categories").then(check).then(function (d) {
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Website categories" }));
+      card.appendChild(h("p", { class: "muted", text: "Talent search and the freelancer Profile page use the member categories of the Lawfecta website. DELA copies them every day and keeps the last good copy if the website does not answer. Change the categories on the website, then click Refresh now." }));
+      card.appendChild(h("p", null, h("strong", { text: d.tops + " categories, " + d.subs + " specialties, " + d.subsubs + " tasks, case types and software." }), " " + d.freelancers + (d.freelancers === 1 ? " freelancer has" : " freelancers have") + " picked categories."));
+      card.appendChild(h("p", { class: "small muted", text: "Copied again when older than " + d.refresh_hours + " hours. Freelancers' categories " + (d.push ? "are also written to their website listing when they save." : "stay in DELA; they are not written to the website listing (setting bd.push_categories).") }));
+      var last = d.syncs || [];
+      if (last.length) card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["When", "Started by", "Result"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, last.map(function (s) {
+          return h("tr", null, h("td", { "data-label": "When", text: D.dateTime(s.at) }), h("td", { "data-label": "Started by", text: { daily: "Daily copy", team: "Lawfecta Team", first_use: "First use", stale: "Copy was old", job: "Job" }[s.source] || s.source }),
+            h("td", { "data-label": "Result" }, s.ok ? h("span", { class: "badge ready", text: "Copied: " + s.tops + " categories, " + s.subs + " below them" }) : h("span", { class: "badge bad", text: CAT_ERR[s.error] || ("Not copied: " + s.error) })));
+        })))));
+      else card.appendChild(h("p", { class: "muted", text: "Not copied yet." }));
+      var btn = h("button", { class: "small", type: "button" }, "Refresh now");
+      btn.addEventListener("click", function () {
+        btn.disabled = true; btn.textContent = "Copying...";
+        api.post("/admin/categories/refresh", {}).then(function (r) {
+          var x = r && r.data;
+          if (x && x.ok) ok("Copied " + x.tops + " categories and " + x.subs + " below them."); else D.toast(app, CAT_ERR[(x && (x.error || x.reason))] || ("Not copied: " + ((x && (x.error || x.reason)) || "no answer") + "."), true);
+          categoriesCard(card);
+        }).catch(function (e) { fail(e); categoriesCard(card); });
+      });
+      // Step 18 part 3: bookmarks will use the website's own bookmark system; this shows whether its API lets DELA read it
+      var bm = h("button", { class: "ghost small", type: "button" }, "Check the website's bookmarks"), bmOut = h("p", { class: "small", role: "status", style: "margin:8px 0 0;overflow-wrap:anywhere" });
+      bm.addEventListener("click", function () {
+        bm.disabled = true; bmOut.textContent = "Checking...";
+        api.get("/admin/bd/bookmarks-check").then(function (r) {
+          var x = (r && r.data) || {};
+          bm.disabled = false;
+          bmOut.textContent = x.ok ? "The website answered. Rows read: " + x.rows + ". Fields: " + (Object.keys(x.fields || {}).map(function (k) { return k + " (" + x.fields[k] + ")"; }).join(", ") || "none, there are no bookmarks yet") +
+              ". DELA writes a bookmarked member as: " + (x.expects || "?") + ". The website's own bookmarks look like: " + ((x.kinds || []).join("; ") || "none yet; bookmark one member on the website and check again") + "."
+            : x.allowed === false ? "The website refused (" + x.status + "). In Brilliant Directories, Developer Hub, edit the DELA API key's permissions and allow users_favorite." : "No answer the check could read (" + (x.status || 0) + " " + (x.error || "") + ").";
+        }).catch(function (e) { bm.disabled = false; bmOut.textContent = D.errorText(e.message); });
+      });
+      card.appendChild(h("div", { class: "row", style: "margin-top:8px;gap:8px;flex-wrap:wrap" }, btn, bm));
+      card.appendChild(bmOut);
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Website categories" })); card.appendChild(h("p", { class: "notice", text: D.errorText(e.message) })); });
+  }
+
+  function verifyTab() {
+    api.get("/admin/verify").then(function (r) {
+      var d = r.data;
+      var lic = h("div", { class: "card" }, titled("h2", "Attorney licenses (" + d.licenses.length + ")", "verify"));
+      if (!d.licenses.length) lic.appendChild(h("p", { class: "muted", text: "Nothing is waiting." }));
+      d.licenses.forEach(function (l) {
+        var box = h("div", { class: "card", style: "margin:8px 0" },
+          h("div", { class: "row" }, h("b", { class: "grow", text: l.name + " (" + l.bd_member_id + "): " + l.region + " bar number " + l.bar_number }),
+            h("span", { class: "badge " + (l.recheck_due ? "held" : l.status === "needs_more" ? "bad" : "C"), text: l.recheck_due ? "Yearly re-check due" : l.status === "needs_more" ? "Asked for more" : "New" })),
+          h("div", { class: "small", text: "Name on the record (as typed): " + l.name_on_record + ". Firm: " + (l.firm_name || "not given") + (l.firm_website ? ", " + l.firm_website : "") + "." }),
+          h("div", { class: "small", text: l.method === "email" ? "Email: " + l.contact_email + (l.email_confirmed_at ? " (confirmed " + D.dateTime(l.email_confirmed_at) + ")" : " (not confirmed yet)") : "Asked for the video call " + D.dateTime(l.video_requested_at) + "." }),
+          l.email_delivery && l.email_delivery.state === "bounced" ? h("p", { class: "notice bad", text: "The confirmation email bounced: " + (l.email_delivery.reason || "their mail server refused it") + ". The attorney sees this on their Profile." }) : null,
+          l.email_delivery && l.email_delivery.state === "delivered" ? h("div", { class: "small muted", text: "The confirmation email was delivered." }) : null,
+          l.video_requested_at && l.method === "email" ? h("div", { class: "small", text: "Also asked for the video call " + D.dateTime(l.video_requested_at) + "." }) : null,
+          l.duplicate ? h("p", { class: "notice bad", text: "The same license number is on another account (member " + l.duplicate_bd_member_id + "). Find out which is real before verifying. Verifying needs a note." }) : null,
+          h("details", null, h("summary", { class: "small", style: "cursor:pointer", text: "History" }), h("ul", { class: "small" }, l.history.map(function (e) { return h("li", { text: D.dateTime(e.at) + ": " + e.action.split("_").join(" ") + " (" + e.actor_type + ")" }); }))));
+        var ident = h("select", { "aria-label": "How the attorney showed it is theirs" }, [h("option", { value: "", text: "How they showed it is theirs" })].concat(Object.keys(LIC_ID).map(function (k) { return h("option", { value: k, text: LIC_ID[k] }); })));
+        var note = h("input", { type: "text", placeholder: "Lookup note (what you checked, where)", "aria-label": "Lookup note", style: "width:100%" });
+        var reason = h("input", { type: "text", placeholder: "Reason the attorney will see (for More needed or Not verified)", "aria-label": "Reason", style: "width:100%" });
+        var over = l.duplicate ? h("input", { type: "text", placeholder: "Why this account is the real one", "aria-label": "Duplicate note", style: "width:100%" }) : null;
+        function decide(dec) {
+          api.post("/admin/verify/license", { id: l.id, decision: dec, identity: ident.value, note: note.value, reason: reason.value, override: over ? over.value : "" }).then(function (x) {
+            if (!x.data.ok) throw new Error(x.data.reason);
+            ok(dec === "verified" ? "Verified" : dec === "recheck_ok" ? "Re-check recorded" : "Saved and the attorney was told"); verifyTab();
+          }).catch(fail);
+        }
+        box.appendChild(h("div", { style: "margin-top:8px" }, l.recheck_due ? null : ident, note, reason, over,
+          h("div", { class: "row", style: "margin-top:6px" },
+            l.recheck_due ? h("button", { class: "blue small", onclick: function () { decide("recheck_ok"); } }, "Still active: re-check done")
+              : h("button", { class: "blue small", onclick: function () { decide("verified"); } }, "Verify"),
+            h("button", { class: "ghost small", onclick: function () { decide("needs_more"); } }, "More needed"),
+            h("button", { class: "danger small", onclick: function () { if (confirm("Mark this license as not verified?")) decide("not_verified"); } }, "Not verified"))));
+        lic.appendChild(box);
+      });
+      var li = h("div", { class: "card" }, h("h2", { text: "Freelancer LinkedIn checks (" + d.linkedin.length + ")" }));
+      if (!d.linkedin.length) li.appendChild(h("p", { class: "muted", text: "Nothing is waiting." }));
+      d.linkedin.forEach(function (c) {
+        var nm = h("input", { type: "checkbox" }), badge = h("input", { type: "checkbox" });
+        var reason = h("input", { type: "text", placeholder: "Reason the freelancer will see", "aria-label": "Reason", style: "width:100%" });
+        function decide(dec) {
+          api.post("/admin/verify/linkedin", { id: c.id, decision: dec, name_matches: nm.checked, badge_seen: badge.checked, reason: reason.value }).then(function (x) {
+            if (!x.data.ok) throw new Error(x.data.reason); ok("Saved and the freelancer was told"); verifyTab();
+          }).catch(fail);
+        }
+        li.appendChild(h("div", { class: "card", style: "margin:8px 0" },
+          h("b", { text: c.name + " (" + c.bd_member_id + ")" }), h("div", { class: "small", text: "Name on the DELA profile: " + (c.profile_name || "not filled in") }),
+          // Only a LinkedIn address becomes a link; anything else shows as plain text (AI review 0.9.0, security 4)
+          h("div", { class: "small" }, /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(String(c.url || "")) ? h("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", text: c.url }) : h("span", { text: String(c.url || "") })),
+          h("label", { style: "font-weight:400;display:flex;gap:8px" }, nm, h("span", { text: "The name on LinkedIn matches" })),
+          h("label", { style: "font-weight:400;display:flex;gap:8px" }, badge, h("span", { text: "LinkedIn shows its verified badge" })),
+          reason, h("div", { class: "row", style: "margin-top:6px" },
+            h("button", { class: "blue small", onclick: function () { decide("verified"); } }, "Checked"),
+            h("button", { class: "ghost small", onclick: function () { decide("needs_more"); } }, "More needed"),
+            h("button", { class: "danger small", onclick: function () { decide("not_verified"); } }, "Not verified"))));
+      });
+      var ready = h("div", { class: "card" }, h("h2", { text: "Profiles by state" }), d.readiness.length ? h("div", { class: "scroll" }, h("table", null,
+        h("thead", null, h("tr", null, ["Workspace", "Where it stands", "Members"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, d.readiness.map(function (x) { return h("tr", null, h("td", { text: D.SIDE[x.side] || x.side }), h("td", { text: READY[x.state] || x.state }), h("td", { text: String(x.count) })); })))) : h("p", { class: "muted", text: "No profiles yet." }),
+        h("p", { class: "small muted", text: "Target time to answer a request: " + d.target_days + " business days." }));
+      body(h("div", null, pageHead("Verification", "verify"), lic, li, ready));
+    }).catch(fail);
+  }
+
+  function aiFiles() {
+    api.get("/admin/ai-files").then(function (r) {
+      var d = r.data;
+      var ready = d.ready || {};
+      var missing = [];
+      if (!ready.lawfecta_openai) missing.push("Lawfecta's OpenAI key (OPENAI_API_KEY) is not in Supabase secrets, so Lawfecta's AI, talking and the AI part of the file check are off.");
+      if (!ready.encryption) missing.push("AI_KEY_ENCRYPTION_SECRET is not in Supabase secrets, so members cannot add their own key.");
+      if (!ready.storage) missing.push("File storage is not connected.");
+      function table(heads, rows, empty) {
+        if (!rows.length) return h("p", { class: "muted", text: empty });
+        return h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, heads.map(function (x) { return h("th", { text: x }); }))), h("tbody", null, rows)));
+      }
+      body(h("div", null, pageHead("AI and files", "aifiles"),
+        missing.length ? h("div", { class: "notice bad" }, missing.map(function (t) { return h("p", { style: "margin:4px 0", text: t }); })) : h("div", { class: "notice ok", text: "Lawfecta's AI key, the key lock secret and file storage are all in place." }),
+        h("div", { class: "card" }, titled("h2", "AI use this month", "ai_usage"),
+          table(["Workspace", "Plan", "Where it ran", "What", "Calls", "Failed", "Credits", "Tokens in / out"], d.usage.map(function (u) {
+            return h("tr", null, h("td", { text: D.SIDE[u.side] || u.side }), h("td", { text: u.plan || "" }), h("td", { text: SOURCE[u.source] || u.source }), h("td", { text: TASK[u.task] || u.task }),
+              h("td", { text: String(u.calls) }), h("td", { text: String(u.failed) }), h("td", { text: String(u.credits) }), h("td", { text: u.input_tokens + " / " + u.output_tokens }));
+          }), "No AI use yet this month.")),
+        h("div", { class: "card" }, titled("h2", "Members' own keys", "ai_keys"),
+          table(["BD member", "Name", "Workspace", "Key", "Status", "Added"], d.keys.map(function (k) {
+            return h("tr", null, h("td", { text: String(k.bd_member_id) }), h("td", { text: k.name }), h("td", { text: k.scope === "org" ? "Firm key" : (D.SIDE[k.side] || k.side) }),
+              h("td", { text: k.provider === "openai" ? "OpenAI" : "Claude" }),
+              h("td", null, h("span", { class: "badge " + (k.status === "failed" ? "bad" : "C"), text: k.status === "failed" ? "Not working since " + D.date(k.failed_since) + " (" + (k.error || "").split("_").join(" ") + ")" : "Working" })),
+              h("td", { text: D.date(k.added_at) }));
+          }), "No member has added a key.")),
+        h("div", { class: "card" }, titled("h2", "Recent AI problems", "ai_errors"),
+          table(["When", "BD member", "What", "Where", "Reason"], d.errors.map(function (e) {
+            return h("tr", null, h("td", { text: D.dateTime(e.at) }), h("td", { text: String(e.bd_member_id) }), h("td", { text: TASK[e.task] || e.task }), h("td", { text: (SOURCE[e.source] || e.source) + (e.provider ? " (" + (e.provider === "openai" ? "OpenAI" : "Claude") + ")" : "") }), h("td", { text: (e.error || "").split("_").join(" ") }));
+          }), "No problems.")),
+        h("div", { class: "card" }, titled("h2", "Storage by member", "ai_storage"),
+          table(["Firm", "BD member", "Files", "Used", "Allowed"], d.storage.map(function (x) {
+            return h("tr", null, h("td", { text: x.org }), h("td", { text: String(x.bd_member_id) }), h("td", { text: String(x.files) }), h("td", { text: mb(x.used_bytes) }), h("td", { text: mb(x.limit_bytes) }));
+          }), "No files yet.")),
+        h("div", { class: "card" }, titled("h2", "Files held for a client information check", "ai_held"),
+          table(["When", "BD member", "File", "Why"], d.held.map(function (x) {
+            return h("tr", null, h("td", { text: D.dateTime(x.at) }), h("td", { text: String(x.bd_member_id) }), h("td", { text: x.name }), h("td", { text: (x.reasons || []).join(", ").split("_").join(" ") }));
+          }), "No files are held.")),
+        h("div", { class: "card" }, titled("h2", "Files not accepted", "ai_refused"),
+          table(["When", "BD member", "File", "Reason"], d.refused.map(function (x) {
+            return h("tr", null, h("td", { text: D.dateTime(x.at) }), h("td", { text: String(x.bd_member_id) }), h("td", { text: x.name }), h("td", { text: REFUSED[x.reason] || x.reason }));
+          }), "None.")), libraryCounts(), documentsCard()));
+    }).catch(fail);
+  }
+
+  // The document standard: how many of each type, the conversion of older playbooks, and what is blocked
+  // "fl_free" reads as "Freelancer Free"
+  function planName(code) {
+    var c = String(code || ""), side = c.indexOf("att_") === 0 ? "Attorney " : c.indexOf("fl_") === 0 ? "Freelancer " : "";
+    var tier = c.replace(/^(att|fl)_/, "");
+    return side ? side + tier.charAt(0).toUpperCase() + tier.slice(1) : c;
+  }
+
+  function documentsCard() {
+    var c = h("div", { class: "card" }, h("h2", { text: "Documents (Policy, Workflow, SOP, Playbook)" }), h("p", { class: "muted", text: "Loading..." }));
+    var TYPES = { sop: "SOP", workflow: "Workflow", playbook: "Playbook", policy: "Policy" };
+    api.get("/admin/documents").then(function (r) {
+      var d = r.data || r;
+      D.clear(c);
+      c.appendChild(h("h2", { text: "Documents (Policy, Workflow, SOP, Playbook)" }));
+      var sw = d.switches || {};
+      c.appendChild(h("p", { class: "small muted", text: "Document standard switch: " + (sw.document_standard || "off") + ". Conversion switch: " + (sw.document_conversion || "off") + "." }));
+      var bt = d.by_type || {};
+      c.appendChild(h("div", { class: "kv" }, Object.keys(TYPES).map(function (k) { return h("div", null, TYPES[k], h("b", { text: String(bt[k] || 0) })); })
+        .concat([h("div", null, "Older playbooks waiting to convert", h("b", { text: String(d.waiting || 0) })), h("div", null, "Converted", h("b", { text: String(d.converted || 0) })),
+          h("div", null, "Converted, not yet checked by the owner", h("b", { text: String(d.not_checked_by_owner || 0) })), h("div", null, "Blocked (missing A, attorney flag or image check)", h("b", { text: String(d.blocked || 0) }))])));
+      var im = d.images || {};
+      c.appendChild(h("h3", { text: "Images in documents" }));
+      c.appendChild(h("p", { class: "small muted", text: "Image switch: " + (sw.document_images || "off") + ". Counts only; the team never sees the images here." }));
+      c.appendChild(h("div", { class: "kv" }, h("div", null, "Images in documents", h("b", { text: String(im.total || 0) })), h("div", null, "Waiting for a client-data check", h("b", { text: String(im.not_confirmed || 0) })),
+        h("div", null, "Held by DELA's check", h("b", { text: String(im.held || 0) })), h("div", null, "Items the text reader found", h("b", { text: String(im.flags_found || 0) })), h("div", null, "Items members blurred", h("b", { text: String(im.flags_blurred || 0) }))));
+      var rows = d.recent || [];
+      c.appendChild(rows.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["When", "Firm", "ID", "Title", "Type", "Why"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: D.dateTime(x.at) }), h("td", { text: x.firm || "" }), h("td", { text: x.doc_id || "" }), h("td", { text: x.title }), h("td", { text: TYPES[x.doc_type] || "" }), h("td", { text: x.note || "" })); }))))
+        : h("p", { class: "muted", text: "No conversions yet." }));
+    }).catch(function () { D.clear(c); c.appendChild(h("p", { class: "muted", text: "Documents are not available yet." })); });
+    return c;
+  }
+  // Playbooks and the Process Recorder: counts only, never content
+  function libraryCounts() {
+    var box = h("div", null, h("p", { class: "muted", text: "Loading document and recorder counts..." }));
+    Promise.all([api.get("/admin/playbooks"), api.get("/admin/recorder")]).then(function (r) {
+      var pb = r[0].data, rec = r[1].data;
+      D.clear(box);
+      box.appendChild(h("div", { class: "card" }, titled("h2", "Documents by plan", "ai_playbooks"),
+        pb.by_plan.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Plan", "Libraries", "Documents", "Approved", "Drafts", "From Scribe", "Drafted by DELA"].map(function (x) { return h("th", { text: x }); }))),
+          h("tbody", null, pb.by_plan.map(function (x) { return h("tr", null, [x.plan || "", x.libraries, x.playbooks, x.approved, x.drafts, x.from_scribe, x.from_ai].map(function (v) { return h("td", { text: String(v) }); })); })))) : h("p", { class: "muted", text: "No documents yet." }),
+        h("p", { class: "small muted", text: "Suggestions waiting for a decision: " + pb.suggestions_open + ". Imports in the last 30 days: " + pb.imports + ". Libraries at their limit: " + pb.at_limit.length + "." })));
+      box.appendChild(h("div", { class: "card" }, titled("h2", "Process Recorder", "ai_recorder"),
+        rec.by_month.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Month", "Started", "Finished", "Ready", "Failed", "Abandoned", "Built into documents", "Average minutes", "Uploaded files"].map(function (x) { return h("th", { text: x }); }))),
+          h("tbody", null, rec.by_month.map(function (x) { return h("tr", null, [x.month, x.started, x.finished, x.ready, x.failed, x.abandoned, x.built, x.avg_minutes === null ? "" : x.avg_minutes, x.uploads].map(function (v) { return h("td", { text: String(v) }); })); })))) : h("p", { class: "muted", text: "No recordings yet." }),
+        h("p", { class: "small muted", text: "Recordings by browser: " + (Object.keys(rec.by_browser).map(function (k) { return k + " " + rec.by_browser[k]; }).join(", ") || "none") + ". Video storage in use: " + mb(rec.storage_bytes) + ". Videos deleted: " + rec.videos_deleted + "." })));
+      box.appendChild(connectorCard());
+    }).catch(function () { D.clear(box); });
+    return box;
+  }
+
+  // DELA in ChatGPT and Claude: who is connected, which tools they use, and a Stop button. Never shows tokens or what was asked.
+  function connectorCard() {
+    var card = h("div", { class: "card" }, titled("h2", "ChatGPT and Claude connections", "ai_connector"), h("p", { class: "muted small", text: "Loading..." }));
+    api.get("/admin/mcp").then(function (r) {
+      var d = r.data;
+      D.clear(card);
+      titled("h2", "ChatGPT and Claude connections", "ai_connector").forEach(function (n) { if (n) card.appendChild(n); });
+      if (!d.connections.length) card.appendChild(h("p", { class: "muted", text: "Nobody has connected ChatGPT or Claude yet." }));
+      else card.appendChild(h("div", { class: "scroll" }, h("table", null,
+        h("thead", null, h("tr", null, ["Member", "Workspace", "App", "Connected", "Last used", "Calls (30 days)", "Failed", ""].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, d.connections.map(function (c) {
+          return h("tr", null, h("td", { text: c.name + " (" + c.bd_member_id + ")" }), h("td", { text: D.SIDE[c.side] || c.side }), h("td", { text: c.client_name }),
+            h("td", { text: D.date(c.created_at) }), h("td", { text: D.date(c.last_used_at) }), h("td", { text: String(c.calls_30d) }), h("td", { text: String(c.errors_30d) }),
+            h("td", null, h("button", { class: "danger small", onclick: function () {
+              if (!confirm("Stop this connection? " + c.name + " will need to connect " + c.client_name + " again.")) return;
+              api.post("/admin/mcp/disconnect", { id: c.id }).then(function () { ok("Connection stopped"); card.replaceWith(connectorCard()); }).catch(fail);
+            } }, "Stop")));
+        })))));
+      card.appendChild(h("p", { class: "small muted", text: "Tools used in the last 30 days: " + (d.tools.map(function (t) { return ({ list_playbooks: "list_documents", get_playbook: "get_document", save_playbook_draft: "save_document_draft", draft_playbook_with_dela: "draft_document_with_dela", suggest_playbook_change: "suggest_document_change", export_playbook: "export_document" }[t.tool] || t.tool).split("_").join(" ") + " " + t.calls + (t.failed ? " (" + t.failed + " refused or failed)" : ""); }).join(", ") || "none") + "." }));
+    }).catch(function () { D.clear(card); card.appendChild(h("p", { class: "muted small", text: "Connections could not load." })); });
+    return card;
+  }
+  var REFUSED = { wrong_type: "Not really the type its name says", active_content: "Has scripts, macros or hidden files", damaged: "Could not be opened", storage_full: "Over the storage allowance", file_too_big: "Over the file size limit" };
+
+  // ---------- Release Control (test site to Live, owner only, with the release password and a code) ----------
 
   var controlTimer = null;
   var ctl = { filter: "all", flow: null, data: null, more: false, tips: {}, open: loadOpen() };
   // Which sections are open is remembered in this browser only (it is a convenience, never needed)
   function loadOpen() { try { return JSON.parse(localStorage.getItem("dela.control.open") || "{}") || {}; } catch (e) { return {}; } }
   function saveOpen() { try { localStorage.setItem("dela.control.open", JSON.stringify(ctl.open)); } catch (e) { /* private window */ } }
-  var RELEASE_STATUS = { candidate: "Ready to test", tested: "Tested on Staging", approved: "Starting", deploying: "Running now", live: "Live now", failed: "Did not go live", replaced: "Was live before", rolled_back: "Was live before" };
+  var RELEASE_STATUS = { candidate: "Ready to test", tested: "Tested on the test site", approved: "Starting", deploying: "Running now", live: "Live now", failed: "Did not go live", replaced: "Was live before", rolled_back: "Was live before" };
   var RELEASE_ERR = {
     wrong_password: "That release password is not right.", locked: "Too many wrong tries. Pushing is locked for 30 minutes.",
-    no_password: "Set your release password first.", not_tested: "Mark this version as tested on Staging first.",
+    no_password: "Set your release password first.", not_tested: "Mark this version as tested on the test site first.",
     password_too_short: "Use at least 12 characters.", push_in_progress: "A push is already running. Wait for it to finish.",
-    github_not_set_up: "GitHub is not connected for pushes yet. See Live setup on this page.", staging_only: "Pushes start from the Staging admin area.",
+    github_not_set_up: "GitHub is not connected for pushes yet. See Live setup on this page.", staging_only: "Pushes start from the test site admin area.",
     not_rollback_target: "You can only go back to a version that was live before.",
     not_compatible: "This version cannot run on today's database. A newer version made a change it does not understand. Ask Claude for a fixed version instead.",
     confirm_needed: "Type RESET to confirm.", report_missing: "Save the ChatGPT test report for this version first. Send it to Claude.",
@@ -678,7 +2469,9 @@
     rollback: [["approval", "Your approval checked"], ["tests", "Automatic tests checked"], ["database", "Database checked"], ["api", "Server code switched back"], ["switch", "Screens switched back"], ["health", "Health check on Live"]],
   };
   var ACTIVITY = {
-    release_recorded: ["push", function (a) { return "Version " + (a.detail.version || "") + " added on Staging"; }],
+    // Step 94b: a version switched on outside the Push button (how every release is done during the pilot)
+    release_version: ["push", function (a) { return a.detail.note ? "Released: " + a.detail.note + (a.detail.added_afterwards ? " (added afterwards from the project's history)" : "") : "Version " + short(typeof a.detail.to === "string" ? a.detail.to : "") + " went live"; }],
+    release_recorded: ["push", function (a) { return "Version " + (a.detail.version || "") + " added on the test site"; }],
     release_report_saved: ["push", function () { return "ChatGPT test report saved"; }],
     release_marked_tested: ["push", function (a) { return "Marked " + (a.detail.version || "") + " as tested"; }],
     release_unmarked_tested: ["push", function (a) { return "Unmarked " + (a.detail.version || "") + " as tested"; }],
@@ -703,7 +2496,7 @@
     switch_changed: ["settings", function (a) { return "Switch changed: " + a.object_id; }],
     plan_approved: ["settings", function (a) { return "Plan version approved: " + a.object_id; }],
     plan_restored: ["settings", function (a) { return "Plan restored: " + a.object_id; }],
-    staging_reset: ["settings", function () { return "Staging test data reset"; }],
+    staging_reset: ["settings", function () { return "Test site data reset"; }],
   };
   var FILTERS = [["all", "All"], ["push", "Pushes"], ["back", "Go backs"], ["security", "Security"], ["health", "Health"], ["settings", "Settings"], ["pause", "Pauses"]];
 
@@ -734,47 +2527,46 @@
   }
   // Plain-language help behind every "?" on Release Control: what it is, and what it tells you
   var HELP = {
-    guide: "A plain-words manual: the two copies of DELA, how a version gets to Live, what a push moves, going back, and what every tab is for.",
-    staging: "Staging is DELA's test copy. Only you and the test accounts use it. Every new version runs here first, so problems show up here before members ever see them.",
-    staging_health: "Healthy means Staging's database answers and its background helper ran in the last 10 minutes. Worker stopped means scheduled work (emails, reminders, checking Live) is not running. Tell Claude.",
-    version_running: "The version this copy is running right now. On Staging it should be the version you are testing. \"code\" plus 7 letters means a build that was not recorded as a version.",
+    code: "Code you paste here is added to every DELA page a member opens: analytics, a chat bubble, a tag manager, a notice. It is not added to this admin area, so a mistake in it can always be fixed here.",
+    guide: "A plain-words manual: the two copies of DELA, how a version gets to Live, what a push moves, going back, and what every page is for.",
+    staging: "This site, while it is in test mode. Only you and the people on its access list use it. Every new version runs here first.",
+    staging_health: "Healthy means the test site's database answers and its background helper ran in the last 10 minutes. Worker stopped means scheduled work (emails, reminders, checking Live) is not running. Tell Claude.",
+    version_running: "The version this copy is running right now. On the test site it should be the version you are testing. \"code\" plus 7 letters means a build that was not recorded as a version.",
     worker: "DELA's background helper runs every minute. It sends emails and reminders, writes the daily summary and checks Live. More than 10 minutes ago means something is stuck.",
-    problems: "Emails that failed for good, plus background jobs that gave up after all their retries, in the last 24 hours. 0 is the goal. Any other number: open the Jobs tab to see what failed, or ask Claude.",
+    problems: "Emails that failed for good, plus background jobs that gave up after all their retries, in the last 24 hours. 0 is the goal. Any other number: open the Jobs page to see what failed, or ask Claude.",
     paused: "Parts of DELA switched off with the emergency pause, for example AI help or payouts. None is normal.",
-    live: "Live is the copy real members use. It changes only when you push a tested version from this page. Staging checks on Live every minute.",
+    live: "Live is a second copy for real members, used when DELA runs as two copies. It changes only when you push a tested version from this page. During the pilot there is one site and this card stays empty.",
     live_health: "Healthy: Live answered normally. Not healthy: 3 checks in a row failed, and you were alerted. Waiting for your first push: Live exists but has no DELA code yet. Not set up yet: the Live project ID is not entered (see Live setup).",
-    live_checked: "When Staging last asked Live how it is doing. It asks every minute.",
+    live_checked: "When the test site last asked Live how it is doing. It asks every minute.",
     next: "The newest version waiting to go Live, and how far it has come. A green tick is done. The pink step is the next thing to do.",
-    steps: "1 Built on Staging: Claude made it and put it here. 2 Automatic tests: GitHub ran every test and they passed. 3 ChatGPT report: your ChatGPT test results are saved with it. 4 You marked it tested: your yes. 5 Pushed: you entered your release password and code. 6 Live and healthy: Live runs it and passed its watch after the push.",
+    steps: "1 Built on the test site: Claude made it and put it here. 2 Automatic tests: GitHub ran every test and they passed. 3 ChatGPT report: your ChatGPT test results are saved with it. 4 You marked it tested: your yes. 5 Pushed: you entered your release password and code. 6 Live and healthy: Live runs it and passed its watch after the push.",
     changes: "What members will notice in this version, in plain words, written by Claude.",
     db: "Database changes that come with this version. DELA only adds to the database, so member data is kept and going back to an earlier version stays possible. If a version ever removes or renames something, it says so here, and going back past it is blocked.",
     proof: "Evidence this version works: the automatic test run on GitHub (click to open it) and the ChatGPT test report from your testing.",
     push: "Push to Live sends this version to members. The button works only when every item listed under it is done. You enter your release password, then the 6 digit code sent to you (once email is set up).",
     progress: "Each step of the push, in order, as GitHub does it. If a step fails, Live stays on the version it had. After a push, Live is watched for 15 minutes and goes back by itself if it becomes unhealthy.",
-    history: "Every version, newest first. Ready to test and Tested on Staging: not on Live yet. Live now: what members use. Was live before: you can go back to it. Did not go live: the push stopped and Live kept its version. Safe to go back: DELA can return to it with no data lost.",
+    history: "Every version, newest first. Ready to test and Tested on the test site: not on Live yet. Live now: what members use. Was live before: you can go back to it. Did not go live: the push stopped and Live kept its version. Safe to go back: DELA can return to it with no data lost.",
     activity: "Everything important about releases, from the audit log, newest first. Nobody can edit or delete these. Dot colors: green pushes, blue go backs, red security (wrong passwords, codes), pink Live health, amber settings, burgundy pauses. Use the buttons to show one kind.",
     setup: "One-time steps before your first push to Live. Most lines check themselves when you click Check again. A ? means it could not be checked from here, so tick it yourself when it is done.",
     pause: "The emergency pause switches off all of DELA, or one part, on Live at once, with no push. You and the Lawfecta Team keep access. You turn it on in the Live admin area.",
     password: "Your release password is asked for every push and every go back. At least 12 characters, kept in your password manager, never pasted in chat. Five wrong tries lock pushing for 30 minutes and email you.",
-    reset: "Clears test activity on Staging so you can test again from a clean start. People, plans, settings and versions stay. Live is never touched.",
-    ov: "A quick picture of this copy of DELA (Staging or Live, shown in the badge at the top): who is using it, what is waiting on a decision, and anything paused or on hold.",
+    reset: "Clears test activity on the test site so you can test again from a clean start. People, plans, settings and versions stay. Live is never touched.",
+    ov: "A quick picture of this copy of DELA (the test site or Live, shown in the badge at the top): who is using it, what is waiting on a decision, and anything paused or on hold.",
     ov_people: "Everyone who has opened DELA at least once on this copy, and how many of them came back in the last 7 days.",
     ov_access: "Members you have let into DELA. Everyone else sees a 'not open yet' message. The Lawfecta Team can always get in.",
-    ov_testers: "Test accounts that the Live copy sends over to Staging, so testing never touches real data.",
     ov_denied: "Members who tried to open DELA in the last 7 days but are not on the access list. A rising number can mean word is spreading before you open DELA.",
     ov_decisions: "Business numbers still marked Open or Suggested in Settings. Open: no decision yet. Suggested: Claude's suggestion waiting for your yes. Needs a gate: only switch on after a check, such as a lawyer review.",
-    ov_unmapped: "DELA plans not yet linked to a BD membership plan. Until linked, members only get those plans if you give them one on the People tab. Linking happens at launch.",
+    ov_unmapped: "DELA plans not yet linked to a BD membership plan. Until linked, members only get those plans if you give them one on the People page. Linking happens at launch.",
     ov_switches: "Features turned on for anyone (team only, access list, or everyone). Built features stay off until you switch them on.",
     ov_holds: "People with an active hold: their new actions are paused while you check something. Their records stay readable.",
     ov_notices: "Sends a test notice to you, to check that in-app notices and emails work. Email goes through the service named in the email.sender setting.",
-    ov_recent: "The latest sign ins, refusals and changes on this copy. The full list is on the Audit log tab.",
+    ov_recent: "The latest sign ins, refusals and changes on this copy. The full list is on the Audit log page.",
     ov_pause: "Stops all of DELA, or one part, at once, with no push. Members see a short message. The Lawfecta Team keeps working. You get an email each time it is turned on or off.",
     acc: "Who may open DELA on this copy. While DELA is in testing, only people on this list (and the Lawfecta Team) can get in. Removing someone signs them out at once.",
-    acc_add: "Add a member by their BD member ID (BD admin, Members). Choose the access list to let them in, or Staging test account so Live sends them to Staging.",
+    acc_add: "Add a member by their BD member ID (BD admin, Members). They can then open this copy of DELA. Use member numbers from this site only: every Brilliant Directories site numbers its members separately.",
     acc_list: "Members who may open this copy of DELA. Each line shows when they were added and why.",
-    acc_staging: "Accounts used for testing. On Live, being on this list sends them to Staging. On Staging, they also need to be on the access list above.",
-    people: "Everyone who has opened DELA, with their sides (attorney, freelancer) and plans. You can give a side and plan here for testing, or place a hold.",
-    plans: "The eight DELA plans, four per side. Attorneys and freelancers have separate prices, fees and limits. A change is saved as a draft and applies only when you approve it. Old versions are kept.",
+    people: "Everyone who has opened DELA, with their workspaces (attorney, freelancer) and plans. You can give a workspace and plan here for testing, or place a hold.",
+    plans: "The eight DELA plans, four per workspace. Attorneys and freelancers have separate prices, fees and limits. A change is saved as a draft and applies only when you approve it. Old versions are kept.",
     plans_side: "Each column is a plan. Rows show the price, the platform fee this side pays, the BD plan it is linked to, how many members are on it, and every limit. 'No cap' means unlimited.",
     plan_limits: "How much of each feature this plan includes. Empty means no cap. Untick to leave a feature out of the plan.",
     plan_history: "Earlier approved versions of this plan. Restore brings one back as a new version (needs your release password), so nothing is lost.",
@@ -784,12 +2576,43 @@
     settings_status: "Confirmed: you approved it. Suggested: Claude's suggestion, waiting for your yes. Open: not decided yet; DELA uses a safe default. Needs a gate: only turn on after a check, such as a lawyer review.",
     settings_group: "Click Show to see the settings in this group. Each line has its key, where the number came from, its value and its status.",
     switches: "Built features stay off until you switch them on. Off: nobody. Lawfecta Team only: you test it first. Access list: testers and early members. Everyone: all members with a plan.",
-    team: "People who run DELA. Owner: everything, including pushes. Reviewer: checks attorneys and milestones. Support: access list, holds, jobs. Finance: payments and holds.",
+    team: "People who run DELA. Owner: everything, including pushes. Reviewer: checks attorneys and milestones. Support: access list, holds, jobs. Finance: payments and holds. Growth: the attorney pipeline and its connector, nothing else.",
+    move: "Members of the old website are read into DELA so they can be moved to this one. This page reads and previews only. The old site's key is a Supabase secret, never typed here.",
+    move_read: "DELA reads every member of the old site, both sites' plans and the old site's categories. It keeps names, contact details, the listing's text, the plan, the status and picture addresses. It never reads a password, a card or an invoice.",
+    move_plans: "One line for each plan members have on the old site. Choose the plan on this site that those members get, or \"Do not move\". The DELA side (attorney or freelancer) follows from the plan you choose.",
+    move_cats: "Categories are matched by their names and where they sit (top category, then the one under it). Only categories that members use and that have no match are listed.",
+    move_examples: "Three examples drafted by Lawfecta: new client intake, a conflict check and a monthly billing review. They name no client and no firm. An attorney gets the one you choose as a draft; it is never approved for them, and every step is marked as DELA's suggestion until they confirm it.",
+    move_run: "A member who is already on this website with the same email is linked, never made twice. A member the website refuses is listed with the reason and can be tried again. Pausing stops after the members being made right now.",
+    move_preview: "Emails are compared without regard to capital letters. When two members of the old site share an email, the one who logged in last moves. A member whose email is already on this site is linked to that account instead of being made again.",
+    pipeline: "The attorneys the team is working, by their website member number. A person records that outreach went out. DELA reads the rest from what happened: the attorney has a workspace (claimed), opened a gig, got a proposal, signed an agreement.",
+    pipeline_counts: "For this week, Monday to Sunday: how many attorneys reached each stage in the week, how many ever did, and how many sit at each stage today. The Team connector gives the same numbers for any period.",
+    pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
+    pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
+    pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
+    pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks rows from a sheet you reviewed and keeps them here. Only an owner's click creates them on the website. A listing can be corrected or taken down from the connector while nobody has claimed it.",
+    pipeline_connect: "A connector for the team's own ChatGPT or Claude. It reads this page's numbers and records outreach. It cannot send email, post a gig, hire, or touch money.",
     team_add: "Add a team member by BD member ID and role. They must have opened DELA once first.",
     holds: "A hold pauses new actions for one person (and later hiring and payments) while you check something. Release it with a note on what you checked.",
     audit: "Every sign in, refusal and change, newest first, with who did it. Nobody can edit or delete these lines, so it is the record if anything is ever questioned.",
+    verify: "Attorney licenses and freelancer LinkedIn profiles waiting for a check. For a license: open the state bar's own lookup, check the number, the name and that the license is active, then record how the attorney showed it is theirs: an email that matches the bar record, an email at the firm's own domain (never Gmail, Yahoo and similar), or the 10 minute video call. For LinkedIn: the name matches the DELA profile and LinkedIn shows its verified badge. Never ask for ID documents.",
+    meet: "Meetings and messages between attorneys and freelancers on gigs. Upcoming meetings with their meeting room status, reports and blocks from members, and members with repeated late cancels or no-shows. The Lawfecta Team never joins meetings. Held messages wait in the Gigs tab.",
+    reviews: "Reviews after completed engagements, reviews from past clients outside Lawfecta, benches and member webhooks. Decide held reviews and responses, reported reviews and appeals under the policy: a negative opinion stays up; only client information, threats, hate or harassment, impersonation, contact details or payment outside Lawfecta are held or removed. Every decision needs a reason, which the members see and which is kept. Spot check past-client bar numbers on the state bar website. See webhook endpoints that paused after repeated failures.",
+    pay: "Money on DELA engagements, through Stripe (test mode until the live_payments switch is on). Totals from the ledger, milestones waiting for a human review (pass sends it to the attorney; needs more work sends it back), disputes after their notice period (split the held money between the freelancer and the attorney), open chargebacks, failed payments, payouts waiting for the freelancer's Stripe setup, reviews past their deadline and money held a long time.",
+    gigs: "Flex Gigs on DELA. Open gigs with their proposals and matches, proposals sent this month by plan, and messages DELA held because they may plan work, contact or payment outside Lawfecta (against the terms). Deliver a held message if it is fine, or keep it from being delivered (the member is told). Pause a gig to stop new proposals while you check it.",
+    catalog: "The Lawfecta tech catalog. Upload one CSV with every tool (the columns are in docs/templates/tech-catalog-guide.md on GitHub). A new upload replaces the whole list: DELA shows what will be added, changed and removed, and nothing changes until you click Confirm. Every earlier version is kept. DELA's AI recommends only active tools from this list. Pause a tool to stop recommending it until the next upload.",
+    aifiles: "How members use DELA's AI and files. You see counts, key status and file names, never a member's key and never what a file says.",
+    ai_usage: "Every AI call this month by workspace and plan. Lawfecta's key uses members' included credits; a member's own key or a firm key costs Lawfecta nothing. Tokens are the provider's measure of how much text was read and written.",
+    ai_keys: "Members who added their own OpenAI or Claude key. Only the provider and whether it works are shown. Not working means the provider refused the key or it ran out of credit; the member is reminded after a few days.",
+    ai_errors: "The last 50 AI calls that failed and why, in the provider's words: bad key, no credit, provider down, rate limited.",
+    ai_storage: "File storage used by each attorney's firm against their plan's allowance. Files in the trash count until the trash empties.",
+    ai_held: "Files that looked like they hold client information. They stay with the member, who confirms there is none or removes the file. The AI does not use them until then.",
+    ai_playbooks: "How many documents each plan's libraries hold, how many are approved, and where they came from. Counts only; the Lawfecta Team never reads members' documents here.",
+    ai_connector: "Members who connected DELA to ChatGPT or Claude. The connector reads documents, saves drafts and suggests changes; changes are accepted on the DELA website. Stop ends one connection at once. To stop all of them, use the emergency pause (ChatGPT and Claude connector) or the mcp_connector switch.",
+    ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
+    ai_refused: "Files DELA did not keep, with the reason. These are deleted from storage straight away.",
     jobs: "Background work DELA does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
-    jobs_problems: "Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",
+    health: "DELA asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
+    jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",
     job_queued: "Waiting for the next minute's run.",
     job_running: "Being done right now.",
     job_succeeded: "Done.",
@@ -806,17 +2629,8 @@
 
   // A "?" button and the help box it opens. The box stays open across the page's own refreshes.
   function tipPair(key) {
-    if (!HELP[key]) return [null, null];
-    var box = h("div", { class: "helpbox", role: "note", hidden: !ctl.tips[key], text: HELP[key] });
-    var btn = h("button", { class: "tip", type: "button", "aria-label": "What does this mean?", "aria-expanded": String(!!ctl.tips[key]) }, "?");
-    btn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var opening = box.hidden;
-      box.hidden = !opening;
-      btn.setAttribute("aria-expanded", String(opening));
-      if (opening) ctl.tips[key] = 1; else delete ctl.tips[key];
-    });
-    return [btn, box];
+    // The shared help tip from dela-core.js; the admin remembers which tips are open
+    return D.helpTip(HELP[key], "What does this mean?", function (open) { if (open) ctl.tips[key] = 1; else delete ctl.tips[key]; }, !!ctl.tips[key]);
   }
 
   function kv(label, value, key) {
@@ -847,13 +2661,14 @@
     return h("div", { class: "card", id: id }, head[0], head[1], inner);
   }
 
+  var SITE_NAME = (location.hostname || "this site").split("www.").join("");
   function envCards(d) {
     var s = d.here;
     var sb = tipPair("staging_health");
     var staging = h("div", { class: "card env" },
-      titled("h2", "Staging", "staging", h("span", { class: "row", style: "gap:6px" }, h("span", { class: "badge " + (s.worker_ok ? "C" : "bad"), text: s.worker_ok ? "Healthy" : "Worker stopped" }), sb[0])),
+      titled("h2", "This site: " + SITE_NAME, "staging", h("span", { class: "row", style: "gap:6px" }, h("span", { class: "badge " + (s.worker_ok ? "C" : "bad"), text: s.worker_ok ? "Healthy" : "Worker stopped" }), sb[0])),
       sb[1],
-      h("p", { class: "muted small", style: "margin-top:6px", text: "Test accounts only. Every version is tried here first." }),
+      h("p", { class: "muted small", style: "margin-top:6px", text: "You and your testers. Every new version goes here first." }),
       h("div", { class: "kv" }, kv("Version running", versionOf(d, s.code_version), "version_running"), kv("Worker last ran", ago(s.worker_last_run), "worker"),
         kv("Problems, last 24 hours", s.problems_24h, "problems"), kv("Paused areas", (s.paused || []).length ? s.paused.join(", ") : "None", "paused")));
     var L = d.live || {};
@@ -867,7 +2682,7 @@
     var paused = L.paused && L.paused.length ? L.paused.join(", ") : L.paused_all ? "all" : "None";
     var lb = tipPair("live_health");
     var live = h("div", { class: "card env" },
-      titled("h2", "Live", "live", h("span", { class: "row", style: "gap:6px" }, h("span", { class: "badge " + cls, text: state }), lb[0])),
+      titled("h2", d.live_ref ? "Live" : "Live: second copy, not set up", "live", h("span", { class: "row", style: "gap:6px" }, h("span", { class: "badge " + cls, text: state }), lb[0])),
       lb[1],
       h("p", { class: "muted small", style: "margin-top:6px", text: "Members on the access list. Changes only when you push." }),
       h("div", { class: "kv" }, kv("Version running", L.code_version ? versionOf(d, L.code_version) : "None yet", "version_running"), kv("Checked", L.checked_at ? ago(L.checked_at) : "Not yet", "live_checked"),
@@ -887,7 +2702,7 @@
     var running = d.releases.some(function (y) { return y.status === "approved" || y.status === "deploying"; });
     if (!d.password_set) why.push("Set your release password (below).");
     if (d.locked_until) why.push("Locked until " + D.dateTime(d.locked_until) + " after too many wrong tries.");
-    if (x.status !== "tested") why.push("Tick that you tested it on Staging.");
+    if (x.status !== "tested") why.push("Tick that you tested it on the test site.");
     if (d.settings.require_report && !x.test_report) why.push("The ChatGPT test report is not saved yet. Send it to Claude.");
     if (running) why.push("Another push is running.");
     if (d.releases.some(function (y) { return y.watching; })) why.push("Live is still being watched after the last push.");
@@ -900,7 +2715,7 @@
     var pushed = ["approved", "deploying", "live"].indexOf(x.status) >= 0;
     var left = x.watching ? Math.max(0, Math.ceil((new Date(x.watch_until).getTime() - Date.now()) / 60000)) : 0;
     var defs = [
-      ["Built on Staging", D.date(x.created_at), true],
+      ["Built on the test site", D.date(x.created_at), true],
       ["Automatic tests passed", x.tests_url ? "Passed" : "Not yet", !!x.tests_url],
       ["ChatGPT report saved", x.test_report ? "Saved" : d.settings.require_report ? "Needed before a push" : "Optional", !!x.test_report],
       ["You marked it tested", tested ? D.date(x.tested_at) || "Done" : "Waiting on you", tested],
@@ -928,7 +2743,7 @@
       x.watch_result === "went_back" ? "Live went back to " + (x.previous_version || "the earlier version") + " by itself" : x.status === "failed" ? x.version + " did not go live. Live kept the version it had." : "Live runs " + x.version;
     return h("div", { class: "flow", "aria-live": "polite" },
       titled("h3", title, "progress"),
-      h("div", { class: "bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(plan.length), "aria-valuenow": String(doneCount) }, h("span", { style: "width:" + Math.round(doneCount / plan.length * 100) + "%" })),
+      h("div", { class: "bar", role: "progressbar", "aria-label": "Push progress: " + doneCount + " of " + plan.length + " steps done", "aria-valuemin": "0", "aria-valuemax": String(plan.length), "aria-valuenow": String(doneCount) }, h("span", { style: "width:" + Math.round(doneCount / plan.length * 100) + "%" })),
       h("ul", { class: "list small" }, plan.map(function (p, i) {
         var s = seen[p[0]];
         var mark = s && !(p[0] === "watch" && x.watching) ? (s.ok === false ? "!" : "✓") : running && i === nowIdx ? "…" : "";
@@ -987,20 +2802,20 @@
 
   function nextCard(d) {
     var x = nextRelease(d);
-    if (!x) return h("div", { class: "card" }, titled("h2", "Next version", "next"), h("p", { class: "muted", style: "margin-top:8px", text: "No new version is waiting. Claude adds each version here when it is ready on Staging." }));
+    if (!x) return h("div", { class: "card" }, titled("h2", "Next version", "next"), h("p", { class: "muted", style: "margin-top:8px", text: "No new version is waiting. Claude adds each version here when it is ready on the test site." }));
     var lv = liveRelease(d);
     var added = lv ? x.migrations.filter(function (m) { return lv.migrations.indexOf(m) < 0; }) : x.migrations;
     var blockers = pushBlockers(d, x);
     var flowHere = ctl.flow && ctl.flow.id === x.id && ctl.flow.action === "push";
     var showProgress = ["approved", "deploying"].indexOf(x.status) >= 0 || x.watching || (x.steps && x.steps.length && (x.status === "failed" || x.status === "live"));
-    var tested = h("input", { type: "checkbox", checked: ["tested", "approved", "deploying", "live"].indexOf(x.status) >= 0, disabled: !isOwner || ["candidate", "tested", "failed"].indexOf(x.status) < 0, "aria-label": "I tested " + x.version + " on Staging" });
+    var tested = h("input", { type: "checkbox", checked: ["tested", "approved", "deploying", "live"].indexOf(x.status) >= 0, disabled: !isOwner || ["candidate", "tested", "failed"].indexOf(x.status) < 0, "aria-label": "I tested " + x.version + " on the test site" });
     tested.addEventListener("change", function () {
       api.post("/admin/releases/tested", { release_id: x.id, tested: tested.checked }).then(check).then(function () { ok(tested.checked ? "Marked as tested" : "Unmarked"); controlTab(false); }).catch(relFail);
     });
     var nt = tipPair("next");
     var pt = tipPair("push");
     return h("div", { class: "card" },
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "eyebrow", style: "color:var(--brand)" }, "Next version ", nt[0]), h("h2", { style: "font-size:24px;margin:2px 0 0", text: x.version })),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("div", { class: "eyebrow", style: "color:var(--pink-ink)" }, "Next version ", nt[0]), h("h2", { style: "font-size:24px;margin:2px 0 0", text: x.version })),
         h("span", { class: "badge " + (x.status === "live" ? "C" : x.status === "failed" ? "bad" : x.status === "tested" ? "G" : "O"), text: x.watching ? "Live, being watched" : RELEASE_STATUS[x.status] || x.status })),
       nt[1],
       stepper(d, x),
@@ -1015,7 +2830,7 @@
       showProgress ? progress(x) : null,
       flowHere ? flowPanel(d, x, "push") : null,
       isOwner && !flowHere && ["candidate", "tested", "failed"].indexOf(x.status) >= 0 ? h("div", { style: "border-top:1px solid var(--line);margin-top:14px;padding-top:14px" },
-        h("label", { class: "row", style: "font-weight:700;font-size:15px" }, tested, "I tested this version on Staging and it is ready"),
+        h("label", { class: "row", style: "font-weight:700;font-size:15px" }, tested, "I tested this version on the test site and it is ready"),
         h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "big", disabled: blockers.length > 0, onclick: function () { ctl.flow = { id: x.id, action: "push", stage: "password" }; drawControl(); } }, "Push to Live"), pt[0]),
         pt[1],
         blockers.length ? h("ul", { class: "small muted", style: "margin:8px 0 0;padding-left:18px" }, blockers.map(function (b) { return h("li", { text: b }); })) : null) : null);
@@ -1038,7 +2853,7 @@
             h("td", null, h("span", { class: "badge " + badge, text: x.watching ? "Live, being watched" : x.watch_result === "went_back" ? "Went back by itself" : RELEASE_STATUS[x.status] || x.status }),
               h("div", { class: "muted small", text: x.live_at ? "Live " + D.dateTime(x.live_at) : "Added " + D.dateTime(x.created_at) })),
             h("td", { class: "small", text: x.notes }),
-            h("td", { class: "small" }, target ? h("span", { style: "font-weight:700;color:" + (compat.ok ? "var(--ok)" : "var(--bad)"), text: compat.ok ? "Safe to go back" : "Blocked: a newer version changed the database in a way this version cannot work with (" + (compat.blocking || []).join(", ") + ")" }) : h("span", { class: "muted", text: x.status === "live" ? "This is Live now" : "" })),
+            h("td", { class: "small" }, target ? h("span", { class: compat.ok ? "oktxt" : null, style: compat.ok ? null : "font-weight:700;color:var(--bad)", text: compat.ok ? "Safe to go back" : "Blocked: a newer version changed the database in a way this version cannot work with (" + (compat.blocking || []).join(", ") + ")" }) : h("span", { class: "muted", text: x.status === "live" ? "This is Live now" : "" })),
             h("td", null, isOwner && target && compat.ok ? h("button", { class: "ghost small", disabled: busy || !!ctl.flow, onclick: function () { ctl.flow = { id: x.id, action: "rollback", stage: "password" }; drawControl(); } }, "Go back to this") : null,
               x.deploy_log ? h("details", null, h("summary", { class: "small", text: "Log" }), h("pre", { class: "small", style: "white-space:pre-wrap;max-width:320px", text: x.deploy_log })) : null));
         })))) : h("p", { class: "muted", text: "No versions yet." })]);
@@ -1050,7 +2865,9 @@
       var kind = m ? m[0] : a.action.indexOf("pause") === 0 ? "pause" : "settings";
       if (a.action === "release_approved" && a.detail.action === "rollback") kind = "back";
       if (a.action === "release_live" && a.detail.action === "rollback") kind = "back";
-      return { kind: kind, text: m ? m[1](a) : a.action.split("_").join(" "), at: a.at, actor: a.actor };
+      // A change made straight in the database, not with a button here, says so
+      var by = a.detail && a.detail.how === "direct" && a.actor === "system" ? "Claude or DELA, in the database" : a.actor;
+      return { kind: kind, text: m ? m[1](a) : a.action.split("_").join(" "), at: a.at, actor: by };
     });
     var shown = rows.filter(function (r) { return ctl.filter === "all" || r.kind === ctl.filter; });
     return section("activity", "Activity", "activity", false, h("span", { class: "badge", text: rows.length ? "latest " + D.dateTime(rows[0].at) : "none yet" }), [
@@ -1075,14 +2892,14 @@
     var refIn = h("input", { value: d.live_ref, placeholder: "20 letters and numbers", "aria-label": "Live project ID", style: "width:240px" });
     var items = [
       [d.password_set, "Release password set", "Set it in the card below."],
-      [d.secrets.github_repo && d.secrets.github_token && d.secrets.ci_secret, "Staging can start pushes", "In Supabase, Staging project, Edge Function secrets: GITHUB_REPO, GITHUB_DISPATCH_TOKEN and RELEASE_CI_SECRET (checklist step 15)."],
+      [d.secrets.github_repo && d.secrets.github_token && d.secrets.ci_secret, "The test site can start pushes", "In Supabase, the Lawfecta AI project (the test site), Edge Function secrets: GITHUB_REPO, GITHUB_DISPATCH_TOKEN and RELEASE_CI_SECRET (checklist step 15)."],
       [gh.token_ok === undefined ? null : gh.token_ok, "GitHub accepts the push token", gh.token_ok === undefined ? "Click Check again to test it." : "The token needs Actions: Read and write, for the lawfecta repo only."],
       [gh.env_ok === true ? true : d.setup.github_env ? true : gh.env_ok === false ? false : null, "GitHub environment named live, with its secrets and variables", "Checklist step 14.", "github_env"],
       [!!d.live_ref, "Live project ID entered", "The 20 letters and numbers in the dela-live Supabase address.", null, refIn],
-      [L.ok === true, "Live answers Staging's health check", "Turns green after your first push. Live also needs the RELEASE_CI_SECRET secret (same value) so Staging can read its problem count."],
+      [L.ok === true, "Live answers the test site's health check", "Turns green after your first push. Live also needs the RELEASE_CI_SECRET secret (same value) so the test site can read its problem count."],
       [emailOk, "Email for codes and alerts", "Today emails are only recorded (email.sender is log). Codes start once email is set up."],
-      [smsOk, "Text alerts", "Put your phone number in Settings (alerts.sms_to), and the Brevo key in Staging secrets as BREVO_API_KEY."],
-      [!!d.setup.uptime, "Uptime monitor watching Staging and Live", "See the runbook, Monitoring.", "uptime"],
+      [smsOk, "Text alerts", "Put your phone number in Settings (alerts.sms_to), and the Brevo key in the test site secrets as BREVO_API_KEY."],
+      [!!d.setup.uptime, "Uptime monitor watching the test site and Live", "See the runbook, Monitoring.", "uptime"],
     ];
     var doneCount = items.filter(function (i) { return i[0] === true; }).length;
     return section("setup", "Live setup", "setup", doneCount < items.length, h("span", { class: "badge " + (doneCount === items.length ? "C" : "O"), text: doneCount + " of " + items.length + " done" }), [
@@ -1096,7 +2913,7 @@
         }
         if (i[4] && isOwner) extra = h("div", { class: "row", style: "margin-top:6px" }, i[4], h("button", { class: "small", onclick: function () {
           var v = refIn.value.trim().toLowerCase();
-          api.post("/admin/settings", { key: "live.project_ref", value: v, status: "C", reason: "Entered on Release Control" }).then(check).then(function () { ok("Saved. Staging checks Live within a minute."); controlTab(false); }).catch(relFail);
+          api.post("/admin/settings", { key: "live.project_ref", value: v, status: "C", reason: "Entered on Release Control" }).then(check).then(function () { ok("Saved. The test site checks Live within a minute."); controlTab(false); }).catch(relFail);
         } }, "Save"));
         return h("li", { class: "row", style: "align-items:flex-start;flex-wrap:nowrap" }, h("span", { class: "tick" + (mark === "✓" ? " ok" : ""), text: mark }),
           h("div", { class: "grow" }, h("div", { style: "font-weight:700", text: i[1] }), i[0] === true ? null : h("div", { class: "muted small", text: i[2] }), extra));
@@ -1112,7 +2929,7 @@
     if (d.settings.email_code && d.settings.email_sender === "log" && !(d.settings.sms && d.settings.sms_to && d.sms_ready))
       out.push(h("div", { class: "notice", text: "Push codes are on, but email and text are not set up yet. Until they are, pushes use your release password alone. See Live setup." }));
     if (d.settings.sms && (!d.settings.sms_to || !d.sms_ready))
-      out.push(h("div", { class: "notice", text: "Text alerts are on, but " + (!d.settings.sms_to ? "your phone number is not saved yet" : "the Brevo key is not in Staging secrets yet") + ". Alerts go by email until then." }));
+      out.push(h("div", { class: "notice", text: "Text alerts are on, but " + (!d.settings.sms_to ? "your phone number is not saved yet" : "the Brevo key is not in the test site secrets yet") + ". Alerts go by email until then." }));
     return out;
   }
 
@@ -1133,13 +2950,13 @@
   }
 
   function resetCard() {
-    return ownerOnly(section("reset", "Reset Staging test data", "reset", false, null, [
-      h("p", { class: "muted small", style: "margin-top:8px", text: "Clears test activity on Staging: allowances used, notices, background jobs, holds and other people's sign ins. Keeps people, the team, the access list, settings, plans and versions. Live is never touched." }),
+    return ownerOnly(section("reset", "Reset test site data", "reset", false, null, [
+      h("p", { class: "muted small", style: "margin-top:8px", text: "Clears test activity on the test site: allowances used, notices, background jobs, holds and other people's sign ins. Keeps people, the team, the access list, settings, plans and versions. Live is never touched." }),
       h("button", { class: "ghost", onclick: function () {
-        var t = prompt("Type RESET to clear Staging test activity.");
+        var t = prompt("Type RESET to clear test activity on the test site.");
         if (t !== "RESET") return;
-        api.post("/admin/staging/reset", { confirm: "RESET" }).then(check).then(function () { ok("Staging test activity cleared"); }).catch(relFail);
-      } }, "Reset Staging test data")]));
+        api.post("/admin/staging/reset", { confirm: "RESET" }).then(check).then(function () { ok("Test site activity cleared"); }).catch(relFail);
+      } }, "Reset test site data")]));
   }
 
   function drawControl() {
@@ -1149,7 +2966,7 @@
       var s = d.here;
       var lv = liveRelease(d);
       body(h("div", null, h("h1", { text: "Release Control" }),
-        h("div", { class: "card" }, h("p", { text: "This is the Live copy. New versions reach Live only when the owner pushes them from the Staging admin area, with the release password and code." }),
+        h("div", { class: "card" }, h("p", { text: "This site is Live: real members use it. A new version arrives only after every automatic test has passed on that exact code." }),
           h("div", { class: "kv" }, kv("Code running", short(s.code_version) || "None"), kv("Worker last ran", ago(s.worker_last_run)), kv("Problems, last 24 hours", s.problems_24h), kv("Paused areas", s.paused.length ? s.paused.join(", ") : "None")),
           lv ? h("p", { class: "muted small", style: "margin-top:10px", text: "Live now: " + lv.version }) : null),
         activityCard(d)));
@@ -1158,11 +2975,13 @@
     var livePaused = (d.live || {}).paused && d.live.paused.length ? d.live.paused.join(", ") : "";
     var pauseNote = section("pause", "Emergency pause on Live", "pause", !!livePaused, h("span", { class: "badge " + (livePaused ? "bad" : "C"), text: livePaused ? "Paused: " + livePaused : "Nothing paused" }), [
       h("p", { class: "small", style: "margin-top:8px", text: "Paused on Live now: " + (livePaused || "nothing") + "." }),
-      h("p", { class: "muted small", text: "To pause Live, open the Live admin area, Overview tab, Emergency pause. It works at once, with no push." })]);
+      h("p", { class: "muted small", text: "To pause Live, open the Live admin area, Overview page, Emergency pause. It works at once, with no push." })]);
     body(h("div", null,
       h("h1", { text: "Release Control" }),
-      h("p", { class: "muted", text: "Everything between Staging and Live in one place. Only you can push or go back, with your release password" + (d.settings.email_code ? " and a code sent to you." : ".") }),
+      h("p", { class: "muted", text: "Everything between the test site and Live in one place. Only you can push or go back, with your release password" + (d.settings.email_code ? " and a code sent to you." : ".") }),
       noticesFor(d),
+      d.live_ref ? null : h("div", { class: "card", id: "one-site-note" }, h("h2", { text: "One site for the pilot" }),
+        h("p", { class: "small", style: "margin-top:6px", text: "The pilot runs on this site only. Claude puts each new version here after every automatic test has passed, and you test it here. The Live card and the Push to Live steps below belong to a second copy, which is not set up. You do not need them for the pilot." })),
       envCards(d),
       nextCard(d),
       historyCard(d),
@@ -1171,6 +2990,10 @@
       resetCard()));
   }
 
+  // A link can open a page (the address carries ?tab= in the compact workspace)
+  var startTab = current;
+  try { var wanted = new URLSearchParams(location.search).get("tab"); if (NLA && wanted && LABEL[wanted]) startTab = wanted; } catch (e) { /* the first page */ }
+  current = startTab;
   frame();
-  go("control");
+  go(startTab);
 })();

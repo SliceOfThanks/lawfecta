@@ -37,12 +37,21 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q php-cli postgresql-client
           npm ci
           npx playwright install --with-deps chromium
+      - name: Every test file is run below
+        # The suites run in a fixed order (later browser suites build on earlier ones), so they are listed by hand.
+        # This step fails when a test file is missing from the lists, so a new test can never be skipped quietly.
+        run: |
+          missing=0
+          for f in supabase/functions/api/*_test.ts tests/php/*_test.ts tests/pw/*-test.js tests/*_test.mjs; do
+            grep -qF " $f" .github/workflows/tests.yml || { echo "Not run by the Tests workflow: $f"; missing=1; }
+          done
+          exit $missing
       - name: Decision Sheet and seed are in sync
         run: python3 tools/decisions.py --check
       - name: Database tests
         run: tools/dbtest.sh
       - name: API and widget tests
-        run: npx deno test -A supabase/functions/api/app_test.ts tests/php/auth_test.ts
+        run: npx deno test -A supabase/functions/api/app_test.ts supabase/functions/api/ai_files_test.ts supabase/functions/api/playbooks_test.ts supabase/functions/api/recorder_test.ts supabase/functions/api/mcp_test.ts supabase/functions/api/mcp_sdk_test.ts supabase/functions/api/profiles_test.ts supabase/functions/api/catalog_test.ts supabase/functions/api/gigs_test.ts supabase/functions/api/categories_test.ts supabase/functions/api/master_pages_test.ts supabase/functions/api/pipeline_test.ts supabase/functions/api/member_move_test.ts supabase/functions/api/audit_fixes_test.ts supabase/functions/api/code_store_test.ts supabase/functions/api/test_members_test.ts supabase/functions/api/plan_fees_test.ts supabase/functions/api/start_test.ts supabase/functions/api/meetings_test.ts supabase/functions/api/engagements_test.ts supabase/functions/api/reviews_test.ts supabase/functions/api/documents_model_test.ts supabase/functions/api/documents_test.ts supabase/functions/api/images_test.ts supabase/functions/api/confidential_test.ts supabase/functions/api/security_test.ts supabase/functions/api/agency_test.ts supabase/functions/api/agency_bench_test.ts supabase/functions/api/agency_split_test.ts supabase/functions/api/agency_gigs_test.ts supabase/functions/api/agency_subs_test.ts supabase/functions/api/automate_test.ts supabase/functions/api/monthly_test.ts supabase/functions/api/usage_test.ts supabase/functions/api/standing_test.ts supabase/functions/api/approved_view_test.ts supabase/functions/api/helpers_test.ts supabase/functions/api/appearance_test.ts supabase/functions/api/storage_test.ts supabase/functions/api/regressions_test.ts supabase/functions/api/client_details_test.ts supabase/functions/api/library_workspace_test.ts supabase/functions/api/trial_test.ts supabase/functions/api/trial_bd_test.ts supabase/functions/api/disputes_test.ts supabase/functions/api/brand_test.ts supabase/functions/api/guide_test.ts supabase/functions/api/agency_profile_test.ts supabase/functions/api/home_test.ts tests/php/auth_test.ts
       - name: Push to Live script tests
         run: node --test tests/promote_test.mjs tests/ai_review_test.mjs
       - name: Browser tests
@@ -50,7 +59,42 @@ jobs:
           tools/dbtest.sh
           npx deno run -A tests/pw/server.ts &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8787/api/health && break; sleep 1; done
+          curl -s -o /dev/null http://127.0.0.1:8787/api/health || { echo "The browser test server did not start within 30 seconds"; exit 1; }
           SHOTS=shots node tests/pw/foundation-test.js
+          SHOTS=shots node tests/pw/ai-files-test.js
+          SHOTS=shots node tests/pw/playbooks-test.js
+          SHOTS=shots node tests/pw/recorder-test.js
+          SHOTS=shots node tests/pw/connector-test.js
+          SHOTS=shots node tests/pw/profiles-test.js
+          SHOTS=shots node tests/pw/gigs-test.js
+          SHOTS=shots node tests/pw/meetings-test.js
+          SHOTS=shots node tests/pw/engagements-test.js
+          SHOTS=shots node tests/pw/reviews-test.js
+          SHOTS=shots node tests/pw/documents-test.js
+          SHOTS=shots node tests/pw/images-test.js
+          SHOTS=shots node tests/pw/security-test.js
+          SHOTS=shots node tests/pw/sharing-test.js
+          SHOTS=shots node tests/pw/agency-test.js
+          SHOTS=shots node tests/pw/automate-test.js
+          SHOTS=shots node tests/pw/monthly-test.js
+          SHOTS=shots node tests/pw/usage-test.js
+          SHOTS=shots node tests/pw/standing-test.js
+          SHOTS=shots node tests/pw/approved-test.js
+          SHOTS=shots node tests/pw/helpers-test.js
+          SHOTS=shots node tests/pw/layout-test.js
+          SHOTS=shots node tests/pw/appearance-test.js
+          SHOTS=shots node tests/pw/library-ws-test.js
+          SHOTS=shots node tests/pw/disputes-test.js
+          SHOTS=shots node tests/pw/guide-test.js
+          SHOTS=shots node tests/pw/workspace-test.js
+          SHOTS=shots node tests/pw/categories-test.js
+          SHOTS=shots node tests/pw/home-test.js
+          SHOTS=shots node tests/pw/projects-test.js
+          SHOTS=shots node tests/pw/newgig-test.js
+          SHOTS=shots node tests/pw/master-test.js
+          SHOTS=shots node tests/pw/pipeline-test.js
+          SHOTS=shots node tests/pw/move-test.js
+          SHOTS=shots node tests/pw/start-test.js
       - name: Screens from the browser tests
         if: always()
         uses: actions/upload-artifact@v4
