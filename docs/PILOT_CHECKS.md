@@ -291,6 +291,15 @@ How to read the "State" column:
 | 80c-3 | Decision points, links and the court rule button work for a person | Check 36 | Seen 2026-11-25 (ChatGPT, check 36) | Every step passed |
 | 87-1 | A word that was just given a link stays when you press Enter or type straight after | Add a link to a word, then type without clicking first | Not yet | Covered by a browser test; not seen by a person on the live site |
 
+## Step 99, the Help Center (released 2026-11-29, Access list)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 99-1 | Ask DELA answers a question about how DELA works from the guides, on Lawfecta's real AI key, and names real pages and buttons | Check step 99, step 11, or a pilot member's question | Not yet | Covered by an API test with a stand-in AI; the real model's answer is not yet seen |
+| 99-2 | The pictures in the guides load on www.lawfecta.co (served with the code from jsDelivr) | Check step 99, step 8 | Not yet | Locally they load from the files; jsDelivr needs the repository to be public at the release commit |
+| 99-3 | A guide changed in the admin Help tab shows to members at once, with no release | Check step 99, steps 22 to 24 | Not yet | Covered by browser and API tests |
+| 99-4 | Members find what they need: answers to "Was this helpful?" | The admin Help tab, counts and notes, after two weeks of the pilot | Not yet | Wave 3 (attorney guides) uses what members wrote |
+
 ## How this list is kept
 - Claude adds a line with every release that leaves something only real use can prove, and says so in the update to Stacey.
 - When Stacey or a pilot member reports that something worked or failed, Claude fills in the state, the date and what was seen.

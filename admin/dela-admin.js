@@ -12,7 +12,7 @@
   var boot = api.boot || {};
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
-  var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
+  var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
     ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
@@ -65,7 +65,7 @@
   // The pages sit in a sidebar, in groups that open and close; one account button holds My account, Appearance,
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
-  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "aifiles", "catalog", "trials", "usage", "code"]],
+  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "aifiles", "catalog", "trials", "usage", "code"]],
     ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
@@ -258,7 +258,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1392,6 +1392,129 @@
       pendingItem = "";
       D.toast(app, "That item is no longer waiting. It may have been done already.");
     })();
+  }
+  // ---------- Step 99: the Help Center articles (docs/briefs/step-99-help-center.md) ----------
+  // Write, preview, publish and restore the articles members read in DELA's Help Center, with no code release.
+  // Each article names the switch of the feature it explains: it shows to members only while that switch is on for them.
+  var HELP_AUD = [["everyone", "Every member"], ["attorney", "Attorneys"], ["freelancer", "Freelancers"], ["agency_owner", "Agency owners"], ["agency_member", "Agency teams (owner and members)"]];
+  var HELP_KIND = [["article", "Guide"], ["quick_start", "Quick start"], ["journey", "Journey"], ["faq", "Question and answer"], ["glossary", "Glossary"]];
+  var helpEdit = null;
+  function helpTab() {
+    if (helpEdit) return helpEditor(helpEdit);
+    var el = h("div", null, h("h1", { text: "Help Center" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    api.get("/admin/help").then(function (r) {
+      var d = check(r), sw = d.switch || {};
+      D.clear(el);
+      el.appendChild(h("h1", { text: "Help Center" }));
+      el.appendChild(h("p", { class: "muted", text: "The guides members read in DELA's Help Center and in \"Learn more\" on each page. A change here shows to members as soon as you save, with no release. Each guide is tied to its feature's switch, so it shows only to the people that feature is on for." }));
+      el.appendChild(h("p", { class: "notice", id: "help-switch", text: "The Help Center switch is " + (sw.state === "everyone" ? "on for everyone" : sw.state === "list" ? "on for the access list" : sw.state === "staff" ? "on for the Lawfecta Team" : "off") + ". Turn it on or off on the Switches page (Help Center)." }));
+      var acts = h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin:0 0 12px" },
+        h("button", { class: "blue small", type: "button", id: "help-new", onclick: function () { helpEdit = { isNew: true }; helpTab(); } }, "New guide"),
+        h("button", { class: "ghost small", type: "button", id: "help-preview-btn", onclick: function () { helpPreview(el); } }, "See what a member sees"));
+      el.appendChild(acts);
+      if (d.attention && d.attention.length) {
+        var att = h("div", { class: "card", id: "help-attention" }, h("h2", { text: "Needs a look (" + d.attention.length + ")" }));
+        d.attention.forEach(function (x) { att.appendChild(h("div", { class: "row", style: "gap:10px;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap" }, h("span", { class: "grow" }, h("b", { text: x.title }), h("span", { class: "small muted", style: "display:block", text: x.why })), h("button", { class: "ghost small", type: "button", onclick: function () { helpEdit = { slug: x.slug }; helpTab(); } }, "Open"))); });
+        el.appendChild(att);
+      }
+      HELP_AUD.forEach(function (g) {
+        var rows = (d.articles || []).filter(function (a) { return a.audience === g[0]; });
+        if (!rows.length) return;
+        var card = h("div", { class: "card", "data-audience": g[0] }, h("h2", { text: g[1] + " (" + rows.length + ")" }));
+        rows.forEach(function (a) {
+          var st = a.state || {}, tone = st.code === "showing" ? "ok" : st.code === "draft" ? "held" : st.code === "bad_switch" ? "bad" : "held";
+          card.appendChild(h("div", { class: "row help-row", "data-slug": a.slug, style: "gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0" },
+            h("span", { class: "grow", style: "min-width:220px" }, h("b", { text: a.title }),
+              h("span", { class: "small muted", style: "display:block", text: (HELP_KIND.filter(function (k) { return k[0] === a.kind; })[0] || ["", "Guide"])[1] + (a.screen ? ", Learn more on " + a.screen : "") + ". Helpful: " + a.helpful + ", not helpful: " + a.not_helpful + (a.stale ? ". Not checked for a while." : "") })),
+            h("span", { class: "badge " + tone, text: st.text || "" }),
+            st.switch ? h("button", { class: "ghost small", type: "button", onclick: function () { goItem("switches", st.switch); } }, "Open its switch") : null,
+            h("button", { class: "blue small", type: "button", onclick: function () { helpEdit = { slug: a.slug }; helpTab(); } }, "Edit")));
+        });
+        el.appendChild(card);
+      });
+      if (d.notes && d.notes.length) {
+        var nt = h("div", { class: "card", id: "help-notes" }, h("h2", { text: "What members wrote" }));
+        d.notes.forEach(function (n) { nt.appendChild(h("p", { class: "small", style: "border-top:1px solid var(--line);padding-top:8px" }, h("b", { text: n.slug + (n.helpful ? " (helpful): " : " (not helpful): ") }), document.createTextNode(n.note))); });
+        el.appendChild(nt);
+      }
+    }).catch(function (e) { D.clear(el); el.appendChild(h("h1", { text: "Help Center" })); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  function helpPreview(el) {
+    var bd = h("input", { type: "number", id: "help-pv-bd", min: "1", placeholder: "Member ID on the website", style: "width:200px" });
+    var side = h("select", { id: "help-pv-side" }, h("option", { value: "attorney", text: "Attorney workspace" }), h("option", { value: "freelancer", text: "Freelancer workspace" }));
+    var out = h("div", { id: "help-pv-out" });
+    var go = h("button", { class: "blue small", type: "button", id: "help-pv-go", onclick: function () {
+      D.clear(out); out.appendChild(h("p", { class: "muted", text: "Loading..." }));
+      api.get("/admin/help/preview?bd=" + encodeURIComponent(bd.value) + "&side=" + side.value).then(function (r) {
+        var d = check(r); D.clear(out);
+        if (!d.on) { out.appendChild(h("p", { class: "notice", text: "The Help Center is off for this member, so they see the old Help page." })); return; }
+        out.appendChild(h("p", { class: "small muted", text: (d.name || "This member") + " sees " + d.articles.length + (d.articles.length === 1 ? " guide." : " guides.") + (d.agency ? " They are in an agency." : "") }));
+        d.articles.forEach(function (a) { out.appendChild(h("div", { class: "small", style: "border-top:1px solid var(--line);padding:6px 0", text: a.title + (a.on_plan ? "" : " (not on their plan)") })); });
+      }).catch(function (e) { D.clear(out); out.appendChild(h("p", { class: "notice bad", text: e.message === "no_such_member" ? "No member with that ID." : e.message === "no_such_side" ? "That member has no such workspace." : D.errorText(e.message) })); });
+    } }, "Show");
+    var card = h("div", { class: "card", id: "help-pv" }, h("h2", { text: "See what a member sees" }), h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, bd, side, go), out);
+    var old = el.querySelector("#help-pv"); if (old) old.remove();
+    el.insertBefore(card, el.children[3] || null);
+    bd.focus();
+  }
+  function helpEditor(st) {
+    var el = h("div", null, h("button", { class: "linkish", type: "button", id: "help-back", onclick: function () { helpEdit = null; helpTab(); } }, "‹ All guides"));
+    body(el);
+    var draw = function (d) {
+      var a = (d && d.article) || { audience: "everyone", kind: "article", plans: [], status: "draft", body: "", title: "", summary: "", screen: "", sort: 100 };
+      var sws = (d && d.switches) || [];
+      el.appendChild(h("h1", { text: st.isNew ? "New guide" : a.title }));
+      if (!st.isNew) el.appendChild(h("p", { id: "help-state" }, h("span", { class: "badge " + ((a.state || {}).code === "showing" ? "ok" : "held"), text: (a.state || {}).text || "" }), h("span", { class: "small muted", text: "  Version " + a.version + ", last checked " + String(a.last_checked || "").slice(0, 10) })));
+      var f = {};
+      var row = function (label, input, hint) { return h("div", { style: "margin:0 0 12px" }, h("label", { style: "display:block;font-weight:600;margin-bottom:4px", text: label }), input, hint ? h("p", { class: "small muted", style: "margin:4px 0 0", text: hint }) : null); };
+      f.slug = h("input", { id: "help-f-slug", value: st.slug || "", disabled: !st.isNew, style: "width:100%", placeholder: "post-a-gig" });
+      f.title = h("input", { id: "help-f-title", value: a.title, maxlength: "120", style: "width:100%" });
+      f.summary = h("textarea", { id: "help-f-summary", rows: 2, maxlength: "300", style: "width:100%" }); f.summary.value = a.summary;
+      f.audience = h("select", { id: "help-f-audience" }, HELP_AUD.map(function (x) { return h("option", { value: x[0], text: x[1], selected: a.audience === x[0] }); }));
+      f.kind = h("select", { id: "help-f-kind" }, HELP_KIND.map(function (x) { return h("option", { value: x[0], text: x[1], selected: a.kind === x[0] }); }));
+      f.sw = h("select", { id: "help-f-switch" }, [h("option", { value: "", text: "Always on (no switch)" })].concat(sws.map(function (x) { return h("option", { value: x.key, text: x.label + " (" + x.state + ")", selected: a.switch_key === x.key }); })));
+      f.screen = h("input", { id: "help-f-screen", value: a.screen, style: "width:200px", placeholder: "projects" });
+      f.sort = h("input", { id: "help-f-sort", type: "number", value: String(a.sort), style: "width:100px" });
+      var plans = h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" }, [["free", "Free"], ["plus", "Plus"], ["pro", "Pro"], ["business", "Business"]].map(function (p) {
+        var c = h("input", { type: "checkbox", value: p[0], checked: (a.plans || []).indexOf(p[0]) >= 0 }); return h("label", null, c, " " + p[1]);
+      }));
+      f.body = h("textarea", { id: "help-f-body", rows: 22, style: "width:100%;font-family:ui-monospace,Menlo,monospace;font-size:13px" }); f.body.value = a.body;
+      el.appendChild(row("Short name (used in links, cannot change later)", f.slug, "Lowercase letters, numbers and hyphens."));
+      el.appendChild(row("Title", f.title));
+      el.appendChild(row("Summary (shows in lists)", f.summary));
+      el.appendChild(h("div", { class: "row", style: "gap:16px;flex-wrap:wrap" }, row("Who reads it", f.audience), row("Kind", f.kind), row("Order", f.sort)));
+      el.appendChild(row("The feature's switch", f.sw, "The guide shows only to the people this switch is on for. Turning the switch on shows the guide at the same moment."));
+      el.appendChild(row("Learn more on this page", f.screen, "The page name in the address after tab=, for example projects, work, earnings, inbox. Leave empty for none."));
+      el.appendChild(row("Plans that can use the feature (none ticked means every plan)", plans, "Members on other plans still see the guide, with a line saying which plan has the feature."));
+      el.appendChild(row("The guide", f.body, "Sections start with ## (What this guide covers, What it is, Why you would use it, How to use it, The goal, Use it to full capacity). Numbered steps start with 1. A picture: ![what it shows](shot:slug/1.png). A flow: [[flow: First > Second > Third]]. A link to another guide: [title](help:slug). Numbers from settings: {pct:fee.client_bps}, {money:engagement.minimum_cents}, {num:milestone.attorney_review_days}."));
+      var msg = h("p", { class: "small", role: "status", id: "help-msg" });
+      var collect = function () {
+        return { audience: f.audience.value, kind: f.kind.value, title: f.title.value, summary: f.summary.value, body: f.body.value, screen: f.screen.value.trim(), switch_key: f.sw.value,
+          sort: parseInt(f.sort.value, 10) || 100, plans: [].filter.call(plans.querySelectorAll("input"), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+      };
+      var REASON = { changed: "Someone saved this guide after you opened it. Open it again to see their change, then make yours.", bad_slug: "The short name may use lowercase letters, numbers and hyphens only.", unknown_switch: "That switch does not exist.", title_needed: "Write a title.", too_short: "Write the summary and the guide before publishing.", too_long: "The guide is too long." };
+      var after = function (r, words) { var x = r && r.data; if (x && x.ok === false) { msg.textContent = REASON[x.reason] || D.errorText(x.reason); msg.className = "notice bad"; return false; } ok(words); helpEdit = { slug: st.isNew ? f.slug.value.trim() : st.slug }; helpTab(); return true; };
+      var save = h("button", { class: "blue", type: "button", id: "help-save", onclick: function () { api.post("/admin/help/save", { slug: st.isNew ? f.slug.value.trim() : st.slug, article: collect(), version: st.isNew ? null : a.version }).then(function (r) { after(r, "Saved."); }).catch(fail); } }, "Save");
+      var pub = st.isNew ? null : h("button", { class: "ghost", type: "button", id: "help-publish", onclick: function () { api.post("/admin/help/status", { slug: st.slug, action: a.status === "published" ? "unpublish" : "publish", version: a.version }).then(function (r) { after(r, a.status === "published" ? "Taken down. Members no longer see it." : "Published."); }).catch(fail); } }, a.status === "published" ? "Take down" : "Publish");
+      var chk = st.isNew ? null : h("button", { class: "ghost", type: "button", id: "help-checked", onclick: function () { api.post("/admin/help/status", { slug: st.slug, action: "checked", version: a.version }).then(function (r) { after(r, "Marked as checked."); }).catch(fail); } }, "Mark as checked");
+      el.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, save, pub, chk));
+      el.appendChild(msg);
+      if (!st.isNew && d.article.filled) {
+        el.appendChild(h("div", { class: "card", id: "help-filled" }, h("h2", { text: "With the numbers filled in" }), h("pre", { style: "white-space:pre-wrap;font-size:13px;margin:0", text: d.article.filled })));
+      }
+      if (!st.isNew && d.versions && d.versions.length) {
+        var vs = h("div", { class: "card", id: "help-versions" }, h("h2", { text: "Versions" }));
+        d.versions.slice(0, 30).forEach(function (v) {
+          vs.appendChild(h("div", { class: "row", style: "gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;flex-wrap:wrap" },
+            h("span", { class: "grow small", text: "Version " + v.version + ": " + v.action + (v.by ? " by " + v.by : "") + ", " + D.dateTime(v.at) }),
+            v.version !== a.version ? h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/admin/help/restore", { slug: st.slug, from: v.version, version: a.version }).then(function (r) { after(r, "Version " + v.version + "'s words are back. The guide keeps its status."); }).catch(fail); } }, "Restore these words") : h("span", { class: "small muted", text: "Current" })));
+        });
+        el.appendChild(vs);
+      }
+    };
+    if (st.isNew) { draw(null); return; }
+    api.get("/admin/help/article?slug=" + encodeURIComponent(st.slug)).then(function (r) { draw(check(r)); }).catch(function (e) { el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   function goItem(tab, id) { pendingItem = id || ""; go(tab); showItem(); }
   var TODO_KIND = { linkedin: "LinkedIn check", license: "License check", license_recheck: "License re-check", agency: "Agency business check" };

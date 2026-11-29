@@ -8,6 +8,7 @@ import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } f
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
 import { GUIDE_SYSTEM, guideMessage, guidePrompt, pickStarters, readGuideReply, type GuideState } from "./lib/guide/guide.ts";
+import { helpContext, type HelpDoc } from "./lib/help/help.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { brevoDelivery } from "./lib/mail/brevo.ts";
 import { verifyPass } from "./lib/pass.ts";
@@ -644,6 +645,17 @@ async function catalogContext(ctx: Ctx, s: Session, text: string): Promise<strin
   }
 }
 
+// Step 99: the Help Center articles that match the member's question, filtered by side, role and switches in the
+// database. Nothing when the Help Center is off or nothing matches. Never blocks an answer.
+async function helpAiContext(ctx: Ctx, s: Session, text: string): Promise<string> {
+  try {
+    if (s.side !== "attorney" && s.side !== "freelancer") return "";
+    return helpContext(await rpc<HelpDoc[]>(ctx, "dela_help_for_ai", { p_person: s.person_id, p_side: s.side, p_q: String(text || "").slice(0, 400) }));
+  } catch {
+    return "";
+  }
+}
+
 const NO_CATALOG_RULE = "Software and tools: do not name or recommend any specific software product, app or vendor, except the tools the member lists in their own profile. Describe the kind of tool instead (for example \"a practice management system with intake forms\"), and suggest the member compare options themselves.";
 
 // Under the sensitive data rule (step 9c switch client_details_allowed) client details are normal data, so DELA's AI no
@@ -764,7 +776,7 @@ async function aiSend(ctx: Ctx) {
   const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
 
   try {
-    const r = await chat(f(ctx), k.provider, k.plainKey, model, systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content), msgs);
+    const r = await chat(f(ctx), k.provider, k.plainKey, model, systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content), msgs);
     r.text = plainText(r.text);
     // The one next question, read in code. Its choices are only words the member may send.
     // Step 78: the tasks DELA named, each checked against a numbered step of a document that was really sent
@@ -5466,7 +5478,7 @@ async function guideSay(ctx: Ctx) {
   const msg = guideMessage(st as unknown as GuideState);
   const model = await setting(ctx, "ai.model.openai", "gpt-5.4-mini");
   try {
-    const r = await chat(f(ctx), "openai", key, model, GUIDE_SYSTEM, [{ role: "user", content: guidePrompt(st as unknown as GuideState, msg, text) + "\n" + await memberContext(ctx, s) }], true);
+    const r = await chat(f(ctx), "openai", key, model, GUIDE_SYSTEM, [{ role: "user", content: guidePrompt(st as unknown as GuideState, msg, text) + "\n" + await memberContext(ctx, s) + await helpAiContext(ctx, s, text) }], true);
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "guide", source: "lawfecta", provider: "openai", model: r.model, input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: true });
     const out = readGuideReply(readJson(r.text), msg.choices);
     if (!out) return { ok: false, reason: "ai_unclear" };
@@ -6858,6 +6870,14 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/agencies": (c, a) => rpc(c, "dela_admin_agencies", { p_actor: a }),
   // Step 98: every check waiting on the Lawfecta Team, the latest daily summary and this person's summary choices
   "/admin/todo": (c, a) => rpc(c, "dela_admin_todo", { p_actor: a }),
+  // Step 99: the Help tab
+  "/admin/help": (c, a) => rpc(c, "dela_admin_help_list", { p_actor: a }),
+  "/admin/help/article": (c, a) => rpc(c, "dela_admin_help_get", { p_actor: a, p_slug: (c.url.searchParams.get("slug") ?? "").slice(0, 80) }),
+  "/admin/help/preview": (c, a) => {
+    const bd = Number(c.url.searchParams.get("bd") ?? "");
+    if (!Number.isInteger(bd) || bd <= 0) return Promise.resolve({ ok: false, reason: "no_such_member" });
+    return rpc(c, "dela_admin_help_preview", { p_actor: a, p_bd: bd, p_side: c.url.searchParams.get("side") === "attorney" ? "attorney" : "freelancer" });
+  },
   "/admin/agencies/bench": (c, a) => rpc(c, "dela_admin_agency_bench", { p_actor: a }),
   "/admin/agencies/assignments": (c, a) => rpc(c, "dela_admin_assignments", { p_actor: a }),
   "/admin/confidential/review": (c, a) => rpc(c, "dela_conf_reviewer", { p_actor: a, p_agreement: need(uuid(c.url.searchParams.get("agreement"))), p_file: null }),
@@ -6904,6 +6924,16 @@ const ADMIN_GET: Record<string, AdminRoute> = {
 };
 
 const ADMIN_POST: Record<string, AdminRoute> = {
+  // Step 99: write, publish and restore help articles. Owners and support (the database checks the role).
+  "/admin/help/save": (c, a) => {
+    const b = c.body.article && typeof c.body.article === "object" ? c.body.article as Record<string, unknown> : {};
+    const art = { audience: str(b.audience, 20), kind: str(b.kind, 20) || "article", title: str(b.title, 120), summary: str(b.summary, 300),
+      body: str(b.body, 60000), screen: str(b.screen, 40), switch_key: str(b.switch_key, 60), sort: Number.isInteger(b.sort) ? b.sort : null,
+      plans: Array.isArray(b.plans) ? b.plans.map((x) => str(x, 20)).slice(0, 4) : [] };
+    return rpc(c, "dela_admin_help_save", { p_actor: a, p_slug: str(c.body.slug, 80), p: art, p_version: Number.isInteger(c.body.version) ? c.body.version : null });
+  },
+  "/admin/help/status": (c, a) => rpc(c, "dela_admin_help_status", { p_actor: a, p_slug: str(c.body.slug, 80), p_action: str(c.body.action, 20), p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
+  "/admin/help/restore": (c, a) => rpc(c, "dela_admin_help_restore", { p_actor: a, p_slug: str(c.body.slug, 80), p_from: Number.isInteger(c.body.from) ? c.body.from : null, p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
   // Step 17: copy the website's categories now. Owners and support.
   "/admin/categories/refresh": async (c, a) => {
     await rpc(c, "dela_require_staff", { p_actor: a, p_roles: ["support"] });
@@ -8138,6 +8168,13 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "DELETE /mcp": return new Response(null, { status: 405, headers: { ...cors(req, deps), allow: "POST" } });
       case "GET /connections": { const s = await member(ctx); return json(ctx, { ok: true, connections: await rpc(ctx, "dela_mcp_connections", { p_person: s.person_id }), url: publicBase(deps) + "/mcp", on: await rpc(ctx, "dela_switch_on", { p_key: "mcp_connector", p_person: s.person_id }) }); }
       case "POST /connections/disconnect": { const s = await member(ctx); return json(ctx, await rpc(ctx, "dela_mcp_disconnect", { p_person: s.person_id, p_conn: uuid(ctx.body.id), p_by_staff: false })); }
+      // Step 99: the Help Center. The database filters every list by side, agency role and the feature's switch.
+      case "GET /help": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_help_list", { p_person: s.person_id, p_side: s.side, p_q: (ctx.url.searchParams.get("q") ?? "").slice(0, 120) })); }
+      case "GET /help/article": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_help_get", { p_person: s.person_id, p_side: s.side, p_slug: (ctx.url.searchParams.get("slug") ?? "").slice(0, 80) })); }
+      case "GET /help/screens": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_help_for_screen", { p_person: s.person_id, p_side: s.side, p_screen: "" })); }
+      case "POST /help/feedback": { const s = await memberSide(ctx); const note = scrubSensitive(str(ctx.body.note, 500)).text;
+        if (typeof ctx.body.helpful !== "boolean") throw new HttpError(400, "bad_request");
+        return json(ctx, await rpc(ctx, "dela_help_feedback", { p_person: s.person_id, p_side: s.side, p_slug: str(ctx.body.slug, 80), p_helpful: ctx.body.helpful, p_note: note })); }
       case "GET /profile": return await profileGet(ctx);
       case "GET /profile/from-directory": return await profileFromDirectory(ctx);
       case "POST /profile/save": return await profileSave(ctx);

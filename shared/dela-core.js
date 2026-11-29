@@ -1030,6 +1030,14 @@ D.openTab = function (getUrl, onFail, opts) {
     ".cz-foot{position:sticky;bottom:-16px;background:var(--card);display:flex;gap:10px;justify-content:flex-end;padding:12px 0;margin-top:16px;border-top:1px solid var(--line)}" +
     ".hhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.hhead h2{margin:0}.hgap{display:flex;flex-direction:column;gap:10px}" +
     ".hl{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}" +
+    // Step 99: the Help Center, its articles and the "Learn more" panel
+    ".hc .hc-h,.hc-article .hc-h{font-size:18px;margin:22px 0 8px}.hc-article h3.hc-h{font-size:16px;margin:16px 0 6px}.hc-sum{font-size:15px;color:var(--muted);margin:0 0 12px}" +
+    ".hc-body p{margin:0 0 10px;line-height:1.55;max-width:72ch}.hc-body .hc-list,.hc-body .hc-steps{margin:0 0 12px;padding-left:22px;max-width:72ch}.hc-body li{margin:0 0 8px;line-height:1.5}" +
+    ".hc-steps>li::marker{font-weight:800;color:var(--pink-ink)}.hc-fig{margin:10px 0 14px}.hc-img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}" +
+    ".hc-fig figcaption{margin-top:4px}.hc-flow{max-width:none}.hc-fb{margin-top:20px}.hc-fb h2{font-size:16px;margin:0 0 8px}.hc-plan{margin:0 0 12px}" +
+    ".hc-more{display:flex;justify-content:flex-end;margin:-4px 0 8px;width:100%;flex:0 0 100%;grid-column:1/-1;box-sizing:border-box}.hc-more .linkish,.dela.nl .hc-more .linkish{display:inline-flex;gap:6px;align-items:center;font-size:14px;white-space:nowrap;flex:0 0 auto;width:auto;margin-left:auto}.hc-more svg.ic{width:16px;height:16px}" +
+    ".hc-panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);z-index:60;background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:-6px 0 24px rgba(0,0,0,.18);overflow:auto;padding:12px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box}" +
+    ".hc-ptop{gap:8px;align-items:center;position:sticky;top:-12px;background:var(--card);padding:8px 0;margin:-8px 0 8px;border-bottom:1px solid var(--line)}.hc-panel .hc-title{font-size:20px;margin:6px 0 6px}" +
     ".hrow{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-weight:400;text-align:left;width:100%;cursor:pointer}" +
     ".hrow:first-child{border-top:0}.hrow:hover{background:var(--soft)}div.hrow{cursor:default}div.hrow:hover{background:transparent}.hrow .what{flex:1 1 auto;min-width:0}.hrow .what b{display:block;font-weight:600}.hrow .sub,.hsub{font-size:13px;color:var(--muted)}" +
     ".hrow .act{color:var(--pink-ink);font-weight:600;font-size:14px;white-space:nowrap}.hrow svg.ic{color:var(--muted);width:18px;height:18px}" +

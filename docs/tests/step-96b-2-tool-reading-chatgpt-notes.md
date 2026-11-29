@@ -3,7 +3,7 @@
 Not part of the prompt. The prompt is docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md, sent whole, after the two placeholders are filled in.
 
 Before the run, on the site (Claude does this):
-1. Migration 0178 is applied and the switch tool_reading is set to "staff" (it is created off). The switch guided_onboarding stays at "staff".
+1. Migration 0181 is applied and the switch tool_reading is set to "staff" (it is created off). The switch guided_onboarding stays at "staff".
 2. The test attorney (stacey+dela-attorney@lawfecta.com) is on the test account list (dela_test_member_set with its email; it was added for 96b until 2026-12-06; extend it if the run is later).
 3. Its guided path is put back on screen 3: in start_progress for its attorney side set step = 3, max_step = greatest(max_step, 3), done_at = null. Its profile and the first document from 96b stay.
 4. Its firm's tools are cleared so the reading starts fresh: firm_tools of its attorney organization set to status 'removed', removed_at = now(). Nothing is deleted.

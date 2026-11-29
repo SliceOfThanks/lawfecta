@@ -19,7 +19,7 @@ What the attorney sees:
 ## Where
 - Member app: "Get started" (screens 1, 3, 4, 5), Profile "Firm & verification" card "Your firm's tools", the document editor (step tags), the freelancer's gig page (Work).
 - Server: `GET /tools`, `POST /tools/read`, `/tools/help`, `/tools/add`, `/tools/remove`; `/start/tools` starts the readings; `/start/draft` reads the website; job kind `tool_read`; `lib/tools/fetch.ts` (the safe fetch), `lib/tools/pages.ts` (page text, finding help and topic pages), `lib/tools/note.ts` (the AI prompt, reading its answer, the notes as material).
-- Database: migration 0178 (switch tool_reading, seven settings, tables tool_help_sources and firm_tool_reads, columns on firm_tools, new functions).
+- Database: migration 0181 (first numbered 0178; step 99 took 0178 to 0180) (switch tool_reading, seven settings, tables tool_help_sources and firm_tool_reads, columns on firm_tools, new functions).
 - Admin: Tech catalog page, card "Help addresses DELA reads" (Confirm, Reject, "Add and confirm").
 
 ## When
