@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-29, later): step 99 round 2, the Help Center, is on the site for the access list
+## Newest (2026-11-29, evening): step 99 wave 3, the 25 attorney guides, is on the site for the access list
+Waiting: Stacey's ChatGPT checks (docs/tests/step-99-help-center-chatgpt-prompt.md, docs/tests/step-99-wave3-attorney-guides-chatgpt-prompt.md). Next: wave 4, the freelancer guides (about 18), then agencies with journeys and FAQ. Open: step 96b-2 on claude/step-2a-ai-keys-voice-files must take migration 0181 or later (the site has 0178 to 0180 from step 99).
+
+## Earlier (2026-11-29, later): step 99 round 2, the Help Center, is on the site for the access list
 The Help Center with 24 guides (every member, plus a quick start for each side), Learn more on each page, Was this helpful, the admin Help Center tab and Ask DELA answering from the guides. Waiting: Stacey's ChatGPT check (docs/tests/step-99-help-center-chatgpt-prompt.md). Next: wave 3, the attorney guides (about 26), then freelancers, then agencies with journeys and FAQ.
 
 ## Earlier (2026-11-29): step 99, the Help Center, is planned
