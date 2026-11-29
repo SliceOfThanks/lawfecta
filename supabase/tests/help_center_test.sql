@@ -124,6 +124,10 @@ begin
   perform t_ok(dela_help_state((select a from help_articles a where slug = 'team-work-test'))->>'code' = 'list', 'the Team sees "Showing to the access list"');
   update feature_switches set state = 'everyone' where key = 'team_assignments';
   perform t_ok(dela_help_for_screen(att, 'attorney', 'teamwork')->'screens'->>'teamwork' = 'team-work-test', 'Learn more on Team work opens its article');
+  perform dela_admin_help_save(own, 'links-test', jsonb_build_object('audience', 'attorney', 'title', 'Links test', 'summary', 'Links to two guides.',
+    'body', 'See [team work](help:team-work-test) and [the draft](help:draft-test).'), null);
+  perform dela_admin_help_status(own, 'links-test', 'publish', 1);
+  perform t_ok(dela_help_get(att, 'attorney', 'links-test')->'article'->'links' = '["team-work-test"]'::jsonb, 'an article lists only the links the member may open (not the draft)');
   perform t_ok(dela_help_for_screen(fl, 'freelancer', '')->'screens'->>'earnings' = 'payouts-test'
     and dela_help_for_screen(fl, 'freelancer', '')->'screens'->>'projects' is null, 'a freelancer''s Learn more links point at freelancer articles only');
 

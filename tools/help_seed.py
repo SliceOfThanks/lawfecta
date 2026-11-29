@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Help Center articles (step 99): check every article in docs/help/articles and write the seed migration.
 
-  python3 tools/help_seed.py          writes supabase/migrations/0178_help_seed.sql from the articles
+  python3 tools/help_seed.py          writes supabase/migrations/0179_help_seed.sql from the articles
   python3 tools/help_seed.py --check  fails if an article breaks a rule or the migration is out of date (GitHub Tests)
 
 Rules: front matter with slug, title, audience, summary; the six required sections in order; links to other articles
@@ -17,7 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARTICLES = ROOT / "docs" / "help" / "articles"
 # Each wave of articles gets its own seed migration, so a released migration never changes
-SEEDS = {"2": ROOT / "supabase" / "migrations" / "0178_help_seed.sql"}
+SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

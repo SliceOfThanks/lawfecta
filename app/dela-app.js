@@ -4103,6 +4103,8 @@
   try { var hcq = new URLSearchParams(location.search).get("article"); if (hcq && /^[a-z0-9-]{2,80}$/.test(hcq)) hc.slug = hcq; } catch (e) { /* no deep link */ }
   function helpOn() { return !!(me.switches || {}).help_center && (me.side === "attorney" || me.side === "freelancer"); }
   var HC_PAGE = { delegate: "ask" };
+  // The article being drawn says which of its links the member may open (an article whose feature is off is plain words)
+  var hcLinks = null;
   function hcInline(text) {
     var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\[([^\]\n]{1,120})\]\((help|tab):([a-z0-9-]{1,80})\))/;
     while (rest) {
@@ -4110,7 +4112,7 @@
       if (!m) { out.push(rest); break; }
       if (m.index) out.push(rest.slice(0, m.index));
       if (m[1]) out.push(h("b", { text: m[2] }));
-      else if (m[5] === "help") out.push(hcLink(m[4], m[6]));
+      else if (m[5] === "help") out.push(!hcLinks || hcLinks.indexOf(m[6]) >= 0 ? hcLink(m[4], m[6]) : m[4]);
       else out.push(h("button", { class: "linkish", type: "button", onclick: (function (t) { return function () { hcClosePanel(); goTab(t); }; })(m[6]) }, m[4]));
       rest = rest.slice(m.index + m[0].length);
     }
@@ -4197,7 +4199,9 @@
     el.appendChild(h(inPanel ? "h2" : "h1", { class: "hc-title", id: "hc-title", tabindex: "-1", text: a.title }));
     if (a.summary) el.appendChild(h("p", { class: "hc-sum", text: a.summary }));
     var pl = hcPlanLine(a); if (pl) el.appendChild(pl);
+    hcLinks = Array.isArray(a.links) ? a.links : null;
     el.appendChild(hcRender(a.body));
+    hcLinks = null;
     el.appendChild(hcFeedback(a));
     if (a.related && a.related.length && !inPanel) {
       el.appendChild(h("h2", { class: "hc-h", text: "More on this" }));
@@ -4276,7 +4280,8 @@
     api.get("/help/screens").then(function (r) { hc.screens = (r && r.screens) || {}; if (tab !== "help" && hc.screens[HC_PAGE[tab] || tab]) draw(); }).catch(function () { /* no links */ });
   }
   function learnMore() {
-    if (!helpOn() || tab === "help") return null;
+    // Not on Home: its first screen on a phone keeps the greeting and the next step (step 33); Help is in the menu
+    if (!helpOn() || tab === "help" || tab === "home") return null;
     hcLoadScreens();
     var slug = hc.screens && hc.screens[HC_PAGE[tab] || tab];
     if (!slug) return null;
@@ -17986,8 +17991,6 @@
     var subRow = me.side ? subNav() : null;
     if (subRow) main.appendChild(subRow);
     if (hcPanel) { hcPanel.remove(); hcPanel = null; }
-    var lm = me.side ? learnMore() : null;
-    if (lm) main.appendChild(lm);
     if (!me.side) main.appendChild(noSide());
     else if (tab === "usage" && me.side === "attorney") main.appendChild(usageView());
     else if (tab === "home") main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome());
@@ -18025,6 +18028,9 @@
     if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; kh.insertBefore(keyAskCard(), window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
     // Step 69: Recent activity sits under Home's own cards
     if (tab === "home" && me.side && (me.switches || {}).community && main.firstChild) main.firstChild.appendChild(activityCard());
+    // Step 99: "Learn more about this page" goes in after the page has placed its own cards (Home adds cards to its first block)
+    var lm = me.side ? learnMore() : null;
+    if (lm) { var lmAt = main.firstChild; while (lmAt && (lmAt === subRow || /(^| )(notice|infonote)( |$)/.test(lmAt.className || ""))) lmAt = lmAt.nextSibling; main.insertBefore(lm, lmAt); }
     if (NL()) limitBanner(main); else if (me.side === "attorney") usageBanner(main);
     // Step 29: the Talent page keeps its focus on finding people; the usage line shows on the other pages
     if (me.side === "attorney" && tab !== "talent" && !(NL() && tab === "home")) usageMeter(main);

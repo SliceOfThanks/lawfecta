@@ -18,10 +18,10 @@ DELA has two separate experiences: the **Attorney workspace** and the **Freelanc
 An attorney who also takes freelance work, or a freelancer who also hires, can do both from one Lawfecta login without the two mixing.
 
 ## How to use it
-1. Click your name or picture at the bottom of the menu to open the account menu. On a phone, tap **More**.
-![The account menu](shot:switching-sides/1.png)
-2. Click **Switch to attorney workspace** or **Switch to freelancer workspace**.
-3. DELA reloads in the other workspace. The name of the workspace shows in the account menu.
+1. At the top of the page, next to **Inbox**, click **Attorney** or **Freelancer**. The workspace you are in is the one that is shaded.
+![The Attorney and Freelancer buttons at the top of the page](shot:switching-sides/1.png)
+2. DELA reloads in the other workspace, with its own menu and Home.
+3. On a phone, tap **More** at the bottom of the screen, then **Switch to attorney workspace** or **Switch to freelancer workspace**.
 
 ## The goal
 You always know which workspace you are in, and each side's work, money and plan stay apart.

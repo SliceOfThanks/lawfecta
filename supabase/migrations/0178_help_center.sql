@@ -170,6 +170,9 @@ begin
   return jsonb_build_object('ok', true, 'article', dela_help_card(a, p_person, p_side) || jsonb_build_object(
     'body', dela_help_fill(a.body), 'version', a.version, 'last_checked', a.last_checked,
     'answered', exists (select 1 from help_feedback f where f.slug = a.slug and f.version = a.version and f.person_id = p_person),
+    -- The articles this one links to that the member may open; a link to any other shows as plain words
+    'links', coalesce((select jsonb_agg(r.slug) from help_articles r
+      where position('(help:' || r.slug || ')' in a.body) > 0 and dela_help_visible(p_person, p_side, r)), '[]'::jsonb),
     'related', coalesce((select jsonb_agg(dela_help_card(r, p_person, p_side) order by r.sort, r.title)
       from help_articles r where r.slug <> a.slug and dela_help_visible(p_person, p_side, r)
         and (r.screen = a.screen and a.screen <> '' or position('(help:' || r.slug || ')' in a.body) > 0)), '[]'::jsonb)));

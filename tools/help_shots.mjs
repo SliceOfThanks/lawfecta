@@ -21,7 +21,7 @@ const ATT = 990001, FL = 990002, BOTH = 990003;
 export const SHOTS = [
   { id: "what-is-dela/1", as: ATT, tab: "home", boxes: ["Needs your attention"] },
   { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask DELA", "Library"], menu: true },
-  { id: "switching-sides/1", as: BOTH, tab: "home", click: [".acctbtn"], boxes: ["Switch to freelancer workspace"] },
+  { id: "switching-sides/1", as: BOTH, tab: "home", boxes: ["Attorney", "Freelancer"], within: ".nl-seg" },
   { id: "plans-and-limits/1", as: ATT, tab: "subscription", boxes: ["My Subscription", "Usage & Limits", "Compare Plans"] },
   { id: "dela-actions-and-usage/1", as: ATT, tab: "usage", boxes: ["DELA actions"] },
   { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI DELA uses"] },
@@ -33,7 +33,7 @@ export const SHOTS = [
   { id: "notifications-and-emails/1", as: ATT, tab: "notices", boxes: ["Notifications"] },
   { id: "settings-and-account/1", as: ATT, tab: "ai", boxes: ["Account and security"] },
   { id: "change-plan/1", as: ATT, tab: "subscription", click: ["Compare Plans"], boxes: ["Compare Plans"] },
-  { id: "community/1", as: ATT, tab: "community", boxes: ["Events", "Blog"] },
+  { id: "community/1", as: ATT, tab: "community", boxes: ["Community"] },
   { id: "dela-in-chatgpt-claude/1", as: ATT, tab: "connect", boxes: ["ChatGPT"] },
   { id: "webhooks/1", as: ATT, tab: "ai", boxes: ["Advanced: webhooks"], scroll: "text=Advanced: webhooks" },
   { id: "quick-start-attorney/1", as: ATT, tab: "setup", boxes: ["Get set up"] },
@@ -61,7 +61,9 @@ async function open(browser, bd, tab) {
   await page.route("https://cdn.jsdelivr.net/**", (route) => {
     const u = new URL(route.request().url());
     const f = u.pathname.split("@")[1].split("/").slice(1).join("/");
-    route.fulfill({ path: path.join(ROOT, f), contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
+    const file = path.join(ROOT, f);
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
+    route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" });
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await page.goto(`${BASE}/page/DELA-App?uid=${bd}&plan=&tab=${tab}`);
@@ -71,14 +73,16 @@ async function open(browser, bd, tab) {
 }
 
 // Draws numbered boxes around the first element that shows each set of words (buttons, links, headings, labels)
-async function mark(page, words, menu) {
-  return await page.evaluate(({ words, menu }) => {
+async function mark(page, words, menu, within) {
+  return await page.evaluate(({ words, menu, within }) => {
     const root = document.querySelector(".dela-host").shadowRoot;
     root.querySelectorAll(".hc-mark").forEach((x) => x.remove());
     const pick = (w) => {
-      const sel = menu ? ".nl-side .nl-item" : "button, a, h1, h2, h3, label, [role=tab], summary, .nl-item";
+      const sel = (within ? within + " " : "") + (menu ? ".nl-side .nl-item" : "button, a, h1, h2, h3, label, [role=tab], summary, .nl-item");
       const all = [...root.querySelectorAll(sel)].filter((e) => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
-      return all.find((e) => e.innerText.trim() === w) || all.find((e) => e.innerText.trim().startsWith(w)) || all.find((e) => e.innerText.includes(w));
+      const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+      const best = (list) => list.sort((a, b) => area(a) - area(b))[0];
+      return best(all.filter((e) => e.innerText.trim() === w)) || best(all.filter((e) => e.innerText.trim().startsWith(w))) || best(all.filter((e) => e.innerText.includes(w)));
     };
     const missing = [];
     words.forEach((w, i) => {
@@ -87,7 +91,8 @@ async function mark(page, words, menu) {
       const r = el.getBoundingClientRect();
       const box = document.createElement("div");
       box.className = "hc-mark";
-      box.style.cssText = `position:fixed;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;border:3px solid #d23b62;border-radius:8px;z-index:9999;pointer-events:none;box-shadow:0 0 0 3px rgba(210,59,98,.18)`;
+      const pad = menu ? 0 : 5;
+      box.style.cssText = `position:fixed;left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px;border:3px solid #d23b62;border-radius:8px;z-index:9999;pointer-events:none;box-shadow:0 0 0 3px rgba(210,59,98,.18)`;
       const n = document.createElement("span");
       n.textContent = String(i + 1);
       n.style.cssText = "position:absolute;left:-14px;top:-14px;width:24px;height:24px;border-radius:50%;background:#d23b62;color:#fff;font:700 14px/24px Inter,system-ui,sans-serif;text-align:center";
@@ -95,7 +100,7 @@ async function mark(page, words, menu) {
       root.appendChild(box);
     });
     return missing;
-  }, { words, menu: !!menu });
+  }, { words, menu: !!menu, within: within || "" });
 }
 
 async function shoot(browser, s) {
@@ -109,10 +114,11 @@ async function shoot(browser, s) {
     }
     if (s.scroll) await page.locator(".dela-host").locator(s.scroll).first().scrollIntoViewIfNeeded().catch(() => null);
     await page.waitForTimeout(200);
-    const missing = await mark(page, s.boxes || [], s.menu);
+    const missing = await mark(page, s.boxes || [], s.menu, s.within);
     const file = path.join(OUT, s.id + ".png");
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 1280, height: s.height || 760 } });
+    const top = await page.evaluate(() => Math.max(0, Math.round(document.querySelector(".dela-host").getBoundingClientRect().top)));
+    await page.screenshot({ path: file, clip: { x: 0, y: top, width: 1280, height: Math.min(s.height || 760, 860 - top) } });
     return missing;
   } finally {
     await ctx.close();
@@ -121,7 +127,7 @@ async function shoot(browser, s) {
 
 async function main() {
   const only = process.argv.slice(2);
-  await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'profiles', 'ai_generation', 'playbook_library', 'flex_gigs', 'talent_search', 'meetings', 'guided_setup', 'community', 'mcp_connector', 'member_webhooks', 'byok', 'engagements', 'help_center', 'voice_input')`);
+  await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'profiles', 'ai_generation', 'playbook_library', 'flex_gigs', 'talent_search', 'meetings', 'guided_setup', 'community', 'mcp_connector', 'member_webhooks', 'byok', 'engagements', 'help_center', 'voice_input', 'gig_chat')`);
   await makeMember(ATT, "attorney", "att_pro", "Avery Attorney");
   await makeMember(FL, "freelancer", "fl_plus", "Riley Freelancer");
   await makeMember(BOTH, "attorney", "att_plus", "Jordan Both");

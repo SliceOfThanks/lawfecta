@@ -739,10 +739,10 @@ DELA has two separate experiences: the **Attorney workspace** and the **Freelanc
 An attorney who also takes freelance work, or a freelancer who also hires, can do both from one Lawfecta login without the two mixing.
 
 ## How to use it
-1. Click your name or picture at the bottom of the menu to open the account menu. On a phone, tap **More**.
-![The account menu](shot:switching-sides/1.png)
-2. Click **Switch to attorney workspace** or **Switch to freelancer workspace**.
-3. DELA reloads in the other workspace. The name of the workspace shows in the account menu.
+1. At the top of the page, next to **Inbox**, click **Attorney** or **Freelancer**. The workspace you are in is the one that is shaded.
+![The Attorney and Freelancer buttons at the top of the page](shot:switching-sides/1.png)
+2. DELA reloads in the other workspace, with its own menu and Home.
+3. On a phone, tap **More** at the bottom of the screen, then **Switch to attorney workspace** or **Switch to freelancer workspace**.
 
 ## The goal
 You always know which workspace you are in, and each side''s work, money and plan stay apart.
@@ -828,7 +828,7 @@ Your other tools update themselves when things change in DELA.
 ## Related
 - [Use DELA from ChatGPT or Claude](help:dela-in-chatgpt-claude)
 ', 'published', 22) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('what-is-dela', 'everyone', 'article', '{}'::text[], null, 'home', 'What DELA is and how it works', 'DELA is Lawfecta''s delegation center. Attorneys turn their back-office processes into documents and hand the work to vetted freelancers; freelancers find steady legal support work and get paid safely.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('what-is-dela', 'everyone', 'article', '{}'::text[], null, '', 'What DELA is and how it works', 'DELA is Lawfecta''s delegation center. Attorneys turn their back-office processes into documents and hand the work to vetted freelancers; freelancers find steady legal support work and get paid safely.', '## What this guide covers
 What DELA is, who it is for, the two sides (attorney and freelancer), and how a piece of work moves from idea to payment.
 
 ## What it is

@@ -4,7 +4,7 @@ title: What DELA is and how it works
 audience: everyone
 wave: 2
 kind: article
-screen: home
+screen: ""
 sort: 1
 summary: DELA is Lawfecta's delegation center. Attorneys turn their back-office processes into documents and hand the work to vetted freelancers; freelancers find steady legal support work and get paid safely.
 ---

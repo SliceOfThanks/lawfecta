@@ -17,7 +17,7 @@ async function open(browser, widget, uid, query) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept());
-  await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); const f = u.pathname.split("@")[1].split("/").slice(1).join("/"); route.fulfill({ path: path.join(ROOT, f), contentType: f.endsWith(".png") ? "image/png" : "application/javascript" }); });
+  await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); const f = u.pathname.split("@")[1].split("/").slice(1).join("/"); const file = path.join(ROOT, f); if (!require("fs").existsSync(file)) return route.fulfill({ status: 404, body: "" }); route.fulfill({ path: file, contentType: f.endsWith(".png") ? "image/png" : "application/javascript" }); });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await page.goto(`${BASE}/page/${widget}?uid=${uid}&plan=${query || ""}`);
   await text(page);
@@ -46,10 +46,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
 
 (async () => {
   const browser = await chromium.launch();
-  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings')");
+  const keep = await sql("select key, state from feature_switches where key in ('help_center', 'new_layout', 'member_webhooks', 'ai_generation', 'meetings', 'dispute_center', 'byok')");
   let s, p, t;
   try {
-    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings'); update feature_switches set state = 'off' where key = 'member_webhooks'");
+    await sql("update feature_switches set state = 'everyone' where key in ('help_center', 'new_layout', 'ai_generation', 'meetings', 'dispute_center'); update feature_switches set state = 'off' where key in ('member_webhooks', 'byok')");
     await makeMember(ATT, "attorney", "att_pro");
     await makeMember(FL, "freelancer", "fl_plus");
     await makeMember(OWNER, "attorney", "att_pro");
@@ -80,6 +80,13 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(["What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"].every((x) => t.includes(x)), "the article has the six parts");
     ok(/pays [0-9.]+%, charged with each milestone/.test(t) && /\$[0-9]+/.test(t) && !t.includes("{pct:") && !t.includes("{money:"), "fees and minimums are filled in from settings");
     ok(p.url().includes("article=fees-minimums-refunds"), "the address names the article, so it can be shared");
+    // A link to a guide whose feature is off shows as plain words (own AI key, switch byok, is off here)
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=dela-actions-and-usage`);
+    t = await waitFor(p, "What this guide covers");
+    ok(t.includes("Use your own AI key") && await dela(p).locator(".hc-link[data-slug=own-ai-key]").count() === 0 && await dela(p).locator(".hc-link[data-slug=plans-and-limits]").count() > 0,
+      "a link to a guide for a feature that is off is plain words; a link to an open guide is a button");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=help&article=fees-minimums-refunds`);
+    await waitFor(p, "What this guide covers");
     await dela(p).getByRole("button", { name: "Disputes and chargebacks" }).first().click();
     t = await waitFor(p, "dispute center");
     ok(t.includes("Dispute opened") || t.includes("Other side answers") || t.includes("Disputes and chargebacks"), "a link inside an article opens the other article");
@@ -121,8 +128,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     await s.ctx.close();
 
     // ---------- Log in as the owner (admin area) ----------
-    s = await open(browser, "DELA-Admin", OWNER, ""); p = s.page;
-    await dela(p).getByRole("button", { name: "Help Center", exact: true }).first().click().catch(() => dela(p).getByRole("tab", { name: "Help Center" }).click());
+    s = await open(browser, "DELA-Admin", OWNER, "&tab=help"); p = s.page;
     t = await waitFor(p, "The Help Center switch is");
     ok(t.includes("Hidden: waiting on switch") && t.includes("Webhooks (advanced)"), "the Team sees each guide's state in words, including one waiting on its switch");
     ok(/Helpful: 1, not helpful: 0/.test(t), "the Team sees the answers members gave");
