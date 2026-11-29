@@ -237,10 +237,10 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok((await sql(`select dismissed_at is null d from start_progress where person_id = ${person(FL2)}`))[0].d === true, "the button takes the path up again at the screen it was left on");
     await s.ctx.close();
 
-    // ---------- An attorney never sees it ----------
+    // ---------- An attorney never sees it (step 96b: they get their own path, start-attorney-test.js) ----------
     s = await open(browser, ATT, "&tab=start"); p = s.page;
     t = await text(p);
-    ok(!t.includes("Tell DELA about your work") && (await dela(p).locator("#start").count()) === 0, "an attorney does not get the freelancer path");
+    ok(!t.includes("Tell DELA about your work") && !t.includes("Your services and prices"), "an attorney does not get the freelancer path");
     await s.ctx.close();
 
     // ---------- The counts in the admin area ----------
