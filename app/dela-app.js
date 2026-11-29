@@ -18477,6 +18477,10 @@
     var nm = h("input", { id: "st-tool-name", type: "text", class: "st-in", maxlength: "60" });
     var msg = h("p", { class: "hsub", id: "st-tool-status", role: "status" });
     var add = h("button", { class: "ghost", type: "button", id: "st-tool-add" }, icon("plus"), " Add this tool");
+    // Fix (step 96b check, 2026-11-29): the answer to the last click stayed after the box changed, so the https hint was
+    // still on screen next to an https address and read as the answer. The line now follows the box as it changes
+    // (the https hint only while the box holds an http address), and the next click's answer replaces it.
+    url.addEventListener("input", function () { msg.textContent = /^http:[/][/]/i.test(url.value.trim()) ? TOOL_ERR.https_only : ""; });
     add.addEventListener("click", function () {
       if (!url.value.trim()) { msg.textContent = "Paste the product's website first."; url.focus(); return; }
       if (start.tools.length >= max) { msg.textContent = "That is the most tools DELA keeps for a firm (" + max + "). Remove one first."; return; }
