@@ -45,7 +45,7 @@ async function makeMember(bd, side, plan, name) {
     insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
 }
 const staff = (bd, role) => sql(`insert into staff_roles (person_id, role) select ${person(bd)}, '${role}' where not exists (select 1 from staff_roles where person_id = ${person(bd)} and role = '${role}' and revoked_at is null); select 1`);
-const OWNER = 5971, HELPER = 5972, ATT = 5973;
+const OWNER = 6471, HELPER = 6472, ATT = 6473; // numbers no other suite uses
 const NAME = "CoLab Partner " + (Date.now() % 100000);
 const card = (p) => dela(p).locator("#custom-plans .card[data-cp]", { hasText: NAME });
 const cardText = (p) => card(p).first().innerText();
