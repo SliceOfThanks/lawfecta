@@ -305,6 +305,14 @@ async function member(ctx: Ctx): Promise<Session> {
 
 // Fix (Live candidate check 2026-11-06): with the sensitive data rule on (switch client_details_allowed), the page notice
 // says what never goes in DELA (the six sensitive kinds), not the old "no client names, case numbers" wording.
+// Step 97b: the client-side fee this member is charged (the standard fee, or their custom plan's lower one)
+async function clientFeeBps(ctx: Ctx, person: string | null): Promise<number> {
+  const std = Number(await setting(ctx, "fee.client_bps", "500")) || 500;
+  if (!person) return std;
+  const n = await rpc<number>(ctx, "dela_plan_fee_bps", { p_person: person, p_side: "attorney" }).catch(() => null);
+  return typeof n === "number" && n >= 0 && n <= std ? n : std;
+}
+
 // Step 96a: where a new freelancer is on the guided path, or null when it is not offered to them
 // Step 96b: and where a new attorney is on theirs, with the screens they skipped (Home names the first one)
 // Step 96c: and where a new agency owner is on theirs (agency: true), on their freelancer side
@@ -3475,7 +3483,7 @@ async function gigsMine(ctx: Ctx) {
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "flex_gigs", p_person: s.person_id })) return json(ctx, { ok: false, reason: "gigs_off" });
   const r = await rpc<Record<string, any>>(ctx, "dela_gigs_mine_side", { p_person: s.person_id, p_side: s.side });
   // The client's platform fee, so the gig form can show an estimated total (UX review P02); never typed into screen code
-  if (r && typeof r === "object") r.fee = { client_bps: Number(await setting(ctx, "fee.client_bps", "500")) || 500, floor_cents: Number(await setting(ctx, "fees.floor_cents_per_party", "1000")) || 1000 };
+  if (r && typeof r === "object") r.fee = { client_bps: await clientFeeBps(ctx, s.person_id), floor_cents: Number(await setting(ctx, "fees.floor_cents_per_party", "1000")) || 1000 };
   // Step 44: how many DELA actions a gig draft uses, shown before the member asks for one. The same setting gigDraft
   // charges; none when AI drafting is off, because DELA then builds the draft from the document alone.
   if (r && typeof r === "object") r.draft_actions = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }) ? (Number(await setting(ctx, "ai.credits.chat", "1")) || 1) : 0;
@@ -7359,6 +7367,8 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/pipeline": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_admin_pipeline", { p_actor: a }); return r?.ok ? { ...r, url: publicBase(c.deps) + TEAM_PATH } : r; },
   "/admin/people": (c, a) => rpc(c, "dela_admin_people", { p_actor: a, p_q: (c.url.searchParams.get("q") ?? "").slice(0, 100), p_limit: 50 }),
   "/admin/plans": (c, a) => rpc(c, "dela_admin_plans", { p_actor: a }),
+  // Step 97b: custom plans, a name and a lower fee on top of a member's standard plan
+  "/admin/custom-plans": (c, a) => rpc(c, "dela_admin_custom_plans", { p_actor: a }),
   // Step 62: the Members page inside DELA, for the Lawfecta Team
   "/admin/members": (c, a) => rpc(c, "dela_members_list", { p_actor: a, p_q: (c.url.searchParams.get("q") ?? "").slice(0, 100), p_filter: (c.url.searchParams.get("filter") ?? "all").slice(0, 20),
     p_limit: 25, p_offset: Math.max(0, int(c.url.searchParams.get("offset")) ?? 0) }),
@@ -7598,6 +7608,11 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/members/status": (c, a) => rpc(c, "dela_member_status_set", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_status: need(str(c.body.status, 10)), p_reason: str(c.body.reason, 500) }),
   "/admin/sides/grant": (c, a) => rpc(c, "dela_admin_grant_side", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_plan: need(str(c.body.plan_code, 40)) }),
   "/admin/sides/release": (c, a) => rpc(c, "dela_admin_release_side", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)) }),
+  "/admin/custom-plans/create": (c, a) => rpc(c, "dela_admin_custom_plan_create", { p_actor: a, p: { side: str(c.body.side, 20), name: str(c.body.name, 80), fee_bps: int(c.body.fee_bps) === null ? "" : String(int(c.body.fee_bps)), ends_on: str(c.body.ends_on, 10), note: str(c.body.note, 500) } }),
+  "/admin/custom-plans/approve": (c, a) => rpc(c, "dela_admin_custom_plan_approve", { p_actor: a, p_code: need(str(c.body.code, 50)) }),
+  "/admin/custom-plans/retire": (c, a) => rpc(c, "dela_admin_custom_plan_retire", { p_actor: a, p_code: need(str(c.body.code, 50)) }),
+  "/admin/custom-plans/link": (c, a) => rpc(c, "dela_admin_custom_plan_link", { p_actor: a, p_code: need(str(c.body.code, 50)), p_bd_plan: c.body.bd_plan_id === null || c.body.bd_plan_id === "" ? null : need(int(c.body.bd_plan_id)), p_base: str(c.body.base_code, 40) }),
+  "/admin/custom-plans/give": (c, a) => rpc(c, "dela_admin_custom_plan_give", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_code: c.body.code === null || c.body.code === "" ? null : need(str(c.body.code, 50)) }),
   "/admin/plans/map": (c, a) => rpc(c, "dela_admin_plan_map", { p_actor: a, p_plan: need(str(c.body.plan_code, 40)), p_bd_plan: c.body.bd_plan_id === null || c.body.bd_plan_id === "" ? null : need(int(c.body.bd_plan_id)) }),
   "/admin/plans/draft": (c, a) => rpc(c, "dela_admin_plan_draft", { p_actor: a, p_plan: need(str(c.body.plan_code, 40)), p: planDraft(c.body) }),
   "/admin/plans/approve": (c, a) => rpc(c, "dela_admin_plan_approve", { p_actor: a, p_version: need(int(c.body.version_id)) }),

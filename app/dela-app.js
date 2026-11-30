@@ -19618,7 +19618,9 @@
               staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
           c.appendChild(facts([
             ["Published price", cur ? priceText(cur) : "Not one of the standard plans"],
-            ["Platform fee on jobs", cur ? (cur.fee_bps / 100) + "%" : "See your agreements"],
+            // Step 97b: a custom plan lowers the fee; the page shows the fee this member is charged, with the plan's name
+            ["Platform fee on jobs", r.custom ? (r.custom.fee_bps / 100) + "% with your \"" + r.custom.name + "\" plan" + (r.custom.ends_on ? ", until " + D.date(r.custom.ends_on) : "") + " (the standard fee is " + (r.standard_fee_bps / 100) + "%)"
+              : cur ? (cur.fee_bps / 100) + "%" : "See your agreements"],
             ["What you are billed", billedText()],
             ["Next renewal", bill.ok && bill.membership && bill.membership.next_due ? D.date(bill.membership.next_due) : bill.ok ? "No renewal date on record" : "Could not be loaded just now"]]));
           c.appendChild(h("p", { class: "small muted", text: "The published price is the plan's list price. What you are billed and the renewal date come from the Lawfecta website's billing for your account; DELA never estimates them." }));
