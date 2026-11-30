@@ -322,11 +322,22 @@ const MENU_PLACEHOLDER = "[Add the menu path in your system]";
 const PATH_PLACEHOLDER = /\[(add|check)\b[^\]]*\b(path|menu|button)\b[^\]]*\]/i;
 // Any placeholder DELA leaves: "[Add where this lives]", "[Add ...]", "[Check this]"
 const ANY_PLACEHOLDER = /\[(add|check|fill in|insert)\b[^\]]{0,160}\]/gi;
+// Every place a placeholder sits, so three "[Add where this lives]" count as three (check 44b: "1 placeholder" for three)
 export function placeholdersIn(b: DocBody): string[] {
-  const seen = new Set<string>();
+  const all: string[] = [];
   // A missing menu path has its own check ("Exact menu paths in your systems"), so it is not counted twice
-  for (const m of docText(b).matchAll(ANY_PLACEHOLDER)) { if (!PATH_PLACEHOLDER.test(m[0])) seen.add(m[0]); if (seen.size >= 50) break; }
-  return [...seen];
+  for (const m of docText(b).matchAll(ANY_PLACEHOLDER)) { if (!PATH_PLACEHOLDER.test(m[0])) all.push(m[0]); if (all.length >= 50) break; }
+  return all;
+}
+// Step 103: a Trigger with two cases that each name a document or party ("the Petition (FL-100) is filed, or the firm
+// files a Response (FL-120)"), and a Timing that gives one start point only (check 44b: the respondent counted from the Petition)
+export function triggerCases(trigger: string): string[] {
+  const parts = String(trigger ?? "").split(/,?\s+\bor\b\s+/i).map((x) => x.trim()).filter(Boolean);
+  const named = (x: string) => /\b[A-Z]{1,4}-?\d{2,}\b/.test(x) || /\s[A-Z][a-z]{2,}/.test(" " + x.replace(/^\S+\s*/, ""));
+  return parts.length >= 2 && parts.every(named) ? parts : [];
+}
+export function timingCoversCases(timing: string): boolean {
+  return /\b(or|each|either|whichever|for the (petitioner|respondent|plaintiff|defendant))\b/i.test(String(timing ?? ""));
 }
 // Step 102: a help center's home page is not a menu path (check 44: "Open Docusign Support Center.; Use the support center page.")
 export function helpHomePath(p: string): boolean {
@@ -384,7 +395,12 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   // Step 102: a placeholder DELA left ("[Add where this lives]", "[Check this]") is still open work, so the panel never
   // says every check passes while one is on the page
   const open = placeholdersIn(b);
-  add("placeholders", "No placeholders left", open.length > 0, open.length + (open.length === 1 ? " placeholder is" : " placeholders are") + " still on the page, for example \"" + open[0] + "\". Fill them in, or take them out if they do not apply.", "");
+  const kinds = [...new Set(open)].slice(0, 3);
+  add("placeholders", "No placeholders left", open.length > 0, open.length + (open.length === 1 ? " placeholder is" : " placeholders are") + " still on the page: " + kinds.map((k) => "\"" + k + "\"").join(", ") + ". Fill them in, or take them out if they do not apply.", "");
+  // Step 103: every case in the Trigger gets its own start point in Timing
+  if (b.type === "sop" && b.timing.trim() && triggerCases(b.trigger).length && !timingCoversCases(b.timing)) {
+    add("branch_timing", "Timing covers every case in the Trigger", true, "The Trigger has more than one case (" + triggerCases(b.trigger).length + "), but Timing gives one start point. Say what to count from for each case, in Timing and in the steps that set the date.", "");
+  }
   if (b.steps.length) {
     const verbs = b.steps.map((st, i) => (notVerb(st.text) ? i + 1 : 0)).filter(Boolean);
     add("verbs", b.type === "workflow" ? "Each stage starts with a verb" : "Each step starts with a verb", verbs.length > 0, "Steps " + verbs.join(", ") + " do not start with a verb.", "ai", "attention", verbs);
@@ -414,6 +430,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     const notAtt = b.steps.map((st, i) => (st.attorney_decides && !lettersOf(st.raci, "A").some((r) => atts.includes(r)) ? i + 1 : 0)).filter(Boolean);
     add("attorney_a", "An attorney is Accountable for every \"Attorney decides\" step", notAtt.length > 0 || (b.steps.some((x) => x.attorney_decides) && !atts.length),
       atts.length ? "Steps " + notAtt.join(", ") + " are attorney decisions but the A is not an attorney role." : "Add an attorney role to the document.", "code", "blocking", notAtt);
+    // Step 103: an attorney's decision and another role's work in one step (check 44b, step 7: the form choice came after the draft)
+    const isAtt = (r: string) => (b.role_kinds[r] ?? guessKind(r)) === "attorney";
+    const mixed = b.steps.map((st, i) => (st.attorney_decides && st.role && !isAtt(st.role) ? i + 1 : 0)).filter(Boolean);
+    add("decision_split", "An attorney's decision is its own step", mixed.length > 0, (mixed.length === 1 ? "Step " + mixed[0] + " puts" : "Steps " + mixed.join(", ") + " put") + " an attorney's decision and another role's work in one step. Split it: the attorney decides first and records the decision, then the next step does the work.", "", "attention", mixed);
     const manyC = b.steps.map((st, i) => (lettersOf(st.raci, "C").length > c.maxConsulted ? i + 1 : 0)).filter(Boolean);
     add("consulted", "No more than " + c.maxConsulted + " Consulted (C) per step", manyC.length > 0, "Steps " + manyC.join(", ") + " have more than " + c.maxConsulted + " C's. Every consult adds delay.", "", "attention", manyC);
   } else {
@@ -427,7 +447,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
   const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
-    (ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "Timing") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA never states a deadline from memory.", "", "attention", ruleSteps);
+    (ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "Timing") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
   const stale = [...b.steps.map((x) => x.rule), b.timing_rule].filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
   // KPIs (workflows)
