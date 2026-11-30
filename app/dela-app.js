@@ -280,11 +280,26 @@
     });
     return svg;
   }
-  var ICON_FOR = { home: "home", delegate: "ask", ask: "ask", library: "library", files: "files", projects: "projects", talent: "talent", setup: "check", profile: "profile", work: "work", earnings: "earnings", agency: "agency", members: "agency", community: "inbox", teamwork: "check", ai: "settings", help: "help", subscription: "plan", meetings: "meet", notices: "bell" };
-  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started" };
+  var ICON_FOR = { home: "home", delegate: "ask", ask: "ask", library: "library", files: "files", projects: "projects", talent: "talent", setup: "check", profile: "profile", work: "work", earnings: "earnings", agency: "agency", members: "agency", community: "inbox", teamwork: "check", ai: "settings", help: "help", subscription: "plan", meetings: "meet", notices: "bell", refer: "earnings" };
+  var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started", refer: "Refer and earn" };
   var WORKSPACE = { attorney: "Attorney workspace", freelancer: "Freelancer workspace" };
   // "Get set up" leaves the attorney's menu once it is finished or dismissed (Stacey 2026-11-11); it stays reachable from Help
   var setupDone = null;
+  // Step 103: Refer and earn lives in its own file (app/dela-refer.js, shared with the website card and the invite
+  // page); it loads the first time it is needed
+  function referView(view) {
+    var el = h("div", { class: "refer-slot" + (view === "home" ? " refer-home" : "") });
+    var go = function () { window.DELA.refer.render(el, { api: api, view: view, inApp: true, pagePath: "/dela?tab=refer", apiBase: root.getAttribute("data-api"), onDetails: function () { goTab("refer"); window.scrollTo(0, 0); } }); };
+    if (window.DELA.refer) go();
+    else {
+      var s = document.createElement("script");
+      s.src = D.asset(root, "app/dela-refer.js");
+      s.onload = go;
+      s.onerror = function () { if (view !== "home") el.appendChild(h("p", { class: "notice bad", text: "Refer and earn could not load. Please refresh the page." })); };
+      document.body.appendChild(s);
+    }
+    return el;
+  }
   function navGroups() {
     var have = {};
     tabsFor().forEach(function (t) { have[t[0]] = t; });
@@ -303,6 +318,8 @@
     var account = [];
     if (sw.profiles) account.push(["profile", "Profile"]);
     if (have.agency) account.push(have.agency);
+    // Step 103: Refer and earn, while the referrals switch lets this member in
+    if (sw.referrals) account.push(["refer", "Refer and earn"]);
     return { main: main, second: second, account: account, foot: [["ai", "Settings"], ["help", "Help"]] };
   }
   function pageTitle(g) {
@@ -19386,6 +19403,7 @@
     else if (tab === "inbox" && me.side && (me.switches || {}).gig_chat) main.appendChild(inboxView());
     else if (tab === "meetings" && me.side && (me.switches || {}).meetings) main.appendChild(meetingsView());
     else if (tab === "notices" && me.side) main.appendChild(noticesView());
+    else if (tab === "refer" && (me.switches || {}).referrals) main.appendChild(referView("page"));
     else if (tab === "members" && (me.staff || []).length) main.appendChild(membersView());
     else if (tab === "community" && me.side && (me.switches || {}).community) main.appendChild(communityView());
     else if (tab === "teamwork" && me.side === "attorney" && (me.switches || {}).team_assignments) main.appendChild(teamworkView());
@@ -19394,6 +19412,8 @@
     else { tab = "home"; main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome()); }
     // Step 63: Home asks once whether the member already uses ChatGPT or Claude
     if (tab === "home" && me.key_ask && !keyAsk.hide && main.firstChild && main.firstChild.firstChild) { var kh = main.firstChild; kh.insertBefore(keyAskCard(), window.innerWidth < 700 ? null : (kh.children[1] || null)); } // on a phone it goes under Home's own cards, so the first screen keeps the greeting and the next step (step 33)
+    // Step 103: the Refer and earn card on Home
+    if (tab === "home" && me.side && (me.switches || {}).referrals && main.firstChild) main.firstChild.appendChild(referView("home"));
     // Step 69: Recent activity sits under Home's own cards
     if (tab === "home" && me.side && (me.switches || {}).community && main.firstChild) main.firstChild.appendChild(activityCard());
     // Step 99: "Learn more about this page" goes in after the page has placed its own cards (Home adds cards to its first block)
