@@ -442,7 +442,9 @@ Deno.test("claim listings: the agent's rows become a draft, only an owner's clic
   await call("POST", "/admin/claims/approve", owner.token, { id: b4.batch_id }); await worker();
   const lund = (await data(growthTok, "claim_batch_status", { batch_id: b4.batch_id })).rows[0].bd_member_id;
   assertEquals(bdCreated.length, second + 1);
-  await pool.query("insert into people (bd_member_id, display_name) values ($1, 'Lee Lund')", [lund]);
+  // Claimed means a workspace (a sign-in alone is not a claim, step 101 fix)
+  const lee = (await one("insert into people (bd_member_id, display_name) values ($1, 'Lee Lund') returning id", [lund])).id;
+  await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [lee]);
   r = await tool(ownerTok, "claim_listing_remove", { bd_member_id: lund });
   assert(r.isError === true && /has been claimed/.test(r.content[0].text));
   // The day's cap, and a draft can be canceled
