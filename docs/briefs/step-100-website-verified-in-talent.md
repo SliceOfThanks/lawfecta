@@ -1,7 +1,7 @@
 # Feature brief: members marked verified on the website show in Talent
 
 Step: 100   Spec references: step 20 (match-ready), step 82c (claim listings), step 90 (member move), dela_talent_shown (migration 0160)
-Status: draft, waiting on Stacey's answers
+Status: questions answered (Stacey 2026-11-30), approved to build
 
 ## Who
 The Lawfecta Team (owner), who creates or imports members in Brilliant Directories and marks them verified there. Freelancers and agencies who are imported. Attorneys searching Talent.
@@ -39,6 +39,12 @@ Today Talent shows only people who opened DELA, filled the DELA profile, passed 
 2. Should a verified member on a Claim Listing plan (like 709 Rashida Forbes) show in Talent, or only on their own direct link?
 3. A verified member who has never opened DELA has no confirmed availability. Show them anyway with "Availability not confirmed", or show them only after they confirm?
 4. Attorneys (like 706 Eric Ramos) do not appear in Talent. Should the verified mark also count as their bar license check in DELA?
+
+## Stacey's answers (2026-11-30)
+1. Verified means **the member's own Verified setting in the website admin area**.
+2. Claim listings: **No, direct link only.** A verified member on a claim plan does not show in Talent.
+3. A verified member who never opened DELA: **show them**, with "Availability not confirmed yet". Attorneys can still invite them.
+4. Not answered. Default: the website mark does not count as an attorney's bar license check (attorneys do not appear in Talent).
 
 ## Success looks like
 - Owner: marks 707 verified on the website, clicks "Read now"; 707 shows in Talent.
