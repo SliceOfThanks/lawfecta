@@ -1,0 +1,202 @@
+// Run after tools/dbtest.sh:   deno test -A supabase/functions/api/claim_in_dela_test.ts
+// Step 101: the public claim page through the real api, with a stand-in website and a stand-in Brevo.
+import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { claimPick, handle, type Deps } from "./app.ts";
+import { sessionHash } from "./lib/crypto.ts";
+import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+
+const RUN = Date.now() % 100000;
+const KEY = "site-test-key";
+const BASE = 9_700_000 + RUN * 10;
+let siteDown = false;
+const members = new Map<number, Record<string, unknown>>();
+const updates: Array<{ id: number; fields: Record<string, string> }> = [];
+const mails: Array<{ to: string; subject: string; text: string }> = [];
+const listing = (k: number, extra: Record<string, unknown> = {}) => ({ user_id: String(BASE + k), first_name: "Claim" + k, last_name: "Person" + k, email: `claim${BASE + k}@site.example`,
+  subscription_id: "6", active: "2", listing_type: "Individual", city: "Austin", state_code: "TX", search_description: "Paralegal, call 512-555-0199",
+  about_me: "<p>Litigation support. My password: hunter2</p>", phone_number: "512-555-0100", password: "$2y$10$secret", ...extra });
+const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+  if (url.hostname === "api.brevo.com") {
+    const b = JSON.parse(String(init.body ?? "{}"));
+    mails.push({ to: b.to?.[0]?.email ?? "", subject: String(b.subject ?? ""), text: String(b.textContent ?? "") });
+    return Response.json({ messageId: "m-" + mails.length }, { status: 201 });
+  }
+  if (url.hostname !== "bd.test") throw new Error("unexpected fetch " + url.href);
+  if (siteDown) return Response.json({ status: "error", message: "down" }, { status: 503 });
+  if (url.pathname.startsWith("/api/v2/user/get/")) {
+    const m = members.get(Number(url.pathname.split("/").pop()));
+    return m ? Response.json({ status: "success", message: [m] }) : Response.json({ status: "error", message: "user not found" }, { status: 404 });
+  }
+  if (url.pathname === "/api/v2/user/update") {
+    const form = new URLSearchParams(String(init.body ?? ""));
+    const fields = Object.fromEntries(form.entries()) as Record<string, string>;
+    const id = Number(fields.user_id);
+    updates.push({ id, fields });
+    const m = members.get(id);
+    if (m) for (const [k, v] of Object.entries(fields)) if (k !== "user_id" && k !== "password") m[k] = v;
+    return Response.json({ status: "success", message: [m ?? {}] });
+  }
+  return new Response("{}", { status: 404 });
+}) as typeof fetch;
+const deps: Deps = { rpc, env: (k) => ({ BD_API_KEY: KEY, BREVO_API_KEY: "brevo-test", DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
+let ipN = 0;
+async function call(method: string, path: string, body?: unknown, session = "", ip = "") {
+  const res = await handle(new Request("http://localhost/functions/v1/api" + path, { method, headers: { origin: "https://lawfecta.com", "x-real-ip": ip || "10.1." + RUN % 200 + "." + (++ipN % 250),
+    ...(session ? { "x-dela-session": session } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
+  const j = await res.json() as Record<string, any>;
+  return { status: res.status, body: (j && typeof j.data === "object" && j.data ? j.data : j) as Record<string, any> };
+}
+const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
+const lastCode = (to: string) => {
+  const m = [...mails].reverse().find((x) => x.to === to);
+  const hit = m ? /([0-9]{6})/.exec(m.subject) : null;
+  return hit ? hit[1] : "";
+};
+async function staff(k: number, role: string) {
+  const bd = BASE + 500 + k;
+  const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Staff " + k, `st${bd}@test.invalid`])).id;
+  await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
+  await pool.query("insert into staff_roles (person_id, role) values ($1, $2)", [id, role]);
+  await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+  const token = "ds_test_" + crypto.randomUUID();
+  await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, 'attorney', 1, now() + interval '1 hour')", [await sessionHash(token), id]);
+  return token;
+}
+const saved: Record<string, unknown> = {};
+let owner = "", grower = "";
+
+Deno.test("setup", async () => {
+  for (const k of ["site.url", "email.sender", "claim.plan_ids", "claim.placeholder_domain"]) saved[k] = (await one("select value from settings where key = $1", [k])).value;
+  saved.sw = (await one("select state from feature_switches where key = 'claim_in_dela'")).state;
+  saved.plans = (await pool.query("select code, bd_plan_id from plans")).rows;
+  await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
+  await pool.query("update settings set value = '\"brevo\"' where key = 'email.sender'");
+  await pool.query("update settings set value = '{\"freelancer\": 6, \"attorney\": 15, \"agency\": 0}' where key = 'claim.plan_ids'");
+  await pool.query("update settings set value = '\"claim.lawfecta.example\"' where key = 'claim.placeholder_domain'");
+  await pool.query("update plans set bd_plan_id = null");
+  await pool.query("update plans set bd_plan_id = x.bd from (values ('att_free',5),('att_plus',13),('att_pro',12),('att_business',14),('fl_free',3),('fl_plus',7),('fl_pro',8),('fl_business',9)) x(code, bd) where plans.code = x.code");
+  await pool.query("update feature_switches set state = 'off' where key = 'claim_in_dela'");
+  for (const k of [1, 2, 3, 4, 5, 6]) members.set(BASE + k, listing(k));
+  members.set(BASE + 2, listing(2, { subscription_id: "15", company: "Person Law", website: "personlaw.example" }));
+  members.set(BASE + 3, listing(3, { listing_type: "Company", company: "Claim Agency" }));
+  members.set(BASE + 4, listing(4, { email: `listing-x@claim.lawfecta.example` }));
+  members.set(BASE + 5, listing(5, { subscription_id: "3" }));
+  members.set(BASE + 6, listing(6, { active: "3" }));
+  owner = await staff(1, "owner"); grower = await staff(2, "growth");
+});
+
+Deno.test("what is kept of a listing: no email, phone, password or contact details", () => {
+  const text = JSON.stringify(claimPick(listing(1)));
+  for (const bad of ["claim", "@site.example", "555-0100", "555-0199", "hunter2", "$2y$10$"]) assert(!text.toLowerCase().includes(bad.toLowerCase()) || bad === "claim", "never kept: " + bad);
+  assert(text.includes("Litigation support"), "the listing text is kept");
+});
+
+Deno.test("switched off: the page says so, and no email goes out", async () => {
+  const r = await call("GET", "/public/claim?m=" + (BASE + 1));
+  assertEquals(r.body.reason, "claims_off");
+  const c = await call("POST", "/public/claim/code", { m: String(BASE + 1), purpose: "claim" });
+  assertEquals(c.body.reason, "claims_off");
+  assertEquals(mails.length, 0);
+  await pool.query("update feature_switches set state = 'everyone' where key = 'claim_in_dela'");
+});
+
+Deno.test("the team's links: owner makes, growth reads and cannot make; only claim listings get one", async () => {
+  const g = await call("POST", "/admin/claim-links/make", { bd_member_ids: [BASE + 2] }, grower);
+  assert(g.status === 403 || g.body.ok === false, "growth cannot make links");
+  const r = await call("POST", "/admin/claim-links/make", { bd_member_ids: `${BASE + 2}, ${BASE + 5}, ${BASE + 6}, ${BASE + 99}` }, owner);
+  const links = r.body.links as Array<Record<string, any>>;
+  assertEquals(links.map((l) => l.ok ? "ok" : l.reason), ["ok", "not_claim", "inactive", "not_on_website"]);
+  assert(String(links[0].url).startsWith("https://bd.test/claim?c="), "the link opens the claim page");
+  const list = await call("GET", "/admin/claim-links", undefined, grower);
+  assert((list.body.links as unknown[]).length >= 1, "growth reads the links");
+  assert(!JSON.stringify(list.body).includes(String(links[0].url).split("c=")[1]), "the code is never shown again");
+  saved.link = String(links[0].url).split("c=")[1];
+});
+
+Deno.test("the page shows the listing without contact details", async () => {
+  const r = await call("GET", "/public/claim?m=" + (BASE + 1));
+  assertEquals(r.body.ok, true);
+  assertEquals(r.body.listing.kind, "freelancer");
+  assert(r.body.can_email && String(r.body.email_hint).startsWith("cl***@"), "only a hint of the email");
+  const text = JSON.stringify(r.body);
+  for (const bad of [`claim${BASE + 1}@site.example`, "555-0100", "555-0199", "hunter2"]) assert(!text.includes(bad), "never shown: " + bad);
+  assertEquals((await call("GET", "/public/claim?m=" + (BASE + 5))).body.reason, "not_claim", "a member on a normal plan is not a claim listing");
+  assertEquals((await call("GET", "/public/claim?m=" + (BASE + 6))).body.reason, "inactive", "an inactive listing is no longer available");
+  assertEquals((await call("GET", "/public/claim?c=nope")).body.reason, "link_not_valid");
+  const p = await call("GET", "/public/claim?m=" + (BASE + 4));
+  assertEquals(p.body.can_email, false, "a placeholder email cannot receive a code");
+  assertEquals((await call("POST", "/public/claim/code", { m: String(BASE + 4), purpose: "claim" })).body.reason, "cannot_email");
+});
+
+Deno.test("claiming: a code to the listing's email, wrong code, then the claim with no password", async () => {
+  const bd = BASE + 1, to = `claim${bd}@site.example`;
+  const c = await call("POST", "/public/claim/code", { m: String(bd), purpose: "claim" });
+  assertEquals(c.body.ok, true);
+  const code = lastCode(to);
+  assertEquals(code.length, 6, "the code went to the listing's own email");
+  assertEquals((await call("POST", "/public/claim/code", { m: String(bd), purpose: "claim" })).body.reason, "too_soon");
+  assertEquals((await call("POST", "/public/claim/confirm", { m: String(bd), code: code === "000000" ? "111111" : "000000" })).body.reason, "code_wrong");
+  siteDown = true;
+  assertEquals((await call("POST", "/public/claim/confirm", { m: String(bd), code, request_id: "r1" })).body.reason, "website_unreachable", "the website down: nothing changes");
+  siteDown = false;
+  assertEquals((await one("select count(*)::int n from people where bd_member_id = $1", [bd])).n, 0, "nobody was made while the website was down");
+  const r = await call("POST", "/public/claim/confirm", { m: String(bd), code, request_id: "r2" });
+  assertEquals(r.body.ok, true);
+  assertEquals([r.body.trial_started, r.body.trial_plan], [true, "Pro"]);
+  assert(r.body.set_token, "the password step is offered");
+  assertEquals(members.get(bd)!.subscription_id, "3", "the website listing moved to Freelancer Free");
+  const sp = await one("select sp.plan_code, sp.plan_source from side_profiles sp join people p on p.id = sp.person_id where p.bd_member_id = $1", [bd]);
+  assertEquals([sp.plan_code, sp.plan_source], ["fl_pro", "staff_grant"]);
+  const again = await call("POST", "/public/claim/confirm", { m: String(bd), code, request_id: "r3" });
+  assertEquals(again.body.reason, "claimed", "a second claim is refused");
+  // The password step: short ones refused, then set once on the website
+  assertEquals((await call("POST", "/public/claim/password", { t: r.body.set_token, password: "short1" })).body.reason, "password_short");
+  const pw = await call("POST", "/public/claim/password", { t: r.body.set_token, password: "longer-password-42" });
+  assertEquals(pw.body.ok, true);
+  assert(updates.some((u) => u.id === bd && u.fields.password === "longer-password-42"), "the password went to the website account");
+  assertEquals((await call("POST", "/public/claim/password", { t: r.body.set_token, password: "another-password-42" })).body.reason, "password_link", "only once");
+  const audit = JSON.stringify((await pool.query("select detail from audit_log where object_id = $1", [String(bd)])).rows);
+  assert(!audit.includes("longer-password-42"), "the password is never in the audit log");
+});
+
+Deno.test("an attorney claims by the team's link; an agency gets Agency Business", async () => {
+  const bdA = BASE + 2, toA = `claim${bdA}@site.example`;
+  assertEquals((await call("POST", "/public/claim/code", { c: saved.link, purpose: "claim" })).body.ok, true);
+  const r = await call("POST", "/public/claim/confirm", { c: saved.link, code: lastCode(toA), request_id: "ra" });
+  assertEquals([r.body.ok, r.body.kind, r.body.trial_plan], [true, "attorney", "Attorney Pro"]);
+  assertEquals(members.get(bdA)!.subscription_id, "5", "the website listing moved to Attorney Free");
+  assertEquals((await call("GET", "/public/claim?c=" + saved.link)).body.reason, "claimed", "the link is used up");
+  const bdG = BASE + 3, toG = `claim${bdG}@site.example`;
+  await call("POST", "/public/claim/code", { m: String(bdG), purpose: "claim" });
+  const g = await call("POST", "/public/claim/confirm", { m: String(bdG), code: lastCode(toG), request_id: "rg" });
+  assertEquals([g.body.kind, g.body.trial_plan], ["agency", "Agency Business"]);
+  assertEquals(members.get(bdG)!.subscription_id, "3", "the agency listing moved to Freelancer Free");
+});
+
+Deno.test("Remove me: needs the code, hides the listing on the website, and is remembered", async () => {
+  members.set(BASE + 7, listing(7));
+  const bd = BASE + 7, to = `claim${bd}@site.example`;
+  await call("POST", "/public/claim/code", { m: String(bd), purpose: "remove" });
+  const code = lastCode(to);
+  assertEquals((await call("POST", "/public/claim/confirm", { m: String(bd), code, request_id: "rx" })).body.reason, "no_code", "a remove code does not claim");
+  const r = await call("POST", "/public/claim/remove", { m: String(bd), code });
+  assertEquals(r.body.ok, true);
+  assertEquals(members.get(bd)!.active, "3", "canceled on the website, not deleted");
+  assert(await one("select 1 from claim_removed where email = $1", [to]), "remembered");
+  assertEquals((await call("GET", "/public/claim?m=" + bd)).body.reason, "inactive");
+});
+
+Deno.test("too many requests from one address", async () => {
+  let last = "";
+  for (let i = 0; i < 25; i++) last = (await call("GET", "/public/claim?m=" + (BASE + 5), undefined, "", "10.9.9.9")).body.reason;
+  assertEquals(last, "too_soon");
+});
+
+Deno.test("cleanup", async () => {
+  for (const [k, v] of Object.entries(saved)) if (k.includes(".")) await pool.query("update settings set value = $2 where key = $1", [k, JSON.stringify(v)]);
+  await pool.query("update feature_switches set state = $1 where key = 'claim_in_dela'", [saved.sw]);
+  await pool.query("update plans set bd_plan_id = null");
+  for (const p of saved.plans as Array<{ code: string; bd_plan_id: number | null }>) await pool.query("update plans set bd_plan_id = $2 where code = $1", [p.code, p.bd_plan_id]);
+  await pool.end();
+});

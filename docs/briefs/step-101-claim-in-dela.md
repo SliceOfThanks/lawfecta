@@ -1,7 +1,7 @@
 # Feature brief: claim your listing in DELA
 
 Step: 101   Spec references: step 82c (claim listings from a reviewed sheet, migration 0163), step 82a (pipeline stage "Claimed", migration 0161), step 100 (website verified in Talent, migration 0188), step 53 (public profile design), Pro trial (trial.days, migration 0068)
-Status: questions for Stacey (plan approved 2026-11-30)
+Status: questions answered by Stacey 2026-11-30; building
 
 ## Who
 - People with a claim listing who have not signed up: freelancers, attorneys and agencies. Today they sit on website plan 6 "Claim Listing" or 15 "Attorney Claim Listing".
@@ -30,7 +30,7 @@ Done looks like: a freelancer clicks the link in the team's email, types the cod
 
 ## When
 - Starts when the team makes a link. The team sends it from their own outreach tool; DELA sends no outreach.
-- The link works for claim.link_days (proposed 60). A used or expired link shows a plain message and how to ask for a new one.
+- The link works until the listing is claimed, taken down, or made inactive on the website (answer 3). A used or dead link shows a plain message and how to ask for help.
 - The email code works for claim.code_minutes (proposed 15), 5 tries, then a wait of 30 minutes.
 - Ends when the listing is claimed (the link stops working) or removed.
 
@@ -56,7 +56,7 @@ Claim listings are the growth plan's front door. Today the claim looks like the 
 
 ## Settings and switches it uses
 - New switch claim_in_dela, off until Stacey approves.
-- New settings: claim.link_days (60), claim.code_minutes (15), claim.code_tries (5), claim.free_plans (side to website plan: freelancer 3, attorney 5, agency per question 1).
+- New settings: claim.code_minutes (15), claim.code_tries (5), claim.free_plans (kind to website plan and trial plan: freelancer 3 and fl_pro, attorney 5 and att_pro, agency 3 and fl_business).
 - Existing: trial.days (7), claim.plan_ids, claim.placeholder_domain, site.url, emergency.pause (email).
 - No price and no fee.
 
@@ -68,6 +68,17 @@ Claim listings are the growth plan's front door. Today the claim looks like the 
 5. The old website profile page of a claim listing: leave it as it is (the rule that the current site stays unchanged), or add a "Claim this in DELA" button to it? (Recommended: leave it. The link we send is the way in.)
 6. Attorneys who claim: start their pipeline stage "Claimed" at that moment and put any playbook prepared for them into their Library at their first DELA visit, as step 82b already does? (Recommended: yes.)
 7. Before the switch goes on, does the lawyer's review of listing people who have not signed up (the gate on claim_listings) also cover the claim page and its email? (Recommended: send both to the lawyer together.)
+
+## Stacey's answers (2026-11-30)
+1. Agencies: **Agency Business trial**, on Freelancer Free underneath, so an agency falls back to Free when the trial ends.
+2. Password: **yes, if DELA can set one, but claiming must not need a password.** So the claim is the email code only. After the claim the page offers "Choose a password" (DELA sets it on the website account through the website's API and never keeps it), because the website asks for a password to sign in to DELA. "Skip for now" is always there.
+3. Link life: **until the team takes the listing down or the member is made inactive in the website's admin area.** No expiry date. DELA reads the member's website status each time the link is opened.
+4. Older claim listings: **yes**, the team can make links for them by website member number.
+5. Profile page: **"Don't worry about the old site, just here."** On this site, a claim listing's own website profile page gets a "Claim this listing" button that opens the DELA claim page for that member. It still needs the email code. Nothing changes on the old site.
+6. Attorneys: **yes**, "Claimed" at the moment of the claim, and a playbook prepared for them goes into their Library on their first DELA visit (step 82b, as built).
+7. Lawyer review: **yes**, the claim page and its email go to the lawyer together with claim listings.
+
+Changes from the draft above that follow from the answers: no claim.link_days setting; the profile-page button opens /claim?m=MEMBER (works only for a member on a claim plan); claim.free_plans holds agency as Freelancer Free with the trial plan fl_business.
 
 ## Success looks like
 Freelancer (a claim listing on Staging):

@@ -145,7 +145,7 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   const init = await mcp("/mcp/admin", ownerTok, "initialize", { protocolVersion: "2025-06-18" });
   assertEquals(init.body.result.serverInfo.name, "lawfecta-dela-team");
   const names = ((await mcp("/mcp/admin", ownerTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
-  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "pipeline_counts"]);
+  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_links_status", "pipeline_counts"]);
   assert(!names.some((n) => /send|email_|post_|hire|pay|delete/.test(n)), "no tool sends, posts, hires, pays or deletes");
   // A team token opens nothing on the members' connector; a member token opens nothing here
   assertEquals((await mcp("/mcp", ownerTok, "tools/list")).status, 401, "the team token is refused by the members' connector");
@@ -159,7 +159,7 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   const g = await signIn(growth, BASE + "/mcp/admin/");
   assertEquals(g.shown.role, "growth"); growthTok = g.token;
   const gNames = ((await mcp("/mcp/admin", growthTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
-  assert(gNames.length === 9 && gNames.includes("claim_batch_status") && !gNames.includes("claim_batch_check") && !gNames.includes("claim_listing_remove") && !gNames.includes("playbook_prefill") && !gNames.includes("gig_draft_from_playbook"), "growth reads the pipeline and records outreach; preparing playbooks is the owner's");
+  assert(gNames.length === 10 && gNames.includes("claim_batch_status") && gNames.includes("claim_links_status") && !gNames.includes("claim_links_make") && !gNames.includes("claim_batch_check") && !gNames.includes("claim_listing_remove") && !gNames.includes("playbook_prefill") && !gNames.includes("gig_draft_from_playbook"), "growth reads the pipeline and records outreach; preparing playbooks is the owner's");
   for (const m of [support, plainAtt, fl]) {
     const x = await signIn(m, BASE + "/mcp/admin");
     assertEquals([x.shown.role, x.decide.reason, x.token], ["", "not_on_team", ""], "someone without the role cannot approve a team connection");
