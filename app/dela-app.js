@@ -579,13 +579,19 @@
     if (e && e.enabled && !e.unlimited && e.limit) return L.count + " documents saved. Your plan allows " + e.limit + ".";
     return L.count + " documents (no cap on your plan)";
   }
+  // Step 101: the trial that came with claiming a listing, in one line (shown on Home and Subscription)
+  function claimTrialNote(t) {
+    if (!t) return null;
+    return h("div", { class: "notice ok", id: "claim-trial-note", text: "Your " + t.days + "-day " + t.plan_name + " trial ends on " + D.date(t.ends_at) + ". After that you move to the " + (t.free_name || "Free") + " plan and keep everything you made. To keep " + t.plan_name + ", upgrade before then." });
+  }
   function planCard() {
     var s = sideInfo();
     var rows = (me.entitlements || []).map(function (e) {
       return h("tr", null, h("td", { text: D.featLabel(e) }), h("td", { text: D.limitText(e) }));
     });
     return h("div", { class: "card" },
-      h("div", { class: "row" }, h("h2", { text: "Your DELA plan: " + (s ? s.plan_name : "") }), s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
+      h("div", { class: "row" }, h("h2", { text: "Your DELA plan: " + (s ? s.plan_name : "") }), me.claim_trial ? h("span", { class: "badge", text: "Trial" }) : s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
+      claimTrialNote(me.claim_trial),
       me.trial && me.trial.on && me.trial.active ? h("div", { class: "notice ok", text: "Your free trial gives you Pro features until " + D.date(me.trial.ends_at) + ". After that you keep everything you made, on your own plan." }) : null,
       h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "What you get" }), h("th", { text: "Right now" }))), h("tbody", null, rows))),
       h("p", { class: "muted small", style: "margin-top:10px", text: "Your DELA plan comes from your Lawfecta directory plan. Change or pay for it in your Lawfecta account." }));
@@ -19555,7 +19561,7 @@
       })))));
     if (!up) m.body.appendChild(h("p", { class: "notice", text: me.side === "attorney" ? "On a lower plan, documents above its limit become read-only. Nothing is deleted: you can still view, export and assign them. Open gigs, engagements and payments are not affected." : "On a lower plan, anything above a lower limit stays, but you cannot add more until you are under it. Engagements and payouts are not affected." }));
     m.body.appendChild(h("p", { class: "small", text: "Memberships are billed by the Lawfecta website, not by DELA. The website shows the date the change starts, the exact charge and any credit for unused time before you confirm there. Nothing is charged by continuing from here." }));
-    if (r.plan_source === "staff_grant") m.body.appendChild(h("p", { class: "notice", text: "Your DELA plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
+    if (r.plan_source === "staff_grant" && !r.claim_trial) m.body.appendChild(h("p", { class: "notice", text: "Your DELA plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
     m.body.appendChild(h("p", { class: "small muted", text: "After you finish on the website, come back and reload this page to see your plan." }));
     var go = h("a", { class: "btn blue", href: r.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener", onclick: function () { setTimeout(close, 0); } }, "Continue to the Lawfecta website");
     m.foot.appendChild(go);
@@ -19576,7 +19582,7 @@
         : "Your plan lets you accept a job as soon as an attorney chooses you." }));
       var lines = quotaLines(u).filter(function (l) { return r.exports_counted || l.key !== "exports"; });
       var near = lines.filter(function (l) { return l.limit && usagePct(l.used, l.limit) >= warn; });
-      var staff = r.plan_source === "staff_grant", upgradeUrl = r.upgrade_url || "/account/upgrade";
+      var staff = r.plan_source === "staff_grant" && !r.claim_trial, upgradeUrl = r.upgrade_url || "/account/upgrade";
       // ----- Tabs -----
       var panel = h("div", { class: "sub-panel", role: "tabpanel", id: "sub-panel", tabindex: "0" });
       var bar = h("div", { class: "sub-tabs", role: "tablist", "aria-label": "Subscription sections" });
@@ -19621,7 +19627,8 @@
           var c = h("section", { class: "card sub-hero", id: "sub-current", "aria-label": "Your current plan" },
             h("p", { class: "sub-eyebrow", text: "Your current plan" }),
             h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center" }, h("h2", { style: "margin:0", text: r.plan_name }), h("span", { class: "badge ready", text: "✓ Current plan" }),
-              staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
+              r.claim_trial ? h("span", { class: "badge", text: "Trial" }) : staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
+          if (r.claim_trial) c.appendChild(claimTrialNote(r.claim_trial));
           c.appendChild(facts([
             ["Published price", cur ? priceText(cur) : "Not one of the standard plans"],
             // Step 97b: a custom plan lowers the fee; the page shows the fee this member is charged, with the plan's name

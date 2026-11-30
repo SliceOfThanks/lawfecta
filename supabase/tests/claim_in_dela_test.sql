@@ -121,6 +121,11 @@ begin
   perform t_ok(exists (select 1 from claim_removed where email = 'rita101@example.com'), 'the person is remembered and not listed again');
   perform t_ok((dela_claim_open('hash-r', null))->>'reason' = 'removed', 'its link is dead');
 
+  -- ---------- 8b. The member sees their trial (ChatGPT check 101) ----------
+  r := dela_claim_trial_of(p_fl, 'freelancer');
+  perform t_ok(r->>'plan_name' = 'Pro' and (r->>'ends_at')::timestamptz > now() and r->>'free_name' is not null, 'the open trial for the member app: ' || coalesce(r::text, 'null'));
+  perform t_ok(dela_claim_trial_of(p_fl, 'attorney') is null, 'nothing on the other side');
+
   -- ---------- 9. The trial ends ----------
   update claims set trial_ends_at = now() + interval '1 day' where bd_member_id = 91001;
   perform dela_claim_trials_end();
@@ -133,6 +138,7 @@ begin
   perform t_ok((select plan_code = 'fl_free' and plan_source = 'bd' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the freelancer is back on Free');
   perform t_ok((select plan_code from side_profiles where person_id = p_at and side = 'attorney') = 'att_plus', 'a plan bought during the trial is kept');
   perform t_ok(((dela_claim_trials_end())->>'ended')::int = 0, 'ending runs once');
+  perform t_ok(dela_claim_trial_of(p_fl, 'freelancer') is null, 'an ended trial is not shown');
 
   -- ---------- 10. Signed in on the website before claiming (ChatGPT check 101, 2026-11-30) ----------
   -- Signing in on a claim plan makes a person with no workspace. That is not a claim: the listing stays claimable,

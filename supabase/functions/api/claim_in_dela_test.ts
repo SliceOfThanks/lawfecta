@@ -50,7 +50,9 @@ async function call(method: string, path: string, body?: unknown, session = "", 
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const lastCode = (to: string) => {
   const m = [...mails].reverse().find((x) => x.to === to);
-  const hit = m ? /([0-9]{6})/.exec(m.subject) : null;
+  // Fix (check 101): the code is in the body only, never in the subject that phone previews show
+  if (m) assert(!/[0-9]{6}/.test(m.subject), "no code in the subject: " + m.subject);
+  const hit = m ? /code is ([0-9]{6})/.exec(m.text) : null;
   return hit ? hit[1] : "";
 };
 async function staff(k: number, role: string) {
@@ -156,6 +158,15 @@ Deno.test("claiming: a code to the listing's email, wrong code, then the claim w
   assertEquals(pw.body.ok, true);
   assert(updates.some((u) => u.id === bd && u.fields.password === "longer-password-42"), "the password went to the website account");
   assertEquals((await call("POST", "/public/claim/password", { t: r.body.set_token, password: "another-password-42" })).body.reason, "password_link", "only once");
+  // Fix (check 101): the member sees the trial and when it ends
+  const pid = (await one("select id from people where bd_member_id = $1", [bd])).id;
+  const tok = "ds_test_" + crypto.randomUUID();
+  await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, 'freelancer', 1, now() + interval '1 hour')", [await sessionHash(tok), pid]);
+  await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+  const sub = await call("GET", "/subscription", undefined, tok);
+  assertEquals([sub.body.claim_trial?.plan_name, typeof sub.body.claim_trial?.ends_at], ["Pro", "string"], "Subscription: " + JSON.stringify(sub.body).slice(0, 200));
+  const meR = await call("GET", "/me", undefined, tok);
+  assertEquals(meR.body.me?.claim_trial?.plan_name, "Pro");
   const audit = JSON.stringify((await pool.query("select detail from audit_log where object_id = $1", [String(bd)])).rows);
   assert(!audit.includes("longer-password-42"), "the password is never in the audit log");
 });

@@ -287,7 +287,9 @@ async function bootstrap(ctx: Ctx): Promise<Response> {
   const keyAsk = r.me?.person?.id && r.me?.side ? await rpc<{ show?: boolean }>(ctx, "dela_ai_key_ask", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
   // Step 96b-2: whether DELA reads the firm's tools for this attorney
   const toolReading = r.me?.side === "attorney" && r.me?.person?.id ? await readingOn(ctx, r.me.person.id) : false;
-  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
+  // Step 101: the trial that came with claiming a listing (the first page load reads it from here)
+  const claimTrial = r.me?.person?.id && r.me?.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: r.me.person.id, p_side: r.me.side }).catch(() => null) : null;
+  return json(ctx, { route: "here", session: token, expires_in_hours: r.expires_in_hours, site_code: await rpc(ctx, "dela_site_code", {}).catch(() => ({})), me: { ...r.me, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, r.me?.person?.id, r.me?.side), ...await nudgeAt(ctx, r.me?.person?.id, r.me?.side),
     hire_gate: r.me?.side === "freelancer" && r.me?.person?.id ? await rpc<Record<string, any>>(ctx, "dela_hire_gate_me", { p_person: r.me.person.id }).then((g) => g?.on ? g : null).catch(() => null) : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, r.me), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS }, commit, version: VERSION });
 }
 
@@ -371,7 +373,9 @@ async function me(ctx: Ctx) {
   // Step 96a: where a new freelancer is on the guided path, so Home can offer it or pick it up
   // Step 96b-2: whether DELA reads the firm's tools for this attorney (the Profile card "Your firm's tools")
   const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
-  return json(ctx, { me: { ...m, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
+  // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
+  const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
+  return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
 async function setSide(ctx: Ctx) {
@@ -7151,8 +7155,9 @@ async function claimPublicCode(ctx: Ctx) {
   if (!saved?.ok) return json(ctx, saved);
   const siteUrl = await setting(ctx, "site.url", ""), env = await setting(ctx, "environment", "staging");
   const what = purpose === "remove" ? "remove your Lawfecta listing" : "claim your Lawfecta listing";
-  const mail = buildNotice({ title: "Your code to " + what + ": " + code, link: "/claim?" + (t.via === "link" ? "c=" + encodeURIComponent(str(ctx.body.c, 80)) : "m=" + t.bd),
-    body: `Type ${code} on the claim page to ${what}. It works once, for ${await setting(ctx, "claim.code_minutes", "15")} minutes. If you did not ask for it, you can ignore this email; nothing changes without the code.`,
+  // The code stays out of the subject, so it does not show in inbox and phone previews
+  const mail = buildNotice({ title: "Your code to " + what, link: "/claim?" + (t.via === "link" ? "c=" + encodeURIComponent(str(ctx.body.c, 80)) : "m=" + t.bd),
+    body: `Your code is ${code}. Type it on the claim page to ${what}. It works once, for ${await setting(ctx, "claim.code_minutes", "15")} minutes. If you did not ask for it, you can ignore this email; nothing changes without the code.`,
     siteUrl, appPath: "/claim", environment: env, logoUrl: await codeLogo(ctx), postal: await setting(ctx, "email.postal_address", "") });
   const provider = pickProvider(await setting(ctx, "email.sender", "log"));
   const sent = await provider.send({ from: { name: await setting(ctx, "email.from_name", "Lawfecta DELA"), email: await setting(ctx, "email.from_address", "") }, to: { email: t.email },
@@ -8256,6 +8261,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
         const r = await rpc<Record<string, any>>(ctx, "dela_subscription", { p_person: s.person_id, p_side: s.side });
         // Step 19: exporting from the member's own library counts against the plan only when this setting says so
         if (r?.ok) r.exports_counted = await setting(ctx, "exports.own_library_counts", "false") === "true";
+        if (r?.ok) r.claim_trial = await rpc(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null);
         return json(ctx, r);
       }
       case "GET /subscription/billing": return await subscriptionBilling(ctx);
