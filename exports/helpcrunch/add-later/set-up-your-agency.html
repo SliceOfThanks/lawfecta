@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set up your agency with DELA (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span></span></p><h1>Set up your agency with DELA</h1><div class="card"><div class="fields"><b>Category</b><span>(add later)</span><b>Section</b><span>(add when the feature opens to everyone)</span><b>Article title</b><span>Set up your agency with DELA</span><b>Short description</b><span>Six short screens set up your agency: DELA drafts your agency and owner profiles, you add your services and invite your team.</span><b>For</b><span>Freelancers</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>The guided setup for a new agency owner.</p>
+<h2>What it is</h2>
+<p>Six screens, filled in by DELA and checked by you.</p>
+<ol><li>Tell DELA about your agency</li><li>What your agency does</li><li>Your agency's services</li><li>You, the owner</li><li>Your team</li><li>Your agency is set up</li></ol>
+<h2>Why you would use it</h2>
+<p>It is the fastest way from a new Business plan to an agency ready for work.</p>
+<h2>How to use it</h2>
+<ol>
+<li>On Home, open <strong>Set up your agency with DELA</strong> and click <strong>Let DELA set up my agency</strong>.</li>
+<li>Describe your agency and click <strong>Draft both profiles</strong>.</li>
+<li>Check each screen and continue.</li>
+<li>On <strong>Your team</strong>, add your team members' emails and click <strong>Send invitations and finish</strong>.</li>
+</ol>
+<h2>The goal</h2>
+<p>The last screen shows your agency as it appears on a proposal.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>From the last screen, open <strong>See the gigs that fit</strong> to send your first agency proposal.</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>DELA never invents facts. Check every word.</li>
+<li>Business details are asked when you send your first proposal or gig.</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>You stopped halfway:</strong> Home offers to continue at the same step.</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>Run your agency on DELA</strong></li>
+<li><strong>Invite your team</strong></li>
+</ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>

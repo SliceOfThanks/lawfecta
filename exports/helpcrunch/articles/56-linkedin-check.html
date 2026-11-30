@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The LinkedIn check (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="55-become-match-ready.html">Previous</a> &nbsp; <a href="57-your-live-profile.html">Next ›</a></span></p><h1>The LinkedIn check</h1><div class="card"><div class="fields"><b>Category</b><span>Freelancer FAQs</span><b>Section</b><span>DELA: Profile and matching</span><b>Article title</b><span>The LinkedIn check</span><b>Short description</b><span>The Lawfecta Team checks that your LinkedIn profile is yours and carries LinkedIn&#x27;s verified badge. No ID or passport is collected.</span><b>For</b><span>Freelancers</span><b>Numbers</b><span>Prices and limits filled in on 2026-11-30. Check them if a price changes.</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>How to ask for the check, how long it takes, and what happens after.</p>
+<h2>What it is</h2>
+<p>The Lawfecta Team compares your name with your LinkedIn profile and looks for LinkedIn's verified badge. It is part of being match-ready.</p>
+<h2>Why you would use it</h2>
+<p>Attorneys hire people they can trust. The check shows you are who you say you are, without sharing ID documents.</p>
+<h2>How to use it</h2>
+<ol>
+<li>Open <strong>Profile</strong>, then the tab <strong>Matching &amp; verification</strong>.</li>
+<li>In the card <strong>LinkedIn check</strong>, type your address in <strong>LinkedIn profile address</strong>.</li>
+<li>Click <strong>Ask for the check</strong>. If you already had a check, the button is <strong>Send for a new check</strong>.</li>
+<li>Wait for the notice. The check usually takes up to 2 business days.</li>
+</ol>
+<h2>The goal</h2>
+<p>The card shows the check as passed, and you count as verified.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>Turn on LinkedIn's own verification first; it makes the Team's check quick.</li>
+<li>Where it is offered, you can send proposals while the check runs (see Send proposals while your check runs).</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>The name on LinkedIn must match your name on Lawfecta.</li>
+<li>Paste the full address, for example linkedin.com/in/your-name.</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>"Nothing new was sent":</strong> that address is already checked or already with the Team.</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>Become match-ready</strong></li>
+<li>Get started in five short screens</li>
+</ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="55-become-match-ready.html">Previous</a> &nbsp; <a href="57-your-live-profile.html">Next ›</a></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>
