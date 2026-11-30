@@ -19,7 +19,7 @@ function goodSop(): DocBody {
     trigger: "A prospective client asks for a consult.", before_you_start: ["Access to Clio"], timing: "Within 1 business day of the request.", quality_check: ["The result is in the matter notes"],
     done_when: "The result is recorded.", saved_in: "Clio, matter notes", related_links: [{ label: "INT-02 Respond to a new inquiry", url: "INT-02" }],
     decisions: [{ if: "a possible conflict appears", then: "Stop and send it to the attorney.", attorney_decides: true, escalate_to: "Attorney" }],
-    steps: [st("Search the party names in Clio.", { Paralegal: "R,A" }, { menu_path: "Clio > Contacts > Search" }), st("Record the search results in the matter notes.", { Paralegal: "R,A", Attorney: "I" }),
+    steps: [st("Search the party names in Clio.", { Paralegal: "R,A" }, { menu_path: "Clio > Contacts > Search" }), st("Record the search results in the matter notes.", { Paralegal: "R,A", Attorney: "I" }, { handoff: "The results, in the matter notes, for the Attorney" }),
       st("Decide whether to accept the matter.", { Attorney: "R,A", Paralegal: "C" }, { attorney_decides: true })],
   });
 }

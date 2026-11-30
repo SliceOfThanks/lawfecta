@@ -145,6 +145,7 @@ Deno.test("drafting: the scrub before the AI, code fixes for the blocking checks
   assertEquals(r.suggested_type?.type, "workflow");
   const doc = (await call("GET", "/playbooks/get?id=" + sop, att.token)).body;
   const b = doc.body;
+  assertEquals(b.title, "Run a conflict check", "the typed name is the title");
   assertEquals([doc.playbook.doc_type, doc.playbook.doc_id, doc.playbook.lifecycle, doc.playbook.high_risk], ["sop", "INT-01", "INT", true]);
   assertEquals(b.steps[2].attorney_decides, true, "\"Decide whether to accept the matter\" is flagged");
   assertEquals(b.steps[2].raci.Attorney.includes("A"), true);
@@ -218,6 +219,7 @@ Deno.test("length is a quality item, never a block; Split into linked SOPs; chan
   const d = (await call("POST", "/documents/draft", att.token, { org_id: org, type: "sop", request_id: "d2", answers: { name: "Long SOP", trigger: "x", done: "y", roles: ["Attorney"], systems: ["Clio"], timing: "1 day", attorney_steps: "none", problems: "none" } })).body;
   let cur = (await call("GET", "/playbooks/get?id=" + d.id, att.token)).body;
   assertEquals(cur.playbook.doc_id, "INT-02", "the next number in the group");
+  assertEquals([cur.body.title, cur.playbook.title], ["Long SOP", "Long SOP"], "Fix step 102: the typed name stays the title, not the AI's (check 44)");
   const extra = Array.from({ length: 20 }, (_, i) => ({ text: "Check the intake form field number " + (i + 1) + " against the matter record and note any gap you find in the record. ".repeat(3), raci: { Paralegal: "R,A" } }));
   const long = { ...cur.body, steps: [...cur.body.steps, ...extra] };
   const sv = (await call("POST", "/playbooks/save", att.token, { id: d.id, base_version: cur.playbook.version, body: long })).body;

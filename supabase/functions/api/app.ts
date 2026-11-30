@@ -37,15 +37,15 @@ import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransf
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
 import { safeGet, type FetchLimits } from "./lib/tools/fetch.ts";
 import { guessHelpHomes, helpLinks, readPage, topicPages, topicsIn, type PageText } from "./lib/tools/pages.ts";
-import { coversWords, gigTools, noteLinks, noteSources, readToolNote, TOOL_SYSTEM, toolNotesText, toolPrompt, type FirmToolNote } from "./lib/tools/note.ts";
+import { coversWords, gigTools, noteLinks, noteSources, notesForSystems, readToolNote, TOOL_SYSTEM, toolNotesText, toolPrompt, type FirmToolNote } from "./lib/tools/note.ts";
 import { CAPTION_EXTS, DOC_EXTS, docParts, editTeamNote, MATERIAL_TYPES, MATERIALS_SYSTEM, materialsPrompt, MEDIA_EXTS, parseCaptions, readMaterialNote, sniffMaterial, timeParts, TRANSCRIBE_EXTS, chunkText, type MaterialIn, type Part, type TeamNote } from "./lib/tools/materials.ts";
 import { changePages, guessChangePages, readReview as readToolReview, REVIEW_SYSTEM as TOOL_REVIEW_SYSTEM, reviewPrompt, type ReviewPage } from "./lib/tools/review.ts";
 import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { blocks as docBlocks, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
-import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
+import { blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
@@ -581,7 +581,7 @@ async function chatContext(ctx: Ctx, s: Session, chatId: string, docIds: string[
     if (firm?.saved) { firmUsed = true; firmText = "<firm_profile>\n" + JSON.stringify(firm.facts).slice(0, 4000) + "\n</firm_profile>"; }
     // Step 96b-2: "What can I delegate?" and the rest of Ask DELA fit the firm's real tools
     if (s.side === "attorney") {
-      const tn = await toolNotesFor(ctx, s.person_id, await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: "attorney" }).catch(() => null));
+      const tn = notesForSystems(await toolNotesFor(ctx, s.person_id, await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: "attorney" }).catch(() => null)), firm?.saved ? firm.facts.systems : null);
       if (tn.length) firmText += (firmText ? "\n" : "") + toolNotesText(tn, 4000);
     }
   }
@@ -1839,14 +1839,15 @@ async function docDraft(ctx: Ctx) {
   if (full) return json(ctx, full);
   const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
-  const toolNotes = s.side === "attorney" ? await toolNotesFor(ctx, s.person_id, org) : [];
+  const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
   const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
   let body = read.body;
   body.type = type;
-  body.title = body.title || answers.name;
+  // Step 102: the name the attorney typed is the title (check 44: DELA's own title replaced it)
+  body.title = answers.name || body.title;
   if (!body.trigger && answers.trigger) body.trigger = answers.trigger;
   if (!body.done_when && answers.done) body.done_when = answers.done;
   if (!body.roles.length) body.roles = answers.roles.length ? answers.roles : firm.roles.map((r) => r.name);
@@ -1865,6 +1866,9 @@ async function docDraft(ctx: Ctx) {
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = fr.body; for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
+  // Step 102: the typed name stays the title after the fix pass, and a help center's home page is never a menu path
+  body.title = answers.name || body.title;
+  body = noHelpHomePaths(body);
   // A step's source link is only ever one of the help pages in DELA's notes; such a step comes from that source
   const okLinks = noteLinks(toolNotes), okLabels = noteSources(toolNotes);
   for (const st of body.steps) {
@@ -1923,7 +1927,7 @@ async function docNewcomer(ctx: Ctx) {
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   const steps = Array.isArray((body as unknown as { steps?: unknown[] }).steps) ? (body as unknown as { steps: unknown[] }).steps.length : 0;
-  const ai = await runAi(ctx, s, `newcomer:${id}:${cur!.playbook.version}`, NEWCOMER_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutImages(body)) }],
+  const ai = await runAi(ctx, s, `newcomer:${id}:${cur!.playbook.version}`, NEWCOMER_SYSTEM, [{ role: "user", content: newcomerInput(withoutImages(body)) }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => !!readNewcomer(readJson(t), steps));
   if (!ai.ok) return json(ctx, ai);
   const read = readNewcomer(readJson(ai.text), steps);
@@ -6757,7 +6761,8 @@ async function teamPrefill(ctx: Ctx, actor: string, a: Record<string, any>) {
   if (!read.body || !read.body.steps.length) throw new ToolError("DELA's AI did not return a usable document. Nothing was prepared. Try again.");
   let body = read.body;
   body.type = "sop";
-  body.title = body.title || answers.name;
+  // Step 102: the name the attorney typed is the title (check 44: DELA's own title replaced it)
+  body.title = answers.name || body.title;
   for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, []);
   // Whatever the AI wrote, no contact detail and no credential stays, and every step is DELA's suggestion until the attorney confirms it
   body = eachText(body, (x) => stripContact(scrubCredentials(x).text).text);

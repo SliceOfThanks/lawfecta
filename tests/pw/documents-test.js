@@ -414,9 +414,12 @@ async function makeMember(bd, side, plan) {
       ok(st.fields === 0 && st.tags.length >= 1, "a step shows its text and small tags, with no boxes open: " + JSON.stringify(st.tags));
       await dela(p).getByRole("button", { name: "Details of step 1" }).click();
       await dela(p).getByLabel("System for step 1").fill("Clio Manage");
+      // Step 102: an SOP step says what it hands on, too (check 44)
+      await dela(p).getByLabel("Hands on to, step 1").fill("The search results, in the matter notes, for the Attorney");
       await dela(p).getByRole("button", { name: "Done", exact: true }).click();
       st = await sr(p, `const c = r.querySelector(".dp-step"); return { open: !!c.querySelector(".dp-details"), tags: [...c.querySelectorAll(".dp-tag")].map((x) => x.textContent) }`);
       ok(!st.open && st.tags.includes("Clio Manage"), "Details opens the step's boxes; what was set shows as a tag when it closes: " + JSON.stringify(st.tags));
+      ok(st.tags.includes("Handoff: The search results, in the matter notes, for the Attorney"), "Fix step 102: an SOP step's hand-on is typed under Details and shows as a tag: " + JSON.stringify(st.tags));
       // Steps move by button and by dragging
       await dela(p).getByRole("button", { name: "Move step 1 down" }).click();
       ok((await dela(p).getByRole("textbox", { name: "Step 1", exact: true }).innerText()).trim() === was2.trim(), "Move down swaps a step with the next one");

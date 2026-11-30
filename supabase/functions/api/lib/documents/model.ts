@@ -318,6 +318,25 @@ function notVerb(text: string): boolean {
 const NOT_VERB = /^(the|a|an|this|that|these|our|your|their|it|if|when|after|before|once|client|clients|attorney|paralegal|staff|we|you|they|he|she|there|all|each|every|step|note|in|on|for|to)\b/i;
 export const RULE_WORDS = /\b(rule|rules of|statute|code §|§|frcp|local rule|court rule|filing deadline|deadline to file|days (after|before|from) (service|filing|entry|judgment)|statute of limitations|limitations period)\b/i;
 const MENU_PLACEHOLDER = "[Add the menu path in your system]";
+// Step 102: every way DELA words a missing path ("[Add the Clio Manage menu path in your system]", "[Add the OneDrive save path ...]")
+const PATH_PLACEHOLDER = /\[(add|check)\b[^\]]*\b(path|menu|button)\b[^\]]*\]/i;
+// Any placeholder DELA leaves: "[Add where this lives]", "[Add ...]", "[Check this]"
+const ANY_PLACEHOLDER = /\[(add|check|fill in|insert)\b[^\]]{0,160}\]/gi;
+export function placeholdersIn(b: DocBody): string[] {
+  const seen = new Set<string>();
+  // A missing menu path has its own check ("Exact menu paths in your systems"), so it is not counted twice
+  for (const m of docText(b).matchAll(ANY_PLACEHOLDER)) { if (!PATH_PLACEHOLDER.test(m[0])) seen.add(m[0]); if (seen.size >= 50) break; }
+  return [...seen];
+}
+// Step 102: a help center's home page is not a menu path (check 44: "Open Docusign Support Center.; Use the support center page.")
+export function helpHomePath(p: string): boolean {
+  const s = String(p ?? "").trim();
+  return !!s && /\b(support|help)\s*(center|centre|site|page|home)\b/i.test(s) && !/[>›→]|\bclick\b|\bthen\b|\bselect\b|\bchoose\b/i.test(s.replace(/^open\s+/i, ""));
+}
+export function noHelpHomePaths(b: DocBody): DocBody {
+  for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = MENU_PLACEHOLDER;
+  return b;
+}
 
 export type CheckItem = { id: string; label: string; status: "pass" | "attention" | "blocking"; detail: string; fix: "code" | "ai" | "split" | "image" | ""; steps?: number[]; images?: string[] };
 export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: number; kpiMin: number; kpiMax: number; skipped: string[]; people?: Array<{ name: string; role: string }>;
@@ -362,13 +381,24 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     const named = c.people.filter((p) => p.name.trim().length >= 3 && new RegExp("\\b" + p.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(text)).map((p) => p.name);
     add("names", "Roles, not people's names", named.length > 0, "Names found: " + named.join(", ") + ". Use roles; people leave.", "code");
   }
+  // Step 102: a placeholder DELA left ("[Add where this lives]", "[Check this]") is still open work, so the panel never
+  // says every check passes while one is on the page
+  const open = placeholdersIn(b);
+  add("placeholders", "No placeholders left", open.length > 0, open.length + (open.length === 1 ? " placeholder is" : " placeholders are") + " still on the page, for example \"" + open[0] + "\". Fill them in, or take them out if they do not apply.", "");
   if (b.steps.length) {
     const verbs = b.steps.map((st, i) => (notVerb(st.text) ? i + 1 : 0)).filter(Boolean);
     add("verbs", b.type === "workflow" ? "Each stage starts with a verb" : "Each step starts with a verb", verbs.length > 0, "Steps " + verbs.join(", ") + " do not start with a verb.", "ai", "attention", verbs);
     const multi = b.steps.map((st, i) => (/\band then\b|;\s*\w|\.\s+[A-Z][a-z]+\s/.test(st.text) ? i + 1 : 0)).filter(Boolean);
     add("one_action", "One action per step", multi.length > 0, "Steps " + multi.join(", ") + " hold more than one action.", "ai", "attention", multi);
-    const noPath = b.steps.map((st, i) => (st.menu_path.includes(MENU_PLACEHOLDER) || st.text.includes(MENU_PLACEHOLDER) ? i + 1 : 0)).filter(Boolean);
-    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". DELA never invents one.", "");
+    // Step 102: any "[Add ... path ...]" wording counts, not only the one exact placeholder (check 44: "[Add the Clio Manage
+    // menu path in your system]" passed), and a help center's home page is not a path
+    const noPath = b.steps.map((st, i) => (PATH_PLACEHOLDER.test(st.menu_path) || PATH_PLACEHOLDER.test(st.text) || helpHomePath(st.menu_path) ? i + 1 : 0)).filter(Boolean);
+    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". DELA never invents one.", "", "attention", noPath);
+    // Step 102: what each step hands on, where the next step belongs to someone else (an SOP; a workflow has its own check)
+    if (b.type === "sop") {
+      const noHand = b.steps.map((st, i) => (i < b.steps.length - 1 && st.role && b.steps[i + 1].role && st.role !== b.steps[i + 1].role && !st.handoff.trim() ? i + 1 : 0)).filter(Boolean);
+      add("handoffs", "Each step says what it hands on", noHand.length > 0, "Steps " + noHand.join(", ") + " pass the work to another role. Say what they hand on, to whom and where, under the step's \"Details\".", "ai", "attention", noHand);
+    }
   }
   // Legal guardrails and RACI (blocking)
   if (usesRaci(b.type)) {
@@ -392,8 +422,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   }
   // Court rules, statutes and filing deadlines need a link and a verify-by date
   const today = new Date().toISOString().slice(0, 10);
-  const ruleSteps = b.steps.map((st, i) => (RULE_WORDS.test(st.text) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
-  const timingRule = RULE_WORDS.test(b.timing) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
+  // Step 102: a rule named on the step or on Timing counts too (check 44: "Family Code 2104" with no link passed)
+  const named = (r: Rule | null) => !!(r && (r.name || r.link));
+  const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
+  const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
     (ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "Timing") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA never states a deadline from memory.", "", "attention", ruleSteps);
   const stale = [...b.steps.map((x) => x.rule), b.timing_rule].filter((r) => r?.verify_by && r.verify_by < today).length;
@@ -464,8 +496,9 @@ export function guessLifecycle(text: string): string {
   if (/intake|inquir|lead|conflict|consult/.test(t)) return "INT";
   if (/engagement|onboard|welcome|retain(er)? agreement/.test(t)) return "ENG";
   if (/trust|invoice|bill|collect|fee|payment|retainer|reconcil/.test(t)) return "BIL";
-  if (/clos|retention|archiv|disengage/.test(t)) return "CLS";
-  if (/draft|document|filing|file with|e-?fil|pleading|contract|motion/.test(t)) return "DOC";
+  // Step 102: "disclosure" holds the letters "clos"; only closing words count (check 44)
+  if (/\bclos(e|es|ed|ing|ure)\b|retention|archiv|disengage/.test(t)) return "CLS";
+  if (/draft|document|filing|file with|e-?fil|pleading|contract|motion|\bserv(e|ice)\b|disclosure|declaration|petition/.test(t)) return "DOC";
   if (/matter|calendar|deadline|docket|case manag/.test(t)) return "MAT";
   return "ADM";
 }
@@ -575,7 +608,8 @@ function raciTable(b: DocBody): Block | null {
 function stepLine(st: DocStep, b: DocBody): string {
   const bits = [st.role && "Role: " + st.role, st.system && "System: " + st.system, st.menu_path && "Where: " + st.menu_path, st.minutes && "About " + st.minutes + " min",
     st.rule && (st.rule.name || st.rule.link) && "Rule: " + [st.rule.name, st.rule.link].filter(Boolean).join(" ") + (st.rule.verify_by ? " (verify by " + st.rule.verify_by + ")" : "")].filter(Boolean);
-  const wf = b.type === "workflow" ? [st.handoff && "Handoff: " + st.handoff, st.target_time && "Target time: " + st.target_time, st.linked_sop && "SOP: " + st.linked_sop].filter(Boolean) : [];
+  const wf = b.type === "workflow" ? [st.handoff && "Handoff: " + st.handoff, st.target_time && "Target time: " + st.target_time, st.linked_sop && "SOP: " + st.linked_sop].filter(Boolean)
+    : st.handoff ? ["Hands on: " + st.handoff] : []; // Step 102: an SOP step says what it hands on, too
   return (st.stage ? st.stage + ": " : "") + st.text + (st.attorney_decides ? " ATTORNEY DECIDES." : "") + (bits.length || wf.length ? "\n" + [...bits, ...wf].join("; ") : "");
 }
 export function blocks(b: DocBody, m: DocMeta): Block[] {
