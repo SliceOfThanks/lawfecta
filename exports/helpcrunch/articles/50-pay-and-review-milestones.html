@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay and review work (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="49-trusted-bench.html">Previous</a> &nbsp; <a href="51-cancel-and-refunds.html">Next ›</a></span></p><h1>Pay and review work</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>DELA: Paying for work</span><b>Article title</b><span>Pay and review work</span><b>Short description</b><span>Each milestone is paid before work starts. When work is delivered, DELA checks it and you accept it or ask for changes.</span><b>For</b><span>Attorneys</span><b>Numbers</b><span>Prices and limits filled in on 2026-11-30. Check them if a price changes.</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>How to pay a milestone, review a delivery, and accept or ask for changes.</p>
+<h2>What it is</h2>
+<p>Work is split into <strong>milestones</strong>. You pay each one before it starts; the money is held until you accept the work. DELA checks each delivery against what was agreed.</p>
+<ol><li>Pay the milestone</li><li>Freelancer delivers</li><li>DELA checks</li><li>You accept</li><li>Freelancer is paid</li></ol>
+<h2>Why you would use it</h2>
+<p>You only release money for work that meets the agreement, and the freelancer knows the money is there.</p>
+<h2>How to use it</h2>
+<ol>
+<li>After both sign, open the job. Click <strong>Review payment</strong> for milestone 1, check the total and pay.</li>
+<li>When work is delivered, click <strong>Review deliverable</strong>. Read <strong>DELA's check, point by point</strong> and the score.</li>
+<li>If it is right, click <strong>Accept and release payment</strong>. Later milestones are charged to your saved card.</li>
+<li>If it is not, click <strong>Ask for changes</strong> and say what to fix.</li>
+</ol>
+<h2>The goal</h2>
+<p>Each milestone is accepted and paid, and the job is completed.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>You have 7 days to review, with 2 rounds of changes included.</li>
+<li>A score of 90 or more passes DELA's check. You still decide.</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>Silence never pays out: work is only paid when you accept it.</li>
+<li>The client fee is charged with each milestone (see <strong>Fees, minimums and refunds</strong>).</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>You and the freelancer disagree:</strong> ask for changes first, then open a dispute (see <strong>Disputes and chargebacks</strong>).</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>Cancel an engagement</strong></li>
+<li><strong>Reviews</strong></li>
+</ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="49-trusted-bench.html">Previous</a> &nbsp; <a href="51-cancel-and-refunds.html">Next ›</a></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>

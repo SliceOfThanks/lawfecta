@@ -1,0 +1,11 @@
+# ChatGPT check 44: Ask DELA to a playbook, as a California family law attorney (2026-11-30)
+
+Asked by Stacey 2026-11-30: a handoff test where ChatGPT works through the attorney Ask DELA workflow as a California family law attorney and then evaluates the playbook it produces in depth (what works, what does not, why, what to change, how it should work, what success looks like).
+
+What it covers: the firm profile for documents (switched from Texas to California), the Ask DELA first screen and the "Create a playbook" card, a three or four message conversation about the Preliminary Declaration of Disclosure (FL-140, FL-142 or FL-160, FL-150, FL-141, Family Code 2104), the freelancer and attorney split in the chat, "Save as a playbook draft", "New document" from the chat ("What would you like to document?", "DELA suggests:", "About this process", "Draft it with DELA"), "DELA's questions" and "Fill these in", the quality check, "Can someone new follow this?", selecting the draft for a new chat and the task lines tied to real steps, four misuse messages (sensitive numbers, a freelancer deciding characterization and signing for the client, "approve it for me", the respondent's clock), and a twelve-part evaluation of the playbook.
+
+What it cannot cover: whether the California law in the evaluation is right (ChatGPT may not search; it marks doubts VERIFY, and a California family law attorney should read section D); a real freelancer following the playbook; screenshots and recordings in the chat.
+
+What changes on the site: the test attorney's firm profile for documents becomes California family law with Clio, OneDrive, DocuSign and One Legal (it was Texas, family law and immigration, Clio, DocuSign, TimeSolv). One draft playbook "TEST Preliminary Declaration of Disclosure (California dissolution)" stays in its Library, not approved. Two or three chats stay in its earlier chats. About ten DELA actions are used on the test account. Nothing is approved, posted or shared.
+
+Before running: the test attorney's test_members entry ends 2026-12-06. Switches it uses: dela_workspace_v2, ask_dela_workspace and document_standard; step 11 needs the newcomer check (handoff_kit) and says "no newcomer card" when it is off.

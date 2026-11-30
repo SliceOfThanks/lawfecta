@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Keeping work on Lawfecta (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="20-reviews.html">Previous</a> &nbsp; <a href="22-sensitive-data.html">Next ›</a></span></p><h1>Keeping work on Lawfecta</h1><div class="card"><div class="fields"><b>Category</b><span>Platform Overview</span><b>Section</b><span>DELA: money, agreements and safety</span><b>Article title</b><span>Keeping work on Lawfecta</span><b>Short description</b><span>Work found on Lawfecta is agreed, done and paid on Lawfecta. Messages, proposals and profiles are checked for attempts to move work or payment elsewhere.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>What the off-platform rule is, why it exists, and what DELA does when a message breaks it.</p>
+<h2>What it is</h2>
+<p>Work that starts on Lawfecta stays on Lawfecta: the agreement, the messages, the meetings and the payment. Contact details are removed from profiles, and messages and proposals that try to move work or payment elsewhere are held for the Lawfecta Team.</p>
+<h2>Why you would use it</h2>
+<ul>
+<li>Attorneys keep the protection of the written agreement, held payments, DELA's check of each delivery and the dispute center.</li>
+<li>Freelancers keep guaranteed payment for accepted work, reviews that build their reputation, and support if something goes wrong.</li>
+</ul>
+<h2>How to use it</h2>
+<ol>
+<li>Talk, meet and share files inside DELA: the Inbox, Meetings and the job's files.</li>
+<li>Agree the price and scope in the proposal and the agreement.</li>
+<li>Pay and get paid through the milestones on the job.</li>
+<li>If DELA shows <strong>Before you send:</strong> on a draft, read the reminder and change the message.</li>
+</ol>
+<h2>The goal</h2>
+<p>Every job has a written agreement, a payment record and a full history, so both sides are protected.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>Use <strong>Book a call</strong> for a video call inside DELA instead of sharing a phone number.</li>
+<li>Use repeat hiring, the bench and monthly work to keep working with the same person on Lawfecta.</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>Clear attempts to move work or payment off Lawfecta are held for the Team and are not sent.</li>
+<li>Repeated breaks of the rule can lead to the account being suspended.</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>Your message was held:</strong> the Team reviews it. Rewrite it without contact details or payment outside Lawfecta.</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>Messages and the Inbox</strong></li>
+<li><strong>Fees, minimums and refunds</strong></li>
+</ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="20-reviews.html">Previous</a> &nbsp; <a href="22-sensitive-data.html">Next ›</a></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>

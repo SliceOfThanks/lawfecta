@@ -2373,9 +2373,13 @@
         var turns = chatEl.querySelectorAll(".dw-turn.ai"), newest = turns[turns.length - 1];
         if (newest && newest.scrollIntoView) { try { newest.scrollIntoView({ block: "nearest" }); } catch (e) { /* older browsers */ } }
       }
+      // Step 102: the first answer of a new chat is said too, so the line does not stay on "checking" (check 44)
+      else if (dwLive.textContent.indexOf("DELA is checking") === 0) dwSay("DELA answered. " + lastM.content);
       dw.saidN = chat.id + ":" + chat.messages.length;
     }
     else if (dw.page === "chat" && chat.busy) dwSay("DELA is checking your message, then answering.");
+    // Step 102: the line never stays on "checking" once DELA has answered or stopped the message (check 44)
+    else if (dw.page === "chat" && !chat.busy && dwLive.textContent.indexOf("DELA is checking") === 0) dwSay(chat.problem ? "DELA did not send your message. Read the note under the message box." : "");
     dwFocusBack(); setTimeout(dwFocusBack, 350); setTimeout(dwFocusBack, 1200);
   }
   // Screen 1, as Stacey's mockup of 2026-11-23 draws it ("needs to be done EXACTLY (colors & all)"; step 77). A new chat
@@ -2755,7 +2759,7 @@
     search.addEventListener("input", function () { dw.q = search.value; paint(); });
     if (dw.lib) paint(); else dwLoadLib(function () { if (dw.page === "playbooks" && body.parentNode) paint(); });
     // The right column
-    var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for DELA" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA uses only the playbooks you choose here, and only approved ones you may read." }));
+    var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for DELA" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA uses only the playbooks you choose here. A draft is marked as a draft, and DELA never treats it as the firm's approved process." }));
     if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on an approved playbook." }));
     chat.docs.forEach(function (d) {
       sel.appendChild(h("div", { class: "dw-ctx on" }, h("div", { class: "row", style: "gap:8px" }, h("b", { class: "grow", text: d.title + (d.approved ? " (v" + d.version + ")" : "") }), dwTag("Selected", "ready")), h("span", { class: "hsub", text: chatDocLine(d) })));
@@ -15081,8 +15085,9 @@
         roles: roles.filter(function (r) { return r.on; }).map(function (r) { return { name: r.name, kind: r.kind, person_id: r.person_id, email: r.email }; }) }).then(function (x) {
         go.disabled = false;
         if (!x.ok) { D.toast(app, DOC_ERR[x.reason] || failText(x), true); return; }
-        D.toast(app, (x.unassigned || []).length ? "Saved. No one holds: " + x.unassigned.join(", ") + ". Reminders for their documents go to the firm owner." : "Saved");
+        // Step 102: the page redraws first, then the message shows (check 44: the redraw cleared "Saved")
         if (onSaved) onSaved();
+        D.toast(app, (x.unassigned || []).length ? "Saved. No one holds: " + x.unassigned.join(", ") + ". Reminders for their documents go to the firm owner." : "Saved");
       }).catch(function (e) { go.disabled = false; pbFail(e); });
     });
     host.appendChild(h("div", { class: "card" }, h("h2", { text: "Your firm profile for documents" }),
@@ -16394,7 +16399,7 @@
       if (st.role) tags.appendChild(h("span", { class: "dp-tag", text: st.role }));
       if (st.system) tags.appendChild(h("span", { class: "dp-tag", text: st.system }));
       if (st.menu_path) tags.appendChild(h("span", { class: "dp-tag", text: "Where: " + st.menu_path }));
-      if (wf && st.handoff) tags.appendChild(h("span", { class: "dp-tag", text: "Handoff: " + st.handoff }));
+      if (st.handoff) tags.appendChild(h("span", { class: "dp-tag", text: "Handoff: " + st.handoff }));
       if (wf && st.target_time) tags.appendChild(h("span", { class: "dp-tag", text: "Target: " + st.target_time }));
       if (wf && st.linked_sop) tags.appendChild(h("span", { class: "dp-tag", text: "SOP: " + st.linked_sop }));
       if (st.rule && (st.rule.name || st.rule.link)) tags.appendChild(h("span", { class: "dp-tag", text: "Rule: " + (st.rule.name || st.rule.link) + (st.rule.verify_by ? " (verify by " + st.rule.verify_by + ")" : "") }));
@@ -16432,7 +16437,7 @@
         nj.addEventListener("change", function () { st.not_judgment = nj.checked; });
         body.appendChild(h("div", { class: "dp-details", role: "group", "aria-label": "Details of " + word + " " + n },
           h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
-          wf ? h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {})), field("Target time", tIn(st, "target_time", "Target time " + n, {})), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" }))) : null,
+          wf ? h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {})), field("Target time", tIn(st, "target_time", "Target time " + n, {})), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" }))) : h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
           h("div", { class: "row", style: "flex-wrap:wrap" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
             st.attorney_decides ? null : h("label", { style: "display:flex;gap:6px;font-weight:400" }, nj, h("span", { text: "Not a judgment step" }))),
           ruleFields(st, "rule", false),
@@ -17190,6 +17195,7 @@
       role.addEventListener("change", function () { st.role = role.value; });
       c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for step " + (i + 1), { ro: ro })), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for step " + (i + 1), { ro: ro, ph: "[Add the menu path in your system]" }))));
       if (wf) c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + (i + 1), { ro: ro })), field("Target time", tIn(st, "target_time", "Target time " + (i + 1), { ro: ro })), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + (i + 1), { ro: ro, ph: "For example INT-01" }))));
+      else c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, step " + (i + 1), { ro: ro }))));
       var ad = h("input", { type: "checkbox", checked: !!st.attorney_decides, disabled: ro, "aria-label": "Attorney decides, step " + (i + 1) });
       ad.addEventListener("change", function () { st.attorney_decides = ad.checked; if (ad.checked) st.not_judgment = false; drawDocument(); });
       var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, disabled: ro, "aria-label": "Not a judgment step, step " + (i + 1) });
@@ -19618,7 +19624,9 @@
               staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
           c.appendChild(facts([
             ["Published price", cur ? priceText(cur) : "Not one of the standard plans"],
-            ["Platform fee on jobs", cur ? (cur.fee_bps / 100) + "%" : "See your agreements"],
+            // Step 97b: a custom plan lowers the fee; the page shows the fee this member is charged, with the plan's name
+            ["Platform fee on jobs", r.custom ? (r.custom.fee_bps / 100) + "% with your \"" + r.custom.name + "\" plan" + (r.custom.ends_on ? ", until " + D.date(r.custom.ends_on) : "") + " (the standard fee is " + (r.standard_fee_bps / 100) + "%)"
+              : cur ? (cur.fee_bps / 100) + "%" : "See your agreements"],
             ["What you are billed", billedText()],
             ["Next renewal", bill.ok && bill.membership && bill.membership.next_due ? D.date(bill.membership.next_due) : bill.ok ? "No renewal date on record" : "Could not be loaded just now"]]));
           c.appendChild(h("p", { class: "small muted", text: "The published price is the plan's list price. What you are billed and the renewal date come from the Lawfecta website's billing for your account; DELA never estimates them." }));

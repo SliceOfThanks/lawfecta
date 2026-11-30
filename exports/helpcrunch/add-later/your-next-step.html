@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your next step on Home (HelpCrunch export)</title><style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--accent:#2f6fe4;--pink:#a3195b}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#eef1f5;--muted:#a3abb8;--line:#2c323d;--accent:#7aa7ff;--pink:#f19ab8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:16px 0}
+.fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:15px}
+.fields b{color:var(--muted);font-weight:600}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.copied{color:#1f8a4c;font-weight:600;margin-left:10px}
+.article img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.cat{font-size:22px;margin:28px 0 6px;color:var(--pink)} .sec{font-size:17px;margin:14px 0 4px}
+.tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
+.nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.pics li{margin:4px 0}
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span></span></p><h1>Your next step on Home</h1><div class="card"><div class="fields"><b>Category</b><span>(add later)</span><b>Section</b><span>(add when the feature opens to everyone)</span><b>Article title</b><span>Your next step on Home</span><b>Short description</b><span>While your workspace is not finished, Home shows one card with your one next step and a button that does it or opens the right place.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>What the card at the top of Home asks you to do next, and what the reminder emails link to.</p>
+<h2>What it is</h2>
+<p>While your workspace is not finished, Home shows one card with one next step: what it is, what it gives you, and one button. The day 2 and day 7 reminder emails name the same step.</p>
+<h2>Why you would use it</h2>
+<p>You never have to work out what is missing. One step at a time.</p>
+<h2>How to use it</h2>
+<ol>
+<li>Open <strong>Home</strong>. Near the top is the card <strong>Complete your profile</strong>, <strong>One thing left</strong> or <strong>Almost ready</strong>.</li>
+<li>Read the next step and what it gives you.</li>
+<li>Click the dark red button. Some steps happen right there; others open the page where the step is.</li>
+<li>The card moves on to the next step. When nothing is left, it goes away.</li>
+</ol>
+<h2>The goal</h2>
+<p>No card on Home: your workspace is complete.</p>
+<h2>Use it to full capacity</h2>
+<ul>
+<li>Use <strong>Open my profile</strong> on the card to see every detail at once.</li>
+</ul>
+<h2>Rules and common mistakes</h2>
+<ul>
+<li>A link in an email never does a step for you. It only brings you to the button.</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>The email's step is already done:</strong> Home says so and shows what is next.</li>
+</ul>
+<h2>Related</h2>
+<ul>
+<li><strong>What DELA is and how it works</strong></li>
+<li><strong>Notifications and emails</strong></li>
+</ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span></span></p></main><script>
+function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
+try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}
+fallback();
+function fallback(){var r=document.createRange();r.selectNodeContents(shown);var s=window.getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');done();}catch(e){document.getElementById('copied').textContent='Press Ctrl+C (Cmd+C on a Mac) to copy the selected article.';}}}
+</script></body></html>

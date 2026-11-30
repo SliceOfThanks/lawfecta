@@ -568,7 +568,8 @@ Deno.test("step 78: task lines are read in code and tied to real steps of the do
   assertEquals([r.tasks[0].doc_id, r.tasks[0].step_text], ["d1", "Send the questionnaire"], "each task carries the real step's own words");
   assertEquals(readPlan("TASK: DELEGATE | New Client Intake | 1 | A | b", [{ ...docs[0], steps: [] }]).tasks, [], "no numbered list was sent, so nothing can be tied to a step");
   assertEquals(readPlan("TASK: DELEGATE | New Client Intake | 1 | A | b", []).tasks, [], "no document, no tasks");
-  assertEquals(readPlan(Array.from({ length: 12 }, () => "TASK: DELEGATE | New Client Intake | 1 | A | b").join("\n"), docs).tasks.length, 1);
+  // Step 102: a repeated line counts once, and the "Attorney decides" step 2 is added under "Keep with an attorney"
+  assertEquals(readPlan(Array.from({ length: 12 }, () => "TASK: DELEGATE | New Client Intake | 1 | A | b").join("\n"), docs).tasks.map((t) => [t.kind, t.step]), [["delegate", 1], ["keep", 2]]);
 });
 
 Deno.test("step 78: an answer keeps its checked sources, and they come back when the chat is opened again", async () => {
