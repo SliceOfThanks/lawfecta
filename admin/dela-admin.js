@@ -735,12 +735,12 @@
   }
 
   // Step 97b: custom plans. A name and a lower fee for one side, on top of the member's own standard plan.
-  function customPlans(host) {
+  function customPlans(host, said) {
     api.get("/admin/custom-plans").then(function (r) {
       var d = r.data || {}, list = d.plans || [], std = d.standard || {};
       var side = h("select", { id: "cp-side" }, h("option", { value: "attorney", text: "Attorneys (the client-side fee, standard " + D.pct(std.attorney || 0) + ")" }), h("option", { value: "freelancer", text: "Freelancers (the freelancer-side fee, standard " + D.pct(std.freelancer || 0) + ")" }));
-      var name = h("input", { id: "cp-name", type: "text", maxlength: "80", placeholder: "CoLab Partner" });
-      var fee = h("input", { id: "cp-fee", type: "number", min: "0", max: "100", step: "0.01", placeholder: "3" });
+      var name = h("input", { id: "cp-name", type: "text", maxlength: "80", placeholder: "For example: CoLab Partner" });
+      var fee = h("input", { id: "cp-fee", type: "number", min: "0", max: "100", step: "0.01" });
       var end = h("input", { id: "cp-end", type: "date" });
       var make = h("button", { class: "blue", type: "button", id: "cp-create" }, "Create as a draft");
       var form = h("div", { id: "cp-form", hidden: true, class: "card", style: "margin:10px 0" },
@@ -757,18 +757,20 @@
         if (fee.value.trim() === "" || !isFinite(pct) || pct < 0) { fail(new Error("bad_fee")); fee.focus(); return; }
         make.disabled = true;
         api.post("/admin/custom-plans/create", { side: side.value, name: name.value.trim(), fee_bps: Math.round(pct * 100), ends_on: end.value || "" }).then(check)
-          .then(function () { ok("Saved as a draft. Approve it to make it real."); customPlans(host); }).catch(function (e) { make.disabled = false; fail(e); });
+          .then(function () { customPlans(host, "Saved as a draft. Approve it to make it real."); }).catch(function (e) { make.disabled = false; fail(e); });
       });
       var add = ownerOnly(h("button", { class: "blue small", type: "button", id: "cp-new", onclick: function () { form.hidden = false; name.focus(); } }, "New custom plan"));
-      var act = function (path, data, done, btn) { if (btn) btn.disabled = true; api.post(path, data).then(check).then(function () { ok(done); customPlans(host); }).catch(function (e) { if (btn) btn.disabled = false; fail(e); }); };
+      var act = function (path, data, done, btn) { if (btn) btn.disabled = true; api.post(path, data).then(check).then(function () { customPlans(host, done); }).catch(function (e) { if (btn) btn.disabled = false; fail(e); }); };
+      var people = function (n) { return n + (n === 1 ? " member" : " members"); };
       var cards = list.map(function (p) {
         var bases = (d.bases || []).filter(function (b) { return b.side === p.side; });
         var badge = p.status === "draft" ? h("span", { class: "badge O", text: "Draft: nobody has it yet" }) : p.status === "retired" ? h("span", { class: "badge", text: "Retired" }) : p.ended ? h("span", { class: "badge O", text: "Ended " + D.date(p.ends_on) }) : h("span", { class: "badge C", text: "Approved" });
         var c = h("div", { class: "card", "data-cp": p.code, style: "margin:10px 0" },
           h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("h3", { style: "margin:0", text: p.name }), badge),
+          p.status === "retired" ? h("p", { style: "margin:6px 0", text: "Retired" + (p.retired_at ? " on " + D.date(p.retired_at) : "") + ". It gave " + (p.side === "attorney" ? "attorneys (client side)" : "freelancers") + " a platform fee of " + D.pct(p.fee_bps) + ". Nobody is on it now; it is kept for the record." }) :
           h("p", { style: "margin:6px 0" }, h("b", { text: D.pct(p.fee_bps) }), " platform fee for " + (p.side === "attorney" ? "attorneys (client side)" : "freelancers") + ". The standard fee is " + D.pct(p.standard_fee_bps) + "."
             + (p.ends_on && !p.ended ? " Ends " + D.date(p.ends_on) + "." : "") + (p.bd_plan_id ? " Linked to website plan " + p.bd_plan_id + ", which gives " + (p.base_name || p.base_code) + "." : "")));
-        if (!isOwner || p.status === "retired") { if ((p.members || []).length) c.appendChild(h("p", { class: "small muted", text: p.members.length + " member(s) on it." })); return c; }
+        if (!isOwner || p.status === "retired") { if ((p.members || []).length) c.appendChild(h("p", { class: "small muted", text: people(p.members.length) + " on it." })); return c; }
         if (p.status === "draft") {
           var ap = h("button", { class: "blue small", type: "button" }, "Approve");
           ap.addEventListener("click", function () { if (confirm("Approve \"" + p.name + "\"? Members you give it to are charged " + D.pct(p.fee_bps) + " instead of " + D.pct(p.standard_fee_bps) + " on new agreements. The fee cannot be changed afterwards.")) act("/admin/custom-plans/approve", { code: p.code }, "Approved", ap); });
@@ -788,7 +790,7 @@
         var who = h("input", { type: "number", min: "1", step: "1", placeholder: "Member number", "aria-label": "Member number to give " + p.name + " to", style: "max-width:170px" });
         var give = h("button", { class: "small", type: "button" }, "Give to this member");
         give.addEventListener("click", function () { if (!who.value.trim()) { who.focus(); return; } act("/admin/custom-plans/give", { bd_member_id: who.value.trim(), side: p.side, code: p.code }, "Given. Their new agreements use " + D.pct(p.fee_bps) + ".", give); });
-        c.appendChild(h("p", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, who, give, h("span", { class: "small muted", text: "The member number is on the Members page. They keep their own plan and limits." })));
+        c.appendChild(h("p", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, who, give, h("span", { class: "small muted", text: "The member number is on the Members page. They keep their own plan and limits. The fee applies to their " + (p.side === "attorney" ? "attorney" : "freelancer") + " work only: a member with both workspaces sees it on the Subscription page of their " + (p.side === "attorney" ? "attorney" : "freelancer") + " workspace." })));
         var bd = h("input", { type: "number", min: "1", step: "1", value: p.bd_plan_id ? String(p.bd_plan_id) : "", placeholder: "Website plan number", "aria-label": "Website plan number for " + p.name, style: "max-width:190px" });
         var base = h("select", { "aria-label": "The DELA plan that website plan gives" }, bases.map(function (b) { return h("option", { value: b.code, text: b.name }); }));
         if (p.base_code) base.value = p.base_code;
@@ -798,7 +800,7 @@
           h("p", { class: "small muted", text: "Everyone on that website plan gets this custom plan when they next sign in, on top of the DELA plan you choose here. Use a website plan that does not give a DELA plan yet. Empty the number and click the button to remove the link." }),
           h("p", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, bd, base, link)));
         var ret = h("button", { class: "ghost small", type: "button" }, "Retire this plan");
-        ret.addEventListener("click", function () { if (confirm("Retire \"" + p.name + "\"? Its " + mem.length + " member(s) are charged the standard fee on new agreements from now on. Agreements already drafted keep their fee. This cannot be undone.")) act("/admin/custom-plans/retire", { code: p.code }, "Retired", ret); });
+        ret.addEventListener("click", function () { if (confirm("Retire \"" + p.name + "\"? Its " + people(mem.length) + (mem.length === 1 ? " is" : " are") + " charged the standard fee on new agreements from now on. Agreements already drafted keep their fee. This cannot be undone.")) act("/admin/custom-plans/retire", { code: p.code }, "Retired", ret); });
         c.appendChild(h("p", null, ret));
         return c;
       });
@@ -807,6 +809,7 @@
           h("p", { class: "muted", text: "A custom plan gives chosen members a lower platform fee, for example a partner group or founding members. Every standard plan keeps the standard fee." }),
           add ? h("p", null, add) : null, form,
           cards.length ? cards : h("p", { class: "muted", id: "cp-none", text: "No custom plan yet." }))));
+      if (said) ok(said);
     }).catch(fail);
   }
 

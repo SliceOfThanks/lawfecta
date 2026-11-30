@@ -123,7 +123,7 @@ const cardText = (p) => card(p).first().innerText();
     s = await open(browser, HELPER, "&tab=plans", "DELA-Admin"); p = s.page;
     await card(p).first().waitFor({ timeout: 10000 });
     t = await sr(p, "return r.querySelector('#custom-plans').innerText");
-    ok(t.includes(NAME) && t.includes("1 member(s) on it.") && !t.includes("New custom plan") && !t.includes("Retire this plan") && !t.includes("Give to this member"), "a team member who is not the owner sees the plan and how many have it, with no button to change anything");
+    ok(t.includes(NAME) && t.includes("1 member on it.") && !t.includes("New custom plan") && !t.includes("Retire this plan") && !t.includes("Give to this member"), "a team member who is not the owner sees the plan and how many have it, with no button to change anything");
     await s.ctx.close();
 
     // ---------- Take back, give again, retire ----------
@@ -139,11 +139,12 @@ const cardText = (p) => card(p).first().innerText();
     popups = [];
     await card(p).getByRole("button", { name: "Retire this plan" }).click();
     await card(p).locator(".badge", { hasText: "Retired" }).waitFor({ timeout: 8000 });
-    ok(popups.length === 1 && popups[0].includes("Its 1 member(s) are charged the standard fee on new agreements from now on") && popups[0].includes("cannot be undone"), "Retire asks first and says who is affected: " + popups[0]);
+    ok(popups.length === 1 && popups[0].includes("Its 1 member is charged the standard fee on new agreements from now on") && popups[0].includes("cannot be undone"), "Retire asks first and says who is affected: " + popups[0]);
     const end = (await sql(`select dela_plan_fee_bps(${person(ATT)}, 'attorney') a, (select status from custom_plans where name = '${NAME}') st, (select count(*)::int from side_profiles where custom_plan is not null and person_id = ${person(ATT)}) has`))[0];
     ok(end.a === 500 && end.st === "retired" && end.has === 0, "retired: the member is back on 5% and the plan is kept on record: " + JSON.stringify(end));
     t = await cardText(p);
-    ok(!t.includes("Give to this member") && !t.includes("Retire this plan"), "a retired plan has no buttons left");
+    ok(!t.includes("Give to this member") && !t.includes("Retire this plan") && t.includes("It gave attorneys (client side) a platform fee of 3%. Nobody is on it now; it is kept for the record."), "a retired plan has no buttons left and reads as past: " + t.replace(/\n/g, " | "));
+    ok(await sr(p, "return !r.querySelector('#cp-fee').placeholder"), "the fee box is empty, with no grey number that looks typed in");
     await s.ctx.close();
     console.log("\nALL " + passed + " CHECKS PASSED");
   } finally {
