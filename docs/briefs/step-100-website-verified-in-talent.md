@@ -44,7 +44,7 @@ Today Talent shows only people who opened DELA, filled the DELA profile, passed 
 1. Verified means **the member's own Verified setting in the website admin area**.
 2. Claim listings: **No, direct link only.** A verified member on a claim plan does not show in Talent.
 3. A verified member who never opened DELA: **show them**, with "Availability not confirmed yet". Attorneys can still invite them.
-4. Not answered. Default: the website mark does not count as an attorney's bar license check (attorneys do not appear in Talent).
+4. Attorneys: **"Attorneys shouldn't ever appear in Talent, they are not talent. If they are verified then their gigs can be posted."** So the website's Verified mark counts as the attorney's verification in DELA: a verified attorney may post gigs (and everything else a verified bar license allows). Attorneys never show in Talent.
 
 ## Success looks like
 - Owner: marks 707 verified on the website, clicks "Read now"; 707 shows in Talent.
