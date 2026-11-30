@@ -2,8 +2,8 @@
 // attorney's playbook passed every check while it still had placeholders, a statute with no link and wrong step numbers.
 //   deno test -A supabase/functions/api/playbook_quality_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { blocks, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, type DocBody } from "./lib/documents/model.ts";
-import { draftSystem, RULES } from "./lib/documents/ai.ts";
+import { blocks, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, timingCoversCases, triggerCases, type DocBody } from "./lib/documents/model.ts";
+import { draftSystem, memberNotices, readDocAnswer, RULES } from "./lib/documents/ai.ts";
 import { newcomerInput } from "./lib/documents/newcomer.ts";
 import { PLAN_MAX, readPlan, WORKSPACE_RULES } from "./lib/ai/ask.ts";
 import { notesForSystems, type FirmToolNote } from "./lib/tools/note.ts";
@@ -109,4 +109,49 @@ Deno.test("Fix step 102: the drafting and chat rules carry the new lines", () =>
   for (const words of ["Give every numbered step one TASK line", "never say a person may do it \"without supervision\"", "Never say you used a document", "the button \"Approve\"", "\"+ New Gig\""]) {
     assert(WORKSPACE_RULES.includes(words), "missing: " + words);
   }
+});
+
+// Step 103 (docs/briefs/step-103-playbook-gates.md): the fixes from check 44b
+Deno.test("Fix step 103: three of the same placeholder count as three", () => {
+  const b = disclosure();
+  b.before_you_start.push("Questionnaire [Add where this lives]", "Packet template [Add where this lives]", "Naming rule [Add where this lives]");
+  const ph = item(b, "placeholders");
+  assertEquals(placeholdersIn(b).length, 3);
+  assert(ph.detail.startsWith("3 placeholders are still on the page"), "check 44b said \"1 placeholder\": " + ph.detail);
+});
+
+Deno.test("Fix step 103: Timing names a start point for every case in the Trigger", () => {
+  const trig = "The Petition for Dissolution (FL-100) is filed in a new matter where the firm represents the petitioner, or the firm files a Response (FL-120) for the respondent.";
+  assertEquals(triggerCases(trig).length, 2);
+  assertEquals(triggerCases("The client calls or emails the office"), [], "an everyday \"or\" is not two cases");
+  const b = disclosure();
+  b.trigger = trig;
+  b.timing = "Serve within 60 days after the Petition is filed under Family Code 2104, and route the packet to the Attorney for review by day 40.";
+  assertEquals(item(b, "branch_timing").status, "attention", "check 44b: the respondent was told to count from the Petition");
+  b.timing = "Petitioner: count 60 days from filing the FL-100. Respondent: count 60 days from filing the FL-120, or as the attorney directs.";
+  assert(timingCoversCases(b.timing));
+  assertEquals(item(b, "branch_timing"), undefined);
+});
+
+Deno.test("Fix step 103: an attorney's decision and a freelancer's drafting are not one step", () => {
+  const b = disclosure();
+  assertEquals(item(b, "decision_split").status, "pass", "the attorney's own decision step is fine");
+  b.roles.push("Outsourced freelancer");
+  b.steps[1] = { ...b.steps[1], role: "Outsourced freelancer", attorney_decides: true, raci: { "Outsourced freelancer": "R", Attorney: "A" } as never };
+  const d = item(b, "decision_split");
+  assertEquals([d.status, d.steps, d.fix], ["attention", [2], ""], "check 44b, step 7: form choice and drafting in one step");
+});
+
+Deno.test("Fix step 103: DELA's notes about its own workings stay off the page", () => {
+  assertEquals(memberNotices(["Converted the draft playbook into the requested SOP JSON structure.", "Removed a client name and used [Client Name]."]), ["Removed a client name and used [Client Name]."]);
+  assertEquals(readDocAnswer({ document: { type: "sop", title: "X" }, notices: ["Mapped the fields to the schema"] }).notices, []);
+});
+
+Deno.test("Fix step 103: the rules for who signs, split decisions, proof and stops", () => {
+  for (const words of ["say what to count from for every case", "an attorney's approval is a separate step", "Never put an attorney's decision and another role's work in one step", "what proof is kept", "a flag alone is not enough", "never pauses the firm's own deadlines"]) {
+    assert(RULES.includes(words), "missing: " + words);
+  }
+  for (const words of ["a client signs the client's own declarations", "gives no legal advice to the client"]) assert(WORKSPACE_RULES.includes(words), "missing: " + words);
+  const b = disclosure();
+  assert(!item(b, "rules").detail && checkDoc({ ...b, timing_rule: { name: "Family Code 2104", link: "", verify_by: "" } }, CTX).items.find((i) => i.id === "rules")!.detail.includes("does not check them"));
 });
