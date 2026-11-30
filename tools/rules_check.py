@@ -110,7 +110,7 @@ def check(files):
                     add(f, n, "money-cents", f"Money is stored in whole cents (bigint or int), not {m.group(3)} ({m.group(1)}).")
 
         # No hard-coded prices in code people see; numbers come from settings
-        if (f.startswith(("app/", "admin/", "shared/", "refer/", "supabase/functions/")) and f.endswith((".js", ".ts")) and not is_test(f)):
+        if (f.startswith(("app/", "admin/", "shared/", "supabase/functions/")) and f.endswith((".js", ".ts")) and not is_test(f)):
             for n, line in enumerate(lines, 1):
                 if "rules-ok:" in line:
                     continue
@@ -147,7 +147,7 @@ def check(files):
                     add(f, n, "pin-versions", f"{m.group(1)} must name a version.")
 
         # Plain writing for Stacey: no em dashes in what she reads
-        if (f.startswith("docs/") or f in ("STATUS.md", "CLAUDE.md") or (f.startswith(("app/", "admin/", "shared/", "refer/")) and f.endswith(".js"))):
+        if (f.startswith("docs/") or f in ("STATUS.md", "CLAUDE.md") or (f.startswith(("app/", "admin/", "shared/")) and f.endswith(".js"))):
             for n, line in enumerate(lines, 1):
                 if EM_DASH in line:
                     add(f, n, "plain-writing", "No em dashes in anything Stacey or members read.")

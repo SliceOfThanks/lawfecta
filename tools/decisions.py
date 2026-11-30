@@ -38,8 +38,6 @@ def money(c):
 
 def show(item):
     v, unit = item["value"], item.get("unit", "")
-    if isinstance(v, dict):
-        return ", ".join(f"{k}: {show(dict(item, value=x))}" for k, x in v.items())
     if isinstance(v, bool):
         return "Yes" if v else "No"
     if unit == "cents":

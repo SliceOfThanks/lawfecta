@@ -7,10 +7,9 @@ import { newSessionToken, safeEqual, sessionHash } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { verifyPass } from "./lib/pass.ts";
-import { refundSale, saleKey, sendSale } from "./lib/partnero.ts";
 import { sendSms } from "./lib/sms/brevo.ts";
 
-export const VERSION = "api-0.5.0";
+export const VERSION = "api-0.4.0";
 
 export type Deps = {
   rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -165,73 +164,6 @@ async function readNotification(ctx: Ctx) {
   return json(ctx, { ok: !!(await rpc(ctx, "dela_notification_read", { p_person: s.person_id, p_id: id })) });
 }
 
-// ---------- Refer and earn (dashboard card, Refer and earn page, invite page) ----------
-// Any BD member may use it while the referrals switch lets them; it does not need DELA's access list.
-// Its sessions only work here, never in the DELA app.
-
-async function referStart(ctx: Ctx): Promise<Response> {
-  const why = str(ctx.body.why, 300);
-  if (why && !why.includes("pass_ok")) console.log("refer_why", why);
-  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
-  if (!ctx.body.pass) return json(ctx, { route: "signed_out", commit });
-  const now = ctx.deps.now?.() ?? Date.now();
-  const pass = await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET"), now) ?? await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET_NEXT"), now);
-  if (!pass) return json(ctx, { route: "signed_out", reason: "bad_pass", commit });
-  const token = newSessionToken();
-  const r = await rpc<Record<string, any>>(ctx, "dela_ref_start", {
-    p: {
-      bd_member_id: pass.uid, bd_plan_id: pass.sub, name: pass.name, email: pass.email, registered_at: pass.jn, jti: pass.jti, exp: pass.exp,
-      token_hash: await sessionHash(token), ip: ctx.ip, ua: str(ctx.req.headers.get("user-agent"), 300),
-    },
-  });
-  if (r?.route === "staging") return json(ctx, { route: "staging", api: ctx.deps.env("STAGING_API_URL") });
-  if (!r?.ok) return json(ctx, { route: r?.reason === "off" ? "off" : "denied", reason: r?.reason ?? "denied", commit });
-  const pause = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
-  if (pause?.pause?.all) return json(ctx, { route: "paused", message: pause.message, commit });
-  return json(ctx, { route: "here", session: token, data: r.data, commit, version: VERSION });
-}
-
-async function referMember(ctx: Ctx): Promise<{ person_id: string }> {
-  const tok = ctx.req.headers.get("x-dela-session") ?? "";
-  if (!tok.startsWith("ds_") || tok.length > 100) throw new HttpError(401, "signed_out");
-  const s = await rpc<Record<string, any> | null>(ctx, "dela_ref_resolve", { p_token_hash: await sessionHash(tok) });
-  if (!s) throw new HttpError(401, "signed_out");
-  if (!(s.staff ?? []).length) {
-    const p = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
-    if (p?.pause?.all) throw new HttpError(503, "paused");
-  }
-  return { person_id: s.person_id };
-}
-
-async function referMe(ctx: Ctx) {
-  const s = await referMember(ctx);
-  return json(ctx, { data: await rpc(ctx, "dela_ref_view", { p_person: s.person_id }) });
-}
-
-async function referSides(ctx: Ctx) {
-  const s = await referMember(ctx);
-  const sides = Array.isArray(ctx.body.sides) ? ctx.body.sides.slice(0, 2).map((x) => str(x, 20)) : [];
-  const r = await rpc<Record<string, any>>(ctx, "dela_ref_set_sides", { p_person: s.person_id, p_sides: sides });
-  return json(ctx, r, r?.ok ? 200 : 400);
-}
-
-async function referClaim(ctx: Ctx) {
-  const s = await referMember(ctx);
-  const r = await rpc<Record<string, any>>(ctx, "dela_ref_claim", {
-    p: { person_id: s.person_id, code: str(ctx.body.code, 20), affiliate_key: str(ctx.body.affiliate_key, 100), side: str(ctx.body.side, 20), source: str(ctx.body.source, 10), ip: ctx.ip },
-  });
-  return json(ctx, r, r?.ok ? 200 : 400);
-}
-
-// Public: the invite page shows the inviter's first name. It also says which code version to load.
-async function referCode(ctx: Ctx) {
-  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
-  const code = (ctx.url.searchParams.get("c") ?? "").slice(0, 20);
-  const r = code ? await rpc<Record<string, any>>(ctx, "dela_ref_lookup", { p_code: code }) : { ok: false, reason: "no_code" };
-  const signup = r?.signup_path ?? await rpc<string>(ctx, "dela_setting_text", { p_key: "referrals.signup_path", p_default: "/join" });
-  return json(ctx, { ...r, signup_path: signup, commit });
-}
-
 // ---------- Admin routes (Lawfecta Team) ----------
 
 type AdminRoute = (ctx: Ctx, actor: string) => Promise<unknown>;
@@ -253,7 +185,6 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/plans/history": (c, a) => rpc(c, "dela_admin_plan_history", { p_actor: a, p_plan: need((c.url.searchParams.get("plan") ?? "").slice(0, 40)) }),
   "/admin/pause": (c) => rpc(c, "dela_pause_state", {}),
   "/admin/control": (c, a) => control(c, a),
-  "/admin/referrals": (c, a) => rpc(c, "dela_admin_referrals", { p_actor: a }),
 };
 
 const ADMIN_POST: Record<string, AdminRoute> = {
@@ -286,11 +217,6 @@ const ADMIN_POST: Record<string, AdminRoute> = {
     p_actor: a, p_release: need(int(c.body.release_id)), p_action: need(str(c.body.action, 20)), p_password: need(str(c.body.password, 200), "wrong_password"), p_sms_ready: smsReady(c.deps),
   }),
   "/admin/control/setup": (c, a) => rpc(c, "dela_admin_setup_tick", { p_actor: a, p_item: need(str(c.body.item, 40)), p_done: c.body.done === true }),
-  "/admin/referrals/decide": (c, a) => rpc(c, "dela_admin_referral_decide", { p_actor: a, p_id: need(int(c.body.id)), p_action: need(str(c.body.action, 20)), p_reason: str(c.body.reason, 300) }),
-  "/admin/referrals/adjust": (c, a) => rpc(c, "dela_admin_credit_adjust", {
-    p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_cents: need(int(c.body.cents), "bad_amount"), p_reason: str(c.body.reason, 300), p_idem: need(str(c.body.idem, 80)),
-  }),
-  "/admin/referrals/block": (c, a) => rpc(c, "dela_admin_referral_block", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_blocked: c.body.blocked === true, p_reason: str(c.body.reason, 300) }),
 };
 
 const smsReady = (deps: Deps) => deps.env("BREVO_API_KEY").length > 0;
@@ -414,7 +340,6 @@ async function worker(ctx: Ctx) {
     await rpc(ctx, "dela_release_expire", {});
     await checkLive(ctx);
   }
-  await rpc(ctx, "dela_ref_expire", {});
   const jobs = await rpc<Array<Record<string, any>>>(ctx, "dela_job_lease", { p_limit: 25, p_lease_seconds: 120 }) ?? [];
   const done: Record<string, number> = {};
   for (const j of jobs) {
@@ -475,19 +400,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "send_code") return await sendCode(ctx, j);
   if (j.kind === "send_sms") return await sendText(ctx, String(j.payload?.to ?? ""), String(j.payload?.text ?? ""));
   if (j.kind === "daily_summary") { await rpc(ctx, "dela_daily_summary", {}); return { ok: true }; }
-  if (j.kind === "partnero_sale" || j.kind === "partnero_refund") return await partnero(ctx, j.kind, Number(j.payload?.referral_id));
   return { ok: false, retry: false, error: "unknown_job_kind" };
-}
-
-// Affiliate referrals to Partnero. Turning referrals.partnero_sync off stops anything still waiting.
-async function partnero(ctx: Ctx, kind: string, id: number) {
-  const r = await rpc<Record<string, any> | null>(ctx, "dela_ref_partnero_load", { p_id: id });
-  if (!r || !r.sync) return { ok: true };
-  const key = ctx.deps.env("PARTNERO_API_KEY");
-  const res = kind === "partnero_sale"
-    ? await sendSale({ key: saleKey(id), customerKey: r.customer_key, name: r.name, email: r.email, affiliateKey: r.affiliate_key, amountCents: Number(r.amount_cents) }, key, ctx.deps.fetch)
-    : await refundSale(saleKey(id), key, ctx.deps.fetch);
-  return res.ok ? { ok: true } : { ok: false, retry: res.retry, error: res.error };
 }
 
 async function sendText(ctx: Ctx, to: string, text: string) {
@@ -580,11 +493,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       case "GET /notifications": return await notifications(ctx);
       case "POST /notifications/read": return await readNotification(ctx);
       case "POST /worker": return await worker(ctx);
-      case "POST /refer/start": return await referStart(ctx);
-      case "GET /refer/me": return await referMe(ctx);
-      case "POST /refer/sides": return await referSides(ctx);
-      case "POST /refer/claim": return await referClaim(ctx);
-      case "GET /refer/code": return await referCode(ctx);
       case "POST /release/claim": return await releaseCi(ctx, "claim");
       case "POST /release/finish": return await releaseCi(ctx, "finish");
       case "POST /release/step": return await releaseCi(ctx, "step");

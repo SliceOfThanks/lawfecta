@@ -118,12 +118,6 @@
       bad_plan: "That plan does not fit this side.",
       signed_out: "Your sign in ended. Refresh the page.",
       server_error: "Something went wrong. Please try again.",
-      reason_needed: "Write a reason first.",
-      below_zero: "That would take the member's credit below zero.",
-      bad_amount: "Enter an amount in dollars and cents, up to 1,000 at a time.",
-      not_open: "That invite is already decided.",
-      not_qualified: "Only invites that earned credit can be taken back.",
-      bad_side: "Pick Attorney or Freelancer.",
     };
     return map[code] || "That did not work (" + code + ").";
   };

@@ -1,89 +1,114 @@
-# Feature brief: Refer and earn, with Partnero for affiliates
+# Feature brief: Affiliates and referrals with Partnero
 
-Step: 7b Part 1 (now, on the BD site). Part 2 (spending credit at DELA checkout) comes with payments in Step 6.
+Step: 7b, now split in two (Stacey 2026-10-27: start now on the current site, then connect to DELA)
+- Part 1 (now): Partnero on the current Lawfecta site in Brilliant Directories. Mostly setup, very little code.
+- Part 2 (later): DELA connects to the same Partnero programs, so links, history and credit carry over.
 Spec references: plans (Step 1), payments (Step 6), safety rules in CLAUDE.md (money in cents, append-only history, switches off)
-Status: approved to build (Stacey 2026-11-30: "Use your suggestions for the answers and start building", plus a widget on the member dashboard and a menu item)
+Status: draft, waiting on Stacey's answers
 
-## What changed after reviewing the build (2026-11-30)
-- DELA's BD site is hirelegalhelp.com (BD site 24325) through beta, so Refer and earn is built there. It moves with DELA to lawfecta.com after beta.
-- The BD plans are known: Bronze (plan 3, free), Silver (plan 7, $17 a month), Gold (plan 8, $35 a month). The payment gateway is still not visible.
-- Member credit is kept in DELA's own credit ledger, not in Partnero. DELA already has signed BD logins, settings, jobs, audit and email, so it can decide member rewards itself. Partnero is used for what it is best at: outside affiliates, their portal, commission and payouts. This needs one Partnero program, so the lower Partnero plan is enough.
-- The Partnero site and docs cannot be reached from the build sandbox, so the Partnero connection ships switched off (setting referrals.partnero_sync) and is checked on Staging once the account exists.
-- The current site only gets additions: a card on the member dashboard, one menu item, and two new pages (/refer and /invite). The sign up form is not changed; the referral code box lives in the Refer and earn card instead.
-
-## Answers used (Stacey: "use your suggestions")
-1. What earns a reward now: a new member's paid BD membership (Silver or Gold), still paid after 30 days. Later: DELA paid plans.
-2. Both programs: affiliates (cash, in Partnero) and members (credit, in DELA).
-3. Members: $25 credit to the member who refers and $25 to the new member, per paid sign up, cap $500 per person per side per year, final after 30 days, credit expires 12 months after DELA opens. Affiliates: 20% of the first payment, set in Partnero.
-4. Affiliates: anyone applies in Partnero, Stacey approves.
-5. Yes to additions only: Partnero's script goes on the new /invite page, not the whole site.
-6. Gateway unknown: DELA tells Partnero about the first payment itself when the referred member is seen on a paid plan for 30 days.
-7. Yes to a referral code, typed in the Refer and earn card (no change to the BD sign up form).
-8. Affiliate payouts through Partnero (PayPal or Wise).
-9. No Partnero account assumed yet.
-10. Yes, credit is recorded in DELA's own ledger from day one.
-11. Each side keeps its own credit.
-12. Credit is spent on DELA plans only.
-13. A lawyer reviews the program terms before the program opens to everyone.
+## The one rule that joins Part 1 and Part 2
+Partnero ties a sign up to a later payment through a "customer key". The key must be the same at sign up and at every payment.
+We use the BD member ID as the key from day one. DELA already knows every member by BD member ID, so when DELA is ready it sends payments under the same key and every referral made today stays attached to the right person. No import, no re-linking.
+(Email is the fallback only if BD cannot give us the member ID on the sign up thank-you page. Emails change; member IDs do not.)
 
 ## Who
-- Every BD member (not only DELA testers): gets a Refer and earn card on their dashboard and a Refer and earn page.
-- New members invited by a member: get welcome credit.
-- Affiliates: outside partners in Partnero, cash commission.
-- Lawfecta Team: switches the program on, watches referrals, rejects or reverses, corrects credit, blocks misuse.
+- Affiliates: outside partners (legal tech bloggers, bar groups, consultants, educators) who share a link and earn cash commission.
+- Members who refer a friend: attorneys and freelancers. Both the person who refers and the new member get credit.
+- Lawfecta Team: approves affiliates, watches results, pays commission, handles disputes.
+- Attorney and freelancer referrals are separate programs in DELA (Part 2), each with its own reward, because the two sides never mix.
 
 ## What
-- Dashboard card: "Give $25, get $25", the member's link with a Copy button, credit so far, and a link to the full page.
-- Refer and earn page (/refer, from the new menu item): pick the side you refer from (Attorney, Freelancer or both), a link per side, how it works, the people you referred and where each one stands, credit per side, and the terms.
-- Invite page (/invite?ref=CODE): "Stacey invited you to Lawfecta", a Join button and a Log in link. It remembers the code in this browser for 60 days.
-- New member: the card asks "Were you invited?" with the code filled in from the invite page (or typed), and the side they will use. Saving it links the two people.
-- Reward: when the new member has been on a paid plan for 30 days, both get credit on their own side, and both get a notice and an email.
-- Affiliates: the visit from a Partnero link is remembered by Partnero's own script on /invite. DELA links the new member to the affiliate and tells Partnero about the first payment.
-- Admin Referrals tab: totals, every referral, every credit entry, approve or reject a flagged referral, reverse a reward, correct credit, block a person.
+
+### Part 1: now, on the current site
+1. Partnero account with two programs: an affiliate program (cash) and a refer-a-friend program (credit).
+2. Partnero's tracking script added once to the site-wide header code in BD. This is an addition; no existing page or widget changes.
+3. One small snippet on the BD sign up thank-you page tells Partnero "this person just joined" with their BD member ID.
+4. Payments reach Partnero one of two ways (question 6 decides which):
+   a. Partnero's Stripe connection, if BD charges members through Lawfecta's own Stripe account and Partnero can match those charges; or
+   b. Zapier: BD "new membership payment" goes to Partnero "create transaction" with the same member ID and the payment ID (so refunds can be matched).
+5. Members get their referral link and see their referrals and earned credit in Partnero's member portal, linked from the site (for example from the member dashboard menu).
+6. Credit is "banked" now and spent later (see Credit below). Affiliates are paid cash through Partnero on a monthly schedule.
+
+### Part 2: later, inside DELA
+1. A referrals adapter in DELA (like the mail adapter), with Partnero as the provider. If Lawfecta ever leaves Partnero, only the adapter changes.
+2. DELA sends DELA plan payments and, after Step 6, DELA project fees to Partnero, through the job queue, once each, with the invoice ID. Refunds and chargebacks send a reversal.
+3. Partnero tells DELA when a reward is earned or reversed (signed webhook). DELA writes it to a credit ledger: integer cents, append-only, corrections are new records.
+4. "Refer and earn" card on Home for each side, showing the link, referrals and credit balance.
+5. Credit applies at DELA checkout (plans, and AI credits if you choose). Credit is never cash and is never paid out.
+6. Admin Referrals tab: switch, settings, recent events, errors in plain words, manual credit corrections (with reason, audit logged).
+
+## Credit (the part that builds excitement)
+Partnero's built-in rewards for Stripe are coupons on Stripe subscriptions. BD runs its own billing, so a Stripe coupon would likely not reach a BD renewal. That is why credit is held as a balance and spent later:
+- Before DELA opens: credit shows in Partnero's portal as earned. Message to members: "Your credit is saved and ready to use when DELA opens."
+- Option for now: we also record each reward in DELA's own ledger from day one (Part 1b, a small build on Staging, then Live), so Lawfecta owns the record and nothing depends on Partnero exports. Recommended.
+- Credit is a promise of future value, so it needs clear terms: cap per person, expiry, not cash, not transferable, ends if the account is closed for misuse.
 
 ## Where
-- BD (hirelegalhelp.com): widget DELA-Refer-Card on the member dashboard, widget DELA-Refer on a new members-only page /refer, a "Refer and earn" item in the member dashboard menu, widget DELA-Invite on a new public page /invite (with Partnero's script once the account exists).
-- DELA api: /refer/start, /refer/me, /refer/sides, /refer/claim, /refer/code, and /admin/referrals.
-- Supabase: tables referral_codes, referrals, referral_blocks, credit_ledger (append-only). Secret PARTNERO_API_KEY, entered by Stacey.
+- BD: site-wide header code (Partnero script), sign up thank-you page (one snippet), a menu link to the referral portal.
+- Partnero: programs, partner and member portals, fraud checks, payouts, tax forms.
+- Zapier (if 4b): one Zap, BD payment to Partnero transaction; a second for refunds if BD offers a refund trigger.
+- DELA (Part 1b and 2): Supabase api endpoint for Partnero webhooks, credit ledger, Home card per side, admin Referrals tab.
+- Secrets: PARTNERO_API_KEY and the webhook signing secret are entered by Stacey in Supabase. Never in BD, Zapier notes, chat or GitHub.
 
 ## When
-- Invite visit: the code is kept in the browser for 60 days (referrals.cookie_days).
-- A new member can claim within 30 days of their BD sign up (referrals.claim_window_days).
-- Each time the new member opens their dashboard, DELA sees their BD plan from the signed BD login. Paid on two visits at least 30 days apart (referrals.hold_days) means the reward is earned. Back on a free plan resets the wait.
-- Not earned within 120 days of the claim (referrals.qualify_within_days): the referral expires.
+- Click on a link: Partnero remembers the referrer in a cookie on lawfecta.com.
+- Sign up in BD: thank-you page snippet records the new customer under the BD member ID, once.
+- Payment: recorded with the payment ID, so the same payment is never counted twice.
+- Refund or chargeback: reward reversed (automatic with Stripe; needs a Zap or a manual step otherwise).
+- Rewards become final only after the refund window (question 3). Affiliate payouts monthly.
+- DELA launch: banked credit becomes spendable.
 
 ## Why
-- Every member becomes a reason for the next one to join, on both sides, before DELA launches.
-- Credit waits for DELA, so people have a reason to come back on launch day.
-- Rewards are paid only for members who stayed on a paid plan, so the program grows with income.
+- Every member becomes a reason for the next member to join, on both sides, before DELA launches.
+- Partners and members see exactly what they earned, so the Lawfecta Team does not answer it by hand.
+- Banked credit gives people a concrete reason to come back on launch day.
+- Cash only goes out for real, cleared revenue, so the program grows with income instead of ahead of it.
 
 ## How it could go wrong
-- Referring yourself, or a second account with the same email: refused.
-- An existing member trying to claim: refused after the claim window.
-- Claiming twice, or two tabs at once: one referral per new member, ever (database unique key).
-- Typos and made-up codes: refused with a plain message; codes are random and hard to guess.
-- One code used by many new accounts in a day: past 10 claims a day (referrals.max_claims_per_code_per_day) new claims wait for a Lawfecta Team review.
-- New member downgrades or refunds before 30 days: no reward. After a reward, the Lawfecta Team can reverse it; the reversal is a new negative entry, never an edit.
-- Cap reached: the reward is cut to what is left of the yearly cap, and the notice says so.
-- Blocked person: no new link, no new claims, no rewards.
-- Program off: the dashboard card hides itself, the page says "coming soon", the invite page still lets people join.
-- Emergency pause (all): the card and page pause like the rest of DELA.
-- Partnero down or not set up: DELA keeps working; sale messages wait in the job queue and retry.
-- A staging test account opening the card on the real site is sent to Staging, like DELA itself.
-- Attorney ethics: rewards are for referring someone to Lawfecta's membership, never for referring a client or a legal matter. The terms say so, and need a lawyer's review before the switch goes to everyone.
-- Privacy: other people's names show as first name only. The invite page shows only the inviter's first name.
+- Self-referral (second email, same person): no reward; Partnero fraud checks on; DELA also checks name, email, BD member ID and card where it can.
+- Referring someone already a member: no reward. The thank-you page snippet only runs on new sign ups.
+- Free sign ups: reward only on a paid membership (or a DELA paid plan later), so fake free accounts earn nothing.
+- Reward, then refund or chargeback: reward reversed; rewards wait past the refund window.
+- Same sign up or payment sent twice (page reload, Zap retry): sent with the same key and payment ID, counted once.
+- Cookie blocked: the new member can enter a referral code (question 7).
+- Partnero or Zapier down: Part 1 may miss an event (Zapier retries, and we check a monthly report against BD). Part 2 queues and retries in DELA, nothing lost.
+- Credit piles up as a liability: cap per person and expiry (question 3).
+- One person on both sides: in DELA, credit belongs to one side unless you decide otherwise (question 11).
+- Attorney ethics: lawyers generally may not give anything of value for recommending their legal services. Rewards here are for referring someone to Lawfecta's software membership, never for referring a client or a legal matter. The program terms need a lawyer's review before the program opens.
+- Tax: affiliates paid $600 or more in a year need a W-9 and a 1099. Partnero can collect tax forms; confirm on the plan chosen. Non-cash credit is simpler, but ask your accountant.
+- Privacy and cookies: the Partnero cookie needs to be listed in the CookieYes banner and the privacy policy.
+- The program can be paused at any time in Partnero; in DELA it sits behind a switch that is off until you turn it on.
 
 ## Settings and switches it uses
-Section "Refer and earn" in config/decisions.json: referrals.attorney.referrer_cents, referrals.attorney.friend_cents, referrals.freelancer.referrer_cents, referrals.freelancer.friend_cents, referrals.cap_cents_per_year, referrals.hold_days, referrals.claim_window_days, referrals.qualify_within_days, referrals.max_claims_per_code_per_day, referrals.paid_bd_plans, referrals.affiliate_sale_cents, referrals.affiliate_commission_bps, referrals.credit_expiry_months, referrals.credit_use, referrals.cookie_days, referrals.landing_path, referrals.signup_path, referrals.partnero_sync.
-Switch: referrals (off, staff, list, everyone). Off until Stacey turns it on; "everyone" waits for the lawyer's review of the terms.
+Added to config/decisions.json when built, all Open until you answer: reward per program and side, credit cap, credit expiry, refund wait before rewards are final, minimum affiliate payout, cookie length, what credit can be spent on.
+Switch: referrals (off, staff, list, everyone). Part 1 pieces in BD and Partnero are turned on in Partnero itself.
+
+## Questions to make it better
+1. What earns a reward now: a new paid BD membership only, or upgrades and renewals too? Later: DELA plans and DELA project fees as well?
+2. Both programs from the start (affiliates for cash, members for credit), or members only first? Two programs likely needs Partnero's higher plan (reported around $199 a month; Starter, around $49 to $59, is one program). Please check the price on your account.
+3. Amounts. Suggestion to react to: affiliates 20% of the first 12 months of paid membership; members get $25 credit each (referrer and new member) per paid sign up, cap $500 per person per year, credit expires 12 months after DELA opens, final after 30 days.
+4. Who can be an affiliate: anyone who applies and you approve, members only, or invite only?
+5. Is it OK to add Partnero's script to the site-wide header in BD and one snippet on the sign up thank-you page? Both are additions; nothing existing changes.
+6. How do members pay today: BD with your own Stripe account, PayPal or Authorize.net? If Stripe, can you see BD's membership charges in your Stripe dashboard? This decides 4a or 4b.
+7. Should new members be able to type a referral code at sign up in case the link cookie is blocked? (Needs one extra field on the BD sign up form.)
+8. Affiliate payouts: PayPal or Wise through Partnero, or Partnero pays partners and bills you monthly?
+9. Do you already have a Partnero account? If yes, which plan, and do you want the portal on your own address (for example partners.lawfecta.com)?
+10. Record credit in DELA's own ledger from day one (Part 1b, recommended), or keep it only in Partnero until DELA launches?
+11. In DELA, can credit earned on one side be spent on the other side, or does each side keep its own?
+12. What can credit be spent on in DELA: plans only, or AI credits and Lawfecta fees too?
+13. Will your lawyer review the program terms (with the Stripe review in Step 8, or now, since Part 1 starts now)?
 
 ## Success looks like
-- A member opens the dashboard card, copies a link, and the link opens the invite page with their first name.
-- A new test member who used the link sees the code filled in, picks a side, and saves. The referrer sees them as "Joined, waiting for a paid plan".
-- On a paid plan, then 30 days later still paid: both get $25 on their own side, once, with a notice.
-- Self-referral, same email, existing member, unknown code and a second claim are all refused in plain words.
-- The 11th claim on one code in a day waits for review.
-- Reversing a reward adds negative entries and the balances drop; nothing is edited or deleted.
-- Credit never mixes between sides.
-- With the switch off, the card hides and the page says coming soon.
-- The admin Referrals tab shows every referral and credit entry, and every action is in the audit log.
+Part 1:
+- A test affiliate link, clicked by a new test member who signs up and pays, shows one sign up and one reward in Partnero under the new member's BD member ID.
+- Reloading the thank-you page or a Zap retry does not create a second sign up or reward.
+- An existing member clicking a link and paying a renewal earns nothing (unless question 1 says renewals count).
+- A refund reverses the reward.
+- The member portal shows the link, referrals and credit; a self-referral earns nothing.
+Part 2:
+- The same test member's earlier referral appears in DELA without any import.
+- A Partnero reward becomes one ledger entry in cents; a repeated webhook does not double it; a bad signature is refused.
+- Credit applies at DELA checkout and never goes below zero; a reversal after spending shows as a negative entry and the next purchase pays it back.
+- Attorney and freelancer cards show only their own side's program.
+- With the switch off or Partnero down, DELA keeps working and catches up later.
+- The admin Referrals tab shows every event and any error in plain words.
