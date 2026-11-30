@@ -9,7 +9,7 @@ Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switc
 Brief docs/briefs/step-100-website-verified-in-talent.md, migration 0188, switch website_verified. Needs testing: Stacey's check with 707 and 708 (PILOT_CHECKS 100-1).
 
 ## Newest (2026-11-30): step 97b, custom plans that lower the fee, is on the site (52555a5, api 182, migration 0191)
-Waiting: Stacey's ChatGPT check docs/tests/step-97b-custom-plans-chatgpt-prompt.md. With it, every piece of the plan approved on 2026-11-28 (docs/briefs/step-96-fast-onboarding.md) is built: 97a, 96a, 96b, 96b-2, 96b-3, 96c, 96d, 97b. Open from that plan: opening the guided paths to everyone (switch guided_onboarding is at "staff"), and the choices left out of 97b (a listed custom plan, a custom minimum fee, a code).
+Waiting: Stacey's ChatGPT check docs/tests/step-97b-custom-plans-chatgpt-prompt.md. With it, every piece of the plan approved on 2026-11-28 (docs/briefs/step-96-fast-onboarding.md) is built: 97a, 96a, 96b, 96b-2, 96b-3, 96c, 96d, 97b. The guided paths were opened to everyone on 2026-11-30 (guided_onboarding at "everyone"). Open from that plan: the switches onboarding_nudges, proposals_while_checking and tool_reading are still at "staff", and the choices left out of 97b (a listed custom plan, a custom minimum fee, a code).
 
 ## Newest (2026-11-29, late night): step 99 finished: "Learn more" in the "?" tips is on the site (552edd0)
 Waiting: Stacey's ChatGPT check docs/tests/step-99-tip-learn-more-chatgpt-prompt.md. The Help Center member side is done; the rest waits for the 2027 review (docs/ROADMAP.md).
