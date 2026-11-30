@@ -175,6 +175,8 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     t = await waitFor(p, "Step 4 of 5");
     ok((await sr(p, "return r.querySelector(\".st-pick[data-h='20']\").getAttribute('aria-pressed')")) === "true" && (await sr(p, "return r.querySelector('#st-agree').checked")) === true, "coming back opens screen 4 with the hours and the agreement kept");
     ok(await sr(p, "return r.querySelector('#st-step-5').disabled && !r.querySelector('#st-step-2').disabled"), "screens already seen can be opened from the step line; screen 5 not yet");
+    const stepRow = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.querySelector('.st-n').textContent + '|' + b.getAttribute('aria-label'))");
+    ok(stepRow[0].startsWith("\u2713|") && stepRow[0].endsWith(", done") && stepRow[2].endsWith(", done") && stepRow[3].startsWith("4|") && stepRow[3].endsWith(", this screen") && stepRow[4].endsWith(", not reached yet"), "the step line marks the screens behind you with a check mark and the word done: " + stepRow.join(" / "));
     await dela(p).locator("#st-step-2").click();
     await waitFor(p, "Step 2 of 5");
     ok((await val(p, "#st-headline")) === "Litigation paralegal: discovery and e-filing" && (await val(p, "#st-summary")).includes("small Texas firms"), "going back shows what was changed, not the first draft");

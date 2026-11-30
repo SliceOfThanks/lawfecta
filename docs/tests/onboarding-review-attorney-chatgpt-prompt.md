@@ -151,9 +151,9 @@ HOW TO WORK (read this first; it saves time and credits)
     Expect: "Step 5 of 5" with the heading "Your first document is ready". A box with the document's title and a yellow label "Draft", and the buttons "Open it", "Find someone to do this" and "Do this later".
     Write down: the document's title and how many seconds it took.
 
-18. Find: on the same screen, the list under the buttons with "Your profile", "Your firm's tools" and "Bar license", and on the right the card "What happens next?".
-    Write down: what each of the three lines says, and every line of "What happens next?".
-    Expect: "Your firm's tools" lists Clio, LawPay, DocuSign and TimeSolv. "Bar license" says it is asked when you first post a gig or write to a freelancer.
+18. Find: on the same screen, the list under the buttons with "Firm basics", "Your firm's tools", "Bar license" and "Firm details for paid work", and on the right the card "What happens next?".
+    Write down: what each of the four lines says, and every line of "What happens next?".
+    Expect: "Your firm's tools" lists Clio, LawPay, DocuSign and TimeSolv. "Bar license" says it is checked before you post a gig, write to a freelancer or book a call.
     REVIEW: do you know what you now have, and what the best next step is? One sentence.
 
 19. Do: click the button "Open it".

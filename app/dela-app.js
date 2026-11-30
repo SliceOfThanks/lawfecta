@@ -896,7 +896,7 @@
     });
     var pf = hm.profile || {};
     if (att && ((hm.firm || {}).missing_for_paid_work || []).length) rows.push(hrow({ title: "Firm details missing", sub: "Needed before you can sign an agreement and pay.", act: "Add details", go: function () { goProfile("sec-firm"); } }));
-    if (att && pf.verification && pf.verification !== "verified" && pf.verification !== "not_required" && pf.verification !== "pending") rows.push(hrow({ title: "Bar license not verified yet", sub: "Needed before you can post a gig.", act: "Verify license", go: function () { goProfile("sec-verify"); } }));
+    if (att && pf.verification && pf.verification !== "verified" && pf.verification !== "not_required" && pf.verification !== "pending") rows.push(hrow({ title: "Bar license not verified yet", sub: "Needed before you can post a gig, write to a freelancer or book a call.", act: "Verify license", go: function () { goProfile("sec-verify"); } }));
     if (!att && pf.readiness === "match_ready" && pf.availability_due_at && Date.parse(pf.availability_due_at) - Date.now() < 3 * 86400000) rows.push(hrow({ title: "Availability: confirm by " + shortDate(pf.availability_due_at), sub: "You said: " + (pf.availability === "limited" ? "some hours only" : "available for new work") + ".", act: "Confirm availability", go: function () { goProfile("sec-availability"); } }));
     return rows;
   }
@@ -18351,8 +18351,8 @@
     el.appendChild(h("nav", { class: "st-nav", "aria-label": start.ag ? "The six screens" : "The five screens" },
       h("ol", { class: start.ag ? "st-steps st-6" : "st-steps", id: "st-steps" }, startSteps().map(function (s, i) {
         var k = i + 1, open = k <= start.max;
-        return h("li", null, h("button", { type: "button", id: "st-step-" + k, disabled: !open || k === n, "aria-current": k === n ? "step" : null, "aria-label": "Screen " + k + ": " + s[0] + (k === n ? ", this screen" : open ? "" : ", not reached yet"), onclick: function () { startGo(k, "jump"); } },
-          h("span", { class: "st-n", "aria-hidden": "true", text: String(k) }), h("span", { class: "st-name", "aria-hidden": "true", text: s[0] })));
+        return h("li", null, h("button", { type: "button", id: "st-step-" + k, disabled: !open || k === n, "aria-current": k === n ? "step" : null, "aria-label": "Screen " + k + ": " + s[0] + (k === n ? ", this screen" : k < start.max ? ", done" : open ? "" : ", not reached yet"), onclick: function () { startGo(k, "jump"); } },
+          h("span", { class: "st-n" + (k < start.max && k !== n ? " st-done" : ""), "aria-hidden": "true", text: k < start.max && k !== n ? "\u2713" : String(k) }), h("span", { class: "st-name", "aria-hidden": "true", text: s[0] })));
       })),
       h("div", { class: "st-meta" }, h("span", { id: "st-count", text: "Step " + n + " of " + startN() }), h("span", { id: "st-saved", role: "status", class: "hsub", text: start.saved }))));
     if (n > 1) el.appendChild(h("div", { class: "st-title" }, h("h2", { id: "st-h", tabindex: "-1", text: meta[0] }), h("p", { class: "dw-sub", text: meta[1] })));
@@ -18541,7 +18541,7 @@
         h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: M[0] }), h("p", { text: M[1] })), dwHeroArt()),
         h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What DELA sets up for you" })),
           h("ul", { class: "st-list" }, ["Your practice areas and where you are licensed", "The tools your firm runs on", "Three tasks you could hand off", "Your first document, ready to read"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
-          h("p", { class: "hsub", text: "Your bar license is asked for later, when you first post a gig or write to a freelancer." }))),
+          h("p", { class: "hsub", text: "Your bar license is checked later: before you post a gig, write to a freelancer or book a call." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your firm" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         h("div", { class: "st-two" }, field("Firm name", firmName), field("City", city)),
@@ -18716,11 +18716,12 @@
   }
   function attScreen5() {
     var st = start.state || {}, miss = st.missing_labels || [], d = start.doc;
-    var lic = st.verification === "verified" ? ["Verified.", dwTag("Complete", "ready")] : st.verification === "pending" ? ["With the Lawfecta Team. You get a notice when it is done.", dwTag("Being checked", "dw-blue")] : ["Asked when you first post a gig or write to a freelancer.", dwTag("Later", "off")];
-    var rows = [["Your profile", miss.length ? "Still missing: " + miss.join(", ") + "." : "Complete.", miss.length ? dwTag("Needs you", "held") : dwTag("Complete", "ready")],
+    var lic = st.verification === "verified" ? ["Verified.", dwTag("Complete", "ready")] : st.verification === "pending" ? ["With the Lawfecta Team. You get a notice when it is done.", dwTag("Being checked", "dw-blue")] : ["Checked before you post a gig, write to a freelancer or book a call.", dwTag("Later", "off")];
+    var rows = [["Firm basics", miss.length ? "Still missing: " + miss.join(", ") + "." : "Complete.", miss.length ? dwTag("Needs you", "held") : dwTag("Complete", "ready")],
       ["Your firm's tools", start.tools.length ? start.tools.map(function (t) { return t.name; }).join(", ") + "." + (start.reading ? " " + toolsSummary(start.toolList) : "") : "None saved yet.",
         !start.tools.length ? dwTag("Optional", "off") : start.reading && (start.toolList || []).some(function (t) { return t.read_state === "needs_you"; }) ? dwTag("Needs you", "held") : start.reading && toolsBusy(start.toolList) ? dwTag("Reading", "dw-blue") : dwTag("Complete", "ready")],
-      ["Bar license", lic[0], lic[1]]];
+      ["Bar license", lic[0], lic[1]],
+      ["Firm details for paid work", "Billing address, who signs and an email for formal notices. Asked at your first agreement.", dwTag("Later", "off")]];
     var main = h("section", { class: "card st-card", "aria-labelledby": "st-doc-h" });
     if (d) {
       main.appendChild(h("div", { class: "st-doc", id: "st-doc" }, icon("doc"), h("div", { class: "grow" }, h("h3", { id: "st-doc-h", text: d.title }), h("p", { class: "hsub", text: "A draft in your Library. Read every step, change anything, and approve it when it is right." })), dwTag("Draft", "held")));
@@ -18737,7 +18738,7 @@
     main.appendChild(h("ul", { class: "st-status", id: "st-status" }, rows.map(function (r) { return h("li", null, h("div", { class: "grow" }, h("b", { text: r[0] }), h("span", { text: r[1] })), r[2]); })));
     return h("div", { class: "dw-cols" }, h("div", { class: "dw-main" }, main),
       h("div", { class: "dw-side" }, h("section", { class: "card dw-next", "aria-labelledby": "st-next-h" }, h("h2", { id: "st-next-h", text: "What happens next?" }),
-        h("ul", { class: "st-list" }, ["Your bar license is asked for when you first post a gig, write to a freelancer or book a call. Nothing else is needed now.",
+        h("ul", { class: "st-list" }, ["Your bar license is checked before you post a gig, write to a freelancer or book a call. Nothing else is needed now.",
           "A gig you post before the check waits, and goes live by itself once your license is verified.",
           "Your practice areas and states are the same on your Profile and in your Library's firm profile.",
           "Billing details and who signs are asked at your first agreement."].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
@@ -19295,7 +19296,21 @@
           send.disabled = true; msg.textContent = "Saving...";
           api.post("/licenses/add", { request_id: req, country: "US", region: region.value, bar_number: num.value, name_on_record: name.value, method: mVideo.checked ? "video" : "email", contact_email: email.value }).then(function (x) {
             send.disabled = false;
-            if (!x || !x.ok) { msg.textContent = D.errorText(x && x.reason); if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed"].indexOf(x && x.reason) >= 0) req = newId(); return; }
+            if (!x || !x.ok) {
+              msg.textContent = D.errorText(x && x.reason);
+              if (["free_email", "bad_email", "bad_region", "bad_bar_number", "name_needed"].indexOf(x && x.reason) >= 0) req = newId();
+              // The line goes under the box it is about, the box is marked, and the keyboard is put in it
+              var bad = { bad_region: region, bad_bar_number: num, name_needed: name, free_email: email, bad_email: email }[x && x.reason];
+              if (bad) {
+                var row = bad; while (row.parentNode && row.parentNode !== body) row = row.parentNode;
+                if (row.parentNode === body) body.insertBefore(msg, row.nextSibling);
+                bad.setAttribute("aria-invalid", "true"); bad.setAttribute("aria-describedby", "lic-msg"); bad.focus();
+                var clear = function () { bad.removeAttribute("aria-invalid"); bad.removeAttribute("aria-describedby"); msg.textContent = ""; bad.removeEventListener("input", clear); bad.removeEventListener("change", clear); };
+                bad.addEventListener("input", clear); bad.addEventListener("change", clear);
+              }
+              return;
+            }
+            D.toast(app, x.status === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team checks your license, usually within " + (set.target_days || 2) + " business days.");
             close(x.status === "verified" ? "verified" : "sent");
           }).catch(function (e) { send.disabled = false; msg.textContent = D.errorText(e.message); });
         });
