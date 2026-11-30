@@ -41,3 +41,4 @@ The member side of the Help Center is built and on the site for the access list 
 - The glossary guide's "Use it to full capacity" could mention "Learn more" in the tips (a wording change in the admin Help Center tab, no release).
 - Retake the guide pictures after a release that changes a screen (tools/help_shots.mjs), and reminders when a guide is due for review.
 - More "?" tips: about 40 more words from docs/help/EVALUATION.md, each with its guide.
+- The help panel's top row on very narrow screens (under about 360 px): "Help" overlaps "Open in Help Center" and "Close" wraps (seen in the tips check, 2026-11-30). Every button works.

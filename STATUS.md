@@ -34,7 +34,7 @@ Stacey 2026-11-29: build, test and release from cloud sessions without asking he
 
 ## Step 99 last piece, 2026-11-29: RELEASED (code_version 552edd0, browser only (GitHub Tests passed, run 46321741463)), for the access list
 - The small "?" tips have a "Learn more" line that opens the full guide in the help panel. A tip offers only a guide the member may open; with the Help Center off, tips are as before. tools/help_seed.py --check fails if a tip word has no guide or names a missing one. Live version read first (923692e, contained); released with a note; sealed; health ok.
-- Testing: docs/tests/step-99-tip-learn-more-chatgpt-prompt.md (notes beside it). The Help Center member side is done; everything else is in docs/ROADMAP.md, "2027 review: Help Center".
+- Tested 2026-11-30 at 3222ceb: ChatGPT 10 of 12; the 2 FAILs were the phone-width browser, by design (docs/tests/reports/check-99-tips-report-2026-11-30.md). The Help Center member side is done; everything else is in docs/ROADMAP.md, "2027 review: Help Center".
 
 ## Step 99 wave 4, 2026-11-29: RELEASED (code_version d228561, api 176 unchanged, migration 0185 (GitHub Tests passed, run 46307904313)), for the access list
 - The rest of the member guides: 19 freelancer, 13 agency (owner and team member), set-up-your-firm and your-firms-tools for attorneys, your-next-step, act-on-a-notice and words-you-will-see for everyone, 5 journeys (solo attorney, firm on Business, freelancer, agency owner, agency team member), and an FAQ for each side. 3 new pictures. The site now has 92 published guides.

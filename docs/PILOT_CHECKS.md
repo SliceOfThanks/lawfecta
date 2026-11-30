@@ -318,6 +318,7 @@ How to read the "State" column:
 | 99-3 | A guide changed in the admin Help tab shows to members at once, with no release | Check step 99, steps 22 to 24 | Not yet | Covered by browser and API tests |
 | 99-5 | The pictures in the attorney guides match the screens attorneys see on the site | Wave 3 check, step 5, or a pilot attorney | Confirmed 2026-11-29 (ChatGPT, "Find work to automate or delegate" at 633d870) | Taken from the local test server at bbb99d2; retake with tools/help_shots.mjs after a release that changes a screen |
 | 99-6 | Freelancers and agency members see only their own guides (freelancer, agency owner or team member), and the journeys and FAQ open from the Help Center | Wave 4 check, or a pilot freelancer | Confirmed 2026-11-29 (ChatGPT wave 4 check, 19 of 22; the 3 FAILs were check mistakes) | Covered by browser and API tests at d228561 |
+| 99-7 | "Learn more" in a "?" tip opens the right guide for each member, beside the page | Tips check | Confirmed 2026-11-30 (ChatGPT rerun at 3222ceb, 10 of 12; the 2 FAILs were the phone-width browser) | Covered by tests/pw/help-test.js |
 | 99-4 | Members find what they need: answers to "Was this helpful?" | The admin Help tab, counts and notes, after two weeks of the pilot | Not yet | Wave 3 (attorney guides) uses what members wrote |
 
 ## How this list is kept
