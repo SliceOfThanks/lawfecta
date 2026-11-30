@@ -72,6 +72,16 @@ export function coversWords(covers: string[]): string {
 export type FirmToolNote = { name: string; from?: string; lines: string[]; terms: Array<{ thing: string; called: string }>; how: Array<{ task: string; steps: string[]; url: string; source?: string }>; links: Array<{ title: string; url: string }> };
 export const TEAM_WORDS = "From the Lawfecta Team's materials";
 
+// Step 102: when the firm profile for documents lists its systems, only the notes for those systems are material
+// (check 44: TimeSolv from the firm's tools list reached the chat after the profile listed other systems). With no
+// systems listed, every note is used.
+export function notesForSystems(notes: FirmToolNote[], systems: Record<string, string[]> | null | undefined): FirmToolNote[] {
+  const norm = (x: string) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const listed = Object.values(systems ?? {}).flat().map(norm).filter(Boolean);
+  if (!listed.length) return notes;
+  return notes.filter((n) => { const k = norm(n.name); return !!k && listed.some((s) => s === k || s.startsWith(k + " ") || k.startsWith(s + " ") || s.split(" ")[0] === k.split(" ")[0]); });
+}
+
 // The notes as material for DELA's other prompts. Each tool's help links go with it, so a step can name its source.
 export function toolNotesText(notes: FirmToolNote[], maxChars = 6000): string {
   if (!notes.length) return "";
