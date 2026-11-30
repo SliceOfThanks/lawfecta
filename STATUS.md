@@ -9,6 +9,10 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 RELEASE TIMING (2026-11-29): two chats release to the same site. Right before dela_code_release, read the live code_version again and confirm your commit contains it (git merge-base --is-ancestor <live> <yours>). If the live version changed in the last 15 minutes and is not in your commit, merge first and test again. On 2026-11-29 a Help Center release (552edd0) and step 96b-3 (63932b1) went out 33 seconds apart and the second took the first off the pages until 3222ceb combined them.
 
+## 2026-11-30, later: THE SITE RUNS 9a13278 (pages only, GitHub Tests run 46515751784), branch claude/step-2a-ai-keys-voice-files
+- It is 07210e8 (the other chat's release, migration 0192) plus the custom plans card wording after check 45 (16 of 16 PASS; report and what was done in docs/tests/step-97b-custom-plans-chatgpt-notes.md). No migration and no function change: the function still imports app.ts from the earlier release, whose app.ts is the same. The next free migration number is 0193.
+- Onboarding review handoffs for ChatGPT (Stacey 2026-11-30): docs/tests/onboarding-review-{freelancer,attorney,agency}-chatgpt-prompt.md, READY copies 46, 47 and 48 in her folder. Each creates its own account with one of the three never-used listed test addresses (test_members extended to 2026-12-14), runs "Get started" and writes a design review. Reports not back yet. Deleting those three accounts afterwards needs Stacey's word.
+
 ## 2026-11-30: the guided paths are open to everyone (Stacey: "open the guided paths to everyone")
 - Switch guided_onboarding set from "staff" to "everyone" on the site. A new attorney, freelancer or agency owner with an unfinished profile now lands on "Get started". At that moment 2 freelancer and 4 attorney workspaces had an unfinished profile. Later the same day (Stacey: "Yes, open all three") onboarding_nudges, proposals_while_checking and tool_reading were set to "everyone" too.
 
