@@ -1,6 +1,6 @@
 # DELA Decision Sheet
 
-Version DS-1.1, updated 2026-10-26. Built from config/decisions.json.
+Version DS-1.1, updated 2026-11-30. Built from config/decisions.json.
 
 How to use this sheet: for each line, write Approve, or write the number you want instead. Every value can be changed later in the DELA admin area, and every change is saved with its history.
 
@@ -164,7 +164,30 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Who sends DELA email | bd if possible else brevo | Open | Stacey 2026-10-25; Claude is checking whether BD can be triggered from Supabase | |
 | Who can open DELA. Change to everyone when a phase launches. | access list | Confirmed | Stacey 2026-10-25 | |
 
-## 10. On and off switches
+## 10. Refer and earn
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Credit to an attorney who refers someone, per paid sign up. Lands on the Attorney side of the person who referred. | $25 | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Welcome credit for a new member who will use the Attorney side | $25 | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Credit to a freelancer who refers someone, per paid sign up. Lands on the Freelancer side of the person who referred. | $25 | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Welcome credit for a new member who will use the Freelancer side | $25 | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Most referral credit one person can earn per side in a year. A reward past the cap is cut to what is left. | $500 | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Days a new member must stay on a paid plan before rewards are earned. Covers the refund window. | 30 days | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Days after BD sign up a new member has to enter who invited them. Stops existing members from claiming. | 30 days | Suggested | Claude 2026-11-30 | |
+| Days a referral has to reach a paid plan before it expires | 120 days | Suggested | Claude 2026-11-30 | |
+| Claims on one code in a day before new claims wait for a Lawfecta Team review | 10 | Suggested | Claude 2026-11-30 | |
+| BD plan IDs that count as a paid membership. Update when BD plans change. | 7, 8 | Suggested | BD report 2026-10-28 (Silver 7, Gold 8) | |
+| First payment DELA reports to Partnero for an affiliate's referral, by BD plan ID. Partnero works out the commission from this. | 7: $17, 8: $35 | Suggested | BD report 2026-10-28 (monthly prices) | |
+| Affiliate commission on the first payment (set in Partnero; kept here as the record) | 20% | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Months after DELA opens before unused referral credit expires | 12 months | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| What referral credit can be spent on. Never cash, never paid out, not transferable. | dela plans | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Days a browser remembers an invite code | 60 days | Suggested | Claude 2026-11-30 | |
+| Page invite links open. A new public page on the BD site. | /invite | Suggested | Claude 2026-11-30 | |
+| BD page where new members join. The BD session confirms the real address. | /join | Open | Claude 2026-11-30 | |
+| Tell Partnero about affiliate referrals and first payments. Turn on after the Partnero account exists and PARTNERO_API_KEY is in Supabase. | No | Open | Claude 2026-11-30 | |
+
+## 11. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -182,3 +205,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Limited automatic repeat hiring | O-05, all hard gates |
 | Member webhooks | Step 7 |
 | Automatic free trials | G-COMMERCIAL |
+| Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |

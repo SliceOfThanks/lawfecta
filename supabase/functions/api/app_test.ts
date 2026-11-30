@@ -13,13 +13,15 @@ const sent: string[] = [];
 const CI = "ci-secret-0123456789abcdef0123456789abcdef";
 const dispatched: any[] = [];
 const outbox: any[] = [];
+const partneroCalls: any[] = [];
+let partneroStatus = 201;
 let githubStatus = 204;
 let liveHealth: { status: number; body: Record<string, unknown> } = { status: 200, body: { ok: true, environment: "live", version: "api-0.4.0", code_version: "f".repeat(40), worker_ok: true, paused: false } };
 const deps: Deps = {
   rpc,
   env: (k) => ({
     BD_SHARED_SECRET: SECRET, BD_SHARED_SECRET_NEXT: "next-shared-secret-0123456789abcdefghij", DELA_ORIGINS: "https://lawfecta.com,https://www.lawfecta.com", STAGING_API_URL: "https://staging.example.invalid/functions/v1/api",
-    GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "gh-token", RELEASE_CI_SECRET: CI, BREVO_API_KEY: "brevo-test-key", BD_API_KEY: "bd-test-key",
+    GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "gh-token", RELEASE_CI_SECRET: CI, BREVO_API_KEY: "brevo-test-key", BD_API_KEY: "bd-test-key", PARTNERO_API_KEY: "partnero-test-key",
   } as Record<string, string>)[k] ?? "",
   // Stand-ins for GitHub, Brevo and the Live copy
   fetch: (async (url: string, opts: RequestInit = {}) => {
@@ -38,6 +40,10 @@ const deps: Deps = {
     if (u.endsWith("/api/v2/email_outbox/create")) {
       outbox.push({ url: u, form: Object.fromEntries(new URLSearchParams(String(opts.body))), key: headers["X-Api-Key"] });
       return Response.json({ status: "success", message: { email_id: 901 } });
+    }
+    if (u.startsWith("https://api.partnero.com/v1/")) {
+      partneroCalls.push({ method: opts.method, url: u, body, auth: headers.authorization });
+      return new Response(JSON.stringify({ data: {} }), { status: partneroStatus });
     }
     if (u.endsWith(".supabase.co/functions/v1/api/health")) return Response.json(liveHealth.body, { status: liveHealth.status });
     if (u.endsWith(".supabase.co/functions/v1/api/release/status")) return Response.json({ problems_24h: 2, turned_away_24h: 0, paused: [] });
@@ -390,6 +396,110 @@ Deno.test("safety nets: new secret, health, pause, undo", async () => {
 
   // Reset Staging needs the typed confirmation
   assertEquals((await call("POST", "/admin/staging/reset", { session: owner, body: {} })).body.data.reason, "confirm_needed");
+});
+
+Deno.test("refer and earn: card sign in, links, invite page, claim, reward", async () => {
+  await pool.query("update feature_switches set state = 'off' where key = 'referrals'");
+  // Any BD member, not on DELA's access list
+  const off = await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8801, name: "Rita Referrer", email: "rita@test.invalid", jn: new Date(Date.now() - 90 * 864e5).toISOString() }) } });
+  assertEquals(off.body.route, "off", "switch off: the card hides");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'referrals'");
+  assertEquals((await call("POST", "/refer/start", { body: {} })).body.route, "signed_out");
+  assertEquals((await call("POST", "/refer/start", { body: { pass: "junk.junk" } })).body.reason, "bad_pass");
+  const rita = await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8801, sub: "3", name: "Rita Referrer", email: "rita@test.invalid", jn: new Date(Date.now() - 90 * 864e5).toISOString() }) } });
+  assertEquals(rita.body.route, "here");
+  assertEquals(rita.body.data.name, "Rita");
+  assertEquals(rita.body.data.can_claim, false, "an existing member cannot claim");
+  const rs = rita.body.session;
+  assertEquals((await call("GET", "/me", { session: rs })).status, 401, "a refer session cannot open the DELA app");
+  assertEquals((await call("GET", "/admin/overview", { session: rs })).status, 401, "or the admin area");
+  assertEquals((await call("POST", "/refer/sides", { session: rs, body: { sides: [] } })).body.reason, "pick_a_side");
+  const sides = await call("POST", "/refer/sides", { session: rs, body: { sides: ["freelancer"] } });
+  assertEquals(sides.status, 200);
+  const code = sides.body.data.codes[0].code as string;
+  assert(code.startsWith("FL-"));
+  assert(sides.body.data.codes[0].link.endsWith("/invite?ref=" + code));
+
+  // Public invite page
+  const inv = await call("GET", "/refer/code?c=" + code.toLowerCase());
+  assertEquals([inv.body.ok, inv.body.name, inv.body.side], [true, "Rita", "freelancer"]);
+  assert(inv.body.commit && inv.body.signup_path, "the invite page learns the code version and the join page");
+  assertEquals(inv.body.email, undefined, "no email on the public page");
+  assertEquals((await call("GET", "/refer/code?c=FL-NOPE00")).body.reason, "unknown_code");
+  assertEquals((await call("GET", "/refer/code")).body.reason, "no_code");
+
+  // New member claims
+  const nina = await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8802, sub: "3", name: "Nina New", email: "nina@test.invalid", jn: new Date(Date.now() - 864e5).toISOString() }) } });
+  assertEquals(nina.body.data.can_claim, true);
+  const ns = nina.body.session;
+  assertEquals((await call("POST", "/refer/claim", { session: ns, body: { code, side: "" } })).body.reason, "pick_a_side");
+  assertEquals((await call("POST", "/refer/claim", { session: rs, body: { code, side: "freelancer" } })).body.reason, "too_late", "Rita cannot claim");
+  const claim = await call("POST", "/refer/claim", { session: ns, body: { code, side: "attorney", source: "link" } });
+  assertEquals(claim.body.ok, true);
+  assertEquals(claim.body.data.mine.by, "Rita");
+  assertEquals((await call("POST", "/refer/claim", { session: ns, body: { code, side: "attorney" } })).body.reason, "already_claimed");
+  assertEquals((await call("GET", "/refer/me", { session: rs })).body.data.made[0].status, "pending");
+
+  // Paid plan seen twice, 30 days apart, through real sign ins on the card
+  await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8802, sub: "7", name: "Nina New", email: "nina@test.invalid" }) } });
+  await pool.query("update referrals set first_paid_seen_at = now() - interval '31 days' where code = $1", [code]);
+  await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8802, sub: "7", name: "Nina New", email: "nina@test.invalid" }) } });
+  const after = (await call("GET", "/refer/me", { session: rs })).body.data;
+  assertEquals(after.made[0].status, "qualified");
+  assertEquals(after.credit.freelancer, 2500);
+  assertEquals(after.credit.attorney, 0, "credit stays on the side of the link");
+
+  // Pause and switch off
+  await pool.query("update settings set value = jsonb_set(value, '{all}', 'true') where key = 'emergency.pause'");
+  assertEquals((await call("GET", "/refer/me", { session: rs })).status, 503, "an emergency pause stops the card");
+  await pool.query("update settings set value = jsonb_set(value, '{all}', 'false') where key = 'emergency.pause'");
+  await pool.query("update feature_switches set state = 'off' where key = 'referrals'");
+  assertEquals((await call("GET", "/refer/me", { session: rs })).status, 401, "switching off ends refer sessions");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'referrals'");
+});
+
+Deno.test("refer and earn: admin tab and Partnero for affiliates", async () => {
+  const owner = await call("POST", "/bootstrap", { body: { pass: await makePass({ uid: 9001, name: "Stacey" }) } });
+  const os = owner.body.session;
+  const d = (await call("GET", "/admin/referrals", { session: os })).body.data;
+  assert(d.referrals.length >= 1 && d.ledger.length >= 2);
+  const rid = d.referrals.find((r: any) => r.friend.bd_member_id === 8802).id;
+  assertEquals((await call("POST", "/admin/referrals/decide", { session: os, body: { id: rid, action: "reverse", reason: "" } })).body.data.reason, "reason_needed");
+  assertEquals((await call("POST", "/admin/referrals/decide", { session: os, body: { id: rid, action: "reverse", reason: "Refund" } })).body.data.ok, true);
+  const adj = { bd_member_id: 8801, side: "freelancer", cents: 500, reason: "Goodwill", idem: "t-1" };
+  assertEquals((await call("POST", "/admin/referrals/adjust", { session: os, body: adj })).body.data.balance_cents, 500);
+  assertEquals((await call("POST", "/admin/referrals/adjust", { session: os, body: adj })).body.data.repeat, true, "same correction applied once");
+  assertEquals((await call("POST", "/admin/referrals/adjust", { session: os, body: { ...adj, cents: "5.5", idem: "t-2" } })).status, 400, "whole cents only");
+  assertEquals((await call("POST", "/admin/referrals/block", { session: os, body: { bd_member_id: 8801, blocked: true, reason: "Test" } })).body.data.ok, true);
+  assertEquals((await call("POST", "/admin/referrals/block", { session: os, body: { bd_member_id: 8801, blocked: false, reason: "Test" } })).body.data.ok, true);
+
+  // Affiliate visit, then the first payment goes to Partnero once
+  await pool.query("update settings set value = 'true' where key = 'referrals.partnero_sync'");
+  const al = await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8803, sub: "8", name: "Al Affiliate-Lead", email: "al@test.invalid", jn: new Date(Date.now() - 864e5).toISOString() }) } });
+  assertEquals((await call("POST", "/refer/claim", { session: al.body.session, body: { affiliate_key: "blogger9" } })).body.kind, "affiliate");
+  await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8803, sub: "8" }) } });
+  await pool.query("update referrals set first_paid_seen_at = now() - interval '31 days' where affiliate_key = 'blogger9'");
+  await call("POST", "/refer/start", { body: { pass: await makePass({ uid: 8803, sub: "8" }) } });
+  partneroStatus = 500;
+  await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+  assertEquals(partneroCalls.length, 1);
+  assertEquals((await pool.query("select status from jobs where kind = 'partnero_sale'")).rows[0].status, "delayed", "Partnero down: the message waits and retries");
+  partneroStatus = 201;
+  await pool.query("update jobs set run_at = now() where kind = 'partnero_sale'");
+  await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+  const sale = partneroCalls[1];
+  assertEquals(sale.method, "POST");
+  assertEquals(sale.url, "https://api.partnero.com/v1/transactions");
+  assertEquals(sale.auth, "Bearer partnero-test-key");
+  assertEquals([sale.body.customer.key, sale.body.partner.key, sale.body.amount, sale.body.key], ["bd-8803", "blogger9", 35, sale.body.key]);
+  assert(String(sale.body.key).startsWith("dela-ref-"));
+  assertEquals((await pool.query("select status from jobs where kind = 'partnero_sale'")).rows[0].status, "succeeded");
+  const aff = (await call("GET", "/admin/referrals", { session: os })).body.data.referrals.find((r: any) => r.affiliate_key === "blogger9");
+  await call("POST", "/admin/referrals/decide", { session: os, body: { id: aff.id, action: "reverse", reason: "Refund" } });
+  await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
+  assertEquals(partneroCalls[2].method, "DELETE");
+  assertEquals(partneroCalls[2].url, "https://api.partnero.com/v1/transactions/" + sale.body.key);
+  await pool.query("update settings set value = 'false' where key = 'referrals.partnero_sync'; update feature_switches set state = 'off' where key = 'referrals'");
 });
 
 Deno.test("bad requests", async () => {
