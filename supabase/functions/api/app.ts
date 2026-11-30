@@ -2598,7 +2598,16 @@ async function profileSave(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
     version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
   if (!r?.ok) return json(ctx, r);
-  return json(ctx, { ...r, state: labelState(r.state), missing_labels: rd.labels, score: rd.score, ...(removed ? { removed: await contactRemoved(ctx, s, "profile", removed) } : {}) });
+  // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
+  // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the
+  // path's saves while typing, so a half-typed address is never sent.
+  let li: Record<string, any> | null = null;
+  if (s.side === "freelancer" && ctx.body.check_linkedin === true) {
+    li = await rpc<Record<string, any>>(ctx, "dela_linkedin_follow", { p_person: s.person_id }).catch(() => null);
+    if (li?.sent && li.state) r.state = li.state;
+  }
+  return json(ctx, { ...r, state: labelState(r.state), missing_labels: rd.labels, score: rd.score, ...(removed ? { removed: await contactRemoved(ctx, s, "profile", removed) } : {}),
+    ...(li ? { linkedin_check: { sent: li.sent === true, status: li.status ?? null, ...(li.ok === false ? { reason: li.reason } : {}) } } : {}) });
 }
 
 // Step 67: one removal of contact details: kept on the member's record, and the member is told (a notice and an email)

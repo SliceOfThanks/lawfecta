@@ -5387,7 +5387,8 @@
     dir.addEventListener("change", saveLabel);
     function doSave(confirmed) {
       save.disabled = true; msg.textContent = "Saving...";
-      api.post("/profile/save", { body: prof.body, version: r.version, directory: dir.checked, confirm_no_client_info: confirmed === true }).then(function (x) {
+      // Fix (check 96c): a changed LinkedIn address is sent for a new check when one for another address is still open
+      api.post("/profile/save", { body: prof.body, version: r.version, directory: dir.checked, confirm_no_client_info: confirmed === true, check_linkedin: true }).then(function (x) {
         save.disabled = false;
         if (x.reason === "looks_like_client_info") {
           msg.textContent = "";
@@ -7722,13 +7723,15 @@
     gig_closed: "This gig is closed.", gig_not_open: "This gig is not open for that now.", no_more_extensions: "This gig was already extended once.",
     freelancer_not_available: "This freelancer is not available for this gig right now.", proposal_needs_price: "Enter your total price.",
     check_in_progress: "This freelancer's LinkedIn check is still with the Lawfecta Team. You can choose the proposal once it has passed; DELA tells you when it does.",
+    team_check_in_progress: "A LinkedIn check for someone this agency named is still with the Lawfecta Team. You can choose the proposal once every check has passed; DELA tells you when it does.",
+    team_check_not_passed: "A LinkedIn check for someone this agency named did not pass, so this proposal cannot be chosen unless a new check passes.",
     proposal_needs_included: "Say what your price includes.", proposal_needs_schedule: "Say when you would deliver, or how many days you need.",
     too_many_proposals: "You have sent a lot of proposals in a short time. Try again later.", proposal_withdrawn: "You withdrew your proposal for this gig.",
     already_sent: "This proposal was already sent.", proposal_not_available: "This proposal can no longer be chosen.", talent_off: "Talent search is not open for your account yet.",
     changed_elsewhere: "Someone saved this gig while you were working. Reload it, then make your change again.", budget_too_high: "That budget is higher than DELA accepts.",
     needs_reconfirm: "The freelancer needs to confirm this proposal first, because the gig changed a lot or the proposal is older than its actionable days. Click \"Ask to confirm\".",
     sensitive_job: "This job is marked as involving sensitive data, so files cannot be uploaded or shared here. Use a secure document link instead.",
-    pick_team: "Choose at least one person in \"Who will do this work\".", team_member_not_ready: "One of the people you chose has not finished their own verification, or is not on your agency's team.",
+    pick_team: "Choose at least one person in \"Who will do this work\".", team_member_not_ready: "One of the people you chose cannot be named yet (their profile or LinkedIn check is not ready), or is not on your agency's team.",
     agency_already_proposed: "Your agency already sent a proposal for this gig.", agency_managers_only: "Only the agency's owner can do that.",
     agency_owner_only: "Only the agency's owner can do that.", agency_inactive: "Your agency is not on Freelancer Business right now, so team changes and agency proposals are paused. Jobs already running continue.",
     no_seats: "All of your agency's seats are used. Remove someone, or ask the Lawfecta Team about more seats.", not_a_freelancer: "There is no Lawfecta freelancer with that email. Ask them to join Lawfecta as a freelancer first, then invite them again.",
@@ -8943,7 +8946,7 @@
           return h("tr", null,
             h("td", { "data-label": "Freelancer" }, p.agency ? agencyOnProposal(p.agency) : null, p.agency ? h("div", { class: "small muted", text: "Sent by " + p.name }) : h("b", { text: p.name }), p.invited ? h("div", { class: "small muted", text: "Invited" }) : null,
               x.hire_gate_on ? h("div", null, h("span", { class: "badge" + (p.ready_to_start ? " ready" : ""), title: p.ready_to_start ? "This freelancer has a subscription and can sign at once." : "This freelancer joins for free and starts a subscription when hired. They do that before signing; you are not charged until you have both signed.", text: p.ready_to_start ? "Ready to start" : "Subscribes when hired" })) : null,
-              p.check ? h("div", null, h("span", { class: "badge " + (p.check === "in_progress" ? "held" : "bad"), title: p.check === "in_progress" ? "The Lawfecta Team is checking this freelancer's LinkedIn profile. DELA tells you when it is done." : "This freelancer's LinkedIn check did not pass.", text: p.check === "in_progress" ? "LinkedIn check in progress" : "LinkedIn check not passed" })) : null,
+              p.check ? h("div", null, h("span", { class: "badge " + (p.check === "in_progress" ? "held" : "bad"), title: p.agency ? (p.check === "in_progress" ? "The Lawfecta Team is checking the LinkedIn profile of someone this agency named. DELA tells you when it is done." : "The LinkedIn check of someone this agency named did not pass.") : p.check === "in_progress" ? "The Lawfecta Team is checking this freelancer's LinkedIn profile. DELA tells you when it is done." : "This freelancer's LinkedIn check did not pass.", text: p.check === "in_progress" ? "LinkedIn check in progress" : "LinkedIn check not passed" })) : null,
               p.headline ? h("div", { class: "small", text: p.headline }) : null, (p.match_reasons || []).length ? h("div", { class: "small muted", text: p.match_reasons.join(" | ") }) : null),
             h("td", { "data-label": "Price" }, h("b", { text: D.money(p.price_cents) }), h("div", null, h("span", { class: "badge " + lab[0], text: lab[1] }))),
             h("td", { "data-label": "Includes", text: p.included }), h("td", { "data-label": "Leaves out", text: p.excluded || "Not specified. Confirm before signing." }),
@@ -9109,7 +9112,10 @@
         (ap.services || []).length ? h("div", { class: "small muted", text: "Services: " + ap.services.map(function (x) { return x.title; }).join(", ") }) : null,
         ap.team_size ? h("div", { class: "small muted", text: "Team of " + ap.team_size }) : null), box.lastChild);
     }
-    (a.team || []).forEach(function (t) { box.appendChild(personLine(t)); });
+    (a.team || []).forEach(function (t) {
+      // Fix (check 96c): an agency proposal sent during a check shows where each named person's check stands, beside their name
+      box.appendChild(personLine(t, t.check ? h("span", { class: "badge " + (t.check === "in_progress" ? "held" : "bad"), text: t.check === "in_progress" ? "LinkedIn check in progress" : "LinkedIn check not passed" }) : null));
+    });
     if (a.subcontracting_note) box.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: a.subcontracting_note }));
     return box;
   }
@@ -11942,7 +11948,7 @@
     if (mine) { f.price.value = dollars(mine.price_cents); f.days.value = mine.days_to_deliver || ""; f.included.value = mine.included; f.excluded.value = mine.excluded; f.schedule.value = mine.schedule; f.quals.value = mine.qualifications; f.message.value = mine.message; }
     // An agency proposal (Step 7d): the agency and "Who will do this work" (required)
     var agencyPick = { org: "", team: [] };
-    var agencyBox = h("div");
+    var agencyBox = h("div"), checkNote = null;
     api.get("/proposals/options?gig=" + g.id).then(function (o) {
       if (!o || !(o.agencies || []).length) return;
       var choices = o.agencies.filter(function (a) { return !a.already; });
@@ -11953,9 +11959,16 @@
         D.clear(people);
         agencyPick.org = asSel.value; agencyPick.team = [];
         var a = choices.filter(function (x) { return x.org_id === asSel.value; })[0];
+        if (checkNote) checkNote.style.display = "";
         if (!a) return;
         people.appendChild(h("p", { class: "small", style: "margin:6px 0 2px", text: "Who will do this work (required). The attorney sees each person you pick, with their profile and reviews." }));
-        if (!a.team.length) people.appendChild(h("p", { class: "small bad", text: "Nobody on your team has finished their own verification yet." }));
+        // Fix (check 96c): within proposals_while_checking, a person whose LinkedIn check is with the Lawfecta Team can
+        // be named, marked "LinkedIn check in progress"; the wording below never says "nobody" beside "You can send now"
+        if (!a.team.length) people.appendChild(h("p", { class: "small bad", id: "prop-team-none", text: a.checking_on
+          ? "Nobody on your team can be named yet. Each person needs a complete profile, and a LinkedIn check that has passed or is with the Lawfecta Team."
+          : "Nobody on your team can be named yet. Each person needs a complete profile and a LinkedIn check that has passed." }));
+        if (checkNote) checkNote.style.display = a.team.length ? "" : "none";
+        if (a.team.some(function (t) { return t.checking; })) people.appendChild(h("p", { class: "small muted", id: "prop-team-checking", text: "If you name someone whose LinkedIn check is in progress, the attorney sees \"LinkedIn check in progress\" and can choose this proposal once every check has passed, usually within " + checkDaysText() + "." }));
         a.team.forEach(function (t) {
           var cb = h("input", { type: "checkbox", "aria-label": "Name " + t.name + " on this proposal" });
           var role = h("input", { "aria-label": "Role on this job for " + t.name, placeholder: "Role on this job, for example Lead paralegal", maxlength: "80", disabled: "disabled" });
@@ -11965,7 +11978,8 @@
             if (cb.checked) agencyPick.team.push(entry); else agencyPick.team = agencyPick.team.filter(function (x) { return x !== entry; });
           });
           role.addEventListener("input", function () { entry.role = role.value; });
-          people.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, h("label", { style: "font-weight:600;display:flex;gap:6px;align-items:center" }, cb, h("span", { text: t.name + " (" + ROLE_NAMES[t.role].toLowerCase() + ")" })), role));
+          people.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, h("label", { style: "font-weight:600;display:flex;gap:6px;align-items:center" }, cb, h("span", { text: t.name + " (" + ROLE_NAMES[t.role].toLowerCase() + ")" }),
+            t.checking ? h("span", { class: "badge held", title: "The Lawfecta Team is checking this person's LinkedIn profile.", text: "LinkedIn check in progress" }) : null), role));
         });
         people.appendChild(h("p", { class: "small muted", text: "Uses the agency's shared allowance. " + allowanceText(a.allowance) }));
       }
@@ -11993,7 +12007,12 @@
     }, { field: function (x) { return { included: f.included, excluded: f.excluded, schedule: f.schedule, qualifications: f.quals, message: f.message }[x.field] || null; } }));
     // Step 96d, decision 1: a freelancer whose LinkedIn check is with the Team may send now
     var hpf = (me.home || {}).profile || {};
-    if ((me.checks || {}).send_while_checking && hpf.readiness === "verification_pending" && hpf.verification === "pending") c.appendChild(h("p", { class: "notice", id: "prop-checking", text: "Your LinkedIn check is with the Lawfecta Team, usually within " + checkDaysText() + ". You can send this proposal now: the attorney sees \"LinkedIn check in progress\" and can choose you once it has passed." }));
+    if ((me.checks || {}).send_while_checking && hpf.readiness === "verification_pending" && hpf.verification === "pending") {
+      checkNote = h("p", { class: "notice", id: "prop-checking", text: "Your LinkedIn check is with the Lawfecta Team, usually within " + checkDaysText() + ". You can send this proposal now: the attorney sees \"LinkedIn check in progress\" and can choose you once it has passed." });
+      // The agency's people may already be drawn (the options answer first): hide it when nobody can be named
+      if (agencyPick.org && agencyBox.querySelector("#prop-team-none")) checkNote.style.display = "none";
+      c.appendChild(checkNote);
+    }
     if (me.hire_gate && me.hire_gate.needs_plan) c.appendChild(h("p", { class: "small muted", id: "prop-free-note", text: "Sending proposals is free. You need a " + (me.hire_gate.min_plan || "paid") + " subscription or higher only when you accept a job." }));
     var send = h("button", { class: "blue", type: "button" }, invited ? "Send proposal (free: invited)" : "Send proposal (uses 1)");
     var sending = false, agAsked = false;
@@ -12007,7 +12026,7 @@
         sending = false; send.disabled = false;
         if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information (" + kindsText(x.kinds) + "). Click OK only if it is not."))) doSend(true); return; }
         gigOk(x);
-        D.toast(app, x.status === "held" ? x.note : "Proposal sent" + (x.checking ? ". The attorney sees that your LinkedIn check is in progress" : "") + (x.counted ? ". " + allowanceText(x.allowance) : ""));
+        D.toast(app, x.status === "held" ? x.note : "Proposal sent" + (x.checking ? (x.agency ? ". The attorney sees that a LinkedIn check is in progress" : ". The attorney sees that your LinkedIn check is in progress") : "") + (x.counted ? ". " + allowanceText(x.allowance) : ""));
         draw();
       }).catch(function (e) { sending = false; send.disabled = false; gigFail(e); });
     }
@@ -18014,13 +18033,15 @@
     if (start.timer) { clearTimeout(start.timer); start.timer = null; }
     var payload = { body: start.body, version: start.version, directory: !!listing };
     if (start.confirm) payload.confirm_no_client_info = true;
+    // Fix (check 96c): the last screen's save sends a changed LinkedIn address for a new check (never the saves while typing)
+    if (listing) payload.check_linkedin = true;
     start.saved = "Saving...";
     startStatus();
     return api.post("/profile/save", payload).then(function (r) {
       if (r && r.ok === false && r.reason === "changed_elsewhere" && !payload.again) {
         start.version = Number(r.version) || start.version;
         payload.again = true;
-        return api.post("/profile/save", { body: start.body, version: start.version, directory: !!listing, confirm_no_client_info: start.confirm || undefined });
+        return api.post("/profile/save", { body: start.body, version: start.version, directory: !!listing, confirm_no_client_info: start.confirm || undefined, check_linkedin: listing ? true : undefined });
       }
       return r;
     }).then(function (r) {
@@ -19053,7 +19074,9 @@
       var url = String(b.linkedin || "").trim(), li = (start.linkedin || {}).status || "";
       if (url && url.indexOf("http") !== 0) url = "https://" + url;
       var steps = [api.post("/profile/availability", { state: "available" }).catch(function () { return null; })];
-      if (url && LI_RE.test(url) && ["pending", "needs_more", "verified"].indexOf(li) < 0) steps.push(api.post("/linkedin/submit", { url: url }).then(function (r) {
+      // Fix (check 96c): an older check for another address does not stop the new address from being sent
+      var liUrl = function (u) { return String(u || "").trim().replace(/[/]+$/, "").replace(/^https?:[/][/](www[.])?/i, "").toLowerCase(); };
+      if (url && LI_RE.test(url) && (["pending", "needs_more", "verified"].indexOf(li) < 0 || (li !== "verified" && liUrl(url) !== liUrl((start.linkedin || {}).url)))) steps.push(api.post("/linkedin/submit", { url: url }).then(function (r) {
         if (r && r.ok === false) after.why = D.errorText(r.reason); else after.check = (r && r.status) || "pending";
       }).catch(function (e) { after.why = D.errorText(e && e.message ? e.message : "server_error"); }));
       var teamP = emails ? api.post("/start/agency/team", { emails: emails }).catch(function () { return { ok: false, reason: "server_error" }; }) : Promise.resolve(null);
