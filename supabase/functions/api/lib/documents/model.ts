@@ -397,7 +397,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     // Step 102: what each step hands on, where the next step belongs to someone else (an SOP; a workflow has its own check)
     if (b.type === "sop") {
       const noHand = b.steps.map((st, i) => (i < b.steps.length - 1 && st.role && b.steps[i + 1].role && st.role !== b.steps[i + 1].role && !st.handoff.trim() ? i + 1 : 0)).filter(Boolean);
-      add("handoffs", "Each step says what it hands on", noHand.length > 0, "Steps " + noHand.join(", ") + " pass the work to another role. Say what they hand on, to whom and where, under the step's \"Details\".", "ai", "attention", noHand);
+      add("handoffs", "Each step says what it hands on", noHand.length > 0, "Steps " + noHand.join(", ") + " pass the work to another role. Say what they hand on, to whom and where, under the step's \"Details\".", "", "attention", noHand);
     }
   }
   // Legal guardrails and RACI (blocking)
