@@ -31,11 +31,11 @@ Steps
 TEST FREELANCER (log in once)
 1. Go to: https://www.lawfecta.co/login and ask me to log in as the test freelancer.
 2. Go to: https://www.lawfecta.co/dela?tab=work
-   Find: near the top of the page, under the heading "Work", a green line that says how many proposals are left this month. At the end of that line is a small round "?".
+   Find: near the top of the page, under the heading "Work", a green line about your proposals this month (for example "No monthly cap on proposals on your plan" or how many are left). At the end of that line is a small round "?".
    Wait 5 seconds after the page loads, then Do: click the "?".
-   Expect: a small white box opens by the "?" with a few sentences about how many proposals you can send each month, and under them the underlined words "Learn more".
+   Expect: a small white box opens by the "?" with a few sentences about how many proposals you can send each month, and under them the underlined words "Learn more" (inside the small box; this is not the "Learn more about this page" link near the top right of the page).
 3. Do: click "Learn more" in that small box.
-   Expect: the small box closes, and a panel opens on the right side of the page. At its top: "Help", an "Open in Help Center" button and a "Close" button. Below them the guide "Write a proposal that wins" with the heading "What this guide covers". The Work page stays visible on the left.
+   Expect: the small box closes, and a panel opens on the right side of the page. At its top: "Help", an "Open in Help Center" button and a "Close" button. Below them the guide "Write a proposal that wins" with the heading "What this guide covers". On a wide window the Work page stays visible on the left; on a narrow window the panel covers the page until you click "Close".
 4. Do: click "Close" at the top right of the panel.
    Expect: the panel closes and the Work page is as before.
 5. Do: click the same "?" again, then click the "×" at the top right of the small box.

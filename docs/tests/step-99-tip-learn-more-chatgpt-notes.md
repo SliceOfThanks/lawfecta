@@ -9,3 +9,7 @@ The panel's Close button is read out as "Close help" (aria-label); the screen sh
 Steps 2 and 8 wait 5 seconds because the list of guides the member may open loads with the page; a tip opened in the first moment shows no "Learn more" until it is opened again.
 
 Tests: tests/pw/help-test.js (35 checks; the 5 new ones: Learn more shows, opens the panel, closes it, skips guides for attorneys or off features, absent with the Help Center off).
+
+Run 1, 2026-11-29: 6 PASS, 6 FAIL. All six FAILs had one cause: step 96b-3 was released as 63932b1 four minutes after 552edd0, from claude/tool-materials, which did not contain 552edd0, so the site served tips without Learn more. Restored by releasing 3222ceb (the shared branch, holding both). The allowance line said "No monthly cap" for the test freelancer; the prompt now allows either wording.
+
+Run 2, 2026-11-30 (site at 3222ceb): 10 of 12 PASS. Steps 3 and 9 FAIL only because ChatGPT's browser was about 305 px wide: the panel is min(440px, 100%) wide, so on a phone-width window it covers the page by design, and Close returns to it. Both guides opened correctly. Report: docs/tests/reports/check-99-tips-report-2026-11-30.md.
