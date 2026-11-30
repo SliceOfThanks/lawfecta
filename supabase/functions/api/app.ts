@@ -6700,7 +6700,11 @@ function teamTools(role = "owner") {
       { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Owner only. Corrects the name, company, city, state, website or short description of a claim listing DELA created that nobody has claimed yet.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, first_name: { type: "string" }, last_name: { type: "string" }, company: { type: "string" }, city: { type: "string" }, state: { type: "string" }, website: { type: "string" }, description: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
       { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Owner only. Takes down a claim listing DELA created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
-        inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, reason: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } }] : []),
+        inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, reason: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
+      { name: "claim_links_make", title: "Make claim links", description: "Owner only. Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
+        inputSchema: { type: "object", properties: { bd_member_ids: { type: "array", items: { type: "integer" } } }, required: ["bd_member_ids"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }] : []),
+    { name: "claim_links_status", title: "Claim links and claims", description: "The claim links the team made (by website member number, when made, opened, claimed or replaced) and the listings claimed, with their trial. Never returns a link's code or anyone's email address.",
+      inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
     { name: "pipeline_counts", title: "Counts by stage", description: "For a period (this week, Monday to Sunday, when no dates are given): how many attorneys reached each stage in the period, how many ever did, and how many sit at each stage now. Dates as YYYY-MM-DD.", inputSchema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }, annotations: read },
   ];
 }
@@ -6830,6 +6834,37 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
     await done(true, bd, htmlToText(made?.filename, 200), "");
   }
   if (rows.length === 8) await rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1 }, p_run_at: new Date().toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
+}
+// ---------- Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md) ----------
+// The website is asked for its members marked Verified. Only the fields a profile needs are passed on; contact details are
+// taken out of the listing's text, as on every profile. A member missing from a complete answer has lost the mark.
+export function websiteVerifiedPick(x: Record<string, unknown>): Record<string, unknown> | null {
+  const bd = Math.trunc(Number(x.user_id)) || 0;
+  if (!bd || String(x.verified ?? "").trim() !== "1") return null;
+  const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").trim();
+  const about = stripContact(scrubCredentials(htmlToText(x.about_me, 4000)).text).text.trim();
+  const cats: string[] = [];
+  if (Math.trunc(Number(x.profession_id)) > 0) cats.push("p" + Math.trunc(Number(x.profession_id)));
+  for (const v of String(x.service ?? "").split(",")) if (/^[0-9]{1,9}$/.test(v.trim())) cats.push("s" + v.trim());
+  return { bd, plan: Math.trunc(Number(x.subscription_id)) || 0, verified: true, active: String(x.active ?? "").trim() === "2",
+    first_name: t("first_name", 80), last_name: t("last_name", 80), company: t("company", 160), email: t("email", 200).toLowerCase(),
+    headline: stripContact(t("search_description", 160) || t("position", 160)).text, summary: about, city: t("city", 80), state: t("state_code", 40), categories: cats.slice(0, 12) };
+}
+async function websiteVerifiedJob(ctx: Ctx): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  if (!(await rpc<boolean>(ctx, "dela_website_verified_begin", {}))) return { ok: true };
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY");
+  const end = (ok: boolean, n: number, problem: string) => rpc(ctx, "dela_website_verified_end", { p_ok: ok, p_read: n, p_problem: problem });
+  if (!key) { await end(false, 0, "The website's API key is not set."); return { ok: true }; }
+  const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=verified&property_value=1", 60);
+  // The website answers "not found" when nobody is marked Verified: that is a complete, empty answer
+  if (!r.ok && r.status !== 404) {
+    await end(false, 0, r.status === 403 ? "The website's API key may not read members." : "The website did not answer (" + r.error.slice(0, 80) + ").");
+    return r.status === 429 || r.status >= 500 || r.status === 0 ? { ok: false, retry: true, error: r.error.slice(0, 120) } : { ok: true };
+  }
+  const rows = (r.ok ? r.data : []).map(websiteVerifiedPick).filter(Boolean);
+  await rpc(ctx, "dela_website_verified_put", { p_rows: rows, p_complete: true });
+  await end(true, rows.length, "");
+  return { ok: true };
 }
 // ---------- Step 90a: reading the old website's members for the move (docs/briefs/step-90-member-move.md) ----------
 // The old site is read with its own key, the secret BD_OLD_API_KEY, at the address in the setting bd_old.site_url.
@@ -7019,6 +7054,167 @@ async function claimRemove(ctx: Ctx, actor: string, a: Record<string, any>) {
   return await rpc<Record<string, any>>(ctx, "dela_claim_removed", { p_actor: actor, p_bd: bd, p_reason: str(a.reason, 300) });
 }
 
+
+// ---------- Step 101: claim your listing in DELA (docs/briefs/step-101-claim-in-dela.md) ----------
+// The public claim page. No login: a 6-digit code sent to the listing's own email address is the proof, and claiming
+// needs no password. The website listing moves to the free plan of its kind, DELA makes the person, their workspace
+// and a profile from the listing, and gives a trial inside DELA (dela_claim_finish). The listing's email and phone are
+// never sent back to the page. Every step re-reads the listing on the website at the moment it runs.
+const claimCodeHash = (bd: number, code: string) => verifyHash("claim:" + bd + ":" + code);
+const claimLinkHash = (code: string) => verifyHash("claimlink:" + code);
+function claimHint(email: string): string {
+  const [user, dom] = email.split("@");
+  if (!user || !dom) return "";
+  return user.slice(0, Math.min(2, user.length)) + "***@" + dom;
+}
+// Which kind of listing a website member is: the row DELA made says it; otherwise the claim plan does, and on the
+// freelancer claim plan a company listing is an agency
+function claimKind(m: Record<string, unknown>, plans: Record<string, unknown>, known: string | null): string | null {
+  if (known === "freelancer" || known === "attorney" || known === "agency") return known;
+  const plan = Number(m.subscription_id) || 0;
+  if (plan && plan === Number(plans.attorney)) return "attorney";
+  if (plan && plan === Number(plans.agency)) return "agency";
+  if (plan && plan === Number(plans.freelancer)) return String(m.listing_type ?? "").toLowerCase() === "company" ? "agency" : "freelancer";
+  return null;
+}
+// The listing fields DELA keeps for the profile. No email, phone, address or login.
+export function claimPick(m: Record<string, unknown>) {
+  const t = (v: unknown, n: number) => htmlToText(v, n).split("\n").join(" ").trim();
+  const services = String(m.services ?? "").split(",").map((x) => x.trim()).filter((x) => /^[0-9]{1,9}$/.test(x)).map((x) => "s" + x);
+  const web = t(m.website, 300);
+  return {
+    first_name: t(m.first_name, 80), last_name: t(m.last_name, 80), company: t(m.company, 160),
+    headline: stripContact(t(m.search_description, 300) || t(m.position, 300)).text.slice(0, 160),
+    summary: stripContact(scrubCredentials(htmlToText(m.about_me, 6000)).text).text.slice(0, 4000),
+    website: web ? (/^https?:\/\//i.test(web) ? web : "https://" + web) : "", city: t(m.city, 80), state: t(m.state_code, 2).toUpperCase(),
+    category: "", categories: [...(/^[0-9]{1,9}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
+  };
+}
+type ClaimTarget = { ok: true; bd: number; via: string; kind: string; email: string; member: Record<string, unknown>; open: Record<string, any> } | { ok: false; reason: string };
+// Finds the listing a request names (a team link "c" or the listing page's "m"), and checks it on the website now
+async function claimTarget(ctx: Ctx, c: string, m: string): Promise<ClaimTarget> {
+  if (!(await rpc<boolean>(ctx, "dela_claim_hit", { p_key: "ip:" + await sha256Hex(ctx.ip || "none") }))) return { ok: false, reason: "too_soon" };
+  const code = str(c, 80), bdIn = /^[0-9]{1,12}$/.test(str(m, 12)) ? Number(m) : 0;
+  if (!code && !bdIn) return { ok: false, reason: "link_not_valid" };
+  const open = await rpc<Record<string, any>>(ctx, "dela_claim_open", { p_hash: code ? await claimLinkHash(code) : "", p_bd: code ? null : bdIn });
+  if (!open?.ok) return { ok: false, reason: String(open?.reason ?? "link_not_valid") };
+  const bd = Number(open.bd_member_id);
+  const r = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd);
+  if (!r.ok) return { ok: false, reason: r.status === 404 ? "removed" : "website_unreachable" };
+  const mem = r.data as Record<string, unknown>;
+  const plans = (open.plans ?? {}) as Record<string, unknown>;
+  const claimPlans = Object.values(plans).map(Number).filter((n) => n > 0);
+  // Answer 3: a link lives until the listing is taken down or made inactive on the website
+  if (String(mem.active ?? "") !== "2") return { ok: false, reason: "inactive" };
+  if (!claimPlans.includes(Number(mem.subscription_id) || 0)) return { ok: false, reason: "not_claim" };
+  const kind = claimKind(mem, plans, open.kind ?? null);
+  if (!kind) return { ok: false, reason: "not_claim" };
+  return { ok: true, bd, via: String(open.via), kind, email: String(mem.email ?? "").trim().toLowerCase(), member: mem, open };
+}
+async function claimCanEmail(ctx: Ctx, email: string): Promise<boolean> {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+  const domain = (await setting(ctx, "claim.placeholder_domain", "")).trim().toLowerCase();
+  return !(domain && email.endsWith("@" + domain));
+}
+async function claimPublicGet(ctx: Ctx) {
+  const t = await claimTarget(ctx, str(ctx.url.searchParams.get("c"), 80), str(ctx.url.searchParams.get("m"), 12));
+  if (!t.ok) return json(ctx, t);
+  const p = claimPick(t.member), after = (t.open.after ?? {})[t.kind] ?? {}, names = (t.open.plan_names ?? {}) as Record<string, string>;
+  const cat = p.categories[0] ? await rpc<string | null>(ctx, "dela_category_name", { p_key: p.categories[0] }).catch(() => null) : null;
+  const days = Number(t.open.trial_days) || 0, trialName = String(after.trial_name ?? "") || names[String(after.trial ?? "")] || "";
+  return json(ctx, { ok: true, can_email: await claimCanEmail(ctx, t.email), email_hint: claimHint(t.email),
+    trial_words: days > 0 && trialName ? `Claiming is free. You start on the Free plan with a ${days}-day ${trialName} trial.` : "Claiming is free. You start on the Free plan.",
+    listing: { kind: t.kind, name: [p.first_name, p.last_name].filter(Boolean).join(" "), company: p.company, city: p.city, state: p.state, category: cat ?? "",
+      description: (p.summary || p.headline).slice(0, 1200), website: p.website } });
+}
+async function claimPublicCode(ctx: Ctx) {
+  const t = await claimTarget(ctx, str(ctx.body.c, 80), str(ctx.body.m, 12));
+  if (!t.ok) return json(ctx, t);
+  const purpose = ctx.body.purpose === "remove" ? "remove" : "claim";
+  if (!(await claimCanEmail(ctx, t.email))) return json(ctx, { ok: false, reason: "cannot_email" });
+  if (await rpc<boolean>(ctx, "dela_paused", { p_area: "email" })) return json(ctx, { ok: false, reason: "paused" });
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000, code = String(n).padStart(6, "0");
+  const saved = await rpc<Record<string, any>>(ctx, "dela_claim_code_new", { p_bd: t.bd, p_purpose: purpose, p_email: t.email, p_hash: await claimCodeHash(t.bd, code) });
+  if (!saved?.ok) return json(ctx, saved);
+  const siteUrl = await setting(ctx, "site.url", ""), env = await setting(ctx, "environment", "staging");
+  const what = purpose === "remove" ? "remove your Lawfecta listing" : "claim your Lawfecta listing";
+  const mail = buildNotice({ title: "Your code to " + what + ": " + code, link: "/claim?" + (t.via === "link" ? "c=" + encodeURIComponent(str(ctx.body.c, 80)) : "m=" + t.bd),
+    body: `Type ${code} on the claim page to ${what}. It works once, for ${await setting(ctx, "claim.code_minutes", "15")} minutes. If you did not ask for it, you can ignore this email; nothing changes without the code.`,
+    siteUrl, appPath: "/claim", environment: env, logoUrl: await codeLogo(ctx), postal: await setting(ctx, "email.postal_address", "") });
+  const provider = pickProvider(await setting(ctx, "email.sender", "log"));
+  const sent = await provider.send({ from: { name: await setting(ctx, "email.from_name", "Lawfecta DELA"), email: await setting(ctx, "email.from_address", "") }, to: { email: t.email },
+    subject: mail.subject, html: mail.html, text: mail.text, tags: [env, "claim_code"] }, provider.secret ? ctx.deps.env(provider.secret) : "", f(ctx), { siteUrl });
+  if (!sent.ok) return json(ctx, { ok: false, reason: "cannot_email" });
+  return json(ctx, { ok: true, sent_to: claimHint(t.email) });
+}
+async function claimPublicConfirm(ctx: Ctx) {
+  const t = await claimTarget(ctx, str(ctx.body.c, 80), str(ctx.body.m, 12));
+  if (!t.ok) return json(ctx, t);
+  const code = str(ctx.body.code, 6), hash = await claimCodeHash(t.bd, code);
+  const chk = await rpc<Record<string, any>>(ctx, "dela_claim_code_check", { p_bd: t.bd, p_purpose: "claim", p_hash: hash });
+  if (!chk?.ok) return json(ctx, chk);
+  // The code went to the address the listing had then; a listing whose email changed since needs a new code
+  if (String(chk.email) !== t.email) return json(ctx, { ok: false, reason: "code_expired" });
+  const pre = await rpc<Record<string, any>>(ctx, "dela_claim_precheck", { p_bd: t.bd, p_email: t.email });
+  if (!pre?.ok) return json(ctx, pre);
+  // The website listing leaves the claim plan for the free plan of its kind (the same value twice is harmless)
+  const toPlan = Number(((t.open.after ?? {})[t.kind] ?? {}).bd_plan) || 0;
+  if (!toPlan) return json(ctx, { ok: false, reason: "not_claim" });
+  const up = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), t.bd, { subscription_id: String(toPlan) });
+  if (!up.ok) return json(ctx, { ok: false, reason: "website_unreachable" });
+  const setToken = b64url(crypto.getRandomValues(new Uint8Array(24)));
+  const r = await rpc<Record<string, any>>(ctx, "dela_claim_finish", { p: { ...claimPick(t.member), bd_member_id: t.bd, code_hash: hash, request_id: str(ctx.body.request_id, 80) || crypto.randomUUID(),
+    kind: t.kind, via: t.via, email: t.email, set_hash: await verifyHash("claimset:" + setToken) } });
+  if (!r?.ok) return json(ctx, r);
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+  if (r.duplicate) return json(ctx, { ok: true, kind: r.kind, email_hint: claimHint(t.email), forgot_url: site + "/login" });
+  return json(ctx, { ok: true, kind: r.kind, email_hint: claimHint(t.email), set_token: setToken, forgot_url: site + "/login",
+    trial_started: !!r.trial_plan, trial_plan: r.trial_plan_name ?? "", trial_days: r.trial_days ?? 0 });
+}
+async function claimPublicPassword(ctx: Ctx) {
+  if (!(await rpc<boolean>(ctx, "dela_claim_hit", { p_key: "ip:" + await sha256Hex(ctx.ip || "none") }))) return json(ctx, { ok: false, reason: "too_soon" });
+  const hash = await verifyHash("claimset:" + str(ctx.body.t, 80));
+  const pw = typeof ctx.body.password === "string" ? ctx.body.password : "";
+  if (pw.length < 10 || pw.length > 128 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return json(ctx, { ok: false, reason: "password_short" });
+  const c = await rpc<Record<string, any>>(ctx, "dela_claim_password", { p_hash: hash, p_use: false });
+  if (!c?.ok) return json(ctx, c);
+  // Set on the website account only. DELA never keeps or logs it.
+  const up = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(c.bd_member_id), { password: pw });
+  if (!up.ok) return json(ctx, { ok: false, reason: "website_unreachable" });
+  await rpc(ctx, "dela_claim_password", { p_hash: hash, p_use: true });
+  return json(ctx, { ok: true, login_url: (await setting(ctx, "site.url", "")).replace(/\/+$/, "") + "/login" });
+}
+async function claimPublicRemove(ctx: Ctx) {
+  const t = await claimTarget(ctx, str(ctx.body.c, 80), str(ctx.body.m, 12));
+  if (!t.ok) return json(ctx, t);
+  const hash = await claimCodeHash(t.bd, str(ctx.body.code, 6));
+  const chk = await rpc<Record<string, any>>(ctx, "dela_claim_code_check", { p_bd: t.bd, p_purpose: "remove", p_hash: hash });
+  if (!chk?.ok) return json(ctx, chk);
+  // Taken down on the website (canceled hides it), never deleted
+  const up = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), t.bd, { active: "3" });
+  if (!up.ok) return json(ctx, { ok: false, reason: "website_unreachable" });
+  const p = claimPick(t.member);
+  return json(ctx, await rpc(ctx, "dela_claim_public_removed", { p_bd: t.bd, p_hash: hash, p: { first_name: p.first_name, last_name: p.last_name, company: p.company, state: p.state, website: p.website, email: t.email } }));
+}
+// The team's links: the owner makes one for each listing by its website member number. The code is shown once.
+async function claimLinksMake(ctx: Ctx, actor: string, ids: unknown) {
+  const list = [...new Set((Array.isArray(ids) ? ids : String(ids ?? "").split(/[\s,;]+/)).map((x) => Math.trunc(Number(x))).filter((x) => x > 0))].slice(0, 50);
+  if (!list.length) return { ok: false, reason: "bad_member_id" };
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const claimPlans = Object.values(plans).map(Number).filter((n) => n > 0), out: Array<Record<string, unknown>> = [];
+  for (const bd of list) {
+    const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bd);
+    if (!m.ok) { out.push({ bd_member_id: bd, ok: false, reason: m.status === 404 ? "not_on_website" : "website_unreachable" }); continue; }
+    const mem = m.data as Record<string, unknown>;
+    if (String(mem.active ?? "") !== "2") { out.push({ bd_member_id: bd, ok: false, reason: "inactive" }); continue; }
+    if (!claimPlans.includes(Number(mem.subscription_id) || 0)) { out.push({ bd_member_id: bd, ok: false, reason: "not_claim" }); continue; }
+    const code = b64url(crypto.getRandomValues(new Uint8Array(18)));
+    const r = await rpc<Record<string, any>>(ctx, "dela_claim_link_make", { p_actor: actor, p_bd: bd, p_hash: await claimLinkHash(code) });
+    out.push(r?.ok ? { bd_member_id: bd, ok: true, name: [htmlToText(mem.first_name, 80), htmlToText(mem.last_name, 80)].filter(Boolean).join(" ") || htmlToText(mem.company, 160), url: site + "/claim?c=" + code }
+      : { bd_member_id: bd, ok: false, reason: r?.reason ?? "refused" });
+  }
+  return { ok: true, links: out };
+}
 // One listing as the website has it now. Contact details are not passed on: outreach addresses stay on the website.
 async function teamListing(ctx: Ctx, bd: number): Promise<{ ok: boolean; row?: Record<string, string>; error?: string }> {
   const r = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd);
@@ -7063,6 +7259,13 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
   }
   if (name === "outreach_mark") return done(await rpc(ctx, "dela_pipeline_mark", { p_actor: w.person_id, p: teamMarkArgs(a) }), (r) => `Recorded "${r.stage}" for ${(r.recorded as unknown[]).length}.` + ((r.already_recorded as unknown[]).length ? ` Already recorded: ${(r.already_recorded as unknown[]).length}.` : "") + ((r.not_in_pipeline as unknown[]).length ? ` Not in the pipeline (add them first): ${(r.not_in_pipeline as unknown[]).join(", ")}.` : "") + " Nothing was sent.");
   if (name === "claim_batch_status") return done(await rpc(ctx, "dela_claim_batch_get", { p_actor: w.person_id, p_id: uuid(a.batch_id) }), (r) => `Batch ${r.status}: ` + Object.entries(r.counts as Record<string, number>).map(([k, v]) => v + " " + k).join(", ") + ".");
+  if (name === "claim_links_status") return done(await rpc(ctx, "dela_claim_links", { p_actor: w.person_id }), (r) => `${(r.links as unknown[]).length} links, ${(r.claims as unknown[]).length} claimed.`);
+  if (name === "claim_links_make") {
+    if (w.role !== "owner") throw new ToolError("Only an owner makes claim links.");
+    const r = await claimLinksMake(ctx, w.person_id, a.bd_member_ids);
+    if (!r.ok) throw new ToolError("Give the website member numbers of claim listings.");
+    return { text: (r.links as Array<Record<string, unknown>>).map((l) => l.ok ? `${l.bd_member_id} ${l.name}: ${l.url}` : `${l.bd_member_id}: no link (${l.reason})`).join("\n"), data: r };
+  }
   if (name === "claim_batch_check" || name === "claim_listing_fix" || name === "claim_listing_remove") {
     if (w.role !== "owner") throw new ToolError("Only an owner can do this.");
     if (name === "claim_listing_fix") { const r = await claimFix(ctx, w.person_id, a); return { text: `Changed ${(r.changed as string[]).join(", ")} on listing ${r.bd_member_id}.`, data: r }; }
@@ -7143,7 +7346,9 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/access": (c, a) => rpc(c, "dela_admin_access", { p_actor: a }),
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
+  "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
+  "/admin/website-verified": (c, a) => rpc(c, "dela_website_verified_view", { p_actor: a }),
   "/admin/move": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_move_overview", { p_actor: a }); return r?.ok ? { ...r, key_set: !!c.deps.env("BD_OLD_API_KEY") } : r; },
   "/admin/move/preview": (c, a) => rpc(c, "dela_move_preview", { p_actor: a }),
   "/admin/move/run": (c, a) => rpc(c, "dela_move_run_view", { p_actor: a }),
@@ -7371,6 +7576,7 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/access/revoke": (c, a) => rpc(c, "dela_admin_access_revoke", { p_actor: a, p_id: need(int(c.body.id)) }),
   "/admin/pipeline/add": (c, a) => teamAdd(c, a, String(c.body.bd_member_ids ?? "").split(/[\s,;]+/).filter(Boolean)),
   "/admin/health/run": (c, a) => rpc(c, "dela_admin_health_run", { p_actor: a }),
+  "/admin/website-verified/read": (c, a) => rpc(c, "dela_website_verified_read_now", { p_actor: a }),
   "/admin/move/read": (c, a) => rpc(c, "dela_move_begin", { p_actor: a }),
   "/admin/move/start": (c, a) => rpc(c, "dela_move_start", { p_actor: a, p_confirm: int(c.body.confirm), p_ids: (Array.isArray(c.body.ids) ? c.body.ids : []).map((x) => int(x)).filter((x) => x !== null && x > 0).slice(0, 10) }),
   "/admin/move/pause": (c, a) => rpc(c, "dela_move_pause", { p_actor: a, p_on: c.body.on !== false }),
@@ -7379,6 +7585,7 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/move/example/give": (c, a) => rpc(c, "dela_move_example_give", { p_actor: a, p_key: str(c.body.key, 40) }),
   "/admin/move/plan": (c, a) => rpc(c, "dela_move_plan_set", { p_actor: a, p_old: need(int(c.body.old_plan), "bad_plan"), p_new: c.body.skip === true ? null : int(c.body.new_plan), p_skip: c.body.skip === true }),
   "/admin/move/category": (c, a) => rpc(c, "dela_move_category_set", { p_actor: a, p_kind: c.body.kind === "p" ? "p" : "s", p_id: need(int(c.body.id), "bad_category"), p_new_key: str(c.body.new_key, 20) }),
+  "/admin/claim-links/make": (c, a) => claimLinksMake(c, a, c.body.bd_member_ids),
   "/admin/claims/approve": (c, a) => rpc(c, "dela_claim_batch_approve", { p_actor: a, p_id: need(uuid(c.body.id)) }),
   "/admin/claims/cancel": (c, a) => rpc(c, "dela_claim_batch_cancel", { p_actor: a, p_id: need(uuid(c.body.id)) }),
   "/admin/pipeline/leave": (c, a) => rpc(c, "dela_pipeline_leave", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id") }),
@@ -7538,6 +7745,7 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_maybe_queue_monthly", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_plan_sync", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_trial", {}).catch(() => null);
+  await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
   if (await rpc<string>(ctx, "dela_setting_text", { p_key: "environment", p_default: "staging" }) === "staging") {
     await rpc(ctx, "dela_release_expire", {});
@@ -7639,6 +7847,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "code_seal") return await codeSeal(ctx, j.payload ?? {});
   if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0); return { ok: true }; }
   if (j.kind === "posts_sync") { const r = await postsSync(ctx); return r?.ok ? { ok: true } : { ok: true, error: "not_all_read" }; }
+  if (j.kind === "website_verified") return await websiteVerifiedJob(ctx);
   if (j.kind === "categories_sync") { const r = await categoriesSync(ctx, String(j.payload?.source ?? "job").slice(0, 20)); return r?.ok ? { ok: true } : { ok: true, error: String(r?.reason ?? "not_synced") }; }
   if (j.kind === "gig_tick") { await rpc(ctx, "dela_gig_tick", { p: j.payload ?? {} }); return { ok: true }; }
   if (j.kind === "engagement_tick") { await rpc(ctx, "dela_engagement_tick", { p: j.payload ?? {} }); return { ok: true }; }
@@ -8193,6 +8402,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /public/past-review/optout": return await pastReviewPublic(ctx, "optout");
       case "GET /public/security": return await securityFacts(ctx);
       case "POST /public/security/contact": return await securityContact(ctx);
+      case "GET /public/claim": return await claimPublicGet(ctx);
+      case "POST /public/claim/code": return await claimPublicCode(ctx);
+      case "POST /public/claim/confirm": return await claimPublicConfirm(ctx);
+      case "POST /public/claim/password": return await claimPublicPassword(ctx);
+      case "POST /public/claim/remove": return await claimPublicRemove(ctx);
       // Stops reminder and alert emails: from the link in an email (the Security page posts the token) or from a mail
       // app's own unsubscribe button (a form post with the token in the address). No login; the token is the proof.
       case "POST /public/unsubscribe":

@@ -325,3 +325,8 @@ How to read the "State" column:
 - Claude adds a line with every release that leaves something only real use can prove, and says so in the update to Stacey.
 - When Stacey or a pilot member reports that something worked or failed, Claude fills in the state, the date and what was seen.
 - A line marked "Problem" gets a fix, then goes back to "Not yet" until it is seen working.
+| 100-1 | A member marked Verified in the website's admin area shows in Talent without opening DELA, and leaves when the mark is taken off | Stacey marks 707 and 708, an attorney opens Talent | Not yet | Tested with a stand-in website; the real website's filter by \"verified\" has not been seen |
+| 101-1 | A real claim code email arrives (Brevo) and a real person claims a listing: the website plan moves to Free, DELA opens after they sign in with the password they chose | The first test listing claimed on the real website | Not yet | Tested with a stand-in website and stand-in Brevo |
+| 101-2 | Setting a password through the website's API works, and that password signs the person in on the website's login page | The same claim | Not yet | The website's API has not been seen taking a password change yet |
+| 101-3 | A claim trial ends after 7 days: the side goes back to Free with a notice, and a reminder came 2 days before | 7 days after the first real claim | Not yet | Tested in the database only |
+| 101-4 | The "Claim this listing" button shows on a claim listing's profile page and nowhere else | After the widget is placed | Not yet | The widget reads the website's member data by name; not yet seen on the real profile page |

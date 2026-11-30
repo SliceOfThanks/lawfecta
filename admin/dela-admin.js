@@ -1064,6 +1064,52 @@
     draw();
     return card;
   }
+  // Step 101: private claim links for listings on a claim plan, and the listings claimed so far
+  var LINK_WHY = { not_claim: "not on a claim plan", inactive: "not active on the website", not_on_website: "not on the website", website_unreachable: "the website did not answer", claimed: "already claimed", removed: "taken down", bad_member_id: "not a member number" };
+  function claimLinksCard() {
+    var card = h("div", { class: "card", id: "pipe-claim-links" }, titled("h2", "Claim links", "pipeline_claim_links"), h("p", { class: "muted small", text: "Loading..." }));
+    var made = h("div", { id: "claim-links-made" });
+    var draw = function () {
+      api.get("/admin/claim-links").then(check).then(function (r) {
+        while (card.children.length > 1) card.removeChild(card.lastChild);
+        if (r.on !== "everyone") card.appendChild(h("p", { class: "notice", text: r.on === "list" ? "The claim page is open only for listings on the access list (Switches, \"Claim a listing on the DELA claim page\")." : "The claim page is switched off. Links can be made now and work once it is turned on (Switches, \"Claim a listing on the DELA claim page\")." }));
+        card.appendChild(h("p", { class: "small muted", text: "Type the website member numbers of claim listings, one or more, separated by commas. Each gets a private link to the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one. Links are shown once, here: copy them into your outreach. Nothing is sent to anyone." }));
+        var box = h("input", { id: "claim-links-ids", "aria-label": "Website member numbers", placeholder: "For example 709, 712" });
+        card.appendChild(ownerOnly(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, box, h("button", { type: "button", id: "claim-links-make", onclick: function () {
+          if (!String(box.value || "").trim()) return;
+          api.post("/admin/claim-links/make", { bd_member_ids: box.value }).then(check).then(function (x) {
+            D.clear(made);
+            made.appendChild(h("ul", { class: "small" }, (x.links || []).map(function (l) {
+              if (!l.ok) return h("li", { text: l.bd_member_id + ": no link (" + (LINK_WHY[l.reason] || l.reason) + ")" });
+              var f = h("input", { readonly: "readonly", value: l.url, "aria-label": "Claim link for " + (l.name || l.bd_member_id), style: "width:100%" });
+              return h("li", null, h("strong", { text: (l.name || "Member " + l.bd_member_id) + " (" + l.bd_member_id + ")" }), f,
+                h("button", { class: "ghost small", type: "button", onclick: function () { f.select(); try { navigator.clipboard.writeText(l.url); ok("Copied"); } catch (e) { ok("Select the link and copy it"); } } }, "Copy link"));
+            })));
+            box.value = "";
+            draw();
+          }).catch(fail);
+        } }, "Make claim links"))));
+        card.appendChild(made);
+        var links = r.links || [];
+        card.appendChild(links.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Made" }), h("th", { text: "Opened" }), h("th", { text: "State" }))),
+          h("tbody", null, links.map(function (l) {
+            return h("tr", null, h("td", null, h("strong", { text: l.name || "Member " + l.bd_member_id }), h("div", { class: "muted small", text: String(l.bd_member_id) })), h("td", { text: D.dateTime(l.made_at) }), h("td", { text: l.opened_at ? D.dateTime(l.opened_at) : "Not yet" }),
+              h("td", null, h("span", { class: "badge" + (l.claimed_at ? " ready" : ""), text: l.claimed_at ? "Claimed " + D.date(l.claimed_at) : l.dead_at ? "Replaced or taken down" : "Waiting" })));
+          })))) : h("p", { class: "muted", id: "claim-links-none", text: "No links yet." }));
+        var claims = r.claims || [];
+        if (claims.length) {
+          card.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Claimed listings" }));
+          card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Kind" }), h("th", { text: "Claimed" }), h("th", { text: "Trial" }))),
+            h("tbody", null, claims.map(function (c) {
+              return h("tr", null, h("td", { text: String(c.bd_member_id) }), h("td", { text: c.kind }), h("td", { text: D.dateTime(c.claimed_at) + (c.via === "page" ? " (listing page)" : " (link)") }),
+                h("td", { text: !c.trial_plan ? "None" : c.trial_ended_at ? "Ended " + D.date(c.trial_ended_at) : "Ends " + D.date(c.trial_ends_at) }));
+            })))));
+        }
+      }).catch(fail);
+    };
+    draw();
+    return card;
+  }
   // ---------- Step 90a: Move members (docs/briefs/step-90-member-move.md) ----------
   // The old website's members read into DELA, the owner's map of plans and categories, and a preview. Nothing on this
   // page writes to either website.
@@ -1290,6 +1336,7 @@
                   } }, "Take off the list"))));
             })))) : h("p", { class: "muted", text: "Nobody yet. Add attorneys by their website member number above, or ask the Team connector to add them." })),
         claimsCard(),
+        claimLinksCard(),
         h("div", { class: "card", id: "pipe-connect" }, titled("h2", "Use it in ChatGPT or Claude", "pipeline_connect"),
           r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to DELA to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
             h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, url, h("button", { class: "ghost small", type: "button", onclick: function () { url.select(); try { navigator.clipboard.writeText(url.value); ok("Copied"); } catch (e) { ok("Select the address and copy it."); } } }, "Copy")),
@@ -2815,8 +2862,37 @@
         h("thead", null, h("tr", null, ["Workspace", "Where it stands", "Members"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, d.readiness.map(function (x) { return h("tr", null, h("td", { text: D.SIDE[x.side] || x.side }), h("td", { text: READY[x.state] || x.state }), h("td", { text: String(x.count) })); })))) : h("p", { class: "muted", text: "No profiles yet." }),
         h("p", { class: "small muted", text: "Target time to answer a request: " + d.target_days + " business days." }));
-      body(h("div", null, pageHead("Verification", "verify"), pageGuide("verify"), lic, li, ready));
+      body(h("div", null, pageHead("Verification", "verify"), pageGuide("verify"), webVerifiedCard(), lic, li, ready));
     }).catch(fail);
+  }
+  // Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md)
+  var WV_STATUS = { idle: "Not read yet", reading: "Reading the website now", done: "Read", failed: "The last reading failed" };
+  function webVerifiedCard() {
+    var card = h("div", { class: "card", id: "web-verified" }, h("h2", { text: "Verified on the website" }), h("p", { class: "muted", text: "Loading..." }));
+    api.get("/admin/website-verified").then(check).then(function (d) {
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Verified on the website" }));
+      card.appendChild(h("p", { class: "small", text: "A member you mark Verified in the website's admin area counts as verified here. Freelancers and agencies show in Talent, even before they open DELA. Attorneys may post gigs and never show in Talent. Claim listings never show. DELA reads the website every hour." }));
+      if (d.switch === "off") {
+        card.appendChild(h("p", { class: "small", text: "The switch \"website_verified\" is off, so the Verified mark on the website does nothing yet. Turn it on in Switches." }));
+        return;
+      }
+      card.appendChild(h("p", { class: "small" }, h("b", { text: WV_STATUS[d.status] || d.status }), d.finished_at ? " " + D.dateTime(d.finished_at) : "",
+        d.status === "done" ? ". Marked Verified: " + d.read_count + ". In Talent: " + d.shown + ". Attorneys who may post: " + d.attorneys + ". Not counted: " + d.skipped + "." : ""));
+      if (d.problem) card.appendChild(h("p", { class: "small", style: "color:var(--bad,#b00020)", text: d.problem }));
+      card.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
+        api.post("/admin/website-verified/read", {}).then(check).then(function () { ok("Reading the website now. Open this page again in a minute."); }).catch(fail);
+      } }, "Read now"));
+      var list = d.members || [];
+      if (list.length) card.appendChild(h("div", { class: "scroll", style: "margin-top:8px" }, h("table", null,
+        h("thead", null, h("tr", null, ["Member", "Website number", "Workspace", "Counts in DELA", "Opened DELA"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, list.map(function (m) {
+          return h("tr", null, h("td", { text: m.name }), h("td", { text: String(m.bd_member_id) }), h("td", { text: D.SIDE[m.side] || m.side }),
+            h("td", { text: m.counts ? (m.side === "attorney" ? "Yes, may post gigs" : "Yes, in Talent") : "No: " + (m.why || (!m.active ? "Not Active on the website" : "does not count yet")) }),
+            h("td", { text: m.signed_in ? "Yes" : "Not yet" }));
+        })))));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Verified on the website" })); card.appendChild(h("p", { class: "small muted", text: D.errorText(e && e.message ? e.message : String(e)) })); });
+    return card;
   }
 
   function aiFiles() {
@@ -3104,6 +3180,7 @@
     pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
     pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
+    pipeline_claim_links: "Private links to the DELA claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and DELA fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
     pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks rows from a sheet you reviewed and keeps them here. Only an owner's click creates them on the website. A listing can be corrected or taken down from the connector while nobody has claimed it.",
     pipeline_connect: "A connector for the team's own ChatGPT or Claude. It reads this page's numbers and records outreach. It cannot send email, post a gig, hire, or touch money.",
     team_add: "Add a team member by BD member ID and role. They must have opened DELA once first.",
@@ -3155,6 +3232,7 @@
       "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the 10 minute call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
       "A yearly re-check shows \"Still active: re-check done\" in place of \"Verify\". A red notice about the same license number on another account means: find out which account is real first. Verifying it then needs a note.",
       "What the member sees after: their Profile shows the check passed (\"Verified\" for a license), or \"We need a little more\" with your reason, or \"Not verified\". They also get a notice. You cannot decide on your own account's check.",
+      "Card \"Verified on the website\" (top): a member you mark Verified in the website's own admin area counts as verified here within the hour, or at once with \"Read now\". Freelancers and agencies then show in Talent; attorneys may post gigs. Claim listings never count. Take the mark off on the website to undo it.",
     ],
     agencies: [
       "What it is for: every agency (a freelancer on Freelancer Business who set up an agency), with its business details, seats, benches and the jobs it gave to its bench.",
