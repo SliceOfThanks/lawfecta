@@ -20,7 +20,7 @@ HOW TO WORK (read this first; it saves time and credits)
 
 WHAT THIS TEST CHECKS
 A person whose Lawfecta listing was made for them can claim it on the DELA claim page with a 6-digit code sent to the listing's email, with no password. There are three test listings, all made up: member 710 "Test Claim Freelancer", member 711 "Test Claim Attorney" (company "Test Claim Law") and member 712 "Test Claim Agency". Their emails go to my inbox. Each time a step needs a code, stop and ask me for the 6-digit code in the newest email "Your code to claim your Lawfecta listing" (or "to remove"), naming the member number. Wait until I give it.
-Prepared before this test: a private claim link for member 711, written in step 12.
+Prepared before this test: a private claim link for member 711, written in step 12. Member 712 was already claimed as an agency earlier today.
 The claim page shows its own simple page: one or more white cards in the middle of the page, with no left menu.
 
 GROUP 1. Signed out. Make sure nobody is logged in: go to https://www.lawfecta.co/logout first, then do these steps.
@@ -51,22 +51,24 @@ GROUP 1. Signed out. Make sure nobody is logged in: go to https://www.lawfecta.c
     Expect: "Claiming listings is not open yet. Please try again later." (707 is a normal member, not a test claim listing.)
 12. Go to: https://www.lawfecta.co/claim?c=gljIY-VhJk5FJfXV5y7KqY5o
     Expect: the listing card shows "Test Claim Attorney", "Test Claim Law" and "Attorney, Dallas, TX". The card "Is this you?" ends with "Claiming is free. You start on the Free plan with a 7-day Attorney Pro trial."
-13. Do: click "This is me, claim it". Ask me for the code for member 711, type it in "Code from the email" and click "Claim my listing".
-    Expect: "Your listing is yours", "You are on the Free plan with a 7-day Attorney Pro trial." and "Attorneys do not show in Talent. You can post gigs and hire from DELA."
-14. Do: type ClaimTest-711-ok in "Choose a password" and click "Save my password".
-    Expect: "Your password is saved".
-15. Go to: https://www.lawfecta.co/claim?c=gljIY-VhJk5FJfXV5y7KqY5o
-    Expect: "This listing has already been claimed. Sign in on the website with its email address."
-16. Go to: https://www.lawfecta.co/claim?m=712
-    Expect: the listing card shows "Test Claim Agency" and "Agency, Houston, TX". The card "Is this you?" ends with "a 7-day Agency Business trial."
-17. Do: click "Remove me".
+13. Do: click "Remove me".
     Expect: a card titled "Remove your listing" with the box "Code from the email" and the button "Remove my listing".
-18. Do: type 000000 and click "Remove my listing".
-    Expect: the red message "That code is not right. Check the newest email from Lawfecta and try again." Nothing is removed. (Do not ask me for this code.)
-19. Wait 70 seconds. Go to: https://www.lawfecta.co/claim?m=712, click "This is me, claim it", ask me for the code for member 712 (the newest email, "to claim"), type it and click "Claim my listing".
-    Expect: "Your listing is yours" and "You are on the Free plan with a 7-day Agency Business trial."
-20. Do: click "Skip for now".
-    Expect: the website's login page opens. Do not log in.
+14. Do: type 000000 and click "Remove my listing". (Do not ask me for this code.)
+    Expect: the red message "That code is not right. Check the newest email from Lawfecta and try again." Nothing is removed.
+15. Wait 70 seconds. Go to: https://www.lawfecta.co/claim?c=gljIY-VhJk5FJfXV5y7KqY5o
+    Do: click "This is me, claim it". Ask me for the code for member 711 (the newest email, "to claim"), type it in "Code from the email" and click "Claim my listing".
+    Expect: "Your listing is yours", "You are on the Free plan with a 7-day Attorney Pro trial." and "Attorneys do not show in Talent. You can post gigs and hire from DELA."
+16. Do: type ClaimTest-711-ok in "Choose a password" and click "Save my password".
+    Expect: "Your password is saved".
+17. Go to: https://www.lawfecta.co/claim?c=gljIY-VhJk5FJfXV5y7KqY5o
+    Expect: "This listing has already been claimed. Sign in on the website with its email address."
+18. Go to: https://www.lawfecta.co/claim?m=712
+    Expect: "This listing has already been claimed. Sign in on the website with its email address." (712 was claimed as an agency earlier today.)
+19. Go to: https://www.lawfecta.co/houston/test-claim-agency
+    Find: the top of the listing, under the member's name.
+    Expect: no pink "Claim this listing" box, because the listing is claimed and no longer on a claim plan.
+20. Go to: https://www.lawfecta.co/claim
+    Expect: "This claim link is not valid. Check that you opened the whole link from the email."
 
 GROUP 2. Log in as member 710 (Test Claim Freelancer). Ask me to log in, and tell me the email is the one the code went to for 710 and the password is ClaimTest-710-ok.
 

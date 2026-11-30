@@ -85,6 +85,16 @@ def check(files):
                         add(f, n, "widget-url", f"BD widgets may not hold example or outside web addresses ({url}).")
                 if "[widget=" in line.lower():
                     add(f, n, "widget-shortcode", "BD widgets may not contain a literal widget shortcode.")
+            # The website may save a widget's script on one line (www.lawfecta.co/claim, 2026-11-30): a "//" note then
+            # hides the rest of the script. Notes inside <script> are /* */ only.
+            in_script = False
+            for n, line in enumerate(lines, 1):
+                if "<script" in line:
+                    in_script = True
+                if in_script and "rules-ok:" not in line and re.search(r"(^|[\s;{}(),])//", line):
+                    add(f, n, "widget-line-comment", "Use /* */ for notes in a widget script: the website may put the script on one line, and a // note then hides the rest.")
+                if "</script>" in line:
+                    in_script = False
             if os.path.basename(f) == "DELA-Auth.php":
                 body = text.strip()
                 if not body.startswith("<?php") or not body.endswith("?>"):

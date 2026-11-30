@@ -21,6 +21,7 @@ begin
   insert into people (bd_member_id, display_name, email) values (99302, 'Gail Growth', 'gail101@login.invalid') returning id into grower;
   insert into staff_roles (person_id, role) values (grower, 'growth');
   insert into people (bd_member_id, display_name, email) values (99303, 'Already Here', 'taken101@example.com') returning id into other;
+  perform dela_ensure_side(other, 'freelancer', 'fl_free', 'bd');
   -- Two listings DELA created, and one older listing it did not
   insert into claim_batches (id, status, request_id) values ('00000000-0000-0000-0000-000000000101', 'done', 'claim-test-101');
   insert into claim_listings (batch_id, row_no, kind, first_name, last_name, company, city, state, website, email, source_url, status, bd_member_id)
@@ -132,6 +133,21 @@ begin
   perform t_ok((select plan_code = 'fl_free' and plan_source = 'bd' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the freelancer is back on Free');
   perform t_ok((select plan_code from side_profiles where person_id = p_at and side = 'attorney') = 'att_plus', 'a plan bought during the trial is kept');
   perform t_ok(((dela_claim_trials_end())->>'ended')::int = 0, 'ending runs once');
+
+  -- ---------- 10. Signed in on the website before claiming (ChatGPT check 101, 2026-11-30) ----------
+  -- Signing in on a claim plan makes a person with no workspace. That is not a claim: the listing stays claimable,
+  -- and the claim uses that person.
+  insert into claim_listings (batch_id, row_no, kind, first_name, last_name, city, state, email, source_url, status, bd_member_id)
+  values ('00000000-0000-0000-0000-000000000101', 5, 'freelancer', 'Sid', 'Signin', 'Austin', 'TX', 'sid101@example.com', 'https://example.com/e', 'created', 91005);
+  insert into people (bd_member_id, display_name, email) values (91005, 'Sid Signin', 'sid101@example.com');
+  perform t_ok((dela_claim_open('', 91005))->>'ok' = 'true', 'a member who only signed in can still claim');
+  perform t_ok((dela_claim_precheck(91005, 'sid101@example.com'))->>'ok' = 'true', 'the precheck agrees');
+  perform t_ok((dela_claim_link_make(owner_id, 91005, 'hash-s'))->>'ok' = 'true', 'the team can make a link for them');
+  perform dela_claim_code_new(91005, 'claim', 'sid101@example.com', 's1');
+  r := dela_claim_finish(jsonb_build_object('bd_member_id', 91005, 'code_hash', 's1', 'request_id', 'req-s-1', 'kind', 'freelancer', 'email', 'sid101@example.com', 'first_name', 'Sid', 'last_name', 'Signin'));
+  perform t_ok(r->>'ok' = 'true' and r->>'person_id' = (select id::text from people where bd_member_id = 91005), 'the claim uses the person the sign-in made: ' || r::text);
+  perform t_ok((select plan_code from side_profiles sp join people p on p.id = sp.person_id where p.bd_member_id = 91005) = 'fl_pro', 'and gives the trial');
+  perform t_ok((dela_claim_open('', 91005))->>'reason' = 'claimed', 'then it is claimed');
 
   -- ---------- 10. Rate limit ----------
   for i in 1..dela_int_setting('claim.calls_per_minute', 20) loop perform dela_claim_hit('ip-test'); end loop;

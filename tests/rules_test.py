@@ -35,6 +35,13 @@ class RulesTest(unittest.TestCase):
         ok = "<div data-api-staging=\"https://abcdefghijklmnopqrst.supabase.co/functions/v1/api\"></div><script>var c = 'https://cdn.jsdelivr.net/gh/' + x;</script>"
         self.assertEqual(self.rules({"widgets/DELA-App.php": ok}), [])
 
+    def test_widget_script_notes(self):
+        # The website may put a widget's script on one line: a // note would hide the rest of it
+        bad = "<div></div>\n<script>\n  var a = 1;\n  // a note\n  go();\n</script>"
+        self.assertEqual(self.rules({"widgets/DELA-Claim.php": bad}), ["widget-line-comment"])
+        ok = "<div></div>\n<script>\n  var a = 'https://cdn.jsdelivr.net/gh/' + x;\n  /* a note */\n  go();\n</script>\n<?php // php notes are fine ?>"
+        self.assertEqual(self.rules({"widgets/DELA-Claim.php": ok}), [])
+
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1; ?>"}), [])

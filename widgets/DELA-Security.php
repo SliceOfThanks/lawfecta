@@ -1,6 +1,6 @@
 <?php
-/* DELA-Security: the public security page. Place this widget on the /security page. Version 1.1.0
-   Anyone can open it: it needs no login and never reads who is signed in.
+/* DELA-Security: the public security page. Place this widget on the /security page. Version 1.1.1
+   The website may save this script on one line, so it uses only block comments. Anyone can open it: it needs no login and never reads who is signed in.
    data-api-staging is the DELA Staging api address (the pilot site, lawfecta.co).
    data-api stays empty on the test site. On lawfecta.com it holds the Live api address.
    data-code is the GitHub home of the DELA code. */
@@ -11,11 +11,11 @@
   var root = document.getElementById('dela-security');
   if (!root || root.getAttribute('data-started')) { return; }
   root.setAttribute('data-started', '1');
-  // The script is running: the words change, so "Loading the security page..." staying means the script never ran
+  /* The script is running: the words change, so "Loading the security page..." staying means the script never ran */
   root.innerHTML = '<p style="text-align:center;padding:40px 16px;font-family:Arial,sans-serif;color:#1f2a37">Loading the security page, one moment...</p>';
   var api = root.getAttribute('data-api') || root.getAttribute('data-api-staging');
   var code = root.getAttribute('data-code');
-  // Each step is named, so a page that stops loading says where (step 1: DELA's server, 2: the page code, 3: the page)
+  /* Each step is named, so a page that stops loading says where (step 1: DELA's server, 2: the page code, 3: the page) */
   var step = 'step 1';
   function fail() {
     if (root.getAttribute('data-done')) { return; }
@@ -30,7 +30,7 @@
     s.onerror = fail;
     document.body.appendChild(s);
   }
-  // The api names the tested code version, so this page loads the same release as the member app
+  /* The api names the tested code version, so this page loads the same release as the member app */
   fetch(api + '/bootstrap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass: '', why: '' }) })
     .then(function (r) { return r.json(); })
     .then(function (b) {
