@@ -129,7 +129,8 @@ const cardText = (p) => card(p).first().innerText();
     // ---------- Take back, give again, retire ----------
     s = await open(browser, OWNER, "&tab=plans", "DELA-Admin"); p = s.page;
     await card(p).first().waitFor({ timeout: 10000 });
-    await card(p).getByRole("button", { name: "Take the plan back from Ava Partner" }).click();
+    // The button is named after the member, whose name the sign-in above may have changed
+    await card(p).getByRole("button", { name: /^Take the plan back from / }).click();
     await waitFor(p, "Members on it: 0");
     ok((await sql(`select dela_plan_fee_bps(${person(ATT)}, 'attorney') a`))[0].a === 500, "\"Take back\" puts the member on the standard fee");
     await card(p).getByLabel("Member number to give " + NAME + " to").fill(String(ATT));
