@@ -1907,7 +1907,8 @@ async function docDraft(ctx: Ctx) {
   const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);
-  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type ? read.suggested : null, questions: read.questions,
+  // Step 103: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
+  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
     notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)] });
 }
 

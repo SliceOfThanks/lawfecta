@@ -15110,7 +15110,7 @@
     libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", onclick: loadLibrary }, "← Library")));
     libEl.appendChild(h("h1", { text: "New document" }));
     // Step 45: started from "Create a draft from this chat". The notice stays on every step of the flow.
-    if (DOC.chat) libEl.appendChild(h("p", { class: "notice", id: "doc-from-chat", role: "note" }, "From your chat \"" + DOC.chat.title + "\". DELA drafts from the chat: on the last step it is in the box \"Paste an existing checklist, email or old SOP\", where you can take out anything DELA should not use. The draft stays linked to the chat. Nothing is approved or shared. ",
+    if (DOC.chat) libEl.appendChild(h("p", { class: "notice", id: "doc-from-chat", role: "note" }, "From your chat \"" + DOC.chat.title + "\". DELA drafts from the chat. On the \"About this process\" step, the chat is in the box \"What you described, and anything you already have (optional)\", where you can take out anything DELA should not use. The draft stays linked to the chat. Nothing is approved or shared. ",
       h("button", { class: "linkish", type: "button", onclick: function () { DOC.chat = null; newDocument(); } }, "Do not use the chat")));
     var host = h("div", null, h("p", { class: "muted", text: "Loading..." }));
     libEl.appendChild(host);
@@ -15130,7 +15130,7 @@
     var ta = h("textarea", { rows: 3, style: "width:100%", "aria-label": "What would you like to document?", placeholder: "For example: how we check for conflicts before accepting a new client", value: flow.what || "" });
     var out = h("div", { "aria-live": "polite" });
     var next = h("button", { class: "blue", type: "button" }, "Next");
-    function use(type, starter, sg) { DOC.flow = { type: type, starter: starter || null, describe: ta.value.trim(), lifecycle: sg ? sg.lifecycle : "" }; newDocument(); }
+    function use(type, starter, sg) { DOC.flow = { type: type, starter: starter || null, describe: ta.value.trim(), lifecycle: sg ? sg.lifecycle : "", agreed: !!(sg && sg.type === type) }; newDocument(); }
     next.addEventListener("click", function () {
       if (ta.value.trim().length < 3) { D.toast(app, "Describe what you would like to document first.", true); ta.focus(); return; }
       next.disabled = true;
@@ -15219,7 +15219,7 @@
     go.addEventListener("click", function () {
       if (!name.value.trim()) { D.toast(app, DOC_ERR.name_needed, true); return; }
       go.disabled = true; status.textContent = "DELA is drafting to your firm's standard and checking its own work. This takes about a minute.";
-      api.post("/documents/draft", { org_id: lib.org, type: flow.type, starter_id: s0.id || "", lifecycle: s0.lifecycle || flow.lifecycle || "", request_id: req, file_ids: files, text: paste.value, from_chat: DOC.chat ? DOC.chat.id : undefined,
+      api.post("/documents/draft", { org_id: lib.org, type: flow.type, type_agreed: !!flow.agreed, starter_id: s0.id || "", lifecycle: s0.lifecycle || flow.lifecycle || "", request_id: req, file_ids: files, text: paste.value, from_chat: DOC.chat ? DOC.chat.id : undefined,
         answers: { name: name.value, trigger: trig.value, done: done.value, roles: picked(rolesBox), systems: picked(sysBox), timing: timing.value, attorney_steps: att.value, problems: wrong.value } }).then(function (r) {
         go.disabled = false; status.textContent = "";
         if (!r.ok && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
@@ -15236,7 +15236,7 @@
       field("Process name", name), field("What starts it", trig), field("What done looks like", done), field("Which roles touch it", rolesBox), field("Which systems it uses", sysBox),
       field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, DELA adds a field for the rule's link and a date to verify it."),
       field("Steps you must personally decide or approve", att), field("What goes wrong today (optional)", wrong),
-      h("details", { open: !!flow.describe }, h("summary", { text: flow.describe ? "What you described, and anything you already have (optional)" : "Rewrite something you already have (optional)" }), paste, h("div", { class: "row" }, pickFiles), fileWrap),
+      h("details", { open: !!(flow.describe || DOC.chat) }, h("summary", { text: flow.describe || DOC.chat ? "What you described, and anything you already have (optional)" : "Rewrite something you already have (optional)" }), paste, h("div", { class: "row" }, pickFiles), fileWrap),
       h("div", { class: "row", style: "margin-top:10px" }, go, status)));
   }
 
@@ -16987,7 +16987,7 @@
   function qualityCard(P, d, ck, edit) {
     var blocked = ck.blocking > 0;
     var qp = h("div", { class: "card", id: "quality-check" }, h("h2", null, D.term("Quality check", "quality_check")), h("p", { class: "small muted", text: "Items marked \"Required before approval\" must be fixed first. Items marked \"Suggestion\" are optional. These checks look at how the document is written; they do not confirm it is legally correct." }),
-      h("p", { class: blocked ? "notice bad" : "small muted", text: blocked ? "Export, approval and Flex Gigs are blocked until the items marked \"Required before approval\" are fixed." : ck.attention ? "Nothing blocks this document. Look at the items marked \"Suggestion\"." : "Every check passes." }));
+      h("p", { class: blocked ? "notice bad" : "small muted", text: blocked ? "Export, approval and Flex Gigs are blocked until the items marked \"Required before approval\" are fixed." : ck.attention ? "Nothing is required before approval. " + ck.attention + (ck.attention === 1 ? " suggestion is" : " suggestions are") + " still open: finish them before you hand these steps to someone new." : "Every check passes." }));
     var passed = (ck.items || []).filter(function (it) { return it.status === "pass"; });
     var passBox = h("details", { class: "small" }, h("summary", { text: passed.length + " checks passed" }));
     (ck.items || []).forEach(function (it) {
