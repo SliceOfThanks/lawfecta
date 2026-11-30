@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
+## Newest (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
+Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switch claim_in_dela. Waiting on Stacey: the website steps (docs/handoff/bd-claim-page-prompt.md), test claim listings, then the ChatGPT check; the lawyer's review before "everyone". Needs testing: PILOT_CHECKS 101-1 to 101-3.
+
+## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
 Brief docs/briefs/step-100-website-verified-in-talent.md, migration 0188, switch website_verified. Needs testing: Stacey's check with 707 and 708 (PILOT_CHECKS 100-1).
 
 ## Newest (2026-11-29, late night): step 99 finished: "Learn more" in the "?" tips is on the site (552edd0)
