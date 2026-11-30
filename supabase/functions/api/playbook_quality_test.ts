@@ -53,7 +53,7 @@ Deno.test("Fix step 102: an SOP step that passes work to another role says what 
   assertEquals(item(b, "handoffs").status, "pass");
   b.steps[1].handoff = "";
   const h = item(b, "handoffs");
-  assertEquals([h.status, h.steps, h.fix], ["attention", [2], "ai"]);
+  assertEquals([h.status, h.steps, h.fix], ["attention", [2], ""], "a suggestion; no extra AI pass, which dropped help-page links from the draft");
   b.steps[1].handoff = "The unsigned draft, for the Attorney's review";
   const steps = blocks(b, { version: 1, date: "2026-11-30", status: "draft", firm: "Example", doc_id: "DOC-01", last_reviewed: "", next_review: "", changes: [] } as never).find((x) => x.title === "Steps")!;
   assert(String(steps.items![1]).includes("Hands on: The unsigned draft"), "an SOP's export shows the hand-on line: " + steps.items![1]);
