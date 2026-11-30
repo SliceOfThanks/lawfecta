@@ -325,3 +325,4 @@ How to read the "State" column:
 - Claude adds a line with every release that leaves something only real use can prove, and says so in the update to Stacey.
 - When Stacey or a pilot member reports that something worked or failed, Claude fills in the state, the date and what was seen.
 - A line marked "Problem" gets a fix, then goes back to "Not yet" until it is seen working.
+| 100-1 | A member marked Verified in the website's admin area shows in Talent without opening DELA, and leaves when the mark is taken off | Stacey marks 707 and 708, an attorney opens Talent | Not yet | Tested with a stand-in website; the real website's filter by \"verified\" has not been seen |

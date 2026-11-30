@@ -1,7 +1,7 @@
 # Feature brief: members marked verified on the website show in Talent
 
 Step: 100   Spec references: step 20 (match-ready), step 82c (claim listings), step 90 (member move), dela_talent_shown (migration 0160)
-Status: questions answered (Stacey 2026-11-30), approved to build
+Status: built 2026-11-30 (migration 0188)
 
 ## Who
 The Lawfecta Team (owner), who creates or imports members in Brilliant Directories and marks them verified there. Freelancers and agencies who are imported. Attorneys searching Talent.
@@ -51,3 +51,15 @@ Today Talent shows only people who opened DELA, filled the DELA profile, passed 
 - Owner: removes the mark; 707 leaves Talent at the next read.
 - Attorney: finds 707 in Talent and opens the profile; no contact details or last name shown beyond the usual rules.
 - An unverified member and a claim listing (per answer 2) do not show.
+
+## As built (2026-11-30)
+- Migration 0188: tables bd_verified and bd_verified_state; switch website_verified; dela_website_verified (the one rule), dela_website_verified_put, _begin, _end, _view, _read_now. dela_profile_state counts the mark as the check on both sides and makes a verified member match-ready ("Not taking new work" and a hold still win). dela_talent_search and dela_talent_shown accept a verified freelancer without a confirmed availability. dela_move_quiet and dela_move_made also cover members made from the website's list (no email before the first sign-in, no Pro trial). dela_maybe_queue_daily queues the hourly reading while the switch is on.
+- app.ts: websiteVerifiedPick (the fields kept; contact details and logins taken out of the text), the job website_verified (GET /api/v2/user/get?property=verified&property_value=1; a site that ignores the filter is still read right), GET /admin/website-verified, POST /admin/website-verified/read.
+- A freelancer with no DELA profile gets one from the website's listing: names, company, headline (search description or position), the listing text, city, state, categories. directory is false, so DELA never writes it back over the listing. A profile the member already keeps in DELA is never overwritten.
+- Talent card: "Availability not confirmed yet" when no date is known.
+- Admin: Verification page, card "Verified on the website" at the top, with "Read now" and the list; one line in the page's "How this page works".
+- Gig matching (dela_gig_match_refresh) and playbook fits still need a confirmed availability: a member who never confirmed shows in Talent and can be invited, and is suggested for gigs after confirming. Paying for work still needs the firm's billing details.
+- Tests: supabase/tests/website_verified_test.sql, supabase/functions/api/website_verified_test.ts.
+
+## Help article
+Lawfecta Team only: the "How this page works" line on Verification. No member article (this line of work leaves member Help Center items to the Help Center chat).

@@ -2815,8 +2815,37 @@
         h("thead", null, h("tr", null, ["Workspace", "Where it stands", "Members"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, d.readiness.map(function (x) { return h("tr", null, h("td", { text: D.SIDE[x.side] || x.side }), h("td", { text: READY[x.state] || x.state }), h("td", { text: String(x.count) })); })))) : h("p", { class: "muted", text: "No profiles yet." }),
         h("p", { class: "small muted", text: "Target time to answer a request: " + d.target_days + " business days." }));
-      body(h("div", null, pageHead("Verification", "verify"), pageGuide("verify"), lic, li, ready));
+      body(h("div", null, pageHead("Verification", "verify"), pageGuide("verify"), webVerifiedCard(), lic, li, ready));
     }).catch(fail);
+  }
+  // Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md)
+  var WV_STATUS = { idle: "Not read yet", reading: "Reading the website now", done: "Read", failed: "The last reading failed" };
+  function webVerifiedCard() {
+    var card = h("div", { class: "card", id: "web-verified" }, h("h2", { text: "Verified on the website" }), h("p", { class: "muted", text: "Loading..." }));
+    api.get("/admin/website-verified").then(check).then(function (d) {
+      D.clear(card);
+      card.appendChild(h("h2", { text: "Verified on the website" }));
+      card.appendChild(h("p", { class: "small", text: "A member you mark Verified in the website's admin area counts as verified here. Freelancers and agencies show in Talent, even before they open DELA. Attorneys may post gigs and never show in Talent. Claim listings never show. DELA reads the website every hour." }));
+      if (d.switch === "off") {
+        card.appendChild(h("p", { class: "small", text: "The switch \"website_verified\" is off, so the Verified mark on the website does nothing yet. Turn it on in Switches." }));
+        return;
+      }
+      card.appendChild(h("p", { class: "small" }, h("b", { text: WV_STATUS[d.status] || d.status }), d.finished_at ? " " + D.dateTime(d.finished_at) : "",
+        d.status === "done" ? ". Marked Verified: " + d.read_count + ". In Talent: " + d.shown + ". Attorneys who may post: " + d.attorneys + ". Not counted: " + d.skipped + "." : ""));
+      if (d.problem) card.appendChild(h("p", { class: "small", style: "color:var(--bad,#b00020)", text: d.problem }));
+      card.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
+        api.post("/admin/website-verified/read", {}).then(check).then(function () { ok("Reading the website now. Open this page again in a minute."); }).catch(fail);
+      } }, "Read now"));
+      var list = d.members || [];
+      if (list.length) card.appendChild(h("div", { class: "scroll", style: "margin-top:8px" }, h("table", null,
+        h("thead", null, h("tr", null, ["Member", "Website number", "Workspace", "Counts in DELA", "Opened DELA"].map(function (x) { return h("th", { text: x }); }))),
+        h("tbody", null, list.map(function (m) {
+          return h("tr", null, h("td", { text: m.name }), h("td", { text: String(m.bd_member_id) }), h("td", { text: D.SIDE[m.side] || m.side }),
+            h("td", { text: m.counts ? (m.side === "attorney" ? "Yes, may post gigs" : "Yes, in Talent") : !m.active ? "No: not Active on the website" : "No" }),
+            h("td", { text: m.signed_in ? "Yes" : "Not yet" }));
+        })))));
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Verified on the website" })); card.appendChild(h("p", { class: "small muted", text: D.errorText(e && e.message ? e.message : String(e)) })); });
+    return card;
   }
 
   function aiFiles() {
@@ -3155,6 +3184,7 @@
       "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the 10 minute call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
       "A yearly re-check shows \"Still active: re-check done\" in place of \"Verify\". A red notice about the same license number on another account means: find out which account is real first. Verifying it then needs a note.",
       "What the member sees after: their Profile shows the check passed (\"Verified\" for a license), or \"We need a little more\" with your reason, or \"Not verified\". They also get a notice. You cannot decide on your own account's check.",
+      "Card \"Verified on the website\" (top): a member you mark Verified in the website's own admin area counts as verified here within the hour, or at once with \"Read now\". Freelancers and agencies then show in Talent; attorneys may post gigs. Claim listings never count. Take the mark off on the website to undo it.",
     ],
     agencies: [
       "What it is for: every agency (a freelancer on Freelancer Business who set up an agency), with its business details, seats, benches and the jobs it gave to its bench.",

@@ -6831,6 +6831,37 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
   }
   if (rows.length === 8) await rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1 }, p_run_at: new Date().toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
 }
+// ---------- Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md) ----------
+// The website is asked for its members marked Verified. Only the fields a profile needs are passed on; contact details are
+// taken out of the listing's text, as on every profile. A member missing from a complete answer has lost the mark.
+export function websiteVerifiedPick(x: Record<string, unknown>): Record<string, unknown> | null {
+  const bd = Math.trunc(Number(x.user_id)) || 0;
+  if (!bd || String(x.verified ?? "").trim() !== "1") return null;
+  const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").trim();
+  const about = stripContact(scrubCredentials(htmlToText(x.about_me, 4000)).text).text.trim();
+  const cats: string[] = [];
+  if (Math.trunc(Number(x.profession_id)) > 0) cats.push("p" + Math.trunc(Number(x.profession_id)));
+  for (const v of String(x.service ?? "").split(",")) if (/^[0-9]{1,9}$/.test(v.trim())) cats.push("s" + v.trim());
+  return { bd, plan: Math.trunc(Number(x.subscription_id)) || 0, verified: true, active: String(x.active ?? "").trim() === "2",
+    first_name: t("first_name", 80), last_name: t("last_name", 80), company: t("company", 160), email: t("email", 200).toLowerCase(),
+    headline: stripContact(t("search_description", 160) || t("position", 160)).text, summary: about, city: t("city", 80), state: t("state_code", 40), categories: cats.slice(0, 12) };
+}
+async function websiteVerifiedJob(ctx: Ctx): Promise<{ ok: boolean; error?: string; retry?: boolean }> {
+  if (!(await rpc<boolean>(ctx, "dela_website_verified_begin", {}))) return { ok: true };
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY");
+  const end = (ok: boolean, n: number, problem: string) => rpc(ctx, "dela_website_verified_end", { p_ok: ok, p_read: n, p_problem: problem });
+  if (!key) { await end(false, 0, "The website's API key is not set."); return { ok: true }; }
+  const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=verified&property_value=1", 60);
+  // The website answers "not found" when nobody is marked Verified: that is a complete, empty answer
+  if (!r.ok && r.status !== 404) {
+    await end(false, 0, r.status === 403 ? "The website's API key may not read members." : "The website did not answer (" + r.error.slice(0, 80) + ").");
+    return r.status === 429 || r.status >= 500 || r.status === 0 ? { ok: false, retry: true, error: r.error.slice(0, 120) } : { ok: true };
+  }
+  const rows = (r.ok ? r.data : []).map(websiteVerifiedPick).filter(Boolean);
+  await rpc(ctx, "dela_website_verified_put", { p_rows: rows, p_complete: true });
+  await end(true, rows.length, "");
+  return { ok: true };
+}
 // ---------- Step 90a: reading the old website's members for the move (docs/briefs/step-90-member-move.md) ----------
 // The old site is read with its own key, the secret BD_OLD_API_KEY, at the address in the setting bd_old.site_url.
 // Nothing here writes to either website. Only the fields listed below are kept: a password, a login token, a card,
@@ -7144,6 +7175,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
+  "/admin/website-verified": (c, a) => rpc(c, "dela_website_verified_view", { p_actor: a }),
   "/admin/move": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_move_overview", { p_actor: a }); return r?.ok ? { ...r, key_set: !!c.deps.env("BD_OLD_API_KEY") } : r; },
   "/admin/move/preview": (c, a) => rpc(c, "dela_move_preview", { p_actor: a }),
   "/admin/move/run": (c, a) => rpc(c, "dela_move_run_view", { p_actor: a }),
@@ -7371,6 +7403,7 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   "/admin/access/revoke": (c, a) => rpc(c, "dela_admin_access_revoke", { p_actor: a, p_id: need(int(c.body.id)) }),
   "/admin/pipeline/add": (c, a) => teamAdd(c, a, String(c.body.bd_member_ids ?? "").split(/[\s,;]+/).filter(Boolean)),
   "/admin/health/run": (c, a) => rpc(c, "dela_admin_health_run", { p_actor: a }),
+  "/admin/website-verified/read": (c, a) => rpc(c, "dela_website_verified_read_now", { p_actor: a }),
   "/admin/move/read": (c, a) => rpc(c, "dela_move_begin", { p_actor: a }),
   "/admin/move/start": (c, a) => rpc(c, "dela_move_start", { p_actor: a, p_confirm: int(c.body.confirm), p_ids: (Array.isArray(c.body.ids) ? c.body.ids : []).map((x) => int(x)).filter((x) => x !== null && x > 0).slice(0, 10) }),
   "/admin/move/pause": (c, a) => rpc(c, "dela_move_pause", { p_actor: a, p_on: c.body.on !== false }),
@@ -7639,6 +7672,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "code_seal") return await codeSeal(ctx, j.payload ?? {});
   if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0); return { ok: true }; }
   if (j.kind === "posts_sync") { const r = await postsSync(ctx); return r?.ok ? { ok: true } : { ok: true, error: "not_all_read" }; }
+  if (j.kind === "website_verified") return await websiteVerifiedJob(ctx);
   if (j.kind === "categories_sync") { const r = await categoriesSync(ctx, String(j.payload?.source ?? "job").slice(0, 20)); return r?.ok ? { ok: true } : { ok: true, error: String(r?.reason ?? "not_synced") }; }
   if (j.kind === "gig_tick") { await rpc(ctx, "dela_gig_tick", { p: j.payload ?? {} }); return { ok: true }; }
   if (j.kind === "engagement_tick") { await rpc(ctx, "dela_engagement_tick", { p: j.payload ?? {} }); return { ok: true }; }
