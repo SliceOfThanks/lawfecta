@@ -2888,7 +2888,7 @@
         h("thead", null, h("tr", null, ["Member", "Website number", "Workspace", "Counts in DELA", "Opened DELA"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, list.map(function (m) {
           return h("tr", null, h("td", { text: m.name }), h("td", { text: String(m.bd_member_id) }), h("td", { text: D.SIDE[m.side] || m.side }),
-            h("td", { text: m.counts ? (m.side === "attorney" ? "Yes, may post gigs" : "Yes, in Talent") : !m.active ? "No: not Active on the website" : "No" }),
+            h("td", { text: m.counts ? (m.side === "attorney" ? "Yes, may post gigs" : "Yes, in Talent") : "No: " + (m.why || (!m.active ? "Not Active on the website" : "does not count yet")) }),
             h("td", { text: m.signed_in ? "Yes" : "Not yet" }));
         })))));
     }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Verified on the website" })); card.appendChild(h("p", { class: "small muted", text: D.errorText(e && e.message ? e.message : String(e)) })); });

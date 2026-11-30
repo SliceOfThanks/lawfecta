@@ -85,6 +85,20 @@ begin
   perform t_ok((select not verified from bd_verified where bd_member_id = 707), 'the mark is recorded as off');
   perform t_ok(exists (select 1 from audit_log where action = 'website_verified_off' and object_id = p707::text), 'the change is in the audit log');
 
+  -- ---------- 6b. Fix (ChatGPT check 2026-11-30): the card counts only who Talent shows ----------
+  perform dela_website_verified_put(rows, true);
+  update side_profiles set status = 'closed' where person_id = p707 and side = 'freelancer';
+  perform dela_profile_refresh(p707, 'freelancer');
+  perform dela_website_verified_end(true, 6, '');
+  perform t_ok((select shown from bd_verified_state) = (select count(*) from bd_verified v where v.verified and v.side = 'freelancer' and dela_talent_shown(v.person_id)),
+    'the card''s "In Talent" equals the people Talent shows (a closed workspace and "Not taking new work" are not counted)');
+  r := dela_website_verified_view(staff);
+  perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 707 and not (m->>'counts')::boolean and m->>'why' = 'Workspace closed in DELA'),
+    'the list says a closed workspace does not count, and why');
+  perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 708 and not (m->>'counts')::boolean and m->>'why' = 'Marked "Not taking new work"'),
+    'and says so for "Not taking new work"');
+  perform t_ok(exists (select 1 from jsonb_array_elements(r->'members') m where (m->>'bd_member_id')::bigint = 706 and (m->>'counts')::boolean), 'a verified attorney who may post counts');
+
   -- ---------- 7. The admin card ----------
   begin perform dela_website_verified_view(viewer); perform t_ok(false, 'a member may not open the card');
   exception when others then perform t_ok(sqlerrm not like 'FAILED%', 'a member may not open the card'); end;
