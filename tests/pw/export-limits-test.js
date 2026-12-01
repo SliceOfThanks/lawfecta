@@ -58,9 +58,10 @@ const ATT = 4430;
 
 (async () => {
   const browser = await chromium.launch();
-  let s, p, t;
+  let s, p, t, before = null;
   try {
-    await sql("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'profiles', 'approved_view'); update settings set value = 'true' where key = 'exports.own_library_counts'; select 1");
+    before = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('new_layout', 'document_standard', 'playbook_library', 'profiles', 'approved_view')"))[0].sw;
+    await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'document_standard', 'playbook_library', 'profiles', 'approved_view'); update settings set value = 'true' where key = 'exports.own_library_counts'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Ella Export', '${ATT}@test.invalid') on conflict (bd_member_id) do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_free', 'staff_grant');
       insert into access_list (bd_member_id, channel) select ${ATT}, 'access' where not exists (select 1 from access_list where bd_member_id = ${ATT} and channel = 'access' and revoked_at is null); select 1`);
@@ -68,12 +69,13 @@ const ATT = 4430;
     const body = JSON.stringify(PARENT).replace(/'/g, "''");
     const doc = async (title, did) => {
       const id = (await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle, doc_id)
-        values ('${ids.org}', '${title}', 'approved', 1, 1, 100, 'exl-${did}', '${ids.att}', 'sop', 'INT', '${did}') returning id`))[0].id;
+        values ('${ids.org}', '${title}', 'approved', 1, 1, 100, 'exl-${did}-' || extract(epoch from clock_timestamp())::text, '${ids.att}', 'sop', 'INT', '${did}') returning id`))[0].id;
       await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${id}', 1, '${body}', '${ids.att}');
         insert into document_changes (playbook_id, version, kind, what, person_id) values ('${id}', 1, 'approval', 'Approved', '${ids.att}'); select 1`);
       return id;
     };
-    const a = await doc("Export test one", "INT-31"), b = await doc("Export test two", "INT-32");
+    const n = Date.now() % 90 + 10;
+    const a = await doc("Export test one", "INT-1" + n), b = await doc("Export test two", "INT-2" + n);
     const used = async () => Number((await sql(`select coalesce(sum(used + reserved), 0) u from quota_usage where person_id = '${ids.att}' and feature_key = 'att.exports' and period_start = dela_period_start('month')`))[0].u);
 
     // ---------- The first export of a document counts once ----------
@@ -110,7 +112,8 @@ const ATT = 4430;
     ok((await dl).suggestedFilename().endsWith(".csv"), "a document already exported this month downloads at the limit");
 
     // ---------- Subscription: Usage & Limits ----------
-    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=subscription`);
+    await s.ctx.close();
+    s = await open(browser, "DELA-App", ATT, "&tab=subscription"); p = s.page;
     await waitFor(p, "Usage & Limits", 15000);
     await dela(p).getByRole("tab", { name: /Usage/ }).first().click();
     t = await waitFor(p, "Document exports per month");
@@ -123,6 +126,7 @@ const ATT = 4430;
     process.exitCode = 1;
   } finally {
     await sql("update settings set value = 'false' where key = 'exports.own_library_counts'; select 1").catch(() => {});
+    if (before) await sql(`update feature_switches f set state = x.value from jsonb_each_text('${JSON.stringify(before)}'::jsonb) x where f.key = x.key; select 1`).catch(() => {});
     await browser.close();
   }
 })();
