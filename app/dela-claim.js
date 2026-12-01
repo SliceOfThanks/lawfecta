@@ -85,17 +85,28 @@
     var removeBtn = h("button", { class: "ghost", type: "button", id: "cl-remove" }, "Remove me");
     claimBtn.onclick = function () { ask("claim", claimBtn, status); };
     removeBtn.onclick = function () { ask("remove", removeBtn, status); };
+    /* Freelancers and agencies see their listing exactly as their Talent profile looks to attorneys, drawn by the same
+       code as Talent (D.profilePage). Sections marked Example show what they could add. */
+    var profileBox = null;
+    if (r.profile && D.profilePage) {
+      profileBox = h("div", { class: "tp", id: "cl-profile" });
+      D.profilePage(profileBox, r.profile, { claim: true });
+    }
+    var hasExamples = r.profile && ((r.profile.example_parts || []).length || (r.profile.services || []).concat(r.profile.promotions || [], r.profile.articles || []).some(function (v) { return v.example; }));
     page([
       h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: "Claim your Lawfecta listing" }),
         h("p", { text: "Lawfecta made this listing from public information. Claim it to make it yours, or ask us to remove it." })),
-      listingCard(l),
-      h("div", { class: "card" },
+      profileBox ? null : listingCard(l),
+      h("div", { class: "card", id: "cl-claim-card" },
         h("h2", { text: "Is this you?" }),
         h("p", { text: r.can_email
           ? "We will email a 6-digit code to " + (r.email_hint || "the address on this listing") + ". Only that inbox can claim or remove this listing. You do not need a password to claim it."
           : WORDS.cannot_email }),
         r.trial_words ? h("p", { class: "small", text: r.trial_words }) : null,
         r.can_email ? h("div", { class: "cl-acts" }, claimBtn, removeBtn) : null, status),
+      profileBox ? h("div", { class: "card", id: "cl-profile-note" }, h("h2", { text: "Your profile on Lawfecta" }),
+        h("p", { text: "This is how attorneys see you in Lawfecta's Talent search once you claim this listing and finish your profile." + (hasExamples ? " Sections marked Example show what you could add. They are not part of your listing until you write your own." : "") })) : null,
+      profileBox,
       h("p", { class: "small muted", text: "Never put sensitive data in your listing: Social Security numbers, government ID numbers, account numbers, health information or passwords." })
     ]);
   }
