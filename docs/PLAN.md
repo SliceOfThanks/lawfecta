@@ -11,6 +11,9 @@ Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switc
 ## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
 Brief docs/briefs/step-100-website-verified-in-talent.md, migration 0188, switch website_verified. Needs testing: Stacey's check with 707 and 708 (PILOT_CHECKS 100-1).
 
+## Newest (2026-11-30, late): the onboarding final pass is on the site (e2b0e55, api 189, migration 0195)
+Waiting: Stacey's one last check, docs/tests/onboarding-final-chatgpt-prompt.md (READY copy 49), and a prompt for her website connector for the sign-up pages' own words. Then only the minimal revisions her report asks for. Not to do without her word: delete the test accounts.
+
 ## Newest (2026-11-30): step 97b, custom plans that lower the fee, is on the site (52555a5, api 182, migration 0191)
 Waiting: Stacey's ChatGPT check docs/tests/step-97b-custom-plans-chatgpt-prompt.md. With it, every piece of the plan approved on 2026-11-28 (docs/briefs/step-96-fast-onboarding.md) is built: 97a, 96a, 96b, 96b-2, 96b-3, 96c, 96d, 97b. The guided paths were opened to everyone on 2026-11-30 (guided_onboarding at "everyone"). The switches onboarding_nudges, proposals_while_checking and tool_reading were opened to everyone the same day. Open from that plan: the choices left out of 97b (a listed custom plan, a custom minimum fee, a code).
 
