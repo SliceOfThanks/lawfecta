@@ -685,12 +685,18 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     const plus = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
     assertEquals([plus.articles_write, plus.articles_manage, plus.articles_min_plan], ["/account/articles/add", "/account/articles/view", ""], "Plus gets the website's write and manage pages");
     assertEquals(plus.articles_upgrade, "", "no upgrade button when they can write");
+    // The same links on the profile editor's "Your articles" card (Stacey 2026-12-01)
+    const ed = await get("/profile", fNurse);
+    assertEquals([ed.articles_on, ed.articles_write, ed.articles_manage, ed.articles_min_plan], [true, "/account/articles/add", "/account/articles/view", ""], "the editor card gets the write and manage pages");
+    assertEquals((await get("/profile", att)).articles_on, false, "no articles card for an attorney");
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, att)).articles_write, "", "still none for someone else");
     // A plan given by the Lawfecta Team in DELA while the website plan is Free (3): the website refuses, so no button
     const signIn = (plan: string) => pool.query("select dela_audit('member', $1, 'sign_in', 'session', 'test', $2::jsonb, '')", [fNurse.id, JSON.stringify({ side: "freelancer", bd_plan_id: plan, plan_mapped: true })]);
     await signIn("3");
     const teamPlan = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
     assertEquals([teamPlan.articles_write, teamPlan.articles_min_plan, teamPlan.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
+    const edFree = await get("/profile", fNurse);
+    assertEquals([edFree.articles_on, edFree.articles_write, edFree.articles_min_plan, edFree.articles_upgrade], [true, "", "Plus", "/account/upgrade"], "the editor card follows the website plan too");
     await signIn("7");
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "after upgrading on the website (signed in with plan 7) the button is back");
     await pool.query("update settings set value = '[]' where key = 'bd.articles_plans'");

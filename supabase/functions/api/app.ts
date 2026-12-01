@@ -2559,7 +2559,10 @@ async function profileGet(ctx: Ctx) {
   // Step 101: promotions and articles the Lawfecta Team prepared for a claimed listing, until the member adds them
   const preparedPosts = s.side === "freelancer" ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_posts_of", { p_person: s.person_id }).catch(() => null) : null;
   const postsWrite = preparedPosts ? await setting(ctx, "bd.articles_write_path", "") : "";
-  return json(ctx, { ...r, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
+  const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
+  const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
+  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // What the member's Lawfecta listing holds now, to offer (never copied without the member choosing it)
