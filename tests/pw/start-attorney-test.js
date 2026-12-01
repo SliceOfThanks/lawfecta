@@ -300,6 +300,18 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#lic-ok").click();
     t = await waitFor(p, "You can write to", 6000);
     ok((await sql(`select count(*)::int n from threads where intro_attorney = ${person(B)}`))[0].n === 0, "while the license is with the Team, no conversation opens, and the attorney is told why");
+    // QA review S1: the Team asks for more: the gig keeps waiting, and the page, the list and a notice say it needs the attorney
+    await sql(`update licenses set status = 'needs_more', decided_at = now() where person_id = ${person(B)} and status = 'pending'; select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${B}&plan=&tab=projects&gig=${gig}`);
+    t = await waitFor(p, "Waiting for your license.", 10000);
+    ok(t.includes("could not verify your license yet") && !t.includes("Ready to go live when your license is verified") && t.includes("Open my license check"), "\"More needed\": the gig page says the license needs the attorney first");
+    row = (await sql(`select (select state from gig_go_live where gig_id = '${gig}') st, (select count(*)::int from notifications where person_id = ${person(B)} and channel = 'in_app' and title = 'Your gig is waiting for your license') n`))[0];
+    ok(row.st === "waiting" && row.n === 1, "the gig keeps waiting, and the attorney has one notice: " + JSON.stringify(row));
+    await p.goto(`${BASE}/page/DELA-App?uid=${B}&plan=&tab=projects`);
+    await dela(p).locator("#pj-tab-gigs").click();
+    t = await waitFor(p, "Waiting for your license", 10000);
+    ok(true, "the Projects list marks the gig \"Waiting for your license\"");
+    await sql(`update licenses set status = 'pending' where person_id = ${person(B)} and status = 'needs_more'; select 1`);
     // The Lawfecta Team verifies the license: the gig goes live by itself
     await sql(`update licenses set status = 'verified', decided_at = now() where person_id = ${person(B)}; select 1`);
     row = (await sql(`select g.status, w.state, (select count(*)::int from notifications n where n.person_id = ${person(B)} and n.dedupe_key = 'golive:${gig}:in_app') n from gigs g join gig_go_live w on w.gig_id = g.id where g.id = '${gig}'`))[0];

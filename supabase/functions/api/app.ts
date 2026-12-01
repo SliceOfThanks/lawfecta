@@ -3506,7 +3506,9 @@ async function gigsMine(ctx: Ctx) {
   // Step 96c: an agency's drafts too
   if (r && typeof r === "object" && (s.side === "attorney" || r.agency === true) && Array.isArray(r.gigs)) {
     const waiting = new Set(((await rpc<string[]>(ctx, "dela_gig_waiting_ids", { p_person: s.person_id }).catch(() => [])) ?? []).map(String));
-    for (const g of r.gigs as Array<Record<string, unknown>>) if (waiting.has(String(g.id))) g.go_live = true;
+    // QA review S1: a waiting gig whose check needs the member first says so ("blocked")
+    const blocked = waiting.size ? new Set(((await rpc<string[]>(ctx, "dela_gig_waiting_blocked_ids", { p_person: s.person_id }).catch(() => [])) ?? []).map(String)) : new Set<string>();
+    for (const g of r.gigs as Array<Record<string, unknown>>) if (waiting.has(String(g.id))) g.go_live = blocked.has(String(g.id)) ? "blocked" : true;
   }
   return json(ctx, r);
 }

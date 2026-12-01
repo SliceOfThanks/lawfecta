@@ -7784,7 +7784,8 @@
   }
   function gigOk(r) { if (!r || r.ok === false) throw r || {}; return r; }
   // Step 96b: a draft that waits for the license says so wherever the gig is listed
-  function gigBadge(g) { return g.go_live && g.status === "draft" ? h("span", { class: "badge held", text: "Ready to go live" }) : h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] }); }
+  // QA review S1: a waiting gig whose check needs the member first ("blocked") says so instead of "Ready to go live"
+  function gigBadge(g) { return g.go_live && g.status === "draft" ? h("span", { class: "badge held", text: g.go_live === "blocked" ? (me.side === "freelancer" ? "Waiting for your agency's checks" : "Waiting for your license") : "Ready to go live" }) : h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] }); }
   // A refusal of "Post the gig": the short message, and the same words kept under the button (QA review S3)
   function postRefused(t) {
     D.toast(app, t, true);
@@ -8517,12 +8518,20 @@
       el.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", onclick: function () { gigs.id = null; draw(); } }, "← All gigs")));
       if (!r.ok) { el.appendChild(h("p", { class: "notice", text: r.reason === "not_found" ? GIG_NOT_YOURS : gigErr(r) })); return; }
       var g = r.gig, gl = r.go_live || null;
-      el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), gigBadge({ status: g.status, go_live: gl && gl.state === "waiting" })));
+      el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), gigBadge({ status: g.status, go_live: gl && gl.state === "waiting" ? (gl.blocked ? "blocked" : true) : false })));
       el.appendChild(h("p", { class: "muted", text: budgetText(g) + " | " + closesText(g) + (r.counts ? " | " + r.counts.proposals + (r.counts.proposals === 1 ? " proposal, " : " proposals, ") + r.counts.invited + " invited" : "") }));
       // Step 96b: posted before the license check, the gig waits and goes live by itself
       // Step 96c: an agency's gig waits for the agency's checks instead
       var glAg = me.side === "freelancer";
-      if (gl && gl.state === "waiting" && g.status === "draft") el.appendChild(h("div", { class: "notice ok", id: "gig-go-live", role: "status" },
+      // QA review S1: the check needs the member first (decided "Not verified" or "More needed", or "Ask for a change")
+      var glNeeds = gl && gl.state === "waiting" && gl.blocked ? { license: ["Waiting for your license. ", "The Lawfecta Team could not verify your license yet, so this gig cannot go live. Open your license check to see what the Team needs. Once your license is verified, DELA posts this gig by itself and tells you. "],
+        linkedin: ["Waiting for your agency's checks. ", "The Lawfecta Team could not pass your own LinkedIn check yet, so this gig cannot go live. Open your LinkedIn check to see what the Team needs. Once your agency's checks are done, DELA posts this gig by itself and tells you. "],
+        business: ["Waiting for your agency's checks. ", "The Lawfecta Team asked for a change to your agency's business details, so this gig cannot go live. Open the Agency page to see the Team's note. Once your agency's checks are done, DELA posts this gig by itself and tells you. "] }[gl.blocked] : null;
+      if (glNeeds && g.status === "draft") el.appendChild(h("div", { class: "notice", id: "gig-go-live", role: "status" },
+        h("b", { text: glNeeds[0] }), h("span", { text: glNeeds[1] }),
+        h("button", { class: "linkish", type: "button", id: "gig-go-live-fix", onclick: function () { if (gl.blocked === "business") { goTab("agency"); return; } nudge.want = gl.blocked; nudge.side = gl.blocked === "license" ? "attorney" : "freelancer"; goTab("home"); } }, gl.blocked === "business" ? "Open the Agency page" : gl.blocked === "license" ? "Open my license check" : "Open my LinkedIn check"), " ",
+        h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
+      else if (gl && gl.state === "waiting" && g.status === "draft") el.appendChild(h("div", { class: "notice ok", id: "gig-go-live", role: "status" },
         h("b", { text: glAg ? "Ready to go live when your agency's checks are done. " : "Ready to go live when your license is verified. " }), h("span", { text: glAg ? "The Lawfecta Team checks your agency's business name and state, and your own LinkedIn check must pass. DELA posts this gig by itself as soon as both are done, and tells you. You can still edit it until then. " : "The Lawfecta Team checks your license on the state bar's website. DELA posts this gig by itself as soon as it is verified, and tells you. You can still edit it until then. " }),
         h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
       if (gl && gl.state === "failed" && g.status === "draft") el.appendChild(h("p", { class: "notice", id: "gig-go-live-failed", text: (glAg ? "Your agency's checks are done" : "Your license is verified") + ", but this gig could not go live by itself (" + gigErr({ reason: gl.last_reason }) + "). Check it and click \"Post the gig\"." }));
