@@ -89,6 +89,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     s = await open(browser, FL, "&tab=home"); p = s.page;
     t = await waitFor(p, "Tell DELA about your work");
     ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA writes for you") && t.includes("Not sure where to start?"), "a new freelancer with an empty profile lands on \"Get started\", screen 1 of 5");
+    ok((await sr(p, "return r.querySelector('#st-notes-hint').textContent")).includes("Never type Social Security numbers, account numbers or passwords."), "the sensitive data notice is under \"About your work\", where a resume is pasted (QA review M2)");
     await dela(p).locator("#st-first").fill("Sam");
     await dela(p).locator("#st-last").fill("Start");
     const steps = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label') + '|' + b.disabled + '|' + (b.getAttribute('aria-current') || ''))");

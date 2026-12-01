@@ -18261,7 +18261,7 @@
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
-          h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and no phone number, email or links: DELA takes contact details out of a profile." }),
+          h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and no phone number, email or links: DELA takes contact details out of a profile. Never type Social Security numbers, account numbers or passwords." }),
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2); } }, "Skip this and fill in each screen myself")),
           status)),
       h("h2", { class: "dw-start-h", id: "st-ways-h", text: "Not sure where to start?" }),
