@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 82d, 2026-12-01: RELEASED (code_version 08d6610, api function 197, migration 0202_growth_claims applied with its hash checked and sealed, GitHub Tests run 46715354991), branch claude/magical-feynman-8uttow
+- Brief with all of Stacey's answers: docs/briefs/step-82d-growth-claim-listings.md. Growth (Michelle) uploads a sheet through the Team connector and the ready rows are created at once (claim.create_at_once); Growth corrects, takes down, makes claim links and writes profile sections (claim.growth_manages); sections show at once (claim.prepared_live_at_once). All three settings Yes, Confirmed. Every row needs an email address.
+- Admin, Pipeline page: "Team activity" card (a day; time, member #, what happened, who and role), "Uploaded by" on Listing batches. Team connector tool team_activity. Nothing is emailed (Stacey: no daily email).
+- The same day the claim chat (session 01JFUNqgM1SQbbeXB4LaaQVm) set claim_in_dela and claim_listings to everyone and claim.plan_ids agency = 16, on Stacey's word. It releases on top of 08d6610.
+- Check file: docs/tests/step-82d-growth-claims-claude-prompt.md (Claude with the Team connector, then the admin page). Not run yet. It creates two made-up listings and takes them down.
+- Next free migration number: 0203.
+
 ## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
 - Released 31d150f (api function 192; migrations 0196, 0198, 0199 applied with 1302c1d): the check 96c fixes, the QA review fixes (docs/reviews/qa-review-2026-11-30.md), the onboarding final pass of the other chat (0195) and the claim work (0197) kept, the phone layout fix 3aab77d put back after 1302c1d had briefly taken it off, and the Ask DELA license card fix. GitHub Tests runs 46582628834 and 46665216742.
 - Final test: docs/tests/final-onboarding-chatgpt-prompt.md (42 steps, 5 logins, dry run of every step passed locally) with notes beside it. Prepared: open gig 3f94364b-03d8-4284-a0ec-def22bfc1c4c "Discovery responses for a divorce (final test)" of the test attorney; Clio help address confirmed and blocked, Team materials ready; Stacey clicks "Write the note" for Clio before the run. During the run Claude runs the two SQL blocks of the notes when Stacey says "attorney signed up" and "agency signed up".
