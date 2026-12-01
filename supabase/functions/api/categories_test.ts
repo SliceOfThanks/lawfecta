@@ -676,8 +676,19 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     const prof = await get("/freelancers/profile?person=" + fNurse.id, att);
     assertEquals(prof.articles.map((a: any) => [a.title, a.at]), [["How I build a medical chronology", "2026-11-01"]]);
     assert(prof.articles[0].text.startsWith("Start with the intake notes.") && !/nurse@example|nursesite/.test(JSON.stringify(prof.articles)), "an article is shown without contact details: " + prof.articles[0].text);
-    assertEquals([prof.articles_ok, prof.articles_write], [true, ""], "only the author gets the link to write one");
-    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/home");
+    assertEquals([prof.articles_ok, prof.articles_write, prof.articles_manage, prof.articles_min_plan], [true, "", "", ""], "only the author gets the links to write one");
+    // Fix (Stacey 2026-12-01): the button pointed to the website dashboard (/account/home), which now sends members to /dela.
+    // It opens the website's own article pages, and only for a plan the website lets add a Community Article.
+    const free = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([free.articles_write, free.articles_manage, free.articles_min_plan], ["", "", "Plus"], "Free cannot write one on the website: the author is told which plan can");
+    await pool.query("update side_profiles set plan_code = 'fl_plus' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
+    const plus = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([plus.articles_write, plus.articles_manage, plus.articles_min_plan], ["/account/articles/add", "/account/articles/view", ""], "Plus gets the website's write and manage pages");
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, att)).articles_write, "", "still none for someone else");
+    await pool.query("update settings set value = '[]' where key = 'bd.articles_plans'");
+    await pool.query("update side_profiles set plan_code = 'fl_free' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "an empty plan list lets every freelancer write");
+    await pool.query("update settings set value = '[\"fl_plus\", \"fl_pro\", \"fl_business\"]' where key = 'bd.articles_plans'");
 
     // Recent activity: read from the website once, kept, people without a DELA workspace left out, freelancers see articles only
     feedPosts = [
