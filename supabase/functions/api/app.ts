@@ -5807,11 +5807,21 @@ async function disputeAction(ctx: Ctx, route: string) {
   return { ok: true, kind, ...out, note: DISPUTE_NOTE, source: ai.source, credits: ai.source === "lawfecta" ? credits : 0 };
 }
 
+// Fix (final test dry run, 2026-12-01): the guide's license card needs the license state and the days a check takes
+async function guideFacts(ctx: Ctx, s: Session, st: Record<string, any>) {
+  if (st?.step !== "verify" || s.side !== "attorney") return st;
+  const ps = await rpc<Record<string, any>>(ctx, "dela_profile_state", { p_person: s.person_id, p_side: "attorney" }).catch(() => null);
+  const days = Number(await setting(ctx, "verify.target_business_days", "2")) || 0;
+  st.facts = { ...(st.facts ?? {}), license_sent: ["pending", "needs_more"].includes(String(ps?.verification ?? "")), check_days: days };
+  return st;
+}
+
 // ---------- Step 13: the DELA guide on the Dashboard ----------
 async function guideGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const st = await rpc<Record<string, any>>(ctx, "dela_guide_state", { p_person: s.person_id, p_side: s.side });
   if (!st?.ok || !st.on) return st;
+  await guideFacts(ctx, s, st);
   const msg = guideMessage(st as unknown as GuideState);
   const day = new Date((ctx.deps.now?.() ?? Date.now())).toISOString().slice(0, 10);
   if (!st.paused) await rpc(ctx, "dela_guide_mark", { p_person: s.person_id, p_side: s.side, p: { kind: "shown", step: st.step, request_id: "shown:" + day + ":" + st.step } }).catch(() => null);
@@ -5829,6 +5839,7 @@ async function guideSay(ctx: Ctx) {
   if (w) return w;
   const st = await rpc<Record<string, any>>(ctx, "dela_guide_state", { p_person: s.person_id, p_side: s.side });
   if (!st?.ok || !st.on) return { ok: false, reason: "guide_off" };
+  await guideFacts(ctx, s, st);
   if (Number(st.replies_left) <= 0) return { ok: false, reason: "guide_cap", cap: st.replies_cap };
   const key = lawfectaKey(ctx, "openai");
   if (!key) return { ok: false, reason: "ai_off" };
