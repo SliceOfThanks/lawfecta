@@ -508,7 +508,7 @@ Deno.test("messages: only the pair, held when clear, warned when unsure, edits, 
   // "A message was not delivered" opens that conversation
   const heldMsg = await one("select id from messages where thread_id = $1 and status = 'held' order by created_at limit 1", [thread]);
   const flagRow = await one("select id from conduct_flags where object_type = 'message' and object_id = $1", [heldMsg.id]);
-  const teamId = (await one("select person_id from staff_roles where revoked_at is null and role in ('reviewer', 'support') limit 1")).person_id;
+  const teamId = (await one("select person_id from staff_roles limit 1")).person_id;
   await pool.query("select dela_admin_conduct_decide($1, $2, false, 'Off platform')", [teamId, flagRow.id]);
   assertEquals((await one("select status || ':' || removed_why s from messages where id = $1", [heldMsg.id])).s, "removed:team");
   assertEquals((await one("select link from notifications where title = 'A message was not delivered' and person_id = $1 order by created_at desc limit 1", [fl.id])).link, "/dela?tab=inbox&thread=" + thread);
