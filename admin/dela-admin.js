@@ -1193,6 +1193,43 @@
     draw();
     return card;
   }
+  // Step 101 final pass: claim listings the team prepared through the Team connector. Nothing shows on the claim page
+  // until an owner approves it; the preview is drawn by the same code as Talent and the claim page.
+  function preparedCard() {
+    var card = h("div", { class: "card", id: "pipe-prepared" }, titled("h2", "Prepared listings", "pipeline_prepared"), h("p", { class: "muted small", text: "Loading..." }));
+    var view = h("div", { id: "prepared-view" });
+    var draw = function () {
+      api.get("/admin/claim-prepared").then(check).then(function (r) {
+        while (card.children.length > 1) card.removeChild(card.lastChild);
+        card.appendChild(h("p", { class: "small muted", text: "In ChatGPT or Claude, upload your spreadsheet and ask the Team connector to prepare the claim listings (services, promotions, articles and the rest of the profile). They wait here as drafts. Approve one to show it on its claim page; when the person claims, the approved sections become their own profile." }));
+        var rows = r.rows || [];
+        if (!rows.length) { card.appendChild(h("p", { class: "muted", id: "prepared-none", text: "Nothing prepared yet." })); return; }
+        card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Sections" }), h("th", { text: "State" }), h("th", { text: "" }))),
+          h("tbody", null, rows.map(function (x) {
+            return h("tr", null, h("td", { text: String(x.bd_member_id) }), h("td", { class: "small", text: (x.parts || []).join(", ").replace(/_/g, " ") }),
+              h("td", null, h("span", { class: "badge" + (x.status === "approved" ? " ready" : ""), text: x.claimed ? "Claimed" : x.status === "approved" ? "Approved " + D.date(x.approved_at) : "Draft, waiting for an owner" })),
+              h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" },
+                h("button", { class: "ghost small", type: "button", onclick: function () { preview(x.bd_member_id); } }, "Preview"),
+                x.claimed ? null : ownerOnly(h("button", { class: x.status === "approved" ? "ghost small" : "small", type: "button", id: "prepared-set-" + x.bd_member_id, onclick: function () {
+                  api.post("/admin/claim-prepared/set", { bd_member_id: x.bd_member_id, approve: x.status !== "approved" }).then(check).then(function () { ok(x.status === "approved" ? "Taken back. The claim page no longer shows it." : "Approved. The claim page shows it now."); draw(); }).catch(fail);
+                } }, x.status === "approved" ? "Take back" : "Approve")))));
+          })))));
+        card.appendChild(view);
+      }).catch(fail);
+    };
+    function preview(bd) {
+      D.clear(view).appendChild(h("p", { class: "muted", text: "Loading the preview..." }));
+      api.get("/admin/claim-prepared/preview?bd=" + encodeURIComponent(bd)).then(check).then(function (r) {
+        D.clear(view);
+        view.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Member " + bd + " as the claim page shows it (drafts included)" }));
+        if (!r.profile) { view.appendChild(h("p", { class: "muted", text: "Attorney listings show a short card, not a Talent profile." })); return; }
+        var box = h("div", { class: "tp" }); view.appendChild(box);
+        D.profilePage(box, r.profile, { claim: true });
+      }).catch(function (e) { D.clear(view); fail(e); });
+    }
+    draw();
+    return card;
+  }
   // ---------- Step 90a: Move members (docs/briefs/step-90-member-move.md) ----------
   // The old website's members read into DELA, the owner's map of plans and categories, and a preview. Nothing on this
   // page writes to either website.
@@ -1420,6 +1457,7 @@
             })))) : h("p", { class: "muted", text: "Nobody yet. Add attorneys by their website member number above, or ask the Team connector to add them." })),
         claimsCard(),
         claimLinksCard(),
+        preparedCard(),
         h("div", { class: "card", id: "pipe-connect" }, titled("h2", "Use it in ChatGPT or Claude", "pipeline_connect"),
           r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to DELA to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
             h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, url, h("button", { class: "ghost small", type: "button", onclick: function () { url.select(); try { navigator.clipboard.writeText(url.value); ok("Copied"); } catch (e) { ok("Select the address and copy it."); } } }, "Copy")),
@@ -3341,6 +3379,7 @@
     pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
     pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
+    pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. Drafts never show on the claim page. Approve one to show it; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
     pipeline_claim_links: "Private links to the DELA claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and DELA fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
     pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks rows from a sheet you reviewed and keeps them here. Only an owner's click creates them on the website. A listing can be corrected or taken down from the connector while nobody has claimed it.",
     pipeline_connect: "A connector for the team's own ChatGPT or Claude. It reads this page's numbers and records outreach. It cannot send email, post a gig, hire, or touch money.",
