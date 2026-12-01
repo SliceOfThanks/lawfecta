@@ -8351,7 +8351,7 @@
           else body.appendChild(pjTable("Your gigs: " + gf[1], gigCols, shown.map(pjGigRow)));
         };
         find.addEventListener("input", function () { gigs.find = find.value; paintGigs(); });
-        if ((r.gigs || []).length) lc.appendChild(h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0" }, h("div", { class: "pills grow", style: "margin:0" }, GF.map(function (f) {
+        if ((r.gigs || []).length) lc.appendChild(h("div", { class: "row pj-filters", style: "gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0" }, h("div", { class: "pills grow", style: "margin:0" }, GF.map(function (f) {
           return h("button", { type: "button", "aria-pressed": String(f[0] === gf[0]), onclick: function () { gigs.listFilter = f[0]; draw(); } }, f[1] + " (" + r.gigs.filter(f[2]).length + ")");
         })), find));
         lc.appendChild(body); paintGigs();
@@ -8389,7 +8389,7 @@
             });
           };
           if (words.length > 1) paintPills();
-          ac.appendChild(h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0" }, words.length > 1 ? pills : h("span", { class: "grow" }), efind, said));
+          ac.appendChild(h("div", { class: "row pj-filters", style: "gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0" }, words.length > 1 ? pills : h("span", { class: "grow" }), efind, said));
           ac.appendChild(ebody); paintEng();
         }
         panel.appendChild(ac);
@@ -11890,6 +11890,7 @@
   // counts (a tab list), an unread dot with a bold name, what the conversation is about, a preview of the newest message
   // and its time. The search and the filter stay as the member left them.
   var inboxState = { q: "", f: "all", shown: 20 };
+  var inboxLay = { on: false, two: null, repaint: null };
   var INBOX_KIND = { intro: "Introduction", bench: "Bench" };
   function inboxWhen(iso) {
     if (!iso) return "";
@@ -12012,6 +12013,7 @@
         count.textContent = rows.length + " total";
         if (!rows.length) list.appendChild(h("li", { class: "inbox-none" }, h("p", { class: "muted", id: "inbox-none", text: inboxState.q.trim() ? "No conversation matches \"" + inboxState.q.trim() + "\". Try fewer words, or choose \"All\"." : inboxState.f === "unread" ? "Nothing unread. You are up to date." : "No conversations here yet." })));
         var shown = rows.slice(0, inboxState.shown), two = wide();
+        inboxLay.two = two;
         if (two && !shown.some(function (t) { return t.id === inboxState.sel; })) inboxState.sel = shown.length ? shown[0].id : "";
         shown.forEach(function (t) {
           var kind = INBOX_KIND[t.kind] || "Gig", unread = t.unread > 0, selected = two && inboxState.sel === t.id;
@@ -12039,6 +12041,9 @@
       search.addEventListener("keydown", function (e) { if (e.key === "Escape" && search.value) { e.stopPropagation(); search.value = ""; inboxState.q = ""; paint(true); } });
       sort.addEventListener("change", function () { inboxState.sort = sort.value; paint(true); });
       paint(false);
+      // Phone fix: the two columns were chosen once at draw time, so a page drawn wide and then narrowed kept them. Repaint when the width crosses 1000px.
+      inboxLay.repaint = function () { if (!el.isConnected) { inboxLay.repaint = null; return; } if (inboxLay.two !== wide()) paint(false); };
+      if (!inboxLay.on) { inboxLay.on = true; window.addEventListener("resize", function () { if (inboxLay.repaint) inboxLay.repaint(); }); }
     }).catch(function (e) { D.clear(el); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
     return el;
   }

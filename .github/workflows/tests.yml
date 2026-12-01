@@ -93,6 +93,7 @@ jobs:
           SHOTS=shots node tests/pw/categories-test.js
           SHOTS=shots node tests/pw/home-test.js
           SHOTS=shots node tests/pw/projects-test.js
+          SHOTS=shots node tests/pw/phone-lists-test.js
           SHOTS=shots node tests/pw/newgig-test.js
           SHOTS=shots node tests/pw/master-test.js
           SHOTS=shots node tests/pw/pipeline-test.js
