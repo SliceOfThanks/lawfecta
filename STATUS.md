@@ -1121,6 +1121,7 @@ Last updated: 2026-10-27. Phase 1A, Step 0 (setup) and Step 1 (foundation) built
 - widgets/pricing: DELA-Plans-Attorney, DELA-Plans-Freelancer, DELA-Plans-Agency (freelancer plans in agency wording) and DELA-Plans-All (toggle Attorneys, Freelancers, Agencies). Monthly and Yearly switch in each.
 - Made by tools/build_plan_widgets.mjs from config/decisions.json; only Confirmed numbers. Rerun the tool after any price or limit change; tests/plan_widgets_test.mjs fails if the committed widgets are out of date.
 - Each widget has a SIGNUP LINKS list at the top (att_free to fl_business), all "/join" until Stacey sets each plan's signup page.
+- ChatGPT setup handoff: docs/handoffs/DELA-Plans-Widgets-ChatGPT-Handoff.md (made by the same tool; lists every link line to replace and holds the full widget code).
 - Waiting on Stacey: paste into BD Widget Manager and set the signup links. Not installed by Claude.
 
 ## BD site and install (BD report 2026-10-28)
