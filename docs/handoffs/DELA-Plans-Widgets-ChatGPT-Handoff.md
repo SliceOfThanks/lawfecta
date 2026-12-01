@@ -25,8 +25,8 @@ Rules:
 
 Every widget has a Monthly and Yearly switch. Yearly is 10 times the monthly price (two months free). Only approved numbers are shown.
 
-- Attorney plans: Free $0 a month (5% fee), Plus $19 a month (4% fee), Pro $49 a month (3.5% fee), Business $99 a month (3% fee).
-- Freelancer and agency plans: Free $0 a month (5% fee), Plus $12 a month (4% fee), Pro $29 a month (3.5% fee), Business $59 a month (3% fee).
+- Attorney plans: Free $0 a month (5% fee), Plus $19 a month (5% fee), Pro $49 a month (5% fee), Business $99 a month (5% fee).
+- Freelancer and agency plans: Free $0 a month (5% fee), Plus $12 a month (5% fee), Pro $29 a month (5% fee), Business $59 a month (5% fee).
 
 Each plan has a button. The button goes to the signup link for that plan (section 3).
 
@@ -205,7 +205,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$19<small> / month</small></span><span class="dp-y">$190<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $190 a year (two months free)</span><span class="dp-y">same as $15.83 a month</span></p>
 <a class="dp-btn" data-plan="att_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -213,7 +213,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$49<small> / month</small></span><span class="dp-y">$490<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $490 a year (two months free)</span><span class="dp-y">same as $40.83 a month</span></p>
 <a class="dp-btn" data-plan="att_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For firms</span>
 <p class="dp-name">Business</p>
@@ -221,7 +221,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$99<small> / month</small></span><span class="dp-y">$990<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $990 a year (two months free)</span><span class="dp-y">same as $82.50 a month</span></p>
 <a class="dp-btn" data-plan="att_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -342,7 +342,7 @@ var delaPlansFlLinks = {
 <p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
 <a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">Popular choice</span>
 <p class="dp-name">Pro</p>
@@ -350,7 +350,7 @@ var delaPlansFlLinks = {
 <p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Business</p>
@@ -358,7 +358,7 @@ var delaPlansFlLinks = {
 <p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -479,7 +479,7 @@ var delaPlansAgLinks = {
 <p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
 <a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -487,7 +487,7 @@ var delaPlansAgLinks = {
 <p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For agencies</span>
 <p class="dp-name">Business (agency)</p>
@@ -495,7 +495,7 @@ var delaPlansAgLinks = {
 <p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_business" href="/join">Choose Business (agency)</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Agency team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Agency team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -620,7 +620,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$19<small> / month</small></span><span class="dp-y">$190<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $190 a year (two months free)</span><span class="dp-y">same as $15.83 a month</span></p>
 <a class="dp-btn" data-plan="att_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -628,7 +628,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$49<small> / month</small></span><span class="dp-y">$490<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $490 a year (two months free)</span><span class="dp-y">same as $40.83 a month</span></p>
 <a class="dp-btn" data-plan="att_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For firms</span>
 <p class="dp-name">Business</p>
@@ -636,7 +636,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$99<small> / month</small></span><span class="dp-y">$990<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $990 a year (two months free)</span><span class="dp-y">same as $82.50 a month</span></p>
 <a class="dp-btn" data-plan="att_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -666,7 +666,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
 <a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">Popular choice</span>
 <p class="dp-name">Pro</p>
@@ -674,7 +674,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Business</p>
@@ -682,7 +682,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -712,7 +712,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
 <a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -720,7 +720,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For agencies</span>
 <p class="dp-name">Business (agency)</p>
@@ -728,7 +728,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
 <a class="dp-btn" data-plan="fl_business" href="/join">Choose Business (agency)</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Agency team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Agency team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
