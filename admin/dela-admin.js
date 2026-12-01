@@ -405,7 +405,7 @@
         ["To do", "Every check that waits on the Team, how long it has waited against the target, \"Do it now\", and the \"Daily summary\" card with its two choices."],
         ["Verification", "Freelancer LinkedIn checks (the two ticks, \"Checked\", \"More needed\", \"Not verified\") and attorney license checks (email or video call), and what the member sees after."],
         ["Agencies", "The business check: \"Business details are right\" or \"Ask for a change\", and seat limits."],
-        ["Tech catalog", "The card \"Help addresses DELA reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
+        ["Tech catalog", "The card \"Google Sheet\" (the sheet link, \"Read the sheet now\", a read that waits for you, \"Download the current catalog\"), \"Suggested by members\" with \"Copy as a row\", and the card \"Help addresses DELA reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
         ["Jobs", "Background jobs, the \"Six-hour check\" and its lines (the email service too), and the guided path cards for freelancers, attorneys and agencies."],
         ["Release Control", "What a version is, how Claude makes releases, \"Version history\", \"Activity\" and the release password."],
       ] },
@@ -2730,7 +2730,7 @@
         }).catch(function (e) { check.disabled = false; fail(e); });
       });
       var up = h("div", { class: "card" }, titled("h2", "Upload a new catalog", "catalog"),
-        h("p", { class: "small muted", text: "One CSV with every tool. Save it from Google Sheets (File, Download, Comma separated values) or Excel (Save as, CSV UTF-8). Nothing changes until you confirm." }),
+        h("p", { class: "small muted", text: "One CSV with every tool. Save it from Google Sheets (File, Download, Comma separated values) or Excel (Save as, CSV UTF-8). Nothing changes until you confirm. While a Google Sheet link is saved above, the next change in the sheet replaces an uploaded file, so change the sheet instead." }),
         h("div", { class: "row" }, file, check), preview);
       var on = { off: "Off", staff: "On for the Lawfecta Team", list: "On for the access list", everyone: "On for everyone" }[d.on_for] || d.on_for;
       var listCard = h("div", { class: "card" }, h("h2", { text: "Tools in the catalog now (" + d.tools.length + ")" }),
@@ -2759,10 +2759,110 @@
       var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
       var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses DELA reads" }), h("p", { class: "muted", text: "Loading..." }));
       var matCard = h("div", { class: "card", id: "tool-materials" }, h("h2", { text: "What DELA knows when a help site cannot be read" }), h("p", { class: "muted", text: "Loading..." }));
-      body(h("div", null, pageHead("Tech catalog", "catalog"), pageGuide("catalog"), cats, up, listCard, helpCard, matCard, hist));
+      var sheetCard = h("div", { class: "card", id: "catalog-sheet" }, h("h2", { text: "Google Sheet" }), h("p", { class: "muted", text: "Loading..." }));
+      var sugCard = h("div", { class: "card", id: "catalog-suggestions" }, h("h2", { text: "Suggested by members" }), h("p", { class: "muted", text: "Loading..." }));
+      body(h("div", null, pageHead("Tech catalog", "catalog"), pageGuide("catalog"), cats, sheetCard, up, listCard, sugCard, helpCard, matCard, hist));
+      catalogSheetCards(sheetCard, sugCard);
       categoriesCard(cats);
       toolHelpCard(helpCard);
       toolMaterialsCard(matCard);
+    }).catch(fail);
+  }
+  // The Tech catalog follows a Google Sheet (docs/briefs/catalog-sheet.md): the link, the last read in plain words,
+  // a read that waits for the Team, "Download the current catalog", and the tools members suggested
+  function catalogSheetCards(card, sugCard) {
+    api.get("/admin/catalog/sheet").then(function (r) {
+      var d = r.data || r;
+      D.clear(card); D.clear(sugCard);
+      card.appendChild(h("div", null, titled("h2", "Google Sheet", "catalog_sheet")));
+      if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
+      card.appendChild(h("p", { class: "small muted", text: "The Team keeps the catalog in a Google Sheet. DELA reads its Tools tab every " + d.sync_minutes + " minutes and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing. A read that would remove more than " + d.max_removals + " tools waits for you." }));
+      // The last read
+      var when = d.read_at ? new Date(d.read_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+      var good = d.result === "no_change" || d.result === "updated";
+      var status = h("div", { id: "sheet-status", class: "notice" + (d.result === "problems" || d.result === "unreachable" ? " bad" : "") });
+      status.appendChild(h("p", { style: "margin:0", text: !d.url ? "No sheet link is saved. DELA does not read a sheet." : !d.result ? "Not read yet." : (good ? "Read " + when + ": " : "") + d.message + (good ? "" : " (" + when + ")") }));
+      if (d.read_at) status.appendChild(h("p", { class: "small muted", style: "margin:4px 0 0", text: "Last read " + D.dateTime(d.read_at) + "." }));
+      if (d.result === "problems" && d.detail && d.detail.problems && d.detail.problems.length) {
+        status.appendChild(h("div", { class: "scroll" }, h("table", { id: "sheet-problems" }, h("thead", null, h("tr", null, ["Row", "Column", "What to fix"].map(function (t) { return h("th", { text: t }); }))),
+          h("tbody", null, d.detail.problems.map(function (q) { return h("tr", null, h("td", { text: String(q.row) }), h("td", { text: q.column }), h("td", { text: q.problem })); })))));
+      }
+      if (d.result === "waiting" && d.waiting_version) {
+        var yes = h("button", { class: "blue small", type: "button", id: "sheet-confirm" }, "Confirm and replace the catalog");
+        var no = h("button", { class: "ghost small", type: "button", id: "sheet-cancel" }, "Cancel");
+        var act = function (b, path, done) {
+          b.addEventListener("click", function () {
+            yes.disabled = true; no.disabled = true;
+            api.post(path, { version_id: d.waiting_version }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok(done); catalogTab(); }).catch(function (e) { yes.disabled = false; no.disabled = false; fail(e); });
+          });
+        };
+        act(yes, "/admin/catalog/sheet/confirm", "The catalog is replaced from the sheet");
+        act(no, "/admin/catalog/sheet/cancel", "Cancelled. The catalog stays as it was until the sheet changes.");
+        status.appendChild(h("div", { class: "row", style: "margin-top:8px" }, yes, no));
+      }
+      card.appendChild(status);
+      var readBtn = h("button", { class: "blue small", type: "button", id: "sheet-read" }, "Read the sheet now");
+      readBtn.disabled = !d.url;
+      readBtn.addEventListener("click", function () {
+        readBtn.disabled = true;
+        api.post("/admin/catalog/sheet/read", {}).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok(q.message || "Read"); catalogTab(); }).catch(function (e) { readBtn.disabled = false; fail(e); });
+      });
+      var dl = h("button", { class: "ghost small", type: "button", id: "catalog-download" }, "Download the current catalog");
+      dl.addEventListener("click", function () {
+        dl.disabled = true;
+        api.get("/admin/catalog/export").then(function (y) {
+          dl.disabled = false;
+          var q = y.data || y;
+          if (!q.ok) throw new Error(q.reason);
+          var url = URL.createObjectURL(new Blob(["﻿" + q.csv], { type: "text/csv" })), a = h("a", { href: url, download: q.file_name });
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          ok("Downloaded " + q.rows + " tools");
+        }).catch(function (e) { dl.disabled = false; fail(e); });
+      });
+      card.appendChild(h("div", { class: "row", style: "margin:10px 0;gap:8px;flex-wrap:wrap" }, readBtn, dl));
+      // The two links: the owner saves them; the rest of the Team sees them
+      var linkBox = function (which, label, value, hint) {
+        var id = which === "sheet" ? "sheet-url" : "script-url";
+        var box = h("input", { type: "url", id: id, maxlength: "500", value: value || "", style: "flex:1;min-width:240px" });
+        var save = h("button", { class: "small", type: "button", id: id + "-save" }, "Save");
+        save.addEventListener("click", function () {
+          save.disabled = true;
+          api.post("/admin/catalog/sheet/save", { which: which, url: box.value.trim() }).then(function (y) {
+            var q = y.data || y;
+            if (!q.ok) throw new Error(q.reason);
+            ok(which === "sheet" ? (q.read && q.read.message ? "Saved. " + q.read.message : "Saved") : "Saved");
+            catalogTab();
+          }).catch(function (e) { save.disabled = false; fail(e); });
+        });
+        if (!isOwner) return h("div", { style: "margin:10px 0" }, h("p", { class: "small", style: "margin:0 0 4px", text: label }), h("p", { class: "small muted", style: "margin:0;word-break:break-all", text: value || "Not saved yet. Only the owner saves it." }));
+        return h("div", { style: "margin:10px 0" }, h("label", { for: id, class: "small", style: "display:block;margin-bottom:4px", text: label }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, box, save), h("p", { class: "small muted", style: "margin:4px 0 0", text: hint }));
+      };
+      card.appendChild(linkBox("sheet", "Google Sheet link (published as CSV)", d.url,
+        "In the sheet: File, Share, Publish to the web. Choose the Tools tab and \"Comma-separated values (.csv)\", click Publish, and paste the link here. Empty the box and click Save to stop reading the sheet."));
+      card.appendChild(linkBox("script", "Apps Script web address", d.script_url,
+        "For the tools members suggest: the web app address of the sheet's Apps Script (it ends in /exec). Empty: the suggestions are only listed on this page."));
+      if (d.saved_by) card.appendChild(h("p", { class: "small muted", text: "Link saved by " + d.saved_by + (d.saved_at ? ", " + D.dateTime(d.saved_at) : "") + ". The catalog versions a read makes are in their name, with the file \"Google Sheet\"." }));
+
+      // Suggested by members
+      sugCard.appendChild(h("div", null, titled("h2", "Suggested by members (" + d.suggestions.length + ")", "catalog_suggest")));
+      sugCard.appendChild(h("p", { class: "small muted", text: "Tools members added on \"What does your firm run on?\" or in their Profile that are not in the catalog. Only the number of firms is shown, never who. To add one, copy its row to the sheet's Tools tab and fill in the category and the other columns." }));
+      sugCard.appendChild(h("p", { class: "small", id: "suggest-status", text: d.suggest_text }));
+      if (!d.suggestions.length) sugCard.appendChild(h("p", { class: "muted", text: "No suggestions now." }));
+      else sugCard.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "suggest-table" },
+        h("thead", null, h("tr", null, ["Tool", "Website", "Firms using it", "First seen", "Looks like", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("tbody", null, d.suggestions.map(function (s) {
+          var copy = h("button", { class: "ghost small", type: "button", "aria-label": "Copy as a row: " + s.name }, "Copy as a row");
+          copy.addEventListener("click", function () {
+            var done = function () { ok("Copied. Paste it on the first empty row of the sheet's Tools tab, in column A."); };
+            try { navigator.clipboard.writeText(s.row).then(done, function () { prompt("Copy this row:", s.row); }); } catch (e) { prompt("Copy this row:", s.row); }
+          });
+          return h("tr", { "data-suggestion": s.name }, h("td", { "data-label": "Tool" }, h("b", { text: s.name }), s.help_url ? h("div", { class: "small muted", text: "Help: " + s.help_url }) : null),
+            h("td", { "data-label": "Website", text: s.website || "Not given" }), h("td", { "data-label": "Firms using it", text: String(s.firms) }),
+            h("td", { "data-label": "First seen", text: D.date(s.first_seen) }), h("td", { "data-label": "Looks like", text: s.looks_like ? "Looks like: " + s.looks_like : "" }),
+            h("td", null, copy));
+        })))));
     }).catch(fail);
   }
   // Step 96b-2: the help address of each product, which DELA reads for firms that use it. An address DELA found or a firm
@@ -3441,6 +3541,8 @@
     reviews: "Reviews after completed engagements, reviews from past clients outside Lawfecta, benches and member webhooks. Decide held reviews and responses, reported reviews and appeals under the policy: a negative opinion stays up; only client information, threats, hate or harassment, impersonation, contact details or payment outside Lawfecta are held or removed. Every decision needs a reason, which the members see and which is kept. Spot check past-client bar numbers on the state bar website. See webhook endpoints that paused after repeated failures.",
     pay: "Money on DELA engagements, through Stripe (test mode until the live_payments switch is on). Totals from the ledger, milestones waiting for a human review (pass sends it to the attorney; needs more work sends it back), disputes after their notice period (split the held money between the freelancer and the attorney), open chargebacks, failed payments, payouts waiting for the freelancer's Stripe setup, reviews past their deadline and money held a long time.",
     gigs: "Flex Gigs on DELA. Open gigs with their proposals and matches, proposals sent this month by plan, and messages DELA held because they may plan work, contact or payment outside Lawfecta (against the terms). Deliver a held message if it is fine, or keep it from being delivered (the member is told). Pause a gig to stop new proposals while you check it.",
+    catalog_sheet: "The Google Sheet the Team keeps the catalog in. DELA reads its Tools tab (published to the web as CSV) on a schedule and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing and the line says the row and column. A read that removes many tools at once waits for \"Confirm and replace the catalog\". \"Download the current catalog\" gives the CSV of what DELA uses now.",
+    catalog_suggest: "Tools members added that are not in the catalog, with how many firms use them (never who). \"Looks like\" names a catalog tool it may be the same as. \"Copy as a row\" copies a row to paste on the sheet's Tools tab. When the Apps Script is set up, DELA also writes them on the sheet's \"Suggested by members\" tab.",
     catalog: "The Lawfecta tech catalog. Upload one CSV with every tool (the columns are in docs/templates/tech-catalog-guide.md on GitHub). A new upload replaces the whole list: DELA shows what will be added, changed and removed, and nothing changes until you click Confirm. Every earlier version is kept. DELA's AI recommends only active tools from this list. Pause a tool to stop recommending it until the next upload.",
     aifiles: "How members use DELA's AI and files. You see counts, key status and file names, never a member's key and never what a file says.",
     ai_usage: "Every AI call this month by workspace and plan. Lawfecta's key uses members' included credits; a member's own key or a firm key costs Lawfecta nothing. Tokens are the provider's measure of how much text was read and written.",
@@ -3493,11 +3595,11 @@
       "\"Agency benches and splits\" and \"Bench assignments\" further down are for reading only. A split is private between the agency and the freelancer; never share it with the attorney.",
     ],
     catalog: [
-      "What it is for: the tools DELA recommends (upload a CSV under \"Upload a new catalog\"; nothing changes until \"Confirm and replace the catalog\"), the website categories, and the card \"Help addresses DELA reads\" near the bottom.",
-      "\"Help addresses DELA reads\": for each product, the public help site DELA reads to learn how a firm's tool works. \"Proposed\" means an address from Claude's starting list, or one DELA found or a firm pasted while reading for that firm. A proposed address is used for that firm only.",
-      "\"Confirm\": you opened the address and it is the product's real public help site. A confirmed address is used for every firm that uses the product, so DELA reads the right pages for all of them without asking each firm. Each product has one confirmed address.",
-      "\"Reject\": the address is wrong (a sales page, a login page, another product). It is not used for other firms.",
-      "\"Add and confirm\", under \"Add a help address\" at the bottom of the card: type the product name and its https help address. It is confirmed at once.",
+      "What it is for: the tools DELA recommends, kept in a Google Sheet (card \"Google Sheet\" near the top) or uploaded as a CSV (\"Upload a new catalog\"; nothing changes until \"Confirm and replace the catalog\"), the website categories, the tools members suggest, and the card \"Help addresses DELA reads\" near the bottom.",
+      "Card \"Google Sheet\": the owner pastes the sheet's published CSV link in \"Google Sheet link (published as CSV)\" and clicks \"Save\". DELA reads it at once, then by itself on the schedule in the setting catalog.sheet_sync_minutes; \"Read the sheet now\" reads it at once. The line under the title says what the last read did, for example \"Read 10:14 AM: 33 tools, 1 changed (Clio Manage: lawfecta_partner Yes)\". A sheet with a mistake (\"Maybe\" where Yes or No goes) changes nothing: the line names the row and column and the owner and support get one notice. A new category is accepted and named.",
+      "\"Waiting for you: the sheet would remove 5 tools\": a read that removes more tools than the setting catalog.sheet_max_removals waits. Check the sheet first (a deleted row, or a sort that cut rows off), then \"Confirm and replace the catalog\" or \"Cancel\" (the catalog stays as it was until the sheet changes). While a link is saved, change tools in the sheet: its next change replaces an uploaded file and undoes a \"Pause\" unless the sheet says paused. \"Download the current catalog\" gives the CSV of what DELA uses now.",
+      "Card \"Suggested by members\": tools members added that are not in the catalog, with how many firms use them (never who) and \"Looks like\" when it may be a catalog tool under another name. To add one, click \"Copy as a row\", paste it on the first empty row of the sheet's Tools tab, and fill in the category and the other columns. When the Apps Script web address and the secret CATALOG_SHEET_SECRET are set, DELA also writes the suggestions on the sheet's \"Suggested by members\" tab; the line above the table says if they are not sent and why.",
+      "\"Help addresses DELA reads\": the public help site DELA reads for each product. \"Proposed\" (from Claude's starting list, or found or pasted while reading for a firm) is used for that firm only. \"Confirm\" when you opened it and it is the product's real public help site: it is then used for every firm with that product (one per product). \"Reject\" a sales page, login page or another product. \"Add and confirm\", at the bottom of the card, adds a product and its https help address, confirmed at once.",
       "Some help sites block automatic readers. The column \"Last tried\" then shows a red \"Blocks readers\" and the date DELA last tried; the attorney reads that the Lawfecta Team adds what DELA needs. \"Review now\" on a confirmed address reads it again at once, with its changelog and release notes; DELA also does this by itself every 6 months.",
       "\"What DELA knows when a help site cannot be read\", below it: pick the tool, then add its guides (PDF, Word, text), videos with their transcript, links and a short note. Never upload client information. DELA writes the tool's note from them, and every firm with that tool gets it. \"Edit the note\", \"Write the note again\" and \"Remove the note\" are under the note.",
       "Mistake to avoid: confirming an address you have not opened yourself. A wrong confirmed address gives every firm with that product the wrong steps.",

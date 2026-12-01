@@ -1819,6 +1819,74 @@
           "note": "Turn on after the Partnero account exists and PARTNERO_API_KEY is in Supabase."
         }
       ]
+    },
+    {
+      "title": "Tech catalog",
+      "items": [
+        {
+          "key": "catalog.sheet_csv_url",
+          "label": "Published CSV link of the Tech catalog Google Sheet's \"Tools\" tab (empty: DELA does not read a sheet)",
+          "value": "",
+          "unit": "",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "Saved by the owner on the Tech catalog page. Only a docs.google.com spreadsheet link published as CSV is accepted. Not a secret: the catalog is public product information."
+        },
+        {
+          "key": "catalog.sheet_sync_minutes",
+          "label": "How often DELA reads the Tech catalog Google Sheet",
+          "value": 60,
+          "unit": "minutes",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "\"Read the sheet now\" on the Tech catalog page reads it at once."
+        },
+        {
+          "key": "catalog.sheet_max_removals",
+          "label": "Most tools one read of the Google Sheet may remove before it waits for the Team to confirm",
+          "value": 3,
+          "unit": "tools",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "A deleted row or a sorting mistake in the sheet never empties the catalog: a read that removes more waits for \"Confirm and replace the catalog\"."
+        },
+        {
+          "key": "catalog.sheet_script_url",
+          "label": "Web address of the Apps Script that writes members' suggested tools on the sheet's \"Suggested by members\" tab (empty: not sent)",
+          "value": "",
+          "unit": "",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "Only a script.google.com web app address is accepted. The suggestions are also listed on the Tech catalog page."
+        },
+        {
+          "key": "catalog.sheet_max_kb",
+          "label": "Largest Tech catalog sheet DELA reads",
+          "value": 1024,
+          "unit": "KB",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "The same as the largest CSV upload. A larger sheet is not read and nothing changes."
+        },
+        {
+          "key": "catalog.sheet_fetch_seconds",
+          "label": "Longest DELA waits for Google to send the Tech catalog sheet",
+          "value": 20,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": ""
+        },
+        {
+          "key": "catalog.suggest_batch",
+          "label": "Most suggested tools DELA sends to the sheet in one go",
+          "value": 50,
+          "unit": "suggestions",
+          "status": "R",
+          "source": "Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode)",
+          "note": "The rest go with the next read."
+        }
+      ]
     }
   ],
   "switches": [
