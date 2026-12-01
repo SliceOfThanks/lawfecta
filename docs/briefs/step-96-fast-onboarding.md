@@ -255,7 +255,7 @@ Stacey 2026-11-28: "Ensure all plans have all users at 5% fee on every transacti
 
 ### What is true today (read from the code and the live site)
 - **Everyone is charged 5% on each side today, on every plan,** with a minimum of $10 per side. The charge reads two settings (`fee.client_bps` and `fee.freelancer_bps`, both 500) and ignores the plan (`dela_plan_fee_bps`, changed in migration 0041).
-- **But the plans on the live site show a lower fee.** The approved plan versions hold 4% (Plus), 3.5% (Pro) and 3% (Business) for both sides; only Free holds 5%. The Subscription page and the plan comparison show these numbers ("Platform fee on jobs: 3.5%"), while the member is charged 5%. **Members on paid plans are being told a lower fee than they pay.** No payment has been made yet, so nobody has been charged against a wrong promise.
+- **But the plans on the live site show a lower fee.** The approved plan versions on paid plans hold lower fees for both sides; only Free holds 5%. The Subscription page and the plan comparison show those lower numbers, while the member is charged 5%. **Members on paid plans are being told a lower fee than they pay.** No payment has been made yet, so nobody has been charged against a wrong promise.
 - **The admin Plans page has a "Fee percent" box that changes only what is shown,** never what is charged.
 - **No custom plan can be made today.** The database allows exactly one plan per side per tier (free, plus, pro, business), and there is no "new plan" button or function.
 - **One case is not 5% and 5% on purpose:** when an agency hires a freelancer from its own bench, the bench member pays 0% and the agency pays 10% in one fee. Lawfecta still receives the same 10%. This was an earlier decision (`agency.bench_fee_waiver`).
