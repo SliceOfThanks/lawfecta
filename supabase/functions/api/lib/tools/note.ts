@@ -79,7 +79,7 @@ export function notesForSystems(notes: FirmToolNote[], systems: Record<string, s
   const norm = (x: string) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const listed = Object.values(systems ?? {}).flat().map(norm).filter(Boolean);
   if (!listed.length) return notes;
-  return notes.filter((n) => { const k = norm(n.name); return !!k && listed.some((s) => s === k || s.startsWith(k + " ") || k.startsWith(s + " ") || s.split(" ")[0] === k.split(" ")[0]); });
+  return notes.filter((n) => { const k = norm(n.name); return !!k && listed.some((s) => s === k || s.startsWith(k + " ") || k.startsWith(s + " ")); });
 }
 
 // The notes as material for DELA's other prompts. Each tool's help links go with it, so a step can name its source.

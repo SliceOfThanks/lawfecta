@@ -1,6 +1,6 @@
 # Check 44b report, 2026-11-30: the playbook rerun after step 102
 
-Run by ChatGPT on the test attorney, pasted by Stacey. 13 PASS, 5 FAIL. The playbook is DOC-03, version 2, "TEST Preliminary Declaration of Disclosure (California dissolution)" (SOP, Draft, 14 steps), in the test attorney's Library; its full text is in the database. Below: the step log, the comparison with check 44 (section M), the scores and what step 103 does about each open fault.
+Run by ChatGPT on the test attorney, pasted by Stacey. 13 PASS, 5 FAIL. The playbook is DOC-03, version 2, "TEST Preliminary Declaration of Disclosure (California dissolution)" (SOP, Draft, 14 steps), in the test attorney's Library; its full text is in the database. Below: the step log, the comparison with check 44 (section M), the scores and what step 104 does about each open fault.
 
 ## Step log
 - 01 PASS: firm profile saved with the full "Saved." message (fixed from check 44).
@@ -12,7 +12,7 @@ Run by ChatGPT on the test attorney, pasted by Stacey. 13 PASS, 5 FAIL. The play
 - 18 FAIL: the chat answer for the respondent was right, but the playbook's Timing counted from the Petition for both sides.
 
 ## M. Faults from check 44
-| Fault | 44b | Step 103 |
+| Fault | 44b | Step 104 |
 |---|---|---|
 | Petition clock applied to the respondent | Better (Trigger has both; Timing still Petition only) | Rule: each case gets its own start point in Timing, the date step, the quality check and Done when. New check "Timing covers every case in the Trigger". |
 | Purpose said the packet was filed | Fixed | |
