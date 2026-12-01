@@ -27,5 +27,5 @@ test("the claim routes and the trial notice are here", () => {
 
 test("the claim migrations are here", () => {
   const names = readdirSync(new URL("../supabase/migrations/", import.meta.url));
-  for (const m of ["0189_claim_in_dela.sql", "0192_claim_signed_in_not_claimed.sql", "0193_claim_trial_shown.sql", "0197_claim_prepared.sql"]) assert.ok(names.includes(m), "missing migration " + m);
+  for (const m of ["0189_claim_in_dela.sql", "0192_claim_signed_in_not_claimed.sql", "0193_claim_trial_shown.sql", "0195_claim_prepared.sql"]) assert.ok(names.includes(m), "missing migration " + m);
 });
