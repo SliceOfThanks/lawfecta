@@ -30,6 +30,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   }
   if (url.pathname.startsWith("/api/v2/user/get/")) {
     const m = members.get(Number(url.pathname.split("/").pop()));
+    // The real website answers a number it does not have with 200 and status "error" (claims open to everyone)
+    if (!m && Number(url.pathname.split("/").pop()) === BASE + 99) return Response.json({ status: "error", message: "User not found" });
     return m ? Response.json({ status: "success", message: [m] }) : Response.json({ status: "error", message: "user not found" }, { status: 404 });
   }
   if (url.pathname === "/api/v2/user/update") {
@@ -259,6 +261,11 @@ Deno.test("Remove me: needs the code, hides the listing on the website, and is r
   assertEquals(members.get(bd)!.active, "3", "canceled on the website, not deleted");
   assert(await one("select 1 from claim_removed where email = $1", [to]), "remembered");
   assertEquals((await call("GET", "/public/claim?m=" + bd)).body.reason, "inactive");
+});
+
+Deno.test("Fix (claims open to everyone): a member number the website does not have is not valid, not \"the website did not answer\"", async () => {
+  const r = await call("GET", "/public/claim?m=" + (BASE + 99));
+  assertEquals(r.body.reason, "removed", JSON.stringify(r.body));
 });
 
 Deno.test("too many requests from one address", async () => {
