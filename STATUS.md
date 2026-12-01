@@ -104,7 +104,7 @@ BEFORE ANY RELEASE, from any branch: read the live code_version first (select co
 - Switches set through dela_admin_set_switch under the owner account: claim_in_dela everyone, claim_listings everyone. Setting claim.plan_ids agency 16 ("Agency Claim Listing"; decision_log 118). Stacey waived the lawyer review and further tests in the message above.
 - Checked before: access.mode everyone (any claimer can enter DELA), guided_onboarding open, a claim listing not on the access list (709) opens its claim page.
 - Fix (claim_in_dela_test): a member number the website does not have read as "the website did not answer"; now "no longer available" (lib/bd/members.ts).
-- Release on top of step 82d (other chat, migration 0202_growth_claims): merged claude/magical-feynman-8uttow first so 82d is not rolled back.
+- RELEASED ae653e6 on top of step 82d (08d6610, migration 0202_growth_claims): code_version ae653e6, api function 198, GitHub Tests run 46716622208; health ok; /public/claim?m=600 says removed, ?m=709 opens.
 - Waiting on Stacey: docs/handoff/bd-claim-open-prompt.md (Listing Searchable off on plans 6, 15, 16; confirm plan 16).
 - Next free migration numbers for this chat: 0203 and up.
 
