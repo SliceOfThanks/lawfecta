@@ -76,6 +76,7 @@ jobs:
           SHOTS=shots node tests/pw/automate-test.js
           SHOTS=shots node tests/pw/monthly-test.js
           SHOTS=shots node tests/pw/usage-test.js
+          SHOTS=shots node tests/pw/export-limits-test.js
           SHOTS=shots node tests/pw/standing-test.js
           SHOTS=shots node tests/pw/approved-test.js
           SHOTS=shots node tests/pw/helpers-test.js
