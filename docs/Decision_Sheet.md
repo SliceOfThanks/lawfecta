@@ -61,14 +61,16 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 
 | Limit | Free | Plus | Pro | Business | Status | Your decision |
 |---|---|---|---|---|---|---|
-| Weighted AI credits per month on Lawfecta's key (per month) | 25 | 100 | 300 | 1000 | Confirmed | |
+| Weighted AI credits per month on Lawfecta's key (attorneys) (per month) | 50 | 300 | 1000 | 2500 | Confirmed | |
+| Weighted AI credits per month on Lawfecta's key (freelancers and agencies) (per month) | 50 | 200 | 600 | 1500 | Confirmed | |
 | Connected calendars (Google or Outlook) | 1 | 2 | 5 | 10 | Confirmed | |
 | Webhook endpoints | 1 | 2 | 5 | 10 | Confirmed | |
-| File storage | 250 | 1000 | 5120 | 20480 | Confirmed | |
+| File storage (attorneys) | 1024 | 10240 | 51200 | 204800 | Confirmed | |
+| File storage (freelancers and agencies) | 250 | 1000 | 5120 | 20480 | Confirmed | |
 | Bring your own AI key (OpenAI or Claude) | Yes | Yes | Yes | Yes | Confirmed | |
 
-- Weighted AI credits per month on Lawfecta's key: Provisional until costs are validated. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. Attorney plans since step 9b (Stacey 2026-11-06), shown to attorneys as DELA actions: Free 50, Plus 300, Pro 1,000, Business 2,500 shared by the firm. The values here are the freelancer plans, unchanged. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
-- File storage: Attorney plans since step 9b (Stacey 2026-11-06): Free 1,024, Plus 10,240, Pro 51,200, Business 204,800 MB, shared by the firm. The values here are the freelancer plans, unchanged.
+- Weighted AI credits per month on Lawfecta's key: Shown to members as DELA actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
+- File storage: values_by_side holds each side's numbers; values repeats the freelancer numbers for older readers. Attorney plans since step 9b (Stacey 2026-11-06), shared by the firm.
 
 ## 3. Engagement money
 
