@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## 2026-12-01: ONE CHAT FOR CLAIM LISTINGS (Stacey: "two chats for claim listings, we need just one")
+- The chat on branch claude/magical-feynman-8uttow owns all claim listing work from now on: step 101 (claim in DELA, public profiles), step 82c/82d (claim listings through the Team connector). The claim chat (branch claude/awesome-noether-t8h571) stopped and handed over.
+- Live: code_version ae653e6 (contains 08d6610), api function 198. Switches claim_in_dela and claim_listings at everyone; claim.plan_ids freelancer 6, attorney 15, agency 16.
+- Done by Stacey, not through the BD connector prompt: "Listing Searchable" is off on the claim plans (her word, 2026-12-01), and her screenshot shows plan 15 "Attorney Claim Listing" and plan 16 "Agency Claim Listing", sign-ups disabled. docs/handoff/bd-claim-open-prompt.md is not needed.
+- Open: pilot checks 101-3 (a claim trial ends after 7 days; test listings 716 to 719 end 2026-12-08) and 101-6 (the first real claim by a real person); 82d-1 and 82d-2 (check file step-82d-growth-claims, not run).
+
 ## Step 82d, 2026-12-01: RELEASED (code_version 08d6610, api function 197, migration 0202_growth_claims applied with its hash checked and sealed, GitHub Tests run 46715354991), branch claude/magical-feynman-8uttow
 - Brief with all of Stacey's answers: docs/briefs/step-82d-growth-claim-listings.md. Growth (Michelle) uploads a sheet through the Team connector and the ready rows are created at once (claim.create_at_once); Growth corrects, takes down, makes claim links and writes profile sections (claim.growth_manages); sections show at once (claim.prepared_live_at_once). All three settings Yes, Confirmed. Every row needs an email address.
 - Admin, Pipeline page: "Team activity" card (a day; time, member #, what happened, who and role), "Uploaded by" on Listing batches. Team connector tool team_activity. Nothing is emailed (Stacey: no daily email).
