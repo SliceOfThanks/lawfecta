@@ -2493,7 +2493,7 @@
       var box = h("section", { class: "dw-tasks " + cls }, h("h3", null, icon(ic), title));
       var ol = h("ol", { class: "dw-task-list" });
       rows.forEach(function (t, i) {
-        ol.appendChild(h("li", null, kind === "delegate" ? h("span", { class: "dw-num", "aria-hidden": "true", text: String(i + 1) }) : null,
+        ol.appendChild(h("li", null, kind === "delegate" ? h("span", { class: "dw-num", "aria-hidden": "true", text: String(t.step) }) : null,
           h("span", { class: "dw-start-t" }, h("b", { text: t.title }), h("span", { text: t.text })),
           h("span", { class: "dw-chip", title: t.step_text, text: "Source: Step " + t.step }), view(t.doc_id, t.doc_title, "step " + t.step)));
       });
@@ -2724,7 +2724,7 @@
     if (dw.lib) paint(); else dwLoadLib(function () { if (dw.page === "playbooks" && body.parentNode) paint(); });
     // The right column
     var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for DELA" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA uses only the playbooks you choose here. A draft is marked as a draft, and DELA never treats it as the firm's approved process." }));
-    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on an approved playbook." }));
+    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on a playbook; a draft stays marked as a draft." }));
     chat.docs.forEach(function (d) {
       sel.appendChild(h("div", { class: "dw-ctx on" }, h("div", { class: "row", style: "gap:8px" }, h("b", { class: "grow", text: d.title + (d.approved ? " (v" + d.version + ")" : "") }), dwTag("Selected", "ready")), h("span", { class: "hsub", text: chatDocLine(d) })));
     });
