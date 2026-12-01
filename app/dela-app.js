@@ -19876,8 +19876,9 @@
   // It opens on this page's address, keeping the website's own parameters and replacing DELA's.
   var NOTICE_TABS = { home: "Open Home", projects: "Open Projects", work: "Open Work", library: "Open the Library", files: "Open Files", talent: "Open Talent",
     inbox: "Open Inbox", meetings: "Open Meetings", profile: "Open your profile", earnings: "Open Earnings", ai: "Open AI settings", agency: "Open Agency",
-    delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page" };
-  var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side"];
+    delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page",
+    subscription: "Open Subscription", community: "Open Community", teamwork: "Open Team work" };
+  var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side", "topic", "assignment"];
   // Step 98: a Team notice opens its page in the admin area (the address names the page and, when there is one, the item)
   var ADMIN_NOTICE = { todo: "Open To do", verify: "Open the check", agencies: "Open the agency check", disputes: "Open Disputes", pay: "Open Payments", reviews: "Open Reviews",
     meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs", catalog: "Open the Tech catalog" };
@@ -20146,6 +20147,9 @@
     if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) talentPerson = wantPerson;
     var wantTeam = new URLSearchParams(location.search).get("assignment");
     if (tab === "teamwork" && wantTeam && /^[0-9a-f-]{36}$/.test(wantTeam)) team.id = wantTeam;
+    // A community reply notice names its discussion (dela?tab=community&topic=ID)
+    var wantTopic = new URLSearchParams(location.search).get("topic");
+    if (tab === "community" && wantTopic && /^[0-9a-f-]{36}$/.test(wantTopic)) { com.topic = wantTopic; com.board = ""; }
     // Step 96d: a reminder email or notice names the one next thing (dela?tab=home&next=KEY&side=SIDE)
     var wantNext = new URLSearchParams(location.search).get("next"), wantSide = new URLSearchParams(location.search).get("side");
     if (tab === "home" && wantNext && /^[a-z0-9_-]{2,40}$/.test(wantNext)) { nudge.want = wantNext; nudge.side = wantSide === "attorney" || wantSide === "freelancer" ? wantSide : ""; }

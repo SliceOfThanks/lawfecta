@@ -174,11 +174,15 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     ok(went2.pathname === "/dela-admin" && went2.searchParams.get("tab") === "verify", "an old LinkedIn notice without a link opens Verification: " + went2.search);
     await ctx.close();
 
-    // ---------- 5b. QA review 2026-11-30 (M1): the six-month tool review notice has its own button, and it opens the Tech catalog ----------
+    // ---------- 5b. QA review 2026-11-30 (M1, S2): notices that link to the Tech catalog, Subscription, Community and
+    // Team work have their own button, and the button opens that page ----------
     const swBefore = await sql("select key, state from feature_switches where key in ('new_layout', 'community', 'team_assignments')");
     await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'community', 'team_assignments')");
     const ASSIGN = "11111111-2222-3333-4444-555555555555";
-    const QA = [["QA catalog notice", "/dela-admin?tab=catalog", "Open the Tech catalog", null, null]];
+    const QA = [["QA catalog notice", "/dela-admin?tab=catalog", "Open the Tech catalog", null, null],
+      ["QA subscription notice", "/dela?tab=subscription", "Open Subscription", "subscription", "Your plan, what you have used, the other plans"],
+      ["QA community notice", "/dela?tab=community", "Open Community", "community", "Talk with other members"],
+      ["QA team work notice", "/dela?tab=teamwork&assignment=" + ASSIGN, "Open Team work", "teamwork", "← Team work"]];
     for (const [title, link] of QA) {
       await sql(`insert into notifications (person_id, kind, channel, essential, title, body, link, dedupe_key)
         select id, 'update', 'in_app', true, '${title}', 'QA review notice.', '${link}', 'qa98:${title}:' || id from people where bd_member_id = ${OWN}; select 1`);
@@ -199,7 +203,7 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
         const wq = new URL(p.url());
         ok(tabName !== "teamwork" || wq.searchParams.get("assignment") === ASSIGN, "the address keeps the item the notice names: " + wq.search);
         t = await waitFor(p, words);
-        ok(!t.includes("Nothing here yet") && t.includes(words), "\"" + label + "\" opens that page");
+        ok(!t.includes("could not load") && t.includes(words), "\"" + label + "\" opens that page");
       }
       await ctx.close();
     }
