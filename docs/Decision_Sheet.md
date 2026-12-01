@@ -296,7 +296,19 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | BD page where new members join. The public page that lists every plan. | /join | Confirmed | STATUS 2026-11-12: /join lists all eight plans | |
 | Tell Partnero about affiliate referrals and first payments. Turn on after the Partnero account exists and PARTNERO_API_KEY is in Supabase. | No | Open | Claude 2026-11-30 | |
 
-## 15. On and off switches
+## 15. Tech catalog
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Published CSV link of the Tech catalog Google Sheet's "Tools" tab (empty: DELA does not read a sheet). Saved by the owner on the Tech catalog page. Only a docs.google.com spreadsheet link published as CSV is accepted. Not a secret: the catalog is public product information. |  | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| How often DELA reads the Tech catalog Google Sheet. "Read the sheet now" on the Tech catalog page reads it at once. | 60 minutes | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Most tools one read of the Google Sheet may remove before it waits for the Team to confirm. A deleted row or a sorting mistake in the sheet never empties the catalog: a read that removes more waits for "Confirm and replace the catalog". | 3 tools | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Web address of the Apps Script that writes members' suggested tools on the sheet's "Suggested by members" tab (empty: not sent). Only a script.google.com web app address is accepted. The suggestions are also listed on the Tech catalog page. |  | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Largest Tech catalog sheet DELA reads. The same as the largest CSV upload. A larger sheet is not read and nothing changes. | 1024 KB | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Longest DELA waits for Google to send the Tech catalog sheet | 20 seconds | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Most suggested tools DELA sends to the sheet in one go. The rest go with the next read. | 50 suggestions | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+
+## 16. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 

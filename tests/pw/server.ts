@@ -249,14 +249,18 @@ const HELP_SITES: Record<string, string> = {
   "https://help.docusign.example/": HELP_PAGE("DocuSign Support", "Send an envelope for signature.", [["/envelopes", "Send documents for e-signature"]]),
   "https://help.docusign.example/envelopes": HELP_PAGE("Send an envelope", "Click Start, then Send an Envelope."),
 };
-const DNS: Record<string, string[]> = { "hooks.example.com": ["93.184.216.34"], "help.clio.com": ["93.184.216.34"], "support.casetool.example": ["93.184.216.34"], "help.docusign.example": ["93.184.216.34"], "help.blocked-clio.example": ["93.184.216.34"], "evil.example": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"], "www.casetool.example": ["93.184.216.34"], "intranet-tool.example": ["10.1.2.3"] };
+// The Tech catalog's Google Sheet (catalog-sheet-test.js): the published link answers with a redirect to
+// googleusercontent.com and the CSV set by POST /test/sheet; the Apps Script records what DELA sends it.
+let sheetCsv = "";
+const scriptPosts: string[] = [];
+const DNS: Record<string, string[]> = { "docs.google.com": ["142.250.80.46"], "doc-0s-sheets.googleusercontent.com": ["142.250.80.97"], "script.google.com": ["142.250.80.46"], "script.googleusercontent.com": ["142.250.80.97"], "hooks.example.com": ["93.184.216.34"], "help.clio.com": ["93.184.216.34"], "support.casetool.example": ["93.184.216.34"], "help.docusign.example": ["93.184.216.34"], "help.blocked-clio.example": ["93.184.216.34"], "evil.example": ["93.184.216.34"], "inside.example.com": ["10.0.0.7"], "www.casetool.example": ["93.184.216.34"], "intranet-tool.example": ["10.1.2.3"] };
 const deps = {
   rpc,
   storage,
   resolve: (host: string) => Promise.resolve(DNS[host] ?? []),
   env: (k: string) => ({ BD_SHARED_SECRET: SECRET, DELA_ORIGINS: ORIGIN, STAGING_API_URL: ORIGIN + "/api", GITHUB_REPO: "SliceOfThanks/lawfecta", GITHUB_DISPATCH_TOKEN: "test-token", RELEASE_CI_SECRET: CI,
     PUBLIC_API_URL: ORIGIN + "/api", BD_API_KEY: "bd-browser-test-key", AI_KEY_ENCRYPTION_SECRET: "browser-test-encryption-secret-0123456789", OPENAI_API_KEY: "sk-lawfecta-browser-test-key-0000000000",
-    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
+    STRIPE_SECRET_KEY: "sk_test_browser_0000000000", STRIPE_WEBHOOK_SECRET: WHSEC, CATALOG_SHEET_SECRET: "browser-test-catalog-sheet-secret-0123" } as Record<string, string>)[k] ?? "", // rules-ok: made-up test keys
   fetch: (async (url: string | URL | Request, opts: RequestInit = {}) => {
     const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
     // The Lawfecta listing (BD API): reads give a sample listing, updates are recorded for the test
@@ -327,6 +331,10 @@ const deps = {
       const one = docs.find((d) => su.pathname === `/v1/documents/${d.id}/`);
       return one ? Response.json(one) : Response.json({ detail: "Not found." }, { status: 404 });
     }
+    if (u.startsWith("https://docs.google.com/spreadsheets/d/e/")) return new Response(null, { status: 307, headers: { location: "https://doc-0s-sheets.googleusercontent.com/pub/test?output=csv" } });
+    if (u.startsWith("https://doc-0s-sheets.googleusercontent.com/")) return sheetCsv ? new Response(sheetCsv, { headers: { "content-type": "text/csv; charset=utf-8" } }) : new Response("Not found", { status: 404, headers: { "content-type": "text/html" } });
+    if (u.startsWith("https://script.google.com/macros/s/")) { scriptPosts.push(String(opts.body ?? "")); return new Response(null, { status: 302, headers: { location: "https://script.googleusercontent.com/macros/echo?k=1" } }); }
+    if (u.startsWith("https://script.googleusercontent.com/macros/echo")) return Response.json({ ok: true });
     // Step 96b-3: a help site behind a bot check, as Clio's was on 2026-11-29 (tool-materials-test.js)
     if (u.startsWith("https://help.blocked-clio.example")) return new Response("<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={}</script></body></html>", { status: 403, headers: { "content-type": "text/html" } });
     if (HELP_SITES[u] !== undefined || HELP_SITES[u + "/"] !== undefined) return new Response(HELP_SITES[u] ?? HELP_SITES[u + "/"], { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -367,6 +375,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     const r = await pool.query(sql);
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
+  if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
+  if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);
   if (url.pathname.startsWith("/test/stripe/checkout/")) {
     const ses = sessions.get(url.pathname.split("/").pop() ?? "");
