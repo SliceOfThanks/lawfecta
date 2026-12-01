@@ -22,6 +22,13 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Found: setting bd.articles_write_path is "/account/home", so "Write an article on the Lawfecta website" (freelancer's own profile) now lands on /dela. Waiting on Stacey: the right page, or empty to hide the button.
 - No DELA release needed: nothing in app, admin or api changed. Stacey pastes it once (docs/STACEY_NO_WEBSITE_DASHBOARD.md). Test: tests/pw/no-website-dashboard-test.js (24 checks, also with the script on one line), in GitHub Tests. rules_check now applies the widget rules to widgets/*.html too.
 - Not done yet: the plans without a /dela login redirect (Pro Founding Member, Agency Business Lifetime, Claim Listing) are covered by this script, but the website setting itself could also be changed to /dela.
+## 2026-12-01, evening: THE SITE RUNS f32cf0d (api function 201, migration 0220_claim_review_fixes applied with its hash checked and sealed, GitHub Tests run 46739634412), branch claude/magical-feynman-8uttow
+- Fixes after check 82d (report: details never reached the chat) and a code review: every answer of both connectors carries a "Details:" block, claim tools write rows, problems, sections and activity as lines; daily cap across running batches; the job re-checks dela_claim_may and closes a batch it may no longer run (dela_claim_batch_stop); busy website retried 10 times; a cut-short listing is linked; no angle brackets in plain fields; every row needs an email; bdList reads the website's 200 "User not found" as empty; hold refuses member drafts; Team activity first on Pipeline, stacked admin tables under 640 px.
+- Verified live: health ok; Team connector team_activity shows member numbers for profile sections and names on claims.
+- Final check prompt: docs/tests/final-connectors-claude-prompt.md (sent to Stacey). Michelle's SOP: Claude Docs "SOP: Claim listings with Claude (Lawfecta Team)".
+- Known nit: the count line can say "1 duplicates" (claimCountsText); fix in the next release.
+- Migration numbers: 0220 used; other chats use 0209, 0210, 0215. Pick 0221 or higher next.
+
 ## 2026-12-01: ONE CHAT FOR CLAIM LISTINGS (Stacey: "two chats for claim listings, we need just one")
 - The chat on branch claude/magical-feynman-8uttow owns all claim listing work from now on: step 101 (claim in DELA, public profiles), step 82c/82d (claim listings through the Team connector). The claim chat (branch claude/awesome-noether-t8h571) stopped and handed over.
 - Live: code_version ae653e6 (contains 08d6610), api function 198. Switches claim_in_dela and claim_listings at everyone; claim.plan_ids freelancer 6, attorney 15, agency 16.
