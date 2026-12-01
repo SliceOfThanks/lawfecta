@@ -1230,6 +1230,54 @@
     draw();
     return card;
   }
+  // Step 101: every claim listing's link, to share, and the link to any member's page. Website profile pages now send
+  // visitors to these pages, so the old website profile never shows.
+  function profileLinksCard() {
+    var card = h("div", { class: "card", id: "pipe-profile-links" }, titled("h2", "Profile links", "pipeline_profile_links"));
+    var copyBtn = function (url, label) {
+      return h("button", { class: "ghost small", type: "button", "aria-label": label, onclick: function () { try { navigator.clipboard.writeText(url); ok("Copied"); } catch (e) { ok("Select the link and copy it"); } } }, "Copy link");
+    };
+    var one = h("input", { id: "pl-member", inputmode: "numeric", "aria-label": "Website member number", placeholder: "Member number, for example 716", style: "max-width:260px" });
+    var oneOut = h("div", { id: "pl-member-out", class: "small" });
+    var base = { profile: "", claim: "" };
+    var showOne = function () {
+      var n = String(one.value || "").trim();
+      D.clear(oneOut);
+      if (!/^[0-9]{1,12}$/.test(n) || !base.profile) return;
+      var url = base.profile + n;
+      oneOut.appendChild(h("p", { style: "margin:6px 0" }, h("a", { href: url, target: "_blank", rel: "noopener", text: url }), " ", copyBtn(url, "Copy the link for member " + n)));
+      oneOut.appendChild(h("p", { class: "muted", style: "margin:0", text: "This link shows the member's DELA page: the claim page for a claim listing, the Talent profile for a member who shows in Talent, or a short card." }));
+    };
+    one.addEventListener("input", showOne);
+    card.appendChild(h("p", { class: "small muted", text: "The website's profile pages now open these DELA pages, so the old website profile never shows. Share a claim listing's link with the person; they claim it with a code sent to the listing's email. For a private link that you can track, use \"Make claim links\" above." }));
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("b", { text: "Any member:" }), one));
+    card.appendChild(oneOut);
+    var filter = h("input", { id: "pl-filter", "aria-label": "Search claim listings", placeholder: "Search by name, city or member number", style: "max-width:360px;margin-top:10px" });
+    var listBox = h("div", { id: "pl-list" }, h("p", { class: "muted small", text: "Loading the claim listings from the website..." }));
+    card.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Claim listings" }));
+    card.appendChild(filter); card.appendChild(listBox);
+    var all = [];
+    var drawList = function () {
+      D.clear(listBox);
+      var q = String(filter.value || "").toLowerCase().trim();
+      var rows = all.filter(function (x) { return !q || [x.name, x.company, x.city, x.state, String(x.bd_member_id)].join(" ").toLowerCase().indexOf(q) >= 0; });
+      if (!rows.length) { listBox.appendChild(h("p", { class: "muted", text: all.length ? "No claim listing matches." : "No claim listings on the website." })); return; }
+      listBox.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Listing" }), h("th", { text: "Where" }), h("th", { text: "Link" }))),
+        h("tbody", null, rows.slice(0, 300).map(function (x) {
+          return h("tr", null, h("td", null, h("strong", { text: x.name || "Member " + x.bd_member_id }), h("div", { class: "muted small", text: (x.company && x.company !== x.name ? x.company + ", " : "") + "member " + x.bd_member_id })),
+            h("td", { text: [x.city, x.state].filter(Boolean).join(", ") }),
+            h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("a", { class: "small", href: x.url, target: "_blank", rel: "noopener", text: "Open" }), copyBtn(x.url, "Copy the claim link for " + (x.name || x.bd_member_id)))));
+        })))));
+      if (rows.length > 300) listBox.appendChild(h("p", { class: "muted small", text: "Showing the first 300. Search to narrow the list." }));
+    };
+    filter.addEventListener("input", drawList);
+    api.get("/admin/profile-links").then(check).then(function (r) {
+      all = r.listings || []; base.profile = r.profile_base || ""; base.claim = r.claim_base || "";
+      drawList(); showOne();
+      if (r.complete === false) listBox.insertBefore(h("p", { class: "notice", text: "The website did not answer for every plan, so this list may be short. Reload the page to try again." }), listBox.firstChild);
+    }).catch(function (e) { D.clear(listBox); fail(e); });
+    return card;
+  }
   // ---------- Step 90a: Move members (docs/briefs/step-90-member-move.md) ----------
   // The old website's members read into DELA, the owner's map of plans and categories, and a preview. Nothing on this
   // page writes to either website.
@@ -1458,6 +1506,7 @@
         claimsCard(),
         claimLinksCard(),
         preparedCard(),
+        profileLinksCard(),
         h("div", { class: "card", id: "pipe-connect" }, titled("h2", "Use it in ChatGPT or Claude", "pipeline_connect"),
           r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to DELA to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
             h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, url, h("button", { class: "ghost small", type: "button", onclick: function () { url.select(); try { navigator.clipboard.writeText(url.value); ok("Copied"); } catch (e) { ok("Select the address and copy it."); } } }, "Copy")),
@@ -3379,6 +3428,7 @@
     pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
     pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
+    pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's DELA page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows.",
     pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. Drafts never show on the claim page. Approve one to show it; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
     pipeline_claim_links: "Private links to the DELA claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and DELA fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
     pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks rows from a sheet you reviewed and keeps them here. Only an owner's click creates them on the website. A listing can be corrected or taken down from the connector while nobody has claimed it.",
