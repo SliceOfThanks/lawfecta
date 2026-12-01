@@ -61,6 +61,10 @@ Deno.test("the plan numbers: Free 3, Plus 15, Pro 30, Business unlimited", async
   const rows = (await pool.query(`select v.plan_code, pf.enabled, pf.quota_limit from plan_versions v join plan_features pf on pf.plan_version_id = v.id and pf.feature_key = 'att.exports'
     where v.status = 'approved' and v.plan_code like 'att_%' order by v.plan_code`)).rows;
   assertEquals(rows.map((r: any) => [r.plan_code, r.enabled, r.quota_limit]), [["att_business", true, null], ["att_free", true, 3], ["att_plus", true, 15], ["att_pro", true, 30]]);
+  // One export line for attorneys: the shared freelancer and agency line is not on the attorney plans
+  const old = await one(`select count(*)::int n from plan_versions v join plan_features pf on pf.plan_version_id = v.id and pf.feature_key = 'exports'
+    where v.status = 'approved' and v.plan_code like 'att_%'`);
+  assertEquals(old.n, 0, "attorney plans do not list the freelancer export line");
 });
 
 Deno.test("Free: three playbooks export, the fourth is refused with the reset date; a re-download stays free", async () => {

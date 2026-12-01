@@ -49,25 +49,25 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Running promotions at one time | 0 | 1 | 3 | No cap | Confirmed | |
 | Approved pitches to attorneys per month (per month) | 3 | 10 | 25 | 100 | Confirmed | |
 | Agency team seats included | 1 | 1 | 1 | 3 | Confirmed | |
+| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
 
 - Proposals sent per month: Business has no monthly cap but keeps spam and rate limits. Matches stay visible when the allowance runs out.
 - Published services at one time: Question 1: original 1/3/10 or revised 3/5/10. Revised shown (recommended).
 - Approved pitches to attorneys per month: Separate from the proposal allowance.
 - Agency team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
+- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports. Since step 105 (Stacey 2026-12-01) attorney libraries use att.exports; this allowance is for freelancer and agency libraries.
 
 ### Both sides (each side counts its own)
 
 | Limit | Free | Plus | Pro | Business | Status | Your decision |
 |---|---|---|---|---|---|---|
 | Weighted AI credits per month on Lawfecta's key (per month) | 25 | 100 | 300 | 1000 | Confirmed | |
-| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
 | Connected calendars (Google or Outlook) | 1 | 2 | 5 | 10 | Confirmed | |
 | Webhook endpoints | 1 | 2 | 5 | 10 | Confirmed | |
 | File storage | 250 | 1000 | 5120 | 20480 | Confirmed | |
 | Bring your own AI key (OpenAI or Claude) | Yes | Yes | Yes | Yes | Confirmed | |
 
 - Weighted AI credits per month on Lawfecta's key: Provisional until costs are validated. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. Attorney plans since step 9b (Stacey 2026-11-06), shown to attorneys as DELA actions: Free 50, Plus 300, Pro 1,000, Business 2,500 shared by the firm. The values here are the freelancer plans, unchanged. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
-- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports. Since step 105 (Stacey 2026-12-01) attorney libraries use att.exports; this allowance is for freelancer and agency libraries.
 - File storage: Attorney plans since step 9b (Stacey 2026-11-06): Free 1,024, Plus 10,240, Pro 51,200, Business 204,800 MB, shared by the firm. The values here are the freelancer plans, unchanged.
 
 ## 3. Engagement money

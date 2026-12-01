@@ -1,7 +1,8 @@
 -- Step 105: monthly playbook export limits for attorney plans (docs/briefs/step-105-export-limits.md).
 -- Stacey 2026-12-01: Free 3, Plus 15, Pro 30, Business unlimited exports a month. One export is one playbook in a
 -- month: downloading the same playbook again that month, in any format, approved or draft, uses nothing.
--- Attorneys only: freelancer and agency libraries keep the shared "exports" allowance as it is.
+-- Attorneys only: freelancer and agency libraries keep the shared "exports" allowance as it is; the new attorney plan
+-- versions drop that line, so an attorney sees one export line.
 -- Counting still waits for the setting exports.own_library_counts (off on Live until Stacey turns it on).
 -- Additive: one new feature, new attorney plan versions (the admin Plans page changes the numbers later without a
 -- release), and dela_pb_export with the same arguments.
@@ -29,6 +30,8 @@ begin
     select v_new, pf.feature_key, pf.enabled, pf.quota_limit from plan_features pf where pf.plan_version_id = v_app.id;
     insert into plan_features (plan_version_id, feature_key, enabled, quota_limit) values (v_new, 'att.exports', true, p.ex)
     on conflict (plan_version_id, feature_key) do update set enabled = true, quota_limit = excluded.quota_limit;
+    -- Attorneys see one export line: the shared "exports" line now counts only freelancer and agency libraries
+    delete from plan_features where plan_version_id = v_new and feature_key = 'exports';
     update plan_versions set status = 'retired' where id = v_app.id;
     update plan_versions set status = 'approved', approved_at = now(), effective_from = now() where id = v_new;
     insert into decision_log (decision_id, status, approved_at, version, value, note)
