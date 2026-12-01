@@ -176,7 +176,7 @@ How to read the "State" column:
 |---|---|---|---|---|
 | 69-1 | A real community article published on the website shows on the author's profile in DELA | Check 20, then a pilot freelancer's article | Not yet | The website had no article on release day |
 | 69-2 | A new promotion or article reaches "Recent activity" within 20 minutes | Same | Not yet | Which date field the website fills for a new post is assumed, not seen |
-| 69-3 | "Write an article on the Lawfecta website" opens the right page | A freelancer on a Plus, Pro or Business website plan clicks it on their own profile, Articles tab | Not yet | Since a614a86 (2026-12-01) it opens /account/articles/add without the website menu; a website Free plan sees "Upgrade on the Lawfecta website" instead |
+| 69-3 | "Write an article on the Lawfecta website" opens the right page | A freelancer on a Plus, Pro or Business website plan clicks it on their own profile, Articles tab | Partly confirmed 2026-12-01: Stacey (website Free) saw the upgrade note and the upgrade page; the write page for a Plus account not yet seen | Since a614a86 (2026-12-01) it opens /account/articles/add without the website menu; a website Free plan sees "Upgrade on the Lawfecta website" instead |
 | 69-4 | Real members use the boards without leaking contact details or client information | The Team reads the boards in the first weeks | Not yet | |
 
 ## Step 70 (released 2026-11-20)
