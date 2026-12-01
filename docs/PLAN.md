@@ -4,6 +4,8 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 ## Newest (2026-12-01): step 105, monthly document export limits for attorneys
 Free 3, Plus 15, Pro 30, Business unlimited; one document counts once a month. Brief docs/briefs/step-105-export-limits.md. Testing: check file docs/tests/step-105-export-limits-chatgpt-prompt.md. Next, if Stacey wants it: the "2 of 3 exports left this month" line under the export buttons (about an hour). Live: Stacey decides when exports.own_library_counts goes on for members.
+## Newest (2026-12-01, late): Write an article works again, RELEASED (code_version a614a86, api 199, migration 0210)
+Members never land on the website dashboard (head script DELA-No-Website-Dashboard 1.1.0, installed by Stacey; the account menu is hidden on /account pages). "Write an article on the Lawfecta website" opens /account/articles/add for website plans that may post (Plus, Pro, Business), with "Manage my articles"; Free sees an upgrade note. Needs real use: PILOT_CHECKS 69-3.
 
 ## Newest (2026-12-01): the Tech catalog follows a Google Sheet, RELEASED (code_version 2181615, migration 0201_catalog_sheet)
 Brief docs/briefs/catalog-sheet.md. The Team edits the catalog in the Google Sheet "Lawfecta Tech Catalog (DELA)"; DELA reads it hourly and on "Read the sheet now", with the same checks as an upload; members' own tools become suggestions for the sheet. Waiting on Stacey: publish the Tools tab and save the link (and, for suggestions on the sheet, the Apps Script and CATALOG_SHEET_SECRET). SOP for the Team: docs/sops/tech-catalog-sop.md. Needs testing: PILOT_CHECKS CS-1 to CS-3.
