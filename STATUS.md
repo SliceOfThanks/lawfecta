@@ -7,7 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 105, 2026-12-01: monthly document export limits for attorney plans (branch claude/happy-thompson-bltbx8)
+## Step 105, 2026-12-01: monthly document export limits for attorney plans, RELEASED (code_version 9655cac, migration 0215, GitHub Tests run 46745952064), branch claude/happy-thompson-bltbx8
+- Released on Stacey's word ("I just want it launched ASAP"). 9655cac = 031097c (step 106) + step 105. Migration 0215 read from DELA's store and checked by its hash, applied and sealed; dela_code_release with a note; server function NOT deployed (api 201 at the claim listings chat's f32cf0d stays). Setting exports.own_library_counts turned on. Help article export-a-document saved as version 2 on the site. Health ok.
+- Checked on the live data inside a rolled-back test: the test attorney at 29 of 30 exports one document (30), the same document again in Word is free, a second document is refused (limit 30, resets 2027-01-01), the first again at the limit downloads; nothing was left behind.
+- Approved attorney plans on the site: Free v3 3, Plus v4 15, Pro v4 30, Business v4 unlimited; no "exports" line on attorney plans; AI credits, prices and the 5% fee unchanged. AI review started (base 031097c, head 9655cac).
+- Next release: the claim listings chat (claude/magical-feynman-8uttow) merges 9655cac first.
 - Stacey 2026-12-01: Free 3, Plus 15, Pro 30, Business unlimited exports a month. One export is one document in a month; the same document again that month, in any format, approved or draft, uses nothing more. Prices unchanged. Brief docs/briefs/step-105-export-limits.md.
 - Built: feature att.exports (attorney only; freelancer and agency libraries keep "exports"), new attorney plan versions with the line (migration 0215_attorney_export_limits.sql, copies each approved attorney plan and adds only att.exports), dela_pb_export counts once per counted person (the firm on Business), document and month. "Limit reached" pop-up with the reset date and "Upgrade". Subscription, Usage & Limits shows "Document exports per month" while counting is on. Help: "Export a document" updated (on the site, changed in the Help tab row, the seed only adds new articles).
 - Counting waits for the setting exports.own_library_counts (on for the test site with this release).
