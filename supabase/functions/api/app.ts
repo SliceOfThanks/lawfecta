@@ -6434,7 +6434,7 @@ async function mcpCall(ctx: Ctx, w: McpWho, name: string, a: Record<string, any>
     const ai = await rpc<Record<string, any>>(ctx, "dela_ai_state", { p_person: w.person_id, p_side: w.side });
     const c = ai?.credits;
     const data = { name: w.name, bd_member_id: w.bd_member_id, side: w.side, ai: ai?.mode === "own_key" ? "member's own key" : "Lawfecta's AI", credits_left: c ? (c.unlimited ? "no cap" : c.remaining) : null };
-    return { text: `${w.name} (Lawfecta member ${w.bd_member_id}), ${w.side} side. AI: ${data.ai}; credits left this month: ${data.credits_left ?? "n/a"}.` + (w.side === "freelancer" ? " Freelancer tools (profile and work) come in a later DELA update." : ""), data };
+    return { text: `${w.name} (Lawfecta member ${w.bd_member_id}), ${w.side} side. AI: ${data.ai}; credits left this month: ${data.credits_left ?? "n/a"}.`, data };
   }
   if (name === "list_my_threads") {
     const r = await rpc<Record<string, any>>(ctx, "dela_threads", { p_person: w.person_id, p_side: w.side });
@@ -6448,6 +6448,8 @@ async function mcpCall(ctx: Ctx, w: McpWho, name: string, a: Record<string, any>
     const ls = (r.lines ?? []) as Array<Record<string, any>>;
     return { text: `Thread about "${r.gig_title}":\n` + (ls.length ? ls.map((l) => `${l.who}: ${l.text}`).join("\n") : "(no messages yet)"), data: ls };
   }
+  // Fix (82d review): an account on hold saves no drafts here either, as on the website
+  if (w.on_hold && (name === "save_reply_draft" || name === "save_proposal_draft")) throw new ToolError("Some actions are paused on this account. Contact the Lawfecta Team.");
   if (name === "save_reply_draft") {
     const body = str(a.body, 8000);
     await mcpSensitive(ctx, w, body, "conversation", (await rpc<boolean>(ctx, "dela_thread_signed", { p_thread: uuid(a.thread_id) }).catch(() => false)) === true);
@@ -6712,7 +6714,7 @@ async function mcpEndpoint(ctx: Ctx) {
       // Step 66: the connector follows the same name rule as the pages
       if (out.data !== undefined) { const done = await nameShield(ctx, who.person_id, out.data); if (done.length) out.text = String(deepReplace(out.text, done)); }
       await rpc(ctx, "dela_mcp_log", { p_conn: who.connection_id, p_tool: name, p_ok: true, p_error: "" });
-      return reply({ content: [{ type: "text", text: out.text }], ...(out.data !== undefined ? { structuredContent: { result: out.data } } : {}), isError: false });
+      return reply({ content: [{ type: "text", text: out.text }, ...detailsBlock(out.data)], ...(out.data !== undefined ? { structuredContent: { result: out.data } } : {}), isError: false });
     } catch (e) {
       const text = e instanceof ToolError ? e.message : "Something went wrong in DELA. Please try again.";
       if (!(e instanceof ToolError)) console.error("mcp_tool", name, String(e).slice(0, 200));
@@ -6852,11 +6854,12 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
   const cats = await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null);
   const tops = new Map<string, string>();
   for (const t of (Array.isArray(cats?.tops) ? cats!.tops : []) as Array<[string, string]>) { tops.set(String(t[1]).toLowerCase(), String(t[0])); tops.set(String(t[0]).toLowerCase(), String(t[0])); }
-  const domain = (await setting(ctx, "claim.placeholder_domain", "")).trim(), plans = (await rpc<Record<string, any>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const plans = (await rpc<Record<string, any>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
   const https = (v: string) => /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i.test(v);
   return (Array.isArray(list) ? list : []).map((raw) => {
     const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, problems: string[] = [];
-    const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").trim();
+    // Fix (82d review): htmlToText decodes &lt; and &gt;, so a cell could carry markup to the website; plain fields keep no angle brackets
+    const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").split("<").join("").split(">").join("").trim();
     const extra = Object.keys(x).filter((k) => !CLAIM_COLUMNS.includes(k));
     if (extra.length) problems.push("Columns DELA does not take: " + extra.slice(0, 6).join(", ") + ". Take them out of the sheet.");
     const kind = String(x.kind ?? "").toLowerCase().trim();
@@ -6870,7 +6873,7 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
     if (website && !https(website)) problems.push("The website must start with https://.");
     if (!https(source)) problems.push("A public source link that starts with https:// is needed.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("The email address is not valid.");
-    if (!email && !domain) problems.push("Every row needs an email address.");
+    if (!email) problems.push("Every row needs an email address.");
     const desc = t("description", 2000);
     if (desc.length > 500) problems.push("The description is longer than 500 characters.");
     if (stripContact(desc).kinds.length) problems.push("The description holds contact details. Take them out.");
@@ -6882,11 +6885,17 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
   });
 }
 // Creates the next few listings of an approved batch on the website, and queues itself again while rows are left
-async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
+async function claimCreate(ctx: Ctx, batchId: string, turn: number, busy = 0) {
   const n = await rpc<Record<string, any>>(ctx, "dela_claim_next", { p_batch: batchId, p_n: 8 });
+  // Fix (82d review): the person who started it may no longer change claim listings: the batch is closed, not left waiting
+  if (n?.not_allowed) { await rpc(ctx, "dela_claim_batch_stop", { p_batch: batchId }); return; }
   if (!n?.approved) return;
   const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), ff = f(ctx), domain = (await setting(ctx, "claim.placeholder_domain", "")).trim();
   const rows = (n.rows ?? []) as Array<Record<string, any>>;
+  // Fix (82d review): the next turn waits a little, so a sheet of 50 does not send 100 calls at once; a busy website
+  // (no answer, 429 or 5xx) leaves the row ready and tries again later, up to 10 times, instead of failing it for good
+  const again = (seconds: number, nextBusy: number) => rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1, busy: nextBusy }, p_run_at: new Date(Date.now() + seconds * 1000).toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
+  const isBusy = (r: { status: number }) => r.status === 0 || r.status === 429 || r.status >= 500;
   for (const l of rows) {
     const done = (ok: boolean, bd: number | null, path: string, problem: string) => rpc(ctx, "dela_claim_result", { p_listing: l.id, p_ok: ok, p_bd: bd, p_path: path, p_problem: problem });
     const plan = Number(n.plans?.[l.kind]) || 0;
@@ -6895,8 +6904,17 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
     if (!email) { await done(false, null, "", "No email address and no placeholder domain."); continue; }
     // The website must not already have this email address
     const dup = await bdList(ff, site, key, "/api/v2/user/get?property=email&property_value=" + encodeURIComponent(email), 1);
-    if (dup.ok && dup.data.some((x) => String(x.email ?? "").toLowerCase() === email.toLowerCase())) { await done(false, null, "", "The website already has a member with this email address."); continue; }
-    if (!dup.ok && dup.status !== 404) { await done(false, null, "", dup.status === 403 ? "The website's API key may not read members." : "The website did not answer."); continue; }
+    if (!dup.ok && dup.status !== 404) {
+      if (isBusy(dup)) { if (busy < 10) { await again(30 * (busy + 1), busy + 1); return; } await done(false, null, "", "The website did not answer, ten times over about half an hour."); continue; }
+      await done(false, null, "", dup.status === 403 ? "The website's API key may not read members." : "The website did not answer."); continue;
+    }
+    const found = dup.ok ? dup.data.find((x) => String(x.email ?? "").toLowerCase() === email.toLowerCase()) : undefined;
+    if (found) {
+      // Fix (82d review): a member with this email on this kind's claim plan is the listing an earlier, cut-short turn made
+      // (it was created but its result was not written). It is linked, so it can be corrected, taken down and counted.
+      if (Number(found.subscription_id) === plan && Number(found.user_id) > 0) { await done(true, Number(found.user_id), htmlToText(found.filename, 200), ""); continue; }
+      await done(false, null, "", "The website already has a member with this email address."); continue;
+    }
     const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     // A password nobody knows: the person sets their own when they claim the listing. It is not kept or logged.
     const form: Record<string, string> = { email, password: b64url(crypto.getRandomValues(new Uint8Array(24))) + "aA1!", subscription_id: String(plan), listing_type: l.kind === "agency" ? "Company" : "Individual", active: "2",
@@ -6905,11 +6923,13 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
     if (l.description) { form.search_description = String(l.description).slice(0, 170); form.about_me = "<p>" + esc(String(l.description)) + "</p>"; }
     if (/^p[0-9]{1,9}$/.test(String(l.category_key))) form.profession_id = String(l.category_key).slice(1);
     const r = await bdCall<Record<string, unknown>>(ff, site, key, "POST", "/api/v2/user/create", form);
+    // A busy answer may still have made the member: the next turn's email check finds it and links it
+    if (!r.ok && isBusy(r) && busy < 10) { await again(30 * (busy + 1), busy + 1); return; }
     const made = r.ok ? (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | null : null, bd = Number(made?.user_id) || 0;
     if (!r.ok || !bd) { await done(false, null, "", !r.ok && r.status === 403 ? "The website's API key may not create members." : "The website refused: " + (r.ok ? "no member number came back" : r.error.slice(0, 120))); continue; }
     await done(true, bd, htmlToText(made?.filename, 200), "");
   }
-  if (rows.length === 8) await rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1 }, p_run_at: new Date().toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
+  if (rows.length === 8) await again(5, 0);
 }
 // ---------- Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md) ----------
 // The website is asked for its members marked Verified. Only the fields a profile needs are passed on; contact details are
@@ -7111,7 +7131,7 @@ async function claimFix(ctx: Ctx, actor: string, a: Record<string, any>) {
   const l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
   if (!l?.ok) throw new ToolError(CLAIM_WORDS[String(l?.reason)] ?? "DELA refused this: " + String(l?.reason ?? "unknown"));
   const fields: Record<string, string> = {}, map: Record<string, [string, number]> = { first_name: ["first_name", 80], last_name: ["last_name", 80], company: ["company", 160], city: ["city", 80], state: ["state_code", 2], website: ["website", 300], description: ["search_description", 170] };
-  for (const [k, [to, n]] of Object.entries(map)) if (typeof a[k] === "string" && a[k].trim()) fields[to] = htmlToText(a[k], n).split("\n").join(" ");
+  for (const [k, [to, n]] of Object.entries(map)) if (typeof a[k] === "string" && a[k].trim()) fields[to] = htmlToText(a[k], n).split("\n").join(" ").split("<").join("").split(">").join("").trim();
   if (fields.website && !/^https:\/\//i.test(fields.website)) throw new ToolError("The website must start with https://.");
   if (fields.search_description && stripContact(fields.search_description).kinds.length) throw new ToolError("The description holds contact details. Take them out.");
   if (!Object.keys(fields).length) throw new ToolError("Give at least one of: first_name, last_name, company, city, state, website, description.");
@@ -7421,7 +7441,7 @@ async function claimPrepareSave(ctx: Ctx, actor: string, rows: unknown, requestI
     const sv = await rpc<Record<string, any>>(ctx, "dela_claim_prepare_save", { p_actor: actor, p_rows: good, p_request_id: requestId });
     if (!sv?.ok) return sv;
   }
-  return { ok: true, saved: good.length, results, next: good.length ? "An owner approves them on the admin Pipeline page, card \"Prepared listings\". Nothing shows on the claim page before that." : "" };
+  return { ok: true, saved: good.length, results, next: good.length && !(await teamToolOpts(ctx)).live ? "An owner approves them on the admin Pipeline page, card \"Prepared listings\". Nothing shows on the claim page before that." : "" };
 }
 // ---------- Step 101: public profiles (Stacey 2026-12-01: "The old profiles should never show") ----------
 // Every website profile page sends its visitor here (/profile?m=MEMBER, widget DELA-ClaimButton 2). A claim listing goes on
@@ -7525,6 +7545,23 @@ function teamMarkArgs(a: Record<string, any>) {
     at: when ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(when) ? when + "T18:00:00Z" : when).toISOString() : "", tool: str(a.tool, 60).trim(), note: str(a.note, 500).trim(), request_id: str(a.request_id, 80).trim() };
 }
 const TEAM_WORDS: Record<string, string> = { bad_list: "Give between 1 and 200 website member numbers.", request_id_needed: "Give a request_id, so the same call sent twice is recorded once.", date_in_future: "That day is in the future.", bad_period: "The period is not valid. Give two dates, from before to, at most a year apart.", bad_stage: "The kind must be emailed or follow_up." };
+// Fix (82d check 2026-12-01): Claude shows the text of an answer, not its data, so the details go into the text
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+function claimRowsText(rows: unknown): string {
+  return ((Array.isArray(rows) ? rows : []) as Array<Record<string, any>>).map((x) => `- Row ${x.row} (${x.kind}) ${x.name || x.company || ""}: ${x.status}` +
+    (x.bd_member_id ? `, website member ${x.bd_member_id}` : "") + (x.problem ? `. ${x.problem}` : "")).join("\n");
+}
+function claimCountsText(c: Record<string, number>): string {
+  return [["ready", "ready"], ["invalid", "with problems"], ["duplicate", "duplicates"], ["created", "created"], ["failed", "failed"], ["removed", "taken down"]].filter(([k]) => c[k]).map(([k, w]) => `${c[k]} ${w}`).join(", ") || "no rows";
+}
+function preparedText(body: unknown): string {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, any>;
+  const out: string[] = [];
+  for (const k of ["headline", "summary", "experience", "education"]) if (typeof b[k] === "string" && b[k].trim()) out.push(`${k}: ${b[k].trim()}`);
+  for (const k of ["skills", "software", "practice_areas"]) if (Array.isArray(b[k]) && b[k].length) out.push(`${k}: ${b[k].join(", ")}`);
+  for (const k of ["services", "promotions", "articles"]) if (Array.isArray(b[k]) && b[k].length) out.push(`${k}: ` + b[k].map((x: Record<string, unknown>) => String(x?.title ?? "")).filter(Boolean).join("; "));
+  return out.join("\n");
+}
 // Step 82d: an owner, or the role growth while claim.growth_manages is Yes (the database checks again at the moment it runs)
 async function claimMay(ctx: Ctx, w: { role: string }) { return w.role === "owner" || (w.role === "growth" && !!(await teamToolOpts(ctx)).manage); }
 async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: string, a: Record<string, any>): Promise<{ text: string; data: unknown }> {
@@ -7542,8 +7579,8 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     return done(r ? { ...r, website_listing: live.ok ? live.row : null, website_listing_note: live.ok ? "" : live.error } : r, (x) => x.known ? `${x.attorney.name || "Member " + bd}: stage ${x.attorney.stage}${x.attorney.in_pipeline ? "" : " (not in the pipeline yet; add with pipeline_add)"}.` : live.ok ? `Member ${bd} is on the website and not in the pipeline or DELA yet. Add them with pipeline_add.` : `Member ${bd} was not found (${live.error}).`);
   }
   if (name === "outreach_mark") return done(await rpc(ctx, "dela_pipeline_mark", { p_actor: w.person_id, p: teamMarkArgs(a) }), (r) => `Recorded "${r.stage}" for ${(r.recorded as unknown[]).length}.` + ((r.already_recorded as unknown[]).length ? ` Already recorded: ${(r.already_recorded as unknown[]).length}.` : "") + ((r.not_in_pipeline as unknown[]).length ? ` Not in the pipeline (add them first): ${(r.not_in_pipeline as unknown[]).join(", ")}.` : "") + " Nothing was sent.");
-  if (name === "claim_batch_status") return done(await rpc(ctx, "dela_claim_batch_get", { p_actor: w.person_id, p_id: uuid(a.batch_id) }), (r) => `Batch ${r.status}: ` + Object.entries(r.counts as Record<string, number>).map(([k, v]) => v + " " + k).join(", ") + ".");
-  if (name === "claim_listing_read") { const bd = Math.trunc(Number(a.bd_member_id)) || 0; const r = await claimListingRead(ctx, w.person_id, bd); if (!r.ok) throw new ToolError(({ not_on_website: "That member is not on the website.", website_unreachable: "The website did not answer. Try again in a minute.", inactive: "That listing is not active on the website.", not_claim: "That member is not on a claim plan." } as Record<string, string>)[String(r.reason)] ?? "DELA refused this."); return { text: `${r.listing?.name || r.listing?.company} (${r.kind}): ` + (r.prepared ? "prepared, " + r.prepared.status : "nothing prepared yet") + (r.claimed ? ", already claimed" : ""), data: r }; }
+  if (name === "claim_batch_status") return done(await rpc(ctx, "dela_claim_batch_get", { p_actor: w.person_id, p_id: uuid(a.batch_id) }), (r) => `Batch ${r.batch_id} is ${r.status}: ${claimCountsText(r.counts ?? {})}.\n` + claimRowsText(r.rows));
+  if (name === "claim_listing_read") { const bd = Math.trunc(Number(a.bd_member_id)) || 0; const r = await claimListingRead(ctx, w.person_id, bd); if (!r.ok) throw new ToolError(({ not_on_website: "That member is not on the website.", website_unreachable: "The website did not answer. Try again in a minute.", inactive: "That listing is not active on the website.", not_claim: "That member is not on a claim plan." } as Record<string, string>)[String(r.reason)] ?? "DELA refused this."); const prep = r.prepared ? preparedText(r.prepared.sections) : ""; return { text: `${r.listing?.name || r.listing?.company} (${r.kind}, website member ${bd}): ` + (r.prepared ? "prepared, " + (r.prepared.status === "approved" ? "showing on the claim page" : "draft") : "nothing prepared yet") + (r.claimed ? ", already claimed" : "") + (prep ? "\nPrepared sections:\n" + prep : ""), data: r }; }
   if (name === "claim_prepare_status") return done(await rpc(ctx, "dela_claim_prepared_list", { p_actor: w.person_id }), (r) => `${(r.rows as unknown[]).length} prepared listings.`);
   if (name === "claim_prepare_save") {
     if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner prepares claim listings.");
@@ -7568,10 +7605,10 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     const r = await rpc<Record<string, any>>(ctx, "dela_claim_batch_save_start", { p_actor: w.person_id, p: { request_id: str(a.request_id, 80).trim(), note: str(a.note, 300), rows } });
     if (!r?.ok) throw new ToolError(CLAIM_WORDS[String(r?.reason)] ?? "DELA refused this: " + String(r?.reason ?? "unknown"));
     const c = (r.counts ?? {}) as Record<string, number>;
-    const head = `Checked ${(r.rows as unknown[]).length} rows: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${c.duplicate ?? 0} duplicates.`;
-    if (r.started) return { text: `${head} DELA is creating the ${c.ready ?? 0} ready listings on the website now, a few at a time. Check batch ${r.batch_id} with claim_batch_status in a minute or two.`, data: r };
-    const why = r.start_reason === "daily_cap" ? ` The daily cap of ${r.cap} new listings is reached, so nothing was created; the batch waits and an owner or Growth can start it tomorrow from the Pipeline page ("Create these listings").`
-      : r.start_reason === "nothing_ready" ? " No row was ready, so nothing was created." : ` Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`;
+    const head = `Checked ${plural((r.rows as unknown[]).length, "row")}: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${plural(c.duplicate ?? 0, "duplicate")}. Batch ${r.batch_id}.\n` + claimRowsText(r.rows) + "\n";
+    if (r.started) return { text: `${head}DELA is creating the ${plural(c.ready ?? 0, "ready listing")} on the website now, a few at a time. Check batch ${r.batch_id} with claim_batch_status in a minute or two.`, data: r };
+    const why = r.start_reason === "daily_cap" ? `The daily cap of ${r.cap} new listings is reached, so nothing was created; the batch waits and an owner or Growth can start it tomorrow from the Pipeline page ("Create these listings").`
+      : r.start_reason === "nothing_ready" ? "No row was ready, so nothing was created." : `Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`;
     return { text: head + why, data: r };
   }
   if (name === "playbook_prefill" || name === "gig_draft_from_playbook") {
@@ -7583,7 +7620,7 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
   }
   if (name === "team_activity") {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day ?? "")) ? String(a.day) : null;
-    return done(await rpc(ctx, "dela_team_activity", { p_actor: w.person_id, p_day: day }), (r) => `${(r.rows as unknown[]).length} things happened on ${r.day} (${r.time_zone}).`);
+    return done(await rpc(ctx, "dela_team_activity", { p_actor: w.person_id, p_day: day }), (r) => `${plural((r.rows as unknown[]).length, "entry", "entries")} on ${r.day} (times in ${r.time_zone}), newest first:\n` + (r.rows as Array<Record<string, any>>).map((x) => `- ${new Date(x.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: String(r.time_zone) })}` + (x.bd_member_id ? ` | member ${x.bd_member_id}` : "") + ` | ${String(x.what).split("_").join(" ")} | ${x.who}${x.role ? " (" + x.role + ")" : ""}`).join("\n"));
   }
   if (name === "pipeline_stalled") return done(await rpc(ctx, "dela_pipeline_stalled", { p_actor: w.person_id }), (r) => r.count ? `${r.count} stuck, oldest first.` : "Nobody is stuck right now.");
   if (name === "pipeline_gigs") return done(await rpc(ctx, "dela_pipeline_gigs", { p_actor: w.person_id, p_only_flagged: a.only_flagged === true }), (r) => `${r.gigs_total} gigs; ${r.gigs_with_no_proposals} with no proposals, ${r.flagged} of them flagged.`);
@@ -7592,6 +7629,13 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     return done(await rpc(ctx, "dela_pipeline_counts", { p_actor: w.person_id, p_from: day(a.from), p_to: day(a.to) }), (r) => `${r.from} to ${r.to}: ` + (r.stages as Array<Record<string, any>>).map((x) => `${x.stage} ${x.reached_in_period}`).join(", ") + `. In the pipeline: ${r.attorneys_in_pipeline}.`);
   }
   throw new ToolError("Unknown tool: " + name);
+}
+// Fix (82d check 2026-12-01): ChatGPT and Claude show the text blocks of an answer; the full details go in a second block
+function detailsBlock(data: unknown): Array<{ type: "text"; text: string }> {
+  if (data === undefined || data === null) return [];
+  const t = JSON.stringify(data);
+  if (!t || t === "{}" || t === "[]") return [];
+  return [{ type: "text", text: "Details: " + (t.length > 30000 ? t.slice(0, 30000) + " (cut short)" : t) }];
 }
 function teamUnauthorized(ctx: Ctx) {
   const base = publicBase(ctx.deps);
@@ -7624,7 +7668,7 @@ async function teamEndpoint(ctx: Ctx) {
     try {
       const out = await teamCall(ctx, { person_id: String(w.person_id), role: String(w.role) }, name, (msg.params?.arguments ?? {}) as Record<string, any>);
       await rpc(ctx, "dela_mcp_log", { p_conn: w.connection_id, p_tool: "team:" + name, p_ok: true, p_error: "" });
-      return reply({ content: [{ type: "text", text: out.text }], structuredContent: { result: out.data }, isError: false });
+      return reply({ content: [{ type: "text", text: out.text }, ...detailsBlock(out.data)], structuredContent: { result: out.data }, isError: false });
     } catch (e) {
       const text = e instanceof ToolError ? e.message : "Something went wrong in DELA. Please try again.";
       if (!(e instanceof ToolError)) console.error("team_tool", name, String(e).slice(0, 200));
@@ -8382,7 +8426,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "health_check") return await healthCheck(ctx, j.payload ?? {});
   if (j.kind === "code_pull") return await codePull(ctx, j.payload ?? {});
   if (j.kind === "code_seal") return await codeSeal(ctx, j.payload ?? {});
-  if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0); return { ok: true }; }
+  if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0, Number(j.payload?.busy) || 0); return { ok: true }; }
   if (j.kind === "posts_sync") { const r = await postsSync(ctx); return r?.ok ? { ok: true } : { ok: true, error: "not_all_read" }; }
   if (j.kind === "website_verified") return await websiteVerifiedJob(ctx);
   if (j.kind === "categories_sync") { const r = await categoriesSync(ctx, String(j.payload?.source ?? "job").slice(0, 20)); return r?.ok ? { ok: true } : { ok: true, error: String(r?.reason ?? "not_synced") }; }

@@ -899,6 +899,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".scroll{overflow-x:auto}",
     // Stacey 2026-12-01: a long word, code or nested setting stretched admin tables past their card and pushed "Change" out of reach.
     // In the admin area a cell breaks anywhere it must, so every table fits its card and every button stays in view.
+    "@media (max-width:640px){.dela-adm thead{display:none}.dela-adm table,.dela-adm tbody,.dela-adm tr,.dela-adm td{display:block;width:auto}.dela-adm tbody tr{padding:8px 0;border-bottom:1px solid var(--line)}.dela-adm td{border:0;padding:2px 0;min-width:0!important}.dela-adm td[data-label]:not([data-label=\"\"])::before{content:attr(data-label) \": \";font-weight:700;color:var(--muted)}}",
     ".dela-adm td{overflow-wrap:anywhere;min-width:4.5em}.dela-adm .set-tbl td:first-child{min-width:15em}.dela-adm td button{overflow-wrap:normal}.dela-adm td select,.dela-adm td .badge{overflow-wrap:normal;white-space:nowrap}",
     ".tabs{display:flex;gap:4px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:transparent;color:var(--ink);border-color:transparent;font-weight:700;white-space:nowrap}.tabs button[aria-selected=true]{background:var(--pink);color:var(--pink-ink);border-color:transparent}",
     ".stat{font-size:28px;font-weight:800;line-height:1.1}",

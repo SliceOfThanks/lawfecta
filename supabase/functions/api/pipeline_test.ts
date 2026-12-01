@@ -29,6 +29,7 @@ function createdListing(bd: number): Record<string, string> | null {
 // carries a password and an email address, which must not survive
 const prompts: string[] = [];
 const bdCreated: Array<Record<string, string>> = [], bdUpdated: Array<Record<string, string>> = [];
+let busyLeft = 0; // the stand-in website answers 503 to this many creates of busy@busy.example
 const WORKER = "test-worker-secret-pipeline-0123456789abcdef";
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -45,10 +46,14 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   if (site === "down") return new Response("bad gateway", { status: 502 });
   // Step 82c: the website creates and changes members; what it was sent is kept
   if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "email") {
-    return url.searchParams.get("property_value") === "taken@site.example" ? Response.json({ status: "success", message: [{ user_id: "5", email: "taken@site.example" }] }) : Response.json({ status: "error", message: "user not found" }, { status: 404 });
+    // The real website answers an email it does not have with HTTP 200 and status "error", "User not found" (seen on
+    // www.lawfecta.co 2026-12-01), not with a 404
+    if (url.searchParams.get("property_value") === "made-earlier@cut.example") return Response.json({ status: "success", message: [{ user_id: String(W(60)), email: "made-earlier@cut.example", subscription_id: "15", filename: "texas/austin/cut-short" }] });
+    return url.searchParams.get("property_value") === "taken@site.example" ? Response.json({ status: "success", message: [{ user_id: "5", email: "taken@site.example" }] }) : Response.json({ status: "error", message: "User not found" });
   }
   if (url.pathname === "/api/v2/user/create" && init.method === "POST") {
     const form = Object.fromEntries(new URLSearchParams(String(init.body)));
+    if (form.email === "busy@busy.example" && busyLeft > 0) { busyLeft--; return new Response("busy", { status: 503 }); }
     bdCreated.push(form);
     return Response.json({ status: "success", message: { user_id: String(W(40) + bdCreated.length), filename: "texas/" + String(form.city).toLowerCase() + "/" + String(form.last_name || form.company).toLowerCase().split(" ").join("-") } });
   }
@@ -432,12 +437,12 @@ Deno.test("claim listings with the 82d settings No: the agent's rows become a dr
   assertEquals((await call("POST", "/admin/claims/approve", owner.token, { id: b.batch_id })).body.duplicate, true, "approving twice creates nothing more");
   await worker();
   assertEquals(bdCreated.length, 1);
-  // A placeholder address for a row with no email, once a domain is set
+  // Stacey 2026-12-01: every row needs an email address, even with a placeholder domain set
   await pool.query("update settings set value = '\"claim.lawfecta.test\"' where key = 'claim.placeholder_domain'");
   const b2 = await data(ownerTok, "claim_batch_check", { rows: [rows[1]], request_id: "cb-2" });
-  assertEquals(b2.counts, { ready: 1 });
-  await call("POST", "/admin/claims/approve", owner.token, { id: b2.batch_id }); await worker();
-  assert(/^listing-[0-9a-f-]{13}@claim\.lawfecta\.test$/.test(bdCreated[1].email), bdCreated[1].email);
+  assertEquals(b2.counts, { invalid: 1 });
+  assert(/Every row needs an email address/.test(b2.rows[0].problem));
+  await pool.query("update settings set value = '\"\"' where key = 'claim.placeholder_domain'");
   // A correction and a removal, while nobody has claimed it
   const fx = await data(ownerTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Dallas", description: "Family law firm in Dallas." });
   assertEquals([fx.changed, bdUpdated[0].city, bdUpdated[0].user_id], [["city", "search_description"], "Dallas", String(made.bd_member_id)]);
@@ -477,7 +482,7 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   const before = bdCreated.length;
   // Growth uploads a sheet: the ready row is created at once; a row with no email and a duplicate are not
   let r = await tool(growthTok, "claim_batch_check", { rows: [row({}), row({ first_name: "Oli", last_name: "Ong", company: "Ong Law", website: "https://ong.example", source_url: "https://ong.example", email: "" }), row({ email: "other@nash.example" })], note: "Growth sheet", request_id: "g82d-1" });
-  assert(r.isError !== true && /creating the 1 ready listings on the website now/.test(r.content[0].text), JSON.stringify(r.content));
+  assert(r.isError !== true && /creating the 1 ready listing on the website now/.test(r.content[0].text), JSON.stringify(r.content));
   const b = r.structuredContent.result as Record<string, any>;
   assertEquals([b.started, b.status, b.counts], [true, "approved", { ready: 1, invalid: 1, duplicate: 1 }]);
   assert(/Every row needs an email address/.test((b.rows as Array<Record<string, any>>).find((x) => x.row === 2)!.problem));
@@ -493,8 +498,14 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   const rae = (await data(growthTok, "claim_batch_status", { batch_id: bf.batch_id })).rows[0].bd_member_id;
   const sv = await data(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" });
   assertEquals(sv.saved, 1, JSON.stringify(sv));
-  assert(/Saved 1\. They show on the claim page now\./.test((await tool(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" })).content[0].text), "the answer says they show now");
+  assert(/^Saved 1\. They show on the claim page now\.$/.test((await tool(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" })).content[0].text), "the answer says they show now");
   assertEquals((await one("select status from claim_prepared where bd_member_id = $1", [rae])).status, "approved", "sections show at once");
+  // Fix (82d check 2026-12-01): the details are in the text Claude shows, not only in the data
+  const rd = await tool(growthTok, "claim_listing_read", { bd_member_id: rae });
+  assert(/showing on the claim page/.test(rd.content[0].text) && /headline: Litigation paralegal for small firms in Central Texas/.test(rd.content[0].text), rd.content[0].text);
+  const st = await tool(growthTok, "claim_batch_status", { batch_id: b.batch_id });
+  assert(/Row 2 \(attorney\) Oli Ong: invalid\. Every row needs an email address\./.test(st.content[0].text) && /Row 3 .*duplicate/.test(st.content[0].text) && new RegExp("Row 1 .*website member " + made.bd_member_id).test(st.content[0].text), st.content[0].text);
+  assert(st.content.length === 2 && st.content[1].text.startsWith("Details: "), "a second block carries the full details");
   const links = await data(growthTok, "claim_links_make", { bd_member_ids: [made.bd_member_id] });
   assert(links.links[0].ok === true && /claim/.test(links.links[0].url), JSON.stringify(links));
   const b2 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Pia", last_name: "Park", company: "Park Law", website: "https://park.example", source_url: "https://park.example", email: "pia@park.example" })], request_id: "g82d-2" });
@@ -511,9 +522,11 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   const act = (await call("GET", "/admin/team-activity", growth.token)).body;
   const has = (what: string, bd: number | null) => (act.rows as Array<Record<string, any>>).some((x) => x.what === what && (bd === null || Number(x.bd_member_id) === bd) && x.who === "Gil Growth" && /growth/.test(String(x.role)));
   assert(act.ok && has("claim_batch_checked", null) && has("claim_batch_approved", null) && has("claim_listing_created", made.bd_member_id) && has("claim_listing_fixed", made.bd_member_id)
-    && has("claim_link_made", made.bd_member_id) && has("claim_prepared_saved", null) && has("claim_listing_removed", pia), JSON.stringify(act.rows.map((x: Record<string, any>) => [x.what, x.bd_member_id, x.who])));
+    && has("claim_link_made", made.bd_member_id) && has("claim_prepared_saved", rae) && has("claim_listing_removed", pia), JSON.stringify(act.rows.map((x: Record<string, any>) => [x.what, x.bd_member_id, x.who])));
   assert((act.rows as Array<Record<string, any>>).every((x) => !JSON.stringify(x).includes("@nash.example")), "no email address in the activity");
   assertEquals((await data(growthTok, "team_activity", {})).rows.length, act.rows.length, "the connector gives the same day");
+  const at = (await tool(growthTok, "team_activity", {})).content[0].text;
+  assert(new RegExp("member " + made.bd_member_id + " \\| claim listing created \\| Gil Growth \\(growth\\)").test(at), at);
   assertEquals((await call("GET", "/admin/team-activity?day=2020-01-01", owner.token)).body.rows, [], "another day is empty");
   assertEquals((await call("GET", "/admin/team-activity", support.token)).status, 403, "other team roles do not see it");
   assertEquals((await call("GET", "/admin/team-activity", plainAtt.token)).status, 403, "members do not");
@@ -522,6 +535,53 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [owned]);
   assert((await tool(growthTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Austin" })).isError === true, "a claimed listing cannot be changed by the team");
   await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
+});
+
+Deno.test("Fix (82d review): the daily cap holds across sheets, the job stops when the permission goes, a busy website is retried, a cut-short listing is linked, no markup reaches the website", async () => {
+  const row = (o: Record<string, unknown>) => ({ kind: "attorney", first_name: "Uma", last_name: "Upton", company: "Upton Law", city: "Austin", state: "TX", website: "https://upton.example", source_url: "https://upton.example", email: "uma@upton.example", ...o });
+  const run = async () => { await pool.query("update jobs set run_at = now() where kind = 'claim_create' and status = 'queued'"); await worker(); };
+  await pool.query("update feature_switches set state = 'everyone' where key = 'claim_listings'");
+  await pool.query("update settings set value = '600' where key = 'pipeline.calls_per_minute'"); // this test makes many calls in a minute
+  // 1. Two sheets at once cannot pass the cap together
+  const created = (await one("select count(*)::int n from claim_listings where status = 'created' and created_at > now() - interval '24 hours'")).n;
+  await pool.query("update settings set value = $1 where key = 'claim.per_day'", [String(created + 1)]);
+  const s1 = await data(growthTok, "claim_batch_check", { rows: [row({})], request_id: "fx-1" });
+  const s2 = await tool(growthTok, "claim_batch_check", { rows: [row({ first_name: "Val", last_name: "Vance", company: "Vance Law", website: "https://vance.example", source_url: "https://vance.example", email: "val@vance.example" })], request_id: "fx-2" });
+  assertEquals(s1.started, true);
+  assert(/daily cap/.test(s2.content[0].text), "the second sheet waits: " + s2.content[0].text);
+  await pool.query("update settings set value = '100' where key = 'claim.per_day'");
+  await run();
+  // 2. The job checks the permission again at every turn
+  const before = bdCreated.length;
+  const s3 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Wes", last_name: "Webb", company: "Webb Law", website: "https://webb.example", source_url: "https://webb.example", email: "wes@webb.example" })], request_id: "fx-3" });
+  assertEquals(s3.started, true);
+  await pool.query("update settings set value = 'false' where key = 'claim.growth_manages'");
+  await run();
+  assertEquals(bdCreated.length, before, "with growth no longer allowed, the job creates nothing");
+  const stopped = await one("select l.status, l.problem, b.status bs from claim_listings l join claim_batches b on b.id = l.batch_id where l.batch_id = $1", [s3.batch_id]);
+  assert(stopped.status === "invalid" && /may no longer create/.test(stopped.problem) && stopped.bs === "done", "the batch is closed with the reason: " + JSON.stringify(stopped));
+  await pool.query("update settings set value = 'true' where key = 'claim.growth_manages'");
+  // 3. A busy website: the row waits and is tried again
+  busyLeft = 1;
+  const s4 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Xia", last_name: "Xu", company: "Xu Law", website: "https://xu.example", source_url: "https://xu.example", email: "busy@busy.example" })], request_id: "fx-4" });
+  await worker();
+  assertEquals((await one("select status from claim_listings where batch_id = $1", [s4.batch_id])).status, "ready", "a 503 does not fail the row");
+  assert((await one("select count(*)::int n from jobs where kind = 'claim_create' and status = 'queued' and (payload->>'busy')::int = 1 and run_at > now()")).n >= 1, "it is tried again later");
+  await run();
+  assertEquals((await one("select status from claim_listings where batch_id = $1", [s4.batch_id])).status, "created");
+  // 4. A listing an earlier, cut-short turn made on the website is linked, not left behind
+  const before5 = bdCreated.length;
+  const s5 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Yan", last_name: "Yates", company: "Yates Law", website: "https://yates.example", source_url: "https://yates.example", email: "made-earlier@cut.example" })], request_id: "fx-5" });
+  await run();
+  const linked = await one("select status, bd_member_id from claim_listings where batch_id = $1", [s5.batch_id]);
+  assertEquals([linked.status, Number(linked.bd_member_id), bdCreated.length], ["created", W(60), before5], "linked to the member found, nothing created twice");
+  // 5. No markup reaches the website from a cell
+  const s6 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Zoe", last_name: "Zane", company: "&lt;img src=x onerror=alert(1)&gt;Zane Law", website: "https://zane.example", source_url: "https://zane.example", email: "zoe@zane.example" })], request_id: "fx-6" });
+  await run();
+  const sent = bdCreated.at(-1)!;
+  assert(s6.started === true && sent.email === "zoe@zane.example" && !/[<>]/.test(sent.company) && sent.company.includes("Zane Law"), JSON.stringify(sent.company));
+  await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
+  await pool.query("update settings set value = '60' where key = 'pipeline.calls_per_minute'");
 });
 
 Deno.test("the role is checked on every call: taken away, the connection stops at once", async () => {

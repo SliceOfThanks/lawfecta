@@ -7,6 +7,16 @@
   var m = D.mount(root);
   var app = m.app;
   app.classList.add("dela-adm");
+  // Fix (82d check 2026-12-01): on a narrow screen each table row stacks, and each value is labelled with its column
+  if (typeof MutationObserver !== "undefined") new MutationObserver(function () {
+    [].forEach.call(app.querySelectorAll("table"), function (t) {
+      var heads = [].map.call(t.querySelectorAll("thead th"), function (x) { return (x.innerText || x.textContent || "").trim(); });
+      if (!heads.length) return;
+      [].forEach.call(t.querySelectorAll("tbody tr"), function (tr) {
+        [].forEach.call(tr.children, function (td, i) { if (td.tagName === "TD" && !td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i] || ""); });
+      });
+    });
+  }).observe(app, { childList: true, subtree: true });
   D.markAi(app);
   var h = D.h;
   var api = D.client(root, function () { body(h("div", { class: "notice bad", text: "Your sign in ended. Refresh the page." })); });
@@ -1104,7 +1114,7 @@
   // Step 82c: batches of claim listings. The agent checks the rows; an owner's click here is what creates them.
   // Step 82d: the team's activity for one day (Stacey 2026-12-01: "an activity stream we can see for each day with a clear
   // indication on what member #, what happened and who did it"). Nothing is emailed.
-  var ACT_WORD = { claim_batch_checked: "Sheet checked", claim_batch_approved: "Sheet started (listings being created)", claim_listing_created: "Claim listing created",
+  var ACT_WORD = { claim_batch_checked: "Sheet checked", claim_batch_approved: "Sheet started (listings being created)", claim_batch_stopped: "Sheet stopped (the uploader may no longer create listings)", claim_listing_created: "Claim listing created",
     claim_listing_failed: "Claim listing could not be created", claim_listing_fixed: "Claim listing corrected", claim_listing_removed: "Claim listing taken down (asked not to be listed)",
     claim_listing_removed_by_person: "Listing taken down by the person", claim_link_made: "Claim link made", claim_prepared_saved: "Profile sections written",
     claim_prepared_approved: "Profile sections approved", claim_prepared_taken_back: "Profile sections taken back", claim_code_locked: "Claim code locked after too many tries",
@@ -1129,9 +1139,11 @@
       return "";
     };
     var draw = function () {
+      list.style.minHeight = list.offsetHeight ? list.offsetHeight + "px" : "";
       D.clear(list).appendChild(h("p", { class: "muted small", text: "Loading..." }));
       api.get("/admin/team-activity?day=" + encodeURIComponent(dayIn.value || today)).then(check).then(function (r) {
         D.clear(list);
+        list.style.minHeight = "";
         var rows = r.rows || [];
         if (!rows.length) { list.appendChild(h("p", { class: "muted", id: "act-none", text: "Nothing happened on this day." })); return; }
         list.appendChild(h("p", { class: "small muted", text: rows.length + (rows.length === 1 ? " entry" : " entries") + ", newest first. Times in " + String(r.time_zone || "").split("_").join(" ") + "." }));
@@ -1140,7 +1152,7 @@
             var more = detailText(x);
             return h("tr", null, h("td", { text: new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: r.time_zone || undefined }) }),
               h("td", { text: x.bd_member_id ? String(x.bd_member_id) : "" }),
-              h("td", null, h("strong", { text: ACT_WORD[x.what] || x.what.split("_").join(" ") }), more ? h("div", { class: "small muted", text: more }) : null),
+              h("td", null, h("strong", { text: ACT_WORD[x.what] || (x.what.charAt(0).toUpperCase() + x.what.slice(1)).split("_").join(" ") }), more ? h("div", { class: "small muted", text: more }) : null),
               h("td", null, x.who || "", x.role ? h("div", { class: "small muted", text: x.role.charAt(0).toUpperCase() + x.role.slice(1) }) : null));
           })))));
       }).catch(fail);
@@ -1169,7 +1181,7 @@
         card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Checked" }), h("th", { text: "Uploaded by" }), h("th", { text: "State" }), h("th", { text: "Rows" }), h("th", { text: "" }))),
           h("tbody", null, r.batches.map(function (b) {
             var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + CLAIM_WORD[k]; }).join(", ");
-            return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", { text: b.by || "" }), h("td", null, h("span", { class: "badge", text: { draft: "Waiting to be created", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
+            return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", { text: b.by || "" }), h("td", null, h("span", { class: "badge", text: b.status === "draft" && !(b.counts || {}).ready ? "Nothing to create" : { draft: "Waiting to be created", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
               h("td", { text: words || "No rows" }), h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { show(b.batch_id); } }, "Open")));
           })))));
         card.appendChild(detail);
@@ -1535,6 +1547,7 @@
       var day = function (v) { return v ? D.date(v) : ""; };
       body(h("div", { id: "pipeline-page" }, pageHead("Pipeline", "pipeline"),
         h("p", { class: "muted", text: "Attorneys the team is reaching out to, from a listing on the website to a first hire. DELA sends nothing from here: outreach goes out from your own tool and is recorded here. What an attorney does (claims, posts a gig, gets proposals, hires) is read from DELA and never typed in." }),
+        teamActivityCard(),
         h("div", { class: "card", id: "pipe-counts" }, titled("h2", "This week by stage", "pipeline_counts", h("span", { class: "small muted", text: (c.from ? D.date(c.from) + " to " + D.date(c.to) : "") + " | " + (c.attorneys_in_pipeline || 0) + " in the pipeline" })),
           h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Stage" }), h("th", { text: "Reached this week" }), h("th", { text: "Reached ever" }), h("th", { text: "At this stage now" }), h("th", { text: "Who records it" }))),
             h("tbody", null, (c.stages || []).map(function (s) { return h("tr", null, h("td", { text: STAGE_WORD[s.stage] || s.stage }), h("td", { text: String(s.reached_in_period) }), h("td", { text: String(s.reached_ever) }), h("td", { text: String(s.at_this_stage_now) }), h("td", { class: "small muted", text: STAGE_HOW[s.stage] || "" })); }))))),
@@ -1561,7 +1574,6 @@
                     api.post("/admin/pipeline/leave", { bd_member_id: a.bd_member_id }).then(check).then(function () { ok("Taken off the list"); pipelineTab(); }).catch(fail);
                   } }, "Take off the list"))));
             })))) : h("p", { class: "muted", text: "Nobody yet. Add attorneys by their website member number above, or ask the Team connector to add them." })),
-        teamActivityCard(),
         claimsCard(),
         claimLinksCard(),
         preparedCard(),
