@@ -174,6 +174,37 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     ok(went2.pathname === "/dela-admin" && went2.searchParams.get("tab") === "verify", "an old LinkedIn notice without a link opens Verification: " + went2.search);
     await ctx.close();
 
+    // ---------- 5b. QA review 2026-11-30 (M1): the six-month tool review notice has its own button, and it opens the Tech catalog ----------
+    const swBefore = await sql("select key, state from feature_switches where key in ('new_layout', 'community', 'team_assignments')");
+    await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'community', 'team_assignments')");
+    const ASSIGN = "11111111-2222-3333-4444-555555555555";
+    const QA = [["QA catalog notice", "/dela-admin?tab=catalog", "Open the Tech catalog", null, null]];
+    for (const [title, link] of QA) {
+      await sql(`insert into notifications (person_id, kind, channel, essential, title, body, link, dedupe_key)
+        select id, 'update', 'in_app', true, '${title}', 'QA review notice.', '${link}', 'qa98:${title}:' || id from people where bd_member_id = ${OWN}; select 1`);
+    }
+    for (const [title, link, label, tabName, words] of QA) {
+      ctx = await context(browser); p = await newPage(ctx);
+      await load(p, "DELA-App", OWN, "&tab=notices");
+      await waitFor(p, title);
+      const qrow = dela(p).locator(".notice-row", { hasText: title }).first();
+      ok(await qrow.getByRole("button", { name: label, exact: true }).count() === 1, "the notice linking to " + link + " has the button \"" + label + "\"");
+      if (!tabName) {
+        const navq = p.waitForRequest((r) => r.url().includes("/dela-admin"), { timeout: 8000 });
+        await qrow.getByRole("button", { name: label, exact: true }).click();
+        const wq = new URL((await navq).url());
+        ok(wq.pathname === "/dela-admin" && wq.searchParams.get("tab") === "catalog", "the six-month tool review notice opens the Tech catalog: " + wq.search);
+      } else {
+        await Promise.all([p.waitForURL((u) => new URL(u).searchParams.get("tab") === tabName, { timeout: 10000 }), qrow.getByRole("button", { name: label, exact: true }).click()]);
+        const wq = new URL(p.url());
+        ok(tabName !== "teamwork" || wq.searchParams.get("assignment") === ASSIGN, "the address keeps the item the notice names: " + wq.search);
+        t = await waitFor(p, words);
+        ok(!t.includes("Nothing here yet") && t.includes(words), "\"" + label + "\" opens that page");
+      }
+      await ctx.close();
+    }
+    for (const r of swBefore) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'`);
+
     // ---------- 6. A link to an item that is gone says so as soon as the page has loaded, and keeps saying it ----------
     // (with the compact workspace, as on the site, so the address follows the page)
     const layoutBefore = (await sql("select state from feature_switches where key = 'new_layout'"))[0];

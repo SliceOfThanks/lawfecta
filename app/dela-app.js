@@ -19880,7 +19880,7 @@
   var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side"];
   // Step 98: a Team notice opens its page in the admin area (the address names the page and, when there is one, the item)
   var ADMIN_NOTICE = { todo: "Open To do", verify: "Open the check", agencies: "Open the agency check", disputes: "Open Disputes", pay: "Open Payments", reviews: "Open Reviews",
-    meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs" };
+    meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs", catalog: "Open the Tech catalog" };
   // Older notices were saved without a link: the place each kind belongs, so every notice opens somewhere
   var KIND_HOME = { ai_key: "/dela?tab=ai", file: "/dela?tab=files" };
   var KIND_ADMIN = { daily_summary: "todo", verification: "verify", agency: "agencies", disputes: "disputes", payments: "pay", reviews: "reviews", conduct: "reviews",
