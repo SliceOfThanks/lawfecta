@@ -1049,11 +1049,13 @@
       var tbody = h("tbody");
       r.data.forEach(function (s) {
         var g = groups.filter(function (x) { return x.keys.indexOf(s.key) >= 0; })[0] || other;
-        var sel = h("select", { "aria-label": s.label, disabled: !isOwner }, ["off", "staff", "list", "everyone"].map(function (k) { return h("option", { value: k, text: label[k] }); }));
+        // QA review N3: these four also reach the listed test accounts at "staff"
+        var withTests = ["guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading"].indexOf(s.key) >= 0;
+        var sel = h("select", { "aria-label": s.label, disabled: !isOwner }, ["off", "staff", "list", "everyone"].map(function (k) { return h("option", { value: k, text: k === "staff" && withTests ? "Lawfecta Team and test accounts" : label[k] }); }));
         sel.value = s.state;
         sel.addEventListener("change", function () {
           if (s.key === "live_payments" && sel.value !== "off" && !confirm("Turning this on lets real money move through Stripe for these people. A payments lawyer review is recommended first. Continue?")) { sel.value = s.state; return; }
-          api.post("/admin/switches", { key: s.key, state: sel.value }).then(check).then(function () { ok(s.label + ": " + label[sel.value]); s.state = sel.value; filter(); }).catch(function (e) { sel.value = s.state; fail(e); });
+          api.post("/admin/switches", { key: s.key, state: sel.value }).then(check).then(function () { ok(s.label + ": " + (sel.value === "staff" && withTests ? "Lawfecta Team and test accounts" : label[sel.value])); s.state = sel.value; filter(); }).catch(function (e) { sel.value = s.state; fail(e); });
         });
         var name = switchName(s);
         g.rows.push({ s: s, name: name, tr: h("tr", null, h("td", null, h("strong", { text: name }), h("div", { class: "muted small", text: s.key })), h("td", { class: "small", text: s.gate }), h("td", null, sel)) });
@@ -3477,7 +3479,7 @@
       "Card \"Freelancer LinkedIn checks\": open the LinkedIn link on the member's card. Tick \"The name on LinkedIn matches\" when the name matches the name on the DELA profile, and \"LinkedIn shows its verified badge\" when the badge is there. \"Checked\" works only with both ticks.",
       "\"More needed\" and \"Not verified\" need a reason of a few words in the box \"Reason the freelancer will see\". The freelancer gets a notice with your reason and fixes it on their Profile.",
       "Card \"Attorney licenses\": open the state bar's own lookup and check the number, the name and that the license is active. Then choose how the attorney showed it is theirs: \"The email matches the state bar record\", \"The email is at the firm's own domain\" (never Gmail, Yahoo and the like) or \"We had the video call\", and click \"Verify\".",
-      "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the 10 minute call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
+      "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the video call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
       "A yearly re-check shows \"Still active: re-check done\" in place of \"Verify\". A red notice about the same license number on another account means: find out which account is real first. Verifying it then needs a note.",
       "What the member sees after: their Profile shows the check passed (\"Verified\" for a license), or \"We need a little more\" with your reason, or \"Not verified\". They also get a notice. You cannot decide on your own account's check.",
       "Card \"Verified on the website\" (top): a member you mark Verified in the website's own admin area counts as verified here within the hour, or at once with \"Read now\". Freelancers and agencies then show in Talent; attorneys may post gigs. Claim listings never count. Take the mark off on the website to undo it.",
@@ -3503,20 +3505,20 @@
     jobs: [
       "What it is for: the work DELA does by itself. Background jobs (emails, reminders, the daily summary) run every minute. A job that fails is tried again, with a longer wait each time.",
       "The tiles at the top count jobs by state: queued, running, succeeded, delayed (will try again), dead (gave up after every try) and canceled. Click a \"?\" for each one.",
-      "Card \"Six-hour check\": every 6 hours DELA checks Stripe, Stripe mode, the website, the old website, the email service, refunds, the code and its own database. Each line shows \"OK\" or \"Look\" with a note. When something is wrong you get an email at once, and again each day it stays wrong.",
-      "The \"Email service\" line should say \"Brevo answered.\" If it says emails are only written to the log, no email reaches anyone: tell Claude. \"Run the check now\" runs the whole check at once; look again in a minute.",
+      "Card \"Six-hour check\": on the schedule in the setting health.check_hours, DELA checks Stripe, Stripe mode, the website, the old website, the email service, refunds, the code and its own database. Each line shows \"OK\" or \"Look\" with a note. When something is wrong you get an email at once, and again each day it stays wrong.",
+      "The \"Email service\" line should say \"Brevo answered.\" If it says emails are only written to the log, no email reaches anyone: open Claude Code (the Claude session that builds DELA for you). \"Run the check now\" runs the whole check at once; look again in a minute.",
       "Cards \"Guided path for new freelancers\", \"Guided path for new attorneys\" and \"Guided path for new agencies\": how many people reached each screen of \"Get started\". Counts only, no names. The percent is of the people who opened the first screen.",
       "\"Chose to fill in the profile themselves\" (for agencies, \"Chose to set up the agency themselves\") counts people who put the path away. A big drop between two screens shows where people stop.",
-      "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. Tell Claude about any dead job.",
+      "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. For any dead job, open Claude Code (the Claude session that builds DELA for you).",
     ],
     control: [
       "What it is for: the versions of DELA in one place. A version is one build of the code with a name, plain notes (\"What changes for members\"), its \"Database changes\" and its \"Proof it works\".",
       "How releases are made: Claude builds the version, GitHub runs every automatic test, and Claude records the version here and puts it on the site. During the pilot there is one site (card \"One site for the pilot\"), so the Live card and \"Push to Live\" are not used.",
-      "The card for this site shows \"Version running\", \"Worker last ran\" (more than 10 minutes ago means something is stuck) and \"Problems, last 24 hours\" (0 is the goal; for any other number open Jobs).",
+      "The card for this site shows \"Version running\", \"Worker last ran\" (the worker runs every minute, so a time many minutes old means something is stuck) and \"Problems, last 24 hours\" (0 is the goal; for any other number open Jobs).",
       "\"Next version\" shows the six \"Steps to Live\". When a second copy is set up, the owner ticks \"I tested this version on the test site and it is ready\", clicks \"Push to Live\", and types the release password (and a code, when codes are on).",
       "\"Version history\" lists every version, newest first. \"Go back to this\" (owner only, with the release password) returns Live to an earlier version. Member data is always kept.",
       "\"Activity\" (click \"Show\"): pushes, go backs, wrong passwords, Live health, settings and pauses, from the audit log. Use its buttons to show one kind. Nobody can edit it.",
-      "Release password: set it in \"Set your release password\" or change it in \"Change your release password\". At least 12 characters, kept in your password manager, never pasted in chat. Five wrong tries lock pushing for 30 minutes.",
+      "Release password: set it in \"Set your release password\" or change it in \"Change your release password\". At least 12 characters, kept in your password manager, never pasted in chat. Too many wrong tries lock pushing for a while and email you.",
     ],
   };
   // The panel starts closed; this browser remembers open or closed for each page (pref keeps it, inside try/catch)

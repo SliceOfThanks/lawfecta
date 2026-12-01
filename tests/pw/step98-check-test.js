@@ -109,6 +109,14 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     t = await load(p, "DELA-Admin", OWN, "");
     t = await waitFor(p, "Waiting on the Team (");
     ok(!t.includes("This browser last used DELA as"), "after the freelancer signs out of DELA, the owner's admin area opens straight away");
+    // QA review S6: the freelancer leaves by the website's own Logout; the next DELA page loads signed out and forgets them
+    await load(p, "DELA-App", FL, "&tab=home");
+    ok(await p.evaluate(() => !!localStorage.getItem("dela.who")), "the member area remembers who used DELA here");
+    await load(p, "DELA-App", 0, "");
+    ok(await p.evaluate(() => !localStorage.getItem("dela.who")), "a DELA page that loads signed out from the website forgets them");
+    t = await load(p, "DELA-Admin", OWN, "");
+    t = await waitFor(p, "Waiting on the Team (");
+    ok(!t.includes("This browser last used DELA as"), "after the website's Logout and a signed-out DELA page, the owner's admin area opens straight away");
     await ctx.close();
 
     // ---------- 3. The LinkedIn card keeps its answer on the page ----------
@@ -173,6 +181,41 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     const went2 = new URL((await nav2).url());
     ok(went2.pathname === "/dela-admin" && went2.searchParams.get("tab") === "verify", "an old LinkedIn notice without a link opens Verification: " + went2.search);
     await ctx.close();
+
+    // ---------- 5b. QA review 2026-11-30 (M1, S2): notices that link to the Tech catalog, Subscription, Community and
+    // Team work have their own button, and the button opens that page ----------
+    const swBefore = await sql("select key, state from feature_switches where key in ('new_layout', 'community', 'team_assignments')");
+    await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'community', 'team_assignments')");
+    const ASSIGN = "11111111-2222-3333-4444-555555555555";
+    const QA = [["QA catalog notice", "/dela-admin?tab=catalog", "Open the Tech catalog", null, null],
+      ["QA subscription notice", "/dela?tab=subscription", "Open Subscription", "subscription", "Your plan, what you have used, the other plans"],
+      ["QA community notice", "/dela?tab=community", "Open Community", "community", "Talk with other members"],
+      ["QA team work notice", "/dela?tab=teamwork&assignment=" + ASSIGN, "Open Team work", "teamwork", "← Team work"]];
+    for (const [title, link] of QA) {
+      await sql(`insert into notifications (person_id, kind, channel, essential, title, body, link, dedupe_key)
+        select id, 'update', 'in_app', true, '${title}', 'QA review notice.', '${link}', 'qa98:${title}:' || id from people where bd_member_id = ${OWN}; select 1`);
+    }
+    for (const [title, link, label, tabName, words] of QA) {
+      ctx = await context(browser); p = await newPage(ctx);
+      await load(p, "DELA-App", OWN, "&tab=notices");
+      await waitFor(p, title);
+      const qrow = dela(p).locator(".notice-row", { hasText: title }).first();
+      ok(await qrow.getByRole("button", { name: label, exact: true }).count() === 1, "the notice linking to " + link + " has the button \"" + label + "\"");
+      if (!tabName) {
+        const navq = p.waitForRequest((r) => r.url().includes("/dela-admin"), { timeout: 8000 });
+        await qrow.getByRole("button", { name: label, exact: true }).click();
+        const wq = new URL((await navq).url());
+        ok(wq.pathname === "/dela-admin" && wq.searchParams.get("tab") === "catalog", "the six-month tool review notice opens the Tech catalog: " + wq.search);
+      } else {
+        await Promise.all([p.waitForURL((u) => new URL(u).searchParams.get("tab") === tabName, { timeout: 10000 }), qrow.getByRole("button", { name: label, exact: true }).click()]);
+        const wq = new URL(p.url());
+        ok(tabName !== "teamwork" || wq.searchParams.get("assignment") === ASSIGN, "the address keeps the item the notice names: " + wq.search);
+        t = await waitFor(p, words);
+        ok(!t.includes("could not load") && t.includes(words), "\"" + label + "\" opens that page");
+      }
+      await ctx.close();
+    }
+    for (const r of swBefore) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'`);
 
     // ---------- 6. A link to an item that is gone says so as soon as the page has loaded, and keeps saying it ----------
     // (with the compact workspace, as on the site, so the address follows the page)

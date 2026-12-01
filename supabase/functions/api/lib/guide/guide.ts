@@ -86,9 +86,15 @@ export function guideMessage(s: GuideState): { text: string; choices: Choice[] }
       case "post_gig":
         return { text: "Your gig " + q(dg.title) + " is ready. Check the budget and the dates, then post it. Freelancers who fit are told right away.",
           choices: [{ id: "open_gig", label: "Review and post the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
-      case "verify":
-        return { text: "Your gig " + q(dg.title) + " is ready. Posting needs your license check first. It is on your profile and is usually done the same day.",
-          choices: [{ id: "open_tab", label: "Finish the license check", link: "/dela?tab=profile" }, { id: "open_gig", label: "Look at the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
+      case "verify": {
+        // Fix (final test dry run, 2026-12-01): the days come from verify.target_business_days (f.check_days), and a
+        // license already sent is with the Team: the card says so and does not ask for it again
+        const days = n(f.check_days) > 0 ? plural(n(f.check_days), "business day", "business days") : "a few business days";
+        if (f.license_sent) return { text: "Your gig " + q(dg.title) + " is ready, and your license is with the Lawfecta Team. They usually answer within " + days + ". Once it is verified the gig can go live; if you already clicked \"Post the gig\", DELA posts it by itself.",
+          choices: [{ id: "open_gig", label: "Look at the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
+        return { text: "Your gig " + q(dg.title) + " is ready. Posting needs your bar license checked first. The Lawfecta Team usually answers within " + days + ".",
+          choices: [{ id: "open_tab", label: "Add my license", link: "/dela?tab=home&next=license&side=attorney" }, { id: "open_gig", label: "Look at the gig", link: `/dela?tab=projects&gig=${dg.id}` }] };
+      }
       case "continue_delegation":
         return { text: "You are part way through handing off " + q(dl.title) + " (step " + n(dl.stage) + " of 5). Pick up where you left off and DELA writes the gig with you.",
           choices: [{ id: "open_playbook", label: "Continue handing it off", link: `/dela?tab=library&pb=${dl.playbook_id}` }] };

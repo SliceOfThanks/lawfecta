@@ -120,6 +120,16 @@ Deno.test("attorney: pick a task, approve the playbook, hand off steps, post the
     values ($1, $2, $3, 1, 'Answer new inquiries', '{"task":"Answer inquiries"}', 30000, 90000, 'draft', $4) returning id`, [org, att.id, pb, "gdg" + RUN])).id;
   g = await guide(att);
   assertEquals(g.step, "verify", "a draft gig, but posting needs the license check");
+  // Fix (final test dry run, 2026-12-01): no "usually done the same day"; the number of days comes from the setting
+  assert(!g.message.includes("same day") && /within \d+ business days?/.test(g.message), g.message);
+  assertEquals(g.choices[0].label, "Add my license");
+  // A license already sent: the card says it is with the Team, never "Finish the license check"
+  await pool.query("insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) values ($1, 'glp', 'TX', $2, $2, 'A', 'video', 'pending')", [att.id, String(att.bd)]);
+  await pool.query("select dela_profile_refresh($1, 'attorney')", [att.id]);
+  g = await guide(att);
+  assertEquals(g.step, "verify");
+  assert(g.message.includes("with the Lawfecta Team") && !g.choices.some((c: any) => c.label === "Finish the license check" || c.label === "Add my license"), JSON.stringify(g));
+  await pool.query("delete from licenses where person_id = $1 and request_id = 'glp'", [att.id]);
   await pool.query(`insert into member_profiles (person_id, side, body, missing, score) values ($1, 'attorney', '{"firm_name":"Guide Legal"}', '{}', 100) on conflict (person_id, side) do update set missing = '{}'`, [att.id]);
   await pool.query("insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) values ($1, 'gl', 'TX', $2, $2, 'A', 'video', 'verified')", [att.id, String(att.bd)]);
   await pool.query("select dela_profile_refresh($1, 'attorney')", [att.id]);

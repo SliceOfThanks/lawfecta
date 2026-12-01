@@ -65,7 +65,7 @@ const axe = async (page, what, within) => {
   ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
 };
 const AO = 5981, AB = 5982, MATE = 5983, NOTAG = 5984, STAFF = 5985, ATT = 5986;
-const KEYS = "'profiles', 'ai_generation', 'new_layout', 'freelancer_verification', 'attorney_verification', 'flex_gigs', 'guided_onboarding', 'agency_team', 'agency_hiring', 'engagements', 'gig_chat', 'library_workspace', 'document_editor_v2'";
+const KEYS = "'profiles', 'ai_generation', 'new_layout', 'freelancer_verification', 'attorney_verification', 'flex_gigs', 'guided_onboarding', 'agency_team', 'agency_hiring', 'engagements', 'gig_chat', 'library_workspace', 'document_editor_v2', 'proposals_while_checking'";
 const NOTES = "We are four paralegals in Austin, Texas. We draft discovery, prepare e-filings and set up case files in Clio for small family law firms in Texas and Oklahoma.";
 const agencyGig = async (bd, title, req) => {
   const org = (await sql(`select dela_side_org(${person(bd)}, 'freelancer') o`))[0].o;
@@ -93,6 +93,10 @@ const agencyGig = async (bd, title, req) => {
     await sql(`delete from start_progress where person_id in (${person(AO)}, ${person(AB)}, ${person(MATE)}, ${person(NOTAG)}); select 1`);
     // AO is a listed test account (step 95): their LinkedIn check and business details pass as they are sent
     await sql(`select dela_test_member_set('m${AO}@test.invalid', 'fl_business', 1, 'agency path test'); select 1`);
+    // Fix (check 96c): an older check for another address waits, made before the account was listed (as on the site),
+    // so it did not pass by itself. Screen 4 gives a new address; finishing must send it for a new check.
+    await sql(`set local session_replication_role = replica;
+      insert into linkedin_checks (person_id, url, status) select ${person(AO)}, 'https://www.linkedin.com/in/old-address-${AO}', 'pending' where not exists (select 1 from linkedin_checks where person_id = ${person(AO)}); select 1`);
     // An attorney's open gig the agency can send a proposal to
     await sql(`insert into member_profiles (person_id, side, body, missing, score) select ${person(ATT)}, 'attorney', '{"firm_name": "Example Legal"}', '{}', 100 on conflict do nothing;
       insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) select ${person(ATT)}, 'sag-l', 'TX', 'AG${ATT}', 'AG${ATT}', 'A', 'video', 'verified' where not exists (select 1 from licenses where request_id = 'sag-l');
@@ -205,8 +209,10 @@ const agencyGig = async (bd, title, req) => {
     ok(t.includes("1 of 1 invited.") && t.includes("Asked when you first post a gig or send an agency proposal.") && /Your LinkedIn check\s+Passed\./.test(t), "where things stand: the team invited, the business details later, the test account's check passed");
     row = (await sql(`select (select done_at is not null and first_value_at is not null from start_progress where person_id = ${person(AO)} and side = 'agency') d,
       (select count(*)::int from agency_invites where person_id = ${person(MATE)} and status = 'sent') inv, (select status from linkedin_checks where person_id = ${person(AO)} order by created_at desc limit 1) li,
+      (select url from linkedin_checks where person_id = ${person(AO)} order by created_at desc limit 1) url, (select status from linkedin_checks where person_id = ${person(AO)} and url like '%old-address%') old,
       (select availability from member_profiles where person_id = ${person(AO)} and side = 'freelancer') av, (select readiness_state from side_profiles where person_id = ${person(AO)} and side = 'freelancer') rd`))[0];
     ok(row.d && row.inv === 1 && row.li === "verified" && row.av === "available" && row.rd === "match_ready", "finished: the invitation is sent, the check passed, the owner is available and match-ready: " + JSON.stringify(row));
+    ok(row.url === "https://www.linkedin.com/in/ria-rivera-" + AO && row.old === "withdrawn", "the new address from screen 4 was sent for a new check, and the older waiting check was withdrawn: " + JSON.stringify(row));
     await axe(p, "the agency's screen 6");
     await p.screenshot({ path: path.join(SHOTS, "96c-6-set-up.png"), fullPage: true });
     await dela(p).locator("#st-see-agency").click();
@@ -305,12 +311,35 @@ const agencyGig = async (bd, title, req) => {
     await dela(p).locator("#pj-tab-gigs").click();
     await waitFor(p, "Ready to go live", 10000);
     ok(true, "the Projects list marks the agency's gig \"Ready to go live\"");
+    // ---------- Fix (check 96c): an owner whose check waits names themselves on an agency proposal ----------
+    await sql(`select dela_profile_refresh(${person(AB)}, 'freelancer'); select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${AB}&plan=&tab=work&gig=${attGig}`);
+    t = await waitFor(p, "Who will do this work (required)", 10000);
+    await waitFor(p, "LinkedIn check in progress");
+    t = await text(p);
+    ok(t.includes("Bo Becker (owner)") && !t.includes("Nobody on your team") && t.includes("You can send this proposal now"), "the owner whose check waits can be named, marked \"LinkedIn check in progress\", and the form never says nobody can be named");
+    ok(t.includes("can choose this proposal once every check has passed"), "the form says what the attorney sees");
+    await dela(p).getByLabel("Your total price ($)", { exact: true }).first().fill("650");
+    await dela(p).getByLabel("What your price includes", { exact: true }).first().fill("The intake packet");
+    await dela(p).getByLabel("Schedule", { exact: true }).first().fill("5 days");
+    await dela(p).getByLabel("Name Bo Becker on this proposal", { exact: true }).check();
+    await dela(p).getByRole("button", { name: /^Send proposal/ }).click();
+    await waitFor(p, "sent for your agency", 10000);
+    row = (await sql(`select id, sent_while_checking c from proposals where gig_id = '${attGig}' and agency_org = dela_side_org(${person(AB)}, 'freelancer')`))[0];
+    ok(row && row.c, "the agency proposal is sent during the check: " + JSON.stringify(row));
+    const abProp = row.id;
+    await p.screenshot({ path: path.join(SHOTS, "96c-fix-proposal-checking.png"), fullPage: true });
+    const sa = await open(browser, ATT, "&tab=projects&gig=" + attGig + "&view=proposals");
+    t = await waitFor(sa.page, "LinkedIn check in progress", 10000);
+    ok(t.includes("Becker Support") && t.includes("You can choose it once the check has passed."), "the attorney sees \"LinkedIn check in progress\" on the agency's proposal and cannot choose it yet");
+    await sa.ctx.close();
     // The Team checks the business; the owner's check is still pending, so it keeps waiting. Then the check passes.
     await sql(`update organizations set business_checked_at = now() where id = dela_side_org(${person(AB)}, 'freelancer'); select 1`);
     ok((await sql(`select status from gigs where id = '${gig}'`))[0].status === "draft", "one check of two: the gig keeps waiting");
     await sql(`update linkedin_checks set status = 'verified', decided_at = now() where person_id = ${person(AB)}; select 1`);
     row = (await sql(`select g.status, w.state, (select count(*)::int from notifications n where n.person_id = ${person(AB)} and n.side = 'freelancer' and n.dedupe_key = 'golive:${gig}:in_app') n from gigs g join gig_go_live w on w.gig_id = g.id where g.id = '${gig}'`))[0];
     ok(row.status === "open" && row.state === "live" && row.n === 1, "both checks passed: the gig is open and the owner has a notice on their freelancer side: " + JSON.stringify(row));
+    ok((await sql(`select count(*)::int n from notifications where person_id = ${person(ATT)} and dedupe_key = 'propchk:${abProp}:' || ${person(AB)} || ':verified:in_app'`))[0].n === 1, "the attorney is told the agency's proposal can be chosen now");
     await p.goto(`${BASE}/page/DELA-App?uid=${AB}&plan=&tab=projects&gig=${gig}`);
     t = await waitFor(p, "Intake help", 10000);
     ok(!t.includes("Ready to go live") && popups === 0, "the gig page no longer says it waits, and no browser pop-up was used");

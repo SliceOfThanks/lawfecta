@@ -6,7 +6,7 @@ Logins (I log in for you each time):
 - test attorney: stacey+dela-attorney@lawfecta.com (I type the password myself)
 - owner (admin area): stacey@lawfecta.com (I type the password myself)
 
-What was prepared before this test: the test agency owner's guided path, agency profile and business details were cleared, so it starts as a new agency. It is a test account: its LinkedIn check and business details are passed by DELA at once. The test attorney has one open gig, "Intake help for a family law firm (test 96c)", that the agency can send a proposal to. The agency has one draft gig of its own, "Intake help (test 96c agency)".
+What was prepared before this test: the test agency owner's guided path, agency profile and business details were cleared, so it starts as a new agency. It is a test account: its LinkedIn check and business details are passed by DELA at once. It may still have an older LinkedIn check waiting for a different address; the address typed on screen 4 replaces it. The test attorney has one open gig, "Intake help for a family law firm (test 96c)", that the agency can send a proposal to. The agency has one draft gig of its own, "Intake help (test 96c agency)".
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -71,6 +71,7 @@ TEST AGENCY OWNER (log in once)
     Do: click "Continue".
     Expect: a short line near the top of the page: "Paste the address of your LinkedIn profile. It looks like https://www.linkedin.com/in/your-name". The page stays on Step 4 of 6.
 15. Clear "Your LinkedIn profile address" and type: https://www.linkedin.com/in/test-96c-agency-owner
+    (If a grey line under the box says "Your LinkedIn check is with the Lawfecta Team.", that is the older check. Replace the address anyway.)
     Do: click "Continue".
     Expect: "Step 5 of 6" with the heading "Your team". A line like "3 seats, 1 used." and the box "Your team members' emails". The dark red button at the bottom right says "Finish".
 16. In the box "Your team members' emails" type: stacey+dela-freelancer@lawfecta.com, not-an-email, nobody-96c@example.com
@@ -79,12 +80,13 @@ TEST AGENCY OWNER (log in once)
     Expect: "Step 6 of 6" with the heading "Your agency is set up" and the grey line "This is your agency as an attorney sees it on a proposal."
 17. Find: the card "Your agency on a proposal" (left), and the card "What happens next?" (right).
     Expect: a box with a dark label "Agency", the name "Test 96c Support" and "No reviews yet", the headline "Family law support team for small Texas firms", the summary, a line "Services: ..." with "Discovery responses ($300 to $900)" and "E-filing in Texas courts", "States: ..." including NM, OK and TX, "Tools: ..." and "Team of 1". Under the buttons "See the gigs that fit" and "Open the Agency page", the rows "Agency profile", "Your own profile", "Your LinkedIn check", "Your team" and "Business details", each with a small label on the right. Write each row's words and label.
-18. Expect, in those rows: "Your LinkedIn check" says "Passed." (this test account passes at once); "Your team" says "1 of 2 invited." and "Some could not be invited: see the list on screen 5."; "Business details" says "Asked when you first post a gig or send an agency proposal."
+18. Expect, in those rows: "Your LinkedIn check" says "Passed." with the label "Complete" (this test account's new check, for the address typed in step 15, passes at once; it must not say "With the Lawfecta Team" or "Being checked"); "Your team" says "1 of 2 invited." and "Some could not be invited: see the list on screen 5."; "Business details" says "Asked when you first post a gig or send an agency proposal."
 19. Find: the numbered box "5 Your team" at the top of the page. Do: click it.
     Expect: "Step 5 of 6". Under the box, a list with "stacey+dela-freelancer@lawfecta.com" and a green label "Sent", and "nobody-96c@example.com" with "No freelancer account on Lawfecta uses this email yet." and a label "Not sent". The address "not-an-email" is not in the list.
 20. The agency's first proposal: the business details asked in place. Go to: https://www.lawfecta.co/dela?tab=work&gig=OPEN_GIG_ID
-    Expect: the gig "Intake help for a family law firm (test 96c)" opens. Scroll down to the card "Your proposal". It has "Send as" set to the agency, and "Who will do this work (required)" with a tick box beside the owner's name and "(owner)".
-21. Do: tick the box beside the owner's name. In "Total price ($)" type 600. In "What your price includes" type: The intake packet. In "Schedule" type: 5 days.
+    Expect: the gig "Intake help for a family law firm (test 96c)" opens. Scroll down to the card "Your proposal". It has "Send as" set to the agency, and "Who will do this work (required)" with a tick box beside the owner's name and "(owner)". There is no red line starting "Nobody on your team can be named yet".
+21. Expect: if the owner's LinkedIn check is still with the Lawfecta Team, a small label "LinkedIn check in progress" right after "(owner)", and under the names the grey line "If you name someone whose LinkedIn check is in progress, the attorney sees "LinkedIn check in progress" and can choose this proposal once every check has passed, ..."; if the check has passed (step 18 said "Passed."), the owner's name with "(owner)" and no label. Write which one you see.
+    Do: tick the box beside the owner's name. In "Total price ($)" type 600. In "What your price includes" type: The intake packet. In "Schedule" type: 5 days.
     Do: click the dark red button "Send proposal" at the bottom of the card (its words may continue, for example "(uses 1)").
     Expect: a window over the page titled "Your agency's business details", with the line ending "Your proposal goes either way.", the boxes "Business name, as registered" (holding "Test 96c Support") and "State where the business is registered" (holding "TX"), and the buttons "Not now", "Send without them" and "Save and send". There is NO box "Who signs for the agency".
 22. Do: click the outlined button "Not now" at the bottom left of the window.
@@ -95,9 +97,12 @@ TEST AGENCY OWNER (log in once)
 24. The agency's own gig. Go to: https://www.lawfecta.co/dela?tab=projects&gig=AGENCY_GIG_ID
     Expect: the gig page "Intake help (test 96c agency)" opens, with the label "Draft" next to its title and the card "What freelancers will read".
     Do: scroll to the bottom of that card and click the dark red button "Continue to review". Then tick the box "I have read what freelancers will see. It has no client information, and I want to post this gig." near the bottom, and click the dark red button "Post the gig".
-    Expect: a window over the page titled "Who signs for your agency" with the boxes "Who signs for the agency", "Billing address" and "Email for notices", and the buttons "Not now" and "Save and post the gig". There is no button "Send without them". (If the gig is posted at once without a window, write FAIL and what the page says.)
+    Expect: a window over the page. What it holds depends on step 23. Write the window's title and every box name.
+    - If step 23 sent the proposal with "Save and send" (the business details were sent then): the title is "Who signs for your agency". The line under it: "Freelancers see who they work for, and the agreement names who signs for your agency." The boxes "Who signs for the agency", "Billing address" and "Email for notices". There are NO boxes "Business name, as registered" or "State where the business is registered".
+    - If the business details were not sent before (step 23 did not reach "Save and send"): the title is "Your agency's business details". The line under it starts "Freelancers see who they work for, and the agreement names who signs for your agency. The Lawfecta Team checks the business name and state once" and ends "Your gig can wait and go live by itself once it is done." The boxes "Business name, as registered", "State where the business is registered", "Who signs for the agency", "Billing address" and "Email for notices".
+    In both cases: the grey line "Never type Social Security numbers, account numbers or passwords here.", and the buttons "Not now" (outlined, bottom left) and "Save and post the gig" (dark red, bottom right). There is no button "Send without them". (If the gig is posted at once without a window, write FAIL and what the page says.)
 25. Mistake on purpose. Clear the box "Billing address" so it is empty.
-    Do: click "Save and post the gig".
+    Do: click "Save and post the gig". It is safe: with the billing address empty, DELA refuses and nothing is posted or saved. If your browser refuses to click this button, write SKIPPED and go on to step 26.
     Expect: a short line in the window: "Add who signs for the agency and the billing address." The window stays open.
 26. Do: click the outlined button "Not now".
     Expect: the window closes. The label next to the gig's title still says "Draft". Nothing is posted. Do NOT post the gig.
@@ -118,7 +123,7 @@ TEST ATTORNEY (log in once)
 34. Go to: https://www.lawfecta.co/dela?tab=projects&gig=OPEN_GIG_ID
     Find: the gig page "Intake help for a family law firm (test 96c)", the row of buttons under the title, and the button "Proposals" with a number.
     Do: click "Proposals".
-    Expect: a proposal with a dark label "Agency" and the name "Test 96c Support LLC", the headline "Family law support team for small Texas firms", the summary, a line "Services: ..." and "Team of ..." with a number. Write what you see. Do NOT hire, message or decline.
+    Expect: a proposal with a dark label "Agency" and the name "Test 96c Support LLC", the headline "Family law support team for small Texas firms", the summary, a line "Services: ..." and "Team of ..." with a number, and under "Who will do this work:" the owner's name. If the owner's LinkedIn check was still in progress when the proposal was sent (step 21), a label "LinkedIn check in progress" beside the owner's name and under the agency, and in the last column the grey line "You can choose it once the check has passed." in place of a "Choose" button; if the check has passed, no such label. Write what you see. Do NOT click "Choose", "Message" or anything else.
 35. Sign out.
 
 OWNER (admin area)
