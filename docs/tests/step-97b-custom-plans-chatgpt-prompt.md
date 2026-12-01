@@ -57,7 +57,7 @@ OWNER (admin area, log in once)
 
 7. Do: in "Platform fee, in percent" type: 3
    Do: leave "End date" empty. Click "Create as a draft".
-   Expect: the message "Saved as a draft. Approve it to make it real." The box closes, and a new white card "TEST Partner check" appears in the "Custom plans" card with a yellow label "Draft: nobody has it yet", the line "3% platform fee for attorneys (client side). The standard fee is 5%." and two buttons: "Approve" and "Throw the draft away".
+   Expect: the message "Saved as a draft. Approve it to make it real." The box closes, and a new white card "TEST Partner check" appears in the "Custom plans" card with a yellow label "Draft: nobody has it yet", the line "3% platform fee for attorneys (client side). The standard fee is 5%." and two buttons: "Approve" and "Throw the draft away". <!-- rules-ok: custom plan, the allowed exception -->
 
 8. Find: the card "TEST Partner check".
    Do: click "Approve" (POP-UP).

@@ -62,7 +62,7 @@ def is_test(f):
 
 
 FEE_TEXT = re.compile(r"fee[^.%]{0,60}?([0-9]+(?:\.[0-9]+)?)%|([0-9]+(?:\.[0-9]+)?)% ?(?:platform )?fee", re.I)
-FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/")
+FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/", "docs/briefs/", "docs/tests/", "docs/reviews/", "docs/handoff/", "STATUS.md", "CLAUDE.md")
 
 
 def one_fee_pcts():
