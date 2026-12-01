@@ -18054,7 +18054,7 @@
       if (start.note) {
         nt.appendChild(h("span", { text: start.note }));
         // Step 96c: on the agency's own screens it saves the agency profile
-        if (start.canConfirm) nt.appendChild(h("button", { class: "ghost small", type: "button", id: "st-confirm", style: "margin-left:10px", onclick: function () { start.confirm = true; start.canConfirm = false; start.note = ""; if (start.ag && start.step >= 2 && start.step <= 3) agSaveAgency(); else startSave(); } }, "It has no client information: save it"));
+        if (start.canConfirm) nt.appendChild(h("button", { class: "ghost small", type: "button", id: "st-confirm", style: "margin-left:10px", onclick: function () { start.confirm = true; start.canConfirm = false; start.note = ""; if (start.ag && start.step !== 4) agSaveAgency(); else startSave(); } }, "It has no client information: save it"));
       }
     }
   }
@@ -19077,10 +19077,13 @@
       if (go.disabled) return;
       if (!sent && String(start.agName || "").trim().length < 2) { status.textContent = "Type your agency's name first."; name.focus(); return; }
       if (notes.value.trim().length < 20) { status.textContent = "Write or paste a little more first: two or three sentences about your team are enough."; notes.focus(); return; }
-      go.disabled = true;
+      if (start.busy) return;
+      go.disabled = true; start.busy = true;
       status.textContent = "DELA is reading what you wrote and drafting your agency's profile and your own. This takes up to a minute.";
       api.post("/start/draft", { notes: notes.value, name: start.agName, state: start.agState, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
-        go.disabled = false;
+        go.disabled = false; start.busy = false;
+        if (start.step !== 1 || !start.el || !start.el.contains(go)) return;
+        if (!r || r.reason !== "looks_like_client_info") start.confirm = false;
         if (!r || r.ok === false) {
           status.textContent = r && r.reason === "tell_us_more" ? "Write or paste a little more first: two or three sentences about your team are enough." : r && r.reason === "bad_state" ? "Choose the state from the list." : (r && (r.note || r.message)) || D.errorText(r && r.reason ? r.reason : "ai_failed");
           if (r && r.reason === "looks_like_client_info") { start.confirm = true; status.textContent += " If it has none, click \"Draft both profiles\" again."; }
@@ -19096,7 +19099,7 @@
         start.confirm = false;
         dwSay("DELA drafted your agency's profile and your own. Check every word on the next screens.");
         startGo(2, "next");
-      }).catch(function (e) { go.disabled = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
+      }).catch(function (e) { go.disabled = false; start.busy = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
     });
     var ways = [["st-way-team", "c-blue", "pencil", "Describe my team in my own words", "Who is on the team, what you do as a unit, for which firms, the states and the tools.", ""],
       ["st-way-about", "c-teal", "doc", "Paste my agency's About text", "Copy the About text from your agency's website and paste it here.", "Paste the About text from your agency's website here."],
@@ -19272,7 +19275,7 @@
       if (me.home && me.home.profile && p.state) me.home.profile = p.state;
       dwSay("Your agency is set up.");
       startDraw();
-    }).catch(function () { stop(); });
+    }).catch(function (e) { stop(); start.note = "Something did not finish: " + D.errorText(e && e.message ? e.message : "server_error") + " What you entered is saved. Click the button again."; startStatus(); startNoteSeen(); });
   }
   // The agency as an attorney sees it on a proposal (the same parts as agencyOnProposal)
   function agPreview() {
