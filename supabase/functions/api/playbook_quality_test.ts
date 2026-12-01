@@ -2,7 +2,7 @@
 // attorney's playbook passed every check while it still had placeholders, a statute with no link and wrong step numbers.
 //   deno test -A supabase/functions/api/playbook_quality_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { aiEdited, blocks, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, timingCoversCases, triggerCases, type DocBody } from "./lib/documents/model.ts";
+import { aiEdited, blocks, keepSources, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, timingCoversCases, triggerCases, type DocBody } from "./lib/documents/model.ts";
 import { draftSystem, memberNotices, readDocAnswer, RULES } from "./lib/documents/ai.ts";
 import { newcomerInput } from "./lib/documents/newcomer.ts";
 import { PLAN_MAX, readPlan, WORKSPACE_RULES } from "./lib/ai/ask.ts";
@@ -130,7 +130,7 @@ Deno.test("Fix step 104: Timing names a start point for every case in the Trigge
   b.trigger = trig;
   b.timing = "Serve within 60 days after the Petition is filed under Family Code 2104, and route the packet to the Attorney for review by day 40.";
   const it = item(b, "branch_timing");
-  assertEquals(it.status, "attention", "check 44b: the respondent was told to count from the Petition");
+  assertEquals([it.status, it.fix], ["blocking", "ai"], "check 44c: still the Petition only after the drafting rule, so it is required and DELA fixes it");
   assert(it.detail.includes("FL-100, FL-120"), it.detail);
   assert(!timingCoversCases("Within 60 days, or as the attorney directs.", ["FL-100", "FL-120"]), "a loose \"or\" does not cover both cases");
   b.timing = "Petitioner: count 60 days from filing the FL-100. Respondent: count 60 days from filing the FL-120.";
@@ -158,7 +158,7 @@ Deno.test("Fix step 104: DELA's notes about its own workings stay off the page",
 });
 
 Deno.test("Fix step 104: the rules for who signs, split decisions, proof and stops", () => {
-  for (const words of ["say what to count from for every case", "an attorney's approval is a separate step", "Never put an attorney's decision and another role's work in one step", "what proof is kept", "a flag alone is not enough", "never pauses the firm's own deadlines"]) {
+  for (const words of ["say what to count from for every case", "an attorney's approval is a separate step", "Never put an attorney's decision and another role's work in one step", "what proof is kept", "A flag alone is not enough", "never pauses the firm's own deadlines"]) {
     assert(RULES.includes(words), "missing: " + words);
   }
   for (const words of ["a client signs the client's own declarations", "gives no legal advice to the client"]) assert(WORKSPACE_RULES.includes(words), "missing: " + words);
@@ -186,4 +186,21 @@ Deno.test("Fix step 104: past 20 task lines, the attorney's steps stay and the l
   assertEquals(r.tasks.length, PLAN_MAX);
   assert(r.tasks.some((t) => t.step === 23 && t.kind === "keep"), "the \"Attorney decides\" step was dropped by the limit");
   assertEquals(r.tasks.map((t) => t.step), [...r.tasks.map((t) => t.step)].sort((a, z) => a - z));
+});
+
+Deno.test("Fix step 104: a step the AI fix pass kept word for word keeps its help-page source", () => {
+  const before = disclosure();
+  before.steps[0] = { ...before.steps[0], source_url: "https://help.clio.com/dates", basis: "source" };
+  const after = disclosure();
+  after.timing = "Petitioner: 60 days from the FL-100. Respondent: 60 days from the FL-120.";
+  const kept = keepSources(before, after);
+  assertEquals([kept.steps[0].source_url, kept.steps[0].basis], ["https://help.clio.com/dates", "source"], "the earlier fix pass dropped \"From Clio's help page\"");
+  assertEquals(kept.steps[1].source_url, undefined);
+});
+
+Deno.test("Fix step 104: check 44c's wording rules", () => {
+  for (const words of ["Never write the start point of one case alone", "the form the attorney chose", "never offer to \"proceed with the incomplete set\"", "Never write \"before taking any next step\"", "never \"file the packet\"", "in the step that assembles or releases the set"]) {
+    assert(RULES.includes(words), "missing: " + words);
+  }
+  for (const words of ["give both lists in the same answer", "with nothing after it", "approving what goes to the client for signature", "name both sections", "\"Manage sources\""]) assert(WORKSPACE_RULES.includes(words), "missing: " + words);
 });

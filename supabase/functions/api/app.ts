@@ -45,7 +45,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { aiEdited, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
@@ -1865,7 +1865,7 @@ async function docDraft(ctx: Ctx) {
   if (aiFix.length) {
     const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(body) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
-    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = fr.body; for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
+    if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
   // Step 102: the typed name stays the title after the fix pass, and a help center's home page is never a menu path
   body.title = answers.name || body.title;

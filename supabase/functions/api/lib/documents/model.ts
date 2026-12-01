@@ -404,8 +404,9 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   add("placeholders", "No placeholders left", open.length > 0, open.length + (open.length === 1 ? " placeholder is" : " placeholders are") + " still on the page: " + kinds.map((k) => "\"" + k + "\"").join(", ") + ". Fill them in, or take them out if they do not apply.", "");
   // Step 104: every case in the Trigger gets its own start point in Timing
   const cases = b.type === "sop" && b.timing.trim() ? triggerCases(b.trigger) : [];
+  // Check 44c: a wrong start date can miss a court deadline, so this one is required before approval, and DELA fixes it
   if (cases.length && !timingCoversCases(b.timing, cases)) {
-    add("branch_timing", "Timing covers every case in the Trigger", true, "The Trigger has " + cases.length + " cases (" + cases.join(", ") + "), but Timing does not name each one. Say what to count from for each case, in Timing and in the step that sets the date.", "");
+    add("branch_timing", "Timing covers every case in the Trigger", true, "The Trigger has " + cases.length + " cases (" + cases.join(", ") + "), but Timing does not name each one. Say what to count from for each case, by name, in Timing and in the step that sets the date.", "ai", "blocking");
   }
   if (b.steps.length) {
     const verbs = b.steps.map((st, i) => (notVerb(st.text) ? i + 1 : 0)).filter(Boolean);
@@ -884,8 +885,23 @@ export function aiEdited(before: DocBody, ai: DocBody, people: Array<{ name: str
   // A step the attorney flagged "Attorney decides" keeps the flag: found by its words, or by its place when the count is the same
   const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const flagged = new Set(before.steps.filter((st) => st.attorney_decides).map((st) => key(st.text)));
-  const steps = ai.steps.map((st, i) => (!st.attorney_decides && (flagged.has(key(st.text)) || (ai.steps.length === before.steps.length && before.steps[i].attorney_decides)) ? { ...st, attorney_decides: true, not_judgment: false } : st));
+  const steps = keepSources(before, ai).steps.map((st, i) => (!st.attorney_decides && (flagged.has(key(st.text)) || (ai.steps.length === before.steps.length && before.steps[i].attorney_decides)) ? { ...st, attorney_decides: true, not_judgment: false } : st));
   const next = carryImages(before, noHelpHomePaths(codeFix(codeFix({ ...ai, steps, title: before.title || ai.title, skipped, high_risk: before.high_risk }, "judgment", people), "attorney_a", people)));
   next.steps.forEach((st: DocBody["steps"][number], i: number) => { if (!st.screenshot && before.steps[i]?.screenshot) st.screenshot = before.steps[i].screenshot; });
   return next;
+}
+
+// Step 104: a step the AI kept word for word keeps where it came from (its help page, label and basis), so an AI fix pass
+// never drops "From Clio's help page" from a step it did not change
+export function keepSources(before: DocBody, after: DocBody): DocBody {
+  const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const was = new Map(before.steps.map((st) => [key(st.text), st]));
+  for (const st of after.steps) {
+    const old = was.get(key(st.text));
+    if (!old) continue;
+    if (!st.source_url && old.source_url) st.source_url = old.source_url;
+    if (!st.source_label && old.source_label) st.source_label = old.source_label;
+    if (old.basis && (!st.basis || st.basis === "proposed")) st.basis = old.basis;
+  }
+  return after;
 }
