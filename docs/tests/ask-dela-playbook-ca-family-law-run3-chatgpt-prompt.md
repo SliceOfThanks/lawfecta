@@ -129,7 +129,7 @@ Log in as the test attorney: go to https://www.lawfecta.co/login and ask me to l
 
 10. Find: the card "Quality check" on this page (beside or below the white page).
     Write down: every line marked "Required before approval" and every line marked "Suggestion", word for word with its small note, the number on the line "... checks passed", and the grey line in the card that starts "Nothing is required before approval" or "Every check passes".
-    Expect: if the line "No placeholders left" is a Suggestion, its count matches the number of places the playbook shows "[Add where this lives]" and other bracketed placeholders that are not menu paths (count them in step 12). If the line "Timing covers every case in the Trigger" or "An attorney's decision is its own step" shows, write down which steps or words it names.
+    Expect: if the line "No placeholders left" is a Suggestion, its count matches the number of places the playbook shows "[Add where this lives]" and other bracketed placeholders that are not menu paths (count them in step 12). If the line "Timing covers every case in the Trigger" shows, write down the cases it names, and say whether the playbook's Timing really leaves one out.
     Do not click any "Fix" button.
 
 11. Find: the card "Can someone new follow this?" on this page (it may not be there).
