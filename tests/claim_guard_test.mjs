@@ -13,7 +13,7 @@ test("the claim page and its widgets are here", () => {
   for (const f of ["app/dela-claim.js", "widgets/DELA-Claim.php", "widgets/DELA-ClaimButton.php"]) assert.ok(has(f), "missing " + f);
   const page = read("app/dela-claim.js");
   assert.ok(page.includes("D.profilePage"), "the claim page shows the real Talent profile");
-  assert.ok(!/minlength: "/.test(page), "no browser minlength on the password box");
+  assert.ok(!/minlength:/.test(page), "no browser minlength on the password box");
   assert.ok(read("shared/dela-core.js").includes("D.profilePage = function"), "the shared Talent profile renderer");
 });
 

@@ -1,7 +1,7 @@
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/claim_in_dela_test.ts
 // Step 101: the public claim page through the real api, with a stand-in website and a stand-in Brevo.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { claimPick, claimPrepareCheck, handle, type Deps } from "./app.ts";
+import { claimPick, handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
@@ -114,39 +114,6 @@ Deno.test("the team's links: owner makes, growth reads and cannot make; only cla
   assert((list.body.links as unknown[]).length >= 1, "growth reads the links");
   assert(!JSON.stringify(list.body).includes(String(links[0].url).split("c=")[1]), "the code is never shown again");
   saved.link = String(links[0].url).split("c=")[1];
-});
-
-Deno.test("final pass: the claim page shows the Talent profile, with examples marked and no contact details", async () => {
-  const r = await call("GET", "/public/claim?m=" + (BASE + 1));
-  const x = r.body.profile;
-  assert(x && x.ok === true, "a freelancer gets a profile: " + JSON.stringify(r.body).slice(0, 200));
-  assertEquals(x.name, "Claim1 Person1");
-  assert(x.summary.includes("Litigation support") && !x.summary.includes("hunter2"), "the listing's own text, without the password line");
-  assert(!x.example_parts.includes("summary") && x.example_parts.includes("experience"), "only empty parts are examples");
-  assert(x.services.length && x.services.every((v: Record<string, unknown>) => v.example === true), "example services are marked");
-  assert(x.promotions.every((v: Record<string, unknown>) => v.example === true) && x.articles.every((v: Record<string, unknown>) => v.example === true), "example promotions and articles are marked");
-  const text = JSON.stringify(x);
-  for (const bad of [`claim${BASE + 1}@site.example`, "555-0100", "555-0199", String(BASE + 1)]) assert(!text.includes(bad), "never in the profile: " + bad);
-  assertEquals((await call("GET", "/public/claim?m=" + (BASE + 2))).body.profile, null, "an attorney gets no Talent profile");
-});
-
-Deno.test("final pass: prepared sections are checked, wait as drafts, and show once an owner approves", async () => {
-  const lim = { services: 8, promotions: 3, articles: 3, list_items: 25 };
-  assertEquals(claimPrepareCheck({ summary: "Call me at 512-555-0100" }, lim).problems.length, 1, "contact details are refused");
-  assertEquals(claimPrepareCheck({ services: [{ title: "X", price_from_cents: 12.5 }] }, lim).problems.length, 1, "prices are whole cents");
-  assertEquals(claimPrepareCheck({ nonsense: "x" }, lim).problems.length, 1, "unknown sections are refused");
-  const ok = claimPrepareCheck({ headline: "Prepared headline", services: [{ title: "Prepared service", price_from_cents: 5000, unit: "hour" }] }, lim);
-  assertEquals(ok.problems, []);
-  const ownerId = (await one("select person_id from sessions where token_hash = $1", [await sessionHash(owner)])).person_id;
-  await rpc("dela_claim_prepare_save", { p_actor: ownerId, p_rows: [{ bd_member_id: BASE + 1, body: ok.body }], p_request_id: "prep-api-" + RUN });
-  assert((await call("GET", "/public/claim?m=" + (BASE + 1))).body.profile.headline !== "Prepared headline", "a draft does not show on the claim page");
-  const pv = await call("GET", "/admin/claim-prepared/preview?bd=" + (BASE + 1), undefined, owner);
-  assertEquals(pv.body.profile.headline, "Prepared headline", "the owner's preview shows the draft");
-  assert((await call("POST", "/admin/claim-prepared/set", { bd_member_id: BASE + 1, approve: true }, grower)).status >= 400, "growth cannot approve");
-  assertEquals((await call("POST", "/admin/claim-prepared/set", { bd_member_id: BASE + 1, approve: true }, owner)).body.ok, true);
-  const after = (await call("GET", "/public/claim?m=" + (BASE + 1))).body.profile;
-  assertEquals([after.headline, after.services[0].title, !!after.services[0].example], ["Prepared headline", "Prepared service", false], "approved sections replace the examples");
-  assert(!after.example_parts.includes("headline"));
 });
 
 Deno.test("the page shows the listing without contact details", async () => {

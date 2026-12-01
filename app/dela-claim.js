@@ -12,7 +12,7 @@
   var app = mounted.app;
   var shadow = mounted.shadow;
   shadow.appendChild(h("style", { text:
-    ".dela{padding-bottom:24px;min-height:0}.cl-wrap{max-width:1040px;margin:0 auto}.cl-form{max-width:420px}.cl-form input{width:100%;display:block}" +
+    ".dela{padding-bottom:24px;min-height:0}.cl-wrap{max-width:760px;margin:0 auto}.cl-form{max-width:420px}.cl-form input{width:100%;display:block}" +
     ".cl-code{letter-spacing:6px;font-size:22px;text-align:center}.cl-status{margin-top:12px}.cl-status:empty{display:none}" +
     ".cl-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.cl-about{white-space:pre-line;overflow-wrap:anywhere}.dela h1:focus,.dela h2:focus{outline:none}"
   }));
