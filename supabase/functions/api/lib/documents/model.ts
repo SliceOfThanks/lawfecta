@@ -7,7 +7,7 @@ import { BRAND_HEADER_OVERRIDE, BRAND_HEADER_REF, BRAND_HEADER_REL, brandHeaderF
 import { htmlBrandLine } from "../brand/logo.ts";
 import type { Body as LegacyBody } from "../playbooks/model.ts";
 import { patternCheck } from "../ai/clientcheck.ts";
-import { IMAGE_SECTIONS, type ExportImages, type ImageFacts, type ImageRef, placedImages, readRefs, stepsTakeImages } from "./images.ts";
+import { carryImages, IMAGE_SECTIONS, type ExportImages, type ImageFacts, type ImageRef, placedImages, readRefs, stepsTakeImages } from "./images.ts";
 export * from "./images.ts";
 import { cleanMarks, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks } from "./marks.ts";
 export { stripMarks } from "./marks.ts";
@@ -324,25 +324,30 @@ const PATH_PLACEHOLDER = /\[(add|check)\b[^\]]*\b(path|menu|button)\b[^\]]*\]/i;
 const ANY_PLACEHOLDER = /\[(add|check|fill in|insert)\b[^\]]{0,160}\]/gi;
 // Every place a placeholder sits, so three "[Add where this lives]" count as three (check 44b: "1 placeholder" for three)
 export function placeholdersIn(b: DocBody): string[] {
-  const all: string[] = [];
-  // A missing menu path has its own check ("Exact menu paths in your systems"), so it is not counted twice
-  for (const m of docText(b).matchAll(ANY_PLACEHOLDER)) { if (!PATH_PLACEHOLDER.test(m[0])) all.push(m[0]); if (all.length >= 50) break; }
-  return all;
+  const all = [...docText(b).matchAll(ANY_PLACEHOLDER)].map((m) => m[0]);
+  // A missing path inside a step has its own check ("Exact menu paths in your systems"), so it is not counted twice
+  for (const st of b.steps) for (const m of (st.menu_path + "\n" + st.text).matchAll(ANY_PLACEHOLDER)) {
+    const at = PATH_PLACEHOLDER.test(m[0]) ? all.indexOf(m[0]) : -1;
+    if (at >= 0) all.splice(at, 1);
+  }
+  return all.slice(0, 50);
 }
-// Step 103: a Trigger with two cases that each name a document or party ("the Petition (FL-100) is filed, or the firm
+// Step 104: a Trigger with two cases that each name a document or party ("the Petition (FL-100) is filed, or the firm
 // files a Response (FL-120)"), and a Timing that gives one start point only (check 44b: the respondent counted from the Petition)
+const CASE_WORD = /\b[A-Z]{1,4}-\d{2,}\b|\b(petitioner|respondent|plaintiff|defendant|claimant|debtor|creditor|landlord|tenant|buyer|seller)\b/i;
 export function triggerCases(trigger: string): string[] {
-  const parts = String(trigger ?? "").split(/,?\s+\bor\b\s+/i).map((x) => x.trim()).filter(Boolean);
-  const named = (x: string) => /\b[A-Z]{1,4}-?\d{2,}\b/.test(x) || /\s[A-Z][a-z]{2,}/.test(" " + x.replace(/^\S+\s*/, ""));
-  return parts.length >= 2 && parts.every(named) ? parts : [];
+  const words = String(trigger ?? "").split(/,?\s+\bor\b\s+/i).map((x) => x.match(CASE_WORD)?.[0] ?? "");
+  return words.length >= 2 && words.every(Boolean) && new Set(words.map((x) => x.toLowerCase())).size === words.length ? words : [];
 }
-export function timingCoversCases(timing: string): boolean {
-  return /\b(or|each|either|whichever|for the (petitioner|respondent|plaintiff|defendant))\b/i.test(String(timing ?? ""));
+// Timing names each case's own word ("FL-120", "respondent")
+export function timingCoversCases(timing: string, cases: string[]): boolean {
+  const t = String(timing ?? "").toLowerCase();
+  return cases.every((c) => t.includes(c.toLowerCase()));
 }
 // Step 102: a help center's home page is not a menu path (check 44: "Open Docusign Support Center.; Use the support center page.")
 export function helpHomePath(p: string): boolean {
   const s = String(p ?? "").trim();
-  return !!s && /\b(support|help)\s*(center|centre|site|page|home)\b/i.test(s) && !/[>›→]|\bclick\b|\bthen\b|\bselect\b|\bchoose\b/i.test(s.replace(/^open\s+/i, ""));
+  return !!s && /\b(support|help)\s*(center|centre|site|page|home)\b/i.test(s) && !/[>›→]|\bclick\b|\bthen\b|\bselect\b|\bchoose\b/i.test(s);
 }
 export function noHelpHomePaths(b: DocBody): DocBody {
   for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = MENU_PLACEHOLDER;
@@ -397,9 +402,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const open = placeholdersIn(b);
   const kinds = [...new Set(open)].slice(0, 3);
   add("placeholders", "No placeholders left", open.length > 0, open.length + (open.length === 1 ? " placeholder is" : " placeholders are") + " still on the page: " + kinds.map((k) => "\"" + k + "\"").join(", ") + ". Fill them in, or take them out if they do not apply.", "");
-  // Step 103: every case in the Trigger gets its own start point in Timing
-  if (b.type === "sop" && b.timing.trim() && triggerCases(b.trigger).length && !timingCoversCases(b.timing)) {
-    add("branch_timing", "Timing covers every case in the Trigger", true, "The Trigger has more than one case (" + triggerCases(b.trigger).length + "), but Timing gives one start point. Say what to count from for each case, in Timing and in the steps that set the date.", "");
+  // Step 104: every case in the Trigger gets its own start point in Timing
+  const cases = b.type === "sop" && b.timing.trim() ? triggerCases(b.trigger) : [];
+  if (cases.length && !timingCoversCases(b.timing, cases)) {
+    add("branch_timing", "Timing covers every case in the Trigger", true, "The Trigger has " + cases.length + " cases (" + cases.join(", ") + "), but Timing does not name each one. Say what to count from for each case, in Timing and in the step that sets the date.", "");
   }
   if (b.steps.length) {
     const verbs = b.steps.map((st, i) => (notVerb(st.text) ? i + 1 : 0)).filter(Boolean);
@@ -430,10 +436,6 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     const notAtt = b.steps.map((st, i) => (st.attorney_decides && !lettersOf(st.raci, "A").some((r) => atts.includes(r)) ? i + 1 : 0)).filter(Boolean);
     add("attorney_a", "An attorney is Accountable for every \"Attorney decides\" step", notAtt.length > 0 || (b.steps.some((x) => x.attorney_decides) && !atts.length),
       atts.length ? "Steps " + notAtt.join(", ") + " are attorney decisions but the A is not an attorney role." : "Add an attorney role to the document.", "code", "blocking", notAtt);
-    // Step 103: an attorney's decision and another role's work in one step (check 44b, step 7: the form choice came after the draft)
-    const isAtt = (r: string) => (b.role_kinds[r] ?? guessKind(r)) === "attorney";
-    const mixed = b.steps.map((st, i) => (st.attorney_decides && st.role && !isAtt(st.role) ? i + 1 : 0)).filter(Boolean);
-    add("decision_split", "An attorney's decision is its own step", mixed.length > 0, (mixed.length === 1 ? "Step " + mixed[0] + " puts" : "Steps " + mixed.join(", ") + " put") + " an attorney's decision and another role's work in one step. Split it: the attorney decides first and records the decision, then the next step does the work.", "", "attention", mixed);
     const manyC = b.steps.map((st, i) => (lettersOf(st.raci, "C").length > c.maxConsulted ? i + 1 : 0)).filter(Boolean);
     add("consulted", "No more than " + c.maxConsulted + " Consulted (C) per step", manyC.length > 0, "Steps " + manyC.join(", ") + " have more than " + c.maxConsulted + " C's. Every consult adds delay.", "", "attention", manyC);
   } else {
@@ -447,7 +449,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
   const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
-    (ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "Timing") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
+    [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
   const stale = [...b.steps.map((x) => x.rule), b.timing_rule].filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
   // KPIs (workflows)
@@ -518,7 +520,7 @@ export function guessLifecycle(text: string): string {
   if (/trust|invoice|bill|collect|fee|payment|retainer|reconcil/.test(t)) return "BIL";
   // Step 102: "disclosure" holds the letters "clos"; only closing words count (check 44)
   if (/\bclos(e|es|ed|ing|ure)\b|retention|archiv|disengage/.test(t)) return "CLS";
-  if (/draft|document|filing|file with|e-?fil|pleading|contract|motion|\bserv(e|ice)\b|disclosure|declaration|petition/.test(t)) return "DOC";
+  if (/draft|document|filing|file with|e-?fil|pleading|contract|motion|\bserve[ds]?\b|service of process|proof of service|disclosure|declaration|petition/.test(t)) return "DOC";
   if (/matter|calendar|deadline|docket|case manag/.test(t)) return "MAT";
   return "ADM";
 }
@@ -874,4 +876,16 @@ export function changeSummary(before: DocBody | null, after: DocBody): string {
   if (JSON.stringify(before.steps.map((x) => x.raci)) !== JSON.stringify(after.steps.map((x) => x.raci)) && !changed.includes("Steps")) changed.push("RACI");
   if (JSON.stringify(placedImages(before)) !== JSON.stringify(placedImages(after))) changed.push("Images");
   return changed.length ? "Changed: " + changed.slice(0, 6).join(", ") : "No change to the content";
+}
+
+// Step 104: every AI edit of a saved document goes through here. The AI never renames the document, removes an attorney
+// flag, moves an attorney's A, drops an image or keeps a help center's home page as a menu path.
+export function aiEdited(before: DocBody, ai: DocBody, people: Array<{ name: string; role: string }>, skipped = before.skipped): DocBody {
+  // A step the attorney flagged "Attorney decides" keeps the flag: found by its words, or by its place when the count is the same
+  const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const flagged = new Set(before.steps.filter((st) => st.attorney_decides).map((st) => key(st.text)));
+  const steps = ai.steps.map((st, i) => (!st.attorney_decides && (flagged.has(key(st.text)) || (ai.steps.length === before.steps.length && before.steps[i].attorney_decides)) ? { ...st, attorney_decides: true, not_judgment: false } : st));
+  const next = carryImages(before, noHelpHomePaths(codeFix(codeFix({ ...ai, steps, title: before.title || ai.title, skipped, high_risk: before.high_risk }, "judgment", people), "attorney_a", people)));
+  next.steps.forEach((st: DocBody["steps"][number], i: number) => { if (!st.screenshot && before.steps[i]?.screenshot) st.screenshot = before.steps[i].screenshot; });
+  return next;
 }

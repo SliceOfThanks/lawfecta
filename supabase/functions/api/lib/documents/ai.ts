@@ -47,7 +47,7 @@ export const RULES = `Rules you must follow (the firm's document standard):
 - Say exactly where each paper goes. Use "file" only for what goes to a court or agency; for the rest say "serve", "send" or "deliver". When part of a set is filed and part is only served, name both sets and say which goes where, and make the purpose say the same as the steps.
 - Every document, form or item the attorney names as needed (to gather, attach, serve or check) appears in the quality check, so a reviewer can tick each one before the work is released. Every problem the attorney gives under "What goes wrong today" gets a step, a check or a decision point that prevents it.
 - Say who signs. When a client, an attorney or another person must sign or declare something, the step names that role, says nobody signs for them, and says what is checked before it goes for signature. A person's own declaration or statement is signed by that person; an attorney's approval is a separate step and is never a signature for someone else.
-- Never put an attorney's decision and another role's work in one step (step 103). The attorney decides in one step and records the decision; the next step, for the other role, does the work from that decision.
+- Never put an attorney's decision and another role's work in one step. The attorney decides in one step and records the decision; the next step, for the other role, does the work from that decision.
 - For a step that serves, files, sends for signature or releases something, say who may do it, what is checked first and what proof is kept. Where the attorney did not say who may do it or how proof is kept, add a decision point: if "it is not clear who may do this or how proof is kept", then "Check this with the attorney before doing it", with "attorney_decides": true.
 - When a needed item is missing, the work it belongs to does not go out until the attorney decides; a flag alone is not enough. A stop or an escalation never pauses the firm's own deadlines: say which work goes on while the person waits.
 - Each step that one role passes to another fills "handoff": what the step produces, who gets it next and where it is saved. When an attorney must review or release something before the next step, the next step starts with that condition ("After the Attorney releases the packet, ...").
@@ -107,9 +107,9 @@ export const DOC_CHAT_SYSTEM = `You are DELA, answering questions about one of t
 If the member asks for a change, return the whole changed document; otherwise "change" is null. In "reply", word a change as a suggestion that has not been made yet ("I suggest adding ..."), never as done ("I added ..."). Never weaken an "attorney_decides" flag or move an attorney's A to a non-attorney role.\n${RULES}
 Answer with one JSON object: {"reply": "your answer in plain words", "change": null or <the whole changed document>, "note": "a short title for the change"}`;
 
-// Step 103: a note about DELA's own workings ("Converted the draft into the requested SOP JSON structure") is not for the member
+// Step 104: a note about DELA's own workings ("Converted the draft into the requested SOP JSON structure") is not for the member
 export function memberNotices(list: string[]): string[] {
-  return list.filter((n) => !/\b(json|schema|structure|field names?)\b/i.test(n));
+  return list.filter((n) => !/\b(json|schema)\b/i.test(n));
 }
 
 export function readDocAnswer(j: Record<string, any> | null): { body: DocBody | null; suggested: { type: DocType; reason: string } | null; questions: string[]; notices: string[] } {
