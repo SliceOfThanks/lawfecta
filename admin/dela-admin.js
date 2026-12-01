@@ -13,7 +13,7 @@
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
   var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
-    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
+    ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
   var mayCheck = (me.staff || []).some(function (x) { return x === "owner" || x === "reviewer" || x === "support"; });
@@ -95,7 +95,7 @@
   // The pages sit in a sidebar, in groups that open and close; one account button holds My account, Appearance,
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
-  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "aifiles", "catalog", "trials", "usage", "code"]],
+  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "aifiles", "catalog", "trials", "usage", "code"]],
     ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
@@ -296,7 +296,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -1448,6 +1448,77 @@
   }
 
   // ---------- Holds, audit, jobs ----------
+
+  // ---------- Refer and earn ----------
+  function referrals() {
+    api.get("/admin/referrals").then(function (r) {
+      var d = r.data;
+      var c = d.counts || {};
+      var who = function (p) { return p ? (p.name || "BD " + p.bd_member_id) + " (BD " + p.bd_member_id + (p.side ? ", " + D.SIDE[p.side] : "") + ")" : ""; };
+      var act = function (x, action, label, cls, ask) {
+        return h("button", { class: (cls || "ghost") + " small", onclick: function () {
+          var reason = prompt(ask);
+          if (!reason) return;
+          api.post("/admin/referrals/decide", { id: x.id, action: action, reason: reason }).then(check).then(function () { ok("Done"); referrals(); }).catch(fail);
+        } }, label);
+      };
+      var rows = d.referrals.map(function (x) {
+        var buttons = [];
+        if (x.status === "review") buttons.push(act(x, "approve", "Approve", "", "Why is this invite fine?"), act(x, "reject", "Reject", "danger", "Why are you rejecting it?"));
+        if (x.status === "pending") buttons.push(act(x, "reject", "Reject", "danger", "Why are you rejecting it?"));
+        if (isOwner && x.status === "pending") buttons.push(act(x, "qualify", "Give credit now", "ghost", "Why give credit before the wait is over?"));
+        if (isOwner && x.status === "qualified") buttons.push(act(x, "reverse", "Take back", "danger", "Why are you taking the credit back (for example: refunded on the website)?"));
+        return h("tr", null,
+          h("td", null, h("strong", { text: who(x.friend) }), h("div", { class: "muted small", text: x.friend.email || "" })),
+          h("td", { text: x.kind === "affiliate" ? "Affiliate " + x.affiliate_key : who(x.referrer) + (x.affiliate_key ? " and affiliate " + x.affiliate_key : "") }),
+          h("td", { text: D.dateTime(x.claimed_at) }),
+          h("td", null, h("span", { class: "badge", text: x.status_text }), x.reason ? h("div", { class: "muted small", text: x.reason.split("_").join(" ") }) : null,
+            x.first_paid_seen_at ? h("div", { class: "muted small", text: "Paid plan since " + D.date(x.first_paid_seen_at) }) : null),
+          h("td", null, h("div", { class: "row" }, buttons)));
+      });
+      var adjBd = h("input", { placeholder: "BD member ID", inputmode: "numeric", style: "width:140px" });
+      var adjSide = h("select", null, h("option", { value: "attorney" }, "Attorney"), h("option", { value: "freelancer" }, "Freelancer"));
+      var adjAmt = h("input", { placeholder: "Dollars, for example 10 or -10", style: "width:200px" });
+      var adjWhy = h("input", { placeholder: "Reason", style: "min-width:220px" });
+      var blkBd = h("input", { placeholder: "BD member ID", inputmode: "numeric", style: "width:140px" });
+      var blkWhy = h("input", { placeholder: "Reason", style: "min-width:220px" });
+      var idem = "adj-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      body(h("div", null, pageHead("Referrals", "referrals"),
+        h("div", { class: "stats" },
+          h("div", { class: "stat-tile" }, h("div", null, h("div", { class: "muted small" }, "Program ", tipPair("ref_switch")[0]), h("div", { class: "stat", text: { off: "Off", staff: "Team only", list: "Access list", everyone: "Everyone" }[d.switch] || "Off" }))),
+          h("div", { class: "stat-tile" }, h("div", null, h("div", { class: "muted small", text: "Invite links made" }), h("div", { class: "stat", text: String(d.links) }))),
+          h("div", { class: "stat-tile" }, h("div", null, h("div", { class: "muted small", text: "Waiting, being checked, earned" }), h("div", { class: "stat", text: (c.pending || 0) + " / " + (c.review || 0) + " / " + (c.qualified || 0) }))),
+          h("div", { class: "stat-tile" }, h("div", null, h("div", { class: "muted small", text: "Credit held (attorney / freelancer)" }), h("div", { class: "stat", style: "font-size:20px", text: D.money(d.credit.attorney) + " / " + D.money(d.credit.freelancer) })))),
+        tipPair("ref_switch")[1],
+        h("p", { class: "muted small", text: "Partnero for affiliates: " + (d.partnero_sync ? "on" : "off (setting referrals.partnero_sync)") + "." }),
+        section("ref_list", "Invites", "ref_list", true, h("span", { class: "badge", text: String(d.referrals.length) }),
+          rows.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "New member" }), h("th", { text: "Invited by" }), h("th", { text: "Saved" }), h("th", { text: "Where it stands" }), h("th", { text: "" }))), h("tbody", null, rows)))
+            : h("p", { class: "muted", text: "No invites saved yet." })),
+        section("ref_ledger", "Credit entries", "ref_ledger", false, h("span", { class: "badge", text: String(d.ledger.length) }),
+          d.ledger.length ? h("div", { class: "scroll" }, h("table", null, h("tbody", null, d.ledger.map(function (l) {
+            return h("tr", null, h("td", { text: D.dateTime(l.at) }), h("td", { text: (l.name || "") + " (BD " + l.bd_member_id + ")" }), h("td", { text: D.SIDE[l.side] }),
+              h("td", { text: (l.amount_cents < 0 ? "-" : "") + D.money(Math.abs(l.amount_cents)) }), h("td", { text: l.kind.split("_").join(" ") }), h("td", { class: "small", text: l.note }));
+          })))) : h("p", { class: "muted", text: "No credit yet." })),
+        ownerOnly(section("ref_adjust", "Correct someone's credit", "ref_adjust", false, null, [
+          h("div", { class: "row" }, adjBd, adjSide, adjAmt, adjWhy, h("button", { onclick: function () {
+            var dollars = Number(adjAmt.value);
+            if (!adjBd.value || !isFinite(dollars) || dollars === 0 || !adjWhy.value) return D.toast(app, "Fill in the member, an amount and a reason.", true);
+            api.post("/admin/referrals/adjust", { bd_member_id: adjBd.value, side: adjSide.value, cents: Math.round(dollars * 100), reason: adjWhy.value, idem: idem })
+              .then(check).then(function () { ok("Credit corrected"); referrals(); }).catch(fail);
+          } }, "Save correction")),
+        ])),
+        section("ref_block", "Block or unblock a member", "ref_block", false, h("span", { class: "badge", text: d.blocks.length + " blocked" }), [
+          d.blocks.length ? h("ul", { class: "list" }, d.blocks.map(function (b) { return h("li", { text: (b.name || "") + " (BD " + b.bd_member_id + "): " + b.reason }); })) : null,
+          h("div", { class: "row" }, blkBd, blkWhy,
+            h("button", { class: "danger", onclick: function () { blockCall(true); } }, "Block"),
+            h("button", { class: "ghost", onclick: function () { blockCall(false); } }, "Unblock")),
+        ])));
+      function blockCall(blocked) {
+        if (!blkBd.value || !blkWhy.value) return D.toast(app, "Fill in the member and a reason.", true);
+        api.post("/admin/referrals/block", { bd_member_id: blkBd.value, blocked: blocked, reason: blkWhy.value }).then(check).then(function () { ok(blocked ? "Blocked" : "Unblocked"); referrals(); }).catch(fail);
+      }
+    }).catch(fail);
+  }
 
   function holds() {
     api.get("/admin/holds").then(function (r) {
@@ -3199,6 +3270,12 @@
   }
   // Plain-language help behind every "?" on Release Control: what it is, and what it tells you
   var HELP = {
+    referrals: "Refer and earn: members invite people from DELA and from a card on the website member dashboard. When the new member stays on a paid website plan for the hold days, both get DELA credit on the side each picked. Outside affiliates are in Partnero.",
+    ref_switch: "The referrals switch on the Switches tab. Off hides Refer and earn everywhere. Lawfecta Team only lets you test it. Everyone opens it to all members (after the lawyer has reviewed the rules).",
+    ref_list: "Waiting: joined, not yet on a paid plan long enough. Being checked: many invites on one code in a day; approve or reject. Credit earned: both people have credit. Take back adds negative entries; nothing is ever edited.",
+    ref_ledger: "Every credit entry, newest first, in dollars. Entries are never changed or deleted. A correction is a new entry.",
+    ref_adjust: "Adds or removes credit for one member on one side, with a reason. Owners only. Credit can never go below zero.",
+    ref_block: "Stops a member from making invite links, saving invites and earning credit. Credit already earned stays until you take it back.",
     code: "Code you paste here is added to every DELA page a member opens: analytics, a chat bubble, a tag manager, a notice. It is not added to this admin area, so a mistake in it can always be fixed here.",
     guide: "A plain-words manual: the two copies of DELA, how a version gets to Live, what a push moves, going back, and what every page is for.",
     staging: "This site, while it is in test mode. Only you and the people on its access list use it. Every new version runs here first.",

@@ -2,11 +2,14 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
+## Newest (2026-11-30, night): step 103, Refer and earn
+Brief docs/briefs/step-7b-partnero-referrals.md, migrations 0193 and 0194, switch referrals. Members invite people with a link per side; both get DELA credit when the new member stays on a paid plan for 30 days; affiliates in Partnero (off until the account exists). Waiting on Stacey: paste the two widgets and run the website prompt (docs/handoff/bd-refer-and-earn-prompt.md), then the ChatGPT check (docs/tests/refer-and-earn-chatgpt-prompt.md); the lawyer's review of the rules before "everyone"; a Partnero account when she wants affiliates. Needs testing: PILOT_CHECKS 103-1 to 103-3.
+
+## Earlier (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
 Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switch claim_in_dela. Waiting on Stacey: the website steps (docs/handoff/bd-claim-page-prompt.md), test claim listings, then the ChatGPT check; the lawyer's review before "everyone". Needs testing: PILOT_CHECKS 101-1 to 101-3.
 
 ## Newest (2026-11-30, evening): fixes from check 96c, built and tested on branch claude/fix-96c-check, not released
-Migration 0193_agency_checking_fixes. A changed LinkedIn address is sent for a new check; an agency owner whose own check is with the Team can name themselves on an agency proposal (the attorney sees "LinkedIn check in progress" and chooses once it has passed). Next: release, then the rerun of docs/tests/step-96c-agency-path-chatgpt-prompt.md (report of the first run: docs/tests/reports/check-96c-report-2026-11-30.md).
+Migration 0195_agency_checking_fixes. A changed LinkedIn address is sent for a new check; an agency owner whose own check is with the Team can name themselves on an agency proposal (the attorney sees "LinkedIn check in progress" and chooses once it has passed). Next: release, then the rerun of docs/tests/step-96c-agency-path-chatgpt-prompt.md (report of the first run: docs/tests/reports/check-96c-report-2026-11-30.md).
 
 ## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
 Brief docs/briefs/step-100-website-verified-in-talent.md, migration 0188, switch website_verified. Needs testing: Stacey's check with 707 and 708 (PILOT_CHECKS 100-1).
