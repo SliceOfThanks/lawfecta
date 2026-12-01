@@ -7,6 +7,10 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
+- Released 31d150f (api function 192; migrations 0196, 0198, 0199 applied with 1302c1d): the check 96c fixes, the QA review fixes (docs/reviews/qa-review-2026-11-30.md), the onboarding final pass of the other chat (0195) and the claim work (0197) kept, the phone layout fix 3aab77d put back after 1302c1d had briefly taken it off, and the Ask DELA license card fix. GitHub Tests runs 46582628834 and 46665216742.
+- Final test: docs/tests/final-onboarding-chatgpt-prompt.md (42 steps, 5 logins, dry run of every step passed locally) with notes beside it. Prepared: open gig 3f94364b-03d8-4284-a0ec-def22bfc1c4c "Discovery responses for a divorce (final test)" of the test attorney; Clio help address confirmed and blocked, Team materials ready; Stacey clicks "Write the note" for Clio before the run. During the run Claude runs the two SQL blocks of the notes when Stacey says "attorney signed up" and "agency signed up".
+
 RELEASE TIMING (2026-11-29): two chats release to the same site. Right before dela_code_release, read the live code_version again and confirm your commit contains it (git merge-base --is-ancestor <live> <yours>). If the live version changed in the last 15 minutes and is not in your commit, merge first and test again. On 2026-11-29 a Help Center release (552edd0) and step 96b-3 (63932b1) went out 33 seconds apart and the second took the first off the pages until 3222ceb combined them.
 
 ## 2026-11-30, later: THE SITE RUNS 9a13278 (pages only, GitHub Tests run 46515751784), branch claude/step-2a-ai-keys-voice-files
