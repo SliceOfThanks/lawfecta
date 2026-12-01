@@ -71,7 +71,7 @@ def check(files):
         lines = text.split("\n")
 
         # BD widget rules
-        if f.startswith("widgets/") and f.endswith(".php"):
+        if f.startswith("widgets/") and f.endswith((".php", ".html")):
             for n, line in enumerate(lines, 1):
                 if "rules-ok:" in line:
                     continue

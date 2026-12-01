@@ -1,0 +1,234 @@
+<!-- DELA-Plans-All: DELA plans widget for Brilliant Directories.
+     Made by tools/build_plan_widgets.mjs from config/decisions.json (sheet DS-1.1, updated 2026-10-26).
+     Do not edit prices here. When a price or limit changes in the Decision Sheet, Claude makes a new copy of this widget. -->
+<!-- SIGNUP LINKS (change these): put each plan's signup page between the quotes, for example "/join" or the plan's BD checkout page.
+     att_ links are the attorney plans. fl_ links are the freelancer plans; the Agencies tab uses the same fl_ links. -->
+<script>
+var delaPlansAllLinks = {
+  att_free: "/join",
+  att_plus: "/join",
+  att_pro: "/join",
+  att_business: "/join",
+  fl_free: "/join",
+  fl_plus: "/join",
+  fl_pro: "/join",
+  fl_business: "/join"
+};
+</script>
+<style>
+#dela-plans-all{--dp-navy:#1d2030;--dp-burg:#8b2146;--dp-hot:#d23b62;--dp-blue:#0d83dd;--dp-pink:#fbeef2;--dp-ink:#1f2a37;--dp-muted:#5b6474;--dp-line:#e6e1e6;font-family:Inter,Arial,Helvetica,sans-serif;color:var(--dp-ink);max-width:1180px;margin:0 auto;padding:0 16px;box-sizing:border-box;line-height:1.45}
+#dela-plans-all *{box-sizing:border-box}
+#dela-plans-all .dp-hero{background:linear-gradient(120deg,var(--dp-navy),var(--dp-burg));color:#fff;border-radius:20px;padding:36px 24px 28px;text-align:center;margin:0 0 24px}
+#dela-plans-all .dp-hero h2{margin:0 0 8px;font-size:30px;line-height:1.2;color:#fff;font-weight:800}
+#dela-plans-all .dp-hero p{margin:0 auto;max-width:640px;font-size:16px;color:#f3e6ec}
+#dela-plans-all .dp-switches{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px}
+#dela-plans-all .dp-seg{display:inline-flex;background:rgba(255,255,255,.14);border-radius:999px;padding:4px;flex-wrap:wrap;justify-content:center}
+#dela-plans-all .dp-seg button{appearance:none;border:0;background:transparent;color:#fff;font:inherit;font-weight:600;font-size:14px;padding:8px 16px;border-radius:999px;cursor:pointer}
+#dela-plans-all .dp-seg button[aria-pressed="true"]{background:#fff;color:var(--dp-burg)}
+#dela-plans-all .dp-seg button:focus-visible{outline:3px solid #ffd2de;outline-offset:2px}
+#dela-plans-all .dp-save{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--dp-hot);color:#fff;border-radius:999px;padding:2px 7px;vertical-align:middle}
+#dela-plans-all .dp-role{display:none}
+#dela-plans-all .dp-role.dp-on{display:block}
+#dela-plans-all .dp-role h3{text-align:center;margin:0 0 6px;font-size:22px;color:var(--dp-navy)}
+#dela-plans-all .dp-role .dp-intro{text-align:center;margin:0 auto 18px;max-width:640px;color:var(--dp-muted)}
+#dela-plans-all .dp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#dela-plans-all .dp-card{position:relative;background:#fff;border:1px solid var(--dp-line);border-radius:16px;padding:22px 18px 18px;display:flex;flex-direction:column}
+#dela-plans-all .dp-card.dp-feat{border:2px solid var(--dp-hot);box-shadow:0 10px 28px rgba(139,33,70,.14)}
+#dela-plans-all .dp-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,var(--dp-burg),var(--dp-hot));color:#fff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;white-space:nowrap}
+#dela-plans-all .dp-name{margin:0;font-size:19px;font-weight:800;color:var(--dp-navy)}
+#dela-plans-all .dp-blurb{margin:4px 0 14px;font-size:14px;color:var(--dp-muted);min-height:40px}
+#dela-plans-all .dp-price{margin:0;font-size:34px;font-weight:800;color:var(--dp-navy);line-height:1.1}
+#dela-plans-all .dp-price small{font-size:14px;font-weight:600;color:var(--dp-muted)}
+#dela-plans-all .dp-y{display:none}
+#dela-plans-all.dp-yearly .dp-y{display:inline}
+#dela-plans-all.dp-yearly .dp-m{display:none}
+#dela-plans-all .dp-sub{margin:4px 0 16px;font-size:13px;color:var(--dp-muted);min-height:18px}
+#dela-plans-all .dp-btn{display:block;text-align:center;text-decoration:none;background:var(--dp-blue);color:#fff;font-weight:700;border-radius:999px;padding:11px 14px;margin:0 0 16px}
+#dela-plans-all .dp-btn:hover,#dela-plans-all .dp-btn:focus{background:#0a6db8;color:#fff;text-decoration:none}
+#dela-plans-all .dp-feat .dp-btn{background:var(--dp-burg)}
+#dela-plans-all .dp-feat .dp-btn:hover,#dela-plans-all .dp-feat .dp-btn:focus{background:#701a38}
+#dela-plans-all .dp-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--dp-line)}
+#dela-plans-all .dp-list li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--dp-line);font-size:14px}
+#dela-plans-all .dp-list li span:last-child{font-weight:700;color:var(--dp-navy);text-align:right;white-space:nowrap}
+#dela-plans-all .dp-notes{background:var(--dp-pink);border-radius:14px;padding:16px 20px;margin:22px 0 8px;font-size:14px;color:var(--dp-ink)}
+#dela-plans-all .dp-notes ul{margin:0;padding-left:18px}
+#dela-plans-all .dp-notes li{margin:4px 0}
+@media (max-width:980px){#dela-plans-all .dp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){#dela-plans-all .dp-grid{grid-template-columns:1fr;gap:22px}#dela-plans-all .dp-hero h2{font-size:24px}#dela-plans-all .dp-blurb{min-height:0}}
+</style>
+<div id="dela-plans-all">
+<div class="dp-hero">
+<h2>DELA plans</h2>
+<p>Choose who you are to see your plans. Pay yearly and get two months free.</p>
+<div class="dp-switches"><div class="dp-seg" role="group" aria-label="Who are you"><button type="button" data-show="att" aria-pressed="true">Attorneys</button><button type="button" data-show="fl" aria-pressed="false">Freelancers</button><button type="button" data-show="ag" aria-pressed="false">Agencies</button></div><div class="dp-seg" role="group" aria-label="Billing period"><button type="button" data-period="monthly" aria-pressed="true">Monthly</button><button type="button" data-period="yearly" aria-pressed="false">Yearly<span class="dp-save">2 months free</span></button></div></div>
+</div>
+<section class="dp-role dp-on" data-role="att" aria-label="Plans for attorneys">
+<h3>Plans for attorneys</h3>
+<p class="dp-intro">Delegate back office and legal support work to vetted freelancers. Pick the plan that fits your practice.</p>
+<div class="dp-grid">
+<div class="dp-card">
+<p class="dp-name">Free</p>
+<p class="dp-blurb">Try DELA and post your first Flex Gig.</p>
+<p class="dp-price"><span class="dp-m">$0<small> / month</small></span><span class="dp-y">$0<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">No monthly charge</span><span class="dp-y">No yearly charge</span></p>
+<a class="dp-btn" data-plan="att_free" href="/join">Join free</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>1</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Plus</p>
+<p class="dp-blurb">For solo attorneys who delegate often.</p>
+<p class="dp-price"><span class="dp-m">$19<small> / month</small></span><span class="dp-y">$190<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $190 a year (two months free)</span><span class="dp-y">same as $15.83 a month</span></p>
+<a class="dp-btn" data-plan="att_plus" href="/join">Choose Plus</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Pro</p>
+<p class="dp-blurb">For busy practices with steady delegation.</p>
+<p class="dp-price"><span class="dp-m">$49<small> / month</small></span><span class="dp-y">$490<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $490 a year (two months free)</span><span class="dp-y">same as $40.83 a month</span></p>
+<a class="dp-btn" data-plan="att_pro" href="/join">Choose Pro</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card dp-feat"><span class="dp-badge">For firms</span>
+<p class="dp-name">Business</p>
+<p class="dp-blurb">For firms with a team.</p>
+<p class="dp-price"><span class="dp-m">$99<small> / month</small></span><span class="dp-y">$990<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $990 a year (two months free)</span><span class="dp-y">same as $82.50 a month</span></p>
+<a class="dp-btn" data-plan="att_business" href="/join">Choose Business</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+</div>
+<div class="dp-notes"><ul>
+<li>Yearly plans cost 10 times the monthly price, so you get two months free.</li>
+<li>The platform fee is charged on each engagement, separately for each side, with a minimum of $10 per side. It is charged once per engagement, not per milestone.</li>
+<li>Business includes 3 team seats, the owner included. Extra seats are $15 a month each.</li>
+<li>New members get a 7 day free trial of Pro.</li>
+<li>Your attorney plan is separate from any other DELA plan you hold. Each side has its own plan, fees and limits.</li>
+<li>Do not put confidential client information in DELA. Members are responsible for what they enter.</li>
+</ul></div>
+</section>
+<section class="dp-role" data-role="fl" aria-label="Plans for freelancers">
+<h3>Plans for freelancers</h3>
+<p class="dp-intro">Find attorney clients, send proposals and get paid through DELA. Pick the plan that fits your business.</p>
+<div class="dp-grid">
+<div class="dp-card">
+<p class="dp-name">Free</p>
+<p class="dp-blurb">Get started and send your first proposals.</p>
+<p class="dp-price"><span class="dp-m">$0<small> / month</small></span><span class="dp-y">$0<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">No monthly charge</span><span class="dp-y">No yearly charge</span></p>
+<a class="dp-btn" data-plan="fl_free" href="/join">Join free</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>5</span></li><li><span>Running promotions at one time</span><span>0</span></li><li><span>Approved pitches to attorneys per month</span><span>3</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Plus</p>
+<p class="dp-blurb">For freelancers building a client base.</p>
+<p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
+<a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card dp-feat"><span class="dp-badge">Popular choice</span>
+<p class="dp-name">Pro</p>
+<p class="dp-blurb">For full-time freelancers.</p>
+<p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
+<a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Business</p>
+<p class="dp-blurb">For freelancers who run a team.</p>
+<p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
+<a class="dp-btn" data-plan="fl_business" href="/join">Choose Business</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+</div>
+<div class="dp-notes"><ul>
+<li>Yearly plans cost 10 times the monthly price, so you get two months free.</li>
+<li>The platform fee is charged on each engagement, separately for each side, with a minimum of $10 per side. It is charged once per engagement, not per milestone.</li>
+<li>Business includes 3 team seats, the owner included. Extra seats are $15 a month each.</li>
+<li>New members get a 7 day free trial of Pro.</li>
+<li>Your freelancer plan is separate from any other DELA plan you hold. Each side has its own plan, fees and limits.</li>
+<li>Do not put confidential client information in DELA. Members are responsible for what they enter.</li>
+</ul></div>
+</section>
+<section class="dp-role" data-role="ag" aria-label="Plans for agencies">
+<h3>Plans for agencies</h3>
+<p class="dp-intro">Run your legal support agency on DELA: win attorney clients, share the work with your team and get paid in one place.</p>
+<div class="dp-grid">
+<div class="dp-card">
+<p class="dp-name">Free</p>
+<p class="dp-blurb">Set up your agency profile and start sending proposals.</p>
+<p class="dp-price"><span class="dp-m">$0<small> / month</small></span><span class="dp-y">$0<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">No monthly charge</span><span class="dp-y">No yearly charge</span></p>
+<a class="dp-btn" data-plan="fl_free" href="/join">Join free</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Proposals sent per month</span><span>5</span></li><li><span>Running promotions at one time</span><span>0</span></li><li><span>Approved pitches to attorneys per month</span><span>3</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Plus</p>
+<p class="dp-blurb">For a growing agency winning its first clients.</p>
+<p class="dp-price"><span class="dp-m">$12<small> / month</small></span><span class="dp-y">$120<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $120 a year (two months free)</span><span class="dp-y">same as $10 a month</span></p>
+<a class="dp-btn" data-plan="fl_plus" href="/join">Choose Plus</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>4%</span></li><li><span>Proposals sent per month</span><span>20</span></li><li><span>Running promotions at one time</span><span>1</span></li><li><span>Approved pitches to attorneys per month</span><span>10</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card">
+<p class="dp-name">Pro</p>
+<p class="dp-blurb">For an established agency with steady work.</p>
+<p class="dp-price"><span class="dp-m">$29<small> / month</small></span><span class="dp-y">$290<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $290 a year (two months free)</span><span class="dp-y">same as $24.17 a month</span></p>
+<a class="dp-btn" data-plan="fl_pro" href="/join">Choose Pro</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3.5%</span></li><li><span>Proposals sent per month</span><span>50</span></li><li><span>Running promotions at one time</span><span>3</span></li><li><span>Approved pitches to attorneys per month</span><span>25</span></li><li><span>Agency team seats included</span><span>1</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+<div class="dp-card dp-feat"><span class="dp-badge">For agencies</span>
+<p class="dp-name">Business (agency)</p>
+<p class="dp-blurb">For agencies with a team. Built for agency owners.</p>
+<p class="dp-price"><span class="dp-m">$59<small> / month</small></span><span class="dp-y">$590<small> / year</small></span></p>
+<p class="dp-sub"><span class="dp-m">or $590 a year (two months free)</span><span class="dp-y">same as $49.17 a month</span></p>
+<a class="dp-btn" data-plan="fl_business" href="/join">Choose Business (agency)</a>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>3%</span></li><li><span>Proposals sent per month</span><span>No cap</span></li><li><span>Running promotions at one time</span><span>No cap</span></li><li><span>Approved pitches to attorneys per month</span><span>100</span></li><li><span>Agency team seats included</span><span>3</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+</div>
+</div>
+<div class="dp-notes"><ul>
+<li>Yearly plans cost 10 times the monthly price, so you get two months free.</li>
+<li>The platform fee is charged on each engagement, separately for each side, with a minimum of $10 per side. It is charged once per engagement, not per milestone.</li>
+<li>Business includes 3 team seats, the owner included. Extra seats are $15 a month each.</li>
+<li>New members get a 7 day free trial of Pro.</li>
+<li>Your agency plan is separate from any other DELA plan you hold. Each side has its own plan, fees and limits.</li>
+<li>Do not put confidential client information in DELA. Members are responsible for what they enter.</li>
+</ul></div>
+</section>
+</div>
+<script>
+(function () {
+  var root = document.getElementById("dela-plans-all");
+  if (!root || root.getAttribute("data-started")) { return; }
+  root.setAttribute("data-started", "1");
+  var links = window.delaPlansAllLinks || {};
+  var btns = root.querySelectorAll("a.dp-btn");
+  for (var i = 0; i < btns.length; i++) {
+    var code = btns[i].getAttribute("data-plan");
+    if (links[code]) { btns[i].setAttribute("href", links[code]); }
+  }
+  function group(name, onPick) {
+    var bs = root.querySelectorAll("button[data-" + name + "]");
+    for (var j = 0; j < bs.length; j++) {
+      bs[j].addEventListener("click", function () {
+        for (var k = 0; k < bs.length; k++) { bs[k].setAttribute("aria-pressed", bs[k] === this ? "true" : "false"); }
+        onPick(this.getAttribute("data-" + name));
+      });
+    }
+  }
+  group("period", function (v) {
+    if (v === "yearly") { root.classList.add("dp-yearly"); } else { root.classList.remove("dp-yearly"); }
+  });
+  group("show", function (v) {
+    var rs = root.querySelectorAll(".dp-role");
+    for (var n = 0; n < rs.length; n++) {
+      if (rs[n].getAttribute("data-role") === v) { rs[n].classList.add("dp-on"); } else { rs[n].classList.remove("dp-on"); }
+    }
+  });
+})();
+</script>

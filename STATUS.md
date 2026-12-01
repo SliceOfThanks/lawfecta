@@ -12,6 +12,12 @@ Last updated: 2026-10-27. Phase 1A, Step 0 (setup) and Step 1 (foundation) built
 - This sandbox cannot reach supabase.co over HTTPS (proxy 403). Check Staging through execute_sql (dela_health(), net._http_response).
 - Waiting on Stacey: BD_SHARED_SECRET in Staging secrets and DELA-Auth line 11; her BD member ID (bootstrap.owner_bd_member_id) and two test member IDs.
 
+## Plan and pricing widgets (built 2026-12-01; brief docs/briefs/step-pricing-widgets.md)
+- widgets/pricing: DELA-Plans-Attorney, DELA-Plans-Freelancer, DELA-Plans-Agency (freelancer plans in agency wording) and DELA-Plans-All (toggle Attorneys, Freelancers, Agencies). Monthly and Yearly switch in each.
+- Made by tools/build_plan_widgets.mjs from config/decisions.json; only Confirmed numbers. Rerun the tool after any price or limit change; tests/plan_widgets_test.mjs fails if the committed widgets are out of date.
+- Each widget has a SIGNUP LINKS list at the top (att_free to fl_business), all "/join" until Stacey sets each plan's signup page.
+- Waiting on Stacey: paste into BD Widget Manager and set the signup links. Not installed by Claude.
+
 ## BD site and install (BD report 2026-10-28)
 - DELA's BD site is www.hirelegalhelp.com (BD site 24325), reached by Stacey's local MCP "BD-lawfecta-dela". Not lawfecta.com. Stacey: use only BD-lawfecta-dela.
 - BD member IDs: Stacey 686 (stacey@lawfecta.com), test attorney 687, test freelancer 688. All on Bronze (plan 3, free, publicly searchable).

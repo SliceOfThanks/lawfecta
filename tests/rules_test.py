@@ -34,6 +34,8 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"widgets/DELA-App.php": bad}), ["widget-backslash", "widget-regex", "widget-shortcode", "widget-url"])
         ok = "<div data-api-staging=\"https://abcdefghijklmnopqrst.supabase.co/functions/v1/api\"></div><script>var c = 'https://cdn.jsdelivr.net/gh/' + x;</script>"
         self.assertEqual(self.rules({"widgets/DELA-App.php": ok}), [])
+        # Plain HTML widgets (widgets/pricing) follow the same BD rules
+        self.assertEqual(self.rules({"widgets/pricing/DELA-Plans-All.html": bad}), ["widget-backslash", "widget-regex", "widget-shortcode", "widget-url"])
 
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])

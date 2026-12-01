@@ -44,7 +44,7 @@ jobs:
       - name: API and widget tests
         run: npx deno test -A supabase/functions/api/app_test.ts tests/php/auth_test.ts
       - name: Push to Live script tests
-        run: node --test tests/promote_test.mjs tests/ai_review_test.mjs
+        run: node --test tests/promote_test.mjs tests/ai_review_test.mjs tests/plan_widgets_test.mjs
       - name: Browser tests
         run: |
           tools/dbtest.sh
