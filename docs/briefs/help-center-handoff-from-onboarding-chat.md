@@ -29,3 +29,7 @@ Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or fro
 ## Changes the onboarding chat made that touch your work
 - Merged your 8b567e7 into claude/step-2a-ai-keys-voice-files (commit 923f485). The tests workflow there lists help_test.ts, help-test.js and tools/help_seed.py --check.
 - The owner alert words "tell Claude" were replaced (migration 0184). No Help Center text was changed.
+
+## From the AI credits chat (step 106, 2026-12-01)
+- "Use your own AI key" (own-ai-key), under "Rules and common mistakes", add: "Voice notes are the one exception. With a Claude key, or a key set for chat and documents only, DELA turns your voice notes into text on Lawfecta's AI, and each one uses 1 DELA action." This is how DELA works today (dela_ai_route, migration 0014); the article does not say it yet.
+- No article lists the monthly DELA actions per plan, so the new freelancer numbers (step 106) need no article change.

@@ -7,6 +7,19 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 106, 2026-12-01: freelancer and agency DELA actions per plan, built and tested, NOT yet on the site (branch claude/ecstatic-hypatia-tiu697)
+- Stacey 2026-12-01 approved: freelancers and agencies Free 50, Plus 200, Pro 600, Business 1,500 DELA actions a month (were 25, 100, 300, 1,000). Attorneys unchanged: 50, 300, 1,000, 2,500 shared by the firm. Brief docs/briefs/step-106-freelancer-ai-credits.md.
+- Migration 0216_freelancer_ai_credits.sql: new approved version of each fl_* plan with only ai.runs changed (price and 5% fee copied), old version retired, decision_log row. Safe to run twice. Does not touch att_* plans or exports (another chat's step 105).
+- config/decisions.json: ai.runs and storage.mb hold each side's numbers in values_by_side (tools/decisions.py reads them). ai.runs values stays 25/100/300/1000 because that is what the committed widget files show: Stacey 2026-12-01 said not to rebuild the widgets; she edits her installed widgets from docs/handoffs/DELA-AI-Credits-Per-Plan.md.
+- Tests: usage_test.ts checks all eight plans' DELA actions and 5% fee and that decisions.json matches. supabase/tests/plan_ai_credits_test.sql runs 0216 for real (the starting plans in 0003 keep the first sheet's 25/100/300/1000 numbers, so a fresh database runs 0216), runs it twice, and proves a waiting draft stops it with a message and is kept. It failed on the code before the fix. Local: dbtest passed, 692 API tests passed, widget tests passed.
+- AI review (issue 20, run 46733892140) Must fix items: (1) 0216 never ran in tests: fixed as above. (2) 0216 deleted drafts: now it stops with a message instead. (3) Widget builder ignores values_by_side: not changed on Stacey's word (2026-12-01: she edits her installed widgets by hand, done); the committed widget files are not what the site shows. (4) Test account passwords for 716, 718, 719 in STATUS.md (written by the claim chat): removed from STATUS.md; Stacey must change them on the website (they stay in git history and in docs/tests/claim-final-chatgpt-prompt.md). Worth knowing: 0209 was applied outside a release (it is on the site); lawfecta.co is the one pilot site (SESSION_HANDOFF), so the site-name note does not apply.
+- ChatGPT check: docs/tests/step-106-ai-credits-chatgpt-prompt.md (freelancer then attorney, Subscription page). Pilot check AI-1.
+
+## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
+- 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
+- Cause of the wrong lower fees in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).
+- Fix on claude/wonderful-allen-srw9kh (from claude/step-2a-ai-keys-voice-files): the widget builder reads the one fee (fee.client_bps, fee.freelancer_bps) and refuses to build if any plan lists another fee; widgets and the ChatGPT handoff rebuilt (5% everywhere, current limits); rules_check rule one-platform-fee checks decisions.json, widgets, docs/handoffs and docs/help. Use docs/handoffs/DELA-Plans-Widgets-ChatGPT-Handoff.md from this branch, not from claude/kind-archimedes-x1917a.
+- main brought up to date with this branch on 2026-12-01 (Stacey said yes), so new sessions no longer start from the old fees.
 ## Write an article, 2026-12-01: RELEASED (code_version a614a86, api function 199, migration 0210_article_writing applied with its hash checked), branch claude/epic-noether-h83fjx
 - THE SITE NOW RUNS a614a86. It contains ae653e6 (the release before it). The next free migration number is 0211 (0203 to 0208 unused; 0209 is referrals).
 - Why: "Write an article on the Lawfecta website" pointed to /account/home, which DELA-No-Website-Dashboard now sends to /dela. The website connector (Stacey 2026-12-01) found the pages: add /account/articles/add, list /account/articles/view; Community Article (post type 15) may be added on website plans Plus 7, Pro 8, Business 9, not Free 3 nor the attorney plans.
@@ -146,7 +159,7 @@ BEFORE ANY RELEASE, from any branch: read the live code_version first (select co
 
 ## Step 101 final revision, 2026-12-01: c57c415 (no migration; contains the site's e62cb65 and 2181615)
 - From the final check (docs/tests/reports/check-101-claim-final-report-2026-12-01.md, 19 of 23 PASS): the owner's "Preview" in "Prepared listings" refused a listing once claimed (Fix, API test); the claim card now names the listing and its place, and its buttons are the dark red main buttons (Fix, browser test). Steps 15 and 18 were wording mistakes in the test (the extra "To keep ..., upgrade before then." sentence is right).
-- Done by the final check: 716, 718 and 719 claimed (passwords ClaimFinal-716-ok, -718-ok, -719-ok), each opened "Get started" and shows its trial to Dec 8, 2026; profile pages open DELA, never the old profile.
+- Done by the final check: 716, 718 and 719 claimed (their passwords were removed from this file on 2026-12-01: they must be changed on the website), each opened "Get started" and shows its trial to Dec 8, 2026; profile pages open DELA, never the old profile.
 
 ## Step 101 public profiles, 2026-12-01: RELEASED (code_version 18af8d0, api function 193, migration 0200_public_profile, GitHub Tests run 46685619298); switch claim_in_dela at "list" (716 to 719 on the access list)
 - Stacey 2026-12-01: "The old profiles should never show" and "we need to be able to easily access any profile links". Widget DELA-ClaimButton 2.0.0 (widget 28) sends every website profile page to DELA: a claim listing to /claim?m=, anyone else to the new public page /profile?m= (Talent profile without work samples for a freelancer or agency who shows in Talent, otherwise a short card). ?bd=1 still shows the old page for the team. GET /public/profile, dela_public_profile. Admin Pipeline card "Profile links" (any member's link, searchable list of claim listings with Copy link).
@@ -1166,6 +1179,13 @@ Last updated: 2026-10-27. Phase 1A, Step 0 (setup) and Step 1 (foundation) built
 - Security advisors 2026-10-27: rls_enabled_no_policy is by design. function_search_path_mutable fixed by 0009. pg_net in public cannot be moved (not relocatable); harmless. rls_auto_enable() is Supabase's own, not DELA's.
 - This sandbox cannot reach supabase.co over HTTPS (proxy 403). Check Staging through execute_sql (dela_health(), net._http_response).
 - Waiting on Stacey: BD_SHARED_SECRET in Staging secrets and DELA-Auth line 11; her BD member ID (bootstrap.owner_bd_member_id) and two test member IDs.
+
+## Plan and pricing widgets (built 2026-12-01; brief docs/briefs/step-pricing-widgets.md)
+- widgets/pricing: DELA-Plans-Attorney, DELA-Plans-Freelancer, DELA-Plans-Agency (freelancer plans in agency wording) and DELA-Plans-All (toggle Attorneys, Freelancers, Agencies). Monthly and Yearly switch in each.
+- Made by tools/build_plan_widgets.mjs from config/decisions.json; only Confirmed numbers. Rerun the tool after any price or limit change; tests/plan_widgets_test.mjs fails if the committed widgets are out of date.
+- Each widget has a SIGNUP LINKS list at the top (att_free to fl_business), all "/join" until Stacey sets each plan's signup page.
+- ChatGPT setup handoff: docs/handoffs/DELA-Plans-Widgets-ChatGPT-Handoff.md (made by the same tool; lists every link line to replace and holds the full widget code).
+- Waiting on Stacey: paste into BD Widget Manager and set the signup links. Not installed by Claude.
 
 ## BD site and install (BD report 2026-10-28)
 - DELA's BD site is www.hirelegalhelp.com (BD site 24325), reached by Stacey's local MCP "BD-lawfecta-dela". Not lawfecta.com. Stacey: use only BD-lawfecta-dela.

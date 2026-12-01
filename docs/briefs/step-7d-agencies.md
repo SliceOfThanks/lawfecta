@@ -190,7 +190,7 @@ New switches, all off until tested:
 
 ## Addition from Stacey (2026-11-05): a fee split between the agency and a bench freelancer
 **What Stacey asked:**
-- When an agency adds a freelancer to its bench, the two agree on a percentage split of the fee (for example 50/50, or 30% to the agency and 70% to the freelancer).
+- When an agency adds a freelancer to its bench, the two agree on a percentage split of the fee (for example 50/50, or 30% to the agency and 70% to the freelancer). <!-- rules-ok: split of earnings, not a fee -->
 - Both sign an agreement that sets out the split before the freelancer joins the bench.
 - When milestones are paid, each one gets their own share released directly.
 

@@ -292,7 +292,7 @@ Then "Create". It is saved as a draft, and the existing "Approve" publishes it, 
 **Tests:** a member on a custom 3% plan signs an agreement at 3% while the other side stays at 5%; a standard plan cannot be saved below 5%; a private plan does not show on another member's Subscription page; the end date moves the member back; the "Fees" line of the six-hour check catches a mismatch. The existing fee tests (5% each side "whatever the plan") stay as they are for standard plans.
 
 ## Decisions for Stacey (each ships as a setting or switch, off until she says)
-0. **Bench hires stay as they are?** The bench member pays 0% and the agency pays 10% in one fee, so Lawfecta still gets 10%. Recommended: keep. Say if "5% for all users on every transaction" should change this.
+0. **Bench hires stay as they are?** The bench member pays 0% and the agency pays 10% in one fee, so Lawfecta still gets 10%. Recommended: keep. Say if "5% for all users on every transaction" should change this. <!-- rules-ok: bench hire, agency pays both 5% fees in one -->
 1. **Freelancers send proposals before the LinkedIn check passes?** Recommended: yes, marked "check in progress" to the attorney.
 2. **Attorneys draft and save a gig before the license check, with the gig going live by itself once verified?** Recommended: yes. (Drafting works today; the automatic go-live is new.)
 3. **Required items for freelancers: keep all twelve?** Recommended: keep them as the standard for being shown, since DELA now writes most of them; do not add any.
