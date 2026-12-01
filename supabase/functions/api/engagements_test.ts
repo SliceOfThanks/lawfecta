@@ -187,9 +187,9 @@ Deno.test("helpers: Stripe form encoding, signatures, live keys, the rubric and 
     assert(!terms.includes("{") && !terms.includes("["), "no unfilled placeholder and no bracketed note (" + timing + ")");
     assertEquals(terms.split("14 days").length - 1, 2, "clause 6 says 14 days twice (" + timing + ")");
   }
-  const b = buildBody({ proposal: { price_cents: 50000 }, fees: { attorney_bps: 350, freelancer_bps: 400, floor_cents: 1000 } }) as any;
-  assertEquals([b.fees.attorney_fee_cents, b.fees.freelancer_fee_cents, b.fees.attorney_pays_cents, b.fees.freelancer_receives_cents], [1750, 2000, 51750, 48000]);
-  const small = buildBody({ proposal: { price_cents: 20000 }, fees: { attorney_bps: 300, freelancer_bps: 300, floor_cents: 1000 } }) as any;
+  const b = buildBody({ proposal: { price_cents: 50000 }, fees: { attorney_bps: 500, freelancer_bps: 500, floor_cents: 1000 } }) as any;
+  assertEquals([b.fees.attorney_fee_cents, b.fees.freelancer_fee_cents, b.fees.attorney_pays_cents, b.fees.freelancer_receives_cents], [2500, 2500, 52500, 47500]);
+  const small = buildBody({ proposal: { price_cents: 15000 }, fees: { attorney_bps: 500, freelancer_bps: 500, floor_cents: 1000 } }) as any;
   assertEquals([small.fees.attorney_fee_cents, small.fees.freelancer_fee_cents], [1000, 1000], "the floor per party");
 });
 
