@@ -1480,8 +1480,13 @@ D.openTab = function (getUrl, onFail, opts) {
       },
       articles: function () {
         var c = card("Articles");
-        if (own && o.articlesWrite) c.appendChild(h("p", null, h("a", { class: "btn small ghost", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
-          h("span", { class: "small muted", text: " New articles show here within the hour." })));
+        // Stacey 2026-12-01: the website's own article pages (the dashboard menu is hidden there), only for plans that may write one
+        if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+          h("a", { class: "btn small blue", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
+          o.articlesManage ? h("a", { class: "btn small ghost", id: "tp-article-manage", href: o.articlesManage, target: "_blank", rel: "noopener" }, "Manage my articles") : null,
+          h("span", { class: "small muted", text: "Opens in a new tab. New articles show here within the hour." })));
+        else if (own && o.articlesMinPlan) c.appendChild(h("p", { id: "tp-article-plan" }, h("span", { class: "small", text: "Writing community articles on the Lawfecta website comes with the " + o.articlesMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-article-upgrade", href: o.articlesUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {

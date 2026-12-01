@@ -4120,7 +4120,16 @@ async function freelancerProfile(ctx: Ctx) {
   }
   delete r.bd_member_id;
   return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok,
-    ...(arts ? { articles: arts.list, articles_ok: arts.ok, articles_write: String(r.person_id) === s.person_id ? await setting(ctx, "bd.articles_write_path", "") : "" } : {}) });
+    ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
+}
+// The author's own links to write and manage articles on the website, only when their plan may write one there
+// (Stacey 2026-12-01; settings bd.articles_plans, bd.articles_write_path, bd.articles_manage_path). Anyone else gets none.
+async function articleLinks(ctx: Ctx, person: string) {
+  const none = { articles_write: "", articles_manage: "", articles_min_plan: "", articles_upgrade: "" };
+  if (!person) return none;
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: person }).catch(() => null);
+  if (!l) return none;
+  return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
 // ---------- Step 73: team work, with no gig ----------
