@@ -8,7 +8,7 @@ permissions: { contents: read }
 jobs:
   tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30 # runs take 17 to 20 minutes since 2026-12-01; 20 cancelled run 46694769805
     services:
       postgres:
         image: postgres:16.6
