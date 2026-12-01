@@ -7550,7 +7550,8 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     const r = await claimPrepareSave(ctx, w.person_id, a.listings, str(a.request_id, 80));
     if (!r?.ok) throw new ToolError(({ no_rows: "Give at least one listing.", too_many_rows: "That is more listings than one call takes. Send fewer at a time.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." } as Record<string, string>)[String(r?.reason)] ?? "DELA refused this.");
     const res = r.results as Array<Record<string, any>>;
-    return { text: `Saved ${r.saved} as drafts.` + res.filter((x) => !x.ok).map((x) => ` ${x.bd_member_id}: ${(x.problems as string[]).join(" ")}`).join("") + (r.next ? " " + r.next : ""), data: r };
+    const live = !!(await teamToolOpts(ctx)).live;
+    return { text: `Saved ${r.saved}` + (live ? ". They show on the claim page now." : " as drafts.") + res.filter((x) => !x.ok).map((x) => ` ${x.bd_member_id}: ${(x.problems as string[]).join(" ")}`).join("") + (r.next ? " " + r.next : ""), data: r };
   }
   if (name === "claim_links_status") return done(await rpc(ctx, "dela_claim_links", { p_actor: w.person_id }), (r) => `${(r.links as unknown[]).length} links, ${(r.claims as unknown[]).length} claimed.`);
   if (name === "claim_links_make") {

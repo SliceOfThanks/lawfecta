@@ -493,6 +493,7 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   const rae = (await data(growthTok, "claim_batch_status", { batch_id: bf.batch_id })).rows[0].bd_member_id;
   const sv = await data(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" });
   assertEquals(sv.saved, 1, JSON.stringify(sv));
+  assert(/Saved 1\. They show on the claim page now\./.test((await tool(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" })).content[0].text), "the answer says they show now");
   assertEquals((await one("select status from claim_prepared where bd_member_id = $1", [rae])).status, "approved", "sections show at once");
   const links = await data(growthTok, "claim_links_make", { bd_member_ids: [made.bd_member_id] });
   assert(links.links[0].ok === true && /claim/.test(links.links[0].url), JSON.stringify(links));
