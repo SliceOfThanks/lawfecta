@@ -247,69 +247,10 @@
   // 21 days reads as "3 weeks"; anything that is not whole weeks stays in days
   function daysWords(d) { return d % 7 === 0 ? plural(d / 7, "week") : plural(d, "day"); }
   function setName() { return NL() ? "Settings" : "AI settings"; }
-  var ICONS = {
-    filter: [["path", "M4 7h10"], ["path", "M18 7h2"], ["circle", "16", "7", "2"], ["path", "M4 17h2"], ["path", "M10 17h10"], ["circle", "8", "17", "2"]],
-    shield: [["path", "M12 3l7 3v5c0 4.5-3 8.3-7 9.5C8 19.3 5 15.5 5 11V6l7-3z"]],
-    meet: [["path", "M4 6h16v14H4z"], ["path", "M4 10h16"], ["path", "M8 3v5"], ["path", "M16 3v5"], ["path", "M12 13v3l2 1"]],
-    plan: [["path", "M3 6h18v12H3z"], ["path", "M3 10h18"], ["path", "M7 15h4"]],
-    home: [["path", "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"]],
-    work: [["path", "M3 8h18v11H3z"], ["path", "M9 8V5h6v3"]],
-    ask: [["path", "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"]],
-    earnings: [["path", "M12 3v18"], ["path", "M16 7.5C16 5.8 14.2 5 12 5s-4 1-4 3 2 2.6 4 3 4 1 4 3-1.8 3-4 3-4-.8-4-2.5"]],
-    profile: [["circle", 12, 8, 4], ["path", "M4 21c0-4 3.6-6 8-6s8 2 8 6"]],
-    agency: [["path", "M4 21V5l8-2v18"], ["path", "M12 9l8 2v10"], ["path", "M2 21h20"]],
-    settings: [["path", "M4 6h16M4 12h16M4 18h16"], ["circle", 16, 6, 2], ["circle", 8, 12, 2], ["circle", 14, 18, 2]],
-    help: [["circle", 12, 12, 9], ["path", "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"], ["path", "M12 17h.01"]],
-    projects: [["path", "M3 6h6l2 2h10v11H3z"]],
-    library: [["path", "M5 4h13v16H5z"], ["path", "M9 4v16"]],
-    talent: [["circle", 11, 11, 6], ["path", "M20 20l-4.5-4.5"]],
-    files: [["path", "M6 3h8l4 4v14H6z"], ["path", "M14 3v4h4"]],
-    check: [["path", "M4 12l5 5L20 6"]],
-    inbox: [["path", "M3 6h18v12H3z"], ["path", "M3 7l9 6 9-6"]],
-    bell: [["path", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"], ["path", "M10 20a2 2 0 0 0 4 0"]],
-    more: [["circle", 5, 12, 1], ["circle", 12, 12, 1], ["circle", 19, 12, 1]],
-    chev: [["path", "M9 6l6 6-6 6"]],
-    collapse: [["path", "M15 6l-6 6 6 6"]],
-    expand: [["path", "M4 5v14"], ["path", "M10 6l6 6-6 6"]],
-    close: [["path", "M6 6l12 12M18 6L6 18"]],
-    send: [["path", "M4 12l16-8-6 16-3-6z"]],
-    swap: [["path", "M7 7h11l-3-3M17 17H6l3 3"]],
-    out: [["path", "M10 4H5v16h5"], ["path", "M14 8l4 4-4 4M18 12H9"]],
-    alert: [["path", "M12 4l9 16H3z"], ["path", "M12 10v4"], ["path", "M12 17v.5"]],
-    bars: [["path", "M5 20v-7"], ["path", "M12 20V5"], ["path", "M19 20v-11"]],
-    bolt: [["path", "M13 3L5 13h6l-1 8 8-10h-6z"]],
-    pencil: [["path", "M4 20l1-4L16 5l3 3L8 19z"], ["path", "M14 7l3 3"]],
-    eye: [["path", "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"], ["circle", 12, 12, 3]],
-    clock: [["circle", 12, 12, 9], ["path", "M12 7v5l3 2"]],
-    plus: [["path", "M12 5v14M5 12h14"]],
-    doc: [["path", "M7 3h7l4 4v14H7z"], ["path", "M14 3v4h4"], ["path", "M10 13h5M10 17h3"]],
-    grid: [["path", "M4 4h6v6H4z"], ["path", "M14 4h6v6h-6z"], ["path", "M4 14h6v6H4z"], ["path", "M14 14h6v6h-6z"]],
-    down: [["path", "M6 9l6 6 6-6"]],
-    screen: [["path", "M3 5h18v11H3z"], ["path", "M9 20h6M12 16v4"], ["circle", 12, 10.5, 2]],
-    image: [["path", "M4 5h16v14H4z"], ["path", "M4 16l5-5 4 4 3-3 4 4"], ["circle", 9, 9, 1.2]],
-    bulb: [["path", "M9 17h6"], ["path", "M10 20h4"], ["path", "M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1.1 1.9h5c.1-.8.5-1.4 1.1-1.9A6 6 0 0 0 12 3z"]],
-    gavel: [["path", "M13 4l5 5"], ["path", "M10.5 6.5l5 5"], ["path", "M12 5.5l-6 6 3 3 6-6"], ["path", "M8 14l-5 5"]],
-    list: [["path", "M9 6h11M9 12h11M9 18h11"], ["path", "M4 6h1M4 12h1M4 18h1"]],
-    sparkles: [["path", "M14 3l1.9 5.1L21 10l-5.1 1.9L14 17l-1.9-5.1L7 10l5.1-1.9z"], ["path", "M6 14l1 2.6L9.6 17.6 7 18.6 6 21.2 5 18.6 2.4 17.6 5 16.6z"]],
-    mic: [["path", "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"], ["path", "M6 11a6 6 0 0 0 12 0"], ["path", "M12 17v4M9 21h6"]],
-    book: [["path", "M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"], ["path", "M12 6v13"]],
-    target: [["circle", 12, 12, 8], ["circle", 12, 12, 3.5], ["path", "M12 12l8-8M17 4h3v3"]],
-    wand: [["path", "M4 20L15 9"], ["path", "M13.5 7.5l3 3"], ["path", "M18 3v4M16 5h4"], ["path", "M8 3v2.5M6.75 4.25h2.5"], ["path", "M20 12v2.5M18.75 13.25h2.5"]],
-    lock: [["path", "M6 11h12v9H6z"], ["path", "M9 11V8a3 3 0 0 1 6 0v3"]],
-    grip: [["circle", 9, 6, 1], ["circle", 15, 6, 1], ["circle", 9, 12, 1], ["circle", 15, 12, 1], ["circle", 9, 18, 1], ["circle", 15, 18, 1]],
-  };
+  /* Step 101: the icons are shared with the public claim page (shared/dela-core.js) */
+  var ICONS = D.ICONS;
   var SVG_NS = "http://www.w3.org/2000/svg"; // rules-ok: the SVG namespace name, not a web address DELA calls
-  function icon(name) {
-    var svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "ic"); svg.setAttribute("aria-hidden", "true");
-    (ICONS[name] || ICONS.chev).forEach(function (part) {
-      var el = document.createElementNS(SVG_NS, part[0]);
-      if (part[0] === "path") el.setAttribute("d", part[1]);
-      else { el.setAttribute("cx", part[1]); el.setAttribute("cy", part[2]); el.setAttribute("r", part[3]); }
-      svg.appendChild(el);
-    });
-    return svg;
-  }
+  function icon(name) { return D.icon(name); }
   var ICON_FOR = { home: "home", delegate: "ask", ask: "ask", library: "library", files: "files", projects: "projects", talent: "talent", setup: "check", profile: "profile", work: "work", earnings: "earnings", agency: "agency", members: "agency", community: "inbox", teamwork: "check", ai: "settings", help: "help", subscription: "plan", meetings: "meet", notices: "bell", refer: "earnings" };
   var PAGE_NAMES = { services: "Services", promotions: "Promotions", notices: "Notifications", files: "Files", teamwork: "Team work", subscription: "Subscription", inbox: "Inbox", meetings: "Meetings", usage: "Usage", connect: "Connect", record: "Record a process", ai: "Settings", help: "Help", profile: "Profile", start: "Get started", refer: "Refer and earn" };
   var WORKSPACE = { attorney: "Attorney workspace", freelancer: "Freelancer workspace" };
@@ -626,13 +567,19 @@
     if (e && e.enabled && !e.unlimited && e.limit) return L.count + " documents saved. Your plan allows " + e.limit + ".";
     return L.count + " documents (no cap on your plan)";
   }
+  // Step 101: the trial that came with claiming a listing, in one line (shown on Home and Subscription)
+  function claimTrialNote(t) {
+    if (!t) return null;
+    return h("div", { class: "notice ok", id: "claim-trial-note", text: "Your " + t.days + "-day " + t.plan_name + " trial ends on " + D.date(t.ends_at) + ". After that you move to the " + (t.free_name || "Free") + " plan and keep everything you made. To keep " + t.plan_name + ", upgrade before then." });
+  }
   function planCard() {
     var s = sideInfo();
     var rows = (me.entitlements || []).map(function (e) {
       return h("tr", null, h("td", { text: D.featLabel(e) }), h("td", { text: D.limitText(e) }));
     });
     return h("div", { class: "card" },
-      h("div", { class: "row" }, h("h2", { text: "Your DELA plan: " + (s ? s.plan_name : "") }), s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
+      h("div", { class: "row" }, h("h2", { text: "Your DELA plan: " + (s ? s.plan_name : "") }), me.claim_trial ? h("span", { class: "badge", text: "Trial" }) : s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
+      claimTrialNote(me.claim_trial),
       me.trial && me.trial.on && me.trial.active ? h("div", { class: "notice ok", text: "Your free trial gives you Pro features until " + D.date(me.trial.ends_at) + ". After that you keep everything you made, on your own plan." }) : null,
       h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "What you get" }), h("th", { text: "Right now" }))), h("tbody", null, rows))),
       h("p", { class: "muted small", style: "margin-top:10px", text: "Your DELA plan comes from your Lawfecta directory plan. Change or pay for it in your Lawfecta account." }));
@@ -2576,7 +2523,7 @@
       var box = h("section", { class: "dw-tasks " + cls }, h("h3", null, icon(ic), title));
       var ol = h("ol", { class: "dw-task-list" });
       rows.forEach(function (t, i) {
-        ol.appendChild(h("li", null, kind === "delegate" ? h("span", { class: "dw-num", "aria-hidden": "true", text: String(i + 1) }) : null,
+        ol.appendChild(h("li", null, kind === "delegate" ? h("span", { class: "dw-num", "aria-hidden": "true", text: String(t.step) }) : null,
           h("span", { class: "dw-start-t" }, h("b", { text: t.title }), h("span", { text: t.text })),
           h("span", { class: "dw-chip", title: t.step_text, text: "Source: Step " + t.step }), view(t.doc_id, t.doc_title, "step " + t.step)));
       });
@@ -2807,7 +2754,7 @@
     if (dw.lib) paint(); else dwLoadLib(function () { if (dw.page === "playbooks" && body.parentNode) paint(); });
     // The right column
     var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for DELA" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA uses only the playbooks you choose here. A draft is marked as a draft, and DELA never treats it as the firm's approved process." }));
-    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on an approved playbook." }));
+    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on a playbook; a draft stays marked as a draft." }));
     chat.docs.forEach(function (d) {
       sel.appendChild(h("div", { class: "dw-ctx on" }, h("div", { class: "row", style: "gap:8px" }, h("b", { class: "grow", text: d.title + (d.approved ? " (v" + d.version + ")" : "") }), dwTag("Selected", "ready")), h("span", { class: "hsub", text: chatDocLine(d) })));
     });
@@ -4948,6 +4895,7 @@
     panels["public"].appendChild(h("div", { class: "pf-grid" }, nav, form, rail));
     form.pfGo(prof.sec || form.pfSecs[0][0], false);
     if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
+    if (!att && r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
     // ----- Matching and verification (freelancer), firm and verification (attorney) -----
     var m = panels.match;
     m.appendChild(statusCard(st));
@@ -5564,6 +5512,23 @@
       h("p", { class: "small muted", text: "DELA uses only what you write here and in the form. It does not invent qualifications. Uses DELA actions like Ask DELA." }), notes, h("div", { class: "row" }, go), msg);
   }
 
+  // Step 101: promotions and articles the Lawfecta Team prepared when this member's listing was claimed. They go on the
+  // website listing (DELA does not post there), so each has its text ready to copy and the link to the website.
+  function preparedPostsCard(pp, writePath) {
+    var card = h("div", { class: "card" }, h("h2", { text: "Prepared for your listing" }),
+      h("p", { class: "small muted", text: "The Lawfecta Team prepared these from your public listing. Change anything you like, then add them to your listing on the Lawfecta website. Attorneys see them on your profile once they are on your listing." }));
+    var item = function (kind, title, text, extra) {
+      var copy = h("button", { class: "ghost small", type: "button" }, "Copy text");
+      copy.addEventListener("click", function () { try { navigator.clipboard.writeText(title + "\n\n" + text + (extra ? "\n\n" + extra : "")); D.toast(app, "Copied"); } catch (e) { D.toast(app, "Select the text and copy it", true); } });
+      return h("div", { class: "tp-item" }, h("span", { class: "badge", text: kind }), " ", h("b", { text: title }), h("p", { class: "small", style: "white-space:pre-wrap;margin:4px 0", text: text }), extra ? h("p", { class: "small muted", style: "margin:0 0 4px", text: extra }) : null, copy);
+    };
+    (pp.promotions || []).forEach(function (p) { card.appendChild(item("Promotion", p.title, p.text || "", [p.code ? "Code: " + p.code : "", p.ends ? "Ends " + D.date(p.ends) : ""].filter(Boolean).join(" | "))); });
+    (pp.articles || []).forEach(function (a) { card.appendChild(item("Article", a.title, a.text || "", "")); });
+    var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, "I have added these");
+    done.addEventListener("click", function () { done.disabled = true; api.post("/profile/prepared/done", {}).then(function () { prof.data = null; draw(); }).catch(function (e) { done.disabled = false; D.toast(app, D.errorText(e.message), true); }); });
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
+    return card;
+  }
   function docsCard() {
     var r = prof.data, set = r.settings;
     var card = h("div", { class: "card" }, h("h2", { text: "Profile documents" }),
@@ -11280,13 +11245,9 @@
     run(true);
   }
 
-  function servicePrice(sv) {
-    var a = sv.price_from_cents, b = sv.price_to_cents, per = sv.unit === "hour" ? " an hour" : "";
-    if (a === null && b === null) return "";
-    if (a !== null && b !== null && a !== b) return D.money(a) + " to " + D.money(b) + per;
-    return (a !== null && b === null ? "From " : "") + D.money(a !== null ? a : b) + per;
-  }
-  function lineList(text) { return String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }
+  /* Step 101: shared with the public claim page (shared/dela-core.js) */
+  function servicePrice(sv) { return D.servicePrice(sv); }
+  function lineList(text) { return D.lineList(text); }
   function talentProfilePage() {
     var own = tpSelf === true, self = own && !prof.preview, person = own ? me.person.id : talentPerson;
     var stale = function () { return own ? !(tab === "profile" && prof.live) : talentPerson !== person; };
@@ -11371,18 +11332,14 @@
       var x = rs[0], idx = rs[2], mine = rs[1].ok ? rs[1].gigs.filter(function (g) { return g.status === "open" && !g.paused_by_team && (!g.closes_at || new Date(g.closes_at).getTime() > now); }) : [];
       el.removeChild(el.lastChild);
       if (!x.ok) { el.appendChild(h("p", { class: "notice", role: "alert", text: "This profile could not be opened. The member may have closed their freelancer profile." })); return; }
-      var rv = x.reviews || {}, n = rv.count || 0, verified = x.verification === "verified";
-      // ----- The header: who this is, what was checked, real reviews, and the invitation -----
-      // Step 29 on the profile too: one "Invite to gig" button, as on a result card. The gig is chosen on the invitation
-      // step, where the rule about inviting is said once.
+      // Step 101: the page itself is drawn by D.profilePage (shared/dela-core.js), which the public claim page uses too.
+      // This app hands in what only a signed-in member has: editing, the attorney buttons, reviews and samples.
+      // Step 29 on the profile too: one "Invite to gig" button, as on a result card
       var invP = { person_id: x.person_id, name: x.name, headline: x.headline, photo_url: x.photo_url, verification: x.verification, reviews: x.reviews, capacity_hours_week: x.capacity_hours_week, timezone: x.timezone };
       var inviteBtn = !own && canHire() ? h("button", { class: "blue small", type: "button", id: "tp-invite-btn", onclick: function () { openInviteReview(invP, mine.length === 1 ? mine[0].id : ""); } }, "Invite to gig") : null;
-      var facts = [x.capacity_hours_week ? x.capacity_hours_week + " hours a week" : "", x.timezone ? x.timezone + " time" : "", x.state ? "Based in " + x.state : "",
-        (x.agencies || []).length ? "Works with " + x.agencies.join(", ") : x.company ? "Works through " + x.company : ""].filter(Boolean).join(" | ");
       var msgBtn = !own && me.side === "attorney" ? (function () { var b = h("button", { class: "ghost small", type: "button" }, "Send message"); b.addEventListener("click", function () { startChat(x.person_id, x.name, b); }); return b; })() : null;
       // Step 23: a first call before any gig, booked in the conversation with this freelancer
       var callBtn = !own && me.side === "attorney" && (me.switches || {}).meetings ? (function () { var b = h("button", { class: "blue small", type: "button" }, "Book a call"); b.addEventListener("click", function () { startChat(x.person_id, x.name, b, true); }); return b; })() : null;
-      // The picture: chosen, uploaded and saved in one go, then the page shows it
       function photoEdit() {
         var msg = h("span", { class: "small muted", role: "status", id: "tp-photo-msg" });
         var inp = h("input", { type: "file", id: "tp-photo-file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo" });
@@ -11407,26 +11364,6 @@
         });
         return h("div", { class: "tp-photo-edit" }, btn, inp, h("p", { class: "small muted", style: "margin:4px 0 0", text: "PNG or JPG. Ready-made pictures are on the profile form." }), msg);
       }
-      var headBox = h("div", { id: "tp-headline" });
-      if (x.headline) headBox.appendChild(h("p", { class: "tp-headline", text: x.headline })); else if (self) headBox.appendChild(h("p", { class: "muted tp-headline", text: "No headline yet. Attorneys read this line first." }));
-      var hb = editBtn("headline", headBox); if (hb) headBox.appendChild(hb);
-      // Step 53 (Stacey's public profile mockups, 2026-11-19): one line under the headline with the check, the reviews,
-      // the hours, the time zone and the agency, each said in words
-      var org = (x.agencies || []).join(", ") || x.company || "";
-      var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
-      var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? "LinkedIn check completed " : "LinkedIn check not completed", verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
-        h("span", { class: n ? "" : "muted" }, n && rv.average ? h("span", { class: "talent-star", "aria-hidden": "true", text: "★ " }) : null, !n ? "No reviews yet" : rv.average ? rv.average + " out of 5 · " + n + (n === 1 ? " review" : " reviews") : n + (n === 1 ? " review" : " reviews")),
-        x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + x.timezone + " time") : null,
-        org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
-        x.available_now ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
-      var head = h("div", { class: "card tp-head" },
-        h("div", { class: "tp-head-grid" },
-          x.photo_url ? h("img", { class: "talent-photo tp-photo", src: x.photo_url, alt: "Photo of " + x.name }) : h("span", { class: "talent-photo tp-photo none", "aria-hidden": "true", text: String(x.name || "?").trim().charAt(0).toUpperCase() }),
-          h("div", null, h("h1", { style: "margin:0", text: x.name }),
-            !own && /\s[A-Z]\.$/.test(x.name || "") ? h("div", { class: "small muted", id: "tp-name-note", text: "The last name shows once you have hired this freelancer." }) : null, headBox, h("div", { class: "tp-meta" }, meta)),
-          h("div", { class: "tp-head-acts" }, self && !prof.dirty ? photoEdit() : null,
-            h("div", { class: "row tp-top-acts", style: "gap:8px;flex-wrap:wrap;justify-content:flex-end" }, !own && canHire() ? h("span", { id: "tp-bookmark", class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, bookmarkButton(x.person_id, x.name)) : null, callBtn, msgBtn),
-            inviteBtn ? h("div", { class: "talent-acts tp-invite" }, inviteBtn) : null)));
       // The owner's bar: editing, or the page exactly as an attorney gets it
       if (own) {
         var mode = function (pv) { return function () { if (!!prof.preview === pv) return; prof.preview = pv; draw(); }; };
@@ -11437,253 +11374,55 @@
           h("button", { class: "ghost small tp-own-b", type: "button", id: "tp-mode-edit", "aria-pressed": String(!prof.preview), onclick: mode(false) }, icon("pencil"), " Edit profile"),
           h("button", { class: "blue small tp-own-b", type: "button", id: "tp-mode-preview", "aria-pressed": String(!!prof.preview), onclick: mode(true) }, icon("eye"), " Preview as attorney")), el.children[1] || null);
       }
-      el.appendChild(head);
-      // ----- The tabs: everything stays on this page -----
-      var promos = x.promotions || [];
-      var arts = x.articles || null;
-      var TABS = [["overview", "Overview"], ["services", "Services"], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
-        .filter(function (tb) { return tb[0] !== "portfolio" || self || !x.samples_allowed || (x.samples || []).length > 0; })
-        .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
-      if (!TABS.some(function (tb) { return tb[0] === talentTab; })) talentTab = "overview";
-      var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
-      var bar = h("div", { class: "tp-tabs", role: "tablist", "aria-label": "Sections of " + x.name + "'s profile" });
-      var btns = TABS.map(function (tb, i) {
-        var b = h("button", { type: "button", role: "tab", id: "tp-tab-" + tb[0], "aria-controls": "tp-panel", "aria-selected": String(talentTab === tb[0]), tabindex: talentTab === tb[0] ? "0" : "-1" }, tb[1]);
-        b.addEventListener("click", function () { pick(i, false); });
-        // Arrow keys move between tabs, Home and End jump to the ends (the W3C tabs pattern)
-        b.addEventListener("keydown", function (e) {
-          var to = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
-          if (to >= 0) { e.preventDefault(); pick(to, true); }
-        });
-        bar.appendChild(b); return b;
-      });
-      function pick(i, focus) {
-        talentTab = TABS[i][0];
-        btns.forEach(function (b, k) { b.setAttribute("aria-selected", String(k === i)); b.setAttribute("tabindex", k === i ? "0" : "-1"); });
-        if (focus) btns[i].focus();
-        panel.setAttribute("aria-labelledby", "tp-tab-" + talentTab);
-        D.clear(panel); SECTIONS[talentTab]();
-      }
-      function card(title) { var c = h("section", { class: "card" }, h("h2", { text: title })); panel.appendChild(c); return c; }
-      function chips(list) { return h("div", { class: "talent-tags" }, list.map(function (v) { return h("span", { class: "talent-tag", text: v }); })); }
-      function none(c, text) { c.appendChild(h("p", { class: "muted", text: text })); }
-      function catGroups() {
-        var groups = {}, order = [];
-        (x.categories || []).forEach(function (k) { var c = idx.byKey[k]; if (!c) return; var top = idx.byKey[c.top], g = top ? top.name : "Other"; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(idx.path(k).slice(1).join(" › ")); });
-        return order.map(function (g) { return [g, groups[g]]; });
-      }
-      // What both the Overview and the Experience tab show at the right
-      function glance(col) {
-        var q = h("section", { class: "card" }, h("h2", { text: "At a glance" })); col.appendChild(q);
-        var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? x.timezone + " time" : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
-        if (qf.length) q.appendChild(h("ul", { class: "tp-glance" }, qf.map(function (r) { return h("li", null, icon(r[0]), h("span", { class: "sr", text: r[1] + ": " }), h("span", { text: r[2] })); }))); else none(q, "Nothing added yet.");
-        var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), verified ? "LinkedIn check completed" : "LinkedIn check not completed")); col.appendChild(v);
-        v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
-        v.appendChild(h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
-          h("p", { text: D.HELP && D.HELP.verified ? D.HELP.verified : "The Lawfecta Team checked that this member is who they say they are. The Help page says what is checked." }),
-          h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })));
-      }
-      // Skills, software and practice areas as one card of rows, each row a label and its tags
-      function tagRows(host, withAreas) {
-        var rows = [["skills", "Skills", x.skills || []], ["software", "Software", x.software || []]];
-        if (withAreas) { rows.push(["", "Practice area", x.practice_areas || []]); catGroups().forEach(function (g) { rows.push(["", g[0], g[1]]); }); }
-        rows = rows.filter(function (r) { return r[2].length || (self && r[0]); });
-        if (!rows.length) return null;
-        var c = h("section", { class: "card tp-rows" }); host.appendChild(c);
-        rows.forEach(function (r) {
-          var val = h("div", { class: "tp-row-v", id: r[0] ? "tp-" + r[0] : null });
-          if (r[2].length) val.appendChild(chips(r[2])); else none(val, r[0] === "skills" ? "No skills listed yet." : "No tools chosen yet.");
-          var eb = r[0] ? editBtn(r[0], val) : null; if (eb) val.appendChild(eb);
-          c.appendChild(h("div", { class: "tp-row" }, h("h3", { class: "tp-row-k", text: r[1] }), val));
-        });
-        return c;
-      }
-      // An experience line such as "Senior paralegal at a small firm - 6 years" is shown as a role, a place and a length.
-      // Only what the member wrote is shown: nothing is worked out from it.
-      function expEntry(line) {
-        var parts = String(line).split(/\s+[\u2014\u2013-]\s+/), dur = parts.length > 1 && /[0-9]/.test(parts[parts.length - 1]) ? parts.pop() : "", main = parts.join(" - "), at = main.split(/\s+at\s+/i);
-        return { title: at[0], sub: [at.length > 1 ? at.slice(1).join(" at ") : "", dur].filter(Boolean).join(" · ") };
-      }
-      var isMarked = function (t) { return String(t || "").split("\n").some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || MD_IMG.test(l) || /\*\*[^*]+\*\*/.test(l); }); };
-      var SECTIONS = {
-        overview: function () {
-          var left = h("div"), right = h("div");
-          panel.appendChild(h("div", { class: "tp-two" }, left, right));
-          var into = function (col, title) { var c = h("section", { class: "card" }, h("h2", { text: title })); col.appendChild(c); return c; };
-          if (x.summary || self) {
-            var a = into(left, "About"), aBody = h("div", { id: "tp-summary" }); a.appendChild(aBody);
-            if (x.summary) aBody.appendChild(mdRender(x.summary, { images: x.images })); else none(aBody, "No summary yet. Say what you do and who you do it for.");
-            var sb = editBtn("summary", aBody); if (sb) aBody.appendChild(sb);
-          }
-          if ((x.services || []).length) {
-            var ps = into(left, "Services");
-            x.services.slice(0, 6).forEach(function (sv) {
-              var price = servicePrice(sv);
-              ps.appendChild(h("div", { class: "tp-svc" }, h("span", { class: "tp-tile", "aria-hidden": "true" }, icon("doc")), h("div", { class: "grow" }, h("h3", { style: "margin:0", text: sv.title }), h("p", { class: "small", style: "margin:2px 0 0", text: price ? price + " · Indicative pricing" : "No price given" }), sv.for_whom ? h("p", { class: "small muted", style: "margin:2px 0 0", text: sv.for_whom }) : null)));
-            });
-          }
-          tagRows(left, true);
-          if (!left.children.length) none(into(left, "About"), x.name + " has not written a summary yet.");
-          glance(right);
-          if (promos.length) {
-            var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
-            promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-            pc.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { pick(1, true); } }, "See promotions"));
-          }
-        },
-        services: function () {
-          var c = card("Services offered");
-          c.appendChild(h("p", { class: "small muted", text: "Indicative pricing. Final scope and price are agreed in the proposal." }));
-          var open = function (b) { editPart("services", c, b); };
-          if (!(x.services || []).length) none(c, self ? "No services yet. Say what you do, for whom, and your usual price." : x.name + " has not listed services yet.");
-          (x.services || []).forEach(function (sv) {
-            var price = servicePrice(sv), eb = self && !prof.dirty ? h("button", { class: "ghost small", type: "button", "aria-label": "Edit the service " + sv.title }, icon("pencil"), " Edit service") : null;
-            if (eb) eb.addEventListener("click", function () { open(eb); });
-            c.appendChild(h("div", { class: "tp-svc" }, h("span", { class: "tp-tile", "aria-hidden": "true" }, icon("doc")), h("div", { class: "grow" }, h("h3", { style: "margin:0", text: sv.title }), sv.for_whom ? h("p", { class: "small", style: "margin:4px 0 0", text: sv.for_whom }) : null),
-              h("div", { class: "tp-svc-p" }, price ? h("b", { text: price }) : h("span", { class: "small muted", text: "No price given" }), price ? h("span", { class: "small muted", text: "Indicative range" }) : null), eb));
-          });
-          if (self && !prof.dirty) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { open(add); }); c.appendChild(add); }
-          SECTIONS.promotions();
-        },
-        experience: function () {
-          var left = h("div"), right = h("div");
-          panel.appendChild(h("div", { class: "tp-two" }, left, right));
-          var ex = lineList(x.experience), ed = lineList(x.education);
-          var into = function (title) { var c = h("section", { class: "card" }, h("h2", { text: title })); left.appendChild(c); return c; };
-          if (ex.length || self) {
-            var exB = h("div", { id: "tp-experience" }); into("Professional experience").appendChild(exB);
-            if (!ex.length) none(exB, "Nothing here yet. Add where you worked and what you did, one point per line.");
-            else if (isMarked(x.experience)) exB.appendChild(mdRender(x.experience, { bullets: true, images: x.images }));
-            else exB.appendChild(h("ul", { class: "tp-timeline" }, ex.map(function (l) { var e = expEntry(l); return h("li", null, h("b", { text: e.title }), e.sub ? h("span", { class: "tp-tl-sub", text: e.sub }) : null); })));
-            var xb = editBtn("experience", exB); if (xb) exB.appendChild(xb);
-          }
-          tagRows(left, false);
-          if (ed.length) { var edB = h("div", { id: "tp-education" }); into("Education and credentials").appendChild(edB); edB.appendChild(mdRender(x.education, { bullets: true, images: x.images })); var eb = editBtn("education", edB); if (eb) edB.appendChild(eb); }
-          else if (self) {
-            // An empty part is the owner's to fill, and is left out of what attorneys get
-            var hostE = h("div", { id: "tp-education" }), addE = editBtn("education", hostE);
-            if (addE) { D.clear(addE); addE.appendChild(icon("plus")); addE.appendChild(document.createTextNode(" Add education or training")); addE.className = "ghost small tp-add"; hostE.appendChild(addE); }
-            hostE.appendChild(h("span", { class: "small muted", text: "This empty section is hidden in attorney preview." }));
-            left.appendChild(h("section", { class: "card tp-empty" }, h("h2", { text: "Education" }), hostE));
-          }
-          if (!left.children.length) none(into("Experience"), x.name + " has not added experience or qualifications yet.");
-          else left.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "Experience and qualifications are provided by the member." }));
-          glance(right);
-        },
-        // Step 69: the member's community articles, written on the website, read here without contact details
-        articles: function () {
-          var c = card("Articles");
-          if (own && x.articles_write) c.appendChild(h("p", null, h("a", { class: "btn small ghost", id: "tp-article-write", href: x.articles_write, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
-            h("span", { class: "small muted", text: " New articles show here within the hour." })));
-          if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
-          if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
-          arts.forEach(function (a) {
-            var long = a.text.length > 400, body = h("p", { style: "white-space:pre-wrap;margin:6px 0 0", text: long ? a.text.slice(0, 400) + "..." : a.text });
-            var more = long ? h("button", { class: "linkish small", type: "button", "aria-expanded": "false" }, "Read the whole article") : null;
-            if (more) more.addEventListener("click", function () { var open = more.getAttribute("aria-expanded") === "true"; body.textContent = open ? a.text.slice(0, 400) + "..." : a.text; more.textContent = open ? "Read the whole article" : "Show less"; more.setAttribute("aria-expanded", String(!open)); });
-            c.appendChild(h("div", { class: "tp-item" }, h("b", { text: a.title }), a.at ? h("span", { class: "small muted", text: " " + D.date(a.at) }) : null, body, more));
-          });
-          c.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "Articles are written by the member. Contact details are not shown." }));
-        },
-        portfolio: function () {
-          var c = card("Work samples");
+      D.profilePage(el, x, {
+        own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
+        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write,
+        acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
+        portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };
-          var list = function (files, opener) {
+          var list = function (files) {
             c.appendChild(h("p", { class: "small muted", text: "Samples the member chose to show. Members confirm they hold no client information. They open inside Lawfecta for a few minutes at a time." }));
-            files.forEach(function (f) {
-              var msg = h("span", { class: "small muted", role: "status" });
-              c.appendChild(h("div", { class: "tp-item row", style: "flex-wrap:wrap;gap:8px" }, h("span", { class: "grow" }, h("b", { text: f.name }), h("span", { class: "small muted", text: " " + String(f.ext || "").toUpperCase() + (f.size_bytes ? ", " + mbText(f.size_bytes) : "") })),
-                msg, opener ? h("button", { class: "ghost small", type: "button", "aria-label": "Open the sample " + f.name, onclick: function () { opener(f, msg); } }, "Open sample") : null));
-            });
+            files.forEach(function (f) { c.appendChild(h("div", { class: "tp-item row", style: "flex-wrap:wrap;gap:8px" }, h("span", { class: "grow" }, h("b", { text: f.name }), h("span", { class: "small muted", text: " " + String(f.ext || "").toUpperCase() + (f.size_bytes ? ", " + mbText(f.size_bytes) : "") })), h("span", { class: "small muted", role: "status" }))); });
           };
-          if (self) {
             // The owner's own list comes from the profile itself: the files marked as shown to attorneys
             c.appendChild(h("p", { class: "muted", role: "status", text: "Loading..." }));
             api.get("/profile").then(function (pr) {
               c.removeChild(c.lastChild);
               var shown = ((pr || {}).documents || []).filter(function (f) { return f.shown && f.status === "ready"; });
-              if (shown.length) list(shown, null);
+              if (shown.length) list(shown);
               else c.appendChild(h("div", { class: "tp-blank" }, h("span", { class: "tp-tile big", "aria-hidden": "true" }, icon("doc")), h("h3", { class: "tp-blank-h", text: "No work samples added" }),
                 h("p", { style: "margin:0", text: "Add a work sample you have permission to share." }), h("p", { style: "margin:2px 0 10px", text: "Remove confidential client and case information." })));
               c.appendChild(h("div", { class: "tp-blank-acts" }, h("button", { class: "blue small", type: "button", id: "tp-manage-samples", onclick: manage }, "Manage work samples"),
                 h("p", { class: "small muted", style: "margin:6px 0 0", text: "Choose shared samples in Profile documents." + (shown.length ? "" : " This empty section is hidden in attorney preview.") })));
             }).catch(function (e) { c.removeChild(c.lastChild); c.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
-            return;
-          }
-          if (!x.samples_allowed) { none(c, "Work samples are shown to members who hire."); return; }
-          if (!(x.samples || []).length) { none(c, x.name + " has not shown any work samples yet."); return; }
-          list(x.samples, function (f, msg) {
-            msg.textContent = "Opening...";
-            api.get("/freelancers/doc?person=" + encodeURIComponent(person) + "&file=" + encodeURIComponent(f.id)).then(function (d) {
-              if (!d.ok) { msg.textContent = "This sample is no longer shown."; return; }
-              msg.textContent = ""; window.open(d.url, "_blank", "noopener");
-            }).catch(function (e) { msg.textContent = D.errorText(e.message); });
-          });
         },
-        reviews: function () {
-          var box = h("div", { id: "tp-rev" }); panel.appendChild(box);
+        openSample: function (f, msg) {
+          msg.textContent = "Opening...";
+          api.get("/freelancers/doc?person=" + encodeURIComponent(person) + "&file=" + encodeURIComponent(f.id)).then(function (d) {
+            if (!d.ok) { msg.textContent = "This sample is no longer shown."; return; }
+            msg.textContent = ""; window.open(d.url, "_blank", "noopener");
+          }).catch(function (e) { msg.textContent = D.errorText(e.message); });
+        },
+        loadReviews: function (box, average) {
           box.appendChild(h("p", { class: "muted", text: "Loading..." }));
           api.get("/reviews/of?person=" + encodeURIComponent(person) + "&side=freelancer").then(function (r) {
             D.clear(box);
             if (!r.ok) { box.appendChild(h("p", { class: "notice", text: revErr(r) })); return; }
-            reviewsList(box, r, "freelancer", rv.average);
+            reviewsList(box, r, "freelancer", average);
           }).catch(function (e) { D.clear(box); box.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
-        },
-        promotions: function () {
-          if (!promos.length) return;
-          var c = card("Promotions");
-          c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
-          promos.forEach(function (pr) {
-            c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0", text: pr.title }), lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),
-              h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given")));
-          });
         }
-      };
-      el.appendChild(bar); el.appendChild(panel);
-      panel.setAttribute("aria-labelledby", "tp-tab-" + talentTab);
-      SECTIONS[talentTab]();
+      });
     }).catch(function (e) { if (stale()) return; el.removeChild(el.lastChild); el.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
     return el;
   }
   // Step 50: light formatting in the profile's long text. The marks are read here and turned into page elements one by
   // one (never as HTML), so nothing a member types can run as code. Marks: "## " heading, "- " list, "1. " numbered
   // list, **bold**, *italic*, and a picture written as ![what it shows](img:<id>.png). No links.
-  var MD_IMG = /!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\)/;
-  function mdInline(text, images) {
-    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)|(!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\))/;
-    while (rest) {
-      var m = re.exec(rest);
-      if (!m) { out.push(document.createTextNode(rest)); break; }
-      if (m.index) out.push(document.createTextNode(rest.slice(0, m.index)));
-      if (m[1]) out.push(h("strong", { text: m[2] }));
-      else if (m[3]) out.push(h("em", { text: m[4] }));
-      else out.push(mdPicture(m[6], m[7], images));
-      rest = rest.slice(m.index + m[0].length);
-    }
-    return out;
-  }
-  function mdPicture(alt, ref, images) {
-    var url = (images || {})[ref];
-    return url ? h("img", { class: "md-img", src: url, alt: alt || "Picture on this profile", loading: "lazy", "data-ref": ref }) : h("span", { class: "small muted", text: "[Picture: " + (alt || "not available") + "]" });
-  }
-  // opts.bullets: text written before step 50 in experience and education is one point per line, shown as a list
-  function mdRender(text, opts) {
-    opts = opts || {};
-    var lines = String(text || "").split("\n").map(function (l) { return l.replace(/\s+$/, ""); }), box = h("div", { class: "md" }), list = null, kind = "";
-    var marked = lines.some(function (l) { return /^(#{1,4} |[-*] |[0-9]{1,2}[.)] )/.test(l.trim()) || MD_IMG.test(l); });
-    var put = function (tag, cls, t) { list = null; kind = ""; box.appendChild(h(tag, cls ? { class: cls } : null, mdInline(t, opts.images))); };
-    var item = function (k, cls, t) { if (!list || kind !== k) { list = h(k, cls ? { class: cls } : null); kind = k; box.appendChild(list); } list.appendChild(h("li", null, mdInline(t, opts.images))); };
-    lines.forEach(function (raw) {
-      var l = raw.trim(), m;
-      if (!l) { list = null; kind = ""; return; }
-      if ((m = /^(#{1,4}) (.+)$/.exec(l))) put(m[1].length <= 2 ? "h3" : "h4", "md-h", m[2]);
-      else if ((m = /^[-*] (.+)$/.exec(l))) item("ul", "tp-lines", m[1]);
-      else if ((m = /^[0-9]{1,2}[.)] (.+)$/.exec(l))) item("ol", "md-ol", m[1]);
-      else if (opts.bullets && !marked) item("ul", "tp-lines", l);
-      else put("p", "", l);
-    });
-    return box;
-  }
+  /* Step 101: the formatting is shared with the public claim page (shared/dela-core.js) */
+  var MD_IMG = D.MD_IMG;
+  function mdInline(text, images) { return D.mdInline(text, images); }
+  function mdPicture(alt, ref, images) { return D.mdPicture(alt, ref, images); }
+  function mdRender(text, opts) { return D.mdRender(text, opts); }
   function mdPlain(text) {
     return String(text || "").replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "").replace(/\*\*([^*\n]+)\*\*/g, function (m, a) { return a; }).replace(/(^|[^*])\*([^*\n]+)\*/g, function (m, a, b) { return a + b; }).replace(/^#{1,4} /gm, "").replace(/\n{2,}/g, "\n").trim();
   }
@@ -19777,7 +19516,7 @@
       })))));
     if (!up) m.body.appendChild(h("p", { class: "notice", text: me.side === "attorney" ? "On a lower plan, documents above its limit become read-only. Nothing is deleted: you can still view, export and assign them. Open gigs, engagements and payments are not affected." : "On a lower plan, anything above a lower limit stays, but you cannot add more until you are under it. Engagements and payouts are not affected." }));
     m.body.appendChild(h("p", { class: "small", text: "Memberships are billed by the Lawfecta website, not by DELA. The website shows the date the change starts, the exact charge and any credit for unused time before you confirm there. Nothing is charged by continuing from here." }));
-    if (r.plan_source === "staff_grant") m.body.appendChild(h("p", { class: "notice", text: "Your DELA plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
+    if (r.plan_source === "staff_grant" && !r.claim_trial) m.body.appendChild(h("p", { class: "notice", text: "Your DELA plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
     m.body.appendChild(h("p", { class: "small muted", text: "After you finish on the website, come back and reload this page to see your plan." }));
     var go = h("a", { class: "btn blue", href: r.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener", onclick: function () { setTimeout(close, 0); } }, "Continue to the Lawfecta website");
     m.foot.appendChild(go);
@@ -19798,7 +19537,7 @@
         : "Your plan lets you accept a job as soon as an attorney chooses you." }));
       var lines = quotaLines(u).filter(function (l) { return r.exports_counted || l.key !== "exports"; });
       var near = lines.filter(function (l) { return l.limit && usagePct(l.used, l.limit) >= warn; });
-      var staff = r.plan_source === "staff_grant", upgradeUrl = r.upgrade_url || "/account/upgrade";
+      var staff = r.plan_source === "staff_grant" && !r.claim_trial, upgradeUrl = r.upgrade_url || "/account/upgrade";
       // ----- Tabs -----
       var panel = h("div", { class: "sub-panel", role: "tabpanel", id: "sub-panel", tabindex: "0" });
       var bar = h("div", { class: "sub-tabs", role: "tablist", "aria-label": "Subscription sections" });
@@ -19843,7 +19582,8 @@
           var c = h("section", { class: "card sub-hero", id: "sub-current", "aria-label": "Your current plan" },
             h("p", { class: "sub-eyebrow", text: "Your current plan" }),
             h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center" }, h("h2", { style: "margin:0", text: r.plan_name }), h("span", { class: "badge ready", text: "✓ Current plan" }),
-              staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
+              r.claim_trial ? h("span", { class: "badge", text: "Trial" }) : staff ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null));
+          if (r.claim_trial) c.appendChild(claimTrialNote(r.claim_trial));
           c.appendChild(facts([
             ["Published price", cur ? priceText(cur) : "Not one of the standard plans"],
             // Step 97b: a custom plan lowers the fee; the page shows the fee this member is charged, with the plan's name

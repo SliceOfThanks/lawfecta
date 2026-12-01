@@ -70,12 +70,23 @@ begin
   perform t_ok((dela_claim_code_check(91003, 'claim', 'ag3'))->>'reason' = 'code_expired', 'an expired code');
 
   -- ---------- 4. The claim (freelancer) ----------
+  -- Step 101 final pass: the team prepared this listing; a draft is never used, the approved one is
+  begin perform dela_claim_prepare_save(grower, '[]', 'p0'); raise exception 'growth saved'; exception when others then perform t_ok(sqlerrm = 'forbidden', 'only an owner prepares listings'); end;
+  perform t_ok((dela_claim_prepare_save(owner_id, '[{"bd_member_id":91001,"body":{"summary":"Prepared summary.","services":[{"title":"Prepared service","for_whom":"Firms","price_from_cents":5000,"price_to_cents":null,"unit":"hour"}],"promotions":[{"title":"Prepared promo","text":"Ten percent off","code":"","ends":""}]}}]', 'prep-1'))->>'ok' = 'true', 'the owner saves a prepared listing as a draft');
+  perform t_ok(dela_claim_prepared_of(91001, false) is null and (dela_claim_prepared_of(91001, true))->>'status' = 'draft', 'a draft is not shown, only previewed');
+  perform t_ok((dela_claim_prepared_set(owner_id, 91001, true))->>'ok' = 'true', 'the owner approves it');
+  perform t_ok((dela_claim_prepared_of(91001, false))->'body'->>'summary' = 'Prepared summary.', 'an approved listing is shown');
+  perform t_ok(jsonb_array_length((dela_claim_prepared_list(grower))->'rows') >= 1, 'growth reads the list');
   fields := '{"first_name":"Fran","last_name":"Lance","headline":"Litigation paralegal","summary":"Ten years of litigation support.","city":"Austin","state":"TX","categories":[]}';
   r := dela_claim_finish(fields || jsonb_build_object('bd_member_id', 91001, 'code_hash', 'c1', 'request_id', 'req-fl-1', 'kind', 'freelancer', 'via', 'page', 'email', 'fran101@example.com', 'set_hash', 'set-fl'));
   perform t_ok(r->>'ok' = 'true' and r->>'trial_plan' = 'fl_pro' and (r->>'trial_days')::int = dela_int_setting('trial.days', 7), 'the freelancer claims and gets the Pro trial: ' || r::text);
   select id into p_fl from people where bd_member_id = 91001;
   perform t_ok((select plan_code = 'fl_pro' and plan_source = 'staff_grant' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the trial is a DELA plan grant');
   perform t_ok((select body->>'headline' = 'Litigation paralegal' and directory = false from member_profiles where person_id = p_fl and side = 'freelancer'), 'the profile is filled from the listing and never written back');
+  perform t_ok((select body->>'summary' = 'Prepared summary.' and body->'services'->0->>'title' = 'Prepared service' from member_profiles where person_id = p_fl and side = 'freelancer'), 'approved prepared sections become the profile, over the listing');
+  perform t_ok((dela_claim_posts_of(p_fl))->'promotions'->0->>'title' = 'Prepared promo', 'prepared promotions wait for the member');
+  perform t_ok(((dela_claim_posts_done(p_fl))->>'changed')::int = 1, 'the member says they added them');
+  perform t_ok(dela_claim_posts_of(p_fl) is null, 'then they no longer wait');
   perform t_ok((dela_claim_finish(fields || jsonb_build_object('bd_member_id', 91001, 'code_hash', 'c1', 'request_id', 'req-fl-1', 'kind', 'freelancer')))->>'duplicate' = 'true', 'the same request twice is kept once');
   perform t_ok((dela_claim_finish(fields || jsonb_build_object('bd_member_id', 91001, 'code_hash', 'c1', 'request_id', 'req-fl-2', 'kind', 'freelancer')))->>'reason' = 'claimed', 'a second claim is refused');
   perform t_ok((dela_claim_open('', 91001))->>'reason' = 'claimed', 'the page then says it is claimed');
@@ -121,6 +132,11 @@ begin
   perform t_ok(exists (select 1 from claim_removed where email = 'rita101@example.com'), 'the person is remembered and not listed again');
   perform t_ok((dela_claim_open('hash-r', null))->>'reason' = 'removed', 'its link is dead');
 
+  -- ---------- 8b. The member sees their trial (ChatGPT check 101) ----------
+  r := dela_claim_trial_of(p_fl, 'freelancer');
+  perform t_ok(r->>'plan_name' = 'Pro' and (r->>'ends_at')::timestamptz > now() and r->>'free_name' is not null, 'the open trial for the member app: ' || coalesce(r::text, 'null'));
+  perform t_ok(dela_claim_trial_of(p_fl, 'attorney') is null, 'nothing on the other side');
+
   -- ---------- 9. The trial ends ----------
   update claims set trial_ends_at = now() + interval '1 day' where bd_member_id = 91001;
   perform dela_claim_trials_end();
@@ -133,6 +149,7 @@ begin
   perform t_ok((select plan_code = 'fl_free' and plan_source = 'bd' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the freelancer is back on Free');
   perform t_ok((select plan_code from side_profiles where person_id = p_at and side = 'attorney') = 'att_plus', 'a plan bought during the trial is kept');
   perform t_ok(((dela_claim_trials_end())->>'ended')::int = 0, 'ending runs once');
+  perform t_ok(dela_claim_trial_of(p_fl, 'freelancer') is null, 'an ended trial is not shown');
 
   -- ---------- 10. Signed in on the website before claiming (ChatGPT check 101, 2026-11-30) ----------
   -- Signing in on a claim plan makes a person with no workspace. That is not a claim: the listing stays claimable,
