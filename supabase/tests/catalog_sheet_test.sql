@@ -1,4 +1,4 @@
--- The Tech catalog follows a Google Sheet (migration 0200, brief docs/briefs/catalog-sheet.md): a read uses the same
+-- The Tech catalog follows a Google Sheet (migration 0201, brief docs/briefs/catalog-sheet.md): a read uses the same
 -- preview and confirm as an upload, an unchanged sheet makes no version, more removals than the setting wait for the
 -- Team, a problem is told once, and members' tools outside the catalog become suggestions without any member's name.
 -- Runs in a transaction that is rolled back. Run with tools/dbtest.sh.

@@ -7153,7 +7153,7 @@ export function claimPick(m: Record<string, unknown>) {
     first_name: t(m.first_name, 80), last_name: t(m.last_name, 80), company: t(m.company, 160),
     headline: stripContact(t(m.search_description, 300) || t(m.position, 300)).text.slice(0, 160),
     summary: stripContact(scrubCredentials(htmlToText(m.about_me, 6000)).text).text.slice(0, 4000),
-    website: web ? (/^https?:\/\//i.test(web) ? web : "https://" + web) : "", city: t(m.city, 80), state: t(m.state_code, 2).toUpperCase(),
+    website: web ? (/^https?:\/\//i.test(web) ? web : "https://" + web) : "", city: t(m.city, 80), state: t(m.state_code, 2).toUpperCase() || t(m.state_ln, 40),
     category: "", categories: [...(/^[0-9]{1,9}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
   };
 }
@@ -7414,6 +7414,56 @@ async function claimPrepareSave(ctx: Ctx, actor: string, rows: unknown, requestI
   }
   return { ok: true, saved: good.length, results, next: good.length ? "An owner approves them on the admin Pipeline page, card \"Prepared listings\". Nothing shows on the claim page before that." : "" };
 }
+// ---------- Step 101: public profiles (Stacey 2026-12-01: "The old profiles should never show") ----------
+// Every website profile page sends its visitor here (/profile?m=MEMBER, widget DELA-ClaimButton 2). A claim listing goes on
+// to its claim page; a freelancer or agency who shows in Talent gets the Talent profile as attorneys see it (no work
+// samples); anyone else gets a short card from the website listing. Never contact details or the member number back.
+async function publicProfile(ctx: Ctx) {
+  if (!(await rpc<boolean>(ctx, "dela_claim_hit", { p_key: "ip:" + await sha256Hex(ctx.ip || "none") }))) return json(ctx, { ok: false, reason: "too_soon" });
+  const bd = /^[0-9]{1,12}$/.test(str(ctx.url.searchParams.get("m"), 12)) ? Number(ctx.url.searchParams.get("m")) : 0;
+  if (!bd) return json(ctx, { ok: false, reason: "not_found" });
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+  const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bd);
+  if (!m.ok) return json(ctx, { ok: false, reason: m.status === 404 ? "not_found" : "website_unreachable" });
+  const mem = m.data as Record<string, unknown>;
+  if (String(mem.active ?? "") !== "2") return json(ctx, { ok: false, reason: "not_found" });
+  const plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  if (Object.values(plans).map(Number).filter((n) => n > 0).includes(Number(mem.subscription_id) || 0)) return json(ctx, { ok: true, mode: "claim" });
+  const r = await rpc<Record<string, any>>(ctx, "dela_public_profile", { p_bd: bd });
+  if (r?.mode === "profile") {
+    await withPhotos(ctx, [r]);
+    const posts = await bdMemberPosts(ctx, bd);
+    const promo = await bdPromotions(ctx, bd, posts), arts = await bdArticles(ctx, bd, posts);
+    promo.list = promo.list.map((x) => ({ ...x, title: stripContact(x.title).text, text: stripContact(x.text).text }));
+    delete r.bd_member_id; delete r.photo_file;
+    return json(ctx, { ok: true, mode: "profile", profile: { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok, articles: arts.list, articles_ok: arts.ok },
+      hire_url: "/dela?tab=talent&person=" + encodeURIComponent(String(r.person_id)) });
+  }
+  const p = claimPick(mem), plan = await rpc<Record<string, any> | null>(ctx, "dela_plan_for_bd", { p_bd: Number(mem.subscription_id) || 0 }).catch(() => null);
+  const kind = plan?.side === "attorney" ? "attorney" : String(mem.listing_type ?? "").toLowerCase() === "company" ? "agency" : "freelancer";
+  return json(ctx, { ok: true, mode: "card", card: { kind, name: kind === "agency" ? (p.company || [p.first_name, p.last_name].filter(Boolean).join(" ")) : [p.first_name, p.last_name].filter(Boolean).join(" "),
+    company: kind === "agency" ? "" : p.company, city: p.city, state: p.state, headline: p.headline } });
+}
+// The links the team shares: every claim listing on the website with its claim page address, and any member's page
+async function profileLinks(ctx: Ctx, actor: string) {
+  await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, ""), key = ctx.deps.env("BD_API_KEY");
+  const plans = (await rpc<Record<string, unknown>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const out: Array<Record<string, unknown>> = [];
+  let complete = true;
+  for (const plan of [...new Set(Object.values(plans).map(Number).filter((n) => n > 0))]) {
+    const r = await bdList(f(ctx), site, key, "/api/v2/user/get?property=subscription_id&property_value=" + plan, 20);
+    if (!r.ok) { if (r.status !== 404) complete = false; continue; }
+    for (const m of r.data) {
+      if (String(m.subscription_id) !== String(plan) || String(m.active ?? "") !== "2") continue;
+      const p = claimPick(m), bd = Number(m.user_id) || 0;
+      if (!bd) continue;
+      out.push({ bd_member_id: bd, name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company, company: p.company, city: p.city, state: p.state, url: site + "/claim?m=" + bd });
+    }
+  }
+  out.sort((a, b) => Number(b.bd_member_id) - Number(a.bd_member_id));
+  return { ok: true, complete, listings: out, profile_base: site + "/profile?m=", claim_base: site + "/claim?m=" };
+}
 async function claimListingRead(ctx: Ctx, actor: string, bd: number) {
   await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });
   const live = await claimListingLive(ctx, bd);
@@ -7421,7 +7471,8 @@ async function claimListingRead(ctx: Ctx, actor: string, bd: number) {
   const p = claimPick(live.member);
   const prep = await rpc<Record<string, any> | null>(ctx, "dela_claim_prepared_of", { p_bd: bd, p_any: true }).catch(() => null);
   return { ok: true, bd_member_id: bd, kind: live.kind, listing: { name: [p.first_name, p.last_name].filter(Boolean).join(" "), company: p.company, headline: p.headline, summary: p.summary, city: p.city, state: p.state, website: p.website, categories: p.categories },
-    prepared: prep ? { status: prep.status, sections: prep.body } : null, claimed: await rpc<boolean>(ctx, "dela_claim_taken", { p_bd: bd }).catch(() => false) };
+    prepared: prep ? { status: prep.status, sections: prep.body } : null, claimed: await rpc<boolean>(ctx, "dela_claim_taken", { p_bd: bd }).catch(() => false),
+    claim_page: (await setting(ctx, "site.url", "")).replace(/\/+$/, "") + "/claim?m=" + bd };
 }
 async function claimPreparedPreview(ctx: Ctx, actor: string, bd: number) {
   await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });
@@ -7655,6 +7706,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
   "/admin/claim-prepared": (c, a) => rpc(c, "dela_claim_prepared_list", { p_actor: a }),
+  "/admin/profile-links": (c, a) => profileLinks(c, a),
   "/admin/claim-prepared/preview": (c, a) => claimPreparedPreview(c, a, Math.trunc(Number(c.url.searchParams.get("bd"))) || 0),
   "/admin/referrals": (c, a) => rpc(c, "dela_admin_referrals", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
@@ -8860,6 +8912,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /public/security": return await securityFacts(ctx);
       case "POST /public/security/contact": return await securityContact(ctx);
       case "GET /public/claim": return await claimPublicGet(ctx);
+      case "GET /public/profile": return await publicProfile(ctx);
       case "POST /refer/start": return await referStart(ctx);
       case "GET /refer/me": return await referMe(ctx);
       case "POST /refer/sides": return await referSides(ctx);

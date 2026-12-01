@@ -98,7 +98,7 @@
         h("p", { text: "Lawfecta made this listing from public information. Claim it to make it yours, or ask us to remove it." })),
       profileBox ? null : listingCard(l),
       h("div", { class: "card", id: "cl-claim-card" },
-        h("h2", { text: "Is this you?" }),
+        h("h2", { text: "Claim this listing" }),
         h("p", { text: r.can_email
           ? "We will email a 6-digit code to " + (r.email_hint || "the address on this listing") + ". Only that inbox can claim or remove this listing. You do not need a password to claim it."
           : WORDS.cannot_email }),
@@ -176,10 +176,43 @@
       form)]);
   }
 
-  if (!params.c && !params.m) { plain("Claim your Lawfecta listing", WORDS.link_not_valid); return; }
+  /* Step 101, public profiles (Stacey 2026-12-01: "The old profiles should never show"): the website's profile pages send
+     visitors to /profile?m=MEMBER, served by this same widget. A claim listing goes on to its claim page; a member who
+     shows in Talent gets their Talent profile; anyone else a short card. No contact details. */
+  var onProfile = /\/profile\/?$/.test(location.pathname);
+  function profilePage(r) {
+    if (r.mode === "profile" && r.profile && D.profilePage) {
+      var box = h("div", { class: "tp", id: "pp-profile" });
+      D.profilePage(box, r.profile, { claim: false });
+      page([h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: r.profile.name }),
+          h("p", { text: "A legal professional on Lawfecta. Attorneys invite and hire through DELA, Lawfecta's workspace." })),
+        box,
+        h("div", { class: "card", id: "pp-hire" }, h("h2", { text: "Work with " + String(r.profile.name || "").split(" ")[0] }),
+          h("p", { text: "Attorneys on Lawfecta invite, message and hire from this profile in DELA. Sign in to continue." }),
+          h("div", { class: "cl-acts" }, h("a", { class: "btn blue", id: "pp-open", href: r.hire_url || "/dela" }, "Open in DELA")))]);
+      return;
+    }
+    var c = r.card || {}, place = [c.city, c.state].filter(Boolean).join(", ");
+    page([h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: c.name || "Lawfecta member" }),
+        h("p", { text: [{ attorney: "Attorney", agency: "Agency", freelancer: "Legal professional" }[c.kind] || "", c.company, place].filter(Boolean).join(", ") })),
+      h("div", { class: "card", id: "pp-card" }, c.headline ? h("p", { text: c.headline }) : null,
+        h("p", { class: "muted", text: c.kind === "attorney" ? "This attorney is a member of Lawfecta." : "This member's Lawfecta profile is not complete yet. Check back soon." }))]);
+  }
+  if (!params.c && !params.m) { plain(onProfile ? "Lawfecta profile" : "Claim your Lawfecta listing", onProfile ? "This profile address is not complete." : WORDS.link_not_valid); return; }
+  if (onProfile) {
+    page([h("p", { class: "muted", text: "Loading the profile..." })]);
+    api.get("/public/profile?m=" + encodeURIComponent(params.m)).then(function (r) {
+      if (r && r.ok && r.mode === "claim") { location.replace("/claim?m=" + encodeURIComponent(params.m)); return; }
+      if (!r || !r.ok) { plain("Lawfecta profile", r && r.reason === "too_soon" ? WORDS.too_soon : "This profile is not available."); return; }
+      profilePage(r);
+    }).catch(function () { plain("Lawfecta profile", "This page could not load. Please refresh the page."); });
+    return;
+  }
   page([h("p", { class: "muted", text: "Loading your listing..." })]);
   var path = params.c ? "/public/claim?c=" + encodeURIComponent(params.c) : "/public/claim?m=" + encodeURIComponent(params.m);
   api.get(path).then(function (r) {
+    /* A member who is not a claim listing (or is no longer one) has a profile page instead */
+    if (r && !r.ok && (r.reason === "not_claim" || r.reason === "claimed") && params.m) { location.replace("/profile?m=" + encodeURIComponent(params.m)); return; }
     if (!r || !r.ok) { plain("Claim your Lawfecta listing", WORDS[(r && r.reason) || "link_not_valid"] || WORDS.link_not_valid); return; }
     start(r);
   }).catch(function () { plain("Claim your Lawfecta listing", "This page could not load. Please refresh the page."); });
