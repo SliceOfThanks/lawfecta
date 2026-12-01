@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 105, 2026-12-01: monthly document export limits for attorney plans (branch claude/happy-thompson-bltbx8)
+- Stacey 2026-12-01: Free 3, Plus 15, Pro 30, Business unlimited exports a month. One export is one document in a month; the same document again that month, in any format, approved or draft, uses nothing more. Prices unchanged. Brief docs/briefs/step-105-export-limits.md.
+- Built: feature att.exports (attorney only; freelancer and agency libraries keep "exports"), new attorney plan versions with the line (migration 0215_attorney_export_limits.sql, copies each approved attorney plan and adds only att.exports), dela_pb_export counts once per counted person (the firm on Business), document and month. "Limit reached" pop-up with the reset date and "Upgrade". Subscription, Usage & Limits shows "Document exports per month" while counting is on. Help: "Export a document" updated (on the site, changed in the Help tab row, the seed only adds new articles).
+- Counting waits for the setting exports.own_library_counts (on for the test site with this release).
+- Tests: supabase/functions/api/export_limits_test.ts (7). Full API list 699 passed, every SQL test passed. Check file: docs/tests/step-105-export-limits-chatgpt-prompt.md.
+- FOR THE AI CREDITS CHAT (Stacey 2026-12-01: another chat changes the plans' AI credits): the attorney plan versions now carry att.exports. Make new plan versions by copying the approved version's rows (the 0051 and 0215 pattern), never from a fixed list, so att.exports stays. When decisions.json merges, run python3 tools/decisions.py again to rebuild docs/Decision_Sheet.md and 0003_seed_decisions.sql. Migration numbers 0210 (epic-noether, article writing) and 0215 (this step) are taken.
+
 ## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
 - 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
 - Cause of the wrong lower fees in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).
