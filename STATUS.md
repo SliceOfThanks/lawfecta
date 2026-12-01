@@ -53,6 +53,26 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Found: setting bd.articles_write_path is "/account/home", so "Write an article on the Lawfecta website" (freelancer's own profile) now lands on /dela. Waiting on Stacey: the right page, or empty to hide the button.
 - No DELA release needed: nothing in app, admin or api changed. Stacey pastes it once (docs/STACEY_NO_WEBSITE_DASHBOARD.md). Test: tests/pw/no-website-dashboard-test.js (24 checks, also with the script on one line), in GitHub Tests. rules_check now applies the widget rules to widgets/*.html too.
 - Not done yet: the plans without a /dela login redirect (Pro Founding Member, Agency Business Lifetime, Claim Listing) are covered by this script, but the website setting itself could also be changed to /dela.
+## 2026-12-01, evening: THE SITE RUNS f32cf0d (api function 201, migration 0220_claim_review_fixes applied with its hash checked and sealed, GitHub Tests run 46739634412), branch claude/magical-feynman-8uttow
+- Fixes after check 82d (report: details never reached the chat) and a code review: every answer of both connectors carries a "Details:" block, claim tools write rows, problems, sections and activity as lines; daily cap across running batches; the job re-checks dela_claim_may and closes a batch it may no longer run (dela_claim_batch_stop); busy website retried 10 times; a cut-short listing is linked; no angle brackets in plain fields; every row needs an email; bdList reads the website's 200 "User not found" as empty; hold refuses member drafts; Team activity first on Pipeline, stacked admin tables under 640 px.
+- Verified live: health ok; Team connector team_activity shows member numbers for profile sections and names on claims.
+- Final check prompt: docs/tests/final-connectors-claude-prompt.md (sent to Stacey). Michelle's SOP: Claude Docs "SOP: Claim listings with Claude (Lawfecta Team)".
+- Known nit: the count line can say "1 duplicates" (claimCountsText); fix in the next release.
+- Migration numbers: 0220 used; other chats use 0209, 0210, 0215. Pick 0221 or higher next.
+
+## 2026-12-01: ONE CHAT FOR CLAIM LISTINGS (Stacey: "two chats for claim listings, we need just one")
+- The chat on branch claude/magical-feynman-8uttow owns all claim listing work from now on: step 101 (claim in DELA, public profiles), step 82c/82d (claim listings through the Team connector). The claim chat (branch claude/awesome-noether-t8h571) stopped and handed over.
+- Live: code_version ae653e6 (contains 08d6610), api function 198. Switches claim_in_dela and claim_listings at everyone; claim.plan_ids freelancer 6, attorney 15, agency 16.
+- Done by Stacey, not through the BD connector prompt: "Listing Searchable" is off on the claim plans (her word, 2026-12-01), and her screenshot shows plan 15 "Attorney Claim Listing" and plan 16 "Agency Claim Listing", sign-ups disabled. docs/handoff/bd-claim-open-prompt.md is not needed.
+- Michelle: website admin invitation sent by Stacey 2026-12-01 to her team address (pending until she accepts). Growth role in DELA not given yet.
+- Open: pilot checks 101-3 (a claim trial ends after 7 days; test listings 716 to 719 end 2026-12-08) and 101-6 (the first real claim by a real person); 82d-1 and 82d-2 (check file step-82d-growth-claims, not run).
+
+## Step 82d, 2026-12-01: RELEASED (code_version 08d6610, api function 197, migration 0202_growth_claims applied with its hash checked and sealed, GitHub Tests run 46715354991), branch claude/magical-feynman-8uttow
+- Brief with all of Stacey's answers: docs/briefs/step-82d-growth-claim-listings.md. Growth (Michelle) uploads a sheet through the Team connector and the ready rows are created at once (claim.create_at_once); Growth corrects, takes down, makes claim links and writes profile sections (claim.growth_manages); sections show at once (claim.prepared_live_at_once). All three settings Yes, Confirmed. Every row needs an email address.
+- Admin, Pipeline page: "Team activity" card (a day; time, member #, what happened, who and role), "Uploaded by" on Listing batches. Team connector tool team_activity. Nothing is emailed (Stacey: no daily email).
+- The same day the claim chat (session 01JFUNqgM1SQbbeXB4LaaQVm) set claim_in_dela and claim_listings to everyone and claim.plan_ids agency = 16, on Stacey's word. It releases on top of 08d6610.
+- Check file: docs/tests/step-82d-growth-claims-claude-prompt.md (Claude with the Team connector, then the admin page). Not run yet. It creates two made-up listings and takes them down.
+- Next free migration number: 0203.
 
 ## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
 - Stacey 2026-12-01: the final test is NOT being run now. Moved to the 2027 review (docs/ROADMAP.md, "2027 review: Onboarding"); in between, collect members' bug reports (Userback, To do page, support email) in docs/reviews/onboarding-feedback-2027.md and fix only what stops a member from signing up.
