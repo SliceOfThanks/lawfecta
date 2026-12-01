@@ -6044,6 +6044,7 @@
   function pbFail(e) {
     if (e && e.reason === "playbook_limit") { limitPopup("playbooks"); return; }
     if (e && e.reason === "document_read_only") { limitPopup("read_only"); return; }
+    if (e && e.reason === "limit_reached" && isExportKey(e.feature)) { limitPopup("exports", e); return; }
     D.toast(app, e && e.reason ? failText(e) : D.errorText(e && e.message ? e.message : String(e)), true);
   }
   function okOr(r) { if (r && r.ok === false) throw r; return r; }
@@ -19556,13 +19557,15 @@
   // the website, which shows the exact charge before anything is paid.
   var subTab = "plan", subCycle = "month";
   var SUB_TABS = [["plan", "My Subscription", "Plan"], ["usage", "Usage & Limits", "Usage"], ["compare", "Compare Plans", "Compare"], ["billing", "Billing & History", "Billing"]];
+  // Step 105: attorney libraries count att.exports, freelancer and agency libraries count exports
+  function isExportKey(k) { return k === "exports" || k === "att.exports"; }
   // What reaching a limit means, in the member's words
   function limitMeans(key) {
     if (key === "actions" || key === "ai.runs") return "At the limit, DELA's AI stops until the reset date. Actions on your own AI key do not count.";
     if (key === "playbooks" || key === "att.playbooks_saved") return "At the limit, new documents cannot be saved. The ones you have stay, and you can still view, export and assign them.";
     if (key === "storage" || key === "storage.mb") return "At the limit, new uploads are refused until you delete files or move to a plan with more space.";
     if (key === "att.gigs_active") return "This counts gigs that are open at the same time, not how many you post in a month. Close or fill one to post another.";
-    if (key === "exports") return "At the limit, exports stop until the reset date.";
+    if (key === "exports" || key === "att.exports") return "At the limit, exports of new documents stop until the reset date. A document you already exported this month can be downloaded again in any format.";
     return "At the limit, adding another is refused until you remove one or change plan.";
   }
   function cyclePrice(p) {
@@ -19578,7 +19581,7 @@
     var feats = function (pl) { var o = {}; (pl.features || []).forEach(function (f) { o[f.key] = f; }); return o; };
     var a = cur ? feats(cur) : {}, b = feats(p), rows = [];
     Object.keys(b).forEach(function (k) {
-      if (k === "exports" && !r.exports_counted) return;
+      if (isExportKey(k) && !r.exports_counted) return;
       var from = a[k] ? planCell(a[k]) : "Not included", to = planCell(b[k]);
       if (from !== to) rows.push([D.featLabel(b[k]), from, to]);
     });
@@ -19610,7 +19613,7 @@
       if (me.side === "freelancer" && me.hire_gate) el.appendChild(h("p", { class: "notice", id: "sub-free-note", role: "note", text: me.hire_gate.needs_plan
         ? "Being on Lawfecta is free: your profile, being found by attorneys and sending proposals cost nothing. You need a " + (me.hire_gate.min_plan || "paid") + " subscription or higher only when an attorney chooses you and you accept the job."
         : "Your plan lets you accept a job as soon as an attorney chooses you." }));
-      var lines = quotaLines(u).filter(function (l) { return r.exports_counted || l.key !== "exports"; });
+      var lines = quotaLines(u).filter(function (l) { return r.exports_counted || !isExportKey(l.key); });
       var near = lines.filter(function (l) { return l.limit && usagePct(l.used, l.limit) >= warn; });
       var staff = r.plan_source === "staff_grant" && !r.claim_trial, upgradeUrl = r.upgrade_url || "/account/upgrade";
       // ----- Tabs -----
@@ -19691,7 +19694,7 @@
           var a = h("section", { class: "card", id: "sub-allows" }, h("h2", { text: "What your plan allows" }));
           a.appendChild(h("div", { class: "scroll" }, h("table", { class: "sub-table" }, h("caption", { class: "small muted", text: "Everything on " + r.plan_name }),
             h("thead", null, h("tr", null, h("th", { scope: "col", text: "What you get" }), h("th", { scope: "col", text: "Your plan allows" }))),
-            h("tbody", null, (me.entitlements || []).filter(function (e) { return r.exports_counted || e.key !== "exports"; }).map(function (e) { return h("tr", null, h("th", { scope: "row", text: D.featLabel(e) }), h("td", { text: allowText(e) })); })))));
+            h("tbody", null, (me.entitlements || []).filter(function (e) { return r.exports_counted || !isExportKey(e.key); }).map(function (e) { return h("tr", null, h("th", { scope: "row", text: D.featLabel(e) }), h("td", { text: allowText(e) })); })))));
           panel.appendChild(a);
         },
         compare: function () {
@@ -19706,7 +19709,7 @@
           if (!listed) all.appendChild(h("p", { class: "notice", text: "Your plan, " + r.plan_name + ", is not one of the standard plans below. To change it, contact the Lawfecta Team from Help." }));
           var grid = h("div", { class: "sub-grid" });
           (r.plans || []).forEach(function (p) {
-            var up = cur ? p.rank > cur.rank : true, pr = cyclePrice(p), feats = (p.features || []).filter(function (f) { return f.enabled && (r.exports_counted || f.key !== "exports"); });
+            var up = cur ? p.rank > cur.rank : true, pr = cyclePrice(p), feats = (p.features || []).filter(function (f) { return f.enabled && (r.exports_counted || !isExportKey(f.key)); });
             var box = h("div", { class: "sub-plan" + (p.current ? " current" : ""), "aria-current": p.current ? "true" : null },
               h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("h3", { style: "margin:0", text: shortPlan(p.name) }), p.current ? h("span", { class: "badge ready sub-mine", text: "✓ Your current plan" }) : null),
               h("p", { class: "sub-price", text: pr.big }), pr.small ? h("p", { class: "small muted", style: "margin:0", text: pr.small }) : null,
@@ -19724,7 +19727,7 @@
           panel.appendChild(all);
           // The full comparison: one table, every feature, every plan
           var keys = [], label = {};
-          (r.plans || []).forEach(function (p) { (p.features || []).forEach(function (f) { if (!r.exports_counted && f.key === "exports") return; if (!label[f.key]) { label[f.key] = D.featLabel(f); keys.push(f.key); } }); });
+          (r.plans || []).forEach(function (p) { (p.features || []).forEach(function (f) { if (!r.exports_counted && isExportKey(f.key)) return; if (!label[f.key]) { label[f.key] = D.featLabel(f); keys.push(f.key); } }); });
           var cell = function (p, k) { var f = (p.features || []).filter(function (x) { return x.key === k; })[0]; return f ? planCell(f) : "Not included"; };
           var full = h("section", { class: "card", id: "sub-full" }, h("h2", { text: "Full feature comparison" }),
             h("div", { class: "scroll" }, h("table", { class: "sub-table" }, h("caption", { class: "small muted", text: "Every " + (me.side === "attorney" ? "attorney" : "freelancer") + " plan, feature by feature" }),
@@ -19788,10 +19791,11 @@
     return el;
   }
   // The pop-up when an action hits a limit: Upgrade, or Not now (only that action stops)
-  function limitPopup(kind) {
+  function limitPopup(kind, r) {
     loadUsage(true).then(function (u) {
       var m = modal("Limit reached");
-      var text = kind === "playbooks" ? "You've saved " + (u ? u.playbooks.used + " of " + u.playbooks.limit : "all your") + " documents on " + (u ? u.plan.replace("Attorney ", "") : "your plan") + "." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to save more." : "")
+      var text = kind === "exports" ? "You have exported " + (r && r.limit !== undefined && r.limit !== null ? r.limit + (r.limit === 1 ? " document" : " documents") : "all the documents your plan allows") + " this month. Your exports reset on " + (r && r.resets_on ? D.date(r.resets_on) : "the 1st of next month") + ". You can still download a document you already exported this month, in any format." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to export more." : "")
+        : kind === "playbooks" ? "You've saved " + (u ? u.playbooks.used + " of " + u.playbooks.limit : "all your") + " documents on " + (u ? u.plan.replace("Attorney ", "") : "your plan") + "." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to save more." : "")
         : kind === "read_only" ? "This document is read-only on your plan. Upgrade to edit it. You can still view, export and assign it."
         : kind === "storage" ? "Your storage is full. Delete files or upgrade for more space."
         : "You've used this month's DELA actions. They reset on " + (u ? D.date(u.resets_on) : "the 1st of next month") + ", or upgrade for more.";

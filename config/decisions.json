@@ -224,7 +224,7 @@
     },
     {
       "key": "exports",
-      "side": "both",
+      "side": "freelancer",
       "label": "Playbook exports per month",
       "unit": "exports",
       "period": "month",
@@ -236,7 +236,23 @@
       },
       "status": "C",
       "source": "Stacey 2026-11-10 (undecided numbers answers); was: C-28; numbers are a suggestion by Claude",
-      "note": "Free members still earn the consultation export and the engagement playbook, and can buy single exports."
+      "note": "Free members still earn the consultation export and the engagement playbook, and can buy single exports. Since step 105 (Stacey 2026-12-01) attorney libraries use att.exports; this allowance is for freelancer and agency libraries."
+    },
+    {
+      "key": "att.exports",
+      "side": "attorney",
+      "label": "Document exports per month",
+      "unit": "exports",
+      "period": "month",
+      "values": {
+        "free": 3,
+        "plus": 15,
+        "pro": 30,
+        "business": null
+      },
+      "status": "C",
+      "source": "Stacey 2026-12-01 (step 105, export limits)",
+      "note": "One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on."
     },
     {
       "key": "calendar.connections",

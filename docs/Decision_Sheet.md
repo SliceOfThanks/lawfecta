@@ -33,10 +33,12 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Open Flex Gigs at one time | 1 | 3 | 10 | No cap | Confirmed | |
 | Saved playbooks | 3 | 15 | 50 | No cap | Confirmed | |
 | Team seats included | 1 | 1 | 1 | 3 | Confirmed | |
+| Document exports per month (per month) | 3 | 15 | 30 | No cap | Confirmed | |
 
 - Open Flex Gigs at one time: No numerical cap still keeps anti-spam and security safeguards.
 - Saved playbooks: Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced.
 - Team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
+- Document exports per month: One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on.
 
 ### Freelancer side
 
@@ -47,11 +49,13 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Running promotions at one time | 0 | 1 | 3 | No cap | Confirmed | |
 | Approved pitches to attorneys per month (per month) | 3 | 10 | 25 | 100 | Confirmed | |
 | Agency team seats included | 1 | 1 | 1 | 3 | Confirmed | |
+| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
 
 - Proposals sent per month: Business has no monthly cap but keeps spam and rate limits. Matches stay visible when the allowance runs out.
 - Published services at one time: Question 1: original 1/3/10 or revised 3/5/10. Revised shown (recommended).
 - Approved pitches to attorneys per month: Separate from the proposal allowance.
 - Agency team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
+- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports. Since step 105 (Stacey 2026-12-01) attorney libraries use att.exports; this allowance is for freelancer and agency libraries.
 
 ### Both sides (each side counts its own)
 
@@ -59,7 +63,6 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 |---|---|---|---|---|---|---|
 | Weighted AI credits per month on Lawfecta's key (attorneys) (per month) | 50 | 300 | 1000 | 2500 | Confirmed | |
 | Weighted AI credits per month on Lawfecta's key (freelancers and agencies) (per month) | 50 | 200 | 600 | 1500 | Confirmed | |
-| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
 | Connected calendars (Google or Outlook) | 1 | 2 | 5 | 10 | Confirmed | |
 | Webhook endpoints | 1 | 2 | 5 | 10 | Confirmed | |
 | File storage (attorneys) | 1024 | 10240 | 51200 | 204800 | Confirmed | |
@@ -67,7 +70,6 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Bring your own AI key (OpenAI or Claude) | Yes | Yes | Yes | Yes | Confirmed | |
 
 - Weighted AI credits per month on Lawfecta's key: Shown to members as DELA actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
-- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports.
 - File storage: values_by_side holds each side's numbers; values repeats the freelancer numbers for older readers. Attorney plans since step 9b (Stacey 2026-11-06), shared by the firm.
 
 ## 3. Engagement money

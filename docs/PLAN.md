@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-01): step 105, monthly document export limits for attorneys
+Free 3, Plus 15, Pro 30, Business unlimited; one document counts once a month. Brief docs/briefs/step-105-export-limits.md. Testing: check file docs/tests/step-105-export-limits-chatgpt-prompt.md. Next, if Stacey wants it: the "2 of 3 exports left this month" line under the export buttons (about an hour). Live: Stacey decides when exports.own_library_counts goes on for members.
 ## Newest (2026-12-01): step 106, freelancer and agency DELA actions 50 / 200 / 600 / 1,500, built and tested, waiting to go on the site after step 105 (export limits). Stacey updates the AI line on her widgets by hand (docs/handoffs/DELA-AI-Credits-Per-Plan.md). Review all AI limits after one month of real AI cost.
 ## Newest (2026-12-01, late): Write an article works again, RELEASED (code_version a614a86, api 199, migration 0210)
 Members never land on the website dashboard (head script DELA-No-Website-Dashboard 1.1.0, installed by Stacey; the account menu is hidden on /account pages). "Write an article on the Lawfecta website" opens /account/articles/add for website plans that may post (Plus, Pro, Business), with "Manage my articles"; Free sees an upgrade note. Needs real use: PILOT_CHECKS 69-3.
