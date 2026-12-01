@@ -24,6 +24,10 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   }
   if (url.hostname !== "bd.test") throw new Error("unexpected fetch " + url.href);
   if (siteDown) return Response.json({ status: "error", message: "down" }, { status: 503 });
+  if (url.pathname === "/api/v2/user/get" && url.searchParams.get("property") === "subscription_id") {
+    const rows = [...members.values()].filter((m) => String(m.subscription_id) === url.searchParams.get("property_value"));
+    return rows.length ? Response.json({ status: "success", message: rows }) : Response.json({ status: "error", message: "user not found" }, { status: 404 });
+  }
   if (url.pathname.startsWith("/api/v2/user/get/")) {
     const m = members.get(Number(url.pathname.split("/").pop()));
     return m ? Response.json({ status: "success", message: [m] }) : Response.json({ status: "error", message: "user not found" }, { status: 404 });
@@ -147,6 +151,27 @@ Deno.test("final pass: prepared sections are checked, wait as drafts, and show o
   const after = (await call("GET", "/public/claim?m=" + (BASE + 1))).body.profile;
   assertEquals([after.headline, after.services[0].title, !!after.services[0].example], ["Prepared headline", "Prepared service", false], "approved sections replace the examples");
   assert(!after.example_parts.includes("headline"));
+});
+
+Deno.test("public profiles: a claim listing goes to its claim page; anyone else gets a card, never contact details", async () => {
+  assertEquals((await call("GET", "/public/profile?m=" + (BASE + 1))).body.mode, "claim");
+  const c = await call("GET", "/public/profile?m=" + (BASE + 5));
+  assertEquals([c.body.ok, c.body.mode, c.body.card.name], [true, "card", "Claim5 Person5"]);
+  const text = JSON.stringify(c.body);
+  for (const bad of [`claim${BASE + 5}@site.example`, "555-0100", "555-0199", String(BASE + 5)]) assert(!text.includes(bad), "never on the public page: " + bad);
+  assertEquals((await call("GET", "/public/profile?m=" + (BASE + 6))).body.reason, "not_found", "an inactive member has no page");
+  assertEquals((await call("GET", "/public/profile?m=abc")).body.reason, "not_found");
+});
+
+Deno.test("profile links: the team lists every claim listing with its claim page link", async () => {
+  const r = await call("GET", "/admin/profile-links", undefined, grower);
+  assertEquals(r.body.ok, true);
+  const ids = (r.body.listings as Array<Record<string, any>>).map((x) => x.bd_member_id);
+  assert(ids.includes(BASE + 1) && ids.includes(BASE + 2) && !ids.includes(BASE + 5) && !ids.includes(BASE + 6), "claim plans only, active only: " + ids.join(","));
+  const one = (r.body.listings as Array<Record<string, any>>).find((x) => x.bd_member_id === BASE + 1);
+  assertEquals(one?.url, "https://bd.test/claim?m=" + (BASE + 1));
+  assertEquals(r.body.profile_base, "https://bd.test/profile?m=");
+  assert(!JSON.stringify(r.body).includes("@site.example"), "no email addresses");
 });
 
 Deno.test("the page shows the listing without contact details", async () => {

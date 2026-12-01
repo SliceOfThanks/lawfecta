@@ -38,6 +38,12 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
     const body = (() => { try { return route.request().postDataJSON(); } catch { return null; } })();
     if (u.pathname === "/bootstrap") return j({ commit: "test", base: "https://cdn.test" });
     if (u.pathname === "/public/claim") return u.searchParams.get("m") === "1" ? j(LISTING) : j({ ok: false, reason: "link_not_valid" });
+    if (u.pathname === "/public/profile") {
+      const m = u.searchParams.get("m");
+      if (m === "1") return j({ ok: true, mode: "claim" });
+      if (m === "3") return j({ ok: true, mode: "profile", profile: Object.assign({}, LISTING.profile, { name: "Pat Real", example_parts: [], services: [{ title: "Real service", for_whom: "", price_from_cents: 5000, price_to_cents: null, unit: "hour" }], promotions: [], articles: [] }), hire_url: "/dela?tab=talent&person=abc" });
+      return j({ ok: true, mode: "card", card: { kind: "attorney", name: "Ann Atty", company: "Atty Law", city: "Dallas", state: "TX", headline: "" } });
+    }
     if (u.pathname === "/public/claim/code") return j({ ok: true, sent_to: "ja***@example.com" });
     if (u.pathname === "/public/claim/confirm") return body.code === "123456" ? j({ ok: true, kind: "freelancer", email_hint: "ja***@example.com", set_token: "tok", forgot_url: "/login", trial_started: true, trial_plan: "Pro", trial_days: 7 }) : j({ ok: false, reason: "code_wrong" });
     if (u.pathname === "/public/claim/password") return j({ ok: true, login_url: "/login" });
@@ -78,6 +84,18 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
   await type("#cl-pw", "good-password-42"); await page.locator("#dela-claim .dela-host #cl-pw-save").click(); await page.waitForTimeout(200);
   ok((await text()).includes("Your password is saved"), "the password is saved");
   await page.screenshot({ path: path.join(SHOTS, "claim-page-saved.png") });
+
+  // Public profiles (Stacey 2026-12-01): the website's profile pages come here instead of the old profile
+  await page.goto("https://site.test/profile?m=3");
+  await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && h.shadowRoot.querySelector("#pp-profile .tp-head"); }, null, { timeout: 10000 });
+  ok((await text()).includes("Pat Real") && (await text()).includes("Real service") && !(await q(".tp-example")) && await q("#pp-open"), "a member who shows in Talent gets the Talent profile, with no examples, and an Open in DELA button");
+  ok(!(await q("#tp-invite-btn")) && !(await q("#cl-claim")), "no attorney buttons and no claim buttons on a public profile");
+  await page.goto("https://site.test/profile?m=4");
+  await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && h.shadowRoot.querySelector("#pp-card"); }, null, { timeout: 10000 });
+  ok((await text()).includes("Ann Atty") && (await text()).includes("Attorney, Atty Law, Dallas, TX"), "anyone else gets a short card");
+  await page.goto("https://site.test/profile?m=1");
+  await page.waitForURL(/claim\?m=1$/, { timeout: 10000 });
+  ok(true, "a claim listing's profile address goes on to its claim page");
 
   await page.goto("https://site.test/claim?m=2");
   await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && /not valid/.test(h.shadowRoot.textContent); }, null, { timeout: 10000 });
