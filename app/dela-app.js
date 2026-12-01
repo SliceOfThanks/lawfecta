@@ -19208,6 +19208,12 @@
       startArea("st-experience", "Experience", "experience", { rows: 3, field: "experience", ph: "One role or fact per line, newest first." }));
     var s4 = startScreen4();
     while (s4.firstChild) sec.appendChild(s4.firstChild);
+    // The agreement stays on this screen for an agency owner (the freelancer's own path asks it beside Finish)
+    var agree = h("input", { type: "checkbox", id: "st-agree" });
+    agree.checked = !!b.acknowledged;
+    agree.addEventListener("change", function () { b.acknowledged = agree.checked; startTouch(); });
+    sec.appendChild(h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", text: "The agreement" })),
+      h("label", { class: "st-check" }, agree, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." }))));
     sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency can post gigs once your own check has passed."));
     sec.appendChild(dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. DELA asks for the check when you click \"Finish\" on the next screen."));
     return sec;
