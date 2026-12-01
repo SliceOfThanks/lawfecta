@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 106, 2026-12-01: freelancer and agency DELA actions per plan, built and tested, NOT yet on the site (branch claude/ecstatic-hypatia-tiu697)
+- Stacey 2026-12-01 approved: freelancers and agencies Free 50, Plus 200, Pro 600, Business 1,500 DELA actions a month (were 25, 100, 300, 1,000). Attorneys unchanged: 50, 300, 1,000, 2,500 shared by the firm. Brief docs/briefs/step-106-freelancer-ai-credits.md.
+- Migration 0212_freelancer_ai_credits.sql: new approved version of each fl_* plan with only ai.runs changed (price and 5% fee copied), old version retired, decision_log row. Safe to run twice. Does not touch att_* plans or exports (another chat's step 105).
+- config/decisions.json: ai.runs and storage.mb hold each side's numbers in values_by_side (tools/decisions.py reads them). ai.runs values stays 25/100/300/1000 because that is what the committed widget files show: Stacey 2026-12-01 said not to rebuild the widgets; she edits her installed widgets from docs/handoffs/DELA-AI-Credits-Per-Plan.md.
+- Tests: usage_test.ts checks all eight plans' DELA actions and 5% fee and that decisions.json matches. Local: dbtest passed, 692 API tests passed, widget tests passed.
+- ChatGPT check: docs/tests/step-106-ai-credits-chatgpt-prompt.md (freelancer then attorney, Subscription page). Pilot check AI-1.
+
 ## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
 - 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
 - Cause of the wrong lower fees in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).

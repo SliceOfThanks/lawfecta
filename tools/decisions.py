@@ -51,6 +51,11 @@ def show(item):
     return f"{v} {unit}".strip()
 
 
+def values_for(l, side):
+    """A limit's values for one side: values_by_side when the two sides differ (Stacey 2026-12-01), else values."""
+    return (l.get("values_by_side") or {}).get(side) or l["values"]
+
+
 def limit_cell(v):
     if v is True:
         return "Yes"
@@ -105,9 +110,11 @@ def build_md(c):
         out.append("| Limit | Free | Plus | Pro | Business | Status | Your decision |")
         out.append("|---|---|---|---|---|---|---|")
         for l in rows:
-            v = l["values"]
             per = " (per month)" if l["period"] == "month" else ""
-            out.append(f"| {l['label']}{per} | {limit_cell(v['free'])} | {limit_cell(v['plus'])} | {limit_cell(v['pro'])} | {limit_cell(v['business'])} | {STATUS_WORD[l['status']]} | |")
+            parts = [("attorney", " (attorneys)"), ("freelancer", " (freelancers and agencies)")] if l.get("values_by_side") else [(side, "")]
+            for s, who in parts:
+                v = values_for(l, s)
+                out.append(f"| {l['label']}{who}{per} | {limit_cell(v['free'])} | {limit_cell(v['plus'])} | {limit_cell(v['pro'])} | {limit_cell(v['business'])} | {STATUS_WORD[l['status']]} | |")
         out.append("")
         notes = [l for l in rows if l.get("note")]
         for l in notes:
@@ -197,7 +204,7 @@ def build_sql(c):
             for l in c["limits"]:
                 if l["side"] not in (side, "both"):
                     continue
-                v = l["values"][t]
+                v = values_for(l, side)[t]
                 if isinstance(v, bool):
                     vals.append(f"({q(l['key'])}, {'true' if v else 'false'}, null)")
                 elif v is None:

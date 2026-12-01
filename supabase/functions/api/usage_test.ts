@@ -86,8 +86,20 @@ Deno.test("the new numbers: Free 3 documents, 50 credits, 1 GB; Business unlimit
   assertEquals([b.playbooks.limit, b.actions.limit, b.storage.limit_bytes], [null, 2500, 204800 * 1048576]);
   const plus = await one("select pf.quota_limit l from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'ai.runs'");
   assertEquals(plus.l, 300);
-  const fl = await one("select pf.quota_limit l from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'fl_free' and v.status = 'approved' and pf.feature_key = 'ai.runs'");
-  assertEquals(fl.l, 25, "freelancer limits are unchanged");
+  // Stacey 2026-12-01 (step 106): DELA actions a month per plan, attorney and freelancer side each their own
+  const ai = await pool.query("select v.plan_code c, pf.quota_limit l, v.fee_bps f from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code ~ '^(att|fl)_(free|plus|pro|business)$' and v.status = 'approved' and pf.feature_key = 'ai.runs' order by 1");
+  assertEquals(Object.fromEntries(ai.rows.map((r: any) => [r.c, Number(r.l)])), {
+    att_business: 2500, att_free: 50, att_plus: 300, att_pro: 1000,
+    fl_business: 1500, fl_free: 50, fl_plus: 200, fl_pro: 600,
+  }, "AI credits per plan");
+  assert(ai.rows.every((r: any) => Number(r.f) === 500), "every plan keeps the 5% fee");
+  // The record on GitHub says the same as the plans (config/decisions.json, values_by_side)
+  const dec = JSON.parse(await Deno.readTextFile(new URL("../../../config/decisions.json", import.meta.url)));
+  const runs = dec.limits.find((l: any) => l.key === "ai.runs");
+  for (const r of ai.rows as any[]) {
+    const side = r.c.startsWith("att_") ? "attorney" : "freelancer";
+    assertEquals(runs.values_by_side[side][r.c.split("_")[1]], Number(r.l), "decisions.json matches " + r.c);
+  }
   // Stacey 2026-11-13: freelancer Pro and Business storage are whole GB (5,120 and 20,480 MB), so the page reads "5 GB" and "20 GB"
   const fs = await pool.query("select v.plan_code c, pf.quota_limit l from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code in ('fl_pro', 'fl_business') and v.status = 'approved' and pf.feature_key = 'storage.mb' order by 1");
   assertEquals(fs.rows.map((x: any) => [x.c, Number(x.l)]), [["fl_business", 20480], ["fl_pro", 5120]]);

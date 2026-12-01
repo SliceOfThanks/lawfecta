@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-01): step 106, freelancer and agency DELA actions 50 / 200 / 600 / 1,500, built and tested, waiting to go on the site after step 105 (export limits). Stacey updates the AI line on her widgets by hand (docs/handoffs/DELA-AI-Credits-Per-Plan.md). Review all AI limits after one month of real AI cost.
+
 ## Newest (2026-12-01): the Tech catalog follows a Google Sheet, RELEASED (code_version 2181615, migration 0201_catalog_sheet)
 Brief docs/briefs/catalog-sheet.md. The Team edits the catalog in the Google Sheet "Lawfecta Tech Catalog (DELA)"; DELA reads it hourly and on "Read the sheet now", with the same checks as an upload; members' own tools become suggestions for the sheet. Waiting on Stacey: publish the Tools tab and save the link (and, for suggestions on the sheet, the Apps Script and CATALOG_SHEET_SECRET). SOP for the Team: docs/sops/tech-catalog-sop.md. Needs testing: PILOT_CHECKS CS-1 to CS-3.
 
