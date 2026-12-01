@@ -31,6 +31,13 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
 
+## 2027 review: Onboarding (Stacey 2026-12-01: "I am unable to test right now - add to 2027 roadmap to work on this and collect feedback in between from users on bugs, issues etc")
+Onboarding ("Get started" for attorneys, freelancers and agencies, with the license, LinkedIn and business checks) is built and live (31d150f and later). The one final ChatGPT test was not run. Until the 2027 review:
+- Collect what members report instead of testing: bugs and problems through Userback (the website's feedback button; DELA tells Userback who the member is), the Lawfecta Team's To do page, and support emails. Keep a running list in docs/reviews/onboarding-feedback-2027.md (what happened, which side, the date, Userback link), no member data beyond what is needed to follow up.
+- Fix anything that stops a member from finishing sign-up as it comes in (that is not left for 2027). Everything else waits for the review.
+- 2027 review: read the collected reports, fix them together, then run the final test docs/tests/final-onboarding-chatgpt-prompt.md (with its notes; refresh the prepared test data first: the open gig, the Clio note "Write the note" in the admin Tech catalog page, the test accounts) and fix what it finds.
+- Pilot checks still open for onboarding stay in docs/PILOT_CHECKS.md and are filled in from real use.
+
 ## 2027 review: Help Center (Stacey 2026-11-29: "only do the tooltips and anything that is critical - otherwise add it to roadmap for 2027 review")
 The member side of the Help Center is built and on the site for the access list (92 guides, Learn more on pages and in the "?" tips). Left for the 2027 review, none built:
 - Turn the Help Center on for everyone (admin area, Switches page, "Help Center"), Stacey's call after the pilot.

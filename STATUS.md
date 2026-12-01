@@ -8,6 +8,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 ## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
+- Stacey 2026-12-01: the final test is NOT being run now. Moved to the 2027 review (docs/ROADMAP.md, "2027 review: Onboarding"); in between, collect members' bug reports (Userback, To do page, support email) in docs/reviews/onboarding-feedback-2027.md and fix only what stops a member from signing up.
 - Released 31d150f (api function 192; migrations 0196, 0198, 0199 applied with 1302c1d): the check 96c fixes, the QA review fixes (docs/reviews/qa-review-2026-11-30.md), the onboarding final pass of the other chat (0195) and the claim work (0197) kept, the phone layout fix 3aab77d put back after 1302c1d had briefly taken it off, and the Ask DELA license card fix. GitHub Tests runs 46582628834 and 46665216742.
 - Final test: docs/tests/final-onboarding-chatgpt-prompt.md (42 steps, 5 logins, dry run of every step passed locally) with notes beside it. Prepared: open gig 3f94364b-03d8-4284-a0ec-def22bfc1c4c "Discovery responses for a divorce (final test)" of the test attorney; Clio help address confirmed and blocked, Team materials ready; Stacey clicks "Write the note" for Clio before the run. During the run Claude runs the two SQL blocks of the notes when Stacey says "attorney signed up" and "agency signed up".
 
