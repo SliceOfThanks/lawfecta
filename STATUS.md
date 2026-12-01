@@ -9,6 +9,12 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 RELEASE TIMING (2026-11-29): two chats release to the same site. Right before dela_code_release, read the live code_version again and confirm your commit contains it (git merge-base --is-ancestor <live> <yours>). If the live version changed in the last 15 minutes and is not in your commit, merge first and test again. On 2026-11-29 a Help Center release (552edd0) and step 96b-3 (63932b1) went out 33 seconds apart and the second took the first off the pages until 3222ceb combined them.
 
+## 2026-12-01: THE SITE RUNS 3aab77d (pages only, GitHub Tests run 46582528792), branch claude/mobile-inbox-formatting-0af19a
+- Phone layout fix after Stacey's screenshots. It is 9007893 (the claim final pass) plus one commit. No migration and no function change; the next free migration number is unchanged.
+- Inbox: the two columns were chosen once at draw time (matchMedia at 1000px), so a page drawn wide then narrowed kept them and squeezed names to one letter per line. The styles now set the columns by width, the page repaints when the width crosses 1000px (inboxLay), and the date drops under a long name.
+- Projects > Gigs and Engagements: the filter buttons shared a line with the search box and were squeezed to one word per line. New class pj-filters: the buttons take their own line when room runs short, the search box goes full width under them on a phone.
+- Test: tests/pw/phone-lists-test.js (12 checks; fails on the old code).
+
 ## 2026-11-30, later: THE SITE RUNS 9a13278 (pages only, GitHub Tests run 46515751784), branch claude/step-2a-ai-keys-voice-files
 - It is 07210e8 (the other chat's release, migration 0192) plus the custom plans card wording after check 45 (16 of 16 PASS; report and what was done in docs/tests/step-97b-custom-plans-chatgpt-notes.md). No migration and no function change: the function still imports app.ts from the earlier release, whose app.ts is the same. The next free migration number is 0193.
 - Onboarding review handoffs for ChatGPT (Stacey 2026-11-30): docs/tests/onboarding-review-{freelancer,attorney,agency}-chatgpt-prompt.md, READY copies 46, 47 and 48 in her folder. Each creates its own account with one of the three never-used listed test addresses (test_members extended to 2026-12-14), runs "Get started" and writes a design review. Reports not back yet. Deleting those three accounts afterwards needs Stacey's word.
