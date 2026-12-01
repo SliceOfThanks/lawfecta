@@ -6044,7 +6044,7 @@
   function pbFail(e) {
     if (e && e.reason === "playbook_limit") { limitPopup("playbooks"); return; }
     if (e && e.reason === "document_read_only") { limitPopup("read_only"); return; }
-    if (e && e.reason === "limit_reached" && isExportKey(e.feature)) { limitPopup("exports", e); return; }
+    if (e && e.reason === "limit_reached" && isExportKey(e.feature)) { limitPopup("exports", e); refreshExportsLeft(); return; }
     D.toast(app, e && e.reason ? failText(e) : D.errorText(e && e.message ? e.message : String(e)), true);
   }
   function okOr(r) { if (r && r.ok === false) throw r; return r; }
@@ -6843,9 +6843,31 @@
     area.appendChild(h("div", { class: "card" }, h("p", { class: "small muted", text: "Every file shows the version and date in its footer, so older copies are easy to spot." + (lib.pb.playbook.status !== "approved" ? " This version is not approved yet, and the footer says so." : "") }),
       formats.map(function (fm) {
         return h("div", { class: "row", style: "margin:8px 0" }, h("button", { class: "blue small", style: "min-width:170px", onclick: function () { doExport(fm[0]); } }, fm[1]), h("span", { class: "small muted", text: fm[2] }));
-      })));
+      }), exportsLeftLine()));
   }
 
+  // Step 105b: "N of M document exports left this month" under the export buttons, only while exports are counted
+  // (the allowance says so) and the plan has a number. A re-download of a document already exported this month is free.
+  function exportsLeftText() {
+    var e = ent(me.side === "attorney" ? "att.exports" : "exports");
+    if (!e || !e.counted || !e.enabled || e.unlimited || !(e.limit > 0)) return "";
+    var left = e.remaining === null || e.remaining === undefined ? Math.max(e.limit - (e.used || 0) - (e.reserved || 0), 0) : e.remaining;
+    var firm = e.shared ? " for your firm" : "";
+    if (left <= 0) {
+      var d = new Date(), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      return "No document exports left this month" + firm + ". They reset on " + D.date(next.getFullYear() + "-" + String(next.getMonth() + 1).padStart(2, "0") + "-01") + ". Documents you already exported this month still download.";
+    }
+    return left + " of " + e.limit + " document exports left this month" + firm + ". Downloading a document again this month is free.";
+  }
+  function exportsLeftLine() { var t = exportsLeftText(); return t ? h("p", { class: "small muted ex-left", role: "status", style: "margin:4px 0 0", text: t }) : null; }
+  // After an export (or the limit box), read the allowances again and update every line on the page
+  function refreshExportsLeft() {
+    return api.get("/me").then(function (r) {
+      if (r && r.me && r.me.entitlements) me.entitlements = r.me.entitlements;
+      var t = exportsLeftText();
+      Array.prototype.forEach.call(app.querySelectorAll(".ex-left"), function (el) { el.textContent = t; el.style.display = t ? "" : "none"; });
+    }).catch(function () { /* the line stays as it was */ });
+  }
   function doExport(format, which) {
     var w = format === "pdf" ? window.open("", "_blank") : null;
     api.post("/playbooks/export", { id: lib.pb.playbook.id, format: format, which: which || "", request_id: newId() }).then(function (r) {
@@ -6867,7 +6889,7 @@
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       D.toast(app, "Downloaded " + r.name);
-    }).catch(function (e) { if (w) w.close(); pbFail(e); });
+    }).then(refreshExportsLeft).catch(function (e) { if (w) w.close(); pbFail(e); });
   }
 
   // ---------- Import from Scribe ----------
@@ -16682,6 +16704,7 @@
     if (acts.children.length) card.appendChild(acts);
     card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px" }, h("span", { class: "small", text: "Export the approved version: " }),
       [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].map(function (f) { return h("button", { class: "ghost small", type: "button", onclick: function () { doExport(f[0], "approved"); } }, f[1]); })));
+    var exLeftA = exportsLeftLine(); if (exLeftA) card.appendChild(exLeftA);
     area.appendChild(card);
     // The quality check's notes on the approved version, read-only (step 8b, retest R04 follow-up: the Library's
     // "N quality notes" link opens here for an approved document). Acting on them means a new draft.
@@ -16887,6 +16910,7 @@
     var ex = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:6px" }, h("span", { class: "small", text: draftEx ? "Export this draft (marked DRAFT on every page): " : "Export: " }),
       [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].map(function (f) { return h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { dpThen(function () { doExport(f[0], draftEx ? "draft" : ""); }); } }, f[1]); }));
     qp.appendChild(ex);
+    var exLeftQ = exportsLeftLine(); if (exLeftQ) qp.appendChild(exLeftQ);
     return qp;
   }
 

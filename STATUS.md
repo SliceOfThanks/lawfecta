@@ -7,6 +7,14 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
+- Stacey: "build the exports left line". Brief docs/briefs/step-105b-exports-left-line.md (Claude's answers recorded).
+- Under every export row on a document: "2 of 3 document exports left this month. Downloading a document again this month is free."; at 0 "No document exports left this month. They reset on <date>. Documents you already exported this month still download."; "for your firm" when a count is shared; no line on an unlimited plan or with counting off. It updates after each export and after the "Limit reached" box (the page reads /me again).
+- Migration 0225_exports_left_line.sql: each export allowance in the entitlements answer carries "counted" (the setting exports.own_library_counts). Wording change by pg_get_functiondef and replace (dela_patch no longer exists), safe to run twice, keeps the pinned search path. No server function change.
+- Help "Export a document": one sentence about the line. Test: tests/pw/export-limits-test.js (16 checks).
+- Handoff for the pricing widgets (exports in each plan, what counts, where to change): docs/handoffs/DELA-Export-Limits-for-Pricing-Widgets.md.
+- Note: since step 105 counting also applies the shared "exports" allowance to agency libraries; all three agencies on the site are on Business (agency), 15 a month.
+
 ## Step 105, 2026-12-01: monthly document export limits for attorney plans, RELEASED (code_version 9655cac, migration 0215, GitHub Tests run 46745952064), branch claude/happy-thompson-bltbx8
 - Released on Stacey's word ("I just want it launched ASAP"). 9655cac = 031097c (step 106) + step 105. Migration 0215 read from DELA's store and checked by its hash, applied and sealed; dela_code_release with a note; server function NOT deployed (api 201 at the claim listings chat's f32cf0d stays). Setting exports.own_library_counts turned on. Help article export-a-document saved as version 2 on the site. Health ok.
 - Checked on the live data inside a rolled-back test: the test attorney at 29 of 30 exports one document (30), the same document again in Word is free, a second document is refused (limit 30, resets 2027-01-01), the first again at the limit downloads; nothing was left behind.

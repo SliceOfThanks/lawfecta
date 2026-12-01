@@ -81,19 +81,27 @@ const ATT = 4430;
     // ---------- The first export of a document counts once ----------
     s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${a}`); p = s.page;
     t = await waitFor(p, "Export the approved version:", 15000);
+    // Step 105b: the line under the export buttons
+    ok(t.includes("3 of 3 document exports left this month. Downloading a document again this month is free."), "before any export: 3 of 3 left");
     let dl = p.waitForEvent("download");
     await click(p, "Markdown");
     ok((await dl).suggestedFilename().endsWith(".md"), "the first document downloads");
     ok(await used() === 1, "it counts 1");
+    t = await waitFor(p, "2 of 3 document exports left this month");
+    ok(true, "after one export the line says 2 of 3 left, without a reload");
     dl = p.waitForEvent("download");
     await click(p, "Word");
     ok((await dl).suggestedFilename().endsWith(".docx"), "the same document in Word downloads");
     ok(await used() === 1, "the same document again this month uses nothing");
+    await p.waitForTimeout(800);
+    t = await text(p);
+    ok(t.includes("2 of 3 document exports left this month") && !t.includes("1 of 3"), "a re-download leaves the line at 2 of 3");
 
     // ---------- At the limit: a second document opens "Limit reached" ----------
     await sql(`update quota_usage set used = 3 where person_id = '${ids.att}' and feature_key = 'att.exports' and period_start = dela_period_start('month'); select 1`);
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${b}`);
-    await waitFor(p, "Export the approved version:", 15000);
+    t = await waitFor(p, "Export the approved version:", 15000);
+    ok(t.includes("No document exports left this month. They reset on ") && t.includes("Documents you already exported this month still download."), "at the limit the line says none are left, the reset date and that re-downloads work");
     await click(p, "Markdown");
     t = await waitFor(p, "Limit reached");
     ok(t.includes("You have exported 3 documents this month. Your exports reset on ") && t.includes("You can still download a document you already exported this month, in any format."), "the box says how many, when they reset, and that re-downloads still work");
@@ -119,6 +127,13 @@ const ATT = 4430;
     t = await waitFor(p, "Document exports per month");
     ok(t.includes("3 of 3 this month"), "the Usage tab shows 3 of 3 this month");
     await shot(p, "export-limit-usage");
+
+    // ---------- Counting off: no line ----------
+    await sql("update settings set value = 'false' where key = 'exports.own_library_counts'; select 1");
+    await s.ctx.close();
+    s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${a}`); p = s.page;
+    t = await waitFor(p, "Export the approved version:", 15000);
+    ok(!t.includes("document exports left this month") && !t.includes("No document exports left"), "with counting off there is no line");
     console.log(`\nexport-limits-test: ${passed} checks passed`);
   } catch (e) {
     if (p) await shot(p, "export-limits-FAILED").catch(() => {});
