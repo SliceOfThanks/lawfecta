@@ -7476,8 +7476,16 @@ async function claimListingRead(ctx: Ctx, actor: string, bd: number) {
 async function claimPreparedPreview(ctx: Ctx, actor: string, bd: number) {
   await rpc(ctx, "dela_claim_prepared_list", { p_actor: actor });
   const live = await claimListingLive(ctx, bd);
-  if (!live.ok) return { ok: false, reason: live.reason };
-  return { ok: true, kind: live.kind, profile: live.kind === "attorney" ? null : await claimProfile(ctx, bd, live.kind, live.member, true) };
+  if (live.ok) return { ok: true, kind: live.kind, claimed: false, profile: live.kind === "attorney" ? null : await claimProfile(ctx, bd, live.kind, live.member, true) };
+  if (live.reason !== "not_claim") return { ok: false, reason: live.reason };
+  // Fix (check 101 final): a claimed listing is no longer on a claim plan, so the preview refused it. The team still
+  // sees what the claim page showed: the listing as the website has it now, with the prepared sections.
+  const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), bd);
+  if (!m.ok) return { ok: false, reason: m.status === 404 ? "not_on_website" : "website_unreachable" };
+  const mem = m.data as Record<string, unknown>;
+  const after = ((await rpc<Record<string, any> | null>(ctx, "dela_setting", { p_key: "claim.after_claim" }).catch(() => null)) ?? {}) as Record<string, any>;
+  const kind = Number(mem.subscription_id) === Number(after.attorney?.bd_plan) ? "attorney" : String(mem.listing_type ?? "").toLowerCase() === "company" ? "agency" : "freelancer";
+  return { ok: true, kind, claimed: true, profile: kind === "attorney" ? null : await claimProfile(ctx, bd, kind, mem, true) };
 }
 // One listing as the website has it now. Contact details are not passed on: outreach addresses stay on the website.
 async function teamListing(ctx: Ctx, bd: number): Promise<{ ok: boolean; row?: Record<string, string>; error?: string }> {
