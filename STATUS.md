@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
+- 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
+- Cause of the wrong 4%, 3.5% and 3% in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).
+- Fix on claude/wonderful-allen-srw9kh (from claude/step-2a-ai-keys-voice-files): the widget builder reads the one fee (fee.client_bps, fee.freelancer_bps) and refuses to build if any plan lists another fee; widgets and the ChatGPT handoff rebuilt (5% everywhere, current limits); rules_check rule one-platform-fee checks decisions.json, widgets, docs/handoffs and docs/help. Use docs/handoffs/DELA-Plans-Widgets-ChatGPT-Handoff.md from this branch, not from claude/kind-archimedes-x1917a.
+- Open: bring main up to date so no session starts from the old numbers (needs Stacey's yes).
+
 ## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
 - Stacey 2026-12-01: the final test is NOT being run now. Moved to the 2027 review (docs/ROADMAP.md, "2027 review: Onboarding"); in between, collect members' bug reports (Userback, To do page, support email) in docs/reviews/onboarding-feedback-2027.md and fix only what stops a member from signing up.
 - Released 31d150f (api function 192; migrations 0196, 0198, 0199 applied with 1302c1d): the check 96c fixes, the QA review fixes (docs/reviews/qa-review-2026-11-30.md), the onboarding final pass of the other chat (0195) and the claim work (0197) kept, the phone layout fix 3aab77d put back after 1302c1d had briefly taken it off, and the Ask DELA license card fix. GitHub Tests runs 46582628834 and 46665216742.

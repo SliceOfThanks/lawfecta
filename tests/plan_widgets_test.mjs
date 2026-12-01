@@ -73,3 +73,24 @@ test("ChatGPT handoff document is current and holds every widget and link line",
     }
   }
 });
+
+// Fix (Stacey 2026-12-01): the platform fee is 5% on every plan, for attorneys, freelancers and agencies. No plan lowers it.
+test("every widget shows the one platform fee and no other percent", () => {
+  const one = { attorney: d.sections.flatMap((s) => s.items).find((i) => i.key === "fee.client_bps").value, freelancer: d.sections.flatMap((s) => s.items).find((i) => i.key === "fee.freelancer_bps").value };
+  const onDisk = Object.keys(files).map((f) => [f + " (committed)", readFileSync(join(OUT_DIR, f), "utf8")]);
+  for (const [f, body] of [...Object.entries(files), ...onDisk]) {
+    const shown = [...body.matchAll(/Platform fee[^<]*<\/span><span>([0-9.]+)%/g)].map((m) => Number(m[1]) * 100);
+    assert.ok(shown.length >= 4, f + " shows no platform fee");
+    for (const bps of shown) assert.ok(bps === one.attorney || bps === one.freelancer, f + " shows a platform fee of " + bps / 100 + "%");
+  }
+  for (const doc of [handoff(d, files), readFileSync(join(OUT_DIR, "..", "..", HANDOFF), "utf8")]) for (const bad of ["4% fee", "3.5% fee", "3% fee", ">4%<", ">3.5%<", ">3%<"]) assert.ok(!doc.includes(bad), "handoff shows " + bad);
+});
+
+test("the builder refuses a plan whose fee differs from the one platform fee", () => {
+  const bad = JSON.parse(JSON.stringify(d));
+  bad.plans.freelancer.fee_bps.pro = 350;
+  assert.throws(() => build(bad), /platform fee/i);
+  const bad2 = JSON.parse(JSON.stringify(d));
+  bad2.plans.attorney.fee_bps.business = 300;
+  assert.throws(() => build(bad2), /platform fee/i);
+});

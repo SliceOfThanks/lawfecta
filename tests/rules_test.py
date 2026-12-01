@@ -44,6 +44,18 @@ class RulesTest(unittest.TestCase):
         ok = "<div></div>\n<script>\n  var a = 'https://cdn.jsdelivr.net/gh/' + x;\n  /* a note */\n  go();\n</script>\n<?php // php notes are fine ?>"
         self.assertEqual(self.rules({"widgets/DELA-Claim.php": ok}), [])
 
+    def test_one_platform_fee(self):
+        # Fix (Stacey 2026-12-01): 5% on every plan, both sides, agencies included. No plan lowers it.
+        def cfg(fl_pro):
+            return ('{"sections": [{"items": [{"key": "fee.client_bps", "value": 500}, {"key": "fee.freelancer_bps", "value": 500}]}],'
+                    ' "plans": {"attorney": {"fee_bps": {"free": 500, "pro": 500}}, "freelancer": {"fee_bps": {"free": 500, "pro": %d}}}}' % fl_pro)
+        self.assertEqual(self.rules({"config/decisions.json": cfg(350)}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg(500)}), [])
+        widget = "<li><span>Platform fee (your side)</span><span>%s</span></li>"
+        self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "3.5%"}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg(500), "docs/handoffs/X.md": "Pro $29 a month (4% fee)"}), ["one-platform-fee"])
+        self.assertEqual(self.rules({"config/decisions.json": cfg(500), "widgets/pricing/X.html": widget % "5%"}), [])
+
     def test_helper_widget_shape(self):
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1;"}), ["helper-widget"])
         self.assertEqual(self.rules({"widgets/DELA-Auth.php": "<?php echo 1; ?>"}), [])

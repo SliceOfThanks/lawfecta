@@ -61,8 +61,23 @@ def is_test(f):
     return f.startswith("tests/") or "/tests/" in f or f.endswith("_test.ts") or f.endswith("_test.mjs") or f.endswith("_test.py")
 
 
+FEE_TEXT = re.compile(r"fee[^.%]{0,60}?([0-9]+(?:\.[0-9]+)?)%|([0-9]+(?:\.[0-9]+)?)% ?(?:platform )?fee", re.I)
+FEE_TEXT_DIRS = ("widgets/", "docs/handoffs/", "docs/help/")
+
+
+def one_fee_pcts():
+    """The platform fee is the same on every plan (Stacey 2026-12-01). Returns the allowed percents from config/decisions.json."""
+    try:
+        d = json.loads(read("config/decisions.json"))
+        items = {i["key"]: i["value"] for s in d.get("sections", []) for i in s.get("items", [])}
+        return {items["fee.client_bps"] / 100, items["fee.freelancer_bps"] / 100}
+    except Exception:
+        return set()
+
+
 def check(files):
     problems = []
+    fee_pcts = one_fee_pcts()
 
     def add(f, n, rule, msg):
         problems.append(f"{f}:{n}  [{rule}] {msg}")
@@ -70,6 +85,26 @@ def check(files):
     for f in files:
         text = read(f)
         lines = text.split("\n")
+
+        # One platform fee on every plan (Stacey 2026-12-01). Only a custom plan Stacey creates may differ, and it lives in the database.
+        if f == "config/decisions.json":
+            try:
+                d = json.loads(text)
+                items = {i["key"]: i["value"] for sec in d.get("sections", []) for i in sec.get("items", [])}
+                for side, key in (("attorney", "fee.client_bps"), ("freelancer", "fee.freelancer_bps")):
+                    for tier, bps in (d.get("plans", {}).get(side, {}).get("fee_bps") or {}).items():
+                        if bps != items.get(key):
+                            add(f, 1, "one-platform-fee", f"The {side} {tier} plan lists a fee of {bps / 100:g}%. The platform fee is {items.get(key, 0) / 100:g}% on every plan ({key}); no standard plan lowers it.")
+            except (ValueError, KeyError, TypeError):
+                pass
+        if f.startswith(FEE_TEXT_DIRS) and fee_pcts:
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" in line:
+                    continue
+                for m in FEE_TEXT.finditer(line):
+                    v = float(m.group(1) or m.group(2))
+                    if v not in fee_pcts:
+                        add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The fee is {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} on every plan; no plan lowers it.")
 
         # BD widget rules
         if f.startswith("widgets/") and f.endswith((".php", ".html")):

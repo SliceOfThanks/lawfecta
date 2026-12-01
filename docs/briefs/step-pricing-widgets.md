@@ -34,7 +34,7 @@ Visitors need to see what each plan costs and includes before they join. Separat
 - Phone screens: cards stack and nothing scrolls sideways.
 
 ## Settings and switches it uses
-config/decisions.json: plans (monthly_cents, fee_bps, business names), plans.annual (ten times monthly), limits with status C, fees.floor_cents_per_party, trial.days, trial.tier, seats.extra_monthly_cents. No switches; the widgets only show information.
+config/decisions.json: plans (monthly_cents, business names), fee.client_bps and fee.freelancer_bps (the one platform fee, 5% on every plan; the build stops if any plan's fee_bps differs), plans.annual (ten times monthly), limits with status C, fees.floor_cents_per_party, trial.days, trial.tier, seats.extra_monthly_cents. No switches; the widgets only show information.
 
 ## Questions to make it better (answered by Stacey, 2026-12-01)
 1. What should the Agency widget show? Answer: the same four freelancer plans, in agency wording.
