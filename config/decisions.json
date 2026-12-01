@@ -31,9 +31,9 @@
       },
       "fee_bps": {
         "free": 500,
-        "plus": 400,
-        "pro": 350,
-        "business": 300
+        "plus": 500,
+        "pro": 500,
+        "business": 500
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)"
@@ -48,9 +48,9 @@
       },
       "fee_bps": {
         "free": 500,
-        "plus": 400,
-        "pro": 350,
-        "business": 300
+        "plus": 500,
+        "pro": 500,
+        "business": 500
       },
       "status": "C",
       "source": "Stacey, Decision Register v1.1 (2026-10-26)"

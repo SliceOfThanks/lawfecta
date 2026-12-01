@@ -18,9 +18,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Plan | Attorney monthly | Freelancer monthly | Fee per side | Status | Your decision |
 |---|---|---|---|---|---|
 | Free | $0 | $0 | 5% | Confirmed | |
-| Plus | $19 | $12 | 4% | Confirmed | |
-| Pro | $49 | $29 | 3.5% | Confirmed | |
-| Business (firm / agency) | $99 | $59 | 3% | Confirmed | |
+| Plus | $19 | $12 | 5% | Confirmed | |
+| Pro | $49 | $29 | 5% | Confirmed | |
+| Business (firm / agency) | $99 | $59 | 5% | Confirmed | |
 
 - Yearly prices: Yearly price is 10 times the monthly price (two months free). Status: Confirmed. Your decision: ______
 
