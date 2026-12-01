@@ -689,8 +689,8 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     // A plan given by the Lawfecta Team in DELA while the website plan is Free (3): the website refuses, so no button
     const signIn = (plan: string) => pool.query("select dela_audit('member', $1, 'sign_in', 'session', 'test', $2::jsonb, '')", [fNurse.id, JSON.stringify({ side: "freelancer", bd_plan_id: plan, plan_mapped: true })]);
     await signIn("3");
-    const team = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
-    assertEquals([team.articles_write, team.articles_min_plan, team.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
+    const teamPlan = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([teamPlan.articles_write, teamPlan.articles_min_plan, teamPlan.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
     await signIn("7");
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "after upgrading on the website (signed in with plan 7) the button is back");
     await pool.query("update settings set value = '[]' where key = 'bd.articles_plans'");
