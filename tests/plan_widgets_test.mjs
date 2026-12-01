@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, loadDecisions, OUT_DIR } from "../tools/build_plan_widgets.mjs";
+import { build, handoff, loadDecisions, OUT_DIR, HANDOFF } from "../tools/build_plan_widgets.mjs";
 
 const d = loadDecisions();
 const files = build(d);
@@ -60,4 +60,16 @@ test("every plan has a signup link slot and a button", () => {
 test("each widget has its own id and link list so two can share a page", () => {
   const ids = Object.values(files).map((b) => b.split("<div id=\"")[1].split("\"")[0]);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("ChatGPT handoff document is current and holds every widget and link line", () => {
+  const doc = handoff(d, files);
+  assert.equal(readFileSync(join(OUT_DIR, "..", "..", HANDOFF), "utf8"), doc, "handoff is out of date; run node tools/build_plan_widgets.mjs");
+  assert.ok(!doc.includes(String.fromCharCode(8212)), "no em dashes in what Stacey reads");
+  for (const [f, body] of Object.entries(files)) {
+    assert.ok(doc.includes(body.trimEnd()), "handoff misses the full code of " + f);
+    for (const line of body.split("\n").filter((l) => l.startsWith("  att_") || l.startsWith("  fl_"))) {
+      assert.ok(doc.includes("| `" + line.trim() + "` |"), "handoff misses link line " + line.trim() + " for " + f);
+    }
+  }
 });
