@@ -1330,12 +1330,13 @@ D.openTab = function (getUrl, onFail, opts) {
       x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + x.timezone + " time") : null,
       org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
       x.available_now || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
+    var hasActs = !!(acts.bookmark || acts.call || acts.msg || acts.invite || (self && !dirty && o.photoEdit));
     var head = h("div", { class: "card tp-head" },
-      h("div", { class: "tp-head-grid" },
+      h("div", { class: "tp-head-grid", style: hasActs ? null : "grid-template-columns:auto minmax(0,1fr)" },
         x.photo_url ? h("img", { class: "talent-photo tp-photo", src: x.photo_url, alt: "Photo of " + x.name }) : h("span", { class: "talent-photo tp-photo none", "aria-hidden": "true", text: String(x.name || "?").trim().charAt(0).toUpperCase() }),
         h("div", null, h("h1", { style: "margin:0", text: x.name }),
           o.nameNote && /\s[A-Z]\.$/.test(x.name || "") ? h("div", { class: "small muted", id: "tp-name-note", text: "The last name shows once you have hired this freelancer." }) : null, headBox, h("div", { class: "tp-meta" }, meta)),
-        h("div", { class: "tp-head-acts" }, self && !dirty && o.photoEdit ? o.photoEdit() : null,
+        !hasActs ? null : h("div", { class: "tp-head-acts" }, self && !dirty && o.photoEdit ? o.photoEdit() : null,
           h("div", { class: "row tp-top-acts", style: "gap:8px;flex-wrap:wrap;justify-content:flex-end" }, acts.bookmark ? h("span", { id: "tp-bookmark", class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, acts.bookmark) : null, acts.call || null, acts.msg || null),
           acts.invite ? h("div", { class: "talent-acts tp-invite" }, acts.invite) : null)));
     host.appendChild(head);

@@ -17,7 +17,11 @@ const widget = fs.readFileSync(path.join(ROOT, "widgets/DELA-Claim.php"), "utf8"
 const html = widget.slice(widget.indexOf("?>") + 2).replace(/https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/api/, "https://api.test")
   .split("\n").map((l) => l.trim()).join("  ");
 const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", trial_words: "Claiming is free. You start on the Free plan with a 7-day Pro trial.",
-  listing: { kind: "freelancer", name: "Jane Para", company: "", city: "Austin", state: "TX", category: "", description: "Ten years of litigation support.", website: "" } };
+  listing: { kind: "freelancer", name: "Jane Para", company: "", city: "Austin", state: "TX", category: "", description: "Ten years of litigation support.", website: "" },
+  profile: { ok: true, person_id: null, name: "Jane Para", headline: "Litigation paralegal", summary: "Ten years of litigation support.", experience: "Paralegal at a firm - 5 years", education: "", practice_areas: ["Litigation"], software: [], skills: ["Discovery drafting"],
+    services: [{ title: "Discovery responses", for_whom: "Small firms", price_from_cents: 4500, price_to_cents: 6500, unit: "hour", example: true }], categories: [], timezone: "", hours: "", capacity_hours_week: null, state: "TX", company: "", agencies: [],
+    availability: "available", available_now: true, readiness: "", verification: "", reviews: { count: 0, average: null }, samples_allowed: false, samples: [], photo_url: "", images: {},
+    promotions: [{ title: "10% off your first project", text: "New clients get 10% off.", code: "WELCOME10", ends: "", example: true }], articles: [{ title: "Five things", text: "A short checklist.", at: "", example: true }], articles_ok: true, example_parts: ["experience", "skills"] } };
 
 (async () => {
   const browser = await chromium.launch();
@@ -49,6 +53,14 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
   await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && h.shadowRoot.querySelector("#cl-claim"); }, null, { timeout: 10000 });
   ok((await text()).includes("Jane Para") && (await text()).includes("7-day Pro trial"), "the widget runs with its script on one line and shows the listing");
   ok(!(await text()).includes("@example.com") || (await text()).includes("ja***@example.com"), "only a hint of the email");
+  ok(await q("#cl-profile .tp-head") && await q("#tp-tab-services") && await q("#tp-tab-reviews"), "final pass: the listing shows as its Talent profile, with the same header and tabs");
+  ok((await text()).includes("Sections marked Example show what you could add") && await q(".tp-example"), "final pass: examples are marked");
+  ok(!(await q("#tp-invite-btn")) && !(await q("#tp-bookmark")), "no attorney buttons on the claim page");
+  await click("#tp-tab-services"); await page.waitForTimeout(150);
+  ok((await text()).includes("Discovery responses") && (await text()).includes("WELCOME10"), "the Services tab shows services and promotions");
+  await click("#tp-tab-reviews"); await page.waitForTimeout(150);
+  ok((await text()).includes("Reviews from attorneys show here after your first completed job"), "no example reviews: the Reviews tab says how reviews come");
+  await page.screenshot({ path: path.join(SHOTS, "claim-page-profile.png"), fullPage: true });
 
   await click("#cl-claim");
   await page.waitForTimeout(200);
