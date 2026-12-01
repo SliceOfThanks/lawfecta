@@ -4905,6 +4905,7 @@
     form.pfGo(prof.sec || form.pfSecs[0][0], false);
     if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
     if (!att && r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
+    if (!att && r.articles_on) panels["public"].appendChild(section(articlesEditCard(r), "sec-articles"));
     // ----- Matching and verification (freelancer), firm and verification (attorney) -----
     var m = panels.match;
     m.appendChild(statusCard(st));
@@ -5537,6 +5538,24 @@
     var done = h("button", { class: "ghost small", type: "button", id: "prepared-done" }, "I have added these");
     done.addEventListener("click", function () { done.disabled = true; api.post("/profile/prepared/done", {}).then(function () { prof.data = null; draw(); }).catch(function (e) { done.disabled = false; D.toast(app, D.errorText(e.message), true); }); });
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
+    return card;
+  }
+  // Stacey 2026-12-01: "Your articles" on the profile editor, so a freelancer finds article writing without opening the
+  // preview. Same links and plan rule as the Articles tab of the profile (dela_article_links on the server).
+  function articlesEditCard(r) {
+    var card = h("div", { class: "card" }, h("h2", { text: "Your articles" }),
+      h("p", { class: "small muted", text: "Write community articles on the Lawfecta website to show attorneys what you know. Published articles show on your profile under Articles, usually within the hour. Do not include confidential client information." }));
+    var see = h("button", { class: "ghost small", type: "button", id: "pf-articles-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "articles"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my articles on my profile");
+    if (r.articles_write) {
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+        h("a", { class: "btn small blue", id: "pf-articles-write", href: r.articles_write, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
+        r.articles_manage ? h("a", { class: "btn small ghost", id: "pf-articles-manage", href: r.articles_manage, target: "_blank", rel: "noopener" }, "Manage my articles") : null, see));
+      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
+    } else {
+      if (r.articles_min_plan) card.appendChild(h("p", { class: "small", id: "pf-articles-plan", text: "Writing community articles on the Lawfecta website comes with the " + r.articles_min_plan + " membership or higher on the website." }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+        r.articles_min_plan ? h("a", { class: "btn small blue", id: "pf-articles-upgrade", href: r.articles_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website") : null, see));
+    }
     return card;
   }
   function docsCard() {
@@ -11410,7 +11429,7 @@
       }
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
-        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write,
+        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };

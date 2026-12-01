@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-01, late): Write an article works again, RELEASED (code_version a614a86, api 199, migration 0210)
+Members never land on the website dashboard (head script DELA-No-Website-Dashboard 1.1.0, installed by Stacey; the account menu is hidden on /account pages). "Write an article on the Lawfecta website" opens /account/articles/add for website plans that may post (Plus, Pro, Business), with "Manage my articles"; Free sees an upgrade note. Needs real use: PILOT_CHECKS 69-3.
 ## Newest (2026-12-01): step 82d, Growth runs claim listings through the Team connector, RELEASED (code_version 08d6610, migration 0202)
 Brief docs/briefs/step-82d-growth-claim-listings.md. Testing: check file docs/tests/step-82d-growth-claims-claude-prompt.md, not run. Waiting on Stacey: give Michelle the Growth role and a website admin login (for login as member); run the check. Needs work: nothing known.
 

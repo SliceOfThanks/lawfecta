@@ -2559,7 +2559,10 @@ async function profileGet(ctx: Ctx) {
   // Step 101: promotions and articles the Lawfecta Team prepared for a claimed listing, until the member adds them
   const preparedPosts = s.side === "freelancer" ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_posts_of", { p_person: s.person_id }).catch(() => null) : null;
   const postsWrite = preparedPosts ? await setting(ctx, "bd.articles_write_path", "") : "";
-  return json(ctx, { ...r, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
+  const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
+  const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
+  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // What the member's Lawfecta listing holds now, to offer (never copied without the member choosing it)
@@ -4120,7 +4123,16 @@ async function freelancerProfile(ctx: Ctx) {
   }
   delete r.bd_member_id;
   return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok,
-    ...(arts ? { articles: arts.list, articles_ok: arts.ok, articles_write: String(r.person_id) === s.person_id ? await setting(ctx, "bd.articles_write_path", "") : "" } : {}) });
+    ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
+}
+// The author's own links to write and manage articles on the website, only when their plan may write one there
+// (Stacey 2026-12-01; settings bd.articles_plans, bd.articles_write_path, bd.articles_manage_path). Anyone else gets none.
+async function articleLinks(ctx: Ctx, person: string) {
+  const none = { articles_write: "", articles_manage: "", articles_min_plan: "", articles_upgrade: "" };
+  if (!person) return none;
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: person }).catch(() => null);
+  if (!l) return none;
+  return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
 // ---------- Step 73: team work, with no gig ----------
