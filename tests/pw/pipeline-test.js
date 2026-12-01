@@ -107,8 +107,9 @@ async function teamRequest() {
         ('00000000-0000-4000-8000-0000000082c1', 2, 'attorney', 'Ned', 'Needs', 'Needs Law', 'Waco', 'Texas', '', '', '', 'invalid', 'The state must be its two letters, for example TX.'); select 1`);
     await dela(p).getByRole("button", { name: "Pipeline", exact: true }).first().click();
     await dela(p).locator("#pipe-claims tbody tr").first().waitFor({ timeout: 15000 });
-    st = await sr(p, `const t = r.querySelector("#pipe-claims tbody tr"); return { state: t.children[1].innerText.trim(), rows: t.children[2].innerText.trim() }`);
-    ok(st.state === "Waiting for an owner" && st.rows === "1 ready, 1 with problems", "a checked batch waits for an owner, with its counts: " + st.rows);
+    st = await sr(p, `const t = r.querySelector("#pipe-claims tbody tr"); return { by: t.children[1].innerText.trim(), state: t.children[2].innerText.trim(), rows: t.children[3].innerText.trim() }`);
+    const ownerName = (await sql(`select display_name from people where bd_member_id = ${OWNER}`))[0].display_name;
+    ok(st.by === ownerName && st.state === "Waiting to be created" && st.rows === "1 ready, 1 with problems", "a batch that has not started shows who uploaded it, that it waits, and its counts: " + JSON.stringify(st));
     await dela(p).locator("#pipe-claims").getByRole("button", { name: "Open", exact: true }).first().click();
     await dela(p).locator("#claims-approve").waitFor({ timeout: 15000 });
     st = await sr(p, `const d = r.querySelector("#claims-detail"); return { text: d.innerText, btn: d.querySelector("#claims-approve").innerText }`);
@@ -127,6 +128,17 @@ async function teamRequest() {
     await dela(p).locator("#pipeline-page").waitFor({ timeout: 20000 });
     ok((await sr(p, `return r.querySelector("#pipeline-page h1").textContent.trim()`)).startsWith("Pipeline"), "someone with only the role \"growth\" lands on the Pipeline page");
     ok(await sr(p, `return !r.querySelector("#pipe-add-card button[disabled]") && !!r.querySelector("#pipe-list tbody tr")`), "and can read it");
+    // Step 82d (Stacey 2026-12-01): Growth makes claim links, and the day's activity says member number, what happened and who
+    await dela(p).locator("#claim-links-make").waitFor({ timeout: 15000 });
+    ok(await dela(p).locator("#claim-links-make").isVisible(), "growth sees \"Make claim links\" while the setting allows it");
+    const ownerName2 = (await sql(`select display_name from people where bd_member_id = ${OWNER}`))[0].display_name;
+    await dela(p).locator("#act-table tbody tr").first().waitFor({ timeout: 15000 });
+    const acts = await sr(p, `return [...r.querySelectorAll("#act-table tbody tr")].map((t) => [...t.children].map((c) => c.innerText.trim()))`);
+    ok(acts.some((c) => c[1] === "4822" && c[2].startsWith("Taken off the pipeline list") && c[3].startsWith(ownerName2)) && acts.some((c) => c[2].startsWith("Sheet started") && c[3].startsWith(ownerName2)),
+      "the Team activity card lists today's actions with the member number, what happened and who did it: " + JSON.stringify(acts.slice(0, 4)));
+    await dela(p).locator("#act-day").fill("2020-01-01");
+    await dela(p).locator("#act-none").waitFor({ timeout: 15000 });
+    ok(true, "another day shows \"Nothing happened on this day.\"");
     await s.ctx.close();
     s = await open(browser, "DELA-App", GROWTH, "&tab=home"); p = s.page;
     ok(!(await sr(p, `return [...r.querySelectorAll(".nl-side .nl-item")].map((b) => b.innerText.trim())`)).includes("Members"), "the role opens nothing in the member app: no Members page in the menu");

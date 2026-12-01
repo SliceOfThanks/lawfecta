@@ -19,7 +19,12 @@ const listing = (bd: number): Record<string, string> | null => ({
   [W(2)]: { user_id: String(W(2)), first_name: "Ben", last_name: "Brooks", company: "Brooks Injury Law", website: "https://brooks.example", city: "Dallas", state_code: "TX", filename: "texas/dallas/ben-brooks", subscription_id: "15", signup_date: "2026-11-02 10:00:00", profession_id: "39" },
   [W(3)]: { user_id: String(W(3)), first_name: "Cy", last_name: "Chen", company: "Chen Estates", website: "", city: "Reno", state_code: "NV", filename: "nevada/reno/cy-chen", subscription_id: "15", signup_date: "2026-11-03 10:00:00", profession_id: "" },
   [W(4)]: { user_id: String(W(4)), first_name: "Dee", last_name: "Diaz", company: "Diaz Law", website: "https://diaz.example", city: "Miami", state_code: "FL", filename: "florida/miami/dee-diaz", subscription_id: "11", signup_date: "2026-10-01 10:00:00", profession_id: "40" },
-} as Record<number, Record<string, string>>)[bd] ?? null;
+} as Record<number, Record<string, string>>)[bd] ?? createdListing(bd);
+// Step 82d: a listing the test created on the website can be read back, as on the real website
+function createdListing(bd: number): Record<string, string> | null {
+  const f = bdCreated[bd - W(40) - 1];
+  return f ? { user_id: String(bd), first_name: f.first_name ?? "", last_name: f.last_name ?? "", company: f.company ?? "", website: f.website ?? "", city: f.city ?? "", state_code: f.state_code ?? "", filename: "texas/austin/" + String(bd), subscription_id: f.subscription_id ?? "", active: f.active ?? "2", signup_date: "2026-12-01 10:00:00", profession_id: "" } : null;
+}
 // Lawfecta's own AI, as the drafting path calls it: what it was sent is kept, and it answers with a short SOP that
 // carries a password and an email address, which must not survive
 const prompts: string[] = [];
@@ -145,7 +150,7 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   const init = await mcp("/mcp/admin", ownerTok, "initialize", { protocolVersion: "2025-06-18" });
   assertEquals(init.body.result.serverInfo.name, "lawfecta-dela-team");
   const names = ((await mcp("/mcp/admin", ownerTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
-  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "pipeline_counts"]);
+  assertEquals(names, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "playbook_prefill", "gig_draft_from_playbook", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"]);
   assert(!names.some((n) => /send|email_|post_|hire|pay|delete/.test(n)), "no tool sends, posts, hires, pays or deletes");
   // A team token opens nothing on the members' connector; a member token opens nothing here
   assertEquals((await mcp("/mcp", ownerTok, "tools/list")).status, 401, "the team token is refused by the members' connector");
@@ -159,7 +164,12 @@ Deno.test("connecting: only the Team address makes a team connection, only a tea
   const g = await signIn(growth, BASE + "/mcp/admin/");
   assertEquals(g.shown.role, "growth"); growthTok = g.token;
   const gNames = ((await mcp("/mcp/admin", growthTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
-  assert(gNames.length === 12 && gNames.includes("claim_listing_read") && !gNames.includes("claim_prepare_save") && gNames.includes("claim_batch_status") && gNames.includes("claim_links_status") && !gNames.includes("claim_links_make") && !gNames.includes("claim_batch_check") && !gNames.includes("claim_listing_remove") && !gNames.includes("playbook_prefill") && !gNames.includes("gig_draft_from_playbook"), "growth reads the pipeline and records outreach; preparing playbooks is the owner's");
+  // Step 82d (Stacey 2026-12-01): with claim.growth_manages Yes, growth also creates, corrects, takes down, makes links and prepares
+  assertEquals(gNames, ["pipeline_rules", "pipeline_add", "attorney_find", "attorney_record", "outreach_mark", "pipeline_stalled", "pipeline_gigs", "claim_batch_status", "claim_batch_check", "claim_listing_fix", "claim_listing_remove", "claim_links_make", "claim_listing_read", "claim_prepare_status", "claim_prepare_save", "claim_links_status", "team_activity", "pipeline_counts"], "growth runs claim listings; preparing playbooks stays the owner's");
+  await pool.query("update settings set value = 'false' where key = 'claim.growth_manages'");
+  const gNo = ((await mcp("/mcp/admin", growthTok, "tools/list")).body.result.tools as Array<Record<string, any>>).map((t) => t.name);
+  await pool.query("update settings set value = 'true' where key = 'claim.growth_manages'");
+  assert(gNo.length === 13 && gNo.includes("team_activity") && gNo.includes("claim_listing_read") && !gNo.includes("claim_prepare_save") && gNo.includes("claim_batch_status") && gNo.includes("claim_links_status") && !gNo.includes("claim_links_make") && !gNo.includes("claim_batch_check") && !gNo.includes("claim_listing_remove") && !gNo.includes("playbook_prefill") && !gNo.includes("gig_draft_from_playbook"), "with No, growth reads the pipeline and records outreach; changing claim listings and preparing playbooks is the owner's");
   for (const m of [support, plainAtt, fl]) {
     const x = await signIn(m, BASE + "/mcp/admin");
     assertEquals([x.shown.role, x.decide.reason, x.token], ["", "not_on_team", ""], "someone without the role cannot approve a team connection");
@@ -373,7 +383,8 @@ Deno.test("a playbook is prepared from the firm's public website, waits, and lan
   assertEquals((await call("GET", "/playbooks/get?id=" + pb.id, plainAtt.token)).body.prepared, undefined);
 });
 
-Deno.test("claim listings: the agent's rows become a draft, only an owner's click creates them, and nobody is emailed", async () => {
+Deno.test("claim listings with the 82d settings No: the agent's rows become a draft, only an owner's click creates them, and nobody is emailed", async () => {
+  await pool.query("update settings set value = 'false' where key in ('claim.growth_manages', 'claim.create_at_once', 'claim.prepared_live_at_once')");
   const row = (o: Record<string, unknown>) => ({ kind: "attorney", first_name: "Eve", last_name: "Estrada", company: "Estrada Law", city: "Austin", state: "TX", website: "https://estrada.example", description: "Family law firm in Austin.", source_url: "https://estrada.example/about", email: "eve@estrada.example", ...o });
   const rows = [row({}), row({ first_name: "Finn", last_name: "Fox", company: "Fox Law", website: "https://fox.example", source_url: "https://fox.example", email: "" }),
     { kind: "agency", company: "Gable Staffing", state: "TX", city: "Dallas", website: "https://gable.example", source_url: "https://gable.example", email: "hello@gable.example" },
@@ -391,7 +402,7 @@ Deno.test("claim listings: the agent's rows become a draft, only an owner's clic
   const by = (n: number) => (b.rows as Array<Record<string, any>>).find((x) => x.row === n)!;
   assertEquals([b.status, b.counts], ["draft", { ready: 2, invalid: 5, duplicate: 1 }]);
   assertEquals([by(1).status, by(7).status, by(6).status], ["ready", "ready", "duplicate"]);
-  assert(/no placeholder domain/.test(by(2).problem) && /No claim plan is set for the kind "agency"/.test(by(3).problem) && /Columns DELA does not take: phone, bar_number/.test(by(4).problem) && /contact details/.test(by(5).problem) && /two letters/.test(by(8).problem), "each row says what is wrong with it: " + JSON.stringify(b.rows.map((x: Record<string, any>) => x.problem)));
+  assert(/Every row needs an email address/.test(by(2).problem) && /No claim plan is set for the kind "agency"/.test(by(3).problem) && /Columns DELA does not take: phone, bar_number/.test(by(4).problem) && /contact details/.test(by(5).problem) && /two letters/.test(by(8).problem), "each row says what is wrong with it: " + JSON.stringify(b.rows.map((x: Record<string, any>) => x.problem)));
   assert(!JSON.stringify(b).includes("eve@estrada.example") && by(1).has_email === true, "a row's email address is never given back");
   assertEquals(bdCreated.length, 0, "checking creates nothing on the website");
   assertEquals((await data(ownerTok, "claim_batch_check", { rows, request_id: "cb-1" })).batch_id, b.batch_id, "the same request twice is one batch");
@@ -456,6 +467,60 @@ Deno.test("claim listings: the agent's rows become a draft, only an owner's clic
   assertEquals((await call("POST", "/admin/claims/approve", owner.token, { id: b5.batch_id })).body.duplicate, true);
   const page = (await call("GET", "/admin/claims", growth.token)).body;
   assert(page.ok && page.on === true && page.batches.length >= 5 && page.plans.attorney === 15);
+  await pool.query("update settings set value = 'true' where key in ('claim.growth_manages', 'claim.create_at_once', 'claim.prepared_live_at_once')");
+});
+
+Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth uploads and listings are created at once, corrects, takes down, makes links, writes sections that show at once; the day's activity says who did what", async () => {
+  const row = (o: Record<string, unknown>) => ({ kind: "attorney", first_name: "Nia", last_name: "Nash", company: "Nash Law", city: "Austin", state: "TX", website: "https://nash.example", description: "Estate planning in Austin.", source_url: "https://nash.example/about", email: "nia@nash.example", ...o });
+  await pool.query("update feature_switches set state = 'everyone' where key = 'claim_listings'");
+  await pool.query("update settings set value = '\"\"' where key = 'claim.placeholder_domain'");
+  const before = bdCreated.length;
+  // Growth uploads a sheet: the ready row is created at once; a row with no email and a duplicate are not
+  let r = await tool(growthTok, "claim_batch_check", { rows: [row({}), row({ first_name: "Oli", last_name: "Ong", company: "Ong Law", website: "https://ong.example", source_url: "https://ong.example", email: "" }), row({ email: "other@nash.example" })], note: "Growth sheet", request_id: "g82d-1" });
+  assert(r.isError !== true && /creating the 1 ready listings on the website now/.test(r.content[0].text), JSON.stringify(r.content));
+  const b = r.structuredContent.result as Record<string, any>;
+  assertEquals([b.started, b.status, b.counts], [true, "approved", { ready: 1, invalid: 1, duplicate: 1 }]);
+  assert(/Every row needs an email address/.test((b.rows as Array<Record<string, any>>).find((x) => x.row === 2)!.problem));
+  assertEquals((await data(growthTok, "claim_batch_check", { rows: [row({})], request_id: "g82d-1" })).batch_id, b.batch_id, "the same request twice is one batch");
+  await worker();
+  assertEquals(bdCreated.length, before + 1, "one listing created on the website, with no click");
+  const made = ((await data(growthTok, "claim_batch_status", { batch_id: b.batch_id })).rows as Array<Record<string, any>>).find((x) => x.row === 1)!;
+  assert(made.status === "created" && made.bd_member_id > 0, JSON.stringify(made));
+  // Growth corrects it, writes its profile sections (they show at once), makes its link, and takes down another
+  assertEquals((await data(growthTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Round Rock" })).changed, ["city"]);
+  const bf = await data(growthTok, "claim_batch_check", { rows: [row({ kind: "freelancer", first_name: "Rae", last_name: "Reyes", company: "", website: "https://reyes.example", source_url: "https://reyes.example", email: "rae@reyes.example" })], request_id: "g82d-f" });
+  await worker();
+  const rae = (await data(growthTok, "claim_batch_status", { batch_id: bf.batch_id })).rows[0].bd_member_id;
+  const sv = await data(growthTok, "claim_prepare_save", { listings: [{ bd_member_id: rae, sections: { headline: "Litigation paralegal for small firms in Central Texas" } }], request_id: "g82d-p1" });
+  assertEquals(sv.saved, 1, JSON.stringify(sv));
+  assertEquals((await one("select status from claim_prepared where bd_member_id = $1", [rae])).status, "approved", "sections show at once");
+  const links = await data(growthTok, "claim_links_make", { bd_member_ids: [made.bd_member_id] });
+  assert(links.links[0].ok === true && /claim/.test(links.links[0].url), JSON.stringify(links));
+  const b2 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Pia", last_name: "Park", company: "Park Law", website: "https://park.example", source_url: "https://park.example", email: "pia@park.example" })], request_id: "g82d-2" });
+  await worker();
+  const pia = (await data(growthTok, "claim_batch_status", { batch_id: b2.batch_id })).rows[0].bd_member_id;
+  assertEquals((await data(growthTok, "claim_listing_remove", { bd_member_id: pia, reason: "Asked not to be listed" })).ok, true);
+  // The daily cap holds for growth too: the batch waits and says why
+  const today = (await one("select count(*)::int n from claim_listings where status = 'created' and created_at > now() - interval '24 hours'")).n;
+  await pool.query("update settings set value = $1 where key = 'claim.per_day'", [String(today)]);
+  r = await tool(growthTok, "claim_batch_check", { rows: [row({ first_name: "Quin", last_name: "Quill", company: "Quill Law", website: "https://quill.example", source_url: "https://quill.example", email: "quin@quill.example" })], request_id: "g82d-3" });
+  assert(/daily cap/.test(r.content[0].text), r.content[0].text);
+  await pool.query("update settings set value = '100' where key = 'claim.per_day'");
+  // The day's activity: member number, what happened, who did it
+  const act = (await call("GET", "/admin/team-activity", growth.token)).body;
+  const has = (what: string, bd: number | null) => (act.rows as Array<Record<string, any>>).some((x) => x.what === what && (bd === null || Number(x.bd_member_id) === bd) && x.who === "Gil Growth" && /growth/.test(String(x.role)));
+  assert(act.ok && has("claim_batch_checked", null) && has("claim_batch_approved", null) && has("claim_listing_created", made.bd_member_id) && has("claim_listing_fixed", made.bd_member_id)
+    && has("claim_link_made", made.bd_member_id) && has("claim_prepared_saved", null) && has("claim_listing_removed", pia), JSON.stringify(act.rows.map((x: Record<string, any>) => [x.what, x.bd_member_id, x.who])));
+  assert((act.rows as Array<Record<string, any>>).every((x) => !JSON.stringify(x).includes("@nash.example")), "no email address in the activity");
+  assertEquals((await data(growthTok, "team_activity", {})).rows.length, act.rows.length, "the connector gives the same day");
+  assertEquals((await call("GET", "/admin/team-activity?day=2020-01-01", owner.token)).body.rows, [], "another day is empty");
+  assertEquals((await call("GET", "/admin/team-activity", support.token)).status, 403, "other team roles do not see it");
+  assertEquals((await call("GET", "/admin/team-activity", plainAtt.token)).status, 403, "members do not");
+  // Claimed: the listing is the member's, and the team cannot change it
+  const owned = (await one("insert into people (bd_member_id, display_name) values ($1, 'Nia Nash') returning id", [made.bd_member_id])).id;
+  await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [owned]);
+  assert((await tool(growthTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Austin" })).isError === true, "a claimed listing cannot be changed by the team");
+  await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
 });
 
 Deno.test("the role is checked on every call: taken away, the connection stops at once", async () => {

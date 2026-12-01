@@ -6730,7 +6730,14 @@ async function mcpEndpoint(ctx: Ctx) {
 const TEAM_PATH = "/mcp/admin";
 const isTeamResource = (v: string | null) => { try { return !!v && new URL(v).pathname.replace(/\/+$/, "").endsWith(TEAM_PATH); } catch { return false; } };
 const TEAM_NOTE = "This connector never contacts anyone: no email, no message, no post. Outreach is sent by a person from their own tool and then recorded here with outreach_mark.";
-function teamTools(role = "owner") {
+// Step 82d: the claim listing tools are for an owner, and for the role growth while claim.growth_manages is Yes
+type TeamToolOpts = { manage?: boolean; atOnce?: boolean; live?: boolean };
+async function teamToolOpts(ctx: Ctx): Promise<TeamToolOpts> {
+  const v = async (k: string) => (await rpc<unknown>(ctx, "dela_setting", { p_key: k }).catch(() => null)) === true;
+  return { manage: await v("claim.growth_manages"), atOnce: await v("claim.create_at_once"), live: await v("claim.prepared_live_at_once") };
+}
+function teamTools(role = "owner", o: TeamToolOpts = {}) {
+  const may = role === "owner" || !!o.manage;
   const read = { readOnlyHint: true }, ids = { type: "array", items: { type: "integer" }, description: "Website member numbers (Brilliant Directories member IDs)" };
   return [
     { name: "pipeline_rules", title: "The pipeline's stages and rules", description: "Lists the eight stages in order, how each is set (by a person or by DELA from what happened), the rules that make an attorney count as stuck, and which website plans are claim listings. Read this first.", inputSchema: { type: "object", properties: {} }, annotations: read },
@@ -6752,25 +6759,27 @@ function teamTools(role = "owner") {
       { name: "gig_draft_from_playbook", title: "Point the attorney to a gig from the prepared playbook", description: "Owner only. Asks DELA to show the attorney, on their prepared playbook once they have approved it, a line that starts a gig draft from it. A gig is always made from an approved playbook, by the attorney, so nothing is drafted or posted here.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_batch_status", title: "A batch of claim listings", description: "One batch of claim listings by its ID: whether it is a draft, approved or done, how many rows are ready, invalid, duplicates, created or failed, and each row with its problem or its listing's address. A row's email address is never returned.", inputSchema: { type: "object", properties: { batch_id: { type: "string" } }, required: ["batch_id"] }, annotations: read },
-    ...(role === "owner" ? [
-      { name: "claim_batch_check", title: "Check rows for claim listings", description: "Owner only. Takes rows from the sheet the owner has reviewed, checks each one, finds duplicates and people who asked not to be listed, and keeps the batch as a draft in DELA. NOTHING is created on the website by this: an owner must open the batch in the DELA admin area (Pipeline page) and click \"Create these listings\". Columns taken: " + CLAIM_COLUMNS.join(", ") + ". kind is freelancer, attorney or agency. source_url is the public page the facts came from. No phone numbers, no bar numbers, no other columns.",
+    ...(may ? [
+      { name: "claim_batch_check", title: "Check rows for claim listings", description: "Takes the rows of a sheet (a CSV the person attached), checks each one, and finds duplicates and people who asked not to be listed. " + (o.atOnce ? "Then DELA starts creating the ready rows as claim listings on the Lawfecta website at once, a few at a time, within the daily cap; rows with a problem are not created and come back with the problem. Check the result with claim_batch_status. " : "The batch waits as a draft: NOTHING is created on the website until an owner opens it in the DELA admin area (Pipeline page) and clicks \"Create these listings\". ") + "Every row needs an email address. Columns taken: " + CLAIM_COLUMNS.join(", ") + ". kind is freelancer, attorney or agency. source_url is the public page the facts came from. No phone numbers, no bar numbers, no other columns.",
         inputSchema: { type: "object", properties: { rows: { type: "array", items: { type: "object" } }, note: { type: "string" }, request_id: { type: "string" } }, required: ["rows", "request_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Owner only. Corrects the name, company, city, state, website or short description of a claim listing DELA created that nobody has claimed yet.",
+      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Corrects the name, company, city, state, website or short description of a claim listing DELA created that nobody has claimed yet. Once claimed, the listing belongs to the member.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, first_name: { type: "string" }, last_name: { type: "string" }, company: { type: "string" }, city: { type: "string" }, state: { type: "string" }, website: { type: "string" }, description: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Owner only. Takes down a claim listing DELA created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
+      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Takes down a claim listing DELA created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, reason: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
-      { name: "claim_links_make", title: "Make claim links", description: "Owner only. Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
+      { name: "claim_links_make", title: "Make claim links", description: "Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
         inputSchema: { type: "object", properties: { bd_member_ids: { type: "array", items: { type: "integer" } } }, required: ["bd_member_ids"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }] : []),
     { name: "claim_listing_read", title: "Read a claim listing", description: "What a claim listing has now: the website listing (name, company, headline, summary, place, categories; never email or phone) and the sections the team has prepared for it, with their status. Use it before preparing a listing.",
       inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
     { name: "claim_prepare_status", title: "Prepared claim listings", description: "Every claim listing the team has prepared: draft or approved, which sections, and whether it has been claimed.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
-    ...(role === "owner" ? [
-      { name: "claim_prepare_save", title: "Prepare claim listings from a spreadsheet", description: "Owner only. For each claim listing (by website member number), the sections of its profile that you wrote from the spreadsheet: headline, summary, experience, education, skills, software, practice_areas, services [{title, for_whom, price_from_cents, price_to_cents, unit: hour or project}], promotions [{title, text, code, ends YYYY-MM-DD}], articles [{title, text}]. Write in plain words, as the person would describe their own work, using only facts from the spreadsheet; never invent qualifications, licenses or reviews. No contact details, client names or sensitive data. DELA checks each listing and keeps them as drafts: nothing shows on the claim page until an owner approves it on the admin Pipeline page. When the person claims, the approved sections become their own profile. Saving a listing again makes it a draft again.",
+    ...(may ? [
+      { name: "claim_prepare_save", title: "Prepare claim listings from a spreadsheet", description: "For each claim listing (by website member number), the sections of its profile that you wrote from the spreadsheet: headline, summary, experience, education, skills, software, practice_areas, services [{title, for_whom, price_from_cents, price_to_cents, unit: hour or project}], promotions [{title, text, code, ends YYYY-MM-DD}], articles [{title, text}]. Write in plain words, as the person would describe their own work, using only facts from the spreadsheet; never invent qualifications, licenses or reviews. No contact details, client names or sensitive data. DELA checks each listing. " + (o.live ? "The sections show on the claim page at once. " : "They wait as drafts: nothing shows on the claim page until an owner approves it on the admin Pipeline page. Saving a listing again makes it a draft again. ") + "When the person claims, the sections become their own profile.",
         inputSchema: { type: "object", properties: { listings: { type: "array", items: { type: "object", properties: { bd_member_id: { type: "integer" }, sections: { type: "object" } }, required: ["bd_member_id", "sections"] } }, request_id: { type: "string" } }, required: ["listings", "request_id"] },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_links_status", title: "Claim links and claims", description: "The claim links the team made (by website member number, when made, opened, claimed or replaced) and the listings claimed, with their trial. Never returns a link's code or anyone's email address.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
+    { name: "team_activity", title: "What the team did on a day", description: "The activity for one day (today when no day is given): when, the website member number, what happened (sheet checked, listing created, corrected, taken down, claim link made, profile sections saved, attorney added, email or follow-up recorded, listing claimed) and who did it. Day as YYYY-MM-DD.",
+      inputSchema: { type: "object", properties: { day: { type: "string" } } }, annotations: read },
     { name: "pipeline_counts", title: "Counts by stage", description: "For a period (this week, Monday to Sunday, when no dates are given): how many attorneys reached each stage in the period, how many ever did, and how many sit at each stage now. Dates as YYYY-MM-DD.", inputSchema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }, annotations: read },
   ];
 }
@@ -6861,7 +6870,7 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
     if (website && !https(website)) problems.push("The website must start with https://.");
     if (!https(source)) problems.push("A public source link that starts with https:// is needed.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("The email address is not valid.");
-    if (!email && !domain) problems.push("The row has no email address, and no placeholder domain is set (Settings, \"Pipeline\").");
+    if (!email && !domain) problems.push("Every row needs an email address.");
     const desc = t("description", 2000);
     if (desc.length > 500) problems.push("The description is longer than 500 characters.");
     if (stripContact(desc).kinds.length) problems.push("The description holds contact details. Take them out.");
@@ -7516,6 +7525,8 @@ function teamMarkArgs(a: Record<string, any>) {
     at: when ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(when) ? when + "T18:00:00Z" : when).toISOString() : "", tool: str(a.tool, 60).trim(), note: str(a.note, 500).trim(), request_id: str(a.request_id, 80).trim() };
 }
 const TEAM_WORDS: Record<string, string> = { bad_list: "Give between 1 and 200 website member numbers.", request_id_needed: "Give a request_id, so the same call sent twice is recorded once.", date_in_future: "That day is in the future.", bad_period: "The period is not valid. Give two dates, from before to, at most a year apart.", bad_stage: "The kind must be emailed or follow_up." };
+// Step 82d: an owner, or the role growth while claim.growth_manages is Yes (the database checks again at the moment it runs)
+async function claimMay(ctx: Ctx, w: { role: string }) { return w.role === "owner" || (w.role === "growth" && !!(await teamToolOpts(ctx)).manage); }
 async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: string, a: Record<string, any>): Promise<{ text: string; data: unknown }> {
   const done = (r: Record<string, any> | null, text: (r: Record<string, any>) => string) => { if (!r?.ok) throw new ToolError(TEAM_WORDS[String(r?.reason)] ?? "DELA refused this: " + String(r?.reason ?? "unknown")); return { text: text(r), data: r }; };
   if (name === "pipeline_rules") return done(await rpc(ctx, "dela_pipeline_rules", { p_actor: w.person_id }), (r) => "The stages, in order: " + (r.stages as string[]).join(", ") + ". " + TEAM_NOTE);
@@ -7535,7 +7546,7 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
   if (name === "claim_listing_read") { const bd = Math.trunc(Number(a.bd_member_id)) || 0; const r = await claimListingRead(ctx, w.person_id, bd); if (!r.ok) throw new ToolError(({ not_on_website: "That member is not on the website.", website_unreachable: "The website did not answer. Try again in a minute.", inactive: "That listing is not active on the website.", not_claim: "That member is not on a claim plan." } as Record<string, string>)[String(r.reason)] ?? "DELA refused this."); return { text: `${r.listing?.name || r.listing?.company} (${r.kind}): ` + (r.prepared ? "prepared, " + r.prepared.status : "nothing prepared yet") + (r.claimed ? ", already claimed" : ""), data: r }; }
   if (name === "claim_prepare_status") return done(await rpc(ctx, "dela_claim_prepared_list", { p_actor: w.person_id }), (r) => `${(r.rows as unknown[]).length} prepared listings.`);
   if (name === "claim_prepare_save") {
-    if (w.role !== "owner") throw new ToolError("Only an owner prepares claim listings.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner prepares claim listings.");
     const r = await claimPrepareSave(ctx, w.person_id, a.listings, str(a.request_id, 80));
     if (!r?.ok) throw new ToolError(({ no_rows: "Give at least one listing.", too_many_rows: "That is more listings than one call takes. Send fewer at a time.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." } as Record<string, string>)[String(r?.reason)] ?? "DELA refused this.");
     const res = r.results as Array<Record<string, any>>;
@@ -7543,20 +7554,24 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
   }
   if (name === "claim_links_status") return done(await rpc(ctx, "dela_claim_links", { p_actor: w.person_id }), (r) => `${(r.links as unknown[]).length} links, ${(r.claims as unknown[]).length} claimed.`);
   if (name === "claim_links_make") {
-    if (w.role !== "owner") throw new ToolError("Only an owner makes claim links.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner makes claim links.");
     const r = await claimLinksMake(ctx, w.person_id, a.bd_member_ids);
     if (!r.ok) throw new ToolError("Give the website member numbers of claim listings.");
     return { text: (r.links as Array<Record<string, unknown>>).map((l) => l.ok ? `${l.bd_member_id} ${l.name}: ${l.url}` : `${l.bd_member_id}: no link (${l.reason})`).join("\n"), data: r };
   }
   if (name === "claim_batch_check" || name === "claim_listing_fix" || name === "claim_listing_remove") {
-    if (w.role !== "owner") throw new ToolError("Only an owner can do this.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner can do this.");
     if (name === "claim_listing_fix") { const r = await claimFix(ctx, w.person_id, a); return { text: `Changed ${(r.changed as string[]).join(", ")} on listing ${r.bd_member_id}.`, data: r }; }
     if (name === "claim_listing_remove") return done(await claimRemove(ctx, w.person_id, a), () => "Taken down, and remembered so they are not listed again.");
     const rows = await claimCheckRows(ctx, a.rows);
-    const r = await rpc<Record<string, any>>(ctx, "dela_claim_batch_save", { p_actor: w.person_id, p: { request_id: str(a.request_id, 80).trim(), note: str(a.note, 300), rows } });
+    const r = await rpc<Record<string, any>>(ctx, "dela_claim_batch_save_start", { p_actor: w.person_id, p: { request_id: str(a.request_id, 80).trim(), note: str(a.note, 300), rows } });
     if (!r?.ok) throw new ToolError(CLAIM_WORDS[String(r?.reason)] ?? "DELA refused this: " + String(r?.reason ?? "unknown"));
     const c = (r.counts ?? {}) as Record<string, number>;
-    return { text: `Checked ${(r.rows as unknown[]).length} rows: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${c.duplicate ?? 0} duplicates. Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`, data: r };
+    const head = `Checked ${(r.rows as unknown[]).length} rows: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${c.duplicate ?? 0} duplicates.`;
+    if (r.started) return { text: `${head} DELA is creating the ${c.ready ?? 0} ready listings on the website now, a few at a time. Check batch ${r.batch_id} with claim_batch_status in a minute or two.`, data: r };
+    const why = r.start_reason === "daily_cap" ? ` The daily cap of ${r.cap} new listings is reached, so nothing was created; the batch waits and an owner or Growth can start it tomorrow from the Pipeline page ("Create these listings").`
+      : r.start_reason === "nothing_ready" ? " No row was ready, so nothing was created." : ` Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`;
+    return { text: head + why, data: r };
   }
   if (name === "playbook_prefill" || name === "gig_draft_from_playbook") {
     if (w.role !== "owner") throw new ToolError("Only an owner can do this.");
@@ -7564,6 +7579,10 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     const g = await rpc<Record<string, any>>(ctx, "dela_pipeline_gig_suggest", { p_actor: w.person_id, p_bd: Math.trunc(Number(a.bd_member_id)) || 0 });
     if (!g?.ok) throw new ToolError(PREFILL_WORDS[String(g?.reason)] ?? "DELA refused this: " + String(g?.reason ?? "unknown"));
     return { text: `Set for "${g.title}". Once the attorney approves that playbook, DELA shows them a line that starts a gig draft from it. Nothing was drafted or posted.`, data: g };
+  }
+  if (name === "team_activity") {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day ?? "")) ? String(a.day) : null;
+    return done(await rpc(ctx, "dela_team_activity", { p_actor: w.person_id, p_day: day }), (r) => `${(r.rows as unknown[]).length} things happened on ${r.day} (${r.time_zone}).`);
   }
   if (name === "pipeline_stalled") return done(await rpc(ctx, "dela_pipeline_stalled", { p_actor: w.person_id }), (r) => r.count ? `${r.count} stuck, oldest first.` : "Nobody is stuck right now.");
   if (name === "pipeline_gigs") return done(await rpc(ctx, "dela_pipeline_gigs", { p_actor: w.person_id, p_only_flagged: a.only_flagged === true }), (r) => `${r.gigs_total} gigs; ${r.gigs_with_no_proposals} with no proposals, ${r.flagged} of them flagged.`);
@@ -7597,10 +7616,10 @@ async function teamEndpoint(ctx: Ctx) {
       instructions: "The Lawfecta Team's view of the attorney outreach pipeline in DELA: who was added, emailed, claimed, posted a gig, got proposals and hired, who is stuck, and the counts by stage. " + TEAM_NOTE + " " + NOTICE_TOOLS });
   }
   if (msg.method === "ping") return reply({});
-  if (msg.method === "tools/list") return reply({ tools: teamTools(String(w.role)) });
+  if (msg.method === "tools/list") return reply({ tools: teamTools(String(w.role), await teamToolOpts(ctx)) });
   if (msg.method === "tools/call") {
     const name = str(msg.params?.name, 60);
-    if (!teamTools(String(w.role)).some((t) => t.name === name)) return json(ctx, { jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Unknown tool: " + name } });
+    if (!teamTools(String(w.role), await teamToolOpts(ctx)).some((t) => t.name === name)) return json(ctx, { jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Unknown tool: " + name } });
     try {
       const out = await teamCall(ctx, { person_id: String(w.person_id), role: String(w.role) }, name, (msg.params?.arguments ?? {}) as Record<string, any>);
       await rpc(ctx, "dela_mcp_log", { p_conn: w.connection_id, p_tool: "team:" + name, p_ok: true, p_error: "" });
@@ -7712,6 +7731,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/access": (c, a) => rpc(c, "dela_admin_access", { p_actor: a }),
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
+  "/admin/team-activity": (c, a) => { const d = String(c.url.searchParams.get("day") ?? ""); return rpc(c, "dela_team_activity", { p_actor: a, p_day: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null }); },
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
   "/admin/claim-prepared": (c, a) => rpc(c, "dela_claim_prepared_list", { p_actor: a }),
   "/admin/profile-links": (c, a) => profileLinks(c, a),
