@@ -55,6 +55,9 @@ export type BdMember = Record<string, unknown>;
 
 export async function bdMember(f: Fetch, siteUrl: string, key: string, userId: number): Promise<BdResult<BdMember>> {
   const r = await call<unknown>(f, siteUrl, key, "GET", "/api/v2/user/get/" + Math.trunc(userId));
+  // Fix (claims open to everyone): BD answers a member number it does not have with status "error" and a "not found"
+  // message, not always with a 404. That read as "the website did not answer"; it is a missing member.
+  if (!r.ok && r.status > 0 && /not\s*found|no\s+(user|member|record|result)s?\b|does\s*n[o']t\s+exist|invalid\s+user/i.test(r.error)) return { ok: false, status: 404, error: "bd_member_not_found" };
   if (!r.ok) return r;
   const rec = Array.isArray(r.data) ? r.data[0] : r.data;
   if (!rec || typeof rec !== "object") return { ok: false, status: 404, error: "bd_member_not_found" };
