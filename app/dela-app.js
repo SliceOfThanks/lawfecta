@@ -11410,7 +11410,7 @@
       }
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
-        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articlesMinPlan: x.articles_min_plan,
+        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };

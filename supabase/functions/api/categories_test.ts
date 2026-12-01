@@ -680,11 +680,19 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     // Fix (Stacey 2026-12-01): the button pointed to the website dashboard (/account/home), which now sends members to /dela.
     // It opens the website's own article pages, and only for a plan the website lets add a Community Article.
     const free = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
-    assertEquals([free.articles_write, free.articles_manage, free.articles_min_plan], ["", "", "Plus"], "Free cannot write one on the website: the author is told which plan can");
+    assertEquals([free.articles_write, free.articles_manage, free.articles_min_plan, free.articles_upgrade], ["", "", "Plus", "/account/upgrade"], "Free cannot write one on the website: the author is told which plan can, with the website's upgrade page");
     await pool.query("update side_profiles set plan_code = 'fl_plus' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
     const plus = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
     assertEquals([plus.articles_write, plus.articles_manage, plus.articles_min_plan], ["/account/articles/add", "/account/articles/view", ""], "Plus gets the website's write and manage pages");
+    assertEquals(plus.articles_upgrade, "", "no upgrade button when they can write");
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, att)).articles_write, "", "still none for someone else");
+    // A plan given by the Lawfecta Team in DELA while the website plan is Free (3): the website refuses, so no button
+    const signIn = (plan: string) => pool.query("select dela_audit('member', $1, 'sign_in', 'session', 'test', $2::jsonb, '')", [fNurse.id, JSON.stringify({ side: "freelancer", bd_plan_id: plan, plan_mapped: true })]);
+    await signIn("3");
+    const team = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([team.articles_write, team.articles_min_plan, team.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
+    await signIn("7");
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "after upgrading on the website (signed in with plan 7) the button is back");
     await pool.query("update settings set value = '[]' where key = 'bd.articles_plans'");
     await pool.query("update side_profiles set plan_code = 'fl_free' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "an empty plan list lets every freelancer write");

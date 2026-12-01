@@ -1485,8 +1485,8 @@ D.openTab = function (getUrl, onFail, opts) {
           h("a", { class: "btn small blue", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
           o.articlesManage ? h("a", { class: "btn small ghost", id: "tp-article-manage", href: o.articlesManage, target: "_blank", rel: "noopener" }, "Manage my articles") : null,
           h("span", { class: "small muted", text: "Opens in a new tab. New articles show here within the hour." })));
-        else if (own && o.articlesMinPlan) c.appendChild(h("p", { id: "tp-article-plan" }, h("span", { class: "small", text: "Writing community articles on the Lawfecta website comes with the " + o.articlesMinPlan + " plan or higher. " }),
-          h("a", { class: "btn small ghost", href: "/dela?tab=subscription" }, "See plans")));
+        else if (own && o.articlesMinPlan) c.appendChild(h("p", { id: "tp-article-plan" }, h("span", { class: "small", text: "Writing community articles on the Lawfecta website comes with the " + o.articlesMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-article-upgrade", href: o.articlesUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {

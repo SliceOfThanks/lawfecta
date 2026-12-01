@@ -39,9 +39,9 @@ async function render(page, own, x, o) {
   check(r.manage === "/account/articles/view", "Manage my articles opens the website's list of their articles");
   check(!r.plan, "no plan note when the plan may write");
 
-  r = await render(page, true, {}, { articlesMinPlan: "Plus" });
+  r = await render(page, true, {}, { articlesMinPlan: "Plus", articlesUpgrade: "/account/upgrade" });
   check(!r.write && !r.manage, "Free: no write or manage button");
-  check(r.plan && r.plan.includes("comes with the Plus plan or higher") && r.planLink === "/dela?tab=subscription", "Free: told which plan writes articles, with See plans (" + r.plan + ")");
+  check(r.plan && r.plan.includes("comes with the Plus membership or higher on the website") && r.planLink === "/account/upgrade", "Free: told which plan writes articles, with the website's upgrade page (" + r.plan + ")");
 
   r = await render(page, false, { articles: [{ title: "How I build a chronology", text: "Start with the intake notes.", at: "2026-11-01" }] }, {});
   check(!r.write && !r.manage && !r.plan, "someone else's profile: neither the buttons nor the plan note");

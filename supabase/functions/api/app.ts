@@ -4125,11 +4125,11 @@ async function freelancerProfile(ctx: Ctx) {
 // The author's own links to write and manage articles on the website, only when their plan may write one there
 // (Stacey 2026-12-01; settings bd.articles_plans, bd.articles_write_path, bd.articles_manage_path). Anyone else gets none.
 async function articleLinks(ctx: Ctx, person: string) {
-  const none = { articles_write: "", articles_manage: "", articles_min_plan: "" };
+  const none = { articles_write: "", articles_manage: "", articles_min_plan: "", articles_upgrade: "" };
   if (!person) return none;
   const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: person }).catch(() => null);
   if (!l) return none;
-  return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || "") };
+  return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
 // ---------- Step 73: team work, with no gig ----------
