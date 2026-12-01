@@ -77,7 +77,7 @@ GROUP 3. Log in as member 718 (Final Test Attorney). Go to https://www.lawfecta.
     Expect: the page "Get started" with the line "Five short screens. DELA sets up your firm and writes your first document; you check and continue." Do not fill it in.
 15. Go to: https://www.lawfecta.co/dela?tab=subscription
     Find: the card titled "Your current plan".
-    Expect: a "Trial" badge and the green box "Your 7-day Attorney Pro trial ends on" a date 7 days after today, then "After that you move to the Attorney Free plan and keep everything you made."
+    Expect: a "Trial" badge and the green box "Your 7-day Attorney Pro trial ends on" a date 7 days after today, then "After that you move to the Attorney Free plan and keep everything you made. To keep Attorney Pro, upgrade before then."
 16. Sign out.
 
 GROUP 4. Log in as member 719 (Final Test Agency). Go to https://www.lawfecta.co/login, ask me to log in, and tell me the password is ClaimFinal-719-ok.
@@ -86,7 +86,7 @@ GROUP 4. Log in as member 719 (Final Test Agency). Go to https://www.lawfecta.co
     Expect: the page "Get started" with the line "Six short screens. DELA writes your agency's profile and your own from the same words; you check and continue." Do not fill it in.
 18. Go to: https://www.lawfecta.co/dela?tab=subscription
     Find: the card titled "Your current plan".
-    Expect: a "Trial" badge and the green box "Your 7-day Agency Business trial ends on" a date 7 days after today, then "After that you move to the Freelancer Free plan and keep everything you made."
+    Expect: a "Trial" badge and the green box "Your 7-day Agency Business trial ends on" a date 7 days after today, then "After that you move to the Freelancer Free plan and keep everything you made. To keep Agency Business, upgrade before then."
 19. Sign out.
 
 GROUP 5. Log in as the owner (Stacey). Go to https://www.lawfecta.co/dela-admin and ask me to log in as the owner.

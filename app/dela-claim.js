@@ -81,7 +81,7 @@
     var l = r.listing || {};
     current = l;
     var status = h("div", { class: "cl-status", "aria-live": "polite" });
-    var claimBtn = h("button", { class: "blue", type: "button", id: "cl-claim" }, "This is me, claim it");
+    var claimBtn = h("button", { type: "button", id: "cl-claim" }, "This is me, claim it");
     var removeBtn = h("button", { class: "ghost", type: "button", id: "cl-remove" }, "Remove me");
     claimBtn.onclick = function () { ask("claim", claimBtn, status); };
     removeBtn.onclick = function () { ask("remove", removeBtn, status); };
@@ -99,6 +99,7 @@
       profileBox ? null : listingCard(l),
       h("div", { class: "card", id: "cl-claim-card" },
         h("h2", { text: "Claim this listing" }),
+        h("p", { id: "cl-listing-line" }, h("strong", { text: l.kind === "agency" ? (l.company || l.name || "") : (l.name || "") }), [l.kind === "attorney" ? l.company : "", l.city, l.state].filter(Boolean).length ? ", " + [l.kind === "attorney" ? l.company : "", l.city, l.state].filter(Boolean).join(", ") : ""),
         h("p", { text: r.can_email
           ? "We will email a 6-digit code to " + (r.email_hint || "the address on this listing") + ". Only that inbox can claim or remove this listing. You do not need a password to claim it."
           : WORDS.cannot_email }),
@@ -123,7 +124,7 @@
   function codeStep(purpose, sentTo) {
     var status = h("div", { class: "cl-status", "aria-live": "polite" });
     var input = h("input", { id: "cl-code-box", class: "cl-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", "aria-describedby": "cl-code-help" });
-    var go = h("button", { class: "blue", type: "submit", id: "cl-confirm" }, purpose === "remove" ? "Remove my listing" : "Claim my listing");
+    var go = h("button", { type: "submit", id: "cl-confirm" }, purpose === "remove" ? "Remove my listing" : "Claim my listing");
     var again = h("button", { class: "ghost", type: "button", id: "cl-again" }, "Send a new code");
     var form = h("form", { class: "cl-form" },
       h("label", { for: "cl-code-box", text: "Code from the email" }), input,
@@ -151,7 +152,7 @@
     var status = h("div", { class: "cl-status", "aria-live": "polite" });
     /* No minlength: the browser's own pop-up would hide the page's message (check 101) */
     var pw = h("input", { id: "cl-pw", type: "password", autocomplete: "new-password", "aria-describedby": "cl-pw-help" });
-    var save = h("button", { class: "blue", type: "submit", id: "cl-pw-save" }, "Save my password");
+    var save = h("button", { type: "submit", id: "cl-pw-save" }, "Save my password");
     var form = h("form", { class: "cl-form" }, h("label", { for: "cl-pw", text: "Choose a password" }), pw,
       h("p", { class: "small muted", id: "cl-pw-help", text: "At least 10 characters, with a letter and a number. You will use it with " + (r.email_hint || "your email") + " to sign in. If you skip this, use \"Forgot password\" on the website's sign-in page later." }),
       h("div", { class: "cl-acts" }, save, h("a", { class: "btn ghost", id: "cl-skip", href: r.forgot_url || "/login" }, "Skip for now")), status);
