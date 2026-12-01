@@ -194,6 +194,12 @@ const BODY = (first) => JSON.stringify({ first_name: first, last_name: "Nudge", 
     await dela(p).getByRole("button", { name: "Choose", exact: true }).waitFor({ timeout: 8000 });
     ok(!(await text(p)).includes("LinkedIn check in progress"), "once passed: no badge, and Choose is there");
     await s.ctx.close();
+    // QA review N7: an email link for something done already, with nothing left: the words stay in a card on Home
+    s = await open(browser, ATT, "&tab=home&next=license&side=attorney"); p = s.page;
+    await waitFor(p, "That is done already. Nothing else is needed right now.", 8000);
+    await p.waitForTimeout(5000);
+    ok((await sr(p, "const c = r.querySelector('#home-done-card'); return c ? c.textContent : ''")) === "That is done already. Nothing else is needed right now.", "the words are in a card at the top of Home, still there 5 seconds later");
+    await s.ctx.close();
 
     // ---------- The attorney's own next thing: the license, asked in place ----------
     await sql(`update member_profiles set body = '{"first_name": "Bea", "last_name": "Both", "firm_name": "Both Law", "practice_areas": ["Family law"], "jurisdictions": ["TX"], "city": "Austin", "state": "TX"}', missing = '{}' where person_id = ${person(BOTH)} and side = 'attorney';

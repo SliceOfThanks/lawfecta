@@ -709,7 +709,10 @@
   // one button that does it here or opens the exact screen. The reminder emails name the same thing and link to
   // /dela?tab=home&next=KEY&side=SIDE; if it was done in between, Home says so and shows what is next.
   var nudge = { want: "", side: "", note: "", busy: false };
-  function checkDaysText() { var d = Number((me.checks || {}).days) || 0; return d ? d + " business " + (d === 1 ? "day" : "days") : "a few business days"; }
+  // QA review N9: one source for the number of business days (verify.target_business_days): /me's checks, else the
+  // number the license window was given (set.target_days), never a number written here
+  var checkDaysSeen = 0;
+  function checkDaysText(n) { var d = Number(n) || Number((me.checks || {}).days) || checkDaysSeen; if (Number(n)) checkDaysSeen = Number(n); return d ? d + " business " + (d === 1 ? "day" : "days") : "a few business days"; }
   function nudgeClearAddress() {
     try { var u = new URL(location.href); u.searchParams.delete("next"); u.searchParams.delete("side"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
   }
@@ -769,7 +772,13 @@
     nudgeClearAddress();
     if (nx && nx.key === want) { setTimeout(function () { nudgeGo(nx, null, true); }, 0); return; }
     var words = nx ? "That is done already. Here is the next thing." : "That is done already. Nothing else is needed right now.";
-    setTimeout(function () { var at = app.querySelector("#home-next-note"); if (at) { at.textContent = words; at.hidden = false; } else D.toast(app, words); }, 0);
+    // QA review N7: with no Home card to hold it, the words go in a small card at the top of Home (and stay)
+    setTimeout(function () {
+      var at = app.querySelector("#home-next-note");
+      if (at) { at.textContent = words; at.hidden = false; return; }
+      if (homeLay.top && homeLay.top.isConnected) { homeLay.top.insertBefore(h("div", { class: "card", id: "home-done-card", role: "status" }, h("p", { class: "notice ok", style: "margin:0", text: words })), homeLay.top.firstChild); return; }
+      D.toast(app, words);
+    }, 0);
   }
   function nextCard(hm) {
     var nx = me.next, pf = hm.profile || {};
@@ -19072,7 +19081,7 @@
       startArea("st-experience", "Experience", "experience", { rows: 3, field: "experience", ph: "One role or fact per line, newest first." }));
     var s4 = startScreen4();
     while (s4.firstChild) sec.appendChild(s4.firstChild);
-    sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency can post gigs once your own check has passed."));
+    sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency's gigs go live once your own check has passed."));
     sec.appendChild(dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. DELA asks for the check when you click \"Finish\" on the next screen."));
     return sec;
   }
@@ -19333,7 +19342,7 @@
         h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, h("h2", { class: "grow", id: "lic-h", style: "margin:0", text: waiting ? "Your license is with the Lawfecta Team" : "Add your bar license" }),
           h("button", { class: "ghost small", type: "button", id: "lic-x", "aria-label": "Close", onclick: function () { close("cancel"); } }, icon("close"))), body);
       if (waiting) {
-        body.appendChild(h("p", { text: reason + " The Lawfecta Team is checking your " + waiting.region + " license " + waiting.bar_number + ", usually within " + (set.target_days || 2) + " business days. You get a notice when it is done." }));
+        body.appendChild(h("p", { text: reason + " The Lawfecta Team is checking your " + waiting.region + " license " + waiting.bar_number + ", usually within " + checkDaysText(set.target_days) + ". You get a notice when it is done." }));
         body.appendChild(h("div", { class: "row" }, h("span", { class: "grow" }), h("button", { class: "blue", type: "button", id: "lic-ok", onclick: function () { close("pending"); } }, why === "post" ? "Keep the gig ready" : "OK")));
       } else {
         var region = h("select", { id: "lic-region" }, [h("option", { value: "", text: "Choose the state" })].concat((set.regions || []).map(function (c) { return h("option", { value: c, text: c }); })));
@@ -19369,11 +19378,11 @@
               }
               return;
             }
-            D.toast(app, x.status === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team checks your license, usually within " + (set.target_days || 2) + " business days.");
+            D.toast(app, x.status === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team checks your license, usually within " + checkDaysText(set.target_days) + ".");
             close(x.status === "verified" ? "verified" : "sent");
           }).catch(function (e) { send.disabled = false; msg.textContent = D.errorText(e.message); });
         });
-        body.appendChild(h("p", { text: reason + " The Lawfecta Team checks your license on the state bar's own website, usually within " + (set.target_days || 2) + " business days. We never ask for ID documents." }));
+        body.appendChild(h("p", { text: reason + " The Lawfecta Team checks your license on the state bar's own website, usually within " + checkDaysText(set.target_days) + ". We never ask for ID documents." }));
         body.appendChild(field("State that issued the license", region));
         body.appendChild(field("Bar number", num));
         body.appendChild(field("Name exactly as on the state bar record", name));
