@@ -39,7 +39,11 @@ begin
   update feature_switches set state = 'everyone' where key = 'claim_in_dela';
 
   -- ---------- 2. Links ----------
-  begin perform dela_claim_link_make(grower, 91002, 'hash-g'); raise exception 'growth made a link'; exception when others then perform t_ok(sqlerrm = 'forbidden', 'only an owner makes links'); end;
+  -- Step 82d (Stacey 2026-12-01): growth makes links while claim.growth_manages is Yes; with No, only an owner
+  update settings set value = 'false' where key = 'claim.growth_manages';
+  begin perform dela_claim_link_make(grower, 91002, 'hash-g'); raise exception 'growth made a link'; exception when others then perform t_ok(sqlerrm = 'forbidden', 'with claim.growth_manages No, only an owner makes links'); end;
+  update settings set value = 'true' where key = 'claim.growth_manages';
+  perform t_ok((dela_claim_link_make(grower, 91002, 'hash-g'))->>'ok' = 'true', 'with it Yes, growth makes a link');
   perform t_ok((dela_claim_link_make(owner_id, 91002, 'hash-a1'))->>'ok' = 'true', 'the owner makes a link');
   perform t_ok((dela_claim_link_make(owner_id, 91002, 'hash-a2'))->>'ok' = 'true', 'a second link for the same listing');
   perform t_ok((dela_claim_open('hash-a1', null))->>'reason' = 'removed', 'the older link died when a new one was made');
@@ -71,12 +75,19 @@ begin
 
   -- ---------- 4. The claim (freelancer) ----------
   -- Step 101 final pass: the team prepared this listing; a draft is never used, the approved one is
-  begin perform dela_claim_prepare_save(grower, '[]', 'p0'); raise exception 'growth saved'; exception when others then perform t_ok(sqlerrm = 'forbidden', 'only an owner prepares listings'); end;
+  -- Step 82d: with claim.growth_manages No only an owner prepares; with Yes growth does too. With claim.prepared_live_at_once No a
+  -- prepared listing is a draft until approved (checked here); with Yes it shows at once (checked in growth_claims_test.sql).
+  update settings set value = 'false' where key = 'claim.growth_manages';
+  begin perform dela_claim_prepare_save(grower, '[]', 'p0'); raise exception 'growth saved'; exception when others then perform t_ok(sqlerrm = 'forbidden', 'with claim.growth_manages No, only an owner prepares listings'); end;
+  update settings set value = 'true' where key = 'claim.growth_manages';
+  perform t_ok((dela_claim_prepare_save(grower, '[]', 'p0'))->>'ok' = 'true', 'with it Yes, growth prepares listings');
+  update settings set value = 'false' where key = 'claim.prepared_live_at_once';
   perform t_ok((dela_claim_prepare_save(owner_id, '[{"bd_member_id":91001,"body":{"summary":"Prepared summary.","services":[{"title":"Prepared service","for_whom":"Firms","price_from_cents":5000,"price_to_cents":null,"unit":"hour"}],"promotions":[{"title":"Prepared promo","text":"Ten percent off","code":"","ends":""}]}}]', 'prep-1'))->>'ok' = 'true', 'the owner saves a prepared listing as a draft');
   perform t_ok(dela_claim_prepared_of(91001, false) is null and (dela_claim_prepared_of(91001, true))->>'status' = 'draft', 'a draft is not shown, only previewed');
   perform t_ok((dela_claim_prepared_set(owner_id, 91001, true))->>'ok' = 'true', 'the owner approves it');
   perform t_ok((dela_claim_prepared_of(91001, false))->'body'->>'summary' = 'Prepared summary.', 'an approved listing is shown');
   perform t_ok(jsonb_array_length((dela_claim_prepared_list(grower))->'rows') >= 1, 'growth reads the list');
+  update settings set value = 'true' where key = 'claim.prepared_live_at_once';
   fields := '{"first_name":"Fran","last_name":"Lance","headline":"Litigation paralegal","summary":"Ten years of litigation support.","city":"Austin","state":"TX","categories":[]}';
   r := dela_claim_finish(fields || jsonb_build_object('bd_member_id', 91001, 'code_hash', 'c1', 'request_id', 'req-fl-1', 'kind', 'freelancer', 'via', 'page', 'email', 'fran101@example.com', 'set_hash', 'set-fl'));
   perform t_ok(r->>'ok' = 'true' and r->>'trial_plan' = 'fl_pro' and (r->>'trial_days')::int = dela_int_setting('trial.days', 7), 'the freelancer claims and gets the Pro trial: ' || r::text);
