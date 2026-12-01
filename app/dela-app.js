@@ -18301,7 +18301,11 @@
       start.reading = !!r.reading;
       start.toolList = r.tools || [];
       start.toolsSaved = true;
-      if (Array.isArray(r.suggestions) && r.suggestions.length) { start.sugg = r.suggestions; start.pick = null; }
+      if (Array.isArray(r.suggestions) && r.suggestions.length) {
+        // A task already picked stays picked (the first document may be on its way with it)
+        start.sugg = r.suggestions;
+        if (start.pick) start.pick = start.sugg.filter(function (x) { return x.id === start.pick.id; })[0] || start.pick;
+      }
       if (start.reading && toolsBusy(start.toolList)) toolsWatch(startToolsSeen);
       start.body.software = start.tools.map(function (t) { return t.name; });
       if (!start.tools.length) start.body.software_none = false;
