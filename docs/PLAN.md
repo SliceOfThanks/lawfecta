@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
+## Newest (2026-11-30, night): step 103, Refer and earn
+Brief docs/briefs/step-7b-partnero-referrals.md, migrations 0193 and 0194, switch referrals. Members invite people with a link per side; both get DELA credit when the new member stays on a paid plan for 30 days; affiliates in Partnero (off until the account exists). Waiting on Stacey: paste the two widgets and run the website prompt (docs/handoff/bd-refer-and-earn-prompt.md), then the ChatGPT check (docs/tests/refer-and-earn-chatgpt-prompt.md); the lawyer's review of the rules before "everyone"; a Partnero account when she wants affiliates. Needs testing: PILOT_CHECKS 103-1 to 103-3.
+
+## Earlier (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
 Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switch claim_in_dela. Waiting on Stacey: the website steps (docs/handoff/bd-claim-page-prompt.md), test claim listings, then the ChatGPT check; the lawyer's review before "everyone". Needs testing: PILOT_CHECKS 101-1 to 101-3.
 
 ## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)

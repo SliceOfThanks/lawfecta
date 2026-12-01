@@ -12,6 +12,7 @@ import { helpContext, type HelpDoc } from "./lib/help/help.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { brevoDelivery } from "./lib/mail/brevo.ts";
 import { verifyPass } from "./lib/pass.ts";
+import { refundSale, saleKey, sendSale } from "./lib/partnero.ts";
 import { sendSms } from "./lib/sms/brevo.ts";
 import { type BdResult, bdCall, bdCategories, bdFields, bdList, bdMember, bdMember as bdMember_, bdUpdate, shapeOf } from "./lib/bd/members.ts";
 import { meetingIcs, NEXT_STEPS_SYSTEM, readSteps, THREAD_SYSTEM, threadPrompt, vecteraRoom, videosdkRoom, videosdkVerify, videosdkTranscriptStart, videosdkTranscriptStop, videosdkTranscriptText, TRANSCRIPT_SYSTEM, readTranscriptAi, withoutLawfectaLinks } from "./lib/meetings/meet.ts";
@@ -7351,6 +7352,90 @@ async function teamEndpoint(ctx: Ctx) {
 
 type AdminRoute = (ctx: Ctx, actor: string) => Promise<unknown>;
 
+// ---------- Step 103: Refer and earn (the DELA page, the Home card, the website card and the invite page) ----------
+// Any website member may use it while the referrals switch lets them. The website card signs in with its own one-use
+// pass and gets a "refer" session that works only on these routes; inside DELA the member's own session works too.
+// Refusals come back as { error: reason } with status 400, so the screens can say why in plain words.
+
+async function referStart(ctx: Ctx): Promise<Response> {
+  const why = str(ctx.body.why, 300);
+  if (why && !why.includes("pass_ok")) console.log("refer_why", why);
+  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
+  const base = await codeBase(ctx, commit);
+  const out = (b: Record<string, unknown>) => json(ctx, { ...b, commit, ...(base ? { base } : {}) });
+  if (!ctx.body.pass) return out({ route: "signed_out" });
+  const now = ctx.deps.now?.() ?? Date.now();
+  const pass = await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET"), now) ?? await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET_NEXT"), now);
+  if (!pass) return out({ route: "signed_out", reason: "bad_pass" });
+  const token = newSessionToken();
+  const r = await rpc<Record<string, any>>(ctx, "dela_ref_start", {
+    p: {
+      bd_member_id: pass.uid, bd_plan_id: pass.sub, name: pass.name, email: pass.email, registered_at: pass.jn, jti: pass.jti, exp: pass.exp,
+      token_hash: await sessionHash(token), ip: ctx.ip, ua: str(ctx.req.headers.get("user-agent"), 300),
+    },
+  });
+  if (!r?.ok) return out({ route: r?.reason === "off" ? "off" : "denied", reason: r?.reason ?? "denied" });
+  const pause = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
+  if (pause?.pause?.all) return out({ route: "paused", message: pause.message });
+  return out({ route: "here", session: token, data: r.data, version: VERSION });
+}
+
+async function referMember(ctx: Ctx): Promise<{ person_id: string }> {
+  const tok = ctx.req.headers.get("x-dela-session") ?? "";
+  if (!tok.startsWith("ds_") || tok.length > 100) throw new HttpError(401, "signed_out");
+  const s = await rpc<Record<string, any> | null>(ctx, "dela_ref_resolve", { p_token_hash: await sessionHash(tok) });
+  if (!s) throw new HttpError(401, "signed_out");
+  if (!(s.staff ?? []).length) {
+    const p = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
+    if (p?.pause?.all) throw new HttpError(503, "paused");
+  }
+  return { person_id: s.person_id };
+}
+
+function referAnswer(ctx: Ctx, r: Record<string, any> | null) {
+  if (!r?.ok) throw new HttpError(400, String(r?.reason ?? "bad_request").slice(0, 40));
+  return json(ctx, r);
+}
+
+async function referMe(ctx: Ctx) {
+  const s = await referMember(ctx);
+  return json(ctx, { data: await rpc(ctx, "dela_ref_view", { p_person: s.person_id }) });
+}
+
+async function referSides(ctx: Ctx) {
+  const s = await referMember(ctx);
+  const sides = Array.isArray(ctx.body.sides) ? ctx.body.sides.slice(0, 2).map((x) => str(x, 20)) : [];
+  return referAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_ref_set_sides", { p_person: s.person_id, p_sides: sides }));
+}
+
+async function referClaim(ctx: Ctx) {
+  const s = await referMember(ctx);
+  return referAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_ref_claim", {
+    p: { person_id: s.person_id, code: str(ctx.body.code, 20), affiliate_key: str(ctx.body.affiliate_key, 100), side: str(ctx.body.side, 20), source: str(ctx.body.source, 10), ip: ctx.ip },
+  }));
+}
+
+// Public: the invite page shows the inviter's first name, and learns which code version to load
+async function referCode(ctx: Ctx) {
+  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
+  const base = await codeBase(ctx, commit);
+  const code = (ctx.url.searchParams.get("c") ?? "").slice(0, 20);
+  const r = code ? await rpc<Record<string, any>>(ctx, "dela_ref_lookup", { p_code: code }) : { ok: false, reason: "no_code" };
+  const signup = r?.signup_path ?? await rpc<string>(ctx, "dela_setting_text", { p_key: "referrals.signup_path", p_default: "/join" });
+  return json(ctx, { ...r, signup_path: signup, commit, ...(base ? { base } : {}) });
+}
+
+// Affiliate referrals to Partnero. Turning referrals.partnero_sync off stops anything still waiting.
+async function partnero(ctx: Ctx, kind: string, id: number) {
+  const r = await rpc<Record<string, any> | null>(ctx, "dela_ref_partnero_load", { p_id: id });
+  if (!r || !r.sync) return { ok: true };
+  const key = ctx.deps.env("PARTNERO_API_KEY");
+  const res = kind === "partnero_sale"
+    ? await sendSale({ key: saleKey(id), customerKey: r.customer_key, name: r.name, email: r.email, affiliateKey: r.affiliate_key, amountCents: Number(r.amount_cents) }, key, ctx.deps.fetch)
+    : await refundSale(saleKey(id), key, ctx.deps.fetch);
+  return res.ok ? { ok: true } : { ok: false, retry: res.retry, error: res.error };
+}
+
 const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/trial": (c, a) => rpc(c, "dela_admin_trial", { p_actor: a }),
   "/admin/overview": (c, a) => rpc(c, "dela_admin_overview", { p_actor: a }),
@@ -7361,6 +7446,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
+  "/admin/referrals": (c, a) => rpc(c, "dela_admin_referrals", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
   "/admin/website-verified": (c, a) => rpc(c, "dela_website_verified_view", { p_actor: a }),
   "/admin/move": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_move_overview", { p_actor: a }); return r?.ok ? { ...r, key_set: !!c.deps.env("BD_OLD_API_KEY") } : r; },
@@ -7468,6 +7554,11 @@ const ADMIN_GET: Record<string, AdminRoute> = {
 };
 
 const ADMIN_POST: Record<string, AdminRoute> = {
+  "/admin/referrals/decide": (c, a) => rpc(c, "dela_admin_referral_decide", { p_actor: a, p_id: need(int(c.body.id)), p_action: need(str(c.body.action, 20)), p_reason: str(c.body.reason, 300) }),
+  "/admin/referrals/adjust": (c, a) => rpc(c, "dela_admin_credit_adjust", {
+    p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_cents: need(int(c.body.cents), "bad_amount"), p_reason: str(c.body.reason, 300), p_idem: need(str(c.body.idem, 80)),
+  }),
+  "/admin/referrals/block": (c, a) => rpc(c, "dela_admin_referral_block", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_blocked: c.body.blocked === true, p_reason: str(c.body.reason, 300) }),
   // Step 99: write, publish and restore help articles. Owners and support (the database checks the role).
   "/admin/help/save": (c, a) => {
     const b = c.body.article && typeof c.body.article === "object" ? c.body.article as Record<string, unknown> : {};
@@ -7767,6 +7858,7 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_maybe_queue_plan_sync", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_trial", {}).catch(() => null);
   await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
+  await rpc(ctx, "dela_ref_expire", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
   if (await rpc<string>(ctx, "dela_setting_text", { p_key: "environment", p_default: "staging" }) === "staging") {
     await rpc(ctx, "dela_release_expire", {});
@@ -7838,6 +7930,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "send_code") return await sendCode(ctx, j);
   if (j.kind === "send_sms") return await sendText(ctx, String(j.payload?.to ?? ""), String(j.payload?.text ?? ""));
   if (j.kind === "daily_summary") { await rpc(ctx, "dela_daily_summary", {}); return { ok: true }; }
+  if (j.kind === "partnero_sale" || j.kind === "partnero_refund") return await partnero(ctx, j.kind, Number(j.payload?.referral_id));
   if (j.kind === "file_check") { await runFileCheck(ctx, String(j.payload?.file_id ?? "")); return { ok: true }; }
   if (j.kind === "doc_image_check") {
     const fid = String(j.payload?.file_id ?? "");
@@ -8424,6 +8517,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /public/security": return await securityFacts(ctx);
       case "POST /public/security/contact": return await securityContact(ctx);
       case "GET /public/claim": return await claimPublicGet(ctx);
+      case "POST /refer/start": return await referStart(ctx);
+      case "GET /refer/me": return await referMe(ctx);
+      case "POST /refer/sides": return await referSides(ctx);
+      case "POST /refer/claim": return await referClaim(ctx);
+      case "GET /refer/code": return await referCode(ctx);
       case "POST /public/claim/code": return await claimPublicCode(ctx);
       case "POST /public/claim/confirm": return await claimPublicConfirm(ctx);
       case "POST /public/claim/password": return await claimPublicPassword(ctx);
