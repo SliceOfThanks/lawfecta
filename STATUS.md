@@ -7,7 +7,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
+## Step 105b, 2026-12-01: the "exports left" line under the export buttons, RELEASED (code_version 911998f, migration 0225, GitHub Tests run 46755447048), branch claude/happy-thompson-bltbx8
+- Released on top of the claim listings release e1afab4 (merged first). Migration 0225 read from DELA's store and checked by its hash, applied (search path kept); dela_code_release with a note, sealed; server function not deployed (api 202 at e1afab4 stays). Help "Export a document" saved as version 3 on the site. Health ok; the served app file has the line; the test attorney's allowance reads counted, 30 of 30.
 - Stacey: "build the exports left line". Brief docs/briefs/step-105b-exports-left-line.md (Claude's answers recorded).
 - Under every export row on a document: "2 of 3 document exports left this month. Downloading a document again this month is free."; at 0 "No document exports left this month. They reset on <date>. Documents you already exported this month still download."; "for your firm" when a count is shared; no line on an unlimited plan or with counting off. It updates after each export and after the "Limit reached" box (the page reads /me again).
 - Migration 0225_exports_left_line.sql: each export allowance in the entitlements answer carries "counted" (the setting exports.own_library_counts). Wording change by pg_get_functiondef and replace (dela_patch no longer exists), safe to run twice, keeps the pinned search path. No server function change.
