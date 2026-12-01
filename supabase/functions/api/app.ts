@@ -17,7 +17,8 @@ import { sendSms } from "./lib/sms/brevo.ts";
 import { type BdResult, bdCall, bdCategories, bdFields, bdList, bdMember, bdMember as bdMember_, bdUpdate, shapeOf } from "./lib/bd/members.ts";
 import { meetingIcs, NEXT_STEPS_SYSTEM, readSteps, THREAD_SYSTEM, threadPrompt, vecteraRoom, videosdkRoom, videosdkVerify, videosdkTranscriptStart, videosdkTranscriptStop, videosdkTranscriptText, TRANSCRIPT_SYSTEM, readTranscriptAi, withoutLawfectaLinks } from "./lib/meetings/meet.ts";
 import { conductRules, GIG_SYSTEM, gigPrompt, normalizeMilestones, normalizePublic, PROPOSAL_SYSTEM, publicFromPlaybook, readReview, REVIEW_SYSTEM, toCents } from "./lib/gigs/model.ts";
-import { asksAboutTools, CATALOG_RULES, catalogText, rankForMember, readCatalog, type Tool } from "./lib/catalog/csv.ts";
+import { asksAboutTools, CATALOG_RULES, catalogCsv, catalogText, COLUMNS, rankForMember, readCatalog, type Tool } from "./lib/catalog/csv.ts";
+import { scriptHost, scriptUrlCheck, sheetHost, sheetMessage, sheetUrlCheck, signedSuggestions, suggestionRow } from "./lib/catalog/sheet.ts";
 import { imagePath, richImages, richPlain } from "./lib/profiles/rich.ts";
 import { AGENCY_TEXT_LABELS, CONTACT_WORDS, PROFILE_TEXT_LABELS, stripContact, stripProfile, type ContactKind } from "./lib/profiles/contact.ts";
 import { aiContext, fromBd, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
@@ -7748,6 +7749,9 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/playbooks": (c, a) => rpc(c, "dela_admin_playbooks", { p_actor: a }),
   "/admin/mcp": (c, a) => rpc(c, "dela_admin_mcp", { p_actor: a }),
   "/admin/catalog": (c, a) => rpc(c, "dela_admin_catalog", { p_actor: a }),
+  // The Tech catalog in a Google Sheet: the card "Google Sheet", the suggestions, and "Download the current catalog"
+  "/admin/catalog/sheet": (c, a) => catalogSheetView(c, a),
+  "/admin/catalog/export": (c, a) => catalogExport(c, a),
   // Step 96b-2: the help addresses DELA reads, on the Tech catalog page
   "/admin/tools/help": (c, a) => rpc(c, "dela_admin_tool_help", { p_actor: a }),
   // Step 96b-3: the Lawfecta Team's materials per tool, and DELA's note from them
@@ -7903,6 +7907,10 @@ const ADMIN_POST: Record<string, AdminRoute> = {
   },
   "/admin/conduct/decide": (c, a) => rpc(c, "dela_admin_conduct_decide", { p_actor: a, p_flag: need(uuid(c.body.id)), p_clear: c.body.clear === true, p_note: str(c.body.note, 500) }),
   "/admin/catalog/confirm": (c, a) => rpc(c, "dela_catalog_confirm", { p_actor: a, p_version: need(uuid(c.body.version_id)) }),
+  "/admin/catalog/sheet/save": (c, a) => catalogSheetSave(c, a),
+  "/admin/catalog/sheet/read": async (c, a) => { await rpc(c, "dela_require_staff", { p_actor: a, p_roles: ["support"] }); return await sheetRead(c, a); },
+  "/admin/catalog/sheet/confirm": (c, a) => rpc(c, "dela_catalog_sheet_confirm", { p_actor: a, p_version: need(uuid(c.body.version_id)) }),
+  "/admin/catalog/sheet/cancel": (c, a) => rpc(c, "dela_catalog_sheet_cancel", { p_actor: a, p_version: need(uuid(c.body.version_id)) }),
   "/admin/tools/help/decide": (c, a) => rpc(c, "dela_admin_tool_help_decide", { p_actor: a, p_id: need(uuid(c.body.id)), p_confirm: c.body.confirm === true }),
   "/admin/tools/materials/start": (c, a) => materialStart(c, a),
   "/admin/tools/materials/complete": (c, a) => materialComplete(c, a),
@@ -8108,6 +8116,128 @@ function planDraft(b: Record<string, unknown>) {
   return out;
 }
 
+// ---------- The Tech catalog follows a Google Sheet (docs/briefs/catalog-sheet.md) ----------
+// Every read goes through readCatalog and dela_catalog_preview / dela_catalog_confirm, the same as an uploaded file.
+async function sheetLimits(ctx: Ctx): Promise<FetchLimits> {
+  const n = async (k: string, d: number) => { const v = Number(await setting(ctx, k, String(d))); return Number.isFinite(v) && v > 0 ? v : d; };
+  return { timeoutMs: (await n("catalog.sheet_fetch_seconds", 20)) * 1000, maxBytes: (await n("catalog.sheet_max_kb", 1024)) * 1024, maxRedirects: Math.min(await n("tools.max_redirects", 3), 10),
+    types: ["text/csv", "text/plain", "application/csv"], accept: "text/csv, text/plain;q=0.8", agent: "Lawfecta-DELA-CatalogReader/1 (reads the Lawfecta Team's published catalog sheet)", allowHost: sheetHost };
+}
+// Read the sheet now. actor: the Team member who clicked "Read the sheet now", or null for the job.
+async function sheetRead(ctx: Ctx, actor: string | null): Promise<Record<string, any>> {
+  const st = await rpc<Record<string, any>>(ctx, "dela_catalog_sheet_get", {});
+  if (!st?.url) return { ok: false, reason: "sheet_not_set" };
+  const fail = async (result: "problems" | "unreachable", detail: Record<string, unknown>, key: string) => {
+    const r = await rpc<Record<string, any>>(ctx, "dela_catalog_sheet_fail", { p_actor: actor, p_result: result, p_detail: detail, p_key: key });
+    const message = sheetMessage({ result, detail });
+    if (r?.notify) await rpc(ctx, "dela_catalog_sheet_notice", { p_key: key, p_title: "The Tech catalog sheet was not read", p_body: message + "\n\nOpen the admin area, Tech catalog, card \"Google Sheet\"." });
+    return { ok: true, outcome: result, message, detail };
+  };
+  const link = sheetUrlCheck(st.url);
+  if (!link.ok) return await fail("unreachable", { reason: link.reason }, "link:" + link.reason);
+  const lim = await sheetLimits(ctx);
+  const g = await safeGet(f(ctx), resolverOf(ctx), link.url, lim);
+  if (!g.ok) return await fail("unreachable", { reason: g.reason }, "fetch:" + g.reason);
+  if (g.cut) return await fail("unreachable", { reason: "too_large" }, "fetch:too_large");
+  const read = readCatalog(g.body, Number(await setting(ctx, "catalog.max_rows", "500")) || 500);
+  if (!read.ok) return await fail("problems", { problems: read.problems.slice(0, 50) }, "problems:" + await sha256Hex(JSON.stringify(read.problems)));
+  const r = await rpc<Record<string, any>>(ctx, "dela_catalog_sheet_apply", { p_actor: actor, p_sha: await sha256Hex(g.body), p_rows: read.tools });
+  if (!r?.ok) return await fail("unreachable", { reason: String(r?.reason ?? "not_saved") }, "apply:" + String(r?.reason ?? ""));
+  const message = sheetMessage({ result: r.outcome, detail: r.detail ?? { rows: r.rows } });
+  if (r.outcome === "waiting" && r.notify) {
+    await rpc(ctx, "dela_catalog_sheet_notice", { p_key: "wait:" + String(r.detail?.version_id ?? ""), p_title: "The Tech catalog sheet waits for you",
+      p_body: message + "\n\nOpen the admin area, Tech catalog, card \"Google Sheet\": \"Confirm and replace the catalog\" or \"Cancel\"." });
+  }
+  return { ok: true, outcome: r.outcome, message, detail: r.detail ?? { rows: r.rows } };
+}
+
+// Members' suggested tools go to the sheet's "Suggested by members" tab through the Apps Script, signed with
+// CATALOG_SHEET_SECRET. Without the script's address or the secret nothing is sent, and the card says why.
+async function suggestSend(ctx: Ctx): Promise<Record<string, any>> {
+  await rpc(ctx, "dela_catalog_suggestions_refresh", {});
+  const status = async (result: string, detail: Record<string, unknown> = {}) => { await rpc(ctx, "dela_catalog_suggest_status", { p_result: result, p_detail: detail }); return { ok: result === "sent" || result === "nothing_new", result, ...detail }; };
+  const raw = await setting(ctx, "catalog.sheet_script_url", "");
+  if (!raw) return await status("no_script_url");
+  const secret = ctx.deps.env("CATALOG_SHEET_SECRET");
+  if (secret.length < 16) return await status("no_secret");
+  const link = scriptUrlCheck(raw);
+  if (!link.ok || !link.url) return await status("script_link_bad");
+  const list = (await rpc<Array<Record<string, any>>>(ctx, "dela_catalog_suggestions_pending", { p_limit: Number(await setting(ctx, "catalog.suggest_batch", "50")) || 50 })) ?? [];
+  if (!list.length) return await status("nothing_new");
+  const body = await signedSuggestions(secret, list.map(({ sig: _sig, ...s }) => s), ctx.deps.now?.() ?? Date.now());
+  const c = await checkUrl(link.url, resolverOf(ctx));
+  if (!c.ok) return await status("failed", { reason: c.reason });
+  let answer = "";
+  try {
+    const lim = await sheetLimits(ctx);
+    const r = await f(ctx)(c.url.href, { method: "POST", redirect: "manual", credentials: "omit", body, headers: { "content-type": "text/plain;charset=utf-8" }, signal: AbortSignal.timeout(lim.timeoutMs) });
+    if (r.status >= 300 && r.status < 400) {
+      // Apps Script answers a web app call with a redirect to the page that holds its answer
+      const loc = r.headers.get("location") ?? "";
+      await r.body?.cancel().catch(() => {});
+      const g = await safeGet(f(ctx), resolverOf(ctx), new URL(loc, c.url).href, { ...lim, types: ["application/json", "text/plain", "text/html"], accept: "application/json", allowHost: scriptHost });
+      if (!g.ok) return await status("failed", { reason: g.reason });
+      answer = g.body;
+    } else if (r.status === 200) answer = (await r.text()).slice(0, 4000);
+    else { await r.body?.cancel().catch(() => {}); return await status("failed", { reason: "http_" + r.status }); }
+  } catch (e) {
+    return await status("failed", { reason: /timeout|abort/i.test(String(e)) ? "timeout" : "could_not_connect" });
+  }
+  let j: Record<string, any> = {};
+  try { j = JSON.parse(answer); } catch { j = {}; }
+  if (j.ok !== true) return await status("failed", { reason: String(j.reason ?? "no_answer").slice(0, 60) });
+  await rpc(ctx, "dela_catalog_suggestions_sent", { p_items: list.map((s) => ({ id: s.id, sig: s.sig })) });
+  return await status("sent", { sent: list.length });
+}
+
+const SUGGEST_WORDS: Record<string, string> = {
+  no_script_url: "Suggestions are not sent to the sheet: no Apps Script web address is saved below. They are listed on this page.",
+  no_secret: "Suggestions are not sent to the sheet: the secret CATALOG_SHEET_SECRET is not in Supabase yet (Edge Functions, Secrets).",
+  script_link_bad: "Suggestions are not sent to the sheet: the saved Apps Script web address is not a script.google.com web app address.",
+};
+function suggestText(d: Record<string, any>): string {
+  if (SUGGEST_WORDS[d.suggest_result]) return SUGGEST_WORDS[d.suggest_result];
+  if (d.suggest_result === "failed") return `Suggestions are not sent to the sheet: the script did not take them (${String(d.suggest_detail?.reason ?? "no answer")}). DELA tries again at the next read.`;
+  if (d.suggest_result === "sent") return `Suggestions sent to the sheet: ${d.suggest_detail?.sent ?? 0} new or changed.`;
+  if (d.suggest_result === "nothing_new") return "Suggestions on the sheet are up to date.";
+  return d.script_url ? "Suggestions are sent with the next read." : SUGGEST_WORDS.no_script_url;
+}
+
+async function catalogSheetView(c: Ctx, a: string) {
+  const d = await rpc<Record<string, any>>(c, "dela_admin_catalog_sheet", { p_actor: a });
+  const day = await today(c);
+  const view: Record<string, any> = { ...d, message: sheetMessage(d), secret_set: c.deps.env("CATALOG_SHEET_SECRET").length >= 16 };
+  view.suggest_text = d.script_url && !view.secret_set ? SUGGEST_WORDS.no_secret : suggestText(d);
+  view.suggestions = (d.suggestions ?? []).map((s: Record<string, any>) => ({ ...s, row: suggestionRow(COLUMNS, s as { name: string; website: string }, day) }));
+  return view;
+}
+
+async function catalogSheetSave(c: Ctx, a: string) {
+  const which = c.body.which === "script" ? "script" : "sheet";
+  const chk = which === "script" ? scriptUrlCheck(c.body.url) : sheetUrlCheck(c.body.url);
+  if (!chk.ok) return chk;
+  const r = await rpc<Record<string, any>>(c, "dela_catalog_sheet_save", { p_actor: a, p_key: which === "script" ? "catalog.sheet_script_url" : "catalog.sheet_csv_url", p_url: chk.url });
+  if (!r?.ok) return r;
+  // A new script address: the card stops saying why suggestions were not sent until the next try
+  if (which === "script" && !r.duplicate) await rpc(c, "dela_catalog_suggest_status", { p_result: "", p_detail: {} });
+  // A new sheet link is read at once, so the page shows at once whether it works
+  const read = which === "sheet" && chk.url ? await sheetRead(c, a) : null;
+  return { ok: true, read };
+}
+
+async function catalogExport(c: Ctx, a: string) {
+  const r = await rpc<Record<string, any>>(c, "dela_catalog_export", { p_actor: a });
+  const tools = (r?.tools ?? []) as Tool[];
+  return { ok: true, rows: tools.length, file_name: "tech-catalog-" + await today(c) + ".csv", csv: catalogCsv(tools) };
+}
+
+async function catalogSheetJob(ctx: Ctx): Promise<{ ok: boolean; error?: string }> {
+  const read = (await setting(ctx, "catalog.sheet_csv_url", "")) ? await sheetRead(ctx, null) : null;
+  const sent = await suggestSend(ctx).catch((e) => ({ ok: false, result: "failed", reason: String(e).slice(0, 100) }));
+  // A sheet that could not be read is recorded and told; the job itself is done (the next period reads again)
+  return { ok: true, error: read && read.outcome !== "no_change" && read.outcome !== "updated" ? String(read.outcome ?? read.reason ?? "") : sent.ok ? undefined : "suggestions_not_sent" };
+}
+
 // ---------- Worker (called every minute by cron) ----------
 
 async function worker(ctx: Ctx) {
@@ -8119,6 +8249,7 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_maybe_queue_monthly", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_plan_sync", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_trial", {}).catch(() => null);
+  await rpc(ctx, "dela_maybe_queue_catalog_sheet", {}).catch(() => null);
   await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
   await rpc(ctx, "dela_ref_expire", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
@@ -8205,6 +8336,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "files_sweep") return await filesSweep(ctx);
   if (j.kind === "tool_read") return await toolReadJob(ctx, String(j.payload?.read_id ?? ""));
   if (j.kind === "tool_review") return await toolReviewDaily(ctx);
+  if (j.kind === "catalog_sheet_sync") return await catalogSheetJob(ctx);
   if (j.kind === "tool_review_one") return await toolReviewOne(ctx, String(j.payload?.run_id ?? ""), String(j.payload?.name ?? ""));
   if (j.kind === "tool_review_end") { await rpc(ctx, "dela_tool_review_finish", { p_run: String(j.payload?.run_id ?? "") }); return { ok: true }; }
   if (j.kind === "ai_key_reminders") { await rpc(ctx, "dela_ai_key_reminders", {}); return { ok: true }; }

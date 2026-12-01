@@ -9,7 +9,8 @@
 //   retry tricks. The Lawfecta Team adds what DELA needs to know about that tool instead.
 import { checkUrl, type Resolver } from "../webhooks/deliver.ts";
 
-export type FetchLimits = { timeoutMs: number; maxBytes: number; maxRedirects: number };
+// types, agent and accept are for the one other reader that uses this fetch: the Tech catalog's published Google Sheet (CSV)
+export type FetchLimits = { timeoutMs: number; maxBytes: number; maxRedirects: number; types?: string[]; agent?: string; accept?: string; allowHost?: (host: string) => boolean };
 export type Fetched = { ok: true; url: string; type: string; body: string; cut: boolean } | { ok: false; reason: string; url?: string };
 
 const TYPES = ["text/html", "text/plain", "application/xhtml+xml"];
@@ -34,11 +35,13 @@ export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, l
   for (let hop = 0; hop <= lim.maxRedirects; hop++) {
     const c = await checkUrl(url, resolve);
     if (!c.ok) return { ok: false, reason: c.reason, url };
+    // The sheet reader follows Google only (docs.google.com and the googleusercontent.com host it redirects to)
+    if (lim.allowHost && !lim.allowHost(c.url.hostname.toLowerCase())) return { ok: false, reason: "host_not_allowed", url: c.url.href };
     let r: Response;
     try {
       r = await f(c.url.href, {
         method: "GET", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(Math.max(lim.timeoutMs, 500)),
-        headers: { accept: "text/html, text/plain;q=0.8", "user-agent": AGENT },
+        headers: { accept: lim.accept ?? "text/html, text/plain;q=0.8", "user-agent": lim.agent ?? AGENT },
       });
     } catch (e) {
       return { ok: false, reason: /timeout|timed out|abort/i.test(String(e)) ? "timeout" : "could_not_connect", url: c.url.href };
@@ -58,7 +61,7 @@ export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, l
       return { ok: false, reason: "http_" + r.status, url: c.url.href };
     }
     const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    if (!TYPES.includes(type)) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "not_a_web_page", url: c.url.href }; }
+    if (!(lim.types ?? TYPES).includes(type)) { await r.body?.cancel().catch(() => {}); return { ok: false, reason: "not_a_web_page", url: c.url.href }; }
     // Read only the first part of a long page; the rest is never downloaded
     const reader = r.body?.getReader();
     const parts: Uint8Array[] = [];
@@ -81,7 +84,7 @@ export async function safeGet(f: typeof fetch, resolve: Resolver, raw: string, l
     let at = 0;
     for (const p of parts) { all.set(p, at); at += p.length; }
     const text = new TextDecoder("utf-8", { fatal: false }).decode(all);
-    if (type !== "text/plain" && isChallenge(text)) return { ok: false, reason: "blocked", url: c.url.href };
+    if (!lim.types && type !== "text/plain" && isChallenge(text)) return { ok: false, reason: "blocked", url: c.url.href };
     return { ok: true, url: c.url.href, type, body: text, cut };
   }
   return { ok: false, reason: "too_many_redirects", url };
