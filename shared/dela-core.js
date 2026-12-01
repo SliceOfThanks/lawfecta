@@ -378,6 +378,10 @@
       not_uploaded: "The upload did not reach DELA. Check your connection and upload the file again.",
       upload_failed: "The upload did not finish. Check your connection and try again.",
       catalog_empty: "The file has no tools in it.",
+      sheet_link_not_csv: "That is not a link published as CSV. In the Google Sheet: File, Share, Publish to the web, choose the Tools tab and \"Comma-separated values (.csv)\", click Publish, and paste that link.",
+      sheet_link_not_google: "That is not a Google Sheets link. Paste the link from File, Share, Publish to the web.",
+      script_link_bad: "That is not an Apps Script web app address. In Apps Script: Deploy, Manage deployments, copy the \"Web app\" address that ends in /exec.",
+      sheet_not_set: "Save the Google Sheet link first.", not_waiting: "That read is no longer waiting. Refresh the page.",
       catalog_too_many: "The file has more tools than one upload allows.",
       photo_too_big: "That photo is too large. Use one under 3 MB.",
       not_an_image: "That file is not a PNG or JPG photo.", too_many_images: "A profile can show only a few pictures in its text. Take one out and save again.",
@@ -893,6 +897,9 @@ D.openTab = function (getUrl, onFail, opts) {
     ".sw-table thead th{background:var(--head,var(--pink));color:var(--ink)}.sw-band th{background:var(--head,var(--pink));color:var(--ink);padding:12px 10px;border-top:2px solid var(--line)}.sw-name{display:block;font-size:16px;font-weight:700}.sw-about{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}.sw-table tr[hidden]{display:none}",
     "table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:700}",
     ".scroll{overflow-x:auto}",
+    // Stacey 2026-12-01: a long word, code or nested setting stretched admin tables past their card and pushed "Change" out of reach.
+    // In the admin area a cell breaks anywhere it must, so every table fits its card and every button stays in view.
+    ".dela-adm td{overflow-wrap:anywhere;min-width:4.5em}.dela-adm .set-tbl td:first-child{min-width:15em}.dela-adm td button{overflow-wrap:normal}.dela-adm td select,.dela-adm td .badge{overflow-wrap:normal;white-space:nowrap}",
     ".tabs{display:flex;gap:4px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:transparent;color:var(--ink);border-color:transparent;font-weight:700;white-space:nowrap}.tabs button[aria-selected=true]{background:var(--pink);color:var(--pink-ink);border-color:transparent}",
     ".stat{font-size:28px;font-weight:800;line-height:1.1}",
     ".list{list-style:none;padding:0;margin:0}.list li{padding:12px 0;border-bottom:1px solid var(--line)}",

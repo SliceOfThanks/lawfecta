@@ -166,6 +166,10 @@ begin
   perform t_ok((select plan_code from side_profiles sp join people p on p.id = sp.person_id where p.bd_member_id = 91005) = 'fl_pro', 'and gives the trial');
   perform t_ok((dela_claim_open('', 91005))->>'reason' = 'claimed', 'then it is claimed');
 
+  -- ---------- 9b. Public profiles: only a member who shows in Talent gets a profile; samples never ----------
+  perform t_ok((dela_public_profile(424242))->>'mode' = 'card', 'nobody behind a member number: a card');
+  perform t_ok((dela_public_profile(91001))->>'mode' = 'card', 'a member not in Talent: a card');
+
   -- ---------- 10. Rate limit ----------
   for i in 1..dela_int_setting('claim.calls_per_minute', 20) loop perform dela_claim_hit('ip-test'); end loop;
   perform t_ok(not dela_claim_hit('ip-test'), 'too many requests from one address are refused');

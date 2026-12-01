@@ -37,8 +37,13 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((x) => x.trim() !== ""));
 }
 
-const clean = (v: string) => v.split("\u0000").join("").replace(/\s+/g, " ").trim().slice(0, MAX_CELL);
-const list = (v: string) => clean(v).split(";").map((x) => x.trim()).filter(Boolean).slice(0, 40);
+// A cell saved as text by a spreadsheet ('=..., '+..., '@...) loses its apostrophe; the export writes it so (catalogCsv)
+const clean = (v: string) => v.split("\u0000").join("").replace(/\s+/g, " ").trim().replace(/^'(?=[=+@])/, "").slice(0, MAX_CELL);
+// The columns the Google Sheet fills from a dropdown that allows several choices. Google Sheets writes those as "A, B",
+// so they split on commas as well as semicolons. The other list columns are free text ("8,000 plus app connections")
+// and split on semicolons only.
+export const MULTI_SELECT: string[] = ["firm_sizes", "support", "data_location", "platforms", "practice_areas", "roles"];
+const list = (v: string, commas = false) => clean(v).split(commas ? /[;,]/ : ";").map((x) => x.trim()).filter(Boolean).slice(0, 40);
 const yes = (v: string) => /^(yes|y|true)$/i.test(v.trim());
 const yesNo = (v: string) => /^(yes|y|true|no|n|false)$/i.test(v.trim());
 
@@ -67,7 +72,7 @@ export function readCatalog(text: string, maxRows = 500): { ok: true; tools: Too
     if (id) seen.set(id, n);
     const web = get("website");
     if (web && !/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(web)) bad("website", "Start with https:// and use the full web address.");
-    for (const s of list(get("firm_sizes"))) if (FIRM_SIZES.indexOf(s) < 0) bad("firm_sizes", `"${s}" is not one of: ${FIRM_SIZES.join("; ")}.`);
+    for (const s of list(get("firm_sizes"), true)) if (FIRM_SIZES.indexOf(s) < 0) bad("firm_sizes", `"${s}" is not one of: ${FIRM_SIZES.join("; ")}.`);
     for (const c of ["free_plan", "client_portal", "lawfecta_partner"] as Col[]) if (get(c) && !yesNo(get(c))) bad(c, "Use Yes or No.");
     const st = get("status").toLowerCase();
     if (st && st !== "active" && st !== "paused") bad("status", "Use active or paused.");
@@ -79,7 +84,7 @@ export function readCatalog(text: string, maxRows = 500): { ok: true; tools: Too
     const day = get("last_reviewed");
     if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(Date.parse(day + "T00:00:00Z")))) bad("last_reviewed", "Use the date as YYYY-MM-DD, for example 2026-11-05.");
     const t: Tool = {};
-    for (const c of COLUMNS) t[c] = LISTS.indexOf(c) >= 0 ? list(get(c)) : get(c);
+    for (const c of COLUMNS) t[c] = LISTS.indexOf(c) >= 0 ? list(get(c), MULTI_SELECT.indexOf(c) >= 0) : get(c);
     t.status = st || "active";
     t.free_plan = yes(get("free_plan"));
     t.client_portal = get("client_portal") ? yes(get("client_portal")) : null;
@@ -91,6 +96,18 @@ export function readCatalog(text: string, maxRows = 500): { ok: true; tools: Too
   });
   if (problems.length) return { ok: false, problems: problems.slice(0, 200) };
   return { ok: true, tools };
+}
+
+// "Download the current catalog": the tools as a CSV with the template's columns in order, written so that reading it
+// back (an upload or the Google Sheet) gives the same tools and 0 changes. Lists are joined with "; ", Yes and No are
+// written out, and a cell that a spreadsheet would run as a formula starts with an apostrophe (read back without it).
+export function catalogCsv(tools: Tool[]): string {
+  const cell = (v: unknown): string => {
+    let s = Array.isArray(v) ? v.map(String).join("; ") : typeof v === "boolean" ? (v ? "Yes" : "No") : v === null || v === undefined ? "" : String(v);
+    if (/^[=+@]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.split('"').join('""') + '"' : s;
+  };
+  return [COLUMNS.join(","), ...tools.map((t) => COLUMNS.map((c) => cell(t[c])).join(","))].join("\r\n") + "\r\n";
 }
 
 // ---------- What DELA's AI reads ----------
