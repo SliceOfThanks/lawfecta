@@ -274,7 +274,7 @@ Deno.test("final pass: a pasted tool finds its group and stays where it was put;
   assertEquals(systemsFor(tools, groups, { e_signature: ["odd tool"], other: ["Clio"] }).e_signature, ["Odd Tool"], "a tool stays in the group the attorney moved it to");
   assertEquals(systemsFor(tools, groups, { other: ["Clio"] }).practice_management, ["Clio"], "being under Other before is not a choice to keep");
   // The name
-  const bd = 8_650_000 + RUN;
+  const bd = 7_300_000_000 + RUN; // a range no other test file uses
   const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, '', $2) returning id", [bd, `fin${RUN}@test.invalid`])).id;
   assertEquals((await one("select dela_name_from_profile($1, ' Avery ', 'Lindqvist') r", [p])).r, true);
   assertEquals((await one("select display_name from people where id = $1", [p])).display_name, "Avery Lindqvist");
