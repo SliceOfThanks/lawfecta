@@ -45,38 +45,45 @@ The sheet has three tabs at the bottom:
 
 ## 4. The columns of the Tools tab
 
-Each row is one product. Columns with a dropdown only accept a choice from the list.
+Each row is one product. The letter is the column's letter at the top of the sheet; the name is the heading in row 1. Before you change a cell, check the heading above it: several Yes/No columns look alike (free_plan in S, client_portal in Z, lawfecta_partner in AC). Columns with a dropdown only accept a choice from the list.
 
-| Column | What to put | Dropdown? |
-|---|---|---|
-| tool_id | A short unique code, lowercase with dashes, for example clio-manage. Never change it once a product is live. | No |
-| name | The product's name as the company writes it | No |
-| vendor | The company that makes it | No |
-| website | The product's web address, starting with https:// | No |
-| category | What kind of software it is | Yes (from Lists) |
-| description | One or two plain sentences | No |
-| best_for / not_good_for | Who it suits, and who it does not | No |
-| practice_areas, firm_sizes, roles, platforms, support, data_location | One or more values, separated by a semicolon and a space, for example "Solo; 2-10". Use the words on the Lists tab. | No (see Lists) |
-| key_features, ai_features, integrations, security, alternatives | Short lists, separated by semicolons | No |
-| pricing_model | How it is priced | Yes (from Lists) |
-| starting_price_usd_month | A number only, for example 39. Leave empty if unknown. | No |
-| free_plan, client_portal | Yes or No | Yes |
-| free_trial_days | A number, or empty | No |
-| setup_time | How long it takes to start | Yes (from Lists) |
-| learning_curve | Low, Medium or High | Yes |
-| notes_for_ai | A note for DELA about when to suggest this product | No |
-| lawfecta_partner | Yes if the company is a Lawfecta partner, else No. This only shows a label; it never moves the product up in what DELA recommends. | Yes |
-| status | active (recommended) or paused (kept, but never recommended) | Yes |
-| last_reviewed | The date someone last checked this row, as year-month-day (2026-12-01). Double-click to pick a date. | Date |
+| Col | Heading | What to put | Dropdown? |
+|---|---|---|---|
+| A | tool_id | A short unique code, lowercase with dashes, for example clio-manage. Never change it once a product is live. | No |
+| B | name | The product's name as the company writes it | No |
+| C | vendor | The company that makes it | No |
+| D | website | The product's web address, starting with https:// | No |
+| E | category | What kind of software it is | Yes (from Lists) |
+| F | subcategories | A few words, separated by semicolons | No |
+| G | description | One or two plain sentences | No |
+| H, I | best_for, not_good_for | Who it suits, and who it does not | No |
+| J, K, L | practice_areas, firm_sizes, roles | One or more values, separated by a semicolon and a space, for example "Solo; 2-10". Use the words on the Lists tab. | No (see Lists) |
+| M, N, O | key_features, ai_features, integrations | Short lists, separated by semicolons | No |
+| P | platforms | For example "Web; iOS; Android" | No (see Lists) |
+| Q | pricing_model | How it is priced | Yes (from Lists) |
+| R | starting_price_usd_month | A number only, for example 39. Leave empty if unknown. | No |
+| S | free_plan | Yes if the product has a free plan, else No | Yes |
+| T | free_trial_days | A number, or empty | No |
+| U | setup_time | How long it takes to start | Yes (from Lists) |
+| V | learning_curve | Low, Medium or High | Yes |
+| W, X | support, data_location | Separated by semicolons | No (see Lists) |
+| Y | security | Short list, separated by semicolons | No |
+| Z | client_portal | Yes if clients get their own login, else No | Yes |
+| AA | alternatives | Other products, separated by semicolons | No |
+| AB | notes_for_ai | A note for DELA about when to suggest this product | No |
+| AC | lawfecta_partner | Yes if the company is a Lawfecta partner, else No. This only shows a label; it never moves the product up in what DELA recommends. | Yes |
+| AD | status | active (recommended) or paused (kept, but never recommended) | Yes |
+| AE | last_reviewed | The date someone last checked this row, as year-month-day (2026-12-01). Double-click to pick a date. | Date |
 
 ## 5. How to do each task
 
 ### A. Change a fact about a product (for example make it a partner)
 1. Open the sheet and the **Tools** tab.
 2. Find the product's row (Ctrl+F or Cmd+F, type its name).
-3. Click the cell to change. For a dropdown column, click the small arrow in the cell and choose. For a text column, type over it.
-4. Set **last_reviewed** to today (double-click, pick the date).
-5. That is all. The website picks it up within the hour. To see it at once, see section 6.
+3. Scroll right to the column you need and check its heading in row 1. For example, to make a product a partner, use column **AC, lawfecta_partner** (third from the right, just before "status"). Do not use column S (free_plan) or Z (client_portal), which are also Yes/No.
+4. Click the cell. For a dropdown column, click the small arrow in the cell and choose. For a text column, type over it.
+5. Set **last_reviewed** (column AE) to today (double-click, pick the date).
+6. That is all. The website picks it up within the hour. To see it at once, see section 6.
 
 ### B. Add a new product
 1. On the **Tools** tab, go to the first empty row under the last product.
@@ -108,7 +115,7 @@ Note: the admin page also has a "Pause" button on each product. The next change 
 The website reads the sheet every hour. To read it now:
 1. Go to https://www.lawfecta.co/dela-admin?tab=catalog and log in with your Lawfecta Team account.
 2. Near the top, in the card **"Google Sheet"**, click **"Read the sheet now"**.
-3. Read the blue box above the button. It says what happened, for example "Read 10:41 AM: 33 tools, 1 changed (Clio Manage: lawfecta_partner Yes)", or "33 tools, no change".
+3. Read the blue box above the button. It says what happened, for example "Read 10:41 AM: 33 tools, 1 changed (Clio Manage: lawfecta_partner Yes)", or "33 tools, no change". Check that the column name in brackets is the one you meant to change. If it names another column (for example "free_plan Yes" when you wanted a partner), the wrong cell was edited: put that cell back, change the right one, and click "Read the sheet now" again.
 4. Scroll down to the card **"Tools in the catalog now"**: the change is there (for a partner, "Yes" in the Partner column).
 
 ![The "Google Sheet" card after "Read the sheet now"](images/catalog-google-sheet-card.png)
