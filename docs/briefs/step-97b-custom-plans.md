@@ -54,14 +54,14 @@ Since step 97a every standard plan charges the same fee and cannot be changed, s
 4. **Can a custom plan be listed with the standard plans for members to choose?** Not in this release. Members choose and pay for plans on the Lawfecta website; a custom plan is given by the owner or by a website plan. "Only members I give it to" is the only kind.
 5. **A custom minimum fee?** Not in this release. The $10 minimum per side stays for everyone.
 6. **A code a member types?** Not in this release, as the approved plan said.
-7. **May the fee be 0%?** Yes.
+7. **May the fee be 0%?** Yes. <!-- rules-ok: custom plan, the allowed exception -->
 8. **What happens to members when a plan is retired?** They are taken off it at once and pay the standard fee on new agreements.
 9. **Bench hires** (an agency hiring its own bench member): unchanged. The agency pays both sides in one fee, each side at the rate of the plan that side is on.
 10. **The end date** counts in Central time, and the last day is still at the lower fee.
 
 ## Success looks like
 - The owner makes "CoLab Partner" at 3% for attorneys in under a minute, approves it and gives it to a member.
-- That member's fee function gives 3%; every other member's gives 5%; the member's own plan and limits are unchanged.
+- That member's fee function gives 3%; every other member's gives 5%; the member's own plan and limits are unchanged. <!-- rules-ok: custom plan, the allowed exception -->
 - The member's Subscription page reads "3% with your "CoLab Partner" plan (the standard fee is 5%)".
 - A website plan linked to it puts a member on it at sign-in.
 - Retiring it puts everyone back on 5%, and the plan stays on record.

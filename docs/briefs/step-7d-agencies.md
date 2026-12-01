@@ -1,6 +1,6 @@
 # Feature brief: Agencies (team, hiring and bench for freelancers on the Business plan)
 
-Step: 7d   Spec references: Decision Register C-25 (separate Business offerings for firms and agencies), Phase 1A roles table ("Agency owner / team: explicitly assigned agency or engagement resources; never owner access to all client records or auto-approved subcontracting"), threat T02 (agency members never reach unrelated firm work), plans in config/decisions.json (fl_business: $59 a month, 3% fee, 3 seats with the owner, extra seats $15 a month)
+Step: 7d   Spec references: Decision Register C-25 (separate Business offerings for firms and agencies), Phase 1A roles table ("Agency owner / team: explicitly assigned agency or engagement resources; never owner access to all client records or auto-approved subcontracting"), threat T02 (agency members never reach unrelated firm work), plans in config/decisions.json (fl_business: $59 a month, 5% fee like every plan, 3 seats with the owner, extra seats $15 a month)
 Status: answered by Stacey 2026-11-05 (see "Stacey's answers" at the end; they replace the suggestions where they differ). Approved to build, all three parts before the beta.
 
 ## Stacey's goal (2026-11-05)
@@ -12,7 +12,7 @@ In the MVP, a freelancer who works solo can upgrade to the agency plan (Freelanc
 ## What exists today
 | Part | Built | Missing for agencies |
 |---|---|---|
-| The plan | Freelancer Business (agency): $59 a month, 3% fee, 3 team seats with the owner, extra seats $15 a month (Decision Register) | Nothing changes the experience yet: today a Business freelancer works like a solo one |
+| The plan | Freelancer Business (agency): $59 a month, 5% fee like every plan, 3 team seats with the owner, extra seats $15 a month (Decision Register) | Nothing changes the experience yet: today a Business freelancer works like a solo one |
 | Organizations | The database already knows an "agency" organization and team members with roles | No screens to invite or remove team members on the freelancer side; the solo account is not turned into an agency |
 | Posting gigs | Only verified attorneys, from an approved SOP or Workflow in the firm's Library | Freelancers have no Library and cannot post, fund milestones or review proposals |
 | Proposals | Freelancers propose to attorneys' gigs | Proposals to an agency's gig; proposals sent by an agency on behalf of a team member |
@@ -77,7 +77,7 @@ Suggested: build both, with the second kind needing the attorney's approval ever
   - both sign a fixed-fee agreement
   - the agency funds each milestone before work starts, through Stripe
   - DELA checks the work, the agency accepts it, and the freelancer is paid
-- **Fees: an open decision for you.** Today the attorney (client) pays a platform fee and the freelancer pays the freelancer fee. Suggested: an agency posting a gig pays the client-side fee at the rate of its own plan (3% on Business), and the hired freelancer pays their usual fee.
+- **Fees: an open decision for you.** Today the attorney (client) pays a platform fee and the freelancer pays the freelancer fee. Suggested: an agency posting a gig pays the client-side fee at the platform fee (5%, the same on every plan), and the hired freelancer pays their usual fee.
 - **Subcontracting an attorney's engagement.** On an engagement it was hired for, the agency clicks "Hand part of this to a subcontractor". The attorney gets a request in DELA naming the person and the part of the work, and must approve it before the gig can be posted or the person invited.
   - The agency's deadline to the attorney does not change.
   - The agency pays the subcontractor; the attorney keeps paying the agency.
@@ -167,7 +167,7 @@ New switches, all off until tested:
    - "No subcontractors on this engagement" blocks linked gigs.
    - The conduct check flags agency gigs that copy an engagement's text but are not linked to it.
 4. **Who may post.** The owner's verification, plus the business name and state of registration, checked once by the Lawfecta Team in the admin area before the first gig goes live.
-5. **Fees.** The agency pays the client-side fee at its plan's rate (3% on Business), and the hired freelancer pays their usual fee. Both are settings.
+5. **Fees.** The agency pays the client-side fee at the platform fee (5%, the same on every plan), and the hired freelancer pays their usual fee. Both are settings.
 6. **Proposals.**
    - The required "Who will do this work" field lists the agency's active team members, and the agency picks at least one.
    - The attorney sees each person (name, photo, role on the job, link to their profile with experience, verification, skills and reviews), next to the agency's name, badge and reviews.
@@ -190,7 +190,7 @@ New switches, all off until tested:
 
 ## Addition from Stacey (2026-11-05): a fee split between the agency and a bench freelancer
 **What Stacey asked:**
-- When an agency adds a freelancer to its bench, the two agree on a percentage split of the fee (for example 50/50, or 30% to the agency and 70% to the freelancer).
+- When an agency adds a freelancer to its bench, the two agree on a percentage split of the fee (for example 50/50, or 30% to the agency and 70% to the freelancer). <!-- rules-ok: split of earnings, not a fee -->
 - Both sign an agreement that sets out the split before the freelancer joins the bench.
 - When milestones are paid, each one gets their own share released directly.
 
@@ -202,7 +202,7 @@ New switches, all off until tested:
 5. **Separate gigs stay.** The agency's own gigs (answer 3) are still there for work outside the bench and for one-off freelancers.
 
 **Questions (suggested answers in brackets):**
-13. **Whose fee comes off each share?** [Each pays the freelancer fee of their own plan on their own share. Example on a $1,000 milestone at 30/70, with the agency on Business (3%) and the freelancer on Plus (4%): the agency gets $300 minus $9, and the freelancer gets $700 minus $28. The attorney's fee is unchanged.]
+13. **Whose fee comes off each share?** [Each pays the freelancer fee of their own plan on their own share. Example on a $1,000 milestone at 30/70, with the 5% fee on both: the agency gets $300 minus $15, and the freelancer gets $700 minus $35. The attorney's fee is unchanged.]
 14. **One split, or one per job?** [The bench agreement sets the split for all bench work. A different split for one job needs a short addendum both sign, and it applies only to milestones not yet paid.]
 15. **Limits on the split?** [The agency's share must be between 10% and 50%, as a setting you can change, so the person doing the work keeps most of it. Or should any split be allowed?]
 16. **Several people on one milestone?** [One bench member per milestone at launch. Split larger jobs into more milestones.]

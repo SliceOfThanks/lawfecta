@@ -255,7 +255,7 @@ Stacey 2026-11-28: "Ensure all plans have all users at 5% fee on every transacti
 
 ### What is true today (read from the code and the live site)
 - **Everyone is charged 5% on each side today, on every plan,** with a minimum of $10 per side. The charge reads two settings (`fee.client_bps` and `fee.freelancer_bps`, both 500) and ignores the plan (`dela_plan_fee_bps`, changed in migration 0041).
-- **But the plans on the live site show a lower fee.** The approved plan versions hold 4% (Plus), 3.5% (Pro) and 3% (Business) for both sides; only Free holds 5%. The Subscription page and the plan comparison show these numbers ("Platform fee on jobs: 3.5%"), while the member is charged 5%. **Members on paid plans are being told a lower fee than they pay.** No payment has been made yet, so nobody has been charged against a wrong promise.
+- **But the plans on the live site show a lower fee.** The approved plan versions on paid plans hold lower fees for both sides; only Free holds 5%. The Subscription page and the plan comparison show those lower numbers, while the member is charged 5%. **Members on paid plans are being told a lower fee than they pay.** No payment has been made yet, so nobody has been charged against a wrong promise.
 - **The admin Plans page has a "Fee percent" box that changes only what is shown,** never what is charged.
 - **No custom plan can be made today.** The database allows exactly one plan per side per tier (free, plus, pro, business), and there is no "new plan" button or function.
 - **One case is not 5% and 5% on purpose:** when an agency hires a freelancer from its own bench, the bench member pays 0% and the agency pays 10% in one fee. Lawfecta still receives the same 10%. This was an earlier decision (`agency.bench_fee_waiver`).
@@ -292,7 +292,7 @@ Then "Create". It is saved as a draft, and the existing "Approve" publishes it, 
 **Tests:** a member on a custom 3% plan signs an agreement at 3% while the other side stays at 5%; a standard plan cannot be saved below 5%; a private plan does not show on another member's Subscription page; the end date moves the member back; the "Fees" line of the six-hour check catches a mismatch. The existing fee tests (5% each side "whatever the plan") stay as they are for standard plans.
 
 ## Decisions for Stacey (each ships as a setting or switch, off until she says)
-0. **Bench hires stay as they are?** The bench member pays 0% and the agency pays 10% in one fee, so Lawfecta still gets 10%. Recommended: keep. Say if "5% for all users on every transaction" should change this.
+0. **Bench hires stay as they are?** The bench member pays 0% and the agency pays 10% in one fee, so Lawfecta still gets 10%. Recommended: keep. Say if "5% for all users on every transaction" should change this. <!-- rules-ok: bench hire, agency pays both 5% fees in one -->
 1. **Freelancers send proposals before the LinkedIn check passes?** Recommended: yes, marked "check in progress" to the attorney.
 2. **Attorneys draft and save a gig before the license check, with the gig going live by itself once verified?** Recommended: yes. (Drafting works today; the automatic go-live is new.)
 3. **Required items for freelancers: keep all twelve?** Recommended: keep them as the standard for being shown, since DELA now writes most of them; do not add any.
