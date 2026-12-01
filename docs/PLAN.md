@@ -11,6 +11,9 @@ Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switc
 ## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
 Brief docs/briefs/step-100-website-verified-in-talent.md, migration 0188, switch website_verified. Needs testing: Stacey's check with 707 and 708 (PILOT_CHECKS 100-1).
 
+## Newest (2026-11-30, late): the onboarding final pass is on the site (e2b0e55, api 189, migration 0195)
+Waiting: Stacey's one last check, docs/tests/onboarding-final-chatgpt-prompt.md (READY copy 49), and a prompt for her website connector for the sign-up pages' own words. Then only the minimal revisions her report asks for. Not to do without her word: delete the test accounts.
+
 ## Newest (2026-11-30): step 97b, custom plans that lower the fee, is on the site (52555a5, api 182, migration 0191)
 Waiting: Stacey's ChatGPT check docs/tests/step-97b-custom-plans-chatgpt-prompt.md. With it, every piece of the plan approved on 2026-11-28 (docs/briefs/step-96-fast-onboarding.md) is built: 97a, 96a, 96b, 96b-2, 96b-3, 96c, 96d, 97b. The guided paths were opened to everyone on 2026-11-30 (guided_onboarding at "everyone"). The switches onboarding_nudges, proposals_while_checking and tool_reading were opened to everyone the same day. Open from that plan: the choices left out of 97b (a listed custom plan, a custom minimum fee, a code).
 
@@ -44,7 +47,7 @@ Built and tested, not released yet: step 96b-3 (branch claude/tool-materials, do
 Built and tested, not released yet: step 96b-2, DELA reads the public help pages of the firm's tools (docs/briefs/step-96b-2-tool-help-reading.md): a note per tool with the links it used, the "What DELA is learning about your tools" card on the path, the Profile card "Your firm's tools", help links as each document step's source, the gig's Tools box, the freelancer's help links, the Team confirming help addresses on the Tech catalog page, and the firm's website read on screen 1. Behind its own switch tool_reading (created off; set to "staff" at release). Testing: docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md. Next: 96c (agencies).
 
 ## Newest (2026-11-23, late): the chat page after Stacey's look; the message box leads with Talk, Record my screen and Import from Scribe
-2026-11-30: step 104 released (code_version f443502, api 185, no migration; first called 103): the fixes from check 44b and a full code review (report docs/tests/reports/check-44b-report-2026-11-30.md): Timing per Trigger case, the attorney decision as its own step, who signs, placeholders counted per place, one type suggestion. Testing: check 44c later, one test at a time on lawfecta.co.
+2026-11-30: step 104 released (final revision after check 44c: code_version 904f057, api 186; first release f443502, api 185, no migration; first called 103): the fixes from check 44b and a full code review (report docs/tests/reports/check-44b-report-2026-11-30.md): Timing per Trigger case, the attorney decision as its own step, who signs, placeholders counted per place, one type suggestion. Testing: check 44c later, one test at a time on lawfecta.co.
 
 2026-11-30: step 102 released (code_version 2e1933a, api 181, no migration, run 46503035991): the fixes from check 44 (12 PASS, 6 FAIL; scores 1 to 3 of 5 for the playbook). Testing: check 44b, the same test run again with the first run's scores to compare. Next from it, if 44b still shows them: a per-step inputs and done-when, and a California family law attorney's read of the legal points in section D.
 
