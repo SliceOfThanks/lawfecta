@@ -31,6 +31,19 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
 
+## 2027 launch: Refer and earn (Stacey 2026-12-01: "add the launch of this to 2027. Nobody except the administrator should be able to see this information or have this menu button or be able to use this until we evaluate and launch it on the roadmap in 2027")
+Refer and earn (step 103, brief docs/briefs/step-7b-partnero-referrals.md) is built, tested (checks 103 and 103b) and on the site, with the switch referrals at "staff". Today only the owner holds a Lawfecta Team role, so only Stacey sees the menu item "Refer and earn", its page, the Home card, the website dashboard card, the Help Center guide and the admin Referrals page. Every other member sees none of it, and the website card stores nothing about them. Invite links already shared say "This invite link is not active, but you can still join Lawfecta."
+- Until the launch: do not give anyone else a Lawfecta Team role without first deciding whether they may see Refer and earn (the "staff" setting lets every Team role in). Do not change the switch.
+- 2027 evaluation: reward amounts and the yearly cap (settings referrals.*), the lawyer's review of "The rules" card, whether to add outside affiliates (a Partnero account, the secret PARTNERO_API_KEY, the setting referrals.partnero_sync and Partnero's script on /invite), and spending credit at DELA checkout (credit_use dela_plans).
+- 2027 launch: set the switch to "everyone", run the ChatGPT checks again (docs/tests/refer-and-earn-chatgpt-prompt.md, then 103b), and tell members.
+
+## 2027 review: Onboarding (Stacey 2026-12-01: "I am unable to test right now - add to 2027 roadmap to work on this and collect feedback in between from users on bugs, issues etc")
+Onboarding ("Get started" for attorneys, freelancers and agencies, with the license, LinkedIn and business checks) is built and live (31d150f and later). The one final ChatGPT test was not run. Until the 2027 review:
+- Collect what members report instead of testing: bugs and problems through Userback (the website's feedback button; DELA tells Userback who the member is), the Lawfecta Team's To do page, and support emails. Keep a running list in docs/reviews/onboarding-feedback-2027.md (what happened, which side, the date, Userback link), no member data beyond what is needed to follow up.
+- Fix anything that stops a member from finishing sign-up as it comes in (that is not left for 2027). Everything else waits for the review.
+- 2027 review: read the collected reports, fix them together, then run the final test docs/tests/final-onboarding-chatgpt-prompt.md (with its notes; refresh the prepared test data first: the open gig, the Clio note "Write the note" in the admin Tech catalog page, the test accounts) and fix what it finds.
+- Pilot checks still open for onboarding stay in docs/PILOT_CHECKS.md and are filled in from real use.
+
 ## 2027 review: Help Center (Stacey 2026-11-29: "only do the tooltips and anything that is critical - otherwise add it to roadmap for 2027 review")
 The member side of the Help Center is built and on the site for the access list (92 guides, Learn more on pages and in the "?" tips). Left for the 2027 review, none built:
 - Turn the Help Center on for everyone (admin area, Switches page, "Help Center"), Stacey's call after the pilot.

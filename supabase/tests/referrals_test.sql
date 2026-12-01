@@ -85,7 +85,10 @@ begin
   update people set registered_at = now() - interval '200 days' where id = ann;
   perform dela_ref_start(t_rpass(77003, '3', 'r-4', 'annsmith@googlemail.com', now() - interval '1 day'));
   select id into cat from people where bd_member_id = 77003;
-  perform t_ok(dela_ref_claim(jsonb_build_object('person_id', cat, 'code', code_att, 'side', 'attorney'))->>'reason' = 'own_code', 'a second account with the same Gmail mailbox is refused');
+  v := dela_ref_claim(jsonb_build_object('person_id', cat, 'code', code_att, 'side', 'attorney'));
+  perform t_ok((v->>'ok')::boolean and v->>'status' = 'review', 'a second account with the same mailbox (Gmail dots, +tag) is saved for a Lawfecta Team review, not refused: ' || v::text);
+  perform t_ok((select reason from referrals where referred_person_id = cat) = 'same_mailbox', 'the review says why: same mailbox');
+  perform t_ok(not exists (select 1 from credit_ledger l join referrals r on r.id = l.referral_id where r.referred_person_id = cat), 'nothing is credited while it waits');
   perform dela_ref_start(t_rpass(77004, '3', 'r-5', 'old@test.invalid', now() - interval '45 days'));
   select id into dan from people where bd_member_id = 77004;
   perform t_ok(dela_ref_claim(jsonb_build_object('person_id', dan, 'code', code_att, 'side', 'attorney'))->>'reason' = 'too_late', 'past the claim window is refused');
