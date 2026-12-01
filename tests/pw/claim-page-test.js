@@ -62,6 +62,8 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
   ok(await q("#cl-profile .tp-head") && await q("#tp-tab-services") && await q("#tp-tab-reviews"), "final pass: the listing shows as its Talent profile, with the same header and tabs");
   ok((await text()).includes("Sections marked Example show what you could add") && await q(".tp-example"), "final pass: examples are marked");
   ok(!(await q("#tp-invite-btn")) && !(await q("#tp-bookmark")), "no attorney buttons on the claim page");
+  ok((await root().evaluate((h) => h.shadowRoot.querySelector("#cl-listing-line").textContent)) === "Jane Para, Austin, TX", "Fix (check 101 final): the claim card names the listing and its place");
+  ok(!(await root().evaluate((h) => h.shadowRoot.querySelector("#cl-claim").classList.contains("blue"))), "Fix (check 101 final): the claim button is the dark red main button, not blue");
   await click("#tp-tab-services"); await page.waitForTimeout(150);
   ok((await text()).includes("Discovery responses") && (await text()).includes("WELCOME10"), "the Services tab shows services and promotions");
   await click("#tp-tab-reviews"); await page.waitForTimeout(150);

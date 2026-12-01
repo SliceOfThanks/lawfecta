@@ -1222,11 +1222,11 @@
       D.clear(view).appendChild(h("p", { class: "muted", text: "Loading the preview..." }));
       api.get("/admin/claim-prepared/preview?bd=" + encodeURIComponent(bd)).then(check).then(function (r) {
         D.clear(view);
-        view.appendChild(h("h3", { style: "margin:14px 0 6px", text: "Member " + bd + " as the claim page shows it (drafts included)" }));
+        view.appendChild(h("h3", { style: "margin:14px 0 6px", text: r.claimed ? "Member " + bd + " as the claim page showed it before the claim (the member can change it now)" : "Member " + bd + " as the claim page shows it (drafts included)" }));
         if (!r.profile) { view.appendChild(h("p", { class: "muted", text: "Attorney listings show a short card, not a Talent profile." })); return; }
         var box = h("div", { class: "tp" }); view.appendChild(box);
         D.profilePage(box, r.profile, { claim: true });
-      }).catch(function (e) { D.clear(view); fail(e); });
+      }).catch(function (e) { D.clear(view).appendChild(h("p", { class: "notice bad", id: "prepared-preview-error", text: "The preview could not load. Try again in a minute; if it still fails, the website did not answer." })); fail(e); });
     }
     draw();
     return card;

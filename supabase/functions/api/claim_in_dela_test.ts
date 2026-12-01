@@ -210,6 +210,9 @@ Deno.test("claiming: a code to the listing's email, wrong code, then the claim w
   assertEquals([sp.plan_code, sp.plan_source], ["fl_pro", "staff_grant"]);
   const again = await call("POST", "/public/claim/confirm", { m: String(bd), code, request_id: "r3" });
   assertEquals(again.body.reason, "claimed", "a second claim is refused");
+  // Fix (check 101 final): the owner's preview of a prepared listing still works once it is claimed
+  const pvc = await call("GET", "/admin/claim-prepared/preview?bd=" + bd, undefined, owner);
+  assertEquals([pvc.body.ok, pvc.body.claimed, pvc.body.profile?.headline], [true, true, "Prepared headline"], "preview after the claim: " + JSON.stringify(pvc.body).slice(0, 200));
   // The password step: short ones refused, then set once on the website
   assertEquals((await call("POST", "/public/claim/password", { t: r.body.set_token, password: "short1" })).body.reason, "password_short");
   const pw = await call("POST", "/public/claim/password", { t: r.body.set_token, password: "longer-password-42" });
