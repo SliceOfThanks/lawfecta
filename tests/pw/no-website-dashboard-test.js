@@ -63,6 +63,52 @@ async function run(label, head) {
   await page.goto(SITE + "/account/upgrade");
   check((await page.textContent("h1")) === "Website page /account/upgrade" && page.url().endsWith("/account/upgrade"), label + ": /account/upgrade still opens");
   await browser.close();
+  await upgradePage(label, head);
+}
+
+// The upgrade page as the website draws it (Stacey's screenshot 2026-12-01): the site header with its own Logout,
+// then a row with the account menu on the left and the upgrade form on the right.
+const HEADER = "<header id='site-head'><nav><a href='/'>Lawfecta</a> <a href='/account/home'>My Account</a> <a href='/logout'>Logout</a></nav></header>";
+const MENU = "<div class='col-md-3' id='menu'><div class='box'><h3>Stacey Lake</h3><a href='/pro/686'>View Public Listing</a><p>Member ID #686</p><p>Plan: Free</p>" +
+  "<a href='/account/upgrade'>Upgrade Listing</a><ul><li><a href='/account/refer'>Refer and earn</a></li><li><a href='/account/home'>My Dashboard</a></li>" +
+  "<li><a href='/account/profile'>Manage Listing</a></li><li><a href='/account/leads'>Manage Leads</a></li><li><a href='/account/reviews'>Manage Reviews</a></li>" +
+  "<li><a href='/account/billing'>Billing Information</a></li><li><a href='/account/password'>Change Password</a></li><li><a href='/logout'>- Logout</a></li></ul></div></div>";
+const FORM = "<div class='col-md-9' id='content'><div class='panel'><h2>Upgrade Your Membership Level</h2><form method='post' action='/account/upgrade'>" +
+  "<label><input type='radio' name='plan' value='9'> Agency Business</label><label><input type='radio' name='plan' value='7' checked> Plus</label>" +
+  "<label><input type='radio' name='plan' value='8'> Pro</label><button id='go' type='submit'>Continue with Upgrade</button></form></div></div>";
+const PAGE_CSS = "<style>.row{display:flex}.col-md-3{width:25%}.col-md-9{width:75%;margin-left:0}</style>";
+
+async function upgradePage(label, head) {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  const posts = [];
+  await page.route(SITE + "/**", (route) => {
+    const r = route.request(), path = new URL(r.url()).pathname;
+    if (r.method() === "POST") { posts.push(path + " " + r.postData()); return route.fulfill({ status: 200, contentType: "text/html", body: "<html><head>" + head + "</head><body><h1>Checkout for plan</h1></body></html>" }); }
+    const body = path === "/account/upgrade" ? HEADER + "<div class='container'><div class='row'>" + MENU + FORM + "</div></div>"
+      : path === "/account/favorite-members" ? HEADER + "<div class='row'><div class='col-md-12' id='content'><h1>My Favorites</h1></div></div>"
+      : "<h1>" + path + "</h1>";
+    route.fulfill({ status: 200, contentType: "text/html", body: "<html><head>" + PAGE_CSS + head + "</head><body>" + body + "</body></html>" });
+  });
+  await page.goto(SITE + "/account/upgrade");
+  await page.waitForSelector("#dela-back");
+  check(!(await page.isVisible("#menu")), label + ": the website's account menu is hidden on the upgrade page");
+  check(await page.isVisible("#site-head"), label + ": the site header (with its own Logout) stays");
+  check(await page.evaluate(() => getComputedStyle(document.body).visibility) === "visible", label + ": the page is shown");
+  const w = await page.evaluate(() => [document.getElementById("content").getBoundingClientRect().width, document.querySelector(".row").getBoundingClientRect().width]);
+  check(Math.abs(w[0] - w[1]) < 2, label + ": the upgrade box fills the width (" + w.join(" of ") + ")");
+  check((await page.getAttribute("#dela-back a", "href")) === "/dela", label + ": a Back to DELA link is above the upgrade box");
+  await page.click("text=Pro");
+  await page.click("#go");
+  await page.waitForSelector("text=Checkout for plan");
+  check(posts.length === 1 && posts[0] === "/account/upgrade plan=8", label + ": Continue with Upgrade sends the chosen plan to the website (" + posts.join(", ") + ")");
+  check(page.url() === SITE + "/account/upgrade", label + ": and the member stays on the website's upgrade step, not sent to DELA");
+
+  await page.goto(SITE + "/account/favorite-members");
+  await page.waitForSelector("h1");
+  check(await page.isVisible("#site-head") && await page.isVisible("h1"), label + ": a page without the menu is left as it is");
+  check(await page.evaluate(() => getComputedStyle(document.body).visibility) === "visible", label + ": and is shown");
+  await browser.close();
 }
 
 (async () => {
