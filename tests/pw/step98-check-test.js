@@ -109,6 +109,14 @@ const LI_OLD = "https://www.linkedin.com/in/lena-linkedin-verified", LI_NEW = "h
     t = await load(p, "DELA-Admin", OWN, "");
     t = await waitFor(p, "Waiting on the Team (");
     ok(!t.includes("This browser last used DELA as"), "after the freelancer signs out of DELA, the owner's admin area opens straight away");
+    // QA review S6: the freelancer leaves by the website's own Logout; the next DELA page loads signed out and forgets them
+    await load(p, "DELA-App", FL, "&tab=home");
+    ok(await p.evaluate(() => !!localStorage.getItem("dela.who")), "the member area remembers who used DELA here");
+    await load(p, "DELA-App", 0, "");
+    ok(await p.evaluate(() => !localStorage.getItem("dela.who")), "a DELA page that loads signed out from the website forgets them");
+    t = await load(p, "DELA-Admin", OWN, "");
+    t = await waitFor(p, "Waiting on the Team (");
+    ok(!t.includes("This browser last used DELA as"), "after the website's Logout and a signed-out DELA page, the owner's admin area opens straight away");
     await ctx.close();
 
     // ---------- 3. The LinkedIn card keeps its answer on the page ----------
