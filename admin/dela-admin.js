@@ -1180,7 +1180,7 @@
         var detail = h("div", { id: "claims-detail" });
         card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Checked" }), h("th", { text: "Uploaded by" }), h("th", { text: "State" }), h("th", { text: "Rows" }), h("th", { text: "" }))),
           h("tbody", null, r.batches.map(function (b) {
-            var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + CLAIM_WORD[k]; }).join(", ");
+            var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + (k === "duplicate" && c[k] === 1 ? "duplicate" : CLAIM_WORD[k]); }).join(", ");
             return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", { text: b.by || "" }), h("td", null, h("span", { class: "badge", text: b.status === "draft" && !(b.counts || {}).ready ? "Nothing to create" : { draft: "Waiting to be created", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
               h("td", { text: words || "No rows" }), h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { show(b.batch_id); } }, "Open")));
           })))));
@@ -1277,10 +1277,10 @@
         card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Sections" }), h("th", { text: "State" }), h("th", { text: "" }))),
           h("tbody", null, rows.map(function (x) {
             return h("tr", null, h("td", { text: String(x.bd_member_id) }), h("td", { class: "small", text: (x.parts || []).join(", ").replace(/_/g, " ") }),
-              h("td", null, h("span", { class: "badge" + (x.status === "approved" ? " ready" : ""), text: x.claimed ? "Claimed" : x.status === "approved" ? (flags.prepared_live ? "Showing since " : "Approved ") + D.date(x.approved_at) : "Draft, waiting for approval" })),
+              h("td", null, h("span", { class: "badge" + (x.status === "approved" ? " ready" : ""), text: x.removed ? "Taken down" : x.claimed ? "Claimed" : x.status === "approved" ? (flags.prepared_live ? "Showing since " : "Approved ") + D.date(x.approved_at) : "Draft, waiting for approval" })),
               h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" },
                 h("button", { class: "ghost small", type: "button", onclick: function () { preview(x.bd_member_id); } }, "Preview"),
-                x.claimed || !claimMay(flags) ? null : (h("button", { class: x.status === "approved" ? "ghost small" : "small", type: "button", id: "prepared-set-" + x.bd_member_id, onclick: function () {
+                x.claimed || x.removed || !claimMay(flags) ? null : (h("button", { class: x.status === "approved" ? "ghost small" : "small", type: "button", id: "prepared-set-" + x.bd_member_id, onclick: function () {
                   api.post("/admin/claim-prepared/set", { bd_member_id: x.bd_member_id, approve: x.status !== "approved" }).then(check).then(function () { ok(x.status === "approved" ? "Taken back. The claim page no longer shows it." : "Approved. The claim page shows it now."); draw(); }).catch(fail);
                 } }, x.status === "approved" ? "Take back" : "Approve")))));
           })))));

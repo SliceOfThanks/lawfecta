@@ -6861,7 +6861,7 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
 // creates the listings a few at a time. No welcome email is asked for, and the password made for a listing is thrown away.
 const CLAIM_COLUMNS = ["kind", "first_name", "last_name", "company", "city", "state", "country", "website", "category", "description", "source_url", "email"];
 const CLAIM_WORDS: Record<string, string> = { claims_off: "Creating claim listings is switched off. An owner turns it on in the admin area, Switches (\"Create claim listings on the website\").", no_rows: "Give at least one row.", too_many_rows: "That is more rows than one batch takes. Send fewer rows at a time.",
-  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not a claim listing DELA created.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
+  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not a claim listing DELA created.", removed: "That listing was taken down, so it cannot be changed.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
 async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<string, string>>> {
   const cats = await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null);
   const tops = new Map<string, string>();
@@ -7195,7 +7195,7 @@ export function claimPick(m: Record<string, unknown>) {
     headline: stripContact(t(m.search_description, 300) || t(m.position, 300)).text.slice(0, 160),
     summary: stripContact(scrubCredentials(htmlToText(m.about_me, 6000)).text).text.slice(0, 4000),
     website: web ? (/^https?:\/\//i.test(web) ? web : "https://" + web) : "", city: t(m.city, 80), state: t(m.state_code, 2).toUpperCase() || t(m.state_ln, 40),
-    category: "", categories: [...(/^[0-9]{1,9}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
+    category: "", categories: [...(/^[1-9][0-9]{0,8}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
   };
 }
 type ClaimTarget = { ok: true; bd: number; via: string; kind: string; email: string; member: Record<string, unknown>; open: Record<string, any> } | { ok: false; reason: string };
@@ -7564,7 +7564,7 @@ function claimRowsText(rows: unknown): string {
     (x.bd_member_id ? `, website member ${x.bd_member_id}` : "") + (x.problem ? `. ${x.problem}` : "")).join("\n");
 }
 function claimCountsText(c: Record<string, number>): string {
-  return [["ready", "ready"], ["invalid", "with problems"], ["duplicate", "duplicates"], ["created", "created"], ["failed", "failed"], ["removed", "taken down"]].filter(([k]) => c[k]).map(([k, w]) => `${c[k]} ${w}`).join(", ") || "no rows";
+  return [["created", "created"], ["ready", "ready"], ["invalid", "with problems"], ["duplicate", "duplicate"], ["failed", "failed"], ["removed", "taken down"]].filter(([k]) => c[k]).map(([k, w]) => k === "duplicate" ? plural(c[k], "duplicate") : `${c[k]} ${w}`).join(", ") || "no rows";
 }
 function preparedText(body: unknown): string {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, any>;
@@ -7647,7 +7647,7 @@ function detailsBlock(data: unknown): Array<{ type: "text"; text: string }> {
   if (data === undefined || data === null) return [];
   const t = JSON.stringify(data);
   if (!t || t === "{}" || t === "[]") return [];
-  return [{ type: "text", text: "Details: " + (t.length > 30000 ? t.slice(0, 30000) + " (cut short)" : t) }];
+  return [{ type: "text", text: "\n\nDetails: " + (t.length > 30000 ? t.slice(0, 30000) + " (cut short)" : t) }];
 }
 function teamUnauthorized(ctx: Ctx) {
   const base = publicBase(ctx.deps);

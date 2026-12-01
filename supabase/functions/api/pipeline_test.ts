@@ -5,7 +5,7 @@
 // the counts, and the admin page. The real handler and the local test database, with a stand-in for the website.
 // Run after tools/dbtest.sh:   deno test -A supabase/functions/api/pipeline_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { handle, type Deps } from "./app.ts";
+import { claimPick, handle, type Deps } from "./app.ts";
 import { b64url, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
@@ -479,6 +479,7 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   const row = (o: Record<string, unknown>) => ({ kind: "attorney", first_name: "Nia", last_name: "Nash", company: "Nash Law", city: "Austin", state: "TX", website: "https://nash.example", description: "Estate planning in Austin.", source_url: "https://nash.example/about", email: "nia@nash.example", ...o });
   await pool.query("update feature_switches set state = 'everyone' where key = 'claim_listings'");
   await pool.query("update settings set value = '\"\"' where key = 'claim.placeholder_domain'");
+  await pool.query("update settings set value = '600' where key = 'pipeline.calls_per_minute'"); // this test makes many calls in a minute
   const before = bdCreated.length;
   // Growth uploads a sheet: the ready row is created at once; a row with no email and a duplicate are not
   let r = await tool(growthTok, "claim_batch_check", { rows: [row({}), row({ first_name: "Oli", last_name: "Ong", company: "Ong Law", website: "https://ong.example", source_url: "https://ong.example", email: "" }), row({ email: "other@nash.example" })], note: "Growth sheet", request_id: "g82d-1" });
@@ -505,13 +506,20 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   assert(/showing on the claim page/.test(rd.content[0].text) && /headline: Litigation paralegal for small firms in Central Texas/.test(rd.content[0].text), rd.content[0].text);
   const st = await tool(growthTok, "claim_batch_status", { batch_id: b.batch_id });
   assert(/Row 2 \(attorney\) Oli Ong: invalid\. Every row needs an email address\./.test(st.content[0].text) && /Row 3 .*duplicate/.test(st.content[0].text) && new RegExp("Row 1 .*website member " + made.bd_member_id).test(st.content[0].text), st.content[0].text);
-  assert(st.content.length === 2 && st.content[1].text.startsWith("Details: "), "a second block carries the full details");
+  assert(st.content.length === 2 && st.content[1].text.startsWith("\n\nDetails: "), "a second block carries the full details, on its own line");
+  assert(/1 duplicate\b/.test(st.content[0].text) && !/1 duplicates/.test(st.content[0].text), "one duplicate, not 1 duplicates: " + st.content[0].text);
+  assertEquals(claimPick({ profession_id: "0" }).categories, [], "no p0 category");
   const links = await data(growthTok, "claim_links_make", { bd_member_ids: [made.bd_member_id] });
   assert(links.links[0].ok === true && /claim/.test(links.links[0].url), JSON.stringify(links));
   const b2 = await data(growthTok, "claim_batch_check", { rows: [row({ first_name: "Pia", last_name: "Park", company: "Park Law", website: "https://park.example", source_url: "https://park.example", email: "pia@park.example" })], request_id: "g82d-2" });
   await worker();
   const pia = (await data(growthTok, "claim_batch_status", { batch_id: b2.batch_id })).rows[0].bd_member_id;
   assertEquals((await data(growthTok, "claim_listing_remove", { bd_member_id: pia, reason: "Asked not to be listed" })).ok, true);
+  // Fix (final check 2026-12-01): a taken-down listing is refused as taken down, and Prepared listings says so
+  const gone = await tool(growthTok, "claim_listing_fix", { bd_member_id: pia, city: "Austin" });
+  assert(gone.isError === true && /was taken down, so it cannot be changed/.test(gone.content[0].text), gone.content[0].text);
+  assertEquals((await data(growthTok, "claim_listing_remove", { bd_member_id: rae, reason: "Test" })).ok, true);
+  assert(((await call("GET", "/admin/claim-prepared", growth.token)).body.rows as Array<Record<string, any>>).some((x) => Number(x.bd_member_id) === rae && x.removed === true), "a taken-down prepared listing is marked removed");
   // The daily cap holds for growth too: the batch waits and says why
   const today = (await one("select count(*)::int n from claim_listings where status = 'created' and created_at > now() - interval '24 hours'")).n;
   await pool.query("update settings set value = $1 where key = 'claim.per_day'", [String(today)]);
@@ -535,6 +543,7 @@ Deno.test("claim listings with the 82d settings Yes (Stacey 2026-12-01): growth 
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [owned]);
   assert((await tool(growthTok, "claim_listing_fix", { bd_member_id: made.bd_member_id, city: "Austin" })).isError === true, "a claimed listing cannot be changed by the team");
   await pool.query("update feature_switches set state = 'off' where key = 'claim_listings'");
+  await pool.query("update settings set value = '60' where key = 'pipeline.calls_per_minute'");
 });
 
 Deno.test("Fix (82d review): the daily cap holds across sheets, the job stops when the permission goes, a busy website is retried, a cut-short listing is linked, no markup reaches the website", async () => {
