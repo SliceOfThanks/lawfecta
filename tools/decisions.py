@@ -204,7 +204,9 @@ def build_sql(c):
             for l in c["limits"]:
                 if l["side"] not in (side, "both"):
                     continue
-                v = values_for(l, side)[t]
+                # The starting plan versions keep the first sheet's numbers (values); later migrations make new
+                # versions with the current ones (0051 attorneys, 0216 freelancers), so their tests run them for real
+                v = l["values"][t]
                 if isinstance(v, bool):
                     vals.append(f"({q(l['key'])}, {'true' if v else 'false'}, null)")
                 elif v is None:

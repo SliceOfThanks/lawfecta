@@ -2,7 +2,8 @@
 -- Free 50, Plus 200, Pro 600, Business 1,500. Attorney plans keep 50, 300, 1,000 and 2,500 (step 9b).
 -- Brief: docs/briefs/step-106-freelancer-ai-credits.md.
 -- Only the four fl_* plans and only their ai.runs line change. Price, fee and every other line are copied
--- unchanged into a new approved version; the old version is retired, as in 0051. Attorney plans, custom plans
+-- unchanged into a new approved version; the old version is retired, as in 0051. A plan with a draft version stops
+-- the migration with a message instead of losing the draft. Attorney plans, custom plans
 -- and the exports lines are not touched. Safe to run twice: a plan already on its number is skipped.
 -- Additive: a new plan version and a decision_log row; no function or table changes.
 
@@ -13,8 +14,10 @@ begin
     select * into v_app from plan_versions where plan_code = p.code and status = 'approved';
     if v_app.id is null then continue; end if;
     if exists (select 1 from plan_features where plan_version_id = v_app.id and feature_key = 'ai.runs' and quota_limit = p.ai) then continue; end if;
-    delete from plan_features where plan_version_id in (select id from plan_versions where plan_code = p.code and status = 'draft');
-    delete from plan_versions where plan_code = p.code and status = 'draft';
+    -- A draft someone started in the admin area is never thrown away: stop and ask the owner what to do with it
+    if exists (select 1 from plan_versions where plan_code = p.code and status = 'draft') then
+      raise exception '0216: plan % has a draft version in the admin area (Plans). Approve or discard it first, then run this again.', p.code;
+    end if;
     select coalesce(max(version), 0) + 1 into v_num from plan_versions where plan_code = p.code;
     insert into plan_versions (plan_code, version, monthly_cents, annual_cents, fee_bps, note)
     values (p.code, v_num, v_app.monthly_cents, v_app.annual_cents, v_app.fee_bps, 'Freelancer AI credits (Stacey 2026-12-01)') returning id into v_new;
