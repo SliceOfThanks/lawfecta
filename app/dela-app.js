@@ -7785,6 +7785,12 @@
   function gigOk(r) { if (!r || r.ok === false) throw r || {}; return r; }
   // Step 96b: a draft that waits for the license says so wherever the gig is listed
   function gigBadge(g) { return g.go_live && g.status === "draft" ? h("span", { class: "badge held", text: "Ready to go live" }) : h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] }); }
+  // A refusal of "Post the gig": the short message, and the same words kept under the button (QA review S3)
+  function postRefused(t) {
+    D.toast(app, t, true);
+    var m = dwRoot().querySelector ? dwRoot().querySelector("#gs-post-msg") : null;
+    if (m) { m.textContent = t; m.hidden = false; }
+  }
   function gigFail(e) { D.toast(app, e && e.reason ? gigErr(e) : D.errorText(e && e.message ? e.message : String(e)), true); }
   function budgetText(g) { return g.budget_min_cents && g.budget_min_cents === g.budget_max_cents ? D.money(g.budget_min_cents) : D.money(g.budget_min_cents) + " to " + D.money(g.budget_max_cents); }
   function closesText(g) { return g.status === "open" && g.closes_at ? "Closes " + D.dateTime(g.closes_at) : g.closed_at ? GIG_STATUS[g.status] + " " + D.date(g.closed_at) : GIG_STATUS[g.status] || g.status; }
@@ -8846,6 +8852,8 @@
       postNow();
     } }, "Post the gig"));
     function postNow() {
+      var pm = dwRoot().querySelector ? dwRoot().querySelector("#gs-post-msg") : null;
+      if (pm) pm.hidden = true;
       save(function () { return api.post("/gigs/publish", { id: g.id }).then(gigOk).then(function (x) {
           // Made for one freelancer (from a conversation): go on to the invitation, with this gig chosen
           if (gigs.pendingInvite) { var pi = gigs.pendingInvite; gigs.pendingInvite = null; D.toast(app, "Your gig is open until " + D.dateTime(x.closes_at)); tab = "talent"; openInviteReview({ person_id: pi.person_id, name: pi.name }, g.id); return; }
@@ -8868,6 +8876,8 @@
       api.post("/gigs/close", { id: g.id, cancel: g.status === "draft" }).then(gigOk).then(function () { var wasDraft = g.status === "draft"; gigs.id = wasDraft ? null : g.id; draw(); if (wasDraft) window.scrollTo(0, 0); D.toast(app, wasDraft ? "Draft deleted" : "Closed"); }).catch(gigFail);
     } }, g.status === "draft" ? "Delete draft" : "Close the gig"));
     step3.appendChild(acts);
+    // QA review S3: a refusal of "Post the gig" stays here, under the button, not only in a short message
+    if (g.status === "draft") step3.appendChild(h("p", { class: "gs-err", id: "gs-post-msg", role: "alert", hidden: true }));
     if (wizard) showStep(at, false);
     // The step after DELA's draft opens at the top of the page
     if (wizard && gigs.wtop) { gigs.wtop = false; setTimeout(function () { window.scrollTo(0, 0); }, 0); }
@@ -19285,8 +19295,8 @@
         if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your agency's checks are done. DELA posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "business_details_needed") { ask(); return; }
-        if (w && w.reason === "owner_check_needed") { D.toast(app, "Ask for your own LinkedIn check first: open Get started, screen 4 \"You, the owner\", and paste your LinkedIn address.", true); return; }
-        if (w && w.reason === "profile_incomplete") { D.toast(app, "Finish your own profile first: open Profile and fill in what is missing. Then post the gig.", true); return; }
+        if (w && w.reason === "owner_check_needed") { postRefused("Ask for your own LinkedIn check first: open Get started, screen 4 \"You, the owner\", and paste your LinkedIn address."); return; }
+        if (w && w.reason === "profile_incomplete") { postRefused("Finish your own profile first: open Profile and fill in what is missing. Then post the gig."); return; }
         if (w && w.reason === "can_post_now" && tries++ < 2) { post(); return; }
         gigFail(w || {});
       }).catch(gigFail);
@@ -19303,7 +19313,7 @@
     api.get("/profile").then(function (p) {
       var st = p.state || {}, set = p.settings || {};
       if (st.verification === "verified") { then("verified"); return; }
-      if (!set.verification_on) { D.toast(app, "License checks are not open yet.", true); then("cancel"); return; }
+      if (!set.verification_on) { if (why === "post") postRefused("License checks are not open yet."); else D.toast(app, "License checks are not open yet.", true); then("cancel"); return; }
       var waiting = (p.licenses || []).filter(function (l) { return l.status === "pending" || l.status === "needs_more"; })[0];
       var opener = dwRoot().activeElement;
       var back = h("div", { class: "dw-modal-back" });
@@ -19386,7 +19396,7 @@
         if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your license is verified. DELA posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "license_needed") { ask(); return; }
-        if (w && w.reason === "profile_incomplete") { D.toast(app, "Finish your profile first: open Profile and fill in what is missing. Then post the gig.", true); return; }
+        if (w && w.reason === "profile_incomplete") { postRefused("Finish your profile first: open Profile and fill in what is missing. Then post the gig."); return; }
         if (w && w.reason === "can_post_now") { post(); return; }
         gigFail(w || {});
       }).catch(gigFail);

@@ -250,6 +250,13 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await waitFor(p, "What freelancers will read", 10000);
     await dela(p).locator("#gs-continue").click();
     await dela(p).locator("#gs-confirm").check();
+    // QA review S3: a refusal at "Post the gig" stays under the button, not only in a 4 second message
+    await p.route("**/api/gigs/wait", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, reason: "profile_incomplete" }) }));
+    await dela(p).locator("#gs-post").click();
+    await p.waitForFunction(() => { const m = document.querySelector(".dela-host").shadowRoot.querySelector("#gs-post-msg"); return m && !m.hidden; }, null, { timeout: 10000 });
+    await p.waitForTimeout(5000);
+    ok((await sr(p, "const m = r.querySelector('#gs-post-msg'); return m && !m.hidden ? m.textContent : ''")) === "Finish your profile first: open Profile and fill in what is missing. Then post the gig.", "a refusal of \"Post the gig\" is still written under the button 5 seconds later");
+    await p.unroute("**/api/gigs/wait");
     await dela(p).locator("#gs-post").click();
     await dela(p).locator("#lic-ask").waitFor({ timeout: 10000 });
     t = await sr(p, "return r.querySelector('#lic-ask').innerText");
