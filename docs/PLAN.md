@@ -2,10 +2,13 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-01): the Tech catalog follows a Google Sheet, built and tested on branch claude/catalog-sheet, not released
-Brief docs/briefs/catalog-sheet.md, migration 0201_catalog_sheet. The Team edits the catalog in the Google Sheet "Lawfecta Tech Catalog (DELA)"; DELA reads it hourly and on "Read the sheet now", with the same checks as an upload; members' own tools become suggestions for the sheet. Next: release; then Stacey publishes the Tools tab and saves the link (and, for suggestions on the sheet, the Apps Script and CATALOG_SHEET_SECRET). Needs testing: PILOT_CHECKS CS-1 to CS-3.
+## Newest (2026-12-01): the Tech catalog follows a Google Sheet, RELEASED (code_version 2181615, migration 0201_catalog_sheet)
+Brief docs/briefs/catalog-sheet.md. The Team edits the catalog in the Google Sheet "Lawfecta Tech Catalog (DELA)"; DELA reads it hourly and on "Read the sheet now", with the same checks as an upload; members' own tools become suggestions for the sheet. Waiting on Stacey: publish the Tools tab and save the link (and, for suggestions on the sheet, the Apps Script and CATALOG_SHEET_SECRET). SOP for the Team: docs/sops/tech-catalog-sop.md. Needs testing: PILOT_CHECKS CS-1 to CS-3.
 
-## Newest (2026-11-30, night): step 103, Refer and earn
+## Newest (2026-12-01): step 101 claim your listing, final pass and public profiles, on the site for the test listings
+Released 18af8d0 (migrations 0197 and 0200). The claim page shows the listing as its Talent profile (listing, team-prepared sections from the Team connector, then marked examples); after the claim the person lands in "Get started" with a 7-day trial. Website profile pages open DELA (claim page or /profile), never the old profile; the admin Pipeline page has "Profile links". Waiting on Stacey: the /profile website page (docs/handoff/bd-profile-page-prompt.md), re-paste widget 28, the one final test docs/tests/claim-final-chatgpt-prompt.md, then one final revision; the lawyer's review before "everyone". Needs testing: PILOT_CHECKS 101-1 to 101-5.
+
+## Earlier (2026-11-30, night): step 103, Refer and earn
 Brief docs/briefs/step-7b-partnero-referrals.md, migrations 0193 and 0194, switch referrals. Members invite people with a link per side; both get DELA credit when the new member stays on a paid plan for 30 days; affiliates in Partnero (off until the account exists). Waiting on Stacey: paste the two widgets and run the website prompt (docs/handoff/bd-refer-and-earn-prompt.md), then the ChatGPT check (docs/tests/refer-and-earn-chatgpt-prompt.md); the lawyer's review of the rules before "everyone"; a Partnero account when she wants affiliates. Needs testing: PILOT_CHECKS 103-1 to 103-3.
 
 ## Earlier (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
