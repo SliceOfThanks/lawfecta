@@ -107,7 +107,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     // ---------- Screen 1: the test account lands on "Get started" ----------
     s = await open(browser, A, "&tab=home"); p = s.page;
     t = await waitFor(p, "Tell DELA about your firm");
-    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA sets up for you") && t.includes("Your bar license is asked for later"), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
+    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA sets up for you") && t.includes("Your bar license is checked later: before you post a gig, write to a freelancer or book a call."), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
     ok((await val(p, "#st-first")) === "Member" && (await val(p, "#st-last")) === String(A), "the name comes from the account");
     const names = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label'))");
     ok(names.length === 5 && names[1].includes("Your practice") && names[2].includes("What does your firm run on?") && names[3].includes("What would you like off your desk?") && names[4].includes("Your first document is ready"), "the five screens are named as planned: " + names.join(" | "));
@@ -205,7 +205,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 5 of 5", 20000);
     ok(t.includes("Your first document is ready") && t.includes("A draft in your Library.") && t.includes("Open it") && t.includes("Find someone to do this") && t.includes("Do this later"), "the first document is ready, with its three buttons: " + t.slice(t.indexOf("Step 5"), t.indexOf("Step 5") + 600).replace(/\n/g, " | "));
-    ok(t.includes("Asked when you first post a gig or write to a freelancer.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");
+    ok(t.includes("Checked before you post a gig, write to a freelancer or book a call.") && t.includes("Firm basics") && t.includes("Firm details for paid work") && t.includes("Asked at your first agreement.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");
     row = (await sql(`select sp.doc_id is not null d, pb.title, (select count(*)::int from quota_reservations q where q.person_id = ${person(A)}) q from start_progress sp join playbooks pb on pb.id = sp.doc_id where sp.person_id = ${person(A)} and sp.side = 'attorney'`))[0];
     ok(row.d && t.includes(row.title) && row.q === 0, "the document is in the Library, and no DELA action was used: " + JSON.stringify(row));
     await axe(p, "the attorney's screen 5");
@@ -324,6 +324,15 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#home-start-skipped").click();
     t = await waitFor(p, "Step 3 of 5");
     ok(t.includes("What does your firm run on?"), "its button opens that screen");
+    // Fix (code review 2026-11-30): skipping the tools screen left the firm profile unmade, and the document then
+    // refused with "go back one screen". DELA saves the tools itself and writes the document.
+    await dela(p).locator("#st-skip").click();
+    await waitFor(p, "Step 4 of 5");
+    await dela(p).locator("#st-task-1").click();
+    await dela(p).locator("#st-next").click();
+    t = await waitFor(p, "Open it", 40000);
+    ok(t.includes("Step 5 of 5") && !t.includes("were not saved yet") && t.includes("Firm basics") && t.includes("Firm details for paid work"), "after skipping the tools screen the first document is still written, and the last screen opens");
+    ok((await sr(p, "return r.querySelector('.avatar').textContent")).length >= 1 && (await sr(p, "return !!r.querySelector('#dela-skip')")), "the page keeps its account button and its skip link");
     await s.ctx.close();
 
     // ---------- A freelancer never gets the attorney's path ----------

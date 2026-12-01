@@ -12,7 +12,7 @@
   var app = mounted.app;
   var shadow = mounted.shadow;
   shadow.appendChild(h("style", { text:
-    ".dela{padding-bottom:24px;min-height:0}.cl-wrap{max-width:760px;margin:0 auto}.cl-form{max-width:420px}.cl-form input{width:100%;display:block}" +
+    ".dela{padding-bottom:24px;min-height:0}.cl-wrap{max-width:1040px;margin:0 auto}.cl-form{max-width:420px}.cl-form input{width:100%;display:block}" +
     ".cl-code{letter-spacing:6px;font-size:22px;text-align:center}.cl-status{margin-top:12px}.cl-status:empty{display:none}" +
     ".cl-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.cl-about{white-space:pre-line;overflow-wrap:anywhere}.dela h1:focus,.dela h2:focus{outline:none}"
   }));
@@ -71,24 +71,42 @@
       l.website ? h("p", { class: "small muted", text: "Website: " + l.website }) : null);
   }
 
+  /* The band and a one-line summary of the listing stay on every step (check 101) */
+  var current = null;
+  function band() {
+    return h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: "Claim your Lawfecta listing" }),
+      current ? h("p", { id: "cl-summary", text: [current.kind === "agency" ? (current.company || current.name) : current.name, [current.city, current.state].filter(Boolean).join(", ")].filter(Boolean).join(", ") }) : null);
+  }
   function start(r) {
     var l = r.listing || {};
+    current = l;
     var status = h("div", { class: "cl-status", "aria-live": "polite" });
     var claimBtn = h("button", { class: "blue", type: "button", id: "cl-claim" }, "This is me, claim it");
     var removeBtn = h("button", { class: "ghost", type: "button", id: "cl-remove" }, "Remove me");
     claimBtn.onclick = function () { ask("claim", claimBtn, status); };
     removeBtn.onclick = function () { ask("remove", removeBtn, status); };
+    /* Freelancers and agencies see their listing exactly as their Talent profile looks to attorneys, drawn by the same
+       code as Talent (D.profilePage). Sections marked Example show what they could add. */
+    var profileBox = null;
+    if (r.profile && D.profilePage) {
+      profileBox = h("div", { class: "tp", id: "cl-profile" });
+      D.profilePage(profileBox, r.profile, { claim: true });
+    }
+    var hasExamples = r.profile && ((r.profile.example_parts || []).length || (r.profile.services || []).concat(r.profile.promotions || [], r.profile.articles || []).some(function (v) { return v.example; }));
     page([
       h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: "Claim your Lawfecta listing" }),
         h("p", { text: "Lawfecta made this listing from public information. Claim it to make it yours, or ask us to remove it." })),
-      listingCard(l),
-      h("div", { class: "card" },
+      profileBox ? null : listingCard(l),
+      h("div", { class: "card", id: "cl-claim-card" },
         h("h2", { text: "Is this you?" }),
         h("p", { text: r.can_email
           ? "We will email a 6-digit code to " + (r.email_hint || "the address on this listing") + ". Only that inbox can claim or remove this listing. You do not need a password to claim it."
           : WORDS.cannot_email }),
         r.trial_words ? h("p", { class: "small", text: r.trial_words }) : null,
         r.can_email ? h("div", { class: "cl-acts" }, claimBtn, removeBtn) : null, status),
+      profileBox ? h("div", { class: "card", id: "cl-profile-note" }, h("h2", { text: "Your profile on Lawfecta" }),
+        h("p", { text: "This is how attorneys see you in Lawfecta's Talent search once you claim this listing and finish your profile." + (hasExamples ? " Sections marked Example show what you could add. They are not part of your listing until you write your own." : "") })) : null,
+      profileBox,
       h("p", { class: "small muted", text: "Never put sensitive data in your listing: Social Security numbers, government ID numbers, account numbers, health information or passwords." })
     ]);
   }
@@ -124,17 +142,18 @@
       }).catch(function () { go.disabled = false; say(status, ""); });
     };
     again.onclick = function () { ask(purpose, again, status); };
-    page([h("div", { class: "card" }, h("h1", { text: purpose === "remove" ? "Remove your listing" : "Claim your listing" }), form)]);
+    page([band(), h("div", { class: "card" }, h("h2", { text: purpose === "remove" ? "Remove your listing" : "Claim your listing" }), form)]);
     input.focus();
   }
 
   // Step 3: the listing is theirs. A password is offered so they can sign in; it is never needed to claim.
   function claimed(r) {
     var status = h("div", { class: "cl-status", "aria-live": "polite" });
-    var pw = h("input", { id: "cl-pw", type: "password", autocomplete: "new-password", minlength: "10" });
+    /* No minlength: the browser's own pop-up would hide the page's message (check 101) */
+    var pw = h("input", { id: "cl-pw", type: "password", autocomplete: "new-password", "aria-describedby": "cl-pw-help" });
     var save = h("button", { class: "blue", type: "submit", id: "cl-pw-save" }, "Save my password");
     var form = h("form", { class: "cl-form" }, h("label", { for: "cl-pw", text: "Choose a password" }), pw,
-      h("p", { class: "small muted", text: "At least 10 characters, with a letter and a number. You will use it with " + (r.email_hint || "your email") + " to sign in. If you skip this, use \"Forgot password\" on the website's sign-in page later." }),
+      h("p", { class: "small muted", id: "cl-pw-help", text: "At least 10 characters, with a letter and a number. You will use it with " + (r.email_hint || "your email") + " to sign in. If you skip this, use \"Forgot password\" on the website's sign-in page later." }),
       h("div", { class: "cl-acts" }, save, h("a", { class: "btn ghost", id: "cl-skip", href: r.forgot_url || "/login" }, "Skip for now")), status);
     form.onsubmit = function (e) {
       e.preventDefault();
@@ -144,13 +163,13 @@
       api.post("/public/claim/password", { t: r.set_token, password: v }).then(function (x) {
         save.disabled = false;
         if (!x || !x.ok) { say(status, x && x.reason); return; }
-        page([h("div", { class: "card" }, h("h1", { text: "Your password is saved" }),
+        page([band(), h("div", { class: "card" }, h("h2", { text: "Your password is saved" }),
           h("p", { text: "Sign in on the website with " + (r.email_hint || "your email") + " and the password you just chose. DELA opens after you sign in." }),
           h("div", { class: "cl-acts" }, h("a", { class: "btn blue", id: "cl-signin", href: x.login_url || "/login" }, "Sign in")))]);
       }).catch(function () { save.disabled = false; say(status, ""); });
     };
-    page([h("div", { class: "card" },
-      h("h1", { text: "Your listing is yours" }),
+    page([band(), h("div", { class: "card" },
+      h("h2", { text: "Your listing is yours" }),
       h("p", { text: r.trial_started ? "You are on the Free plan with a " + r.trial_days + "-day " + r.trial_plan + " trial." : "You are on the Free plan." }),
       r.kind === "attorney" ? h("p", { text: "Attorneys do not show in Talent. You can post gigs and hire from DELA." })
         : h("p", { text: "Attorneys can find you in Talent once your profile is ready: finish your profile, pass the LinkedIn check and confirm your availability." }),
