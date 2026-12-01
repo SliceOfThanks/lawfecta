@@ -7,6 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## No website dashboard (2026-12-01, Stacey: members must never land on /account/home, always /dela)
+- widgets/DELA-No-Website-Dashboard.html (1.0.0): a script for the website's head code box (Design Settings, Custom CSS / HEAD), so it runs on every page. Opening /account or /account/home (any case, trailing slash, query) hides the page and replaces it with /dela (Back skips the dashboard). Links on any page to those two addresses are changed to /dela, also links added later (click catch). Other /account pages stay open: DELA's upgrade buttons use /account/upgrade, bookmarks use /account/favorite-members.
+- No DELA release needed: nothing in app, admin or api changed. Stacey pastes it once (docs/STACEY_NO_WEBSITE_DASHBOARD.md). Test: tests/pw/no-website-dashboard-test.js (24 checks, also with the script on one line), in GitHub Tests. rules_check now applies the widget rules to widgets/*.html too.
+- Not done yet: the plans without a /dela login redirect (Pro Founding Member, Agency Business Lifetime, Claim Listing) are covered by this script, but the website setting itself could also be changed to /dela.
+
 ## Onboarding: last release and the final test (2026-12-01, this chat owns onboarding on Stacey's word)
 - Stacey 2026-12-01: the final test is NOT being run now. Moved to the 2027 review (docs/ROADMAP.md, "2027 review: Onboarding"); in between, collect members' bug reports (Userback, To do page, support email) in docs/reviews/onboarding-feedback-2027.md and fix only what stops a member from signing up.
 - Released 31d150f (api function 192; migrations 0196, 0198, 0199 applied with 1302c1d): the check 96c fixes, the QA review fixes (docs/reviews/qa-review-2026-11-30.md), the onboarding final pass of the other chat (0195) and the claim work (0197) kept, the phone layout fix 3aab77d put back after 1302c1d had briefly taken it off, and the Ask DELA license card fix. GitHub Tests runs 46582628834 and 46665216742.

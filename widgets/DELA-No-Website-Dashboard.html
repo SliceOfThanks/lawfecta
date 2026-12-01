@@ -1,0 +1,35 @@
+<script>
+/* DELA-No-Website-Dashboard, version 1.0.0 (Stacey 2026-12-01: members never land on the website's own member dashboard, they always go to /dela).
+   Paste in Brilliant Directories: Design Settings, Custom CSS / HEAD, the head code box, so it runs on every page before the page shows.
+   1. Anyone who opens /account or /account/home (typed, bookmarked, the "go to your dashboard" link on the login page, a login redirect) is sent to /dela at once. The page is hidden first, so the dashboard never flashes.
+   2. Every link on the page that points to /account or /account/home is changed to /dela, and a click on one added later still goes to /dela.
+   Other /account pages (upgrade, favorites, password reset) are left alone: DELA links to some of them.
+   Notes are block comments only: the website may save this script on one line. */
+(function () {
+  var to = '/dela';
+  function blocked(path) {
+    var p = String(path || '').toLowerCase();
+    while (p.length > 1 && p.charAt(p.length - 1) === '/') { p = p.slice(0, -1); }
+    return p === '/account' || p === '/account/home';
+  }
+  if (blocked(location.pathname)) {
+    try { document.documentElement.style.visibility = 'hidden'; } catch (e) { }
+    location.replace(to);
+    return;
+  }
+  function sameSite(a) { return !a.host || a.host === location.host; }
+  function fix() {
+    var links = document.getElementsByTagName('a');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (a.getAttribute('href') && sameSite(a) && blocked(a.pathname)) { a.setAttribute('href', to); }
+    }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', fix); } else { fix(); }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target;
+    while (a && a.tagName !== 'A') { a = a.parentNode; }
+    if (a && a.getAttribute && a.getAttribute('href') && sameSite(a) && blocked(a.pathname)) { a.setAttribute('href', to); }
+  }, true);
+})();
+</script>
