@@ -98,6 +98,8 @@ jobs:
           SHOTS=shots node tests/pw/custom-plans-test.js
           SHOTS=shots node tests/pw/start-attorney-test.js
           SHOTS=shots node tests/pw/start-agency-test.js
+          node tests/pw/no-website-dashboard-test.js
+          node tests/pw/article-buttons-test.js
           SHOTS=shots node tests/pw/tool-reading-test.js
           SHOTS=shots node tests/pw/tool-materials-test.js
           SHOTS=shots node tests/pw/catalog-sheet-test.js

@@ -107,7 +107,7 @@ def check(files):
                         add(f, n, "one-platform-fee", f"This shows a platform fee of {v:g}%. The fee is {', '.join(f'{x:g}%' for x in sorted(fee_pcts))} on every plan; no plan lowers it.")
 
         # BD widget rules
-        if f.startswith("widgets/") and f.endswith((".php", ".html")):
+        if f.startswith("widgets/") and f.endswith((".php", ".html")):  # .html: code pasted in the website's head box (same rules)
             for n, line in enumerate(lines, 1):
                 if "rules-ok:" in line:
                     continue
