@@ -1,4 +1,4 @@
--- QA review 2026-11-30, finding S1 (migration 0196): a gig that waits to go live, whose license (attorney) or agency
+-- QA review 2026-11-30, finding S1 (migration 0197): a gig that waits to go live, whose license (attorney) or agency
 -- check (business details, the owner's LinkedIn check) is decided "Not verified", "More needed" or "Ask for a change",
 -- keeps waiting, says the check needs the member first, and the member gets one notice. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1

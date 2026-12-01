@@ -1,4 +1,4 @@
--- QA review 2026-11-30, finding S5 (migration 0197): "NAME's LinkedIn check passed. You can choose their proposal
+-- QA review 2026-11-30, finding S5 (migration 0198): "NAME's LinkedIn check passed. You can choose their proposal
 -- now." goes out only when the proposal can be chosen. A freelancer whose availability ran out during the check: the
 -- attorney reads that they must confirm it first, and the freelancer is asked to. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1

@@ -6,8 +6,8 @@
 --   - When availability is the reason, the attorney reads that the freelancer must confirm they are available first,
 --     and the freelancer (or the agency owner, for an agency proposal) gets a notice linking to "I am available for
 --     new work" on Home. Any other reason: the proposal "cannot be chosen yet".
---   - Agency proposals as fixed in 0195: the same rule once every person the proposal names has passed.
--- Additive: dela_proposal_check_done (the trigger function of 0183 and 0195) is replaced with the same signature.
+--   - Agency proposals as fixed in 0196_agency_checking_fixes (first numbered 0195): the same rule once every person the proposal names has passed.
+-- Additive: dela_proposal_check_done (the trigger function of 0183 and 0196_agency_checking_fixes) is replaced with the same signature.
 
 create or replace function dela_proposal_check_done() returns trigger language plpgsql set search_path = public, extensions, pg_temp as $$
 declare r record; v_left text; v_elig text; v_avail boolean; v_ok text; v_body text;
