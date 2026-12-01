@@ -1,6 +1,6 @@
 # Feature brief: Agreements, e-signature, milestone funding, delivery and payouts
 
-Step: 6   Spec references: 1A sections 19 (contracts), 20 (sequential milestone funding and payment states), 21 (milestone submission and seven-day acceptance), 23 (chargebacks); Decision Sheet: payments.provider (C, Stripe Connect), payments.mode (G, test), fees.floor_cents_per_party (C, $10), fees.attorney_fee_timing (R, at engagement start), fees.freelancer_fee_allocation (R, proportional, rounding on the last), plan fees (5%, 4%, 3.5%, 3% by plan), engagement.minimum_cents (C, $250), engagement.max_duration_days (O, 90), engagement.max_unreleased_days (G, 45), engagement.hourly_billing (C, off), milestone.pass_score (C, 90), milestone.attorney_review_days (C, 7), milestone.human_review_fee_cents (O, $0), milestone.human_review_days (O, 5), milestone.admin_acceptance (G, a switch), risk.dispute_notice_days (C, 14), risk.first_lost_chargeback (C), risk.second_chargeback (G), protection.freelancer_payment (C, none), exports.engagement_grant_after (O)
+Step: 6   Spec references: 1A sections 19 (contracts), 20 (sequential milestone funding and payment states), 21 (milestone submission and seven-day acceptance), 23 (chargebacks); Decision Sheet: payments.provider (C, Stripe Connect), payments.mode (G, test), fees.floor_cents_per_party (C, $10), fees.attorney_fee_timing (R, at engagement start), fees.freelancer_fee_allocation (R, proportional, rounding on the last), platform fee (5% on every plan, Stacey 2026-12-01), engagement.minimum_cents (C, $250), engagement.max_duration_days (O, 90), engagement.max_unreleased_days (G, 45), engagement.hourly_billing (C, off), milestone.pass_score (C, 90), milestone.attorney_review_days (C, 7), milestone.human_review_fee_cents (O, $0), milestone.human_review_days (O, 5), milestone.admin_acceptance (G, a switch), risk.dispute_notice_days (C, 14), risk.first_lost_chargeback (C), risk.second_chargeback (G), protection.freelancer_payment (C, none), exports.engagement_grant_after (O)
 Status: questions answered by Stacey 2026-11-05 (all as suggested); approved to build. Real money stays off (live_payments switch) until Stacey turns it on after the G items are reviewed.
 
 ## Stacey's answers (2026-11-05)
@@ -147,7 +147,7 @@ Endings and problems
    - suggested limits: at most 6 per engagement, each at least $50
    - the amounts must add up to the agreed price
 4. **Fees:**
-   - the attorney's platform fee (5%, 4%, 3.5% or 3% by plan, at least $10) is charged once when the engagement starts
+   - the attorney's platform fee (5% on every plan, at least $10) is charged once when the engagement starts
    - the freelancer's fee (the same percentages by their plan, at least $10) comes out of their payouts, spread across the milestones
    - both are shown before signing
    - Suggested: confirm as in the Decision Sheet.
