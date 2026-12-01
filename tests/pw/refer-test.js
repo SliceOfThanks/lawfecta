@@ -119,6 +119,13 @@ const OLD = 6481, NEW = 6482, OWNER = 6483; // numbers no other suite uses
     p = await open(ctx, "DELA-App", NEW, "5");
     t = await waitFor(p, "Member invited you");
     ok(true, "the new member's Home card in DELA asks to save the invite, with the inviter's name");
+    const gaps = await p.evaluate(() => {
+      const r = document.querySelector(".dela-host").shadowRoot, el = r.querySelector(".refer-home");
+      const prev = el.previousElementSibling, next = el.nextElementSibling, b = el.getBoundingClientRect();
+      return { above: prev ? b.top - prev.getBoundingClientRect().bottom : 99, below: next ? next.getBoundingClientRect().top - b.bottom : 99 };
+    });
+    ok(gaps.above >= 12 && gaps.below >= 12, "the Home card has space above and below like Home's other cards: " + JSON.stringify(gaps));
+    await p.screenshot({ path: path.join(SHOTS, "refer-home.png"), fullPage: true });
     await dela(p).getByRole("button", { name: "Save", exact: true }).click();
     await waitFor(p, "Pick the side you will use");
     ok(true, "saving needs a side");

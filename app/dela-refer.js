@@ -66,6 +66,8 @@
     ".claim{border:2px solid var(--brand);background:var(--pink);border-radius:16px;padding:14px 16px;margin:12px 0}",
     ".rstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.rstat>div{background:var(--soft);border-radius:14px;padding:12px}.rstat span{display:block}.rstat b{display:block;font-size:24px}",
     ".howto span{padding-top:3px}",
+    // On DELA's Home the card keeps the same space above and below as Home's own cards
+    ".refer-home{margin:16px 0}.refer-home:empty{margin:0}",
   ].join("");
 
   // Puts this file's styles once into the shadow root that holds el
