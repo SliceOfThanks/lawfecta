@@ -75,7 +75,9 @@ const saved: Record<string, unknown> = {};
 let owner = "", grower = "";
 
 Deno.test("setup", async () => {
-  for (const k of ["site.url", "email.sender", "claim.plan_ids", "claim.placeholder_domain"]) saved[k] = (await one("select value from settings where key = $1", [k])).value;
+  for (const k of ["site.url", "email.sender", "claim.plan_ids", "claim.placeholder_domain", "claim.growth_manages", "claim.create_at_once", "claim.prepared_live_at_once"]) saved[k] = (await one("select value from settings where key = $1", [k])).value;
+  // These checks are the owner-only flow, which Step 82d keeps for the settings at No; the Yes flow is in pipeline_test.ts
+  await pool.query("update settings set value = 'false' where key in ('claim.growth_manages', 'claim.create_at_once', 'claim.prepared_live_at_once')");
   saved.sw = (await one("select state from feature_switches where key = 'claim_in_dela'")).state;
   saved.plans = (await pool.query("select code, bd_plan_id from plans")).rows;
   await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
@@ -109,7 +111,7 @@ Deno.test("switched off: the page says so, and no email goes out", async () => {
   await pool.query("update feature_switches set state = 'everyone' where key = 'claim_in_dela'");
 });
 
-Deno.test("the team's links: owner makes, growth reads and cannot make; only claim listings get one", async () => {
+Deno.test("the team's links: with claim.growth_manages No, owner makes, growth reads and cannot make; only claim listings get one", async () => {
   const g = await call("POST", "/admin/claim-links/make", { bd_member_ids: [BASE + 2] }, grower);
   assert(g.status === 403 || g.body.ok === false, "growth cannot make links");
   const r = await call("POST", "/admin/claim-links/make", { bd_member_ids: `${BASE + 2}, ${BASE + 5}, ${BASE + 6}, ${BASE + 99}` }, owner);
