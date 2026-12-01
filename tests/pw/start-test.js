@@ -151,6 +151,10 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok((await focusId(p)) === "st-svc-3-title", "\"Add a service\" adds an empty card and puts the cursor in it");
     await dela(p).locator("#st-svc-3-title").fill("Deadline calendar");
     await dela(p).locator("#st-svc-2-remove").click();
+    ok((await focusId(p)) === "st-svc-undo" && (await sr(p, "return r.querySelector('#st-svc-gone').textContent")).includes("Removed: Prepare e-filings."), "removing a service says which one and offers Undo, with the keyboard on it");
+    await dela(p).locator("#st-svc-undo").click();
+    ok((await val(p, "#st-svc-2-title")) === "Prepare e-filings" && (await dela(p).locator(".st-svc").count()) === 3 && (await dela(p).locator("#st-svc-undo").count()) === 0, "Undo puts the service back where it was");
+    await dela(p).locator("#st-svc-2-remove").click();
     await saved(p);
     ok((await val(p, "#st-svc-2-title")) === "Deadline calendar" && (await dela(p).locator(".st-svc").count()) === 2, "a service can be removed");
     await axe(p, "screen 3");
@@ -161,10 +165,11 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await p.keyboard.press("Enter");
     t = await waitFor(p, "Step 4 of 5");
     ok(t.includes("When you can work") && (await val(p, "#st-tz")) === "Central", "screen 4 opens with the keyboard, and the time zone is preset from the browser");
+    ok((await dela(p).locator("#st-usual").count()) === 0 && (await dela(p).locator("#st-agree").count()) === 0 && (await dela(p).locator("#st-skip").count()) === 0, "screen 4 asks only what the profile needs (hours and time zone): no optional box, no agreement yet, and no \"Skip for now\" that did the same as Continue");
+    ok((await sr(p, "return r.querySelector('#st-count').textContent")) === "Step 4 of 5: When you can work" && (await sr(p, "const b = r.querySelector('#dela-skip'); return !!b && b === r.querySelector('.dela').firstElementChild && b.textContent")) === "Skip to main content", "the step line carries the screen's name for a narrow window, and the page starts with \"Skip to main content\"");
     await dela(p).locator(".st-pick[data-h='20']").focus();
     await p.keyboard.press("Space");
     ok((await sr(p, "return r.querySelector(\".st-pick[data-h='20']\").getAttribute('aria-pressed')")) === "true" && (await val(p, "#st-hours-other")) === "20", "hours a week is one button, pressed with the keyboard");
-    await dela(p).locator("#st-agree").check();
     await saved(p);
     await axe(p, "screen 4");
     await p.screenshot({ path: path.join(SHOTS, "96a-4-when.png"), fullPage: true });
@@ -173,7 +178,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // ---------- Leaving and coming back opens the same screen, with everything kept ----------
     s = await open(browser, FL, "&tab=home"); p = s.page;
     t = await waitFor(p, "Step 4 of 5");
-    ok((await sr(p, "return r.querySelector(\".st-pick[data-h='20']\").getAttribute('aria-pressed')")) === "true" && (await sr(p, "return r.querySelector('#st-agree').checked")) === true, "coming back opens screen 4 with the hours and the agreement kept");
+    ok((await sr(p, "return r.querySelector(\".st-pick[data-h='20']\").getAttribute('aria-pressed')")) === "true" && (await val(p, "#st-tz")) === "Central", "coming back opens screen 4 with the hours and the time zone kept");
     ok(await sr(p, "return r.querySelector('#st-step-5').disabled && !r.querySelector('#st-step-2').disabled"), "screens already seen can be opened from the step line; screen 5 not yet");
     const stepRow = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.querySelector('.st-n').textContent + '|' + b.getAttribute('aria-label'))");
     ok(stepRow[0].startsWith("\u2713|") && stepRow[0].endsWith(", done") && stepRow[2].endsWith(", done") && stepRow[3].startsWith("4|") && stepRow[3].endsWith(", this screen") && stepRow[4].endsWith(", not reached yet"), "the step line marks the screens behind you with a check mark and the word done: " + stepRow.join(" / "));
@@ -195,13 +200,21 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
 
     // ---------- Finish ----------
     await dela(p).locator("#st-next").click();
-    ok((await sr(p, "return r.querySelector('#st-note').textContent")).includes("Paste the address of your LinkedIn profile") && (await focusId(p)) === "st-linkedin", "Finish without an address says what to paste and puts the cursor in the box");
+    const liBad = await sr(p, "const m = r.querySelector('#st-li-msg'), b = r.querySelector('#st-linkedin'); return { text: m.textContent, shown: !m.hidden, after: b.closest('.st-card').contains(m) && !!(b.compareDocumentPosition(m) & 4), invalid: b.getAttribute('aria-invalid'), by: b.getAttribute('aria-describedby') }");
+    ok(liBad.text.includes("Paste the address of your LinkedIn profile") && liBad.shown && liBad.after && liBad.invalid === "true" && liBad.by === "st-li-msg" && (await focusId(p)) === "st-linkedin", "Finish without an address says what to paste under the box, marks the box, and puts the cursor in it: " + JSON.stringify(liBad));
     await dela(p).locator("#st-linkedin").fill("https://www.linkedin.com/in/sam-start-5961");
+    ok(await sr(p, "const m = r.querySelector('#st-li-msg'), b = r.querySelector('#st-linkedin'); return m.hidden && !b.getAttribute('aria-invalid')"), "the line goes away as soon as the box is changed");
+    await dela(p).locator("#st-linkedin").fill("http://www.linkedin.com/in/sam-start-5961/?utm_source=share");
+    await dela(p).locator("#st-next").click();
+    ok(await sr(p, "const m = r.querySelector('#st-agree-msg'), a = r.querySelector('#st-agree'); return !m.hidden && m.textContent.includes('Tick the agreement to finish') && a.getAttribute('aria-invalid') === 'true' && r.activeElement === a") && (await text(p)).includes("Step 5 of 5"), "Finish without the agreement ticked says so beside the box and puts the keyboard on it; nothing is sent");
+    await dela(p).locator("#st-agree").check();
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "What happens next?", 15000);
     ok(t.includes("Your profile") && t.includes("Complete.") && t.includes("With the Lawfecta Team") && t.includes("Available for new work.") && t.includes("See open gigs") && !t.includes("your check has passed"), "the last screen shows the profile complete, the check with the Team and availability confirmed: " + t.slice(0, 400).replace(/\n/g, " | "));
     ok((await focusId(p)) === "st-h", "the keyboard is on the last screen's title");
     row = (await sql(`select dela_profile_get(${person(FL)}, 'freelancer') -> 'state' ->> 'availability' av, dela_profile_get(${person(FL)}, 'freelancer') -> 'state' ->> 'readiness' rd, (select count(*)::int from linkedin_checks l where l.person_id = ${person(FL)}) checks, (select done_at is not null from start_progress where person_id = ${person(FL)}) done, (select max_step from start_progress where person_id = ${person(FL)}) mx`))[0];
+    const liUrl = (await sql(`select url from linkedin_checks where person_id = ${person(FL)} order by created_at desc limit 1`))[0].url;
+    ok(liUrl === "https://www.linkedin.com/in/sam-start-5961", "an address pasted with http and tracking words is sent to the check in the one form it accepts: " + liUrl);
     ok(row.av === "available" && row.checks === 1 && row.done === true && row.mx === 5 && row.rd !== "incomplete", "on the server: available, one LinkedIn check waiting, the path finished, the profile no longer incomplete: " + JSON.stringify(row));
     await axe(p, "the last screen");
     await p.screenshot({ path: path.join(SHOTS, "96a-6-ready.png"), fullPage: true });
@@ -224,9 +237,9 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     t = await waitFor(p, "Step 2 of 5");
     ok((await val(p, "#st-headline")) === "" && t.includes("None yet. Choose from the list below."), "without a draft every screen still works, with empty boxes");
     await dela(p).locator("#st-notools").check();
-    await dela(p).locator("#st-skip").click();
+    await dela(p).locator("#st-next").click();
     await waitFor(p, "Step 3 of 5");
-    ok((await text(p)).includes("No services yet."), "\"Skip for now\" moves on");
+    ok((await text(p)).includes("No services yet."), "Continue moves on with empty boxes");
     await dela(p).locator("#st-own").click();
     t = await waitFor(p, "Your profile");
     ok((await dela(p).locator("#start").count()) === 0 && (await sql(`select dismissed_at is not null d from start_progress where person_id = ${person(FL2)}`))[0].d === true, "\"I will fill in my profile myself\" opens the Profile and puts the path away");
