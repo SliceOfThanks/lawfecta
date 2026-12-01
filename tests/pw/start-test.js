@@ -207,7 +207,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok(await sr(p, "const m = r.querySelector('#st-li-msg'), b = r.querySelector('#st-linkedin'); return m.hidden && !b.getAttribute('aria-invalid')"), "the line goes away as soon as the box is changed");
     await dela(p).locator("#st-linkedin").fill("http://www.linkedin.com/in/sam-start-5961/?utm_source=share");
     await dela(p).locator("#st-next").click();
-    ok(await sr(p, "const m = r.querySelector('#st-agree-msg'), a = r.querySelector('#st-agree'); return !m.hidden && m.textContent.includes('Tick the agreement to finish') && a.getAttribute('aria-invalid') === 'true' && r.activeElement === a") && (await text(p)).includes("Step 5 of 5"), "Finish without the agreement ticked says so beside the box and puts the keyboard on it; nothing is sent");
+    ok(await sr(p, "const m = r.querySelector('#st-agree-msg'), g = r.querySelector('#st-agree'); return !m.hidden && m.textContent.includes('Tick the agreement to finish') && g.getAttribute('aria-invalid') === 'true' && r.activeElement === g") && (await text(p)).includes("Step 5 of 5"), "Finish without the agreement ticked says so beside the box and puts the keyboard on it; nothing is sent");
     await dela(p).locator("#st-agree").check();
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "What happens next?", 15000);
