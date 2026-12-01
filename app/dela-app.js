@@ -3884,7 +3884,7 @@
   // Step 71: a message that was typed and not sent is kept in this browser, so leaving the page or a lost connection does not lose it
   function chatDraft(v) {
     try {
-      var k = "dela.chatdraft." + (me.side || "");
+      var k = "dela.chatdraft." + (me.side || "") + "." + ((me.person || {}).id || "");
       if (v === undefined) return localStorage.getItem(k) || "";
       if (v) localStorage.setItem(k, String(v).slice(0, 8000)); else localStorage.removeItem(k);
     } catch (e) { return ""; }
@@ -18084,6 +18084,11 @@
       start.version = Number(r.version) || start.version;
       start.confirm = false; start.canConfirm = false;
       start.state = r.state || start.state;
+      if (me.person && !String(me.person.name || "").trim() && (start.body.first_name || start.body.last_name)) {
+        me.person.name = (String(start.body.first_name || "") + " " + String(start.body.last_name || "")).trim();
+        var av = app.querySelectorAll(".avatar");
+        for (var ai = 0; ai < av.length; ai++) av[ai].textContent = initials(me.person.name);
+      }
       start.saved = "Saved " + startTime();
       start.note = contactRemovedText(r);
       start.keepNote = !!r.removed;
@@ -18529,6 +18534,7 @@
     start.sugg = s.suggestions || [];
     start.doc = s.doc || null;
     start.freeDocs = Number(s.free_docs_left) || 0;
+    start.readWait = Number(s.read_wait) || 0;
     start.tools = (s.tools || []).map(function (t) { return { name: t.name, url: t.url || "", source: t.source }; });
     // Step 96b-2: what DELA is reading, or learned, about each saved tool
     start.reading = !!s.reading;
@@ -18555,6 +18561,8 @@
       start.tools = (r.tools || []).map(function (t) { return { name: t.name, url: t.url || "", source: t.source }; });
       start.reading = !!r.reading;
       start.toolList = r.tools || [];
+      start.toolsSaved = true;
+      if (Array.isArray(r.suggestions) && r.suggestions.length) { start.sugg = r.suggestions; start.pick = null; }
       if (start.reading && toolsBusy(start.toolList)) toolsWatch(startToolsSeen);
       start.body.software = start.tools.map(function (t) { return t.name; });
       if (!start.tools.length) start.body.software_none = false;
@@ -18659,10 +18667,15 @@
       // Step 96b-2 (decision 5): with the reading on, the firm's website is read too, so a website alone is enough
       var site = me.tool_reading ? String(b.website || "").trim() : "";
       if (notes.value.trim().length < 20 && !site) { status.textContent = "Write or paste a little more first: two or three sentences are enough."; notes.focus(); return; }
-      go.disabled = true;
+      if (start.busy) return;
+      go.disabled = true; start.busy = true;
       status.textContent = site ? "DELA is reading what you wrote and your firm's website, and setting up your firm. This takes up to a minute." : "DELA is reading what you wrote and setting up your firm. This takes up to a minute.";
-      api.post("/start/draft", { notes: notes.value, website: site || undefined }).then(function (r) {
-        go.disabled = false;
+      api.post("/start/draft", { notes: notes.value, website: site || undefined, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
+        go.disabled = false; start.busy = false;
+        if (start.step !== 1 || !start.el || !start.el.contains(go)) return;
+        // Pasted website text often holds a phone number or an email, which reads like client details: a second click says it has none
+        if (r && r.ok === false && r.reason === "looks_like_client_info") { start.confirm = true; status.textContent = attWords(r) + " If it has no client information, click \"Draft with DELA\" again."; return; }
+        start.confirm = false;
         if (!r || r.ok === false) { status.textContent = r && r.reason === "site_not_read" ? "DELA could not open your firm's website. Check the address, or write two or three sentences in the box instead." : r && r.reason === "tell_us_more" ? "Write or paste a little more first: two or three sentences are enough." : attWords(r); return; }
         if (site && r.site_read === false) dwSay("DELA could not open your firm's website, so it used what you wrote.");
         var d = r.draft || {};
@@ -18673,9 +18686,10 @@
         (d.software || []).forEach(function (n) { if (start.lists.tools.indexOf(n) >= 0) { if (!attTool(n)) start.tools.push({ name: n, url: "", source: "catalog" }); } else if (!attTool(n) && start.unlisted.indexOf(n) < 0) start.unlisted.push(n); });
         b.software = start.tools.map(function (t) { return t.name; }).concat(start.unlisted).slice(0, (me.limits || {}).software_max || 30);
         start.questions = d.questions || [];
+        status.textContent = "";
         dwSay("DELA filled in your firm. Check every word on the next screens.");
         startGo(2, "next");
-      }).catch(function (e) { go.disabled = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
+      }).catch(function (e) { go.disabled = false; start.busy = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
     });
     var ways = [["st-way-own", "c-blue", "pencil", "Describe my firm in my own words", "Who you help, where you practice, how many people, and the tools you use.", ""],
       ["st-way-site", "c-teal", "doc", "Paste my firm's About text", "Open your firm's website, copy the About or Practice areas text, and paste it here.", "Paste the About text from your firm's website here."],
@@ -18840,16 +18854,43 @@
     if (start.busy) return;
     start.busy = true; if (go) go.disabled = true;
     if (!start.req) start.req = newId();
-    say("DELA is writing your first document, with your tools in the steps. This takes up to a minute.");
-    api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
-      start.busy = false; if (go) go.disabled = false;
-      if (!r || r.ok === false) { say(r && r.reason === "firm_profile_needed" ? "Your firm's tools were not saved yet. Go back one screen and click \"Continue\"." : r && r.reason === "pick_a_task" ? "Pick one of the three tasks, or write your own in a few words." : attWords(r)); return; }
-      start.doc = r.doc || { id: r.id, title: start.pick ? start.pick.title : start.task };
-      if (r.free) start.freeDocs = Math.max(start.freeDocs - 1, 0);
-      start.req = "";
-      dwSay("Your first document is ready.");
-      startGo(5, "next");
-    }).catch(function (e) { start.busy = false; if (go) go.disabled = false; say(D.errorText(e && e.message ? e.message : "ai_failed")); });
+    var stop = function (t) { start.busy = false; if (go) go.disabled = false; say(t); };
+    var write = function (again) {
+      say("DELA is writing your first document, with your tools in the steps. This takes up to a minute.");
+      api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
+        // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once
+        if (r && r.ok === false && r.reason === "firm_profile_needed" && !again) {
+          startToolsSave().then(function (ok) { if (ok) write(true); else stop("Your firm's tools could not be saved. Go back one screen and click \"Continue\"."); });
+          return;
+        }
+        if (!r || r.ok === false) { stop(r && r.reason === "firm_profile_needed" ? "Your firm's tools were not saved yet. Go back one screen and click \"Continue\"." : r && r.reason === "pick_a_task" ? "Pick one of the three tasks, or write your own in a few words." : attWords(r)); return; }
+        start.busy = false;
+        start.doc = r.doc || { id: r.id, title: start.pick ? start.pick.title : start.task };
+        if (r.free) start.freeDocs = Math.max(start.freeDocs - 1, 0);
+        start.req = "";
+        // The last screen opens at once: nothing on this screen needs saving, and a failed save must never invite a second document
+        start.step = 5; start.max = Math.max(start.max, 5); start.note = ""; start.focus = true;
+        api.post("/start/step", { step: 5, unskip: 4 }).catch(function () { /* the screen still opens */ });
+        if (me.start) { me.start.step = 5; me.start.started = true; }
+        dwSay("Your first document is ready.");
+        startDraw();
+      }).catch(function (e) { stop(D.errorText(e && e.message ? e.message : "ai_failed")); });
+    };
+    // Onboarding review 2026-11-30: the document was written while every tool still said "Reading", so its steps could
+    // not name the real menus. DELA now waits for the readings, for as long as the setting allows, then writes.
+    var waitUntil = Date.now() + (Number(start.readWait) > 0 ? Number(start.readWait) : 60) * 1000;
+    var wait = function () {
+      if (!start.el || !start.el.contains(status)) { start.busy = false; return; }
+      if (!start.reading || !toolsBusy(start.toolList) || Date.now() >= waitUntil) { write(false); return; }
+      say("DELA is finishing reading your tools' help pages, so the steps can name the real menus. This takes up to a minute. Your document is written right after.");
+      api.get("/tools").then(function (v) { if (v && v.on) { start.toolList = v.tools || []; startToolsSeenQuiet(); } setTimeout(wait, 3000); }).catch(function () { write(false); });
+    };
+    wait();
+  }
+  // The readings box is refreshed without redrawing the screen the attorney is on
+  function startToolsSeenQuiet() {
+    var box = start.el && start.el.querySelector("#st-reading");
+    if (box && box.parentNode) box.parentNode.replaceChild(startToolsBox(), box);
   }
   function attEnd(where) {
     api.post("/start/step", { step: 5, done: true }).catch(function () { /* the next page opens either way */ });
@@ -19978,7 +20019,7 @@
   function signOutNow() {
     show(frame("Signing you out...", "One moment."));
     D.whoForget();
-    var clearLocal = idb.clear().then(function () { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.rec.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ } });
+    var clearLocal = idb.clear().then(function () { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("dela.rec.") === 0 || k.indexOf("dela.chatdraft.") === 0) localStorage.removeItem(k); }); } catch (e) { /* private windows */ } });
     Promise.all([clearLocal, api.signOut()]).then(function () { location.href = logoutUrl; }, function () { location.href = logoutUrl; });
   }
 
@@ -20268,7 +20309,26 @@
   var conflict = D.loginConflict(root);
   if (pastToken && /^[A-Za-z0-9_-]{10,200}$/.test(pastToken)) show(h("div", null, h("div", { class: "top" }, brand()), pastReviewPage(pastToken)));
   else if (conflict) show(frame("Two website logins in this browser", D.LOGIN_CONFLICT_TEXT.join(" ")));
-  else if (boot.route === "here" && me) { D.whoSeen(me); draw(); }
+  else if (boot.route === "here" && me) {
+    D.whoSeen(me); draw();
+    // Onboarding review 2026-11-30: three test runs shared one browser, and each tab took the others' logins for a data
+    // mix-up. A page keeps working for the account it was opened for (its session lives only in this page), but the
+    // person at the keyboard should know the browser has moved to another account. This page then stops and says so.
+    var bootBd = me.person && me.person.bd_member_id != null ? String(me.person.bd_member_id) : "", whoStopped = false;
+    var whoCheck = function () {
+      if (whoStopped || !bootBd) return;
+      var w = null;
+      try { w = JSON.parse(localStorage.getItem("dela.who") || "null"); } catch (e) { return; }
+      if (!w || !w.bd || String(w.bd) === bootBd) return;
+      whoStopped = true;
+      if (start.timer) { clearTimeout(start.timer); start.timer = null; }
+      show(frame("Another Lawfecta account is signed in in this browser", "This page was opened for a different account. Nothing from it was mixed with the other account. Reload the page to go on as the account that is signed in now" + (w.name ? " (" + w.name + ")" : "") + ".",
+        h("button", { class: "blue", type: "button", id: "who-reload", onclick: function () { location.reload(); } }, "Reload this page")));
+    };
+    // Checked when the person comes back to this tab (not while it sits in the background)
+    window.addEventListener("focus", whoCheck);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) whoCheck(); });
+  }
   else if (boot.route === "paused") show(frame("DELA is paused for a moment", boot.message || "Please try again soon."));
   else if (boot.route === "denied") show(denied(boot.reason));
   else { if (boot.route === "signed_out") D.whoForget(); show(signedOut(false)); }

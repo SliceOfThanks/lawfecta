@@ -264,6 +264,32 @@ Deno.test("finishing the path, and the Team sees attorney counts only", async ()
   assert(!JSON.stringify(r).includes(att.id) && !JSON.stringify(r).includes("Rosa"), "no names");
 });
 
+// Fix (onboarding final pass, 2026-11-30): what the code review and the live reviews found
+Deno.test("final pass: a pasted tool finds its group and stays where it was put; the typed name becomes the member's name; an agency keeps one organization", async () => {
+  const groups = ["practice_management", "billing", "e_signature", "other"];
+  // deno-lint-ignore no-explicit-any
+  const tools = [{ name: "TimeSolv", url: "https://www.timesolv.com", source: "pasted" }, { name: "Clio", url: "", source: "catalog" }, { name: "Odd Tool", url: "https://www.oddtool.example", source: "pasted" }] as any;
+  const sy = systemsFor(tools, groups);
+  assertEquals([sy.billing, sy.practice_management, sy.other], [["TimeSolv"], ["Clio"], ["Odd Tool"]], "a time and billing tool pasted by link is not left under Other");
+  assertEquals(systemsFor(tools, groups, { e_signature: ["odd tool"], other: ["Clio"] }).e_signature, ["Odd Tool"], "a tool stays in the group the attorney moved it to");
+  assertEquals(systemsFor(tools, groups, { other: ["Clio"] }).practice_management, ["Clio"], "being under Other before is not a choice to keep");
+  // The name
+  const bd = 8_650_000 + RUN;
+  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, '', $2) returning id", [bd, `fin${RUN}@test.invalid`])).id;
+  assertEquals((await one("select dela_name_from_profile($1, ' Avery ', 'Lindqvist') r", [p])).r, true);
+  assertEquals((await one("select display_name from people where id = $1", [p])).display_name, "Avery Lindqvist");
+  assertEquals((await one("select dela_name_from_profile($1, 'Other', 'Name') r", [p])).r, false, "a name that is already there is never replaced");
+  assertEquals((await one("select dela_name_from_profile($1, '', '') r", [p])).r, false);
+  // One organization: the side's own organization is reused at the next sign-in after it became an agency
+  await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'bd')", [p]);
+  const org = (await one("select org_id from side_profiles where person_id = $1 and side = 'freelancer'", [p])).org_id;
+  await pool.query("update organizations set kind = 'agency' where id = $1", [org]);
+  await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'bd')", [p]);
+  assertEquals(Number((await one("select count(*) n from organizations where owner_person_id = $1", [p])).n), 1, "no second, empty organization");
+  assertEquals((await one("select org_id from side_profiles where person_id = $1 and side = 'freelancer'", [p])).org_id, org);
+  assertEquals(Number((await one("select value from settings where key = 'onboarding.read_wait_seconds'")).value), 60);
+});
+
 Deno.test("teardown", async () => {
   for (const [k, v] of Object.entries(before)) await pool.query("update feature_switches set state = $1 where key = $2", [v, k]);
   await pool.query("update staff_roles set revoked_at = now() where person_id = $1", [staff.id]);
