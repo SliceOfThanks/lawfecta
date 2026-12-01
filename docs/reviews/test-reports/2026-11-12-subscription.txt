@@ -2,7 +2,7 @@ DELA Subscription checklist report (Stacey's ChatGPT run, 2026-11-12). Chrome, p
 Summary kept by Claude from the report Stacey pasted in chat; the screenshots stayed on her computer.
 
 1 to 5 FAIL - the window was narrow, so the menu was the bottom bar with More; "Subscription" in a left menu could not be clicked. Blocked, not a defect.
-6 FAIL - Attorney Pro card, team badge, price and 3.5% fee present; only the left-menu item was missing (narrow window).
+6 FAIL - Attorney Pro card, team badge, price and fee present; only the left-menu item was missing (narrow window).
 7 PASS - seven usage rows with bars; DELA actions 82 of 1000; resets Dec 1, 2026.
 8 FAIL - four plans, Pro marked; Downgrade buttons were solid red, not outlined; the plan is named "Business (firm)".
 9 PASS - "Upgrade to Business (firm)" opened /account/upgrade in a new tab.
