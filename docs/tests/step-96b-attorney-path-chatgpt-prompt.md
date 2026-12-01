@@ -40,7 +40,7 @@ TEST ATTORNEY (log in once)
 5. Go to: https://www.lawfecta.co/dela?tab=home
    Find: near the top of Home, a card titled "Set up your firm with DELA" (if instead you see a card titled "Complete your profile", use that one). If the page "Get started" opens by itself, skip the Do line.
    Do: click the dark red button "Let DELA set up my firm".
-   Expect: the page "Get started" opens. Under the five numbered boxes at the top it says "Step 1 of 5". On the left a light blue band with the heading "Tell DELA about your firm"; on the right a card titled "What DELA sets up for you" whose last line says "Your bar license is asked for later, when you first post a gig or write to a freelancer."
+   Expect: the page "Get started" opens. Under the five numbered boxes at the top it says "Step 1 of 5". On the left a light blue band with the heading "Tell DELA about your firm"; on the right a card titled "What DELA sets up for you" whose last line says "Your bar license is checked later: before you post a gig, write to a freelancer or book a call."
 6. Find: the white card under the blue band, with the boxes "First name", "Last name", "Firm name", "City", "State" and "Firm website (optional)", and the large box "About your firm".
    Expect: "First name" and "Last name" already hold the test attorney's name. Write what "Firm name", "City" and "State" hold (they may be empty).
 7. Mistake on purpose. In the box "About your firm" type: family law
@@ -86,8 +86,8 @@ TEST ATTORNEY (log in once)
 20. Do: click the first of the three cards. Expect: it gets a dark red outline and a check mark.
     Do: click "Write my first document". Wait up to 60 seconds.
     Expect: "Step 5 of 5" with the heading "Your first document is ready". A box with the document's title and a yellow label "Draft", the line "A draft in your Library. Read every step, change anything, and approve it when it is right.", and the buttons "Open it", "Find someone to do this" and "Do this later". Write the document's title.
-21. Find: on the same screen, the list under the buttons with "Your profile", "Your firm's tools" and "Bar license".
-    Expect: "Your firm's tools" lists Clio, DocuSign and TimeSolv (and not LawPay). "Bar license" says "Asked when you first post a gig or write to a freelancer." On the right, the card "What happens next?".
+21. Find: on the same screen, the list under the buttons with "Firm basics", "Your firm's tools", "Bar license" and "Firm details for paid work".
+    Expect: "Your firm's tools" lists Clio, DocuSign and TimeSolv (and not LawPay). "Bar license" says "Checked before you post a gig, write to a freelancer or book a call." On the right, the card "What happens next?".
 22. Do: click the outlined button "Find someone to do this".
     Expect: the Library opens on the document with the same title as in step 20, and a panel titled "Delegate" at the right of the document. Read the document's steps: write whether any step names Clio, DocuSign or TimeSolv. Do NOT approve, edit or delete anything.
 23. One source for firm facts. Go to: https://www.lawfecta.co/dela?tab=profile

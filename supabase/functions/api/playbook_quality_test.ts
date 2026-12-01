@@ -2,8 +2,8 @@
 // attorney's playbook passed every check while it still had placeholders, a statute with no link and wrong step numbers.
 //   deno test -A supabase/functions/api/playbook_quality_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { blocks, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, type DocBody } from "./lib/documents/model.ts";
-import { draftSystem, RULES } from "./lib/documents/ai.ts";
+import { aiEdited, blocks, checkDoc, guessLifecycle, helpHomePath, noHelpHomePaths, normalizeDoc, placeholdersIn, timingCoversCases, triggerCases, type DocBody } from "./lib/documents/model.ts";
+import { draftSystem, memberNotices, readDocAnswer, RULES } from "./lib/documents/ai.ts";
 import { newcomerInput } from "./lib/documents/newcomer.ts";
 import { PLAN_MAX, readPlan, WORKSPACE_RULES } from "./lib/ai/ask.ts";
 import { notesForSystems, type FirmToolNote } from "./lib/tools/note.ts";
@@ -109,4 +109,81 @@ Deno.test("Fix step 102: the drafting and chat rules carry the new lines", () =>
   for (const words of ["Give every numbered step one TASK line", "never say a person may do it \"without supervision\"", "Never say you used a document", "the button \"Approve\"", "\"+ New Gig\""]) {
     assert(WORKSPACE_RULES.includes(words), "missing: " + words);
   }
+});
+
+// Step 104 (docs/briefs/step-104-playbook-gates.md): the fixes from check 44b
+Deno.test("Fix step 104: three of the same placeholder count as three", () => {
+  const b = disclosure();
+  b.before_you_start.push("Questionnaire [Add where this lives]", "Packet template [Add where this lives]", "Naming rule [Add where this lives]");
+  const ph = item(b, "placeholders");
+  assertEquals(placeholdersIn(b).length, 3);
+  assert(ph.detail.startsWith("3 placeholders are still on the page"), "check 44b said \"1 placeholder\": " + ph.detail);
+});
+
+Deno.test("Fix step 104: Timing names a start point for every case in the Trigger", () => {
+  const trig = "The Petition for Dissolution (FL-100) is filed in a new matter where the firm represents the petitioner, or the firm files a Response (FL-120) for the respondent.";
+  assertEquals(triggerCases(trig), ["FL-100", "FL-120"]);
+  for (const t of ["The client calls or emails the office", "A new client signs the engagement letter in Clio or returns a paper copy to the Paralegal", "The client emails Bookkeeping or calls the Office Manager"]) {
+    assertEquals(triggerCases(t), [], "an everyday \"or\" with role or system names is not two cases: " + t);
+  }
+  const b = disclosure();
+  b.trigger = trig;
+  b.timing = "Serve within 60 days after the Petition is filed under Family Code 2104, and route the packet to the Attorney for review by day 40.";
+  const it = item(b, "branch_timing");
+  assertEquals(it.status, "attention", "check 44b: the respondent was told to count from the Petition");
+  assert(it.detail.includes("FL-100, FL-120"), it.detail);
+  assert(!timingCoversCases("Within 60 days, or as the attorney directs.", ["FL-100", "FL-120"]), "a loose \"or\" does not cover both cases");
+  b.timing = "Petitioner: count 60 days from filing the FL-100. Respondent: count 60 days from filing the FL-120.";
+  assertEquals(item(b, "branch_timing"), undefined);
+});
+
+Deno.test("Fix step 104: a missing path outside the steps still counts as a placeholder", () => {
+  const b = disclosure();
+  b.saved_in = "[Add the OneDrive folder path]";
+  assertEquals(placeholdersIn(b), ["[Add the OneDrive folder path]"]);
+  b.steps[0].menu_path = "[Add the Clio Manage menu path in your system]";
+  assertEquals(placeholdersIn(b), ["[Add the OneDrive folder path]"], "a step's own missing path is counted once, under \"Exact menu paths\"");
+});
+
+Deno.test("Fix step 104: tool notes need the tool, not only the maker's name", () => {
+  const n = (name: string) => ({ name, lines: [], terms: [], how: [], links: [] }) as FirmToolNote;
+  const sys = { document_management: ["Microsoft Word"], practice_management: ["Clio Manage"] };
+  assertEquals(notesForSystems([n("Microsoft Teams"), n("Clio"), n("Microsoft Word")], sys).map((x) => x.name), ["Clio", "Microsoft Word"]);
+});
+
+Deno.test("Fix step 104: DELA's notes about its own workings stay off the page", () => {
+  assertEquals(memberNotices(["Converted the draft playbook into the requested SOP JSON structure.", "Removed a client name and used [Client Name]."]), ["Removed a client name and used [Client Name]."]);
+  assertEquals(readDocAnswer({ document: { type: "sop", title: "X" }, notices: ["Mapped the fields to the schema"] }).notices, []);
+  assertEquals(memberNotices(["Added the fee structure to the quality check."]).length, 1, "a real note that says \"structure\" stays");
+});
+
+Deno.test("Fix step 104: the rules for who signs, split decisions, proof and stops", () => {
+  for (const words of ["say what to count from for every case", "an attorney's approval is a separate step", "Never put an attorney's decision and another role's work in one step", "what proof is kept", "a flag alone is not enough", "never pauses the firm's own deadlines"]) {
+    assert(RULES.includes(words), "missing: " + words);
+  }
+  for (const words of ["a client signs the client's own declarations", "gives no legal advice to the client"]) assert(WORKSPACE_RULES.includes(words), "missing: " + words);
+  const b = disclosure();
+  assert(!item(b, "rules").detail && checkDoc({ ...b, timing_rule: { name: "Family Code 2104", link: "", verify_by: "" } }, CTX).items.find((i) => i.id === "rules")!.detail.includes("does not check them"));
+});
+
+Deno.test("Fix step 104: an AI edit of a saved playbook keeps its title, its attorney flags and no help home page as a menu path", () => {
+  const before = disclosure();
+  const ai = disclosure();
+  ai.title = "Preliminary disclosure workflow (DELA's own name)";
+  ai.steps[2].attorney_decides = false;
+  ai.steps[0].menu_path = "Open the Clio Help Center.";
+  const next = aiEdited(before, ai, []);
+  assertEquals(next.title, "Preliminary disclosure", "check 44: the AI renamed the playbook");
+  assertEquals(next.steps[0].menu_path, "[Add the menu path in your system]");
+  assert(next.steps[2].attorney_decides, "\"Review the packet and release it\" stays an attorney decision");
+});
+
+Deno.test("Fix step 104: past 20 task lines, the attorney's steps stay and the last steps to delegate go", () => {
+  const steps = Array.from({ length: 24 }, (_, i) => ({ text: "Step " + (i + 1), attorney: i === 22 }));
+  const docs = [{ id: "d1", title: "Long process", version: null, approved: false, steps }];
+  const lines = steps.map((_, i) => `TASK: DELEGATE | Long process | ${i + 1} | Task ${i + 1} | Do it.`).filter((_, i) => i !== 22).join("\n");
+  const r = readPlan(lines, docs);
+  assertEquals(r.tasks.length, PLAN_MAX);
+  assert(r.tasks.some((t) => t.step === 23 && t.kind === "keep"), "the \"Attorney decides\" step was dropped by the limit");
+  assertEquals(r.tasks.map((t) => t.step), [...r.tasks.map((t) => t.step)].sort((a, z) => a - z));
 });

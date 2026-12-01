@@ -119,6 +119,9 @@ Deno.test("screen 1: DELA drafts the firm from a few sentences, keeping only wha
   assertEquals(g.draft.firm_name, "Rivera Family Law", "the draft is kept for the next visit");
   // The reader on its own
   assertEquals(readAttorneyStart(null), null);
+  // Fix (onboarding review 2026-11-30): never a question about what the attorney typed in its own box
+  const kept = readAttorneyStart({ headline: "Family law in Texas", summary: "We handle divorce.", questions: ["What is the firm name?", "What is your firm's name?", "Do you practice in any other states?", "Any other practice areas?", "Which tools do you use for billing?"] });
+  assertEquals(kept?.questions, ["Do you practice in any other states?", "Any other practice areas?", "Which tools do you use for billing?"]);
   assertEquals(readAttorneyStart({ size: "huge", state: "Texas" }), null);
   assertEquals(readAttorneyStart({ firm_name: "A", size: "huge", state: "Texas" })?.size, "");
 });

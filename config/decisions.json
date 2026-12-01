@@ -1,6 +1,6 @@
 {
   "sheet_version": "DS-1.1",
-  "updated": "2026-11-12",
+  "updated": "2026-11-30",
   "status_legend": {
     "C": "Confirmed. Decided by Stacey or confirmed in the plan documents.",
     "R": "Suggested. The plan documents or Claude suggest it; Stacey has not approved it yet.",
@@ -1682,6 +1682,143 @@
           "note": "Shown instead of data.notice_text while the switch client_details_allowed is on for the member."
         }
       ]
+    },
+    {
+      "title": "Refer and earn",
+      "items": [
+        {
+          "key": "referrals.attorney.referrer_cents",
+          "label": "Credit to an attorney who refers someone, per paid sign up",
+          "value": 2500,
+          "unit": "cents",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)",
+          "note": "Lands on the Attorney side of the person who referred."
+        },
+        {
+          "key": "referrals.attorney.friend_cents",
+          "label": "Welcome credit for a new member who will use the Attorney side",
+          "value": 2500,
+          "unit": "cents",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)"
+        },
+        {
+          "key": "referrals.freelancer.referrer_cents",
+          "label": "Credit to a freelancer who refers someone, per paid sign up",
+          "value": 2500,
+          "unit": "cents",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)",
+          "note": "Lands on the Freelancer side of the person who referred."
+        },
+        {
+          "key": "referrals.freelancer.friend_cents",
+          "label": "Welcome credit for a new member who will use the Freelancer side",
+          "value": 2500,
+          "unit": "cents",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)"
+        },
+        {
+          "key": "referrals.cap_cents_per_year",
+          "label": "Most referral credit one person can earn per side in a year",
+          "value": 50000,
+          "unit": "cents",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)",
+          "note": "A reward past the cap is cut to what is left."
+        },
+        {
+          "key": "referrals.hold_days",
+          "label": "Days a new member must stay on a paid plan before rewards are earned",
+          "value": 30,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)",
+          "note": "Covers the refund window."
+        },
+        {
+          "key": "referrals.claim_window_days",
+          "label": "Days after BD sign up a new member has to enter who invited them",
+          "value": 30,
+          "unit": "days",
+          "status": "R",
+          "source": "Claude 2026-11-30",
+          "note": "Stops existing members from claiming."
+        },
+        {
+          "key": "referrals.qualify_within_days",
+          "label": "Days a referral has to reach a paid plan before it expires",
+          "value": 120,
+          "unit": "days",
+          "status": "R",
+          "source": "Claude 2026-11-30"
+        },
+        {
+          "key": "referrals.max_claims_per_code_per_day",
+          "label": "Claims on one code in a day before new claims wait for a Lawfecta Team review",
+          "value": 10,
+          "status": "R",
+          "source": "Claude 2026-11-30"
+        },
+        {
+          "key": "referrals.affiliate_commission_bps",
+          "label": "Affiliate commission on the first payment (set in Partnero; kept here as the record)",
+          "value": 2000,
+          "unit": "basis points",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)"
+        },
+        {
+          "key": "referrals.credit_expiry_months",
+          "label": "Months after DELA opens before unused referral credit expires",
+          "value": 12,
+          "unit": "months",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)"
+        },
+        {
+          "key": "referrals.credit_use",
+          "label": "What referral credit can be spent on",
+          "value": "dela_plans",
+          "status": "C",
+          "source": "Stacey 2026-11-30 (use Claude's suggestions)",
+          "note": "Never cash, never paid out, not transferable."
+        },
+        {
+          "key": "referrals.cookie_days",
+          "label": "Days a browser remembers an invite code",
+          "value": 60,
+          "unit": "days",
+          "status": "R",
+          "source": "Claude 2026-11-30"
+        },
+        {
+          "key": "referrals.landing_path",
+          "label": "Page invite links open",
+          "value": "/invite",
+          "status": "R",
+          "source": "Claude 2026-11-30",
+          "note": "A new public page on the website (www.lawfecta.co/invite)."
+        },
+        {
+          "key": "referrals.signup_path",
+          "label": "BD page where new members join",
+          "value": "/join",
+          "status": "C",
+          "source": "STATUS 2026-11-12: /join lists all eight plans",
+          "note": "The public page that lists every plan."
+        },
+        {
+          "key": "referrals.partnero_sync",
+          "label": "Tell Partnero about affiliate referrals and first payments",
+          "value": false,
+          "status": "O",
+          "source": "Claude 2026-11-30",
+          "note": "Turn on after the Partnero account exists and PARTNERO_API_KEY is in Supabase."
+        }
+      ]
     }
   ],
   "switches": [
@@ -1834,6 +1971,11 @@
       "key": "gig_alerts",
       "label": "New gig alerts for freelancers in the guide, by email and in Notices (step 13)",
       "gate": "Stacey turns it on for Live"
+    },
+    {
+      "key": "referrals",
+      "label": "Refer and earn (member referral credit and affiliates)",
+      "gate": "Lawyer review of the program terms before everyone"
     }
   ]
 }

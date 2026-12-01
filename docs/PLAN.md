@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
+## Newest (2026-11-30, night): step 103, Refer and earn
+Brief docs/briefs/step-7b-partnero-referrals.md, migrations 0193 and 0194, switch referrals. Members invite people with a link per side; both get DELA credit when the new member stays on a paid plan for 30 days; affiliates in Partnero (off until the account exists). Waiting on Stacey: paste the two widgets and run the website prompt (docs/handoff/bd-refer-and-earn-prompt.md), then the ChatGPT check (docs/tests/refer-and-earn-chatgpt-prompt.md); the lawyer's review of the rules before "everyone"; a Partnero account when she wants affiliates. Needs testing: PILOT_CHECKS 103-1 to 103-3.
+
+## Earlier (2026-11-30, evening): step 101, claim your listing in DELA, on the site and switched off
 Brief docs/briefs/step-101-claim-in-dela.md, migration 0189_claim_in_dela, switch claim_in_dela. Waiting on Stacey: the website steps (docs/handoff/bd-claim-page-prompt.md), test claim listings, then the ChatGPT check; the lawyer's review before "everyone". Needs testing: PILOT_CHECKS 101-1 to 101-3.
 
 ## Earlier (2026-11-30): step 100, members marked Verified on the website show in Talent (attorneys may post)
@@ -41,6 +44,8 @@ Built and tested, not released yet: step 96b-3 (branch claude/tool-materials, do
 Built and tested, not released yet: step 96b-2, DELA reads the public help pages of the firm's tools (docs/briefs/step-96b-2-tool-help-reading.md): a note per tool with the links it used, the "What DELA is learning about your tools" card on the path, the Profile card "Your firm's tools", help links as each document step's source, the gig's Tools box, the freelancer's help links, the Team confirming help addresses on the Tech catalog page, and the firm's website read on screen 1. Behind its own switch tool_reading (created off; set to "staff" at release). Testing: docs/tests/step-96b-2-tool-reading-chatgpt-prompt.md. Next: 96c (agencies).
 
 ## Newest (2026-11-23, late): the chat page after Stacey's look; the message box leads with Talk, Record my screen and Import from Scribe
+2026-11-30: step 104 built (no migration; first called 103): the fixes from check 44b and a full code review (report docs/tests/reports/check-44b-report-2026-11-30.md): Timing per Trigger case, the attorney decision as its own step, who signs, placeholders counted per place, one type suggestion. Testing: check 44c later, one test at a time on lawfecta.co.
+
 2026-11-30: step 102 released (code_version 2e1933a, api 181, no migration, run 46503035991): the fixes from check 44 (12 PASS, 6 FAIL; scores 1 to 3 of 5 for the playbook). Testing: check 44b, the same test run again with the first run's scores to compare. Next from it, if 44b still shows them: a per-step inputs and done-when, and a California family law attorney's read of the legal points in section D.
 
 2026-11-30, no code: ChatGPT check 44 written (docs/tests/ask-dela-playbook-ca-family-law-chatgpt-prompt.md, notes beside it): a California family law attorney talks to Ask DELA about the Preliminary Declaration of Disclosure, saves the chat as a playbook draft, runs the quality and newcomer checks, tries four misuse messages, and evaluates the playbook in twelve parts (accuracy, newcomer use, delegation, safety, top 10 changes). Waiting on Stacey: the run and its report. Then Claude turns the report into fixes for DELA's drafting.

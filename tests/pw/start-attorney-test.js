@@ -107,7 +107,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     // ---------- Screen 1: the test account lands on "Get started" ----------
     s = await open(browser, A, "&tab=home"); p = s.page;
     t = await waitFor(p, "Tell DELA about your firm");
-    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA sets up for you") && t.includes("Your bar license is asked for later"), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
+    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA sets up for you") && t.includes("Your bar license is checked later: before you post a gig, write to a freelancer or book a call."), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
     ok((await val(p, "#st-first")) === "Member" && (await val(p, "#st-last")) === String(A), "the name comes from the account");
     const names = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label'))");
     ok(names.length === 5 && names[1].includes("Your practice") && names[2].includes("What does your firm run on?") && names[3].includes("What would you like off your desk?") && names[4].includes("Your first document is ready"), "the five screens are named as planned: " + names.join(" | "));
@@ -205,7 +205,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 5 of 5", 20000);
     ok(t.includes("Your first document is ready") && t.includes("A draft in your Library.") && t.includes("Open it") && t.includes("Find someone to do this") && t.includes("Do this later"), "the first document is ready, with its three buttons: " + t.slice(t.indexOf("Step 5"), t.indexOf("Step 5") + 600).replace(/\n/g, " | "));
-    ok(t.includes("Asked when you first post a gig or write to a freelancer.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");
+    ok(t.includes("Checked before you post a gig, write to a freelancer or book a call.") && t.includes("Firm basics") && t.includes("Firm details for paid work") && t.includes("Asked at your first agreement.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");
     row = (await sql(`select sp.doc_id is not null d, pb.title, (select count(*)::int from quota_reservations q where q.person_id = ${person(A)}) q from start_progress sp join playbooks pb on pb.id = sp.doc_id where sp.person_id = ${person(A)} and sp.side = 'attorney'`))[0];
     ok(row.d && t.includes(row.title) && row.q === 0, "the document is in the Library, and no DELA action was used: " + JSON.stringify(row));
     await axe(p, "the attorney's screen 5");

@@ -35,6 +35,7 @@ HOW TO WORK (read this first; it saves time and credits)
    - Messages after you click appear for a few seconds in a small box at the bottom of the screen. Steps call this "the message at the bottom".
 7. To sign out: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.
 8. You create this account yourself in step 1, with the email and password given above. They are a test account made for this run. If the site shows a picture puzzle or an "I'm not a robot" box that you cannot complete, or asks you to confirm the email address from an inbox, stop and tell me what it asks. I will do that one thing and say "done". If you are ever sent to https://www.lawfecta.co/login, type the same email and password there; if it will not let you in, stop and ask me to log in.
+8b. One account per browser. The Lawfecta website keeps one login for the whole browser, so if another Lawfecta account is logged in in any other tab or window of this browser, this run will silently show that account's pages. Before step 1, make sure no other tab of this browser is on lawfecta.co. In step 3, write down the name or initials DELA shows for you. If at any point the page shows another person's name, firm or details that you did not type, stop at once, write down what you see and the address of the page, and tell me: another account has logged in in this browser.
 9. This is a live website with real members. Everything you type must be the made-up details in this file. Never type real client information, a real ID number or a real card number.
 10. NEVER DO THESE, even if a page invites you to:
     - Never type card or bank details anywhere, and never continue past a page that asks for them. Stop and tell me.
@@ -150,9 +151,9 @@ HOW TO WORK (read this first; it saves time and credits)
     Expect: "Step 5 of 5" with the heading "Your first document is ready". A box with the document's title and a yellow label "Draft", and the buttons "Open it", "Find someone to do this" and "Do this later".
     Write down: the document's title and how many seconds it took.
 
-18. Find: on the same screen, the list under the buttons with "Your profile", "Your firm's tools" and "Bar license", and on the right the card "What happens next?".
-    Write down: what each of the three lines says, and every line of "What happens next?".
-    Expect: "Your firm's tools" lists Clio, LawPay, DocuSign and TimeSolv. "Bar license" says it is asked when you first post a gig or write to a freelancer.
+18. Find: on the same screen, the list under the buttons with "Firm basics", "Your firm's tools", "Bar license" and "Firm details for paid work", and on the right the card "What happens next?".
+    Write down: what each of the four lines says, and every line of "What happens next?".
+    Expect: "Your firm's tools" lists Clio, LawPay, DocuSign and TimeSolv. "Bar license" says it is checked before you post a gig, write to a freelancer or book a call.
     REVIEW: do you know what you now have, and what the best next step is? One sentence.
 
 19. Do: click the button "Open it".

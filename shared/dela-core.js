@@ -418,6 +418,11 @@
       email_not_confirmed: "The attorney has not confirmed the email yet. Wait for it, or use the video call.",
       duplicate_needs_note: "This license number is on another account. Write why this account is the real one.",
       reason_needed: "Write a short reason the member will see.",
+      not_open: "That invite is already decided.",
+      bad_side: "Pick Attorney or Freelancer.",
+      below_zero: "That would take the member's credit below zero.",
+      bad_amount: "Enter an amount in dollars and cents, up to 1,000 at a time.",
+      not_qualified: "Only invites that earned credit can be taken back.",
       not_your_own: "Someone else on the Lawfecta Team has to check your own profile.",
       not_verified_yet: "That license is not verified yet.",
       directory_unreachable: "Your Lawfecta listing could not be reached just now. Try again in a minute, or fill in the form yourself.",
@@ -730,7 +735,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".st-wrap{display:flex;flex-direction:column;gap:18px}.st-wrap .dw-first-top{align-items:stretch}.st-nav{display:flex;flex-direction:column;gap:8px}.st-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.st-steps.st-6{grid-template-columns:repeat(6,minmax(0,1fr))}" +
     ".dela .st-steps button{width:100%;min-height:48px;display:flex;gap:8px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--ink);font-weight:600;font-size:13px;line-height:1.25}" +
     ".dela .st-steps button[aria-current]{border-color:var(--dw-brand);box-shadow:inset 0 0 0 1px var(--dw-brand);opacity:1}.dela .st-steps button[disabled]:not([aria-current]){background:var(--soft);opacity:1}" +
-    ".st-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--dw-ico-bg);color:var(--dw-brand);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}.st-steps button[aria-current] .st-n{background:var(--dw-brand);color:var(--card)}" +
+    ".st-pick[aria-pressed=true]::before{content:\"\\2713\\00a0\"}.st-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--dw-ico-bg);color:var(--dw-brand);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}.st-steps button[aria-current] .st-n{background:var(--dw-brand);color:var(--card)}" +
     "@container (max-width:759px){.st-name{display:none}.dela .st-steps button{justify-content:center}}.st-meta{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:14px;align-items:center}.st-meta .hsub{margin:0;font-weight:500}" +
     ".dela.nl .dw-wrap .st-title h2{margin:0 0 4px;font-size:24px;font-weight:800}.st-title p{margin:0}.dela.nl .dw-wrap .st-card{padding:20px;border-radius:16px;display:flex;flex-direction:column;gap:18px;margin:0}.dela.nl .dw-wrap .st-card h2{margin:0;font-size:24px;font-weight:800}" +
     ".st-part{display:flex;flex-direction:column;gap:6px}.st-part-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.st-part-h label,.st-label{font-weight:700;font-size:15px}" +

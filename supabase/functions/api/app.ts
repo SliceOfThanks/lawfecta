@@ -12,6 +12,7 @@ import { helpContext, type HelpDoc } from "./lib/help/help.ts";
 import { pickProvider } from "./lib/mail/index.ts";
 import { brevoDelivery } from "./lib/mail/brevo.ts";
 import { verifyPass } from "./lib/pass.ts";
+import { refundSale, saleKey, sendSale } from "./lib/partnero.ts";
 import { sendSms } from "./lib/sms/brevo.ts";
 import { type BdResult, bdCall, bdCategories, bdFields, bdList, bdMember, bdMember as bdMember_, bdUpdate, shapeOf } from "./lib/bd/members.ts";
 import { meetingIcs, NEXT_STEPS_SYSTEM, readSteps, THREAD_SYSTEM, threadPrompt, vecteraRoom, videosdkRoom, videosdkVerify, videosdkTranscriptStart, videosdkTranscriptStop, videosdkTranscriptText, TRANSCRIPT_SYSTEM, readTranscriptAi, withoutLawfectaLinks } from "./lib/meetings/meet.ts";
@@ -44,7 +45,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { aiEdited, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
@@ -1397,7 +1398,7 @@ async function pbFill(ctx: Ctx) {
     const rd = readDocAnswer(readJson(fx.text));
     if (!rd.body || rd.body.type !== before.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: fx.source });
     const firm = await docFirm(ctx, s);
-    const next = carryImages(before, codeFix(codeFix({ ...rd.body, skipped: [], high_risk: before.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
+    const next = aiEdited(before, rd.body, firm.people, []);
     return json(ctx, await docSave(ctx, s, id, cur.playbook.version, next, before, "DELA filled in your answers", "ai_filled", firm));
   }
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
@@ -1911,7 +1912,8 @@ async function docDraft(ctx: Ctx) {
   const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);
-  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type ? read.suggested : null, questions: read.questions,
+  // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
+  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
     notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)] });
 }
 
@@ -1966,9 +1968,7 @@ async function docNewcomerFill(ctx: Ctx) {
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
-  // The AI never removes an attorney flag or moves an attorney's A
-  const next = carryImages(body, codeFix(codeFix({ ...read.body, skipped: body.skipped, high_risk: body.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
-  next.steps.forEach((st, i) => { if (!st.screenshot && body.steps[i]?.screenshot) st.screenshot = body.steps[i].screenshot; });
+  const next = aiEdited(body, read.body, firm.people);
   const out = await docSave(ctx, s, id, cur!.playbook.version, next, body, "Added answers for someone new to the firm", "ai_change", firm) as Record<string, any>;
   return json(ctx, out?.ok ? { ...out, notices: [...(read.notices ?? []), ...((out.notices as string[] | undefined) ?? [])].slice(0, 10), answered: Object.keys(answers).length } : out);
 }
@@ -1992,9 +1992,7 @@ async function docFix(ctx: Ctx) {
     if (!ai.ok) return json(ctx, ai);
     const read = readDocAnswer(readJson(ai.text));
     if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
-    // The AI never removes an attorney flag or moves an attorney's A
-    next = carryImages(body, codeFix(codeFix({ ...read.body, skipped: body.skipped, high_risk: body.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
-    next.steps.forEach((st, i) => { if (!st.screenshot && body.steps[i]?.screenshot) st.screenshot = body.steps[i].screenshot; });
+    next = aiEdited(body, read.body, firm.people);
   } else if (item.fix === "image") return json(ctx, { ok: false, reason: "fix_in_image_window", images: item.images ?? [] });
   else return json(ctx, { ok: false, reason: "fix_by_hand" });
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Fixed: " + item.label, "ai_change", firm));
@@ -2041,8 +2039,8 @@ async function docChangeType(ctx: Ctx) {
   const firm = await docFirm(ctx, s);
   let next: DocBody = normalizeDoc({ ...body, type });
   const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(withoutImages(body)) }], await pbCredits(ctx));
-  if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, lifecycle: body.lifecycle || read.body.lifecycle }; }
-  next = carryImages(body, normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people)));
+  if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
+  next = carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people))));
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Type changed to " + TYPE_INFO[type].label, "ai_change", firm));
 }
 
@@ -7355,6 +7353,90 @@ async function teamEndpoint(ctx: Ctx) {
 
 type AdminRoute = (ctx: Ctx, actor: string) => Promise<unknown>;
 
+// ---------- Step 103: Refer and earn (the DELA page, the Home card, the website card and the invite page) ----------
+// Any website member may use it while the referrals switch lets them. The website card signs in with its own one-use
+// pass and gets a "refer" session that works only on these routes; inside DELA the member's own session works too.
+// Refusals come back as { error: reason } with status 400, so the screens can say why in plain words.
+
+async function referStart(ctx: Ctx): Promise<Response> {
+  const why = str(ctx.body.why, 300);
+  if (why && !why.includes("pass_ok")) console.log("refer_why", why);
+  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
+  const base = await codeBase(ctx, commit);
+  const out = (b: Record<string, unknown>) => json(ctx, { ...b, commit, ...(base ? { base } : {}) });
+  if (!ctx.body.pass) return out({ route: "signed_out" });
+  const now = ctx.deps.now?.() ?? Date.now();
+  const pass = await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET"), now) ?? await verifyPass(ctx.body.pass, ctx.deps.env("BD_SHARED_SECRET_NEXT"), now);
+  if (!pass) return out({ route: "signed_out", reason: "bad_pass" });
+  const token = newSessionToken();
+  const r = await rpc<Record<string, any>>(ctx, "dela_ref_start", {
+    p: {
+      bd_member_id: pass.uid, bd_plan_id: pass.sub, name: pass.name, email: pass.email, registered_at: pass.jn, jti: pass.jti, exp: pass.exp,
+      token_hash: await sessionHash(token), ip: ctx.ip, ua: str(ctx.req.headers.get("user-agent"), 300),
+    },
+  });
+  if (!r?.ok) return out({ route: r?.reason === "off" ? "off" : "denied", reason: r?.reason ?? "denied" });
+  const pause = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
+  if (pause?.pause?.all) return out({ route: "paused", message: pause.message });
+  return out({ route: "here", session: token, data: r.data, version: VERSION });
+}
+
+async function referMember(ctx: Ctx): Promise<{ person_id: string }> {
+  const tok = ctx.req.headers.get("x-dela-session") ?? "";
+  if (!tok.startsWith("ds_") || tok.length > 100) throw new HttpError(401, "signed_out");
+  const s = await rpc<Record<string, any> | null>(ctx, "dela_ref_resolve", { p_token_hash: await sessionHash(tok) });
+  if (!s) throw new HttpError(401, "signed_out");
+  if (!(s.staff ?? []).length) {
+    const p = await rpc<Record<string, any>>(ctx, "dela_pause_state", {});
+    if (p?.pause?.all) throw new HttpError(503, "paused");
+  }
+  return { person_id: s.person_id };
+}
+
+function referAnswer(ctx: Ctx, r: Record<string, any> | null) {
+  if (!r?.ok) throw new HttpError(400, String(r?.reason ?? "bad_request").slice(0, 40));
+  return json(ctx, r);
+}
+
+async function referMe(ctx: Ctx) {
+  const s = await referMember(ctx);
+  return json(ctx, { data: await rpc(ctx, "dela_ref_view", { p_person: s.person_id }) });
+}
+
+async function referSides(ctx: Ctx) {
+  const s = await referMember(ctx);
+  const sides = Array.isArray(ctx.body.sides) ? ctx.body.sides.slice(0, 2).map((x) => str(x, 20)) : [];
+  return referAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_ref_set_sides", { p_person: s.person_id, p_sides: sides }));
+}
+
+async function referClaim(ctx: Ctx) {
+  const s = await referMember(ctx);
+  return referAnswer(ctx, await rpc<Record<string, any>>(ctx, "dela_ref_claim", {
+    p: { person_id: s.person_id, code: str(ctx.body.code, 20), affiliate_key: str(ctx.body.affiliate_key, 100), side: str(ctx.body.side, 20), source: str(ctx.body.source, 10), ip: ctx.ip },
+  }));
+}
+
+// Public: the invite page shows the inviter's first name, and learns which code version to load
+async function referCode(ctx: Ctx) {
+  const commit = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "code_version", p_default: "main" });
+  const base = await codeBase(ctx, commit);
+  const code = (ctx.url.searchParams.get("c") ?? "").slice(0, 20);
+  const r = code ? await rpc<Record<string, any>>(ctx, "dela_ref_lookup", { p_code: code }) : { ok: false, reason: "no_code" };
+  const signup = r?.signup_path ?? await rpc<string>(ctx, "dela_setting_text", { p_key: "referrals.signup_path", p_default: "/join" });
+  return json(ctx, { ...r, signup_path: signup, commit, ...(base ? { base } : {}) });
+}
+
+// Affiliate referrals to Partnero. Turning referrals.partnero_sync off stops anything still waiting.
+async function partnero(ctx: Ctx, kind: string, id: number) {
+  const r = await rpc<Record<string, any> | null>(ctx, "dela_ref_partnero_load", { p_id: id });
+  if (!r || !r.sync) return { ok: true };
+  const key = ctx.deps.env("PARTNERO_API_KEY");
+  const res = kind === "partnero_sale"
+    ? await sendSale({ key: saleKey(id), customerKey: r.customer_key, name: r.name, email: r.email, affiliateKey: r.affiliate_key, amountCents: Number(r.amount_cents) }, key, ctx.deps.fetch)
+    : await refundSale(saleKey(id), key, ctx.deps.fetch);
+  return res.ok ? { ok: true } : { ok: false, retry: res.retry, error: res.error };
+}
+
 const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/trial": (c, a) => rpc(c, "dela_admin_trial", { p_actor: a }),
   "/admin/overview": (c, a) => rpc(c, "dela_admin_overview", { p_actor: a }),
@@ -7365,6 +7447,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
+  "/admin/referrals": (c, a) => rpc(c, "dela_admin_referrals", { p_actor: a }),
   // Step 90a: the member move. key_set says only whether the old site's key exists, never the key.
   "/admin/website-verified": (c, a) => rpc(c, "dela_website_verified_view", { p_actor: a }),
   "/admin/move": async (c, a) => { const r = await rpc<Record<string, any>>(c, "dela_move_overview", { p_actor: a }); return r?.ok ? { ...r, key_set: !!c.deps.env("BD_OLD_API_KEY") } : r; },
@@ -7472,6 +7555,11 @@ const ADMIN_GET: Record<string, AdminRoute> = {
 };
 
 const ADMIN_POST: Record<string, AdminRoute> = {
+  "/admin/referrals/decide": (c, a) => rpc(c, "dela_admin_referral_decide", { p_actor: a, p_id: need(int(c.body.id)), p_action: need(str(c.body.action, 20)), p_reason: str(c.body.reason, 300) }),
+  "/admin/referrals/adjust": (c, a) => rpc(c, "dela_admin_credit_adjust", {
+    p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_cents: need(int(c.body.cents), "bad_amount"), p_reason: str(c.body.reason, 300), p_idem: need(str(c.body.idem, 80)),
+  }),
+  "/admin/referrals/block": (c, a) => rpc(c, "dela_admin_referral_block", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_blocked: c.body.blocked === true, p_reason: str(c.body.reason, 300) }),
   // Step 99: write, publish and restore help articles. Owners and support (the database checks the role).
   "/admin/help/save": (c, a) => {
     const b = c.body.article && typeof c.body.article === "object" ? c.body.article as Record<string, unknown> : {};
@@ -7771,6 +7859,7 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_maybe_queue_plan_sync", {}).catch(() => null);
   await rpc(ctx, "dela_maybe_queue_trial", {}).catch(() => null);
   await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
+  await rpc(ctx, "dela_ref_expire", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
   if (await rpc<string>(ctx, "dela_setting_text", { p_key: "environment", p_default: "staging" }) === "staging") {
     await rpc(ctx, "dela_release_expire", {});
@@ -7842,6 +7931,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "send_code") return await sendCode(ctx, j);
   if (j.kind === "send_sms") return await sendText(ctx, String(j.payload?.to ?? ""), String(j.payload?.text ?? ""));
   if (j.kind === "daily_summary") { await rpc(ctx, "dela_daily_summary", {}); return { ok: true }; }
+  if (j.kind === "partnero_sale" || j.kind === "partnero_refund") return await partnero(ctx, j.kind, Number(j.payload?.referral_id));
   if (j.kind === "file_check") { await runFileCheck(ctx, String(j.payload?.file_id ?? "")); return { ok: true }; }
   if (j.kind === "doc_image_check") {
     const fid = String(j.payload?.file_id ?? "");
@@ -8429,6 +8519,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /public/security": return await securityFacts(ctx);
       case "POST /public/security/contact": return await securityContact(ctx);
       case "GET /public/claim": return await claimPublicGet(ctx);
+      case "POST /refer/start": return await referStart(ctx);
+      case "GET /refer/me": return await referMe(ctx);
+      case "POST /refer/sides": return await referSides(ctx);
+      case "POST /refer/claim": return await referClaim(ctx);
+      case "GET /refer/code": return await referCode(ctx);
       case "POST /public/claim/code": return await claimPublicCode(ctx);
       case "POST /public/claim/confirm": return await claimPublicConfirm(ctx);
       case "POST /public/claim/password": return await claimPublicPassword(ctx);
