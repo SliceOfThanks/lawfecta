@@ -87,6 +87,8 @@ const PAGES = [
       ok(lines.length >= 4 && lines.length <= 8, tab + ": the panel has 4 to 8 lines (" + lines.length + ")");
       const all = lines.join(" ");
       ok(!all.includes("—"), tab + ": no em dashes in the help");
+      // QA review N4 and N5: no "tell Claude", and no numbers written in that belong to settings
+      ok(!/tell Claude/i.test(all) && !/every 6 hours|10 minute call|Five wrong tries|30 minutes|more than 10 minutes/.test(all), tab + ": the help says \"open Claude Code\" and writes no fixed numbers for settings");
       const screen = await screenText(page);
       for (const n of names) ok(all.includes(n) && screen.includes(n), tab + ": the help names \"" + n + "\" and the page shows it");
       await page.screenshot({ path: path.join(SHOTS, "admin-help-" + tab + ".png") });
@@ -101,6 +103,13 @@ const PAGES = [
     await load(page, "DELA-Admin", OWN, "&tab=jobs");
     await waitFor(page, "Job problems");
     ok(await dela(page).locator("#pg-jobs-body").isHidden(), "Jobs' panel stays closed: the choice is kept per page");
+
+    // ---------- 2b. QA review N3: on Switches, "staff" names the test accounts for the four switches that reach them ----------
+    await load(page, "DELA-Admin", OWN, "&tab=switches");
+    await waitFor(page, "Features that are built stay off");
+    const optText = async (key) => page.evaluate((k) => { const r = document.querySelector(".dela-host").shadowRoot; const row = [].filter.call(r.querySelectorAll("tr"), (x) => x.textContent.includes(k))[0]; const o = row && row.querySelector("select option[value=staff]"); return o ? o.textContent : ""; }, key);
+    for (const k of ["guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading"]) ok((await optText(k)) === "Lawfecta Team and test accounts", k + ": \"staff\" reads \"Lawfecta Team and test accounts\"");
+    ok((await optText("community")) === "Lawfecta Team only", "other switches keep \"Lawfecta Team only\"");
 
     // ---------- 3. The Guide page lists the six topics ----------
     await load(page, "DELA-Admin", OWN, "&tab=guide");

@@ -739,7 +739,10 @@
   // one button that does it here or opens the exact screen. The reminder emails name the same thing and link to
   // /dela?tab=home&next=KEY&side=SIDE; if it was done in between, Home says so and shows what is next.
   var nudge = { want: "", side: "", note: "", busy: false };
-  function checkDaysText() { var d = Number((me.checks || {}).days) || 0; return d ? d + " business " + (d === 1 ? "day" : "days") : "a few business days"; }
+  // QA review N9: one source for the number of business days (verify.target_business_days): /me's checks, else the
+  // number the license window was given (set.target_days), never a number written here
+  var checkDaysSeen = 0;
+  function checkDaysText(n) { var d = Number(n) || Number((me.checks || {}).days) || checkDaysSeen; if (Number(n)) checkDaysSeen = Number(n); return d ? d + " business " + (d === 1 ? "day" : "days") : "a few business days"; }
   function nudgeClearAddress() {
     try { var u = new URL(location.href); u.searchParams.delete("next"); u.searchParams.delete("side"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
   }
@@ -799,7 +802,13 @@
     nudgeClearAddress();
     if (nx && nx.key === want) { setTimeout(function () { nudgeGo(nx, null, true); }, 0); return; }
     var words = nx ? "That is done already. Here is the next thing." : "That is done already. Nothing else is needed right now.";
-    setTimeout(function () { var at = app.querySelector("#home-next-note"); if (at) { at.textContent = words; at.hidden = false; } else D.toast(app, words); }, 0);
+    // QA review N7: with no Home card to hold it, the words go in a small card at the top of Home (and stay)
+    setTimeout(function () {
+      var at = app.querySelector("#home-next-note");
+      if (at) { at.textContent = words; at.hidden = false; return; }
+      if (homeLay.top && homeLay.top.isConnected) { homeLay.top.insertBefore(h("div", { class: "card", id: "home-done-card", role: "status" }, h("p", { class: "notice ok", style: "margin:0", text: words })), homeLay.top.firstChild); return; }
+      D.toast(app, words);
+    }, 0);
   }
   function nextCard(hm) {
     var nx = me.next, pf = hm.profile || {};
@@ -7814,7 +7823,14 @@
   }
   function gigOk(r) { if (!r || r.ok === false) throw r || {}; return r; }
   // Step 96b: a draft that waits for the license says so wherever the gig is listed
-  function gigBadge(g) { return g.go_live && g.status === "draft" ? h("span", { class: "badge held", text: "Ready to go live" }) : h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] }); }
+  // QA review S1: a waiting gig whose check needs the member first ("blocked") says so instead of "Ready to go live"
+  function gigBadge(g) { return g.go_live && g.status === "draft" ? h("span", { class: "badge held", text: g.go_live === "blocked" ? (me.side === "freelancer" ? "Waiting for your agency's checks" : "Waiting for your license") : "Ready to go live" }) : h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] }); }
+  // A refusal of "Post the gig": the short message, and the same words kept under the button (QA review S3)
+  function postRefused(t) {
+    D.toast(app, t, true);
+    var m = dwRoot().querySelector ? dwRoot().querySelector("#gs-post-msg") : null;
+    if (m) { m.textContent = t; m.hidden = false; }
+  }
   function gigFail(e) { D.toast(app, e && e.reason ? gigErr(e) : D.errorText(e && e.message ? e.message : String(e)), true); }
   function budgetText(g) { return g.budget_min_cents && g.budget_min_cents === g.budget_max_cents ? D.money(g.budget_min_cents) : D.money(g.budget_min_cents) + " to " + D.money(g.budget_max_cents); }
   function closesText(g) { return g.status === "open" && g.closes_at ? "Closes " + D.dateTime(g.closes_at) : g.closed_at ? GIG_STATUS[g.status] + " " + D.date(g.closed_at) : GIG_STATUS[g.status] || g.status; }
@@ -8541,12 +8557,20 @@
       el.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", onclick: function () { gigs.id = null; draw(); } }, "← All gigs")));
       if (!r.ok) { el.appendChild(h("p", { class: "notice", text: r.reason === "not_found" ? GIG_NOT_YOURS : gigErr(r) })); return; }
       var g = r.gig, gl = r.go_live || null;
-      el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), gigBadge({ status: g.status, go_live: gl && gl.state === "waiting" })));
+      el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), gigBadge({ status: g.status, go_live: gl && gl.state === "waiting" ? (gl.blocked ? "blocked" : true) : false })));
       el.appendChild(h("p", { class: "muted", text: budgetText(g) + " | " + closesText(g) + (r.counts ? " | " + r.counts.proposals + (r.counts.proposals === 1 ? " proposal, " : " proposals, ") + r.counts.invited + " invited" : "") }));
       // Step 96b: posted before the license check, the gig waits and goes live by itself
       // Step 96c: an agency's gig waits for the agency's checks instead
       var glAg = me.side === "freelancer";
-      if (gl && gl.state === "waiting" && g.status === "draft") el.appendChild(h("div", { class: "notice ok", id: "gig-go-live", role: "status" },
+      // QA review S1: the check needs the member first (decided "Not verified" or "More needed", or "Ask for a change")
+      var glNeeds = gl && gl.state === "waiting" && gl.blocked ? { license: ["Waiting for your license. ", "The Lawfecta Team could not verify your license yet, so this gig cannot go live. Open your license check to see what the Team needs. Once your license is verified, DELA posts this gig by itself and tells you. "],
+        linkedin: ["Waiting for your agency's checks. ", "The Lawfecta Team could not pass your own LinkedIn check yet, so this gig cannot go live. Open your LinkedIn check to see what the Team needs. Once your agency's checks are done, DELA posts this gig by itself and tells you. "],
+        business: ["Waiting for your agency's checks. ", "The Lawfecta Team asked for a change to your agency's business details, so this gig cannot go live. Open the Agency page to see the Team's note. Once your agency's checks are done, DELA posts this gig by itself and tells you. "] }[gl.blocked] : null;
+      if (glNeeds && g.status === "draft") el.appendChild(h("div", { class: "notice", id: "gig-go-live", role: "status" },
+        h("b", { text: glNeeds[0] }), h("span", { text: glNeeds[1] }),
+        h("button", { class: "linkish", type: "button", id: "gig-go-live-fix", onclick: function () { if (gl.blocked === "business") { goTab("agency"); return; } nudge.want = gl.blocked; nudge.side = gl.blocked === "license" ? "attorney" : "freelancer"; goTab("home"); } }, gl.blocked === "business" ? "Open the Agency page" : gl.blocked === "license" ? "Open my license check" : "Open my LinkedIn check"), " ",
+        h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
+      else if (gl && gl.state === "waiting" && g.status === "draft") el.appendChild(h("div", { class: "notice ok", id: "gig-go-live", role: "status" },
         h("b", { text: glAg ? "Ready to go live when your agency's checks are done. " : "Ready to go live when your license is verified. " }), h("span", { text: glAg ? "The Lawfecta Team checks your agency's business name and state, and your own LinkedIn check must pass. DELA posts this gig by itself as soon as both are done, and tells you. You can still edit it until then. " : "The Lawfecta Team checks your license on the state bar's website. DELA posts this gig by itself as soon as it is verified, and tells you. You can still edit it until then. " }),
         h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
       if (gl && gl.state === "failed" && g.status === "draft") el.appendChild(h("p", { class: "notice", id: "gig-go-live-failed", text: (glAg ? "Your agency's checks are done" : "Your license is verified") + ", but this gig could not go live by itself (" + gigErr({ reason: gl.last_reason }) + "). Check it and click \"Post the gig\"." }));
@@ -8876,6 +8900,8 @@
       postNow();
     } }, "Post the gig"));
     function postNow() {
+      var pm = dwRoot().querySelector ? dwRoot().querySelector("#gs-post-msg") : null;
+      if (pm) pm.hidden = true;
       save(function () { return api.post("/gigs/publish", { id: g.id }).then(gigOk).then(function (x) {
           // Made for one freelancer (from a conversation): go on to the invitation, with this gig chosen
           if (gigs.pendingInvite) { var pi = gigs.pendingInvite; gigs.pendingInvite = null; D.toast(app, "Your gig is open until " + D.dateTime(x.closes_at)); tab = "talent"; openInviteReview({ person_id: pi.person_id, name: pi.name }, g.id); return; }
@@ -8898,6 +8924,8 @@
       api.post("/gigs/close", { id: g.id, cancel: g.status === "draft" }).then(gigOk).then(function () { var wasDraft = g.status === "draft"; gigs.id = wasDraft ? null : g.id; draw(); if (wasDraft) window.scrollTo(0, 0); D.toast(app, wasDraft ? "Draft deleted" : "Closed"); }).catch(gigFail);
     } }, g.status === "draft" ? "Delete draft" : "Close the gig"));
     step3.appendChild(acts);
+    // QA review S3: a refusal of "Post the gig" stays here, under the button, not only in a short message
+    if (g.status === "draft") step3.appendChild(h("p", { class: "gs-err", id: "gs-post-msg", role: "alert", hidden: true }));
     if (wizard) showStep(at, false);
     // The step after DELA's draft opens at the top of the page
     if (wizard && gigs.wtop) { gigs.wtop = false; setTimeout(function () { window.scrollTo(0, 0); }, 0); }
@@ -12053,8 +12081,8 @@
       return { gig_id: g.id, proposal: { price: f.price.value, days: f.days.value, included: f.included.value, excluded: f.excluded.value, schedule: f.schedule.value, qualifications: f.quals.value, message: f.message.value } };
     }, { field: function (x) { return { included: f.included, excluded: f.excluded, schedule: f.schedule, qualifications: f.quals, message: f.message }[x.field] || null; } }));
     // Step 96d, decision 1: a freelancer whose LinkedIn check is with the Team may send now
-    var hpf = (me.home || {}).profile || {};
-    if ((me.checks || {}).send_while_checking && hpf.readiness === "verification_pending" && hpf.verification === "pending") {
+    // QA review S4: only when the server says this freelancer may send to this gig now (r.checking_send)
+    if (r.checking_send === true) {
       checkNote = h("p", { class: "notice", id: "prop-checking", text: "Your LinkedIn check is with the Lawfecta Team, usually within " + checkDaysText() + ". You can send this proposal now: the attorney sees \"LinkedIn check in progress\" and can choose you once it has passed." });
       // The agency's people may already be drawn (the options answer first): hide it when nobody can be named
       if (agencyPick.org && agencyBox.querySelector("#prop-team-none")) checkNote.style.display = "none";
@@ -19225,7 +19253,7 @@
       startArea("st-experience", "Experience", "experience", { rows: 3, field: "experience", ph: "One role or fact per line, newest first." }));
     var s4 = startScreen4();
     while (s4.firstChild) sec.appendChild(s4.firstChild);
-    sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency can post gigs once your own check has passed."));
+    sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency's gigs go live once your own check has passed."));
     sec.appendChild(dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. DELA asks for the check when you click \"Finish\" on the next screen."));
     return sec;
   }
@@ -19457,8 +19485,8 @@
         if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your agency's checks are done. DELA posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "business_details_needed") { ask(); return; }
-        if (w && w.reason === "owner_check_needed") { D.toast(app, "Ask for your own LinkedIn check first: open Get started, screen 4 \"You, the owner\", and paste your LinkedIn address.", true); return; }
-        if (w && w.reason === "profile_incomplete") { D.toast(app, "Finish your own profile first: open Profile and fill in what is missing. Then post the gig.", true); return; }
+        if (w && w.reason === "owner_check_needed") { postRefused("Ask for your own LinkedIn check first: open Get started, screen 4 \"You, the owner\", and paste your LinkedIn address."); return; }
+        if (w && w.reason === "profile_incomplete") { postRefused("Finish your own profile first: open Profile and fill in what is missing. Then post the gig."); return; }
         if (w && w.reason === "can_post_now" && tries++ < 2) { post(); return; }
         gigFail(w || {});
       }).catch(gigFail);
@@ -19475,7 +19503,7 @@
     api.get("/profile").then(function (p) {
       var st = p.state || {}, set = p.settings || {};
       if (st.verification === "verified") { then("verified"); return; }
-      if (!set.verification_on) { D.toast(app, "License checks are not open yet.", true); then("cancel"); return; }
+      if (!set.verification_on) { if (why === "post") postRefused("License checks are not open yet."); else D.toast(app, "License checks are not open yet.", true); then("cancel"); return; }
       var waiting = (p.licenses || []).filter(function (l) { return l.status === "pending" || l.status === "needs_more"; })[0];
       var opener = dwRoot().activeElement;
       var back = h("div", { class: "dw-modal-back" });
@@ -19486,7 +19514,7 @@
         h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, h("h2", { class: "grow", id: "lic-h", style: "margin:0", text: waiting ? "Your license is with the Lawfecta Team" : "Add your bar license" }),
           h("button", { class: "ghost small", type: "button", id: "lic-x", "aria-label": "Close", onclick: function () { close("cancel"); } }, icon("close"))), body);
       if (waiting) {
-        body.appendChild(h("p", { text: reason + " The Lawfecta Team is checking your " + waiting.region + " license " + waiting.bar_number + ", usually within " + (set.target_days || 2) + " business days. You get a notice when it is done." }));
+        body.appendChild(h("p", { text: reason + " The Lawfecta Team is checking your " + waiting.region + " license " + waiting.bar_number + ", usually within " + checkDaysText(set.target_days) + ". You get a notice when it is done." }));
         body.appendChild(h("div", { class: "row" }, h("span", { class: "grow" }), h("button", { class: "blue", type: "button", id: "lic-ok", onclick: function () { close("pending"); } }, why === "post" ? "Keep the gig ready" : "OK")));
       } else {
         var region = h("select", { id: "lic-region" }, [h("option", { value: "", text: "Choose the state" })].concat((set.regions || []).map(function (c) { return h("option", { value: c, text: c }); })));
@@ -19522,11 +19550,11 @@
               }
               return;
             }
-            D.toast(app, x.status === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team checks your license, usually within " + (set.target_days || 2) + " business days.");
+            D.toast(app, x.status === "verified" ? "Your license is verified." : "Sent. The Lawfecta Team checks your license, usually within " + checkDaysText(set.target_days) + ".");
             close(x.status === "verified" ? "verified" : "sent");
           }).catch(function (e) { send.disabled = false; msg.textContent = D.errorText(e.message); });
         });
-        body.appendChild(h("p", { text: reason + " The Lawfecta Team checks your license on the state bar's own website, usually within " + (set.target_days || 2) + " business days. We never ask for ID documents." }));
+        body.appendChild(h("p", { text: reason + " The Lawfecta Team checks your license on the state bar's own website, usually within " + checkDaysText(set.target_days) + ". We never ask for ID documents." }));
         body.appendChild(field("State that issued the license", region));
         body.appendChild(field("Bar number", num));
         body.appendChild(field("Name exactly as on the state bar record", name));
@@ -19558,7 +19586,7 @@
         if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your license is verified. DELA posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "license_needed") { ask(); return; }
-        if (w && w.reason === "profile_incomplete") { D.toast(app, "Finish your profile first: open Profile and fill in what is missing. Then post the gig.", true); return; }
+        if (w && w.reason === "profile_incomplete") { postRefused("Finish your profile first: open Profile and fill in what is missing. Then post the gig."); return; }
         if (w && w.reason === "can_post_now") { post(); return; }
         gigFail(w || {});
       }).catch(gigFail);
@@ -20053,11 +20081,12 @@
   // It opens on this page's address, keeping the website's own parameters and replacing DELA's.
   var NOTICE_TABS = { home: "Open Home", projects: "Open Projects", work: "Open Work", library: "Open the Library", files: "Open Files", talent: "Open Talent",
     inbox: "Open Inbox", meetings: "Open Meetings", profile: "Open your profile", earnings: "Open Earnings", ai: "Open AI settings", agency: "Open Agency",
-    delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page" };
-  var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side"];
+    delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page",
+    subscription: "Open Subscription", community: "Open Community", teamwork: "Open Team work" };
+  var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side", "topic", "assignment"];
   // Step 98: a Team notice opens its page in the admin area (the address names the page and, when there is one, the item)
   var ADMIN_NOTICE = { todo: "Open To do", verify: "Open the check", agencies: "Open the agency check", disputes: "Open Disputes", pay: "Open Payments", reviews: "Open Reviews",
-    meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs" };
+    meet: "Open Meetings and messages", gigs: "Open Gigs", security: "Open Security", control: "Open Release Control", jobs: "Open Jobs", catalog: "Open the Tech catalog" };
   // Older notices were saved without a link: the place each kind belongs, so every notice opens somewhere
   var KIND_HOME = { ai_key: "/dela?tab=ai", file: "/dela?tab=files" };
   var KIND_ADMIN = { daily_summary: "todo", verification: "verify", agency: "agencies", disputes: "disputes", payments: "pay", reviews: "reviews", conduct: "reviews",
@@ -20323,6 +20352,9 @@
     if (tab === "talent" && wantPerson && /^[0-9a-f-]{36}$/.test(wantPerson)) talentPerson = wantPerson;
     var wantTeam = new URLSearchParams(location.search).get("assignment");
     if (tab === "teamwork" && wantTeam && /^[0-9a-f-]{36}$/.test(wantTeam)) team.id = wantTeam;
+    // A community reply notice names its discussion (dela?tab=community&topic=ID)
+    var wantTopic = new URLSearchParams(location.search).get("topic");
+    if (tab === "community" && wantTopic && /^[0-9a-f-]{36}$/.test(wantTopic)) { com.topic = wantTopic; com.board = ""; }
     // Step 96d: a reminder email or notice names the one next thing (dela?tab=home&next=KEY&side=SIDE)
     var wantNext = new URLSearchParams(location.search).get("next"), wantSide = new URLSearchParams(location.search).get("side");
     if (tab === "home" && wantNext && /^[a-z0-9_-]{2,40}$/.test(wantNext)) { nudge.want = wantNext; nudge.side = wantSide === "attorney" || wantSide === "freelancer" ? wantSide : ""; }
