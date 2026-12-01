@@ -2603,9 +2603,18 @@ async function profileSave(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
     version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
   if (!r?.ok) return json(ctx, r);
+  // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
+  // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the
+  // path's saves while typing, so a half-typed address is never sent.
+  let li: Record<string, any> | null = null;
+  if (s.side === "freelancer" && ctx.body.check_linkedin === true) {
+    li = await rpc<Record<string, any>>(ctx, "dela_linkedin_follow", { p_person: s.person_id }).catch(() => null);
+    if (li?.sent && li.state) r.state = li.state;
+  }
   // The name typed here is the member's name in DELA when the website gave none (the round button's initials)
   await rpc(ctx, "dela_name_from_profile", { p_person: s.person_id, p_first: String(body.first_name ?? ""), p_last: String(body.last_name ?? "") }).catch(() => null);
-  return json(ctx, { ...r, state: labelState(r.state), missing_labels: rd.labels, score: rd.score, ...(removed ? { removed: await contactRemoved(ctx, s, "profile", removed) } : {}) });
+  return json(ctx, { ...r, state: labelState(r.state), missing_labels: rd.labels, score: rd.score, ...(removed ? { removed: await contactRemoved(ctx, s, "profile", removed) } : {}),
+    ...(li ? { linkedin_check: { sent: li.sent === true, status: li.status ?? null, ...(li.ok === false ? { reason: li.reason } : {}) } } : {}) });
 }
 
 // Step 67: one removal of contact details: kept on the member's record, and the member is told (a notice and an email)
@@ -3511,7 +3520,9 @@ async function gigsMine(ctx: Ctx) {
   // Step 96c: an agency's drafts too
   if (r && typeof r === "object" && (s.side === "attorney" || r.agency === true) && Array.isArray(r.gigs)) {
     const waiting = new Set(((await rpc<string[]>(ctx, "dela_gig_waiting_ids", { p_person: s.person_id }).catch(() => [])) ?? []).map(String));
-    for (const g of r.gigs as Array<Record<string, unknown>>) if (waiting.has(String(g.id))) g.go_live = true;
+    // QA review S1: a waiting gig whose check needs the member first says so ("blocked")
+    const blocked = waiting.size ? new Set(((await rpc<string[]>(ctx, "dela_gig_waiting_blocked_ids", { p_person: s.person_id }).catch(() => [])) ?? []).map(String)) : new Set<string>();
+    for (const g of r.gigs as Array<Record<string, unknown>>) if (waiting.has(String(g.id))) g.go_live = blocked.has(String(g.id)) ? "blocked" : true;
   }
   return json(ctx, r);
 }
@@ -3925,6 +3936,13 @@ async function gigGet(ctx: Ctx) {
   if (r?.ok && s.side === "attorney") r.go_live = await rpc(ctx, "dela_gig_go_live_get", { p_person: s.person_id, p_gig: id }).catch(() => null);
   // Step 96c: and an agency's draft, for its owner (null for anyone who does not manage the gig)
   else if (r?.ok) { const gl = await rpc(ctx, "dela_gig_go_live_get", { p_person: s.person_id, p_gig: id }).catch(() => null); if (gl) r.go_live = gl; }
+  // QA review S4: may this freelancer send a proposal to this gig now while the LinkedIn check is with the Team? The
+  // server's own answer (the same functions the send checks), so a check that needs more, or an availability that ran
+  // out, never shows "You can send this proposal now"
+  if (r?.ok && s.side === "freelancer") {
+    r.checking_send = await rpc<boolean>(ctx, "dela_fl_checking_ready", { p_person: s.person_id }).catch(() => false) === true
+      && await rpc<string>(ctx, "dela_freelancer_eligible_send", { p_person: s.person_id, p_gig: id }).catch(() => "x") === "";
+  }
   if (r?.ok && r.playbook && isDoc(r.playbook)) {
     const db = normalizeDoc(r.playbook);
     const part = gigPart(db, await gigStepNos(ctx, id));
@@ -5789,11 +5807,21 @@ async function disputeAction(ctx: Ctx, route: string) {
   return { ok: true, kind, ...out, note: DISPUTE_NOTE, source: ai.source, credits: ai.source === "lawfecta" ? credits : 0 };
 }
 
+// Fix (final test dry run, 2026-12-01): the guide's license card needs the license state and the days a check takes
+async function guideFacts(ctx: Ctx, s: Session, st: Record<string, any>) {
+  if (st?.step !== "verify" || s.side !== "attorney") return st;
+  const ps = await rpc<Record<string, any>>(ctx, "dela_profile_state", { p_person: s.person_id, p_side: "attorney" }).catch(() => null);
+  const days = Number(await setting(ctx, "verify.target_business_days", "2")) || 0;
+  st.facts = { ...(st.facts ?? {}), license_sent: ["pending", "needs_more"].includes(String(ps?.verification ?? "")), check_days: days };
+  return st;
+}
+
 // ---------- Step 13: the DELA guide on the Dashboard ----------
 async function guideGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const st = await rpc<Record<string, any>>(ctx, "dela_guide_state", { p_person: s.person_id, p_side: s.side });
   if (!st?.ok || !st.on) return st;
+  await guideFacts(ctx, s, st);
   const msg = guideMessage(st as unknown as GuideState);
   const day = new Date((ctx.deps.now?.() ?? Date.now())).toISOString().slice(0, 10);
   if (!st.paused) await rpc(ctx, "dela_guide_mark", { p_person: s.person_id, p_side: s.side, p: { kind: "shown", step: st.step, request_id: "shown:" + day + ":" + st.step } }).catch(() => null);
@@ -5811,6 +5839,7 @@ async function guideSay(ctx: Ctx) {
   if (w) return w;
   const st = await rpc<Record<string, any>>(ctx, "dela_guide_state", { p_person: s.person_id, p_side: s.side });
   if (!st?.ok || !st.on) return { ok: false, reason: "guide_off" };
+  await guideFacts(ctx, s, st);
   if (Number(st.replies_left) <= 0) return { ok: false, reason: "guide_cap", cap: st.replies_cap };
   const key = lawfectaKey(ctx, "openai");
   if (!key) return { ok: false, reason: "ai_off" };
