@@ -6,6 +6,7 @@
   if (!D || !root) return;
   var m = D.mount(root);
   var app = m.app;
+  app.classList.add("dela-adm");
   D.markAi(app);
   var h = D.h;
   var api = D.client(root, function () { body(h("div", { class: "notice bad", text: "Your sign in ended. Refresh the page." })); });
@@ -909,7 +910,7 @@
         h("p", { class: "small" }, "What Confirmed, Suggested, Open and Needs a gate mean ", tipPair("settings_status")[0], tipPair("settings_status")[1]),
         order.map(function (g, i) {
           return section("set_" + g.toLowerCase().split(" ").join("_"), g, "settings_group", i === 0, h("span", { class: "badge", text: groups[g].length + " settings" }),
-            h("div", { class: "scroll", style: "margin-top:8px" }, h("table", null, h("tbody", null, groups[g].map(settingRow)))));
+            h("div", { class: "scroll", style: "margin-top:8px" }, h("table", { class: "set-tbl" }, h("tbody", null, groups[g].map(settingRow)))));
         })));
     }).catch(fail);
   }
@@ -927,7 +928,7 @@
   function shown(s) {
     var v = s.value;
     if (isMap(v)) {
-      if (!flatMap(v)) return JSON.stringify(v);
+      if (!flatMap(v)) return JSON.stringify(v).split(",\"").join(", \"");
       return Object.keys(v).map(function (k) { return keyName(k) + ": " + (v[k] === null ? "no cap" : String(v[k]) + (s.unit ? " " + s.unit : "")); }).join("; ");
     }
     if (typeof v === "boolean") return v ? "Yes" : "No";
