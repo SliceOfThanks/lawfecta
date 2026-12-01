@@ -324,6 +324,15 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#home-start-skipped").click();
     t = await waitFor(p, "Step 3 of 5");
     ok(t.includes("What does your firm run on?"), "its button opens that screen");
+    // Fix (code review 2026-11-30): skipping the tools screen left the firm profile unmade, and the document then
+    // refused with "go back one screen". DELA saves the tools itself and writes the document.
+    await dela(p).locator("#st-skip").click();
+    await waitFor(p, "Step 4 of 5");
+    await dela(p).locator("#st-task-1").click();
+    await dela(p).locator("#st-next").click();
+    t = await waitFor(p, "Open it", 40000);
+    ok(t.includes("Step 5 of 5") && !t.includes("were not saved yet") && t.includes("Firm basics") && t.includes("Firm details for paid work"), "after skipping the tools screen the first document is still written, and the last screen opens");
+    ok((await sr(p, "return r.querySelector('.avatar').textContent")).length >= 1 && (await sr(p, "return !!r.querySelector('#dela-skip')")), "the page keeps its account button and its skip link");
     await s.ctx.close();
 
     // ---------- A freelancer never gets the attorney's path ----------

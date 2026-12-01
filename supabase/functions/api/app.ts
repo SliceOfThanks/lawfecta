@@ -1581,7 +1581,7 @@ async function docFirm(ctx: Ctx, s: Session): Promise<DocFirm> {
   const f = (r?.firm ?? {}) as Record<string, any>;
   const size = String(f.size ?? "");
   let roles = (Array.isArray(f.roles) ? f.roles : []).map((x: any) => ({ name: String(x.name), kind: (["attorney", "staff", "freelancer"].includes(x.kind) ? x.kind : guessKind(String(x.name))) as RoleKind, person_id: String(x.person_id ?? ""), email: String(x.email ?? "") }));
-  if (!roles.length) roles = (size === "solo" ? DEFAULT_ROLES.filter((x) => SOLO_ROLES.includes(x.name)) : DEFAULT_ROLES).map((x) => ({ ...x, person_id: "", email: "" }));
+  if (!roles.length) roles = (size === "solo" ? DEFAULT_ROLES.filter((x) => SOLO_ROLES.includes(x.name)) : size === "2-5" ? DEFAULT_ROLES.filter((x) => SMALL_ROLES.includes(x.name)) : DEFAULT_ROLES).map((x) => ({ ...x, person_id: "", email: "" }));
   const team = new Map(((r?.team ?? []) as Array<Record<string, any>>).map((t) => [String(t.person_id), String(t.name)]));
   const systems: Record<string, string[]> = {};
   for (const [k] of SYSTEM_GROUPS) systems[k] = Array.isArray(f.systems?.[k]) ? f.systems[k].map(String).filter(Boolean).slice(0, 10) : [];
@@ -2603,6 +2603,8 @@ async function profileSave(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
     version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
   if (!r?.ok) return json(ctx, r);
+  // The name typed here is the member's name in DELA when the website gave none (the round button's initials)
+  await rpc(ctx, "dela_name_from_profile", { p_person: s.person_id, p_first: String(body.first_name ?? ""), p_last: String(body.last_name ?? "") }).catch(() => null);
   return json(ctx, { ...r, state: labelState(r.state), missing_labels: rd.labels, score: rd.score, ...(removed ? { removed: await contactRemoved(ctx, s, "profile", removed) } : {}) });
 }
 
@@ -2718,6 +2720,12 @@ async function profileDraft(ctx: Ctx) {
 // of the member's monthly DELA actions (setting onboarding.free_drafts), like the guide's answers. The profile itself
 // is saved through /profile/save as always, so every rule of the profile (contact details, client information,
 // limits) applies unchanged.
+// Three tasks to hand off first, for this practice and these tools (worked out in code: no AI, no DELA actions)
+function startSuggestions(areas: string[], toolNames: string[]) {
+  return pickStarters([], 3, areas, toolNames).map((x) => { const st0 = STARTERS.find((y) => y.id === x.id); return { ...x, type: st0?.type ?? "sop", trigger: st0?.trigger ?? "", done: st0?.done ?? "" }; });
+}
+// A firm of two to five starts with the roles it is likely to have, not all eight (onboarding review 2026-11-30)
+const SMALL_ROLES = ["Attorney", "Supervising attorney", "Paralegal", "Outsourced freelancer"];
 async function startGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const path = await startSide(ctx, s.person_id, s.side, true);
@@ -2731,7 +2739,8 @@ async function startGet(ctx: Ctx) {
     // Step 96b-2: with the reading on, tasks the firm's tools make easy to hand over come first
     r.reading = await readingOn(ctx, s.person_id);
     const toolNames = r.reading && Array.isArray(r.tools) ? (r.tools as Array<Record<string, unknown>>).map((t) => String(t.name)) : [];
-    r.suggestions = pickStarters([], 3, areas, toolNames).map((x) => { const st0 = STARTERS.find((y) => y.id === x.id); return { ...x, type: st0?.type ?? "sop", trigger: st0?.trigger ?? "", done: st0?.done ?? "" }; });
+    r.suggestions = startSuggestions(areas, toolNames);
+    r.read_wait = Number(await setting(ctx, "onboarding.read_wait_seconds", "60")) || 60;
   }
   return r;
 }
@@ -2899,10 +2908,10 @@ async function startTools(ctx: Ctx) {
   const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
   const pb = normalizeProfile(prof?.body);
   const size = (FIRM_SIZES as readonly string[]).includes(String(ctx.body.size)) ? String(ctx.body.size) : (FIRM_SIZES as readonly string[]).includes(String(f0.size)) ? String(f0.size) : (FIRM_SIZES as readonly string[]).includes(String(st.draft?.size)) ? String(st.draft.size) : "solo";
-  const roles = Array.isArray(f0.roles) && f0.roles.length ? f0.roles : (size === "solo" ? DEFAULT_ROLES.filter((x) => SOLO_ROLES.includes(x.name)) : DEFAULT_ROLES).map((x) => ({ ...x, person_id: "", email: "" }));
+  const roles = Array.isArray(f0.roles) && f0.roles.length ? f0.roles : (size === "solo" ? DEFAULT_ROLES.filter((x) => SOLO_ROLES.includes(x.name)) : size === "2-5" ? DEFAULT_ROLES.filter((x) => SMALL_ROLES.includes(x.name)) : DEFAULT_ROLES).map((x) => ({ ...x, person_id: "", email: "" }));
   const doc = firm?.can_edit === false ? { ok: false, reason: "owner_or_manager_only" } : await rpc<Record<string, any>>(ctx, "dela_doc_firm_save_side", { p_person: s.person_id, p_side: s.side, p: {
     size, practice_areas: pb.practice_areas.length ? pb.practice_areas : (Array.isArray(f0.practice_areas) ? f0.practice_areas : []),
-    jurisdictions: pb.jurisdictions.length ? pb.jurisdictions.join(", ").slice(0, 500) : String(f0.jurisdictions ?? ""), roles, systems: systemsFor(tools, SYSTEM_GROUPS.map((g) => g[0])) } });
+    jurisdictions: pb.jurisdictions.length ? pb.jurisdictions.join(", ").slice(0, 500) : String(f0.jurisdictions ?? ""), roles, systems: systemsFor(tools, SYSTEM_GROUPS.map((g) => g[0]), (f0.systems ?? {}) as Record<string, unknown>) } });
   // Step 96b-2: DELA starts reading the help pages of each tool it has not read yet, while the attorney moves on
   let listed = r.tools;
   const reading = await readingOn(ctx, s.person_id);
@@ -2910,7 +2919,9 @@ async function startTools(ctx: Ctx) {
     await toolReadNew(ctx, s.person_id, Array.isArray(r.tools) ? r.tools : []);
     listed = (await toolsView(ctx, s.person_id))?.tools ?? r.tools;
   }
-  return { ok: true, tools: listed, reading, added: r.added, removed: r.removed, firm_saved: doc?.ok === true, ...(doc?.ok ? {} : { firm_reason: doc?.reason }) };
+  // The tasks on the next screen follow the practice areas and tools that are now saved (they were worked out once, before either existed)
+  const suggestions = startSuggestions(pb.practice_areas, reading ? tools.map((t) => t.name) : []);
+  return { ok: true, tools: listed, reading, added: r.added, removed: r.removed, suggestions, firm_saved: doc?.ok === true, ...(doc?.ok ? {} : { firm_reason: doc?.reason }) };
 }
 // Screen 4: one task off the desk. DELA drafts the document with the firm's own tools named in the steps. The first
 // one is free of the member's monthly DELA actions (setting onboarding.free_drafts), as the guide's answers are.

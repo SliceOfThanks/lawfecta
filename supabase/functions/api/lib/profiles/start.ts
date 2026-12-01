@@ -132,11 +132,21 @@ const SYSTEM_OF: Record<string, string> = {
   DocuSign: "e_signature", LawPay: "billing", QuickBooks: "billing", Lawmatics: "phone_intake", Calendly: "calendaring",
   "Microsoft 365": "calendaring", "Google Workspace": "calendaring",
 };
-export function systemsFor(tools: FirmTool[], groups: string[]): Record<string, string[]> {
+// Where a tool DELA does not know goes, from words in its name or address. "other" when nothing fits.
+const SYSTEM_WORDS: Array<[string, RegExp]> = [
+  ["billing", /bill|invoice|time ?(sheet|track|keep|solv)|timesolv|pay|account|book ?keep|ledger|trust/i], ["e_signature", /e-?sign|signature|sign(now|well|request)/i],
+  ["calendaring", /calend|docket|deadline|schedul/i], ["document_management", /document|docs?\b|drive|file ?(shar|stor)|dms\b/i],
+  ["phone_intake", /intake|phone|call|answer|reception|lead|crm\b|chat/i], ["practice_management", /practice|case ?manage|matter/i],
+];
+// prev: the groups the firm profile already holds. A tool stays in the group where the attorney (or an earlier save)
+// put it, so regrouping one on the Profile page is not undone the next time the tools are saved.
+export function systemsFor(tools: FirmTool[], groups: string[], prev: Record<string, unknown> = {}): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const g of groups) out[g] = [];
+  const was = (name: string) => groups.find((g) => g !== "other" && Array.isArray(prev[g]) && (prev[g] as unknown[]).some((x) => String(x).toLowerCase() === name.toLowerCase()));
   for (const t of tools) {
-    const g = SYSTEM_OF[t.name] && groups.includes(SYSTEM_OF[t.name]) ? SYSTEM_OF[t.name] : "other";
+    const guess = SYSTEM_WORDS.find(([k, re]) => groups.includes(k) && re.test(t.name + " " + (t.url ?? "")))?.[0];
+    const g = was(t.name) ?? (SYSTEM_OF[t.name] && groups.includes(SYSTEM_OF[t.name]) ? SYSTEM_OF[t.name] : guess ?? "other");
     if (out[g] && out[g].length < 10) out[g].push(t.name);
   }
   return out;
