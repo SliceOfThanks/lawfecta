@@ -7,6 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Your articles card on the profile editor, 2026-12-01: RELEASED (code_version 36e331a, api function 200, no migration), branch claude/epic-noether-h83fjx
+- THE SITE NOW RUNS 36e331a (contains a614a86). Next free migration number still 0211.
+- Freelancer profile editor, Public profile tab, card "Your articles" under "Profile documents" (id sec-articles, only when the community switch lets the member in): "Write an article on the Lawfecta website", "Manage my articles", "See my articles on my profile" (opens the profile on its Articles tab); a website Free plan gets the upgrade note, "Upgrade on the Lawfecta website" and "See my articles on my profile". GET /profile returns articles_on, articles_write, articles_manage, articles_min_plan, articles_upgrade (articleLinks, dela_article_links). Attorneys: no card.
+- Tests: 692 API tests, tests/pw/articles-card-test.js (10, in GitHub Tests), foundation and profiles suites. GitHub Tests run for b87ae38 passed (46726401170). A pull of a mistyped commit (36e331a9...) failed with "github 422" and was never released.
+
 ## Write an article, 2026-12-01: RELEASED (code_version a614a86, api function 199, migration 0210_article_writing applied with its hash checked), branch claude/epic-noether-h83fjx
 - THE SITE NOW RUNS a614a86. It contains ae653e6 (the release before it). The next free migration number is 0211 (0203 to 0208 unused; 0209 is referrals).
 - Why: "Write an article on the Lawfecta website" pointed to /account/home, which DELA-No-Website-Dashboard now sends to /dela. The website connector (Stacey 2026-12-01) found the pages: add /account/articles/add, list /account/articles/view; Community Article (post type 15) may be added on website plans Plus 7, Pro 8, Business 9, not Free 3 nor the attorney plans.
