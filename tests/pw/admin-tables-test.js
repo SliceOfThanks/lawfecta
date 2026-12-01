@@ -22,7 +22,8 @@ const TABS = ["todo", "control", "guide", "help", "overview", "access", "people"
     await sql(`insert into people (bd_member_id, display_name, email) values (${OWN}, 'Tara Tableowner', '${OWN}@test.invalid') on conflict (bd_member_id) do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${OWN}), 'attorney', 'att_free', 'staff_grant');
       insert into access_list (bd_member_id, channel) select ${OWN}, 'access' where not exists (select 1 from access_list where bd_member_id = ${OWN} and channel = 'access' and revoked_at is null);
-      insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = ${OWN} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'owner' and r.revoked_at is null); select 1`);
+      insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = ${OWN} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'owner' and r.revoked_at is null); -- A Pipeline row with a long firm name and address, so that page's table and its three buttons are measured
+      insert into pipeline_attorneys (bd_member_id, name, firm, practice_area, website, city, state) values (4996, 'Petra Pipelinewidthcheck', 'Pipelinewidthcheck Family and Estate Law Group', 'Family Law', 'https://pipelinewidthcheck-family-and-estate-law-group.example', 'San Francisco', 'CA') on conflict do nothing; select 1`);
     for (const [layout, width] of [["everyone", 1280], ["everyone", 1000], ["off", 1000]]) {
       await sql(`update feature_switches set state = '${layout}' where key = 'new_layout'; select 1`);
       const ctx = await browser.newContext({ viewport: { width, height: 900 } });
