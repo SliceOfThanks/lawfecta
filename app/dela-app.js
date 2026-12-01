@@ -17004,7 +17004,7 @@
   function qualityCard(P, d, ck, edit) {
     var blocked = ck.blocking > 0;
     var qp = h("div", { class: "card", id: "quality-check" }, h("h2", null, D.term("Quality check", "quality_check")), h("p", { class: "small muted", text: "Items marked \"Required before approval\" must be fixed first. Items marked \"Suggestion\" are optional. These checks look at how the document is written; they do not confirm it is legally correct." }),
-      h("p", { class: blocked ? "notice bad" : "small muted", text: blocked ? "Export, approval and Flex Gigs are blocked until the items marked \"Required before approval\" are fixed." : ck.attention ? "Nothing is required before approval. " + ck.attention + (ck.attention === 1 ? " suggestion is" : " suggestions are") + " still open: finish them before you hand these steps to someone new." : "Every check passes." }));
+      h("p", { class: blocked ? "notice bad" : "small muted", text: blocked ? "Export, approval and Flex Gigs are blocked until the items marked \"Required before approval\" are fixed." : ck.attention ? "Nothing is required before approval. " + ck.attention + (ck.attention === 1 ? " suggestion is" : " suggestions are") + " left; each one makes the steps easier for someone new." : "Every check passes." }));
     var passed = (ck.items || []).filter(function (it) { return it.status === "pass"; });
     var passBox = h("details", { class: "small" }, h("summary", { text: passed.length + " checks passed" }));
     (ck.items || []).forEach(function (it) {
@@ -17212,7 +17212,7 @@
       role.addEventListener("change", function () { st.role = role.value; });
       c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for step " + (i + 1), { ro: ro })), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for step " + (i + 1), { ro: ro, ph: "[Add the menu path in your system]" }))));
       if (wf) c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + (i + 1), { ro: ro })), field("Target time", tIn(st, "target_time", "Target time " + (i + 1), { ro: ro })), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + (i + 1), { ro: ro, ph: "For example INT-01" }))));
-      else c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, step " + (i + 1), { ro: ro }))));
+      else c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, step " + (i + 1), { ro: ro, ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))));
       var ad = h("input", { type: "checkbox", checked: !!st.attorney_decides, disabled: ro, "aria-label": "Attorney decides, step " + (i + 1) });
       ad.addEventListener("change", function () { st.attorney_decides = ad.checked; if (ad.checked) st.not_judgment = false; drawDocument(); });
       var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, disabled: ro, "aria-label": "Not a judgment step, step " + (i + 1) });

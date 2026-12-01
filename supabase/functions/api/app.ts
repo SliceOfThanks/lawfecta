@@ -45,7 +45,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { aiEdited, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
@@ -1394,7 +1394,7 @@ async function pbFill(ctx: Ctx) {
     const rd = readDocAnswer(readJson(fx.text));
     if (!rd.body || rd.body.type !== before.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: fx.source });
     const firm = await docFirm(ctx, s);
-    const next = carryImages(before, codeFix(codeFix({ ...rd.body, skipped: [], high_risk: before.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
+    const next = aiEdited(before, rd.body, firm.people, []);
     return json(ctx, await docSave(ctx, s, id, cur.playbook.version, next, before, "DELA filled in your answers", "ai_filled", firm));
   }
   const ai = await runAi(ctx, s, `pbfill:${id}:${cur.playbook.version}`, FILL_SYSTEM,
@@ -1908,7 +1908,7 @@ async function docDraft(ctx: Ctx) {
   const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);
-  // Step 103: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
+  // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
     notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)] });
 }
@@ -1964,9 +1964,7 @@ async function docNewcomerFill(ctx: Ctx) {
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
   if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
-  // The AI never removes an attorney flag or moves an attorney's A
-  const next = carryImages(body, codeFix(codeFix({ ...read.body, skipped: body.skipped, high_risk: body.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
-  next.steps.forEach((st, i) => { if (!st.screenshot && body.steps[i]?.screenshot) st.screenshot = body.steps[i].screenshot; });
+  const next = aiEdited(body, read.body, firm.people);
   const out = await docSave(ctx, s, id, cur!.playbook.version, next, body, "Added answers for someone new to the firm", "ai_change", firm) as Record<string, any>;
   return json(ctx, out?.ok ? { ...out, notices: [...(read.notices ?? []), ...((out.notices as string[] | undefined) ?? [])].slice(0, 10), answered: Object.keys(answers).length } : out);
 }
@@ -1990,9 +1988,7 @@ async function docFix(ctx: Ctx) {
     if (!ai.ok) return json(ctx, ai);
     const read = readDocAnswer(readJson(ai.text));
     if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
-    // The AI never removes an attorney flag or moves an attorney's A
-    next = carryImages(body, codeFix(codeFix({ ...read.body, skipped: body.skipped, high_risk: body.high_risk }, "judgment", firm.people), "attorney_a", firm.people));
-    next.steps.forEach((st, i) => { if (!st.screenshot && body.steps[i]?.screenshot) st.screenshot = body.steps[i].screenshot; });
+    next = aiEdited(body, read.body, firm.people);
   } else if (item.fix === "image") return json(ctx, { ok: false, reason: "fix_in_image_window", images: item.images ?? [] });
   else return json(ctx, { ok: false, reason: "fix_by_hand" });
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Fixed: " + item.label, "ai_change", firm));
@@ -2039,8 +2035,8 @@ async function docChangeType(ctx: Ctx) {
   const firm = await docFirm(ctx, s);
   let next: DocBody = normalizeDoc({ ...body, type });
   const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(withoutImages(body)) }], await pbCredits(ctx));
-  if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, lifecycle: body.lifecycle || read.body.lifecycle }; }
-  next = carryImages(body, normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people)));
+  if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
+  next = carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people))));
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Type changed to " + TYPE_INFO[type].label, "ai_change", firm));
 }
 

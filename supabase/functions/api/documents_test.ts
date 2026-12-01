@@ -504,7 +504,7 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });
 
-Deno.test("Fix step 103: after \"Use this\" on DELA's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
+Deno.test("Fix step 104: after \"Use this\" on DELA's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
   draftAnswer = sopAnswer();
   const ask = (req: string, agreed: boolean) => call("POST", "/documents/draft", att.token, { org_id: org, type: "sop", type_agreed: agreed, request_id: req, answers: { name: "Send the engagement letter " + req } });
   const took = (await ask("d103a", true)).body;
