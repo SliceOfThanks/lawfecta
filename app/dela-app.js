@@ -12042,8 +12042,8 @@
       return { gig_id: g.id, proposal: { price: f.price.value, days: f.days.value, included: f.included.value, excluded: f.excluded.value, schedule: f.schedule.value, qualifications: f.quals.value, message: f.message.value } };
     }, { field: function (x) { return { included: f.included, excluded: f.excluded, schedule: f.schedule, qualifications: f.quals, message: f.message }[x.field] || null; } }));
     // Step 96d, decision 1: a freelancer whose LinkedIn check is with the Team may send now
-    var hpf = (me.home || {}).profile || {};
-    if ((me.checks || {}).send_while_checking && hpf.readiness === "verification_pending" && hpf.verification === "pending") {
+    // QA review S4: only when the server says this freelancer may send to this gig now (r.checking_send)
+    if (r.checking_send === true) {
       checkNote = h("p", { class: "notice", id: "prop-checking", text: "Your LinkedIn check is with the Lawfecta Team, usually within " + checkDaysText() + ". You can send this proposal now: the attorney sees \"LinkedIn check in progress\" and can choose you once it has passed." });
       // The agency's people may already be drawn (the options answer first): hide it when nobody can be named
       if (agencyPick.org && agencyBox.querySelector("#prop-team-none")) checkNote.style.display = "none";

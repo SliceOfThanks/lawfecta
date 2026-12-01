@@ -3922,6 +3922,13 @@ async function gigGet(ctx: Ctx) {
   if (r?.ok && s.side === "attorney") r.go_live = await rpc(ctx, "dela_gig_go_live_get", { p_person: s.person_id, p_gig: id }).catch(() => null);
   // Step 96c: and an agency's draft, for its owner (null for anyone who does not manage the gig)
   else if (r?.ok) { const gl = await rpc(ctx, "dela_gig_go_live_get", { p_person: s.person_id, p_gig: id }).catch(() => null); if (gl) r.go_live = gl; }
+  // QA review S4: may this freelancer send a proposal to this gig now while the LinkedIn check is with the Team? The
+  // server's own answer (the same functions the send checks), so a check that needs more, or an availability that ran
+  // out, never shows "You can send this proposal now"
+  if (r?.ok && s.side === "freelancer") {
+    r.checking_send = await rpc<boolean>(ctx, "dela_fl_checking_ready", { p_person: s.person_id }).catch(() => false) === true
+      && await rpc<string>(ctx, "dela_freelancer_eligible_send", { p_person: s.person_id, p_gig: id }).catch(() => "x") === "";
+  }
   if (r?.ok && r.playbook && isDoc(r.playbook)) {
     const db = normalizeDoc(r.playbook);
     const part = gigPart(db, await gigStepNos(ctx, id));

@@ -161,6 +161,16 @@ const BODY = (first) => JSON.stringify({ first_name: first, last_name: "Nudge", 
     await dela(p).getByText("Discovery responses for a divorce (96d)").first().click();
     t = await waitFor(p, "Your proposal", 8000);
     ok(t.includes("Your LinkedIn check is with the Lawfecta Team, usually within 2 business days. You can send this proposal now"), "the proposal form says the attorney sees the check in progress");
+    // QA review S4: the note comes from the server's own answer. Invited while the check needs more: no promise of a send
+    await sql(`insert into gig_invitations (gig_id, freelancer_id, invited_by) values ('${gig}', ${person(FL)}, ${person(ATT)});
+      update linkedin_checks set status = 'needs_more', decided_at = now() where person_id = ${person(FL)} and status = 'pending'; select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=work&gig=${gig}`);
+    t = await waitFor(p, "Your proposal", 10000);
+    ok(!t.includes("You can send this proposal now") && (await dela(p).locator("#prop-checking").count()) === 0, "a check that needs more: the form does not say the proposal can be sent now");
+    await sql(`delete from gig_invitations where gig_id = '${gig}' and freelancer_id = ${person(FL)};
+      update linkedin_checks set status = 'pending', decided_at = null where person_id = ${person(FL)} and status = 'needs_more'; select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=work&gig=${gig}`);
+    t = await waitFor(p, "You can send this proposal now", 10000);
     await dela(p).getByLabel("Your total price ($)").fill("500");
     await dela(p).getByLabel("Days to deliver").fill("5");
     await dela(p).getByLabel("What your price includes").fill("Responses to every interrogatory");
