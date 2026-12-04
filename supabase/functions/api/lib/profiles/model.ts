@@ -49,6 +49,15 @@ export const TECH_GROUPS: Array<{ name: string; tools: string[] }> = [
 ];
 
 export const TIMEZONES = ["Eastern", "Central", "Mountain", "Pacific", "Alaska", "Hawaii", "Outside the US"];
+// Michelle's sign-up test (2026-12-04): a member outside the US names their own zone, kept as "Outside the US: Asia/Manila"
+export const OUTSIDE_US = "Outside the US";
+const IANA_ZONE = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){1,2}$/;
+export function cleanTimezone(v: unknown): string {
+  const t = s(v, 80);
+  if (TIMEZONES.includes(t)) return t;
+  const m = t.startsWith(OUTSIDE_US + ":") ? t.slice(OUTSIDE_US.length + 1).trim() : "";
+  return m && m.length <= 60 && IANA_ZONE.test(m) ? OUTSIDE_US + ": " + m : m ? OUTSIDE_US : "";
+}
 
 const s = (v: unknown, max = 200) => (typeof v === "string" ? v.split("\u0000").join("").trim().slice(0, max) : "");
 const list = (v: unknown, n = 20, max = 80) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [])
@@ -73,7 +82,9 @@ export function emptyProfile(): Profile {
   return normalize({});
 }
 
-const PHOTO_PATH = /^profiles\/[0-9a-f-]{36}\/photo-[0-9a-f-]{36}\.(png|jpg)$/;
+// A photo the member uploaded (photo-<uuid>) or the photo DELA copied from their website listing (listing-<16 hex>)
+const PHOTO_PATH = /^profiles\/[0-9a-f-]{36}\/(photo-[0-9a-f-]{36}\.(png|jpg)|listing-[0-9a-f]{16}\.(png|jpg|webp))$/;
+export const isListingPhoto = (f: unknown) => typeof f === "string" && /\/listing-[0-9a-f]{16}\.(png|jpg|webp)$/.test(f);
 
 export function normalize(raw: unknown): Profile {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -91,7 +102,7 @@ export function normalize(raw: unknown): Profile {
     website: web(r.website), linkedin: web(r.linkedin), booking_link: web(r.booking_link),
     summary: s(r.summary, 3000), experience: s(r.experience, 3000), education: s(r.education, 1500),
     practice_areas: list(r.practice_areas, FORM_LIMITS.practice_areas_max), jurisdictions: list(r.jurisdictions, 30, 60), software: list(r.software, FORM_LIMITS.software_max, 60), software_none: r.software_none === true,
-    skills: list(r.skills, 30, 60), services, timezone: TIMEZONES.includes(s(r.timezone, 40)) ? s(r.timezone, 40) : "", hours: s(r.hours, 200),
+    skills: list(r.skills, 30, 60), services, timezone: cleanTimezone(r.timezone), hours: s(r.hours, 200),
     capacity_hours_week: Number.isFinite(cap) && cap >= 0 && cap <= 80 ? Math.round(cap) : null, states_excluded: list(r.states_excluded, 60, 40),
     acknowledged: r.acknowledged === true, photo_url: web(r.photo_url).startsWith("https://") ? web(r.photo_url) : "",
     // A photo uploaded on the DELA profile page: only a path DELA itself made (profiles/<person>/photo-<id>.png or .jpg)
@@ -172,13 +183,13 @@ export function toBd(p: Profile, map: BdMap): Record<string, string> {
 }
 
 // For the AI and the connector: the profile as short plain text
-export function profileText(side: Side, p: Profile): string {
+export function profileText(side: Side, p: Profile, opts: { noTools?: boolean } = {}): string {
   const lines = [
     `${p.first_name} ${p.last_name}`.trim(), p.headline, side === "attorney" ? `Firm: ${p.firm_name}` : p.firm_name ? `Company: ${p.firm_name}` : "",
     [p.city, p.state].filter(Boolean).join(", "), p.practice_areas.length ? "Practice areas: " + p.practice_areas.join(", ") : "",
     p.jurisdictions.length ? "Licensed or practicing in: " + p.jurisdictions.join(", ") : "", p.summary ? "Summary: " + p.summary : "",
     p.services.length ? "Services: " + p.services.map((x) => x.title).join("; ") : "", p.skills.length ? "Skills: " + p.skills.join(", ") : "",
-    p.software.length ? "Tech tools: " + p.software.join(", ") : p.software_none ? "Tech tools: none" : "", p.experience ? "Experience: " + p.experience : "",
+    opts.noTools ? "" : p.software.length ? "Tech tools: " + p.software.join(", ") : p.software_none ? "Tech tools: none" : "", p.experience ? "Experience: " + p.experience : "",
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -193,7 +204,7 @@ headline: under 12 words. summary: 60 to 150 words. services: up to 4, for freel
 export const FIELD_GUIDE: Record<string, string> = {
   headline: "one line under 12 words: the role and the main kind of work",
   summary: "60 to 150 words: what the member does, for whom, how they work and what they are known for",
-  experience: "a short list of roles or kinds of work, newest first, one per line, each with years if the member gave them",
+  experience: "a short list of roles or kinds of work, newest first, one per line, each with years if the member gave them. Never list tools or software here: they have their own Tools box",
   education: "degrees, certificates and courses, one per line, with the school and year if the member gave them",
 };
 export const FIELD_SYSTEM = `You help a member of Lawfecta, a marketplace where attorneys hire freelancers for legal support and the rest of a law firm's back office (bookkeeping, intake, marketing, IT, HR, operations), write one box of their profile.

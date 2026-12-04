@@ -21,7 +21,7 @@ import { asksAboutTools, CATALOG_RULES, catalogCsv, catalogText, COLUMNS, rankFo
 import { scriptHost, scriptUrlCheck, sheetHost, sheetMessage, sheetUrlCheck, signedSuggestions, suggestionRow } from "./lib/catalog/sheet.ts";
 import { imagePath, richImages, richPlain } from "./lib/profiles/rich.ts";
 import { AGENCY_TEXT_LABELS, CONTACT_WORDS, PROFILE_TEXT_LABELS, stripContact, stripProfile, type ContactKind } from "./lib/profiles/contact.ts";
-import { aiContext, fromBd, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
+import { aiContext, fromBd, isListingPhoto, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
 import { encryptionReady, openKey, sealKey } from "./lib/ai/keycrypt.ts";
 import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode } from "./lib/imports/scribe.ts";
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
@@ -33,7 +33,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -2550,6 +2550,18 @@ async function profileGet(ctx: Ctx) {
     for (const l of r.licenses as Array<Record<string, any>>) if (l.method === "email" && !l.email_confirmed) l.email_delivery = await rpc(ctx, "dela_license_delivery", { p_license: l.id });
   }
   const body = normalizeProfile(r.body);
+  // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
+  // unless the member uploaded one in DELA or chose a ready-made picture (those are never replaced)
+  if (!body.avatar && (!body.photo_file || isListingPhoto(body.photo_file))) {
+    const lf = await listingPhotoFile(ctx, s, body.photo_file).catch((e) => { console.error("listing_photo", String(e).slice(0, 120)); return null; });
+    if (lf !== null && lf !== body.photo_file) {
+      if (r.exists) {
+        const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_photo", { p_person: s.person_id, p_side: s.side, p_old: body.photo_file, p_new: lf }).catch(() => null);
+        if (u?.ok) { body.photo_file = lf; r.version = u.version; }
+      } else body.photo_file = lf;
+    }
+  }
+  const photo_source = body.avatar ? "avatar" : !body.photo_file ? "" : isListingPhoto(body.photo_file) ? "listing" : "upload";
   const photo_view_url = body.photo_file ? await storageOf(ctx).signDownload(body.photo_file, 86400).catch(() => "") : "";
   // Which boxes Save copies to the directory listing (UX review R02): the fields in the listing map, named as on the form
   const map = (await rpc<Record<string, string> | null>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {};
@@ -2562,7 +2574,56 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+}
+
+// The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
+// address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
+// or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
+async function listingPhotoFile(ctx: Ctx, s: Session, current: string): Promise<string | null> {
+  if (!s.bd_member_id) return null;
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+  if (!site.startsWith("https://")) return null;
+  const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), s.bd_member_id);
+  if (!m.ok) return null;
+  const rec = m.data as Record<string, unknown>;
+  const defaults = ((await rpc<unknown>(ctx, "dela_setting", { p_key: "bd.default_photos" }).catch(() => null)) as unknown[] | null ?? []).map((x) => String(x).toLowerCase());
+  const map = (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {};
+  const fields = [...new Set([map.photo_url || "image_main_file", "image_main_file", await setting(ctx, "bd.photo_field", "profile_photo"), "profile_photo"])];
+  const hosts = new Set([new URL(site).host.toLowerCase()]);
+  const extra = await rpc<unknown>(ctx, "dela_setting", { p_key: "bd.photo_hosts" }).catch(() => null);
+  if (Array.isArray(extra)) for (const h of extra) if (typeof h === "string" && h) hosts.add(h.toLowerCase());
+  for (const h of [...hosts]) hosts.add(h.startsWith("www.") ? h.slice(4) : "www." + h);
+  let url = "";
+  for (const k of fields) {
+    const raw = htmlToText(rec[k], 400).trim();
+    if (!raw) continue;
+    // The website keeps listing photos as /pictures/profile/pimage-<member>-<n>-photo.webp (seen on www.lawfecta.co,
+    // 2026-12-04); the API may give the whole address, the path, or only the file name
+    const u = /^https:\/\//i.test(raw) ? raw : raw.startsWith("/") ? site + raw : /^[A-Za-z0-9_\-./]+\.(jpe?g|png|webp)$/i.test(raw)
+      ? site + "/" + (raw.includes("/") ? raw : "pictures/profile/" + raw) : "";
+    let p: URL;
+    try { p = new URL(u); } catch { continue; }
+    if (p.protocol !== "https:" || !hosts.has(p.host.toLowerCase()) || defaults.includes(p.pathname.toLowerCase())) continue;
+    url = p.toString();
+    break;
+  }
+  if (!url) return current && isListingPhoto(current) ? "" : null;
+  const key = (await sha256Hex(url)).slice(0, 16);
+  if (current && current.includes("/listing-" + key + ".")) return current;
+  const res = await f(ctx)(url, { redirect: "error" });
+  if (!res.ok) return null;
+  const max = (Number(await setting(ctx, "profile.photo_max_kb", "3072")) || 3072) * 1024;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (!bytes.length || bytes.length > max) return null;
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const webp = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (!png && !jpg && !webp) return null;
+  const ext = png ? "png" : jpg ? "jpg" : "webp";
+  const path = `profiles/${s.person_id}/listing-${key}.${ext}`;
+  await storageOf(ctx).put(path, bytes, ext === "png" ? "image/png" : ext === "jpg" ? "image/jpeg" : "image/webp");
+  return path;
 }
 
 // What the member's Lawfecta listing holds now, to offer (never copied without the member choosing it)
@@ -3415,14 +3476,17 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   const warn = (await sensitive(ctx, s, notes + "\n" + now, "public"));
   if (warn) return json(ctx, warn);
   const idem = "profilefield:" + (await sha256Hex(s.person_id + s.side + key + notes + now)).slice(0, 40);
-  const ai = await runAi(ctx, s, idem, FIELD_SYSTEM, [{ role: "user", content: `Side: ${s.side}\nThe box: ${key} (${guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${profileText(s.side, cur) || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
+  const ai = await runAi(ctx, s, idem, FIELD_SYSTEM, [{ role: "user", content: `Side: ${s.side}\nThe box: ${key} (${guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${profileText(s.side, cur, { noTools: key === "experience" }) || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
   if (!ai.ok) return json(ctx, ai);
   const out = readJson(ai.text) as Record<string, any> | null;
   // The headline is plain words. The longer boxes may keep light formatting (step 50); pictures are the member's to add.
-  const text = out && typeof out.text === "string" ? (key === "headline" ? plainText(out.text) : out.text.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")).trim().slice(0, key === "headline" ? 120 : key === "education" ? 1500 : 3000) : "";
+  let text = out && typeof out.text === "string" ? (key === "headline" ? plainText(out.text) : out.text.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")).trim().slice(0, key === "headline" ? 120 : key === "education" ? 1500 : 3000) : "";
+  // Michelle's sign-up test (2026-12-04): a line that only lists tools leaves Experience; its tools go to the Tools box
+  let software: string[] | undefined;
+  if (key === "experience" && text) { const t = toolsOutOfExperience(text, cur.software); text = t.experience; if (t.software.length > cur.software.length) software = t.software; }
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
-  return json(ctx, { ok: true, source: ai.source, field: key, text, questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
+  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
 }
 
 async function licenseAdd(ctx: Ctx) {
