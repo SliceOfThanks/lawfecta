@@ -658,6 +658,14 @@ async function waitFor(page, words, ms) {
     p = s.page;
     const lst = await dela(p).evaluate((host) => { const r = host.shadowRoot, m = r.querySelector("#photo-msg"), d = r.querySelector("#prof-avatars"); return { msg: m ? m.textContent : "", up: (r.querySelector("#photo-upload") || {}).textContent || "", open: !!d && d.open }; });
     ok(lst.msg === "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown and says where it came from, with no button to click: " + JSON.stringify(lst));
+    // AI review 2026-12-04: "Use the default picture" then "Save my picture" keeps the listing photo off for good
+    const clickText = (t) => dela(p).evaluate((host, t) => { const b = [...host.shadowRoot.querySelectorAll("button")].find((x) => x.textContent.trim() === t); if (b) b.click(); return !!b; }, t);
+    ok(await clickText("Use the default picture"), "the member can remove the listing photo");
+    await p.waitForTimeout(300);
+    ok(await clickText("Save my picture"), "and save the default picture");
+    let off = null;
+    for (let i = 0; i < 30 && !(off && off.off === "true"); i++) { await p.waitForTimeout(200); off = (await sql("select body->>'photo_listing_off' off, coalesce(body->>'photo_file', '') f from member_profiles where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'"))[0]; }
+    ok(off && off.off === "true" && off.f === "", "the profile keeps no photo and marks the listing photo as turned down, so it is not copied back: " + JSON.stringify(off));
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

@@ -2549,15 +2549,24 @@ async function profileGet(ctx: Ctx) {
   if (Array.isArray(r.licenses)) {
     for (const l of r.licenses as Array<Record<string, any>>) if (l.method === "email" && !l.email_confirmed) l.email_delivery = await rpc(ctx, "dela_license_delivery", { p_license: l.id });
   }
-  const body = normalizeProfile(r.body);
+  let body = normalizeProfile(r.body);
   // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
-  // unless the member uploaded one in DELA or chose a ready-made picture (those are never replaced)
-  if (!body.avatar && (!body.photo_file || isListingPhoto(body.photo_file))) {
+  // unless the member uploaded one in DELA, chose a ready-made picture, or removed their photo (those are never replaced)
+  if (!body.avatar && !body.photo_listing_off && (!body.photo_file || isListingPhoto(body.photo_file))) {
     const lf = await listingPhotoFile(ctx, s, body.photo_file).catch((e) => { console.error("listing_photo", String(e).slice(0, 120)); return null; });
     if (lf !== null && lf !== body.photo_file) {
+      const old = body.photo_file;
       if (r.exists) {
-        const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_photo", { p_person: s.person_id, p_side: s.side, p_old: body.photo_file, p_new: lf }).catch(() => null);
-        if (u?.ok) { body.photo_file = lf; r.version = u.version; }
+        const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_photo", { p_person: s.person_id, p_side: s.side, p_old: old, p_new: lf }).catch(() => null);
+        if (u?.ok) {
+          body.photo_file = lf; r.version = u.version;
+          // The earlier listing copy is not needed any more (the database says no profile of this person still uses it)
+          if (old && isListingPhoto(old) && u.old_unused === true) await storageOf(ctx).remove([old]).catch(() => {});
+        } else if (u?.reason === "changed") {
+          // Changed at the same moment (another tab): answer with what is saved now, so the page has the right version
+          const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+          if (again?.ok) { body = normalizeProfile(again.body); r.version = again.version; }
+        }
       } else body.photo_file = lf;
     }
   }
@@ -2580,6 +2589,25 @@ async function profileGet(ctx: Ctx) {
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
 // address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
 // or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
+// The body of a response, or null as soon as it passes max bytes
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); return b.length > max ? null : b; }
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
 async function listingPhotoFile(ctx: Ctx, s: Session, current: string): Promise<string | null> {
   if (!s.bd_member_id) return null;
   const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
@@ -2611,11 +2639,13 @@ async function listingPhotoFile(ctx: Ctx, s: Session, current: string): Promise<
   if (!url) return current && isListingPhoto(current) ? "" : null;
   const key = (await sha256Hex(url)).slice(0, 16);
   if (current && current.includes("/listing-" + key + ".")) return current;
-  const res = await f(ctx)(url, { redirect: "error" });
+  // A time limit, no redirects, and the size limit checked while reading, so a slow or huge picture is stopped early
+  const res = await f(ctx)(url, { redirect: "error", signal: AbortSignal.timeout(8000) });
   if (!res.ok) return null;
   const max = (Number(await setting(ctx, "profile.photo_max_kb", "3072")) || 3072) * 1024;
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (!bytes.length || bytes.length > max) return null;
+  if (Number(res.headers.get("content-length") || 0) > max) return null;
+  const bytes = await readCapped(res, max);
+  if (!bytes || !bytes.length) return null;
   const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   const webp = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
