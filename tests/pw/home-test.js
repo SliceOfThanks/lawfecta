@@ -88,6 +88,11 @@ const DEF_ATT = ["attention", "delegating", "projects", "talent", "spend", "ask"
     ok(JSON.stringify(home) === JSON.stringify(DEF_ATT), "attorney: the six default widgets of the role, in order: " + home.join(", "));
     ok(t.includes("Needs your attention") && t.includes("Things to consider delegating") && t.includes("My projects and milestones") && t.includes("Proposals and talent matches") && t.includes("Delegation spend and results") && t.includes("Ask DELA"), "attorney: each widget has its name");
     ok(!t.includes("Account status"), "Account status is not on Home");
+    // Michelle's sign-up test (2026-12-04): the Inbox button stands out from the top bar, in light and dark appearance
+    const inboxLook = await inShadow(p, (root) => { const b = root.querySelector(".top button[aria-label='Inbox']"); if (!b) return null; const c = getComputedStyle(b); return { bg: c.backgroundColor, border: c.borderTopColor, top: getComputedStyle(b.closest(".top")).backgroundColor }; });
+    ok(!!inboxLook && inboxLook.bg !== "rgba(0, 0, 0, 0)" && inboxLook.bg !== inboxLook.top && inboxLook.border !== "rgba(0, 0, 0, 0)", "the Inbox button has its own color and border, different from the top bar: " + JSON.stringify(inboxLook));
+    const bellLook = await inShadow(p, (root) => { const b = root.querySelector(".top .bell.icon"); return b ? getComputedStyle(b).backgroundColor : "none"; });
+    ok(bellLook === "rgba(0, 0, 0, 0)" || bellLook === "none", "the notifications bell beside it stays a plain icon: " + bellLook);
     ok(t.includes("Approve a document in the Library to get delegation ideas.") && t.includes("No open gig. Post a gig from Projects"), "attorney: with no documents and no gigs each widget says so and names the next step, with no invented numbers");
     ok(t.includes("Milestones accepted") && t.includes("Engagements completed") && !t.includes("hours saved"), "spend: only measured results, no hours saved");
     const spendSaid = await inShadow(p, (root) => { const r = root.querySelector("[data-widget=spend] .hw-amount"); return (r ? r.getAttribute("aria-label") : "") + "|" + root.querySelectorAll("[data-widget=spend] .usage-ring").length; });

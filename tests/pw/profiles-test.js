@@ -648,6 +648,18 @@ async function waitFor(page, words, ms) {
     // Freelancers have no license form; attorneys no LinkedIn card
     ok((await sql("select count(*)::int n from licenses l join people p on p.id = l.person_id where p.bd_member_id = 2501"))[0].n === 0, "freelancers never get a license check");
 
+    // Michelle's sign-up test (2026-12-04): the photo DELA copied from the website listing says where it came from
+    await sql(`insert into people (bd_member_id, display_name, email) values (2509, 'Pat Picture', 'pat@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2509), 'freelancer', 'fl_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) select 2509, 'access' where not exists (select 1 from access_list where bd_member_id = 2509 and channel = 'access' and revoked_at is null);
+      select dela_profile_save((select id from people where bd_member_id = 2509), jsonb_build_object('side', 'freelancer', 'missing', '[]'::jsonb, 'score', 0, 'version', 0, 'directory', false,
+        'body', jsonb_build_object('first_name', 'Pat', 'last_name', 'Picture', 'photo_file', 'profiles/' || (select id from people where bd_member_id = 2509) || '/listing-0123456789abcdef.jpg')))`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    const lst = await dela(p).evaluate((host) => { const r = host.shadowRoot, m = r.querySelector("#photo-msg"), d = r.querySelector("#prof-avatars"); return { msg: m ? m.textContent : "", up: (r.querySelector("#photo-upload") || {}).textContent || "", open: !!d && d.open }; });
+    ok(lst.msg === "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown and says where it came from, with no button to click: " + JSON.stringify(lst));
+    await s.ctx.close();
+
     console.log("\n" + passed + " checks passed");
   } finally {
     await browser.close();

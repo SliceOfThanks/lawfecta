@@ -110,9 +110,11 @@ const SEARCH = "Search roles, specialties, tasks and software";
     ok(t.includes("2 of 25 picked"), "a picked category can be removed with its ×");
     await p.screenshot({ path: path.join(SHOTS, "categories-profile.png"), fullPage: true });
     // Step 18 part 3: a ready-made picture, from one compact group of choices
-    await dela(p).locator("#prof-avatars summary").click();
+    // Michelle's sign-up test (2026-12-04): with no photo at all, the pictures are shown open beside "Upload a photo"
+    const noPhoto = await dela(p).evaluate((host) => { const r = host.shadowRoot, d = r.querySelector("#prof-avatars"); return { open: !!d && d.open, sum: d ? d.querySelector("summary").textContent : "", up: (r.querySelector("#photo-upload") || {}).textContent || "" }; });
+    ok(noPhoto.open && noPhoto.sum === "Add a photo: upload one, or choose a ready-made picture (48)" && noPhoto.up === "Upload a photo", "with no photo, \"Upload a photo\" and the ready-made pictures are both shown, the pictures open: " + JSON.stringify(noPhoto));
     const radios = dela(p).locator("#prof-avatars").getByRole("radio");
-    ok(await radios.count() === 48 && (await text(p)).includes("It is never treated as a photo of you"), "all the ready-made pictures are offered in one folded group, with what they are not");
+    ok(await radios.count() === 48 && (await text(p)).includes("It is never treated as a photo of you"), "all the ready-made pictures are offered in one group, with what they are not");
     await dela(p).locator("#prof-avatars").getByRole("radio", { name: "Ready-made picture 48 of 48", exact: true }).click();
     await waitFor(p, "A ready-made picture. It is an illustration, not a photo of you.");
     ok(await dela(p).locator("#prof-avatars").getByRole("radio", { name: "Ready-made picture 48 of 48", exact: true }).getAttribute("aria-checked") === "true" && await dela(p).locator("#prof-avatars").getByRole("radio", { checked: true }).count() === 1, "one picture is chosen and marked");

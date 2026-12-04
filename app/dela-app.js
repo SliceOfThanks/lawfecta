@@ -4808,6 +4808,8 @@
           if (!x.ok) { msg.textContent = failText(x); return; }
           prof.body[key] = x.text; el.value = x.text; prof.dirty = true; el.dispatchEvent(new Event("input"));
           msg.textContent = "DELA wrote this from your facts. Check it, change anything, then click Save." + (x.questions && x.questions.length ? " DELA asks: " + x.questions.join(" ") : "");
+          // Michelle's sign-up test (2026-12-04): tools named in the experience go to "Tools you use", never in the experience text
+          if (key === "experience" && Array.isArray(x.software)) { prof.body.software = x.software; prof.body.software_none = false; drawProfile(); D.toast(app, "DELA wrote your experience and put the tools you named under \"Tools you use\". Check both, then click Save."); }
         }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e.message); });
       }
       go.addEventListener("click", function () { run(false); });
@@ -5270,7 +5272,8 @@
     var shownPhoto = prof.photoPreview || (b.photo_file ? r.photo_view_url : "") || avatarUrl || b.photo_url;
     var pic = shownPhoto ? h("img", { src: shownPhoto, alt: "Your profile photo", class: "face", style: "width:64px;height:64px;border-radius:50%;object-fit:cover" }) : h("span", { class: "chip", style: "width:64px;height:64px;font-size:22px", "aria-hidden": "true", text: "?" });
     var photoIn = h("input", { type: "file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo" });
-    var photoMsg = h("span", { class: "small muted", role: "status", text: b.photo_file ? "Your DELA profile photo." : avatarUrl ? "A ready-made picture. It is an illustration, not a photo of you." : b.photo_url ? "This photo comes from your Lawfecta listing." : "No photo yet. Members see your initial." });
+    var fromListing = !!b.photo_file && !prof.photoPreview && r.photo_source === "listing";
+    var photoMsg = h("span", { class: "small muted", role: "status", id: "photo-msg", text: fromListing ? "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." : b.photo_file ? "Your DELA profile photo." : avatarUrl ? "A ready-made picture. It is an illustration, not a photo of you." : b.photo_url ? "This photo comes from your Lawfecta listing." : "No photo yet. Members see your initial." });
     photoIn.addEventListener("change", function () {
       if (!photoIn.files.length) return;
       photoMsg.textContent = "Uploading...";
@@ -5282,7 +5285,7 @@
       }).catch(function (e) { photoMsg.textContent = D.errorText(e.message); });
     });
     var useDefault = (b.photo_file || b.avatar) ? h("button", { class: "ghost small", type: "button", onclick: function () { prof.body.photo_file = ""; prof.body.avatar = ""; prof.photoPreview = ""; prof.dirty = true; prof.photoPending = "The default picture is not saved yet."; drawProfile(); D.toast(app, "Back to the default picture. Click \"Save my picture\" next to it to keep it."); } }, "Use the default picture") : null;
-    card.appendChild(h("div", { class: "row", style: "margin:8px 0;gap:12px" }, pic, h("div", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", onclick: function () { photoIn.click(); } }, shownPhoto ? "Change photo" : "Add a photo"), useDefault), h("div", null, photoMsg), prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null), photoIn));
+    card.appendChild(h("div", { class: "row", style: "margin:8px 0;gap:12px" }, pic, h("div", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", id: "photo-upload", onclick: function () { photoIn.click(); } }, shownPhoto ? "Change photo" : "Upload a photo"), useDefault), h("div", null, photoMsg), prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null), photoIn));
     // The ready-made pictures: one compact, folded group of choices (arrow keys move, Space or Enter picks)
     if (av.files.length) {
       var grid = h("div", { class: "av-grid", role: "radiogroup", "aria-label": "Ready-made pictures" });
@@ -5298,7 +5301,8 @@
         });
         grid.appendChild(o); return o;
       });
-      card.appendChild(h("details", { id: "prof-avatars", class: "av-box", open: !!prof.avatarsOpen }, h("summary", { style: "cursor:pointer;font-weight:700", text: "Or choose a ready-made picture (" + av.files.length + ")" }),
+      // Michelle's sign-up test (2026-12-04): with no photo at all, the ready-made pictures are shown open beside "Upload a photo"
+      card.appendChild(h("details", { id: "prof-avatars", class: "av-box", open: !!prof.avatarsOpen || !shownPhoto }, h("summary", { style: "cursor:pointer;font-weight:700", text: (shownPhoto ? "Or choose a ready-made picture (" : "Add a photo: upload one, or choose a ready-made picture (") + av.files.length + ")" }),
         h("p", { class: "small muted", style: "margin:6px 0", text: "A ready-made picture is an illustration. It is never treated as a photo of you or as proof of who you are. The same picture shows on Talent, your profile and your conversations." }), grid));
     }
     card.appendChild(h("h3", { text: "About you" }));
@@ -5357,9 +5361,9 @@
       card.appendChild(servicesEditor(need("services")));
       sec("work");
       card.appendChild(h("h3", { text: "How you work" }));
-      var tz = h("select", { "aria-label": "Time zone" }, [h("option", { value: "", text: "Choose" })].concat((r.timezones || []).map(function (z) { return h("option", { value: z, text: z, selected: b.timezone === z }); })));
-      tz.addEventListener("change", function () { prof.body.timezone = tz.value; prof.dirty = true; });
-      card.appendChild(field("Time zone", tz));
+      var tzp = tzPicker(r.timezones, b.timezone, function (v) { prof.body.timezone = v; prof.dirty = true; }, { main: "pf-tz", detail: "pf-tz-detail", wrap: "pf-tz-own" });
+      card.appendChild(field("Time zone", tzp.main));
+      card.appendChild(tzp.box);
       card.appendChild(textIn("hours", "Usual hours", { help: "When you usually work, with your time zone.", placeholder: "Weekdays 9 to 5 Central" }));
       card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. DELA uses it for matching." }));
       card.appendChild(textIn("states_excluded", "States you will not work for", { list: true, help: "Two-letter states where you will not take work, for example because of licensing rules. Leave empty if none.", hint: "Leave empty if none. Separate them with commas." }));
@@ -10860,7 +10864,7 @@
         h("aside", { class: "card", "aria-label": "Who you are inviting" }, h("h2", { text: "Inviting" }),
           h("div", { class: "row", style: "gap:12px;align-items:center" }, talentAvatar(p), h("div", null, h("b", { text: p.name }), p.headline ? h("div", { class: "small", text: p.headline }) : null)),
           h("dl", { class: "tp-facts", style: "margin-top:10px" }, [["Verification", p.verification === "verified" ? "Verified" : "Not verified yet"], ["Reviews", n ? n + (n === 1 ? " review" : " reviews") : "No reviews yet"],
-            ["Availability", p.capacity_hours_week ? p.capacity_hours_week + " hours a week" : "Not given"], ["Time zone", p.timezone || "Not given"]].map(function (row) { return h("div", null, h("dt", { text: row[0] }), h("dd", { text: row[1] })); })),
+            ["Availability", p.capacity_hours_week ? p.capacity_hours_week + " hours a week" : "Not given"], ["Time zone", p.timezone ? D.tzLabel(p.timezone) : "Not given"]].map(function (row) { return h("div", null, h("dt", { text: row[0] }), h("dd", { text: row[1] })); })),
           h("p", { class: "small muted", text: "Work, messages, approvals and payments stay on Lawfecta." }))));
       drawScope();
     }).catch(function (e) { D.clear(body); body.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
@@ -11639,7 +11643,7 @@
       // Step 29: a short card that is easy to compare. Two lines of summary, at most three tags, hours and time zone,
       // and two actions. The gig is chosen after "Invite to gig", on the invitation step, where the rule is said once.
       var tags = (p.practice_areas || []).slice(0, 2).concat((p.software || []).slice(0, 3)).slice(0, 3);
-      var facts = [p.capacity_hours_week ? p.capacity_hours_week + " hrs/week" + (p.availability === "limited" ? " (limited right now)" : "") : "", p.timezone ? p.timezone + " Time" : "",
+      var facts = [p.capacity_hours_week ? p.capacity_hours_week + " hrs/week" + (p.availability === "limited" ? " (limited right now)" : "") : "", p.timezone ? D.tzLabel(p.timezone) : "",
         // Review note 8: say when the freelancer last confirmed their availability, when known
         p.availability_confirmed_at ? "Availability confirmed " + D.date(p.availability_confirmed_at) : "Availability not confirmed yet"].filter(Boolean).join(" • ");
       var inviteBtn = h("button", { class: "blue small", type: "button", onclick: function () { openInviteReview(p, mine.length === 1 ? mine[0].id : ""); } }, "Invite to gig");
@@ -12825,12 +12829,21 @@
       var profTz = null, tzCheck = function () {
         // The profile names a US zone; meetings use a city's zone. They agree when the city is in the named zone.
         var ZONE_OF = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Phoenix": "Mountain", "America/Boise": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii" };
-        var differs = !!profTz && profTz !== "Outside the US" && !!ZONE_OF[tz.value] && ZONE_OF[tz.value] !== profTz;
+        var differs = !!profTz && profTz.indexOf("Outside the US") !== 0 && !!ZONE_OF[tz.value] && ZONE_OF[tz.value] !== profTz;
         tzNote.hidden = !differs;
         if (differs) { D.clear(tzNote); tzNote.appendChild(h("span", { text: "Your profile says your time zone is " + profTz + ", under \"How you work\". Meeting times use the one chosen here (" + tz.value + "). " })); tzNote.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { goProfile("sec-profile"); } }, "Open my profile")); }
       };
       tz.addEventListener("change", tzCheck);
-      if ((me.switches || {}).profiles) api.get("/profile").then(function (pr) { profTz = ((pr || {}).body || {}).timezone || null; tzCheck(); }).catch(function () {});
+      if ((me.switches || {}).profiles) api.get("/profile").then(function (pr) {
+        profTz = ((pr || {}).body || {}).timezone || null;
+        // Michelle's sign-up test (2026-12-04): a schedule never saved starts from the zone named on the profile outside the US
+        var own = profTz && profTz.indexOf("Outside the US: ") === 0 ? profTz.slice(16) : "";
+        if (own && !r.saved && tz.value !== own) {
+          if (!tz.querySelector("option[value='" + own.replace(/'/g, "") + "']")) tz.appendChild(h("option", { value: own, text: D.tzCity(own) + " (" + own + ")" }));
+          tz.value = own;
+        }
+        tzCheck();
+      }).catch(function () {});
       var lens = h("div", { class: "row" });
       var lenBoxes = (r.allowed_lengths || [15, 30, 45]).map(function (n) {
         var cb = h("input", { type: "checkbox", checked: (a.lengths || []).indexOf(n) >= 0, "aria-label": n + " minutes" });
@@ -17818,6 +17831,43 @@
   function startSteps() { return start.ag ? START_STEPS_AG : start.att ? START_STEPS_ATT : START_STEPS; }
   // How many screens the member's own path has: six for an agency owner, five for the others
   function startN() { return start.ag ? 6 : 5; }
+  // Michelle's sign-up test (2026-12-04): "Outside the US" asks which time zone, saved as "Outside the US: Asia/Manila"
+  var TZ_FALLBACK = ["Europe/London", "Europe/Dublin", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Rome", "Africa/Lagos", "Africa/Johannesburg", "Africa/Nairobi", "Asia/Dubai", "Asia/Karachi", "Asia/Kolkata",
+    "Asia/Manila", "Asia/Singapore", "Asia/Hong_Kong", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "America/Toronto", "America/Mexico_City", "America/Bogota", "America/Sao_Paulo"];
+  function tzZones() {
+    var list = [];
+    try { if (Intl.supportedValuesOf) list = Intl.supportedValuesOf("timeZone"); } catch (e) { list = []; }
+    return list && list.length ? list.slice() : TZ_FALLBACK.slice();
+  }
+  function tzBrowser() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } }
+  function tzOutside(v) { v = String(v || ""); return v === "Outside the US" || v.indexOf("Outside the US: ") === 0; }
+  // The main select (the profile's 7 choices) and, under it for "Outside the US", the member's own time zone.
+  // onSet(value) gets the value to keep: one of the 7, or "Outside the US: <zone>".
+  function tzPicker(zones, value, onSet, ids) {
+    ids = ids || {};
+    var main = h("select", { id: ids.main || null, "aria-label": "Time zone" }, [h("option", { value: "", text: "Choose" })].concat((zones || []).map(function (z) { return h("option", { value: z, text: z }); })));
+    main.value = tzOutside(value) ? "Outside the US" : (value || "");
+    var own = String(value || "").indexOf("Outside the US: ") === 0 ? String(value).slice(16) : "";
+    var browser = tzBrowser();
+    var list = tzZones();
+    if (own && list.indexOf(own) < 0) list.push(own);
+    var detail = h("select", { id: ids.detail || null, "aria-label": "Your time zone" }, [h("option", { value: "", text: "Choose your time zone" })].concat(list.map(function (z) {
+      var off = D.tzOffset(z);
+      return h("option", { value: z, text: D.tzCity(z) + " (" + z + ")" + (off ? ", " + off : "") });
+    })));
+    detail.value = own || (browser && !START_TZ[browser] && list.indexOf(browser) >= 0 ? browser : "");
+    var box = field("Your time zone", detail, "Attorneys see your local time on your profile.");
+    if (ids.wrap) box.id = ids.wrap;
+    box.hidden = main.value !== "Outside the US";
+    var keep = function () {
+      if (main.value !== "Outside the US") { box.hidden = true; onSet(main.value); return; }
+      box.hidden = false;
+      onSet(detail.value ? "Outside the US: " + detail.value : "Outside the US");
+    };
+    main.addEventListener("change", keep);
+    detail.addEventListener("change", keep);
+    return { main: main, detail: detail, box: box };
+  }
   var START_TZ = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Indiana/Indianapolis": "Eastern", "America/Kentucky/Louisville": "Eastern", "America/Chicago": "Central", "America/Menominee": "Central",
     "America/Denver": "Mountain", "America/Boise": "Mountain", "America/Phoenix": "Mountain", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "America/Juneau": "Alaska", "Pacific/Honolulu": "Hawaii" };
   var start = { loaded: false, loading: false, failed: "", el: null, step: 1, max: 1, body: null, version: 0, lists: {}, saved: "", note: "", canConfirm: false, confirm: false, busy: false, timer: null, done: false, after: null, notes: "", questions: [], focus: false,
@@ -17840,7 +17890,7 @@
     start.el = el;
     // A member with both sides: each side has its own path, so a change of side loads it again
     var agNow = me.side === "freelancer" && !!(me.start && me.start.agency);
-    if (start.loaded && (start.att !== (me.side === "attorney") || start.ag !== agNow)) { start.loaded = false; start.loading = false; start.doc = null; start.tools = []; start.pick = null; start.notes = ""; start.saved = ""; start.agency = null; start.teamOut = null; }
+    if (start.loaded && (start.att !== (me.side === "attorney") || start.ag !== agNow)) { start.loaded = false; start.loading = false; start.doc = null; start.tools = []; start.pick = null; start.notes = ""; start.notesFromListing = false; start.saved = ""; start.agency = null; start.teamOut = null; }
     // Home's nudge for a skipped screen opens that screen
     if (start.loaded) { if (start.jump) { start.step = start.jump; start.max = Math.max(start.max, start.jump); start.jump = null; start.focus = true; } startDraw(); return el; }
     el.appendChild(h("p", { class: "muted", role: "status", id: "st-loading", text: "Getting your profile ready..." }));
@@ -17858,6 +17908,8 @@
       start.version = Number(p.version) || 0;
       start.lists = { areas: p.practice_areas || [], tools: p.tech_tools || [], zones: p.timezones || [], groups: p.tech_groups || [], regions: (p.settings || {}).regions || [] };
       start.linkedin = p.linkedin || null;
+      start.avatars = p.avatars && p.avatars.base ? p.avatars : { base: "", files: [] };
+      start.photoUrl = p.photo_view_url || ""; start.photoSource = p.photo_source || "";
       start.state = p.state || {};
       start.done = !!s.done;
       start.freeLeft = Number(s.free_drafts_left) || 0;
@@ -17867,15 +17919,34 @@
       start.step = start.jump || (start.done ? (att ? 5 : 6) : Math.min(Math.max(Number(s.step) || 1, 1), startN()));
       start.jump = null;
       start.max = Math.max(Number(s.max_step) || 1, start.step > startN() ? startN() : start.step);
-      if (!start.body.timezone) { try { start.body.timezone = START_TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || ""; } catch (e) { /* the member chooses */ } }
-      if (!start.body.first_name && !start.body.last_name) {
-        var nm = String((me.person || {}).name || "").trim().split(/\s+/);
-        if (nm.length > 1) { start.body.first_name = nm[0]; start.body.last_name = nm.slice(1).join(" "); }
+      if (!start.body.timezone) {
+        var bz = tzBrowser();
+        start.body.timezone = START_TZ[bz] || (bz && bz.indexOf("America/") !== 0 && bz.indexOf("/") > 0 ? "Outside the US: " + bz : "");
       }
-      start.loaded = true;
-      startDraw();
+      // Michelle's sign-up test (2026-12-04): what the member typed on the website listing is not asked twice. A new
+      // freelancer's path fills its empty boxes from the listing, and the listing's About goes in the box DELA drafts from.
+      var fresh = !att && !start.ag && !start.body.headline && !start.body.summary;
+      return (fresh ? api.get("/profile/from-directory").catch(function () { return null; }) : Promise.resolve(null)).then(function (dir) {
+        if (dir && dir.ok && dir.fields) startFromListing(dir.fields);
+        if (!start.body.first_name && !start.body.last_name) {
+          var nm = String((me.person || {}).name || "").trim().split(/\s+/);
+          if (nm.length > 1) { start.body.first_name = nm[0]; start.body.last_name = nm.slice(1).join(" "); }
+        }
+        start.loaded = true;
+        startDraw();
+      });
     }).catch(function (e) { start.loading = false; start.failed = D.errorText(e && e.message ? e.message : "server_error"); startDraw(); });
     return el;
+  }
+  // Fills only what is still empty; never the photo (the server keeps the listing's photo itself)
+  function startFromListing(f) {
+    var b = start.body;
+    var empty = function (v) { return v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length); };
+    ["first_name", "last_name", "firm_name", "city", "state", "zip", "linkedin"].forEach(function (k) { if (typeof f[k] === "string" && f[k] && empty(b[k])) b[k] = f[k]; });
+    // A new profile says "US" before anything is typed: the listing's country counts until a place is given
+    if (typeof f.country === "string" && f.country && (empty(b.country) || (b.country === "US" && !b.city && !b.state))) b.country = f.country;
+    if (Array.isArray(f.categories) && f.categories.length && empty(b.categories)) b.categories = f.categories.slice();
+    if (typeof f.summary === "string" && f.summary.trim() && !String(start.notes || "").trim()) { start.notes = f.summary.trim(); start.notesFromListing = true; }
   }
   function startTime() { try { return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
   function startStatus() {
@@ -18024,10 +18095,18 @@
         var before = ta.value;
         ta.value = String(r.text || "").replace(/\*\*/g, "");
         start.body[key] = ta.value;
+        // Michelle's sign-up test (2026-12-04): tools DELA took out of the experience are added to "Tools you use"
+        var toolsBefore = (start.body.software || []).slice(), noneBefore = !!start.body.software_none;
+        var redrawTools = function () {
+          var tb = start.el && start.el.querySelector("#st-tools-add"), part = tb && tb.closest(".st-part");
+          if (part && part.parentNode) part.parentNode.replaceChild(startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool"), part);
+          var nt = start.el && start.el.querySelector("#st-notools"); if (nt) nt.checked = !!start.body.software_none;
+        };
+        if (key === "experience" && Array.isArray(r.software)) { start.body.software = r.software; start.body.software_none = false; redrawTools(); }
         grow(); startTouch();
         var old = again.parentNode.querySelector(".st-unrewrite"); if (old) old.parentNode.removeChild(old);
         var un = h("button", { class: "linkish st-unrewrite", type: "button", id: id + "-undo" }, "Undo the rewrite");
-        un.addEventListener("click", function () { ta.value = before; start.body[key] = before; grow(); startTouch(); un.parentNode.removeChild(un); ta.focus(); dwSay("Your own text is back."); });
+        un.addEventListener("click", function () { ta.value = before; start.body[key] = before; if (key === "experience" && Array.isArray(r.software)) { start.body.software = toolsBefore; start.body.software_none = noneBefore; redrawTools(); } grow(); startTouch(); un.parentNode.removeChild(un); ta.focus(); dwSay("Your own text is back."); });
         again.parentNode.appendChild(un);
         dwSay("DELA rewrote " + label.toLowerCase() + ". Check every word.");
       }).catch(function (e) { again.disabled = false; back(); D.toast(app, D.errorText(e && e.message ? e.message : "ai_failed"), true); });
@@ -18124,6 +18203,54 @@
     if ((d.services || []).length) b.services = d.services;
     start.questions = d.questions || [];
   }
+  // Michelle's sign-up test (2026-12-04): a member with no photo adds one here, or picks a ready-made picture.
+  // The choice is kept in the profile's own fields (photo_file, avatar) and saved with the path's next save.
+  function startPhoto() {
+    var b = start.body, av = start.avatars || { base: "", files: [] };
+    var avatarUrl = b.avatar && av.files.indexOf(b.avatar) >= 0 ? av.base + b.avatar : "";
+    var shown = start.photoPreview || (b.photo_file ? start.photoUrl : "") || avatarUrl;
+    // A photo the member already has (their own, or the one from the listing) is not asked about again here
+    if (shown && !start.photoAsked) return null;
+    start.photoAsked = true;
+    var box = h("div", { class: "st-part", id: "st-photo" });
+    var msg = h("p", { class: "hsub", role: "status", id: "st-photo-msg", text: shown ? (avatarUrl && !start.photoPreview ? "A ready-made picture. It is an illustration, not a photo of you." : "Your photo.") + " It is saved with your profile." : "Attorneys see it on Talent and your profile. Optional." });
+    var file = h("input", { type: "file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo", id: "st-photo-file" });
+    file.addEventListener("change", function () {
+      if (!file.files.length) return;
+      msg.textContent = "Uploading...";
+      api.raw("/profile/photo", file.files[0], file.files[0].type || "image/jpeg").then(function (x) {
+        if (!x || x.ok === false) { msg.textContent = D.errorText(x && x.reason ? x.reason : "server_error"); return; }
+        b.photo_file = x.photo_file; b.avatar = ""; start.photoPreview = x.url;
+        startTouch(); startRepaintPhoto();
+      }).catch(function (e) { msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
+    });
+    var pic = shown ? h("img", { src: shown, alt: "Your profile photo", class: "face", style: "width:56px;height:56px;border-radius:50%;object-fit:cover" }) : h("span", { class: "chip", style: "width:56px;height:56px;font-size:20px", "aria-hidden": "true", text: "?" });
+    box.appendChild(h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-photo-h", text: "Add a photo" })));
+    box.appendChild(h("div", { class: "row", style: "gap:12px;align-items:center;flex-wrap:wrap" }, pic, h("button", { class: "ghost small", type: "button", id: "st-photo-up", onclick: function () { file.click(); } }, shown ? "Upload another photo" : "Upload a photo"), file));
+    box.appendChild(msg);
+    if (av.files.length) {
+      var grid = h("div", { class: "av-grid", role: "radiogroup", "aria-label": "Ready-made pictures", id: "st-avatars" });
+      var opts = av.files.map(function (f, i) {
+        var on = b.avatar === f && !b.photo_file;
+        var nm = "Ready-made picture " + (i + 1) + " of " + av.files.length;
+        var o = h("button", { type: "button", class: "av-opt", role: "radio", "aria-checked": String(on), "aria-label": nm, title: nm, tabindex: on || (!b.avatar && i === 0) ? "0" : "-1" }, h("img", { src: av.base + f, alt: "", loading: "lazy", width: "44", height: "44" }));
+        o.addEventListener("click", function () { b.avatar = f; b.photo_file = ""; start.photoPreview = ""; startTouch(); startRepaintPhoto(); var again = start.el && start.el.querySelector("#st-avatars [aria-checked='true']"); if (again) again.focus(); });
+        o.addEventListener("keydown", function (e) {
+          var to = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % opts.length : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i + opts.length - 1) % opts.length : -1;
+          if (to >= 0) { e.preventDefault(); opts[to].focus(); }
+        });
+        grid.appendChild(o); return o;
+      });
+      box.appendChild(h("p", { class: "hsub", text: "Or choose a ready-made picture. It is an illustration, never treated as a photo of you." }));
+      box.appendChild(grid);
+    }
+    return box;
+  }
+  function startRepaintPhoto() {
+    var old = start.el && start.el.querySelector("#st-photo");
+    var nw = startPhoto();
+    if (old && nw) old.parentNode.replaceChild(nw, old);
+  }
   function startScreen1() {
     var b = start.body;
     var first = h("input", { id: "st-first", type: "text", autocomplete: "given-name" }), last = h("input", { id: "st-last", type: "text", autocomplete: "family-name" });
@@ -18179,7 +18306,9 @@
           h("p", { class: "hsub", text: "You check every word before attorneys see it." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
+        startPhoto(),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
+          start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Taken from your Lawfecta listing. Edit it, or draft your profile from it." }) : null,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: DELA takes contact details out of a profile." }),
           status,
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2); } }, "Skip this and fill in each screen myself")))),
@@ -18200,7 +18329,7 @@
     var none = h("input", { type: "checkbox", id: "st-notools" });
     none.checked = !!b.software_none;
     var tools = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool");
-    none.addEventListener("change", function () { b.software_none = none.checked; if (none.checked) { b.software = []; var nt = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool"); tools.parentNode.replaceChild(nt, tools); tools = nt; } startTouch(); });
+    none.addEventListener("change", function () { b.software_none = none.checked; if (none.checked) { b.software = []; var cur = (start.el && start.el.querySelector("#st-tools-add")) ? start.el.querySelector("#st-tools-add").closest(".st-part") : tools; var nt = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool"); if (cur && cur.parentNode) cur.parentNode.replaceChild(nt, cur); tools = nt; } startTouch(); });
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
       (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("DELA could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" ") )) : null,
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-headline", text: "Headline" })), head),
@@ -18226,14 +18355,13 @@
     other.value = b.capacity_hours_week ? String(b.capacity_hours_week) : "";
     other.addEventListener("input", function () { var n = Math.round(Number(other.value)); b.capacity_hours_week = other.value === "" || !isFinite(n) ? null : Math.min(Math.max(n, 0), 80); paintH(); startTouch(); });
     paintH();
-    var tz = h("select", { id: "st-tz" }, [h("option", { value: "", text: "Choose" })].concat((start.lists.zones || []).map(function (z) { return h("option", { value: z, text: z }); })));
-    tz.value = b.timezone || "";
-    tz.addEventListener("change", function () { b.timezone = tz.value; startTouch(); });
+    var tzp = tzPicker(start.lists.zones, b.timezone, function (v) { b.timezone = v; startTouch(); }, { main: "st-tz", detail: "st-tz-detail", wrap: "st-tz-own" });
+    var tz = tzp.main;
     // The box shows the number that is kept (0 to 80)
     other.addEventListener("change", function () { if (b.capacity_hours_week != null) other.value = String(b.capacity_hours_week); });
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-hours-h", text: "Hours a week you can take on" })), hours, field("Or type another number", other)),
-      h("div", { class: "st-two" }, field("Time zone", tz)));
+      h("div", { class: "st-two" }, field("Time zone", tz), tzp.box));
   }
   // What is wrong with the LinkedIn address shows under its box, marks the box for a screen reader and takes the
   // cursor there (onboarding review 2026-11-30). Where a screen has no line under the box, the notice at the top is used.
@@ -18247,11 +18375,14 @@
   }
   function startScreen5() {
     var b = start.body;
-    var li = h("input", { id: "st-linkedin", type: "url", class: "st-in", placeholder: "https://www.linkedin.com/in/your-name", autocomplete: "url" });
+    var li = h("input", { id: "st-linkedin", type: "url", class: "st-in", placeholder: "https://www.linkedin.com/in/your-name", autocomplete: "url", "aria-required": "true" });
     li.value = b.linkedin || "";
     li.addEventListener("input", function () { b.linkedin = li.value.trim(); startLiBad(""); });
+    // Michelle's sign-up test (2026-12-04): the box is needed for "Finish", so it says so, and names the way to finish without it
+    var liField = field("LinkedIn profile address", li, "Open your own LinkedIn profile and copy the address from the top of the browser. No LinkedIn yet? Use \"Finish without the check for now\".");
+    if (liField.firstChild) liField.firstChild.appendChild(h("span", { id: "st-li-req" }, dwTag("Required to finish", "held")));
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
-      field("LinkedIn profile address", li, "Open your own LinkedIn profile and copy the address from the top of the browser."),
+      liField,
       h("p", { class: "notice st-note", id: "st-li-msg", role: "alert", hidden: true }),
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", text: "The agreement" })),
         (function () {

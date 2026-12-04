@@ -32,6 +32,7 @@ The card shows the check as passed, and you count as verified.
 - Where it is offered, you can send proposals while the check runs (see [Send proposals while your check runs](help:proposals-while-checking)).
 
 ## Rules and common mistakes
+- On the last screen of **Get started** the address is marked **Required to finish**. No LinkedIn yet? Click **Finish without the check for now**; attorneys can hire you once the check has passed.
 - The name on LinkedIn must match your name on Lawfecta.
 - Paste the full address, for example linkedin.com/in/your-name.
 
