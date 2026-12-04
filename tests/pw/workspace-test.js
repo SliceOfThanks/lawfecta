@@ -100,7 +100,8 @@ async function makeMember(bd, side, plan, name) {
     ok(!t.includes("Pause suggestions") && !t.includes("Finish my profile") && !t.includes("not started yet"), "phone: Ask DELA on Home has no setup advice, no second profile button and no Pause link");
     ok(t.includes("Availability") && t.includes("Not confirmed yet"), "phone: availability shows as its own requirement, with its real state");
     const bar = await inShadow(p, (root) => [...root.querySelectorAll(".nl-bar button")].map((b) => b.innerText.trim()));
-    ok(JSON.stringify(bar) === JSON.stringify(["Home", "Work", "Earnings", "More"]), "phone: labeled items at the bottom: " + bar.join(", "));
+    // Step 107: no Ask DELA for a freelancer; the fourth place goes to the next page that is on (Meetings when meetings are on)
+    ok(bar.slice(0, 3).join(",") === "Home,Work,Earnings" && bar[bar.length - 1] === "More" && bar.length <= 5 && !bar.includes("Ask DELA"), "phone: labeled items at the bottom: " + bar.join(", "));
     const first = await inShadow(p, (root) => {
       const r = (el) => el ? el.getBoundingClientRect() : null;
       const btn = [...root.querySelectorAll("button")].find((b) => b.innerText.trim() === "Continue setup");
