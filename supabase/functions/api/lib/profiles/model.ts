@@ -19,6 +19,8 @@ export type Profile = {
   categories: string[];
   // Step 18 part 3: a ready-made picture (a file name from the setting profile.avatars); an uploaded photo comes first
   avatar: string;
+  // Step 107 (AI review): the member removed their photo, so the listing photo is not copied back
+  photo_listing_off: boolean;
 };
 
 export const PRACTICE_AREAS = [
@@ -110,6 +112,7 @@ export function normalize(raw: unknown): Profile {
     categories: (Array.isArray(r.categories) ? r.categories : []).filter((x): x is string => typeof x === "string" && /^s[0-9]{1,9}$/.test(x))
       .filter((x, i, a) => a.indexOf(x) === i).slice(0, 100),
     avatar: typeof r.avatar === "string" && /^[A-Za-z0-9._-]{1,120}\.(png|jpg|jpeg|webp)$/.test(r.avatar) ? r.avatar : "",
+    photo_listing_off: r.photo_listing_off === true,
   };
 }
 

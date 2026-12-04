@@ -58,7 +58,7 @@ const axe = async (page, what) => {
   });
   ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
 };
-const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964, FL3 = 5965, FL4 = 5966;
+const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964, FL3 = 5965, FL4 = 5966, FL5 = 5967;
 const KEYS = "'profiles', 'ai_generation', 'new_layout', 'freelancer_verification', 'flex_gigs', 'guided_onboarding'";
 const NOTES = "I have been a litigation paralegal for eight years at small firms in Texas. I draft discovery and prepare e-filings. I use Clio. I charge 45 to 60 dollars an hour.";
 
@@ -302,6 +302,20 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok((await val(p, "#st-tz")) === "Outside the US" && (await val(p, "#st-tz-detail")) === "Asia/Manila" && await sr(p, "return !r.querySelector('#st-tz-own').hidden"), "a member whose browser is in Manila starts with \"Outside the US\" and Manila chosen");
     await saved(p);
     ok((await sql(`select dela_profile_get(${person(FL3)}, 'freelancer') -> 'body' ->> 'timezone' tz`))[0].tz === "Outside the US: Asia/Manila", "and that is what is saved");
+    await s.ctx.close();
+
+    // ---------- AI review 2026-12-04: a browser on UTC (test agents often are) says nothing about where the member is ----------
+    await makeMember(FL5, "freelancer", "fl_free", "Uma Utc");
+    await sql(`delete from start_progress where person_id = ${person(FL5)}; select 1`);
+    s = await open(browser, FL5, "&tab=start", null, "Etc/UTC"); p = s.page;
+    await waitFor(p, "Tell DELA about your work");
+    await dela(p).locator("#st-notes").fill(NOTES);
+    await dela(p).locator("#st-draft").click();
+    await waitFor(p, "Step 2 of 5", 15000);
+    await dela(p).locator("#st-step-1").waitFor();
+    for (const n of [3, 4]) { await dela(p).locator("#st-next").click(); await waitFor(p, "Step " + n + " of 5"); }
+    const utc = { main: await val(p, "#st-tz"), own: await sr(p, "const w = r.querySelector('#st-tz-own'); return !!w && !w.hidden") };
+    ok(utc.main !== "Outside the US" && !utc.own, "a browser on UTC does not preset \"Outside the US\": " + JSON.stringify(utc));
     await s.ctx.close();
 
     // ---------- Michelle's sign-up test (2026-12-04): the photo uploaded on the listing shows by itself ----------

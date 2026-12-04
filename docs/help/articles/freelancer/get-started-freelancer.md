@@ -39,7 +39,7 @@ The end screen says **You are ready. Attorneys can find you.**
 ## Rules and common mistakes
 - DELA never invents a qualification. Check every word before you continue.
 - Your tools go in **Tools you use**, not in your experience. DELA moves a line that only lists tools to **Tools you use** for you.
-- A photo you upload in DELA, or a ready-made picture you choose, stays. A new photo on your listing only replaces an earlier listing photo.
+- A photo you upload in DELA, a ready-made picture you choose, or the default picture after **Use the default picture**, stays. A new photo on your listing only replaces an earlier listing photo.
 - Prefer to type it all yourself? Click **I will fill in my profile myself**.
 
 ## If something goes wrong

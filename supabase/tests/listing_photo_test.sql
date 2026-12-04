@@ -47,7 +47,24 @@ begin
   perform t_ok(r->>'reason' = 'bad_file', 'only a listing copy can be recorded this way');
   r := dela_profile_listing_photo(a, 'attorney', '', f1);
   perform t_ok(r->>'reason' = 'no_profile', 'a side the member has no profile on is not made');
-  perform t_ok(exists (select 1 from audit_log where action = 'profile_listing_photo' and actor_id = a), 'each change is in the audit history');
+  perform t_ok(exists (select 1 from audit_log where action = 'profile_listing_photo' and actor_type = 'system' and object_id = a::text || ':freelancer' and detail->>'person' = a::text),
+    'each change is in the audit history, made by DELA (system) on the member''s profile');
+  perform t_ok(not exists (select 1 from audit_log where action = 'profile_listing_photo' and actor_id = a), 'the member is not named as the one who acted');
+
+  -- AI review 2026-12-04: a member who removed their photo does not get the listing photo back
+  update member_profiles set body = body || '{"photo_listing_off": true}' where person_id = a and side = 'freelancer';
+  r := dela_profile_listing_photo(a, 'freelancer', '', f1);
+  perform t_ok(not (r->>'ok')::boolean and r->>'reason' = 'listing_off' and (select body->>'photo_file' from member_profiles where person_id = a) = '',
+    'after "Use the default picture" the listing photo is not written back');
+  update member_profiles set body = body - 'photo_listing_off' where person_id = a and side = 'freelancer';
+
+  -- The earlier copy may be deleted only when no other profile of the same person uses it
+  insert into member_profiles (person_id, side, body, missing) values (a, 'attorney', jsonb_build_object('photo_file', f1), '{}');
+  r := dela_profile_listing_photo(a, 'freelancer', '', f1);
+  r := dela_profile_listing_photo(a, 'freelancer', f1, f2);
+  perform t_ok((r->>'ok')::boolean and (r->>'old_unused')::boolean = false, 'a copy the attorney side still shows is kept');
+  r := dela_profile_listing_photo(a, 'attorney', f1, f2);
+  perform t_ok((r->>'ok')::boolean and (r->>'old_unused')::boolean = true, 'once neither side uses it, the old copy may be deleted');
 end $$;
 rollback;
 select 'listing photo tests passed' as result;

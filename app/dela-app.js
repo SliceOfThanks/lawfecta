@@ -5302,7 +5302,8 @@
           var v = x.fields[k], cur = prof.body[k];
           var empty = cur === null || cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length);
           // The photo always follows the listing; it counts only when it changed
-          if (k === "photo_url") { if (cur !== v) { prof.body[k] = v; n++; } }
+          // Asking for the listing again also lets its photo come back after "Use the default picture" (step 107)
+          if (k === "photo_url") { if (cur !== v) { prof.body[k] = v; n++; } if (v && prof.body.photo_listing_off) { prof.body.photo_listing_off = false; n++; } }
           else if (empty) { prof.body[k] = v; n++; }
         });
         prof.dirty = true;
@@ -5330,7 +5331,7 @@
         D.toast(app, "New photo ready. Click \"Save my picture\" next to it to keep it.");
       }).catch(function (e) { photoMsg.textContent = D.errorText(e.message); });
     });
-    var useDefault = (b.photo_file || b.avatar) ? h("button", { class: "ghost small", type: "button", onclick: function () { prof.body.photo_file = ""; prof.body.avatar = ""; prof.photoPreview = ""; prof.dirty = true; prof.photoPending = "The default picture is not saved yet."; drawProfile(); D.toast(app, "Back to the default picture. Click \"Save my picture\" next to it to keep it."); } }, "Use the default picture") : null;
+    var useDefault = (b.photo_file || b.avatar) ? h("button", { class: "ghost small", type: "button", onclick: function () { prof.body.photo_file = ""; prof.body.avatar = ""; prof.body.photo_listing_off = true; prof.photoPreview = ""; prof.dirty = true; prof.photoPending = "The default picture is not saved yet."; drawProfile(); D.toast(app, "Back to the default picture. Click \"Save my picture\" next to it to keep it."); } }, "Use the default picture") : null;
     card.appendChild(h("div", { class: "row", style: "margin:8px 0;gap:12px" }, pic, h("div", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("button", { class: "ghost small", type: "button", id: "photo-upload", onclick: function () { photoIn.click(); } }, shownPhoto ? "Change photo" : "Upload a photo"), useDefault), h("div", null, photoMsg), prof.photoPending ? h("div", { id: "photo-pending", class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, h("strong", { class: "small", text: prof.photoPending }), h("button", { class: "blue small", type: "button", onclick: function () { doSave(false); } }, "Save my picture"), h("span", { class: "small muted", text: "This saves your whole profile, the same as the Save button at the bottom of this page." })) : null), photoIn));
     // The ready-made pictures: one compact, folded group of choices (arrow keys move, Space or Enter picks)
     if (av.files.length) {
@@ -17968,7 +17969,8 @@
     try { if (Intl.supportedValuesOf) list = Intl.supportedValuesOf("timeZone"); } catch (e) { list = []; }
     return list && list.length ? list.slice() : TZ_FALLBACK.slice();
   }
-  function tzBrowser() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } }
+  // A browser on "UTC" or "Etc/..." says nothing about where the member is (test agents often run on it): treated as unknown
+  function tzBrowser() { try { var z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return /^(Etc\/|UTC$|GMT$|Universal$|Zulu$)/.test(z) ? "" : z; } catch (e) { return ""; } }
   function tzOutside(v) { v = String(v || ""); return v === "Outside the US" || v.indexOf("Outside the US: ") === 0; }
   // The main select (the profile's 7 choices) and, under it for "Outside the US", the member's own time zone.
   // onSet(value) gets the value to keep: one of the 7, or "Outside the US: <zone>".
