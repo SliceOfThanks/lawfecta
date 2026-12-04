@@ -21,11 +21,13 @@ The guided path for a new freelancer: what each screen asks, and how to finish f
 It is the quickest way to a complete profile. Attorneys only find freelancers whose profile is complete and checked.
 
 ## How to use it
-1. On the first screen, **Tell DELA about your work**, add your name and a few lines in **About your work**. Or use **Paste my LinkedIn About** or **Paste my resume**.
+1. On the first screen, **Tell DELA about your work**, check your name. If you filled in your Lawfecta listing, DELA has already put your name, company, place and About text here, so you do not type them again. Or use **Paste my LinkedIn About** or **Paste my resume**.
 ![Get started](shot:get-started-freelancer/1.png)
-2. Click **Draft my profile**. The first draft is free of your DELA actions.
-3. Check each screen and click **Continue**. Use **Back** to change an earlier screen, or **Skip for now** to come back later.
-4. On the last screen add your **LinkedIn profile address** and click **Finish**.
+2. A photo on your listing shows here by itself. With no photo yet, click **Upload a photo** or pick one of the ready-made pictures under **Add a photo**.
+3. Click **Draft my profile**. The first draft is free of your DELA actions.
+4. Check each screen and click **Continue**. Use **Back** to change an earlier screen.
+5. On **When you can work**, pick your time zone. Outside the US? Pick **Outside the US**, then your own zone in **Your time zone** (DELA presets it from your computer).
+6. On the last screen add your **LinkedIn profile address** (marked **Required to finish**) and click **Finish**. No LinkedIn yet? Click **Finish without the check for now** and add it later on your Profile.
 
 ## The goal
 The end screen says **You are ready. Attorneys can find you.**
@@ -36,6 +38,8 @@ The end screen says **You are ready. Attorneys can find you.**
 
 ## Rules and common mistakes
 - DELA never invents a qualification. Check every word before you continue.
+- Your tools go in **Tools you use**, not in your experience. DELA moves a line that only lists tools to **Tools you use** for you.
+- A photo you upload in DELA, or a ready-made picture you choose, stays. A new photo on your listing only replaces an earlier listing photo.
 - Prefer to type it all yourself? Click **I will fill in my profile myself**.
 
 ## If something goes wrong

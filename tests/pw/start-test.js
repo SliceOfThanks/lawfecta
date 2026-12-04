@@ -16,8 +16,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
 let passed = 0;
 function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
-async function open(browser, uid, query, widget) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: "America/Chicago" });
+async function open(browser, uid, query, widget, tz) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: tz || "America/Chicago" });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept());
@@ -58,7 +58,7 @@ const axe = async (page, what) => {
   });
   ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
 };
-const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964;
+const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964, FL3 = 5965, FL4 = 5966;
 const KEYS = "'profiles', 'ai_generation', 'new_layout', 'freelancer_verification', 'flex_gigs', 'guided_onboarding'";
 const NOTES = "I have been a litigation paralegal for eight years at small firms in Texas. I draft discovery and prepare e-filings. I use Clio. I charge 45 to 60 dollars an hour.";
 
@@ -90,8 +90,13 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     t = await waitFor(p, "Tell DELA about your work");
     ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA writes for you") && t.includes("Not sure where to start?"), "a new freelancer with an empty profile lands on \"Get started\", screen 1 of 5");
     ok((await sr(p, "return r.querySelector('#st-notes-hint').textContent")).includes("never ID numbers, account numbers or passwords"), "the sensitive data notice is under \"About your work\", where a resume is pasted (QA review M2, worded by the onboarding final pass)");
+    // Michelle's sign-up test (2026-12-04): what the member typed on the website listing is not asked twice. The test
+    // website's listing for this member is "Lia Listing", Dallas, with the About "From the directory."
+    ok((await val(p, "#st-first")) === "Lia" && (await val(p, "#st-last")) === "Listing", "the first and last name come from the website listing, so the last name is never typed twice");
+    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Taken from your Lawfecta listing. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
     await dela(p).locator("#st-first").fill("Sam");
     await dela(p).locator("#st-last").fill("Start");
+    await dela(p).locator("#st-notes").fill("");
     const steps = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label') + '|' + b.disabled + '|' + (b.getAttribute('aria-current') || ''))");
     ok(steps.length === 5 && steps[0].includes("this screen") && steps[0].endsWith("|step") && steps[1].includes("What you do, not reached yet") && steps[4].includes("|true|"), "five named steps; this one is marked, later ones cannot be opened yet: " + steps[1]);
     await axe(p, "screen 1");
@@ -180,6 +185,20 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     s = await open(browser, FL, "&tab=home"); p = s.page;
     t = await waitFor(p, "Step 4 of 5");
     ok((await sr(p, "return r.querySelector(\".st-pick[data-h='20']\").getAttribute('aria-pressed')")) === "true" && (await val(p, "#st-tz")) === "Central", "coming back opens screen 4 with the hours and the time zone kept");
+    // Michelle's sign-up test (2026-12-04): "Outside the US" asks which time zone
+    ok(await sr(p, "return r.querySelector('#st-tz-own').hidden"), "for a US time zone there is no second question");
+    await dela(p).locator("#st-tz").selectOption("Outside the US");
+    ok(await sr(p, "return !r.querySelector('#st-tz-own').hidden && r.querySelector('#st-tz-detail').getAttribute('aria-label') === 'Your time zone'"), "choosing \"Outside the US\" shows \"Your time zone\" right under it");
+    await dela(p).locator("#st-tz-detail").selectOption("Asia/Manila");
+    ok((await sr(p, "const o = r.querySelector('#st-tz-detail').selectedOptions[0]; return o ? o.textContent : ''")).startsWith("Manila (Asia/Manila), UTC+8"), "each zone is named with its city and its offset");
+    await saved(p);
+    ok((await sql(`select dela_profile_get(${person(FL)}, 'freelancer') -> 'body' ->> 'timezone' tz`))[0].tz === "Outside the US: Asia/Manila", "the profile keeps the zone itself: Outside the US: Asia/Manila");
+    await p.reload(); await text(p);
+    t = await waitFor(p, "Step 4 of 5");
+    ok((await val(p, "#st-tz")) === "Outside the US" && (await val(p, "#st-tz-detail")) === "Asia/Manila" && await sr(p, "return !r.querySelector('#st-tz-own').hidden"), "after a reload both answers are still there");
+    await dela(p).locator("#st-tz").selectOption("Central");
+    await saved(p);
+    ok(await sr(p, "return r.querySelector('#st-tz-own').hidden") && (await sql(`select dela_profile_get(${person(FL)}, 'freelancer') -> 'body' ->> 'timezone' tz`))[0].tz === "Central", "going back to a US zone hides the second question and saves the US zone");
     ok(await sr(p, "return r.querySelector('#st-step-5').disabled && !r.querySelector('#st-step-2').disabled"), "screens already seen can be opened from the step line; screen 5 not yet");
     const stepRow = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.querySelector('.st-n').textContent + '|' + b.getAttribute('aria-label'))");
     ok(stepRow[0].startsWith("\u2713|") && stepRow[0].endsWith(", done") && stepRow[2].endsWith(", done") && stepRow[3].startsWith("4|") && stepRow[3].endsWith(", this screen") && stepRow[4].endsWith(", not reached yet"), "the step line marks the screens behind you with a check mark and the word done: " + stepRow.join(" / "));
@@ -196,6 +215,9 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 5 of 5");
     ok(t.includes("Get verified, and you are ready") && t.includes("We never ask for ID documents"), "screen 5 asks for one thing, the LinkedIn address, and says what the check is");
+    // Michelle's sign-up test (2026-12-04): the box is marked as needed for "Finish", and the way to finish without it is named
+    const req = await sr(p, "const b = r.querySelector('#st-linkedin'), g = r.querySelector('#st-li-req'); return { tag: g ? g.textContent : '', req: b.getAttribute('aria-required'), near: !!g && g.closest('div').contains(r.querySelector('label[for=st-linkedin]')), hint: b.parentNode.textContent }");
+    ok(req.tag === "Required to finish" && req.req === "true" && req.near && req.hint.includes("No LinkedIn yet? Use \"Finish without the check for now\"."), "the LinkedIn box says \"Required to finish\" beside its name, is marked required for a screen reader, and names the way round it: " + JSON.stringify(req));
     await axe(p, "screen 5");
     await p.screenshot({ path: path.join(SHOTS, "96a-5-verify.png"), fullPage: true });
 
@@ -265,6 +287,38 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     t = await sr(p, "return r.querySelector('#start-funnel').innerText");
     ok(t.includes("Guided path for new freelancers") && t.includes("on for everyone") && /Opened the first screen\s+2/.test(t) && /Finished\s+1 \(50%\)/.test(t) && /Chose to fill in the profile themselves\s+0/.test(t) && /Had DELA draft the profile\s+1/.test(t), "the Jobs page counts how far members got, without names: " + t.replace(/\n/g, " | "));
     ok(!t.includes("Sam") && !t.includes("Hana"), "no member is named in the counts");
+    await s.ctx.close();
+
+    // ---------- Michelle's sign-up test (2026-12-04): a browser in Manila ----------
+    await makeMember(FL3, "freelancer", "fl_free", "Mia Manila");
+    await sql(`delete from start_progress where person_id = ${person(FL3)}; select 1`);
+    s = await open(browser, FL3, "&tab=start", null, "Asia/Manila"); p = s.page;
+    await waitFor(p, "Tell DELA about your work");
+    await dela(p).locator("#st-notes").fill(NOTES);
+    await dela(p).locator("#st-draft").click();
+    await waitFor(p, "Step 2 of 5", 15000);
+    await dela(p).locator("#st-step-1").waitFor();
+    for (const n of [3, 4]) { await dela(p).locator("#st-next").click(); await waitFor(p, "Step " + n + " of 5"); }
+    ok((await val(p, "#st-tz")) === "Outside the US" && (await val(p, "#st-tz-detail")) === "Asia/Manila" && await sr(p, "return !r.querySelector('#st-tz-own').hidden"), "a member whose browser is in Manila starts with \"Outside the US\" and Manila chosen");
+    await saved(p);
+    ok((await sql(`select dela_profile_get(${person(FL3)}, 'freelancer') -> 'body' ->> 'timezone' tz`))[0].tz === "Outside the US: Asia/Manila", "and that is what is saved");
+    await s.ctx.close();
+
+    // ---------- Michelle's sign-up test (2026-12-04): the photo uploaded on the listing shows by itself ----------
+    await makeMember(FL4, "freelancer", "fl_free", "Pia Photo");
+    await sql(`delete from start_progress where person_id = ${person(FL4)}; select 1`);
+    s = await open(browser, FL4, "&tab=start"); p = s.page;
+    t = await waitFor(p, "Tell DELA about your work");
+    await dela(p).locator("#st-photo").waitFor();
+    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("This photo comes from your Lawfecta listing."), "the photo on the listing is on the first screen with no click, and says where it comes from");
+    ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into DELA");
+    ok(await sr(p, "const d = r.querySelector('#st-avatars-more'); return !!d && !d.open"), "the ready-made pictures are folded away while there is a photo");
+    ok((await val(p, "#st-first")) === "Pia" && (await val(p, "#st-last")) === "Photo", "the name comes from the listing too");
+    await dela(p).locator("#st-notes").fill(NOTES);
+    await dela(p).locator("#st-draft").click();
+    await waitFor(p, "Step 2 of 5", 15000);
+    await saved(p);
+    ok((await sql(`select body->>'photo_file' f from member_profiles where person_id = ${person(FL4)} and side = 'freelancer'`))[0].f.includes("/listing-"), "the first save keeps the listing photo in the profile");
     await s.ctx.close();
     console.log("\nALL " + passed + " CHECKS PASSED");
   } finally {

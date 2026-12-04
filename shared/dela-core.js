@@ -54,6 +54,24 @@
     return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
   D.firstName = function (name) { return String(name || "").split(" ")[0] || "there"; };
+  // A profile time zone in words: "Eastern time", or for "Outside the US: Asia/Manila" the city and its offset,
+  // "Manila time (UTC+8)" (Michelle's sign-up test, 2026-12-04)
+  D.tzOffset = function (zone) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date());
+      var o = parts.filter(function (x) { return x.type === "timeZoneName"; })[0];
+      var t = o ? String(o.value).replace("GMT", "UTC") : "";
+      return t === "UTC" ? "UTC+0" : t;
+    } catch (e) { return ""; }
+  };
+  D.tzCity = function (zone) { return String(zone || "").split("/").pop().split("_").join(" "); };
+  D.tzLabel = function (v) {
+    v = String(v || "");
+    if (!v) return "";
+    var m = v.indexOf("Outside the US: ") === 0 ? v.slice(16) : "";
+    if (m) { var off = D.tzOffset(m); return D.tzCity(m) + " time" + (off ? " (" + off + ")" : ""); }
+    return v === "Outside the US" ? v : v + " time";
+  };
 
   // How an allowance reads to a member
   // Storage allowances are kept in MB, 1024 to the GB: 51200 reads "50 GB" (Stacey's Subscription pictures, 2026-11-12)
@@ -983,6 +1001,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela.nl .top{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:0 8px 0 14px;min-height:52px;gap:6px;flex-wrap:nowrap}" +
     ".dela.nl .top .where{font-size:16px;font-weight:700;display:none}.dela.nl .top .brand span{color:var(--ink);font-size:13px;letter-spacing:.14em}.dela.nl .top .brand img{width:28px;height:28px}" +
     ".dela.nl .top .bell{background:transparent;border:1px solid transparent;color:var(--ink);border-radius:8px;min-width:44px;height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;font-size:14px;font-weight:600}" +
+    ".dela.nl .top .bell:not(.icon){background:var(--pink);color:var(--pink-ink);border-color:var(--brand)}.dela.nl .top .bell:not(.icon):hover{filter:brightness(.94)}" +
     ".dela.nl .top .bell .lbl{display:none}.dela.nl .top .bell b{position:absolute;top:4px;right:2px;background:var(--brand);color:#fff}.dela.nl .avatar{background:var(--brand);flex:none}" +
     ".dela.nl .top .seg{border-color:var(--line)}.dela.nl .top .seg button{color:var(--ink)}.dela.nl .top .seg button[aria-pressed=true]{background:var(--pink);color:var(--pink-ink)}" +
     ".dela.nl .wrap{max-width:1120px;width:100%;margin:0;padding:14px 16px}.dela.nl h1{font-size:22px;margin:4px 0 10px}.dela.nl h2{font-size:17px;font-weight:700}" +
@@ -1337,7 +1356,7 @@ D.openTab = function (getUrl, onFail, opts) {
     var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
     var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? "LinkedIn check completed " : "LinkedIn check not completed", verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
       h("span", { class: n ? "" : "muted" }, n && rv.average ? h("span", { class: "talent-star", "aria-hidden": "true", text: "★ " }) : null, !n ? "No reviews yet" : rv.average ? rv.average + " out of 5 · " + n + (n === 1 ? " review" : " reviews") : n + (n === 1 ? " review" : " reviews")),
-      x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + x.timezone + " time") : null,
+      x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + D.tzLabel(x.timezone)) : null,
       org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
       x.available_now || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
     var hasActs = !!(acts.bookmark || acts.call || acts.msg || acts.invite || (self && !dirty && o.photoEdit));
@@ -1387,7 +1406,7 @@ D.openTab = function (getUrl, onFail, opts) {
     }
     function glance(col) {
       var q = h("section", { class: "card" }, h("h2", { text: "At a glance" })); col.appendChild(q);
-      var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? x.timezone + " time" : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
+      var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
       if (qf.length) q.appendChild(h("ul", { class: "tp-glance" }, qf.map(function (r) { return h("li", null, icon(r[0]), h("span", { class: "sr", text: r[1] + ": " }), h("span", { text: r[2] })); }))); else none(q, "Nothing added yet.");
       var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), verified ? "LinkedIn check completed" : "LinkedIn check not completed")); col.appendChild(v);
       v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
