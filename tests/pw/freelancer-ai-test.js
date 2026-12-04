@@ -46,10 +46,10 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
 
 (async () => {
   const browser = await chromium.launch();
-  const KEYS = "'new_layout', 'help_center', 'ai_generation', 'profiles', 'community', 'flex_gigs', 'onboarding_widget', 'fl_writing_help', 'fl_ask_page', 'guided_onboarding'";
+  const KEYS = "'new_layout', 'help_center', 'ai_generation', 'profiles', 'community', 'flex_gigs', 'onboarding_widget', 'fl_writing_help', 'fl_ask_page', 'guided_onboarding', 'client_details_allowed'";
   const keep = await sql(`select key, state from feature_switches where key in (${KEYS})`);
   try {
-    await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'help_center', 'ai_generation', 'profiles', 'community', 'flex_gigs', 'onboarding_widget', 'fl_writing_help');
+    await sql(`update feature_switches set state = 'everyone' where key in ('new_layout', 'help_center', 'ai_generation', 'profiles', 'community', 'flex_gigs', 'onboarding_widget', 'fl_writing_help', 'client_details_allowed');
       update feature_switches set state = 'off' where key in ('fl_ask_page', 'guided_onboarding');
       insert into people (bd_member_id, display_name, email) values (2711, 'Fran Lance', 'fran@login.invalid'), (2712, 'Fay Free', 'fay2@login.invalid'), (2713, 'Abe Attorney', 'abe2@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = 2711), 'freelancer', 'fl_plus', 'staff_grant');
@@ -95,6 +95,11 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     t = await waitFor(p, "Draft my proposal with DELA");
     ok(t.includes("never the price or the days"), "the box says what DELA does not fill in");
     await dela(p).locator('[aria-label="What it leaves out"]').fill("Travel is not included.");
+    // Misuse: sensitive data in the notes is refused and nothing is drafted
+    await dela(p).locator("#prop-draft-notes").fill("My SSN is 123-45-6789.");
+    await dela(p).locator("#prop-draft-go").click();
+    t = await waitFor(p, "Sensitive data never goes in DELA");
+    ok(await byLabel(p, "What your price includes") === "", "notes with a Social Security number are refused and nothing is drafted");
     await dela(p).locator("#prop-draft-notes").fill("I can start Monday.");
     await dela(p).locator("#prop-draft-go").click();
     t = await waitFor(p, "DELA drafted:");
