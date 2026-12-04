@@ -58,7 +58,7 @@ const axe = async (page, what) => {
   });
   ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
 };
-const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964, FL3 = 5965;
+const FL = 5961, FL2 = 5962, ATT = 5963, OWNER = 5964, FL3 = 5965, FL4 = 5966;
 const KEYS = "'profiles', 'ai_generation', 'new_layout', 'freelancer_verification', 'flex_gigs', 'guided_onboarding'";
 const NOTES = "I have been a litigation paralegal for eight years at small firms in Texas. I draft discovery and prepare e-filings. I use Clio. I charge 45 to 60 dollars an hour.";
 
@@ -302,6 +302,23 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok((await val(p, "#st-tz")) === "Outside the US" && (await val(p, "#st-tz-detail")) === "Asia/Manila" && await sr(p, "return !r.querySelector('#st-tz-own').hidden"), "a member whose browser is in Manila starts with \"Outside the US\" and Manila chosen");
     await saved(p);
     ok((await sql(`select dela_profile_get(${person(FL3)}, 'freelancer') -> 'body' ->> 'timezone' tz`))[0].tz === "Outside the US: Asia/Manila", "and that is what is saved");
+    await s.ctx.close();
+
+    // ---------- Michelle's sign-up test (2026-12-04): the photo uploaded on the listing shows by itself ----------
+    await makeMember(FL4, "freelancer", "fl_free", "Pia Photo");
+    await sql(`delete from start_progress where person_id = ${person(FL4)}; select 1`);
+    s = await open(browser, FL4, "&tab=start"); p = s.page;
+    t = await waitFor(p, "Tell DELA about your work");
+    await dela(p).locator("#st-photo").waitFor();
+    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("This photo comes from your Lawfecta listing."), "the photo on the listing is on the first screen with no click, and says where it comes from");
+    ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into DELA");
+    ok(await sr(p, "const d = r.querySelector('#st-avatars-more'); return !!d && !d.open"), "the ready-made pictures are folded away while there is a photo");
+    ok((await val(p, "#st-first")) === "Pia" && (await val(p, "#st-last")) === "Photo", "the name comes from the listing too");
+    await dela(p).locator("#st-notes").fill(NOTES);
+    await dela(p).locator("#st-draft").click();
+    await waitFor(p, "Step 2 of 5", 15000);
+    await saved(p);
+    ok((await sql(`select body->>'photo_file' f from member_profiles where person_id = ${person(FL4)} and side = 'freelancer'`))[0].f.includes("/listing-"), "the first save keeps the listing photo in the profile");
     await s.ctx.close();
     console.log("\nALL " + passed + " CHECKS PASSED");
   } finally {

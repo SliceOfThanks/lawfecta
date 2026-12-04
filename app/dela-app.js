@@ -18210,10 +18210,11 @@
     var avatarUrl = b.avatar && av.files.indexOf(b.avatar) >= 0 ? av.base + b.avatar : "";
     var shown = start.photoPreview || (b.photo_file ? start.photoUrl : "") || avatarUrl;
     // A photo the member already has (their own, or the one from the listing) is not asked about again here
-    if (shown && !start.photoAsked) return null;
+    var listingPic = !!b.photo_file && !start.photoPreview && start.photoSource === "listing";
+    if (shown && !start.photoAsked && !listingPic) return null;
     start.photoAsked = true;
     var box = h("div", { class: "st-part", id: "st-photo" });
-    var msg = h("p", { class: "hsub", role: "status", id: "st-photo-msg", text: shown ? (avatarUrl && !start.photoPreview ? "A ready-made picture. It is an illustration, not a photo of you." : "Your photo.") + " It is saved with your profile." : "Attorneys see it on Talent and your profile. Optional." });
+    var msg = h("p", { class: "hsub", role: "status", id: "st-photo-msg", text: listingPic ? "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." : shown ? (avatarUrl && !start.photoPreview ? "A ready-made picture. It is an illustration, not a photo of you." : "Your photo.") + " It is saved with your profile." : "Attorneys see it on Talent and your profile. Optional." });
     var file = h("input", { type: "file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo", id: "st-photo-file" });
     file.addEventListener("change", function () {
       if (!file.files.length) return;
@@ -18225,7 +18226,7 @@
       }).catch(function (e) { msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
     });
     var pic = shown ? h("img", { src: shown, alt: "Your profile photo", class: "face", style: "width:56px;height:56px;border-radius:50%;object-fit:cover" }) : h("span", { class: "chip", style: "width:56px;height:56px;font-size:20px", "aria-hidden": "true", text: "?" });
-    box.appendChild(h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-photo-h", text: "Add a photo" })));
+    box.appendChild(h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-photo-h", text: listingPic ? "Your photo" : "Add a photo" })));
     box.appendChild(h("div", { class: "row", style: "gap:12px;align-items:center;flex-wrap:wrap" }, pic, h("button", { class: "ghost small", type: "button", id: "st-photo-up", onclick: function () { file.click(); } }, shown ? "Upload another photo" : "Upload a photo"), file));
     box.appendChild(msg);
     if (av.files.length) {
@@ -18241,8 +18242,8 @@
         });
         grid.appendChild(o); return o;
       });
-      box.appendChild(h("p", { class: "hsub", text: "Or choose a ready-made picture. It is an illustration, never treated as a photo of you." }));
-      box.appendChild(grid);
+      if (listingPic) box.appendChild(h("details", { id: "st-avatars-more" }, h("summary", { text: "Or choose a ready-made picture (" + av.files.length + ")" }), grid));
+      else { box.appendChild(h("p", { class: "hsub", text: "Or choose a ready-made picture. It is an illustration, never treated as a photo of you." })); box.appendChild(grid); }
     }
     return box;
   }
