@@ -10,6 +10,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 ## Michelle's attorney onboarding test (2026-12-04)
 - Handoff: docs/handoffs/Michelle-Attorney-Onboarding-Test-Handoff.docx (and .md). Made-up attorney Dana Whitcombe, Whitcombe Family Law PLLC; first document is a Blue.cc playbook (Blue.cc pasted as a tool on screen 3).
 - michelle@teamlawfecta.com put on test_members (att_free) until 2026-12-18 with dela_test_member_set. Report not back yet. Deleting the account afterwards needs Stacey's word.
+- Kaelin (CPO): docs/handoffs/Kaelin-Attorney-Onboarding-Test-Handoff.docx (and .md), made-up solo attorney Morgan Ashby, Ashby Immigration Law PLLC, Houston, Blue.cc visa-case playbook, plus product questions. kaelinbu@gmail.com on test_members (att_free) until 2026-12-18. Report not back yet.
 
 ## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
 - 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
