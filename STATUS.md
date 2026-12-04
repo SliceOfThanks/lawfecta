@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Michelle's freelancer profile review, 2026-12-04 (branch claude/vibrant-hawking-w6ra6e, no code change)
+- Guide for Michelle: docs/sops/Michelle-Freelancer-Profile-Review.docx. She compares the 155 moved freelancers (sheet "Freelancer Profile Review", tab "On lawfecta.co") with their old profiles and completes them through the website back end ("Actions", "Login as Member"), which opens the member's DELA; the work is on DELA's Profile page. Top category is set in the back end ("Quick Edit"). Spam accounts are set to "Canceled - account closed", never deleted.
+- Her own member account: hello@teamlawfecta.com, website member 2387. Claude gave it the attorney and freelancer workspaces (dela_admin_grant_side in Stacey's name, on her word; audit side_granted) so the Attorney / Freelancer switch shows. She uses it in a private window to search Talent as an attorney.
+- Sheet: column O "New Profile, full view" added (the listing address with bd=1).
+- Stacey 2026-12-04: the day 2 and day 7 reminder emails SHOULD go out to freelancers whose DELA Michelle opens for the first time ("that'll help them get their profiles set up"). Nothing to build.
+- Known: bd.push_categories and bd.photo_push are off, so categories and photos she sets stay in DELA; a saved text with contact details records a violation and emails the member (the guide tells her to remove them before saving).
+
 ## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
 - 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
 - Cause of the wrong lower fees in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).
