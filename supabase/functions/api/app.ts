@@ -49,6 +49,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
 import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDraft, readSuggest, readSummary, SUGGEST_SYSTEM, SUMMARY_SYSTEM, type CaseFacts } from "./lib/disputes/ai.ts";
@@ -80,10 +81,10 @@ class HttpError extends Error {
 
 const MAX_BODY = 64 * 1024;
 
-// The BD site DELA runs on: hirelegalhelp.com (BD site 24325, Stacey 2026-10-28), renamed to lawfecta.co for the pilot
+// The BD site DELA runs on: www.lawfecta.co (BD site 24325). The old test address is gone and is not allowed (Stacey 2026-12-04)
 // (Stacey 2026-11-11). Both addresses are allowed so nothing breaks at the moment of the change.
 // DELA_ORIGINS can override this list (comma separated) without a code change.
-const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://www.hirelegalhelp.com", "https://hirelegalhelp.com", "https://lawfecta.com", "https://www.lawfecta.com"];
+const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://lawfecta.com", "https://www.lawfecta.com"];
 
 // Supabase passes the full path (/functions/v1/api/...) or just /api/...; keep what follows "/api"
 function apiPath(url: URL): string {
@@ -4446,12 +4447,43 @@ async function proposalHelp(ctx: Ctx) {
   const g = gig.gig, pub = normalizePublic(g.public);
   const content = `The gig: ${g.title}\nTask: ${pub.task}\nOutcome: ${pub.outcome}\nSteps: ${pub.steps.join("; ")}\nTools: ${pub.tools.join(", ")}\nPractice area: ${pub.practice_area}\n\n` +
     `The freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}\n\nThe freelancer's notes: ${notes || "(none)"}`;
-  const ai = await runAi(ctx, s, "prophelp:" + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), PROPOSAL_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  // Step 107: "Draft my proposal with DELA" asks for every box but the price and the days (full: true)
+  const full = ctx.body.full === true;
+  if (full && !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (full && g.status !== "open") return json(ctx, { ok: false, reason: "gig_not_open" });
+  const ai = await runAi(ctx, s, (full ? "propdraft:" : "prophelp:") + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), full ? PROPOSAL_DRAFT_SYSTEM : PROPOSAL_SYSTEM,
+    [{ role: "user", content: full ? content + `\nDone looks like: ${pub.outcome}\nUsual time the attorney names: ${pub.timing || "(not said)"}` : content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text) as Record<string, any> | null;
   if (!j) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  if (full) {
+    const d = readProposalDraft(j);
+    if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+    return json(ctx, { ok: true, source: ai.source, full: true, ...d });
+  }
   return json(ctx, { ok: true, source: ai.source, qualifications: plainText(str(j.qualifications, 4000)), included: plainText(str(j.included, 4000)),
     questions: (Array.isArray(j.questions) ? j.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 2) });
+}
+
+// Step 107: "Draft an article with DELA". A freelancer whose plan may write community articles gives a topic and a few
+// points; DELA drafts a title and the article from those and the freelancer's own profile. Nothing is kept or published:
+// the member copies it into the website's own article form.
+async function articleDraft(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (!(await articleLinks(ctx, s.person_id)).articles_write) return json(ctx, { ok: false, reason: "articles_plan_needed" });
+  const topic = str(ctx.body.topic, 200).trim(), notes = str(ctx.body.notes, 3000).trim();
+  if (topic.length < 5 || notes.length < 20) return json(ctx, { ok: false, reason: "tell_us_more" });
+  const warn = await sensitive(ctx, s, topic + "\n" + notes, "public");
+  if (warn) return json(ctx, warn);
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" });
+  const content = `The topic: ${topic}\n\nThe freelancer's points:\n${notes}\n\nThe freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}`;
+  const ai = await runAi(ctx, s, "articledraft:" + (await sha256Hex(s.person_id + topic + notes)).slice(0, 40), ARTICLE_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  if (!ai.ok) return json(ctx, ai);
+  const d = readArticleDraft(readJson(ai.text));
+  if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  return json(ctx, { ok: true, source: ai.source, ...d });
 }
 
 async function questionAsk(ctx: Ctx) {
@@ -8975,6 +9007,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /engagements/people": return await engagementPeople(ctx);
       case "POST /engagements/team": { const s = await freelancerOnly(ctx); return json(ctx, await rpc(ctx, "dela_engagement_team_set", { p_person: s.person_id, p_agreement: need(uuid(ctx.body.agreement_id)), p_member: need(uuid(ctx.body.person_id)), p_on: ctx.body.on !== false, p_role: str(ctx.body.role, 80) })); }
       case "POST /proposals/help": return await proposalHelp(ctx);
+      case "POST /articles/draft": return await articleDraft(ctx);
       case "POST /proposals/withdraw": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_withdraw", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/reconfirm": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_reconfirm", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/ask-reconfirm": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_proposal_ask_reconfirm", { p_person: s.person_id, p_prop: need(uuid(ctx.body.id)) })); }

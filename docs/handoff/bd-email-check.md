@@ -4,7 +4,7 @@ Copy everything below the line. It holds no secrets.
 
 ---
 
-Same rules as before: hirelegalhelp.com only, read-only unless Stacey says "yes" to a written plan, never change anything that already exists, never ask for or show a secret. Plain writing, no em dashes, end with the three headings.
+Same rules as before: www.lawfecta.co only, read-only unless Stacey says "yes" to a written plan, never change anything that already exists, never ask for or show a secret. Plain writing, no em dashes, end with the three headings.
 
 Goal: find out whether DELA (running on Supabase) can make BD send an email to a member, so DELA can use BD's own email instead of Brevo. Report what you find, with evidence.
 

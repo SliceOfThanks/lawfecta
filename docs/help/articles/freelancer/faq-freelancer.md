@@ -29,7 +29,7 @@ Find the answer in seconds.
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- Ask DELA "How do I ..." for anything not listed here; it answers from these guides.
+- For anything not listed here, type your question under "Ask DELA how something works" at the top of the Help Center; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.

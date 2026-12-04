@@ -26,7 +26,7 @@ Stacey types each one herself; none ever goes in chat.
 
 | Secret | Needed for | Where the value comes from |
 | --- | --- | --- |
-| BD_SHARED_SECRET | Signing in from lawfecta.com | Make a new 40-character secret for Live and type the same value into the DELA-Auth widget on lawfecta.com. **Never** the test site's secret: with the same secret, someone who signs up on hirelegalhelp.com could sign in to Live as the lawfecta.com member who has the same number |
+| BD_SHARED_SECRET | Signing in from lawfecta.com | Make a new 40-character secret for Live and type the same value into the DELA-Auth widget on lawfecta.com. **Never** the test site's secret: with the same secret, someone who signs up on www.lawfecta.co could sign in to Live as the lawfecta.com member who has the same number |
 | DELA_ORIGINS | Which websites may call DELA | https://lawfecta.com,https://www.lawfecta.com |
 | AI_KEY_ENCRYPTION_SECRET | Members' own AI keys | A new random value for Live (never the test site's). Changing it later makes saved member keys unreadable |
 | OPENAI_API_KEY | DELA's AI | Lawfecta's OpenAI key for Live (with zero data retention, docs/RUNBOOK.md) |
@@ -46,8 +46,8 @@ A. Set up Live (once): docs/STACEY_CHECKLIST.md steps 11 to 15b. The Supabase pr
 
 B. Before the first push:
 1. Add the secrets in section 2 to dela-live. BD_SHARED_SECRET must be a new one, never the test site's.
-1a. Member numbers: hirelegalhelp.com and lawfecta.com number their members separately (member 1234 on one site can be a different person on the other). Everywhere Live asks for a member number (the GitHub variable OWNER_BD_MEMBER_ID, Live's Lawfecta Team and Live's access list), use the number from lawfecta.com's own Brilliant Directories admin > Members. Never copy a number from the test site.
-1b. Agent tests (ChatGPT and Claude) run in a separate Chrome profile that is signed in only with the test accounts on hirelegalhelp.com. In Chrome: click your profile picture at the top right > "Add" > name it "DELA tests". Never sign in to lawfecta.com's admin or Live's /dela-admin in that profile, and keep your own owner login in your normal profile.
+1a. Member numbers: www.lawfecta.co and lawfecta.com number their members separately (member 1234 on one site can be a different person on the other). Everywhere Live asks for a member number (the GitHub variable OWNER_BD_MEMBER_ID, Live's Lawfecta Team and Live's access list), use the number from lawfecta.com's own Brilliant Directories admin > Members. Never copy a number from the test site.
+1b. Agent tests (ChatGPT and Claude) run in a separate Chrome profile that is signed in only with the test accounts on www.lawfecta.co. In Chrome: click your profile picture at the top right > "Add" > name it "DELA tests". Never sign in to lawfecta.com's admin or Live's /dela-admin in that profile, and keep your own owner login in your normal profile.
 2. In GitHub, create the environment "live" (checklist step 14).
 3. Done 2026-11-07: the ANTHROPIC_API_KEY secret is in GitHub and the AI review of 0.9.0 ran (issue #9).
 4. Done 2026-11-07: the code scanning findings are fixed (High) or dismissed (Medium). The High one disappears from the list when main is updated.

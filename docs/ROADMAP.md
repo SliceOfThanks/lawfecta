@@ -1,6 +1,6 @@
 # DELA Phase 1 roadmap
 
-Each step: feature brief and Stacey's answers, build on the test site (hirelegalhelp.com), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
+Each step: feature brief and Stacey's answers, build on the test site (www.lawfecta.co), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
 Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 | Step | What | Status |

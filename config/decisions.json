@@ -593,7 +593,7 @@
           "unit": "BD plan ID to DELA plan",
           "status": "C",
           "source": "Stacey 2026-11-08",
-          "note": "Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the test site's (hirelegalhelp.com); lawfecta.com has its own numbers, set on Live before launch."
+          "note": "Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the test site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch."
         },
         {
           "key": "trial.summary_to",
@@ -656,7 +656,7 @@
           "unit": "BD \"active\" field value",
           "status": "C",
           "source": "Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08",
-          "note": "Stacey 2026-11-10: looked up on hirelegalhelp.com, Active is status value 2. Check the value on lawfecta.com before the trial check runs there."
+          "note": "Stacey 2026-11-10: looked up on www.lawfecta.co, Active is status value 2. Check the value on lawfecta.com before the trial check runs there."
         }
       ]
     },

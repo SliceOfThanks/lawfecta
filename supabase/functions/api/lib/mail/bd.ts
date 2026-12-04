@@ -6,7 +6,7 @@
 // "Not Sent"). The date uses the site's format, YYYYMMDDHHmmss in the site's time zone.
 import type { EmailMessage, EmailProvider, SendOptions, SendResult } from "./types.ts";
 
-// The BD site's clock (hirelegalhelp.com runs on America/Los_Angeles)
+// The BD site's clock (www.lawfecta.co runs on America/Los_Angeles)
 export const BD_TIME_ZONE = "America/Los_Angeles";
 
 export function bdSendDate(now: number, timeZone = BD_TIME_ZONE): string {

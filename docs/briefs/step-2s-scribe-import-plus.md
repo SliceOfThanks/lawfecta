@@ -17,7 +17,7 @@ Import from Scribe works today with Scribe's HTML and Markdown exports. This add
 4. **The AI sees the screenshots** while building. It then reads button names and screens that the step text leaves out. This makes playbooks better but costs more AI credits.
 
 ## Where
-DELA, Library, "Import from Scribe": https://www.hirelegalhelp.com/dela?tab=library. The review screen and "Build my playbook" stay as they are.
+DELA, Library, "Import from Scribe": https://www.lawfecta.co/dela?tab=library. The review screen and "Build my playbook" stay as they are.
 
 ## When
 - A member imports whenever they want.

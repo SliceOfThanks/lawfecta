@@ -109,11 +109,11 @@ let gig = "", thread = "", fileId = "", meeting = "";
 const HOURS_ALL = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [String(d), [["08:00", "18:00"]]]));
 
 Deno.test("the calendar file, next steps and Lawfecta's own links", () => {
-  const ics = meetingIcs({ id: "abc", start_at: "2026-11-20T15:00:00Z", end_at: "2026-11-20T15:30:00Z", gig_title: "Intake, help; now", version: 2, status: "confirmed" }, "https://www.hirelegalhelp.com/dela?tab=meetings&meeting=abc");
+  const ics = meetingIcs({ id: "abc", start_at: "2026-11-20T15:00:00Z", end_at: "2026-11-20T15:30:00Z", gig_title: "Intake, help; now", version: 2, status: "confirmed" }, "https://www.lawfecta.co/dela?tab=meetings&meeting=abc");
   assert(ics.includes("DTSTART:20261120T150000Z") && ics.includes("SEQUENCE:2") && ics.includes("Intake\\, help\\; now"));
   assert(ics.split("\r\n").every((l) => l.length <= 75), "lines are folded");
   assertEquals(readSteps('Sure: {"steps":[{"who":"freelancer","text":"Send a proposal"}]}'), [{ who: "freelancer", text: "Send a proposal" }]);
-  assertEquals(withoutLawfectaLinks("Join https://meet.lawfecta.com/r/1 or https://www.hirelegalhelp.com/dela", "meet.lawfecta.com").trim(), "Join  or");
+  assertEquals(withoutLawfectaLinks("Join https://meet.lawfecta.com/r/1 or https://www.lawfecta.co/dela", "meet.lawfecta.com").trim(), "Join  or");
 });
 
 Deno.test("setup", async () => {

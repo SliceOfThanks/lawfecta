@@ -17,7 +17,7 @@ Deno.test("logo address: pinned to a commit id, never to anything else", () => {
 });
 
 Deno.test("notice email: the logo with alt text, and the words stay for mail apps that block images", () => {
-  const n = { title: "A new invitation", body: "Open DELA to see it.", link: "/dela", siteUrl: "https://www.hirelegalhelp.com", appPath: "/dela", environment: "staging" };
+  const n = { title: "A new invitation", body: "Open DELA to see it.", link: "/dela", siteUrl: "https://www.lawfecta.co", appPath: "/dela", environment: "staging" };
   const withLogo = buildNotice({ ...n, logoUrl: logoUrl("8f050ae") }).html;
   assert(withLogo.includes(`<img src="https://cdn.jsdelivr.net/gh/SliceOfThanks/lawfecta@8f050ae/brand/lawfecta-mark-192.png"`));
   assert(withLogo.includes(`alt="Lawfecta"`));
@@ -28,7 +28,7 @@ Deno.test("notice email: the logo with alt text, and the words stay for mail app
 });
 
 Deno.test("trial email: the logo at the top", () => {
-  const m = trialEmail("ending", "Dora", "https://www.hirelegalhelp.com", "staging", 2, logoUrl("main"));
+  const m = trialEmail("ending", "Dora", "https://www.lawfecta.co", "staging", 2, logoUrl("main"));
   assert(m.html.includes(`alt="Lawfecta"`) && m.html.includes("lawfecta-mark-192.png"));
 });
 

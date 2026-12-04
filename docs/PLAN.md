@@ -232,7 +232,7 @@ Talent search by the website's categories and the category picker on the freelan
 The MVP is on the test site. Before launch, make the 24 fixes from the launch review, in the order given in docs/HANDOFF.md (money safety, disputes, the guide, the Pro trial check, the first push to Live). Then the AI review workflow, the release record, and one ChatGPT money test once Stripe's test keys are in.
 
 ## Decisions for this plan (Stacey 2026-11-04)
-- Beta users wait for hiring. Nobody outside the test accounts uses DELA until matching, gigs, proposals, meetings and payments (Steps 4 to 6) are built and tested. Everything stays on the test site (hirelegalhelp.com) until then.
+- Beta users wait for hiring. Nobody outside the test accounts uses DELA until matching, gigs, proposals, meetings and payments (Steps 4 to 6) are built and tested. Everything stays on the test site (www.lawfecta.co) until then.
 - Meetings stay on Vectera. Branded rooms and join links run on Vectera. Automatic transcripts and off-platform monitoring are built around what Vectera allows (see Step 5).
 
 ## 1. Where things stand
@@ -258,7 +258,7 @@ Everything below is on the test site, for the access list only. Live (lawfecta.c
 | 2e | Images in documents: screenshots on steps and sections, the text reader and blur, captions, the client-data check, exports, gigs and review | Done | Passing (api and browser, misuse included) | Not run yet: docs/tests/step-2e-images-chatgpt-prompt.md |
 
 ### Bring your own AI key (BYOK), built in Step 2a
-- Members on every plan, on both sides, can add their own OpenAI or Claude key in AI settings: https://www.hirelegalhelp.com/dela?tab=ai
+- Members on every plan, on both sides, can add their own OpenAI or Claude key in AI settings: https://www.lawfecta.co/dela?tab=ai
 - A firm owner on the Business plan can add one key for the whole firm. A person's own key is used first.
 - DELA tests the key before saving it, then stores it locked. Nobody, including the Lawfecta Team, can read it. Only the last 4 characters show.
 - The member's key runs Ask DELA, playbooks, Import from Scribe, the Process Recorder, DELA in ChatGPT and Claude, and profile drafts.
@@ -272,7 +272,7 @@ Everything below is on the test site, for the access list only. Live (lawfecta.c
 - Separate from the Process Recorder. Both end on the same review screen and the same "Build my playbook" button.
 - How a member brings a Scribe guide:
   1. In Scribe, they export the guide as HTML or Markdown. Scribe's paid plans appear to be needed for these exports; this is still to confirm.
-  2. In DELA they open Library: https://www.hirelegalhelp.com/dela?tab=library
+  2. In DELA they open Library: https://www.lawfecta.co/dela?tab=library
   3. They click "Import from Scribe", tick the no-client-information box, and choose the file.
 - What DELA takes from the file:
   - DELA reads the file in the browser, and nothing in it runs. It takes the title, each step and each screenshot.
@@ -308,7 +308,7 @@ Tests today: 8 database test files, 84 API tests, 15 script tests and 198 browse
 - Now: the monthly engagements test (docs/tests/step-7c-monthly-chatgpt-prompt.md), freelancer, attorney, then owner. Items prepared 2026-11-06.
 - Then: the part 3 check (docs/tests/step-8-ux-part-3-chatgpt-prompt.md), then the attorney UX review again to compare.
 - Now: the step 8 UX check (docs/tests/step-8-ux-parts-0-2-chatgpt-prompt.md), freelancer then attorney, look and type only.
-1. Logging in during ChatGPT tests: BD's reCAPTCHA cannot be turned off and blocks ChatGPT's agent. Stacey clicks "Take over" in ChatGPT, logs in herself at https://www.hirelegalhelp.com/login, and hands control back. Tests are grouped by login, so this happens about three times per test.
+1. Logging in during ChatGPT tests: BD's reCAPTCHA cannot be turned off and blocks ChatGPT's agent. Stacey clicks "Take over" in ChatGPT, logs in herself at https://www.lawfecta.co/login, and hands control back. Tests are grouped by login, so this happens about three times per test.
 2. Step 3 test (profiles and verification), passed 2026-11-05: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-3-chatgpt-prompt.md
 3. Short screens test (Ask DELA, Files, library, exports, own key): https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2-short-chatgpt-prompt.md
 4. Connector test in your own Claude and ChatGPT: https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/docs/tests/step-2b-connector-test.md
@@ -358,7 +358,7 @@ Settings that hold a suggested value (you confirm; none of these block building)
 
 Things only you can provide
 - BD key permission for categories:
-  1. In the hirelegalhelp.com BD admin, open the API keys page (search the admin for "API").
+  1. In the www.lawfecta.co BD admin, open the API keys page (search the admin for "API").
   2. Open DELA's key and click Permissions.
   3. Turn on list_professions and the services list.
 - A real Scribe export (HTML and Markdown) to confirm the Scribe importer.

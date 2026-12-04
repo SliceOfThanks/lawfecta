@@ -420,7 +420,7 @@ The admin has its own, separate help dictionary (`HELP` in dela-admin.js lines 2
   - 25 pages. The old layout (switch off) shows them as one scrolling tab row with a dark gradient top bar holding an "Appearance" dropdown, "My account", "Member view", "Sign out".
   - When the sidebar is collapsed the code draws no page items at all (the group loop is skipped), only the logo and the expand button. A collapsed sidebar cannot be used to navigate.
   - Sidebar items are text only (no icons), so an icon-only collapsed mode has nothing to show.
-  - The environment badge tooltip says "lawfecta.co"; other project text names hirelegalhelp.com as the test site. Wording to confirm.
+  - The environment badge tooltip says "lawfecta.co"; other project text names www.lawfecta.co as the test site. Wording to confirm.
   - Many confirmations and reasons use browser pop-ups (`confirm`, `prompt`), listed per page. A designed dialog would be more consistent and accessible.
   - Page titles are inconsistent: some pages have an h1 with "?" (`pageHead`), others (Disputes, Recurring, Trials, Usage, Agencies, Security) start straight with a card and have no h1.
 

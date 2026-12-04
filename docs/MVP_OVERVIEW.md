@@ -7,7 +7,7 @@ Written 2026-11-05. This is the whole picture in one place: what is built, what 
 Links on GitHub start with https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/ (written below as "GitHub:" and the file path).
 
 ## How to read this
-- Everything is on the test site (hirelegalhelp.com), only for the access list. Live (lawfecta.com) is not set up and is unchanged.
+- Everything is on the test site (www.lawfecta.co), only for the access list. Live (lawfecta.com) is not set up and is unchanged.
 - "Built" means built with Claude's tests passing. "Tested by you" means your ChatGPT or Claude in Chrome test passed.
 - Your decision of 2026-11-04 still stands: no beta users until hiring works end to end (gigs, proposals, meetings, agreements and payments).
 
@@ -17,7 +17,7 @@ Links on GitHub start with https://github.com/SliceOfThanks/lawfecta/blob/claude
 - Sign in through BD, the access list, roles, plans and limits, notices and the audit log. Tested by you.
 - The admin area, with Sign out. Release Control: push to Live, approval codes, go back. Tested by you; the real push waits for Live.
 - The safety kit: the rule checker, the AI review and the monthly health report. Your GitHub settings are still to turn on.
-- Two sites: hirelegalhelp.com runs the test copy, and lawfecta.com gets Live at launch.
+- Two sites: www.lawfecta.co runs the test copy, and lawfecta.com gets Live at launch.
 
 **AI and files**
 - Bring your own AI key (OpenAI or Claude), Ask DELA, talking to DELA, and Files. Tested by you; a real member key is not tested yet.

@@ -100,7 +100,7 @@ async function makeMember(bd, side, plan, name) {
     ok(!t.includes("Pause suggestions") && !t.includes("Finish my profile") && !t.includes("not started yet"), "phone: Ask DELA on Home has no setup advice, no second profile button and no Pause link");
     ok(t.includes("Availability") && t.includes("Not confirmed yet"), "phone: availability shows as its own requirement, with its real state");
     const bar = await inShadow(p, (root) => [...root.querySelectorAll(".nl-bar button")].map((b) => b.innerText.trim()));
-    ok(JSON.stringify(bar) === JSON.stringify(["Home", "Work", "Ask DELA", "Earnings", "More"]), "phone: five labeled items at the bottom: " + bar.join(", "));
+    ok(JSON.stringify(bar) === JSON.stringify(["Home", "Work", "Earnings", "More"]), "phone: labeled items at the bottom: " + bar.join(", "));
     const first = await inShadow(p, (root) => {
       const r = (el) => el ? el.getBoundingClientRect() : null;
       const btn = [...root.querySelectorAll("button")].find((b) => b.innerText.trim() === "Continue setup");
@@ -251,7 +251,7 @@ async function makeMember(bd, side, plan, name) {
     const side = await inShadow(p, (root) => ({ shown: getComputedStyle(root.querySelector(".nl-side")).display !== "none", bar: getComputedStyle(root.querySelector(".nl-bar")).display,
       items: [...root.querySelectorAll(".nl-side .nl-item")].map((b) => b.innerText.trim()), current: root.querySelector(".nl-side [aria-current=page]").innerText.trim(),
       weight: getComputedStyle(root.querySelector(".nl-side [aria-current=page]")).fontWeight, three: [...root.querySelectorAll(".hneed .hrow")].filter((x) => x.offsetParent !== null).length }));
-    ok(side.shown && side.bar === "none" && side.items.filter((x) => x !== "Agency" && x !== "Meetings" && x !== "Notifications").join(",") === "Home,Work,Ask DELA,Earnings,Profile,Settings,Help,Collapse sidebar" && !side.items.includes("Notifications"), "desktop: the sidebar lists the pages in order, without Notifications and Subscription (Stacey 2026-11-24): " + side.items.join(", "));
+    ok(side.shown && side.bar === "none" && side.items.filter((x) => x !== "Agency" && x !== "Meetings" && x !== "Notifications").join(",") === "Home,Work,Earnings,Profile,Settings,Help,Collapse sidebar" && !side.items.includes("Notifications"), "desktop: the sidebar lists the pages in order, without Notifications and Subscription (Stacey 2026-11-24): " + side.items.join(", "));
     ok(side.current === "Home" && Number(side.weight) >= 700, "desktop: the current page is marked by more than color (bold, with aria-current)");
     ok(side.three === 3, "desktop: the next three requirements show");
     ok(await inShadow(p, (root) => { const b = [...root.querySelectorAll("button.blue")].find((x) => x.innerText.trim() === "Continue setup"); return getComputedStyle(b).backgroundColor; }) === "rgb(139, 33, 70)", "desktop: the main button is burgundy");

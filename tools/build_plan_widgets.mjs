@@ -338,7 +338,7 @@ export function handoff(d, files) {
   L.push("Each plan has a button. The button goes to the signup link for that plan (section 3).", "");
   L.push("## 3. What to replace and where", "");
   L.push("Where: at the very top of each widget's code there is a block that starts with the words `SIGNUP LINKS (change these)`. Under it is a short list, one line per plan. Every link starts as `\"/join\"` (the website's join page) because the DELA membership plans are not set up on the website yet.", "");
-  L.push("What: replace `/join` between the quotes with the signup page for that plan on www.hirelegalhelp.com. Use only the part after the website name, starting with a slash. For example, if the signup page is www.hirelegalhelp.com/checkout/7, the line becomes `fl_plus: \"/checkout/7\",`. If Stacey does not have a plan's signup page yet, leave that line as `\"/join\"`.", "");
+  L.push("What: replace `/join` between the quotes with the signup page for that plan on www.lawfecta.co. Use only the part after the website name, starting with a slash. For example, if the signup page is www.lawfecta.co/checkout/7, the line becomes `fl_plus: \"/checkout/7\",`. If Stacey does not have a plan's signup page yet, leave that line as `\"/join\"`.", "");
   L.push("Stacey can find a plan's signup page in the BD admin where her membership plans are listed (Membership Plans). The exact link depends on how each plan is set up, so ask her to open the plan's signup page on the website, copy the address from the browser, and paste it to you. Then give her back the finished line, using only the part after the website name.", "");
   for (const w of WIDGET_INFO) {
     const body = files[w.file];
@@ -355,7 +355,7 @@ export function handoff(d, files) {
   L.push("Optional word changes (not needed): in the code, the big heading is inside `<h2>` near the top, the line under it is the `<p>` right after it, and each plan's short description is in a line with `class=\"dp-blurb\"`. Only the words between the tags may be changed. Do not change prices this way.", "");
   L.push("## 4. Setup steps in Brilliant Directories", "");
   L.push("Repeat these steps for each widget Stacey wants to use.", "");
-  L.push("1. Go to the BD admin for www.hirelegalhelp.com and sign in.");
+  L.push("1. Go to the BD admin for www.lawfecta.co and sign in.");
   L.push("2. Click **Toolbox**, then **Widget Manager**.");
   L.push("3. Click **Create New Widget**.");
   L.push("4. In the widget name box, type the widget name exactly, for example `DELA-Plans-Attorney`.");

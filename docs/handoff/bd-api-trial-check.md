@@ -4,9 +4,9 @@ Copy everything below the line. It holds no secrets.
 
 ---
 
-Rules: hirelegalhelp.com only. Read-only: do not create, change or delete anything, and do not send any email. Never ask for or show an API key or secret. Plain writing, no em dashes. End with the three headings "What you need to do next", "Next steps in general" and "What I'll build next".
+Rules: www.lawfecta.co only. Read-only: do not create, change or delete anything, and do not send any email. Never ask for or show an API key or secret. Plain writing, no em dashes. End with the three headings "What you need to do next", "Next steps in general" and "What I'll build next".
 
-Background: DELA (on Supabase) is about to build a daily job for the 7-day Pro trial on hirelegalhelp.com. The job finds freelancers on Pro (plan 8) or Plus (plan 7) whose trial has ended without a paid invoice, moves them to Free (plan 3), cancels the unpaid subscription and invoice, hides content Free cannot have, and records progress in users_meta. Attorney plans (5, 12, 13, 14) are never touched. Today DELA's API key calls only: GET /api/v2/user/get/{id}, GET /api/v2/user/fields, PUT /api/v2/user/update, GET /api/v2/list_professions/tree and POST /api/v2/email_outbox/create.
+Background: DELA (on Supabase) is about to build a daily job for the 7-day Pro trial on www.lawfecta.co. The job finds freelancers on Pro (plan 8) or Plus (plan 7) whose trial has ended without a paid invoice, moves them to Free (plan 3), cancels the unpaid subscription and invoice, hides content Free cannot have, and records progress in users_meta. Attorney plans (5, 12, 13, 14) are never touched. Today DELA's API key calls only: GET /api/v2/user/get/{id}, GET /api/v2/user/fields, PUT /api/v2/user/update, GET /api/v2/list_professions/tree and POST /api/v2/email_outbox/create.
 
 Goal: confirm, with evidence from BD's API documentation (developers.brilliantdirectories.com) and read-only calls, exactly which endpoints and API key permissions the job needs. Nothing is built until this report is back.
 

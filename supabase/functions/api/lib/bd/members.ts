@@ -31,7 +31,7 @@ async function call<T>(f: Fetch, siteUrl: string, key: string, method: string, p
   const send = (url: string) => f(url, { method, headers: { "X-Api-Key": key, accept: "application/json", ...type }, body: body(), redirect: "manual" });
   try {
     let res = await send(b + path);
-    // hirelegalhelp.com moves www to the plain address; follow once on the same site, keeping the method
+    // The website may move www to the plain address; follow once on the same site, keeping the method
     if (res.status >= 300 && res.status < 400) {
       const to = res.headers.get("location") ?? "";
       const next = to ? new URL(to, b + "/").toString() : "";

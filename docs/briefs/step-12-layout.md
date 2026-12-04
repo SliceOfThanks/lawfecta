@@ -20,8 +20,8 @@ DELA gets a new layout, with Indy as the inspiration and Lawfecta's own colors:
 Done looks like: a member finds every screen in two clicks or fewer, sees their money and their to-do list on one page, and starts any new thing from "+ New".
 
 ## Where
-- Member app: the /dela page on the test site (https://www.hirelegalhelp.com/dela), widget DELA-App.
-- Admin area: https://www.hirelegalhelp.com/dela-admin, widget DELA-Admin.
+- Member app: the /dela page on the test site (https://www.lawfecta.co/dela), widget DELA-App.
+- Admin area: https://www.lawfecta.co/dela-admin, widget DELA-Admin.
 - Every existing page link (?tab=...) keeps working, so links in emails and notices still open the right screen.
 
 ## When

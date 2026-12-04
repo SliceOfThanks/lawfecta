@@ -106,7 +106,7 @@ Each question has a suggested answer. Reply "all as suggested", or give the numb
 11. **File types and sizes.** Suggested: PDF, Word, Excel, PNG, JPG and TXT, up to 25 MB each and 500 MB per engagement, counted in the firm's storage. The file type check still runs: a renamed program is refused.
 12. **The freelancer's promise.** Suggested: the agreement gets a confidentiality clause, with its wording from a lawyer. The freelancer also ticks "I will keep these materials confidential, use them only for this engagement, and delete any copies when it ends" before first opening the area.
 13. **Plans.** Suggested: every attorney and freelancer plan, since it is part of doing the hired work.
-14. **Live.** Suggested: build and test it fully on hirelegalhelp.com with made-up data. On lawfecta.com the card says "Coming soon" until a lawyer approves the terms, the privacy policy and the data handling. Stacey turns the switch on herself.
+14. **Live.** Suggested: build and test it fully on www.lawfecta.co with made-up data. On lawfecta.com the card says "Coming soon" until a lawyer approves the terms, the privacy policy and the data handling. Stacey turns the switch on herself.
 15. **Project rule.** Suggested: change the rule "Confidential client data does not belong in DELA" to "Confidential client data belongs only in an engagement's Confidential materials area, never in the Library, gig posts, messages outside it, the AI or exports." This change happens once the build is approved.
 
 ## Success looks like

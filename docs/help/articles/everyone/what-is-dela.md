@@ -26,7 +26,7 @@ DELA is the workspace inside Lawfecta where law firm back-office work gets writt
 ## How to use it
 1. Sign in to Lawfecta and open DELA. You land on **Home**, which shows what needs you today.
 ![Home shows what needs you today](shot:what-is-dela/1.png)
-2. Use the menu on the left (or the bar at the bottom on a phone). Attorneys see Home, Projects, Ask DELA and Library first. Freelancers see Home, Work, Ask DELA and Earnings first.
+2. Use the menu on the left (or the bar at the bottom on a phone). Attorneys see Home, Projects, Ask DELA and Library first. Freelancers see Home, Work and Earnings first.
 ![The menu on the left](shot:what-is-dela/2.png)
 3. Follow the next step DELA suggests at the top of Home. It always picks the most useful thing to do next.
 4. Open **Help** at the bottom of the menu whenever you want a guide like this one.
