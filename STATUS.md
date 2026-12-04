@@ -7,6 +7,16 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 107, 2026-12-04: fixes from Michelle's freelancer sign-up test, RELEASED (branch claude/bold-feynman-okx3ps)
+- Stacey: "Build it, test it, deploy and implement it", then one ChatGPT test, then Michelle. Brief docs/briefs/step-107-freelancer-signup-fixes.md (acceleration mode, 9 questions answered by Claude, AI review items recorded).
+- First release 641caaf (migration 0226, api 203, Tests passed). Second release 5e3e48f with the AI review fixes (migration 0227, api 204), see below.
+- Built: the website listing photo becomes the DELA photo by itself (copied into the member's own folder, server profileGet + dela_profile_listing_photo); with no photo the ready-made pictures are open on "Get started" and the Profile page; "Get started" fills empty boxes from the listing (names, firm, place, categories, LinkedIn) and puts the listing About in "About your work"; tools never stay in Experience (prompt rule plus toolsOutOfExperience on draft and rewrite); "Outside the US" asks "Your time zone" and shows "Manila time (UTC+8)"; LinkedIn box marked "Required to finish"; Inbox button pink with a brand border.
+- AI review (issue 22): "Use the default picture" now keeps the listing photo off (photo_listing_off); download time limit and size cap; earlier copies deleted when unused; concurrency re-read; audit actor system; FORM_LIMITS; UTC browsers. Rollback past 641caaf would blank "Outside the US: <zone>" and listing photos on the next save.
+- Help: get-started-freelancer and linkedin-check updated on the site directly (0185 is generated and adds new articles only).
+- Website (BD) items, for Stacey's connector: docs/handoff/bd-freelancer-listing-form-prompt.md (last name, service areas, photo fields, sign-up wording).
+- Test: docs/tests/step-107-freelancer-signup-chatgpt-prompt.md (one freelancer login, 23 steps), notes beside it. Then Michelle signs up again.
+- Local tests: API 703 passed, SQL listing_photo_test, browser profiles 144, start 74, home 95.
+
 ## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
 - Stacey: "build the exports left line". Brief docs/briefs/step-105b-exports-left-line.md (Claude's answers recorded).
 - Under every export row on a document: "2 of 3 document exports left this month. Downloading a document again this month is free."; at 0 "No document exports left this month. They reset on <date>. Documents you already exported this month still download."; "for your firm" when a count is shared; no line on an unlimited plan or with counting off. It updates after each export and after the "Limit reached" box (the page reads /me again).
