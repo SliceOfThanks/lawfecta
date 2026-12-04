@@ -1,4 +1,4 @@
--- Step 107 (docs/briefs/step-107-freelancer-ai-in-place.md), Stacey 2026-12-04: freelancers have no Ask DELA page;
+-- Step 108 (docs/briefs/step-108-freelancer-ai-in-place.md), Stacey 2026-12-04: freelancers have no Ask DELA page;
 -- DELA's help sits where they work. Additive: two switches, one setting value, wording in five help articles.
 
 -- "Ask DELA page for freelancers": off, so the menu entry is gone for a freelancer and for an agency that does not hire.
@@ -15,7 +15,7 @@ where key = 'site.url' and position('lawfecta' in value #>> '{}') = 0 and positi
 
 -- The guides no longer send a freelancer to an Ask DELA page (the seed files carry the same wording for a new database;
 -- an article the Team already changed keeps its own words wherever the old sentence is gone).
-do $help107$
+do $help108$
 declare r record;
 begin
   if to_regclass('public.help_articles') is null then return; end if;
@@ -33,4 +33,4 @@ begin
       select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = r.slug on conflict do nothing;
     end if;
   end loop;
-end $help107$;
+end $help108$;

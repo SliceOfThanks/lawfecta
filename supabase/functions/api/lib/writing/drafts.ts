@@ -1,4 +1,4 @@
-// Step 107 (docs/briefs/step-107-freelancer-ai-in-place.md): writing help where a freelancer works. DELA drafts a whole
+// Step 108 (docs/briefs/step-108-freelancer-ai-in-place.md): writing help where a freelancer works. DELA drafts a whole
 // proposal from the gig and the freelancer's own profile, and a community article from the freelancer's own points.
 // DELA's AI only suggests; code checks every answer before the member sees it: known boxes only, no price, no blanks
 // to fill in, no contact details. Nothing here saves, sends or publishes.
@@ -19,15 +19,17 @@ No client names or client details, no contact details, no prices, no promise of 
 Write in the first person, in plain words: a short opening, three to five short sections with a plain heading each (a heading is a line that starts with "## "), short paragraphs or lists (a list line starts with "- "), and a two sentence close. 350 to 600 words.
 Answer only with JSON: {"title": "a clear title of at most 12 words", "body": "the article", "questions": ["up to 3 facts that would make it stronger, or none"]}.`;
 
-// A sentence that names an amount of money or a number of days is taken out of a proposal draft: price and time are the
+// A sentence that names an amount of money or a length of time (in digits or in words) is taken out of a proposal draft: price and time are the
 // freelancer's own decision, typed in their own boxes
-const MONEY = /(\$\s?\d|\b\d[\d,.]*\s?(dollars|usd)\b|\b(per|an|a)\s+hour\b|\bhourly rate\b)/i;
-const DAYS = /\b\d+\s*(business |working |calendar )?(day|days|week|weeks|hour|hours)\b/i;
-function noNumbers(t: string, days: boolean): string {
-  return t.split("\n").map((line) => line.split(/(?<=[.!?])\s+/).filter((x) => !MONEY.test(x) && !(days && DAYS.test(x))).join(" ")).filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim())).join("\n").trim();
+const NUM = "(?:\\d[\\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|few|several|couple of)";
+const MONEY = new RegExp("(\\$\\s?\\d|\\b" + NUM + "\\s?(dollars|usd|bucks)\\b|\\b(per|an|a)\\s+hour\\b|\\bhourly rate\\b)", "i");
+const DAYS = new RegExp("\\b" + NUM + "[\\s-]*(business |working |calendar )?(day|days|week|weeks|hour|hours)\\b", "i");
+// Every box is checked for both: a price or a deadline in the text could disagree with the price and days boxes
+function noNumbers(t: string): string {
+  return t.split("\n").map((line) => line.split(/(?<=[.!?])\s+/).filter((x) => !MONEY.test(x) && !DAYS.test(x)).join(" ")).filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim())).join("\n").trim();
 }
-function box(x: unknown, max: number, days = false): string {
-  const t = stripContact(noNumbers(plainText(String(x ?? "")), days)).text.trim().slice(0, max);
+function box(x: unknown, max: number): string {
+  const t = stripContact(noNumbers(plainText(String(x ?? "")))).text.trim().slice(0, max);
   return hasPlaceholder(t) ? "" : t;
 }
 const asked = (x: unknown, n: number) => (Array.isArray(x) ? x : []).map((q) => plainText(String(q ?? "")).trim().slice(0, 200)).filter(Boolean).slice(0, n);
@@ -35,7 +37,7 @@ const asked = (x: unknown, n: number) => (Array.isArray(x) ? x : []).map((q) => 
 export type ProposalDraft = { included: string; excluded: string; schedule: string; qualifications: string; message: string; questions: string[] };
 export function readProposalDraft(j: any): ProposalDraft | null {
   if (!j || typeof j !== "object") return null;
-  const d = { included: box(j.included, 1500), excluded: box(j.excluded, 800), schedule: box(j.schedule, 300, true), qualifications: box(j.qualifications, 1500), message: box(j.message, 500, true), questions: asked(j.questions, 2) };
+  const d = { included: box(j.included, 1500), excluded: box(j.excluded, 800), schedule: box(j.schedule, 300), qualifications: box(j.qualifications, 1500), message: box(j.message, 500), questions: asked(j.questions, 2) };
   return d.included || d.qualifications ? d : null;
 }
 

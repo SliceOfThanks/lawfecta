@@ -4,7 +4,7 @@ Step: 9 (BD plans)   Spec references: developer notes from Stacey 2026-11-06; tr
 Status: answered by Stacey 2026-11-07. Built 2026-11-08 with a stand-in for BD (below). Next: the read-only BD API check, then Claude connects the real BD endpoints.
 
 ## Who
-New freelancers on www.lawfecta.co (the test site), later lawfecta.com. Plans in BD (website ID 24325): Free (3), Plus (7), Pro (8), Agency Business (9), Pro Founding Member (10), Agency Business Lifetime (11). The Lawfecta Team (owner) watches the runs.
+New freelancers on www.lawfecta.co (the live Lawfecta site), later lawfecta.com. Plans in BD (website ID 24325): Free (3), Plus (7), Pro (8), Agency Business (9), Pro Founding Member (10), Agency Business Lifetime (11). The Lawfecta Team (owner) watches the runs.
 
 ## What
 - Every freelancer signs up on Pro (8) with BD's 7-day no-card trial.

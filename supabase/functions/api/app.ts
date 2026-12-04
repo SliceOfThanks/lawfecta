@@ -4511,12 +4511,14 @@ async function proposalHelp(ctx: Ctx) {
   const g = gig.gig, pub = normalizePublic(g.public);
   const content = `The gig: ${g.title}\nTask: ${pub.task}\nOutcome: ${pub.outcome}\nSteps: ${pub.steps.join("; ")}\nTools: ${pub.tools.join(", ")}\nPractice area: ${pub.practice_area}\n\n` +
     `The freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}\n\nThe freelancer's notes: ${notes || "(none)"}`;
-  // Step 107: "Draft my proposal with DELA" asks for every box but the price and the days (full: true)
+  // Step 108: "Draft my proposal with DELA" asks for every box but the price and the days (full: true)
   const full = ctx.body.full === true;
   if (full && !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
   if (full && g.status !== "open") return json(ctx, { ok: false, reason: "gig_not_open" });
   const ai = await runAi(ctx, s, (full ? "propdraft:" : "prophelp:") + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), full ? PROPOSAL_DRAFT_SYSTEM : PROPOSAL_SYSTEM,
-    [{ role: "user", content: full ? content + `\nDone looks like: ${pub.outcome}\nUsual time the attorney names: ${pub.timing || "(not said)"}` : content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    [{ role: "user", content: full ? content + `\nDone looks like: ${pub.outcome}\nUsual time the attorney names: ${pub.timing || "(not said)"}` : content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    // Step 108 (AI review): a draft DELA's own check throws away is not counted against the member's DELA actions
+    full ? (text) => !!readProposalDraft(readJson(text)) : undefined);
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text) as Record<string, any> | null;
   if (!j) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
@@ -4529,7 +4531,7 @@ async function proposalHelp(ctx: Ctx) {
     questions: (Array.isArray(j.questions) ? j.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 2) });
 }
 
-// Step 107: "Draft an article with DELA". A freelancer whose plan may write community articles gives a topic and a few
+// Step 108: "Draft an article with DELA". A freelancer whose plan may write community articles gives a topic and a few
 // points; DELA drafts a title and the article from those and the freelancer's own profile. Nothing is kept or published:
 // the member copies it into the website's own article form.
 async function articleDraft(ctx: Ctx) {
@@ -4543,7 +4545,8 @@ async function articleDraft(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" });
   const content = `The topic: ${topic}\n\nThe freelancer's points:\n${notes}\n\nThe freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}`;
-  const ai = await runAi(ctx, s, "articledraft:" + (await sha256Hex(s.person_id + topic + notes)).slice(0, 40), ARTICLE_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  const ai = await runAi(ctx, s, "articledraft:" + (await sha256Hex(s.person_id + topic + notes)).slice(0, 40), ARTICLE_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    (text) => !!readArticleDraft(readJson(text))); // a draft that is too thin is not counted
   if (!ai.ok) return json(ctx, ai);
   const d = readArticleDraft(readJson(ai.text));
   if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });

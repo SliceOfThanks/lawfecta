@@ -108,7 +108,7 @@
       return a;
     }
     var f = [["home", "Home", "⌂"]];
-    // Step 107: freelancers have no Ask DELA page (Stacey 2026-12-04). An agency that hires keeps it, and the switch
+    // Step 108: freelancers have no Ask DELA page (Stacey 2026-12-04). An agency that hires keeps it, and the switch
     // fl_ask_page brings it back. DELA's help for a freelancer sits where they work: Profile, proposals, articles, Help.
     if (askPageOn()) f.push(["ask", "Ask DELA", "✦"]);
     f = f.concat([["profile", "Profile", "☺"], ["work", "Work", "▣"], ["earnings", "Earnings", "$"]]);
@@ -4403,7 +4403,7 @@
     hcAddress();
     el.appendChild(h("h1", { text: "Help Center" }));
     el.appendChild(h("p", { class: "dw-sub", text: me.side === "attorney" ? "Guides for the attorney workspace: what each feature is, why to use it, and how, step by step." : "Guides for the freelancer workspace: what each feature is, why to use it, and how, step by step." }));
-    // Step 107: an old link to the freelancer Ask DELA page lands here; say where DELA's help is now
+    // Step 108: an old link to the freelancer Ask DELA page lands here; say where DELA's help is now
     if (hc.moved) el.appendChild(hcMovedNote());
     el.appendChild(hcAskCard());
     var q = h("input", { type: "search", id: "hc-q", value: hc.q, placeholder: "Search the guides, for example \"payouts\" or \"post a gig\"", "aria-label": "Search the guides", style: "width:100%" });
@@ -4430,7 +4430,7 @@
     el.appendChild(helpLinks());
     return el;
   }
-  // Step 107: "Ask DELA how something works" at the top of the Help Center. The same free answers as Home's Ask DELA
+  // Step 108: "Ask DELA how something works" at the top of the Help Center. The same free answers as Home's Ask DELA
   // card (the guide: Lawfecta's key, a daily number, answered from these guides); no DELA actions are used.
   function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask DELA is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with DELA\" on your Profile, \"✦ Draft my proposal with DELA\" on a gig, and \"✦ Draft an article with DELA\" under \"Your articles\" on your Profile." }); }
   function hcAskCard() {
@@ -4444,6 +4444,7 @@
       var leftText = function (n) { return n > 0 ? n + " free " + (n === 1 ? "answer" : "answers") + " remaining today. Questions asked here do not use your DELA actions." : GUIDE_ERR.guide_cap; };
       var left = h("p", { class: "small muted", id: "hc-ask-left", style: "margin:8px 0 0", text: leftText(g.replies_left) });
       function ask() {
+        if (send.disabled) return; // one question at a time: a second Enter does not use a second free answer
         var text = q.value.trim();
         D.clear(answer);
         if (text.length < 2) { q.focus(); return; }
@@ -4531,7 +4532,7 @@
   function helpView() {
     if (helpOn()) return helpCenterView();
     var el = h("div", null, h("h1", { text: "Help" }));
-    // Step 107: the same note and question box when the Help Center is not on for this member
+    // Step 108: the same note and question box when the Help Center is not on for this member
     if (hc.moved) el.appendChild(hcMovedNote());
     el.appendChild(hcAskCard());
     el.appendChild(helpLinks());
@@ -5600,7 +5601,7 @@
         h("a", { class: "btn small blue", id: "pf-articles-write", href: r.articles_write, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
         r.articles_manage ? h("a", { class: "btn small ghost", id: "pf-articles-manage", href: r.articles_manage, target: "_blank", rel: "noopener" }, "Manage my articles") : null, see));
       card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
-      // Step 107: DELA drafts the article here; the member pastes it into the website's form
+      // Step 108: DELA drafts the article here; the member pastes it into the website's form
       if ((me.switches || {}).fl_writing_help && (me.switches || {}).ai_generation && me.side === "freelancer") card.appendChild(articleDraftBox());
     } else {
       if (r.articles_min_plan) card.appendChild(h("p", { class: "small", id: "pf-articles-plan", text: "Writing community articles on the Lawfecta website comes with the " + r.articles_min_plan + " membership or higher on the website." }));
@@ -5609,7 +5610,7 @@
     }
     return card;
   }
-  // Step 107: "Draft an article with DELA". A topic and a few points become a title and an article in two boxes the
+  // Step 108: "Draft an article with DELA". A topic and a few points become a title and an article in two boxes the
   // member can change and copy. DELA keeps nothing and publishes nothing.
   function articleDraftBox() {
     var AD_ERR = { feature_off: "This is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.", tell_us_more: "Give DELA a topic and at least two points of your own first.", no_credits_left: "You have used this month's DELA actions." };
@@ -11948,7 +11949,7 @@
       api.post("/proposals/help", { gig_id: g.id }).then(gigOk).then(function (x) { help.disabled = false; f.quals.value = x.qualifications; if (!f.included.value) f.included.value = x.included; D.toast(app, "DELA drafted this from your profile. Check it before sending."); }).catch(function (e) { help.disabled = false; gigFail(e); });
     });
     c.appendChild(agencyBox);
-    // Step 107: DELA drafts every box but the price and the days, from the gig and the freelancer's own profile. Only
+    // Step 108: DELA drafts every box but the price and the days, from the gig and the freelancer's own profile. Only
     // empty boxes are filled, and nothing is saved or sent.
     if ((me.switches || {}).fl_writing_help && (me.switches || {}).ai_generation) c.appendChild(proposalDraftBox(g, f));
     c.appendChild(h("div", { class: "row" }, field("Total price ($)", f.price), field("Days to deliver", f.days)));
@@ -11992,7 +11993,7 @@
     return c;
   }
 
-  // Step 107: "Draft my proposal with DELA" (docs/briefs/step-107-freelancer-ai-in-place.md)
+  // Step 108: "Draft my proposal with DELA" (docs/briefs/step-108-freelancer-ai-in-place.md)
   function proposalDraftBox(g, f) {
     var PD_ERR = { feature_off: "This is not on for your account yet.", gig_not_open: "This gig is not taking proposals.", no_credits_left: "You have used this month's DELA actions. You can still write the proposal yourself." };
     var BOXES = [["included", "What your price includes", f.included], ["excluded", "What it leaves out", f.excluded], ["schedule", "Schedule", f.schedule], ["qualifications", "Your relevant qualifications", f.quals], ["message", "Note to the attorney", f.message]];
@@ -12021,7 +12022,7 @@
     }
     go.addEventListener("click", function () { run(false); });
     return h("div", { class: "helpbox", id: "prop-draft", style: "margin:8px 0" },
-      h("p", { class: "small", style: "margin:0 0 6px", text: "Let DELA write a first draft from this gig and your profile. It fills only the boxes that are empty, never the price or the days, and never invents a qualification. Uses your DELA actions on Lawfecta's AI (none on your own key)." }),
+      h("p", { class: "small", style: "margin:0 0 6px", text: "Let DELA write a first draft from this gig and your profile. It fills only the boxes that are empty, never the price or the days, and never invents a qualification. Never enter sensitive data or client information. Uses your DELA actions on Lawfecta's AI (none on your own key)." }),
       notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg);
   }
 
@@ -19656,7 +19657,7 @@
 
   function draw() {
     applyTheme();
-    // Step 107: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
+    // Step 108: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
     if ((tab === "ask" || tab === "delegate") && me.side === "freelancer" && !askPageOn() && NL()) { tab = "help"; hc.slug = null; hc.moved = true; }
     if (tab !== "help" || hc.slug) hc.moved = false; // the note stays while the Help Center's first page is open, and goes with it
     // Step 96a: a new freelancer with an unfinished profile lands on the guided path once per visit, not on an empty Home

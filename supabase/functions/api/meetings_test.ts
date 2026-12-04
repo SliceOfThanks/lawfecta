@@ -114,6 +114,9 @@ Deno.test("the calendar file, next steps and Lawfecta's own links", () => {
   assert(ics.split("\r\n").every((l) => l.length <= 75), "lines are folded");
   assertEquals(readSteps('Sure: {"steps":[{"who":"freelancer","text":"Send a proposal"}]}'), [{ who: "freelancer", text: "Send a proposal" }]);
   assertEquals(withoutLawfectaLinks("Join https://meet.lawfecta.com/r/1 or https://www.lawfecta.co/dela", "meet.lawfecta.com").trim(), "Join  or");
+  // Step 108: a link to the old test address is no longer one of Lawfecta's own links, so it stays in the text
+  const goneLink = "https://www.hire" + "legalhelp.com/dela";
+  assert(withoutLawfectaLinks("See " + goneLink, "meet.lawfecta.com").includes(goneLink), "the old test address is not treated as Lawfecta's");
 });
 
 Deno.test("setup", async () => {

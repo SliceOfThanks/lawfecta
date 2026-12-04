@@ -1,4 +1,4 @@
-// Step 107 (docs/briefs/step-107-freelancer-ai-in-place.md): writing help where a freelancer works, through the real api
+// Step 108 (docs/briefs/step-108-freelancer-ai-in-place.md): writing help where a freelancer works, through the real api
 // and database, with an AI stand-in that tries to break the rules. The proposal draft never carries a price, a number of
 // days, a blank to fill in or contact details; the article draft keeps to the member's points, needs a plan that may
 // write articles, and is refused for attorneys. Typed notes go through the sensitive data check first. Nothing is saved.
@@ -53,6 +53,7 @@ async function member(k: number, plan: string, name: string): Promise<M> {
   await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, $3, 1, now() + interval '1 hour')", [await sessionHash(token), id, side]);
   return { token, id, bd };
 }
+const CLIENT_NOTE = "My client Jane Roe, date of birth 03/04/1980, case number 2024-CV-01234, needs this fast.";
 let att: M, fl: M, free: M;
 let gig = "", closed = "";
 let was: Array<{ key: string; state: string }> = [];
@@ -65,6 +66,9 @@ Deno.test("the rules in code: no price, no days, no blanks, no contact details; 
   assert(!d.qualifications.includes("a@b.co"), "contact details are removed");
   assertEquals(d.message, "", "a box with a blank to fill in is left empty");
   assertEquals(d.questions.length, 2);
+  // AI review of step 108: a price or a length of time in words, and a number of days in any box
+  const w = readProposalDraft({ included: "Call each client. All of this for four hundred dollars. Delivered in 3 days.", excluded: "No filings.", schedule: "Draft first. Done in five days.", qualifications: "Five years of intake. Ten firms." })!;
+  assertEquals([w.included, w.schedule, w.qualifications], ["Call each client.", "Draft first.", "Five years of intake. Ten firms."], "a price in words and days in any box are gone; years of experience stay");
   assertEquals(readProposalDraft({ excluded: "Only this" }), null, "an answer without the main boxes is not a draft");
   assertEquals(readProposalDraft(null), null);
   assertEquals(readArticleDraft({ title: "T", body: "Short." }), null, "a body that is not an article");
@@ -93,7 +97,7 @@ Deno.test("Draft my proposal: off until the switch is on, freelancers only, an o
   await pool.query("update feature_switches set state = 'everyone' where key = 'fl_writing_help'");
   assertEquals((await call("POST", "/proposals/help", att.token, { gig_id: gig, full: true })).status, 403, "an attorney");
   const c = (await call("POST", "/proposals/help", fl.token, { gig_id: closed, full: true })).body;
-  assert(c.ok !== true, "a gig that takes no proposals: " + JSON.stringify(c).slice(0, 200));
+  assertEquals([c.ok, c.reason], [false, "gig_not_open"], "a gig that takes no proposals: " + JSON.stringify(c).slice(0, 200));
   assertEquals(aiCalls, 0);
 });
 
@@ -110,6 +114,14 @@ Deno.test("Draft my proposal: every box but the price and the days, checked in c
   assert(prompts.at(-1)!.includes("Call new clients") && prompts.at(-1)!.includes("I can start Monday"), "the gig and the notes reach the AI");
   assert(await used(fl) > before, "it uses the member's DELA actions on Lawfecta's AI");
   assertEquals(Number((await one("select count(*) n from proposals where gig_id = $1", [gig])).n), 0, "no proposal was saved or sent");
+  // The same click again (a double click) does not use a second DELA action
+  const mid = await used(fl);
+  const again = (await call("POST", "/proposals/help", fl.token, { gig_id: gig, full: true, notes: "I can start Monday" })).body;
+  assertEquals([again.ok, await used(fl)], [true, mid], "the same request twice is counted once");
+  // Notes that look like client information ask first; after the member says it is not, the draft is written
+  const ci = (await call("POST", "/proposals/help", fl.token, { gig_id: gig, full: true, notes: CLIENT_NOTE })).body;
+  assertEquals([ci.ok, ci.reason], [false, "looks_like_client_info"], JSON.stringify(ci).slice(0, 200));
+  assertEquals((await call("POST", "/proposals/help", fl.token, { gig_id: gig, full: true, notes: CLIENT_NOTE, confirm_no_client_info: true })).body.ok, true, "after the member confirms, the draft is written");
   // The older button still drafts the qualifications alone
   const q = (await call("POST", "/proposals/help", fl.token, { gig_id: gig })).body;
   assertEquals([q.ok, q.qualifications, q.full], [true, "Five years of intake.", undefined]);
@@ -127,7 +139,15 @@ Deno.test("Draft an article: a plan that may write, the member's own points, che
   assertEquals([r.ok, r.title, r.questions.length], [true, "How I keep a discovery calendar from slipping", 1], JSON.stringify(r).slice(0, 300));
   assert(r.body.includes("## What I do each week") && !r.body.includes("fran@example.com"), "headings stay, contact details go");
   assertEquals(aiCalls, n + 1);
+  const u0 = await used(fl);
   assertEquals((await call("POST", "/articles/draft", fl.token, { topic: "Too thin to be an article", notes: "Too thin. One point only, nothing else to say." })).body.reason, "ai_failed", "an answer that is not an article is refused");
+  assertEquals(await used(fl), u0, "a draft DELA throws away is not counted against the member");
+  const u1 = await used(fl);
+  assertEquals((await call("POST", "/articles/draft", fl.token, body)).body.ok, true);
+  assertEquals(await used(fl), u1, "the same article request twice is counted once");
+  const ca = (await call("POST", "/articles/draft", fl.token, { ...body, notes: body.notes + " " + CLIENT_NOTE })).body;
+  assertEquals([ca.ok, ca.reason], [false, "looks_like_client_info"], JSON.stringify(ca).slice(0, 200));
+  assertEquals((await call("POST", "/articles/draft", fl.token, { ...body, notes: body.notes + " " + CLIENT_NOTE, confirm_no_client_info: true })).body.ok, true, "after the member confirms, the article is written");
   await pool.query("update feature_switches set state = 'off' where key = 'fl_writing_help'");
   assertEquals((await call("POST", "/articles/draft", fl.token, body)).body.reason, "feature_off");
 });

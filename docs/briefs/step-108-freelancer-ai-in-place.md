@@ -1,6 +1,6 @@
 # Feature brief: AI where freelancers work, and no Ask DELA page for them
 
-Step: 107   Spec references: step 45 and 77 (Ask DELA), step 8a part B (the helpers), step 4 (proposals), step 69 and "Write an article" (community articles), step 99 (Help Center), step 13 (the guide's free answers)
+Step: 108   Spec references: step 45 and 77 (Ask DELA), step 8a part B (the helpers), step 4 (proposals), step 69 and "Write an article" (community articles), step 99 (Help Center), step 13 (the guide's free answers)
 Status: approved to build. Stacey 2026-12-04, after Claude's review of the freelancer Ask DELA page: "yes, remove it and build all the helpers." Built in acceleration mode: Claude answered its own questions (below).
 
 ## What the review found (2026-12-04)

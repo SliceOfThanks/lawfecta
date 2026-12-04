@@ -1,4 +1,4 @@
-You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 107: freelancers no longer have an "Ask DELA" page (a freelancer who owns an agency that hires keeps it, and so do attorneys), the Help Center has a new question box "Ask DELA how something works", and a gig's proposal form has a new button "✦ Draft my proposal with DELA". Use only the made-up words in the steps. Do not send any proposal.
+You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 108: freelancers no longer have an "Ask DELA" page (a freelancer who owns an agency that hires keeps it, and so do attorneys), the Help Center has a new question box "Ask DELA how something works", and a gig's proposal form has a new button "✦ Draft my proposal with DELA". Use only the made-up words in the steps. Do not send any proposal.
 
 Logins (I log in for you each time; ask me when a step says so):
 - test freelancer: stacey+dela-freelancer@lawfecta.com (a freelancer on the Business plan who owns the agency "Roe Test Agency LLC", which hires)

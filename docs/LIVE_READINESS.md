@@ -1,5 +1,7 @@
 # Getting ready for Live (lawfecta.com)
 
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
 Checked by Claude on 2026-11-07. Live does not exist yet; nothing here changes the current Lawfecta site. This guide puts in one place what is ready, what Stacey does (in order), and what stays off on Live until a lawyer or a decision clears it. The detailed setup steps are in docs/STACEY_CHECKLIST.md (Parts C and D).
 
 ## 1. Where things stand

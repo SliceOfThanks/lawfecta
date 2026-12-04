@@ -1,5 +1,7 @@
 # Put the security page at /security (Brilliant Directories)
 
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
 The security page tells attorneys, freelancers and visitors how DELA protects their data. It has a form for security questions. Messages from the form go to the admin area (Security tab) and to the team's email. The page shows no email address.
 
 Anyone can open the page. Nobody has to log in.
@@ -7,7 +9,7 @@ Anyone can open the page. Nobody has to log in.
 Every number on the page (how many days links last, when files are deleted and so on) comes from your settings in the admin area. If you change a setting, the page changes by itself. You never edit the page to change a number.
 
 You do this once on each site:
-- Part 1: the test site, www.lawfecta.co. Do this now.
+- Part 1: the Lawfecta site, www.lawfecta.co (live, with real members). Do this now.
 - Part 2: the main site, lawfecta.com. Do this only when DELA launches there, not before.
 
 The widget file:
@@ -19,7 +21,7 @@ Copy every character, from the first line (`<?php`) to the last line (`</script>
 
 The page shows the version of DELA that is recorded as tested. If the page says "The security page could not load", the tested version does not have the page yet. Tell Claude.
 
-## Part 1. The test site (www.lawfecta.co)
+## Part 1. The Lawfecta site (www.lawfecta.co, live, with real members)
 
 ### Step 1. Make the widget
 1. Go to https://www.lawfecta.co/admin and log in as the site owner.

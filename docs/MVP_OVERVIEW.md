@@ -1,5 +1,7 @@
 # DELA MVP overview
 
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
 **Note of 2026-11-13.** This page was written on 2026-11-05 for a test site and a separate Live site. Since 2026-11-10 the pilot runs on one site, https://www.lawfecta.co. For where things stand today read STATUS.md; for what is left for Stacey, in order, read docs/STACEY_TODO.md; for the go-live steps read docs/PILOT_GO_LIVE.md. Built since this page was written: disputes (step 11), the DELA guide (step 13), the fee charged with each milestone (step 14, proven in Stripe's test mode), and the compact workspace (step 15: sidebar, phone bar, Account and security, the admin sidebar and "Needs attention").
 
 Written 2026-11-05. This is the whole picture in one place: what is built, what is in progress, what is next, what must be done before the MVP (beta) launch, and what waits until after it. Detail by step is in STATUS.md, and the working plan is docs/PLAN.md.
@@ -7,7 +9,7 @@ Written 2026-11-05. This is the whole picture in one place: what is built, what 
 Links on GitHub start with https://github.com/SliceOfThanks/lawfecta/blob/claude/step-2a-ai-keys-voice-files/ (written below as "GitHub:" and the file path).
 
 ## How to read this
-- Everything is on the test site (www.lawfecta.co), only for the access list. Live (lawfecta.com) is not set up and is unchanged.
+- Everything is on the Lawfecta site (www.lawfecta.co, live, with real members), only for the access list. Live (lawfecta.com) is not set up and is unchanged.
 - "Built" means built with Claude's tests passing. "Tested by you" means your ChatGPT or Claude in Chrome test passed.
 - Your decision of 2026-11-04 still stands: no beta users until hiring works end to end (gigs, proposals, meetings, agreements and payments).
 
@@ -17,7 +19,7 @@ Links on GitHub start with https://github.com/SliceOfThanks/lawfecta/blob/claude
 - Sign in through BD, the access list, roles, plans and limits, notices and the audit log. Tested by you.
 - The admin area, with Sign out. Release Control: push to Live, approval codes, go back. Tested by you; the real push waits for Live.
 - The safety kit: the rule checker, the AI review and the monthly health report. Your GitHub settings are still to turn on.
-- Two sites: www.lawfecta.co runs the test copy, and lawfecta.com gets Live at launch.
+- Two sites: www.lawfecta.co is the one live site, and lawfecta.com gets Live at launch.
 
 **AI and files**
 - Bring your own AI key (OpenAI or Claude), Ask DELA, talking to DELA, and Files. Tested by you; a real member key is not tested yet.

@@ -1,4 +1,4 @@
-// Browser test, step 107 (docs/briefs/step-107-freelancer-ai-in-place.md): a freelancer has no Ask DELA page; an old link
+// Browser test, step 108 (docs/briefs/step-108-freelancer-ai-in-place.md): a freelancer has no Ask DELA page; an old link
 // to it opens the Help Center, which has "Ask DELA how something works" (free answers from the guides). On a gig,
 // "Draft my proposal with DELA" fills only the empty boxes and never the price or the days. On the Profile, "Your
 // articles" has "Draft an article with DELA". Attorneys keep Ask DELA, and the switch brings the page back for freelancers.
@@ -81,10 +81,15 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     ok(t.includes("Ask DELA is now built into the places where you work"), "an old link to the page opens the Help Center and says where the help is");
     t = await waitFor(p, "Ask DELA how something works");
     ok(t.includes("free answers remaining today") && t.includes("do not use your DELA actions"), "the question box says the answers are free");
+    const leftBefore = parseInt(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-left").textContent), 10);
     await dela(p).locator("#hc-ask-q").fill("How do I send a proposal?");
-    await dela(p).locator("#hc-ask-send").click();
+    // Enter pressed twice in a row is one question and one free answer
+    await dela(p).locator("#hc-ask-q").press("Enter");
+    await dela(p).locator("#hc-ask-q").press("Enter");
     t = await waitFor(p, "Start with the first one");
-    ok(t.includes("Start with the first one"), "DELA answers in the Help Center");
+    await p.waitForTimeout(600);
+    const leftAfter = parseInt(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-left").textContent), 10);
+    ok(leftAfter === leftBefore - 1, "DELA answers in the Help Center, and Enter twice uses one free answer (" + leftBefore + " to " + leftAfter + ")");
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "freelancer-ai-help.png") });
     await s.ctx.close();
 
@@ -93,7 +98,7 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     p = s.page;
     t = await waitFor(p, "Your proposal");
     t = await waitFor(p, "Draft my proposal with DELA");
-    ok(t.includes("never the price or the days"), "the box says what DELA does not fill in");
+    ok(t.includes("never the price or the days") && t.includes("Never enter sensitive data or client information."), "the box says what DELA does not fill in and carries the sensitive data notice");
     await dela(p).locator('[aria-label="What it leaves out"]').fill("Travel is not included.");
     // Misuse: sensitive data in the notes is refused and nothing is drafted
     await dela(p).locator("#prop-draft-notes").fill("My SSN is 123-45-6789.");

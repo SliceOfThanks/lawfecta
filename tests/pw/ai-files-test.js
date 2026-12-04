@@ -276,8 +276,9 @@ async function listened(page, secs) {
     await s.ctx.close();
 
     // ---------- Freelancer: Claude key, no Files ----------
-    // Step 107: the freelancer Ask DELA page sits behind its own switch (off for members). This part keeps the page
+    // Step 108: the freelancer Ask DELA page sits behind its own switch (off for members). This part keeps the page
     // itself tested, so the switch is on here and off again when the part ends.
+    const askWas = ((await sql("select state from feature_switches where key = 'fl_ask_page'"))[0] || { state: "off" }).state;
     await sql("update feature_switches set state = 'everyone' where key = 'fl_ask_page'; select 1");
     s = await open(browser, "DELA-App", 2101);
     t = await text(s.page);
@@ -306,7 +307,7 @@ async function listened(page, secs) {
     t = await waitFor(s.page, "Lawfecta's speech to text was used");
     ok(true, "talking on a Claude key says Lawfecta's speech to text was used");
     await s.ctx.close();
-    await sql("update feature_switches set state = 'off' where key = 'fl_ask_page'; select 1");
+    await sql(`update feature_switches set state = '${askWas}' where key = 'fl_ask_page'; select 1`);
 
     // ---------- Step 62: the Members page inside DELA, for the Lawfecta Team ----------
     await makeMember(2103, "attorney", "att_free");

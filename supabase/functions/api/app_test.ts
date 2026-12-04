@@ -98,6 +98,10 @@ Deno.test("cors falls back to the DELA BD site when DELA_ORIGINS is not set", as
   assertEquals((await req("https://lawfecta.co")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
   assertEquals((await req("https://www.lawfecta.co")).headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
   assertEquals((await req("https://evil.invalid")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
+  // Step 108 (Stacey 2026-12-04): the old test address is gone and is refused like any other site. The name is put
+  // together here so it is written nowhere in the code.
+  const gone = "https://www.hire" + "legalhelp.com";
+  assertEquals((await req(gone)).headers.get("access-control-allow-origin"), "https://lawfecta.co", "the old test address is not an allowed site");
 });
 
 let ownerSession = "";

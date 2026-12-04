@@ -2,8 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-04): step 107, no Ask DELA page for freelancers, AI help where they work, and one site only
-Stacey 2026-12-04: the freelancer Ask DELA page has no purpose; build the helpers; the old test address is gone, Lawfecta only. Brief: docs/briefs/step-107-freelancer-ai-in-place.md (12 questions answered by Claude in acceleration mode). Check file: docs/tests/step-107-freelancer-ai-chatgpt-prompt.md. Needs real use: PILOT_CHECKS 107-1 to 107-3. Open with Stacey: CLAUDE.md still describes "Staging first" and two Supabase projects; with one site she decides whether those rules are rewritten. Next ideas: a helper for Community topics if members ask; a test account whose website plan may write articles.
+## Newest (2026-12-04): step 108, no Ask DELA page for freelancers, AI help where they work, and one site only
+Stacey 2026-12-04: the freelancer Ask DELA page has no purpose; build the helpers; the old test address is gone, Lawfecta only. Brief: docs/briefs/step-108-freelancer-ai-in-place.md (12 questions answered by Claude in acceleration mode). Check file: docs/tests/step-108-freelancer-ai-chatgpt-prompt.md. Needs real use: PILOT_CHECKS 108-1 to 108-3. Open with Stacey: CLAUDE.md still describes "Staging first" and two Supabase projects; with one site she decides whether those rules are rewritten. Next ideas: a helper for Community topics if members ask; a test account whose website plan may write articles.
 
 ## Newest (2026-12-01): step 105, monthly document export limits for attorneys, RELEASED (9655cac, migration 0215; counting on)
 Free 3, Plus 15, Pro 30, Business unlimited; one document counts once a month. Brief docs/briefs/step-105-export-limits.md. Tested by Claude (API, database, browser and a live rolled-back check); Stacey asked not to run the check file docs/tests/step-105-export-limits-chatgpt-prompt.md. Step 105b adds the "exports left" line under the export buttons (migration 0225) and the pricing widget handoff docs/handoffs/DELA-Export-Limits-for-Pricing-Widgets.md. Counting is on for members since the release.
@@ -235,7 +235,7 @@ Talent search by the website's categories and the category picker on the freelan
 The MVP is on the test site. Before launch, make the 24 fixes from the launch review, in the order given in docs/HANDOFF.md (money safety, disputes, the guide, the Pro trial check, the first push to Live). Then the AI review workflow, the release record, and one ChatGPT money test once Stripe's test keys are in.
 
 ## Decisions for this plan (Stacey 2026-11-04)
-- Beta users wait for hiring. Nobody outside the test accounts uses DELA until matching, gigs, proposals, meetings and payments (Steps 4 to 6) are built and tested. Everything stays on the test site (www.lawfecta.co) until then.
+- Beta users wait for hiring. Nobody outside the test accounts uses DELA until matching, gigs, proposals, meetings and payments (Steps 4 to 6) are built and tested. Everything stays on the Lawfecta site (www.lawfecta.co, live, with real members) until then.
 - Meetings stay on Vectera. Branded rooms and join links run on Vectera. Automatic transcripts and off-platform monitoring are built around what Vectera allows (see Step 5).
 
 ## 1. Where things stand

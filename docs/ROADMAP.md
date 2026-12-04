@@ -1,6 +1,8 @@
 # DELA Phase 1 roadmap
 
-Each step: feature brief and Stacey's answers, build on the test site (www.lawfecta.co), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
+Each step: feature brief and Stacey's answers, build on the Lawfecta site (www.lawfecta.co, live, with real members), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
 Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 | Step | What | Status |
