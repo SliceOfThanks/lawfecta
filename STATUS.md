@@ -7,6 +7,10 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Michelle's attorney onboarding test (2026-12-04)
+- Handoff: docs/handoffs/Michelle-Attorney-Onboarding-Test-Handoff.docx (and .md). Made-up attorney Dana Whitcombe, Whitcombe Family Law PLLC; first document is a Blue.cc playbook (Blue.cc pasted as a tool on screen 3).
+- michelle@teamlawfecta.com put on test_members (att_free) until 2026-12-18 with dela_test_member_set. Report not back yet. Deleting the account afterwards needs Stacey's word.
+
 ## Platform fee is 5% on every plan, HARD RULE (Stacey 2026-12-01)
 - 5% for attorneys, freelancers and agencies on every plan. No plan lowers it; only a custom plan Stacey creates can differ. Written into CLAUDE.md (Safety rules).
 - Cause of the wrong lower fees in the pricing widgets: they were built on claude/kind-archimedes-x1917a from GitHub's main branch, which is a month old and still holds the old fees. Staging and the site were already 5% (checked 2026-12-01: all eight approved plan versions at 500).
