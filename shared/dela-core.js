@@ -448,6 +448,13 @@
       not_your_own: "Someone else on the Lawfecta Team has to check your own profile.",
       not_verified_yet: "That license is not verified yet.",
       directory_unreachable: "Your Lawfecta listing could not be reached just now. Try again in a minute, or fill in the form yourself.",
+      bad_area: "That area is not one of the Library areas. Choose an area from the list.",
+      last_area: "Keep at least one area turned on. Turn on another area first.",
+      area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
+      needs_area: "Choose an area for this playbook before it is approved.",
+      stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
+      manual_kept: "The area a person chose stays. DELA does not replace it.",
+      areas_off: "Library areas are not turned on.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
