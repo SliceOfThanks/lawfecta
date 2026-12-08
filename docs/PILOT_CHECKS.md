@@ -363,3 +363,12 @@ How to read the "State" column:
 | 108-1 | A real freelancer drafts a proposal with "✦ Draft my proposal with DELA", edits it, sets the price and days and sends it; the draft holds no price, no contact details and nothing they have not done | A member report, or check file step-108-freelancer-ai, steps 6 to 9 | Not yet | Built 2026-12-04. The browser tests use a stand-in for the AI; what the real AI writes was not seen |
 | 108-2 | A freelancer whose website plan may write articles sees "✦ Draft an article with DELA" under "Your articles", gets a title and an article, and pastes them into the website's form | A member on a paid freelancer website plan | Not yet | None of the three test accounts has a website plan that may write articles (website plan 3 or 12), so the check file can only see the upgrade line |
 | 108-3 | A freelancer who used the old Ask DELA page finds the Help Center box and the writing buttons, and nobody asks where the page went | Member questions to the Team | Not yet | The switch "Ask DELA page for freelancers" brings the page back without a release |
+
+## Step 109: DELA actions meter in the sidebar (2026-12-08)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 109-1 | An attorney sees the "DELA actions" box in the left menu with the right percentage | Stacey or the ChatGPT check (docs/tests/step-109-usage-in-sidebar-chatgpt-prompt.md) reads the same count in the box and on Settings, Subscription, "Usage & Limits" | Not yet | Behind the switch usage_sidebar ("Access list" until Stacey opens it). |
+| 109-2 | The box moves after a real Ask DELA answer, without a page reload | The grey line goes up by the cost of the answer | Not yet | Claude's browser test covers it with a stand-in AI; the real AI has not been seen. |
+| 109-3 | On a real phone the box is the first item under "More" | A member or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
+

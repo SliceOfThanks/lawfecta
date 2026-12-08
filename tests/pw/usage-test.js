@@ -32,6 +32,7 @@ async function text(page) {
   return page.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText);
 }
 const dela = (page) => page.locator(".dela-host");
+const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("root", "arg", "return (" + f + ")(root, arg)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
 async function waitFor(page, words, ms) {
   const end = Date.now() + (ms || 8000);
   let t = "";
@@ -82,6 +83,98 @@ const ATT = 4200, TEAM = 4201;
     ok(t.includes("4 of 3 saved") && t.includes("40 of 50 this month") && t.includes("of 1 GB used") && t.includes("DELA actions reset on"), "the Usage page: three counts and the reset date");
     ok(await dela(p).getByRole("progressbar").count() === 3, "three progress bars");
     ok(!t.includes("read-only"), "nothing is read-only while blocking is off");
+
+    // ---------- Step 109: with the switch usage_sidebar on, the count is a percentage meter in the sidebar ----------
+    const nlWas = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('new_layout', 'ask_dela_workspace', 'usage_sidebar')"))[0].sw;
+    ok(nlWas.usage_sidebar === "off", "the switch usage_sidebar starts off");
+    // Switch off: the compact workspace keeps the line at the bottom of the page and has no meter
+    await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'ask_dela_workspace'); select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    t = await waitFor(p, "DELA actions: 40 of 50 this month");
+    ok(await inShadow(p, (root) => !!root.querySelector(".nl-side") && !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "switch off: the sidebar has no meter and the line at the bottom stays");
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar'; select 1");
+    const shown = (page, sel) => page.waitForFunction((q) => { const h = document.querySelector(".dela-host"); return !!(h && h.shadowRoot && h.shadowRoot.querySelector(q)); }, sel);
+    const meter = (page, where) => page.evaluate((sel) => { const b = document.querySelector(".dela-host").shadowRoot.querySelector(sel + " .nl-usage"); if (!b) return null; const r = b.getBoundingClientRect(), bar = b.querySelector(".bar"), ring = b.querySelector(".usage-ring"); if (!bar) return { hidden: b.hidden }; const fill = bar.firstChild;
+      return { hidden: b.hidden, text: b.innerText.replace(/\s+/g, " ").trim(), tip: b.getAttribute("data-tip"), label: b.getAttribute("aria-label"), now: bar.getAttribute("aria-valuenow"), barShown: getComputedStyle(bar).display !== "none", ringShown: getComputedStyle(ring).display !== "none", ringText: ring.textContent.trim(),
+        fill: getComputedStyle(fill).backgroundColor, w: Math.round(r.width), bottom: r.bottom, sepTop: b.nextElementSibling ? b.nextElementSibling.getBoundingClientRect().top : 0 }; }, where || ".nl-side");
+    for (const tb of ["home", "talent", "library"]) {
+      await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=${tb}`);
+      await shown(p, ".nl-side .nl-usage:not([hidden])");
+      const m = await meter(p);
+      ok(m.text === "DELA actions 80% used 40 of 50 this month" && m.now === "80" && m.barShown && !m.ringShown, "the sidebar meter on " + tb + ": " + m.text);
+      ok(m.tip === "DELA actions: 40 of 50 this month (80% used)" && m.label === m.tip + ". Open Usage & Limits", "the meter's spoken name has the count, the percentage and where it leads");
+      ok(await inShadow(p, (root) => root.querySelectorAll(".usage-meter").length === 0) && !(await text(p)).includes("DELA actions: 40 of 50"), "no usage line at the bottom of the page in the compact workspace (" + tb + ")");
+      ok(m.bottom <= m.sepTop && await inShadow(p, (root) => { const it = [...root.querySelectorAll(".nl-side .nl-item")].map((x) => x.innerText.trim()); const i = it.findIndex((x) => x.startsWith("DELA actions")); return it[i + 1] === "Settings" && it[i + 2] === "Help" && it[i + 3] === "Collapse sidebar"; }), "the meter sits right above Settings, Help and Collapse sidebar");
+    }
+    await p.screenshot({ path: path.join(SHOTS, "usage-sidebar-open.png") });
+    // Folded: a ring with the percentage; the words come back on Expand
+    await click(p, "Collapse sidebar");
+    await shown(p, ".nl-side.mini .nl-usage:not([hidden])");
+    let m5 = await meter(p);
+    ok(m5.ringShown && !m5.barShown && m5.ringText === "80%" && m5.w === 44, "folded, the meter is a 44-pixel ring that says 80%");
+    await p.screenshot({ path: path.join(SHOTS, "usage-sidebar-folded.png") });
+    await dela(p).getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await shown(p, ".nl-side:not(.mini) .nl-usage:not([hidden])");
+    // The colors: yellow from the warning level, red at the limit
+    for (const [used, pc, sub, rgb] of [[10, 20, "10 of 50 this month", "brand"], [45, 90, "45 of 50 this month", "rgb(217, 164, 0)"], [50, 100, "None left this month", null], [60, 100, "None left this month", null]]) {
+      await sql(`update quota_usage set used = ${used} where person_id = '${ids.att}' and feature_key = 'ai.runs' and period_start = dela_period_start('month'); select 1`);
+      await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+      await shown(p, ".nl-side .nl-usage:not([hidden])");
+      m5 = await meter(p);
+      const tone = await inShadow(p, (root, v) => { const x = document.createElement("i"); x.style.background = v; root.querySelector(".dela").appendChild(x); const c = getComputedStyle(x).backgroundColor; x.remove(); return c; }, rgb === "brand" ? "var(--brand)" : rgb || "var(--bad)");
+      ok(m5.text === `DELA actions ${pc}% used ${sub}` && m5.now === String(pc) && m5.fill === tone, `${used} of 50 used: ${m5.text}, bar ${m5.fill}`);
+    }
+    await sql(`update quota_usage set used = 40 where person_id = '${ids.att}' and feature_key = 'ai.runs' and period_start = dela_period_start('month'); select 1`);
+    // One click opens Settings, Subscription, Usage & Limits
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await shown(p, ".nl-side .nl-usage:not([hidden])");
+    await dela(p).locator(".nl-side .nl-usage").click();
+    t = await waitFor(p, "Your plan usage");
+    ok(await dela(p).locator("#sub-tab-usage[aria-selected=true]").count() === 1 && t.includes("40 of 50 this month"), "the meter opens Usage & Limits with the same count");
+    // After an Ask DELA answer the meter shows the new count without a reload
+    await click(p, "Ask DELA");
+    await waitFor(p, "What DELA is using");
+    await dela(p).getByLabel("Your message", { exact: true }).fill("Please ask me what you need about intake");
+    await click(p, "Send");
+    await p.waitForFunction(() => { const h = document.querySelector(".dela-host"), b = h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side .nl-usage"); return b && !b.hidden && !b.innerText.includes("40 of 50"); }, null, { timeout: 20000 });
+    m5 = await meter(p);
+    const usedNow = (await sql(`select used from quota_usage where person_id = '${ids.att}' and feature_key = 'ai.runs' and period_start = dela_period_start('month')`))[0].used;
+    ok(usedNow > 40 && m5.text.includes(usedNow + " of 50 this month") && m5.text.includes((usedNow * 2) + "% used"), "after an Ask DELA answer the sidebar meter moved to " + m5.text + " without a reload");
+    await sql(`update quota_usage set used = 40 where person_id = '${ids.att}' and feature_key = 'ai.runs' and period_start = dela_period_start('month'); select 1`);
+    // A phone has no sidebar: the meter is the first thing in the More menu, and it leads to the same place
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await text(p);
+    await dela(p).locator(".nl-bar").getByRole("button", { name: "More", exact: true }).click();
+    await shown(p, ".nl-sheet .nl-usage:not([hidden])");
+    m5 = await meter(p, ".nl-sheet");
+    ok(m5.text === "DELA actions 80% used 40 of 50 this month" && await inShadow(p, (root) => { const bs = root.querySelectorAll(".nl-sheet button"); return bs[1].classList.contains("nl-usage"); }), "on a phone the meter is the first item of the More menu: " + m5.text);
+    await p.screenshot({ path: path.join(SHOTS, "usage-more-phone.png") });
+    await dela(p).locator(".nl-sheet .nl-usage").click();
+    t = await waitFor(p, "Your plan usage");
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-sheet")), "tapping it closes the menu and opens Usage & Limits");
+    await p.setViewportSize({ width: 1200, height: 900 });
+    // A plan with no limit on DELA actions, and the freelancer side, have no meter
+    const d109 = (await sql(`select dela_admin_plan_draft('${ids.team}', 'att_free', '{"features":{"att.playbooks_saved":{"enabled":true,"limit":3},"ai.runs":{"enabled":true,"limit":null},"storage.mb":{"enabled":true,"limit":1024}}}') r`))[0].r;
+    await sql(`select dela_admin_plan_approve('${ids.team}', ${d109.version_id}); select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await text(p); await p.waitForTimeout(800);
+    ok((await meter(p)).hidden && await inShadow(p, (root) => getComputedStyle(root.querySelector(".nl-side .nl-usage")).display === "none"), "no meter when the plan has no limit on DELA actions");
+    const d109b = (await sql(`select dela_admin_plan_draft('${ids.team}', 'att_free', '{"features":{"att.playbooks_saved":{"enabled":true,"limit":3},"ai.runs":{"enabled":true,"limit":50},"storage.mb":{"enabled":true,"limit":1024}}}') r`))[0].r;
+    await sql(`select dela_admin_plan_approve('${ids.team}', ${d109b.version_id}); select 1`);
+    await sql(`select dela_ensure_side('${ids.att}', 'freelancer', 'fl_free', 'staff_grant')`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+    await shown(p, ".nl-side .nl-usage:not([hidden])");
+    await dela(p).getByRole("button", { name: "Freelancer", exact: true }).first().click();
+    await p.waitForFunction(() => { const h = document.querySelector(".dela-host"); return !!(h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side") && !h.shadowRoot.querySelector(".nl-side").innerText.includes("Talent")); });
+    await p.waitForTimeout(800);
+    ok(await inShadow(p, (root) => !!root.querySelector(".nl-side") && !root.querySelector(".nl-usage")) && !(await text(p)).includes("DELA actions"), "the freelancer side of the same person has no DELA actions meter");
+    await dela(p).getByRole("button", { name: "Attorney", exact: true }).first().click();
+    await shown(p, ".nl-side .nl-usage:not([hidden])");
+    for (const k of Object.keys(nlWas)) await sql(`update feature_switches set state = '${nlWas[k]}' where key = '${k}'; select 1`);
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    t = await waitFor(p, "DELA actions: 40 of 50 this month");
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "the old layout has no sidebar and keeps the line at the bottom of the page");
 
     // ---------- Blocking on: the read-only document and the pop-up ----------
     await sql("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'; select 1");

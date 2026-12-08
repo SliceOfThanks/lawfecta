@@ -33,3 +33,6 @@ Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or fro
 ## From the AI credits chat (step 106, 2026-12-01)
 - "Use your own AI key" (own-ai-key), under "Rules and common mistakes", add: "Voice notes are the one exception. With a Claude key, or a key set for chat and documents only, DELA turns your voice notes into text on Lawfecta's AI, and each one uses 1 DELA action." This is how DELA works today (dela_ai_route, migration 0014); the article does not say it yet.
 - No article lists the monthly DELA actions per plan, so the new freelancer numbers (step 106) need no article change.
+
+## From the sidebar usage meter chat (step 109, 2026-12-08)
+- "DELA actions and your usage" (dela-actions-and-usage), under "How to use it", once the switch usage_sidebar is on for everyone, add as the first step: "Look at the **DELA actions** box at the bottom of the menu on the left, above **Settings**. It shows the share of this month's actions you have used. The bar turns yellow when you are near the limit and red when none are left. Click it to open **Usage & Limits**." On a phone the box is the first item under **More**. Until the switch is on, the article is right as it is.
