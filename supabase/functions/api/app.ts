@@ -1228,6 +1228,9 @@ async function library(ctx: Ctx) {
     }
     list.areas_on = true;
     list.areas = (await rpc(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
+    const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
 }

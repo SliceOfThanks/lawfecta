@@ -84,6 +84,7 @@ jobs:
           SHOTS=shots node tests/pw/layout-test.js
           SHOTS=shots node tests/pw/appearance-test.js
           SHOTS=shots node tests/pw/library-ws-test.js
+          SHOTS=shots node tests/pw/library-areas-test.js
           SHOTS=shots node tests/pw/disputes-test.js
           SHOTS=shots node tests/pw/guide-test.js
           SHOTS=shots node tests/pw/help-test.js

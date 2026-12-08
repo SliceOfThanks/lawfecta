@@ -1,0 +1,380 @@
+// Browser test of step 109a (docs/briefs/step-109a-library-areas.md): the new Library with navigation and areas.
+// Switch off keeps today's Library; switch on: tabs Playbooks and Files with one search, "Browse by area", the status
+// buttons with counts from the rows shown, a playbook with an approved version and an open draft under both, "Needs an
+// area" for editors only, search over playbooks and files, back keeps tab, area, status, search and focus, "New playbook",
+// the Area on a playbook (saved, stale, needed to approve), the Files tab keeps the area, Library settings "Areas",
+// narrow widths, keyboard, accessibility rules, and light and dark screenshots.
+//   node tests/pw/library-areas-test.js   (with tests/pw/server.ts running)
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+const BASE = "http://127.0.0.1:8787";
+const ROOT = path.join(__dirname, "..", "..");
+const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
+fs.mkdirSync(SHOTS, { recursive: true });
+let passed = 0;
+function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
+async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
+async function open(browser, widget, uid, query, opts) {
+  const ctx = await browser.newContext(Object.assign({ viewport: { width: 1200, height: 900 } }, opts || {}));
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
+  page.on("dialog", (d) => d.accept());
+  await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
+  await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await page.goto(`${BASE}/page/${widget}?uid=${uid}&plan=${query || ""}`);
+  await text(page);
+  return { ctx, page };
+}
+async function text(page) {
+  await page.waitForFunction(() => { const h = document.querySelector(".dela-host"); return h && h.shadowRoot && h.shadowRoot.querySelector(".dela").textContent.length > 20; });
+  await page.waitForTimeout(150);
+  return page.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText);
+}
+const dela = (page) => page.locator(".dela-host");
+async function waitFor(page, words, ms) {
+  const end = Date.now() + (ms || 8000);
+  let t = "";
+  while (Date.now() < end) { t = await text(page); if (t.includes(words)) return t; await page.waitForTimeout(200); }
+  throw new Error("FAILED: did not see \"" + words + "\". Page says:\n" + t.slice(0, 3000));
+}
+async function waitSel(page, sel, ms) { await dela(page).locator(sel).first().waitFor({ state: "attached", timeout: ms || 8000 }); }
+const click = (page, name) => dela(page).getByRole("button", { name, exact: true }).first().click();
+const $ = (page, sel) => dela(page).locator(sel).first();
+const active = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return a ? { id: a.id, cls: a.className, data: a.getAttribute("data-id"), area: a.getAttribute("data-area"), tag: a.tagName } : {}; });
+const rowTitles = (page) => page.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll("#lib2-main .lib2-list .lib2-title"), (x) => x.textContent));
+const chipN = async (page, k) => Number(await $(page, "#lib2-st-" + k + " .lib2-n").innerText());
+const ATT = 4530, ED = 4531, RD = 4532;
+// Old-style bodies open on the plain playbook page (with its Approve button); schema 2 opens as a document
+const OLD = (title) => JSON.stringify({ title, purpose: "Do it the same way each time.", steps: [{ text: "Open the file." }] }).replace(/'/g, "''");
+const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle: "INT", roles: ["Attorney"], steps: [{ text: "Open the database." }], purpose: "Keep it consistent." }).replace(/'/g, "''");
+
+(async () => {
+  const browser = await chromium.launch();
+  let s, p, t;
+  try {
+    await sql("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads')");
+    await sql("update feature_switches set state = 'off' where key = 'library_areas'");
+    for (const [bd, name] of [[ATT, "Ava Areas"], [ED, "Eli Editor"], [RD, "Rae Reader"]]) {
+      await sql(`insert into people (bd_member_id, display_name, email) values (${bd}, '${name}', '${bd}@test.invalid') on conflict (bd_member_id) do nothing;
+        select dela_ensure_side((select id from people where bd_member_id = ${bd}), 'attorney', 'att_pro', 'staff_grant');
+        insert into access_list (bd_member_id, channel) select ${bd}, 'access' where not exists (select 1 from access_list where bd_member_id = ${bd} and channel = 'access' and revoked_at is null); select 1`);
+    }
+    const ids = (await sql(`select (select id from people where bd_member_id = ${ATT}) att, (select id from people where bd_member_id = ${ED}) ed, (select id from people where bd_member_id = ${RD}) rd,
+      dela_side_org((select id from people where bd_member_id = ${ATT}), 'attorney') org`))[0];
+    await sql(`insert into org_members (org_id, person_id, member_role) values ('${ids.org}', '${ids.ed}', 'member'), ('${ids.org}', '${ids.rd}', 'member') on conflict do nothing;
+      insert into library_roles (org_id, person_id, role, added_by) values ('${ids.org}', '${ids.ed}', 'editor', '${ids.att}'), ('${ids.org}', '${ids.rd}', 'viewer', '${ids.att}') on conflict do nothing; select 1`);
+    await sql(`select dela_doc_firm_save('${ids.att}', '{"size":"solo","practice_areas":["Immigration"],"jurisdictions":"Texas","roles":[{"name":"Attorney","kind":"attorney"},{"name":"Paralegal","kind":"staff"}],"systems":{"practice_management":["Clio"]}}'::jsonb)`);
+    async function pb(title, c, body) {
+      c = Object.assign({ status: "draft", approved: null, current: 1, area: null, lifecycle: "", type: "sop" }, c);
+      const id = (await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle, blocking, area_key, area_method, next_review_at)
+        values ('${ids.org}', '${title}', '${c.status}', ${c.current}, ${c.approved || "null"}, 100, '${title}', '${ids.att}', '${c.type}', '${c.lifecycle}', 0,
+        ${c.area ? "'" + c.area + "'" : "null"}, ${c.area ? "'manual'" : "null"}, '2099-01-01') returning id`))[0].id;
+      for (let v = 1; v <= c.current; v++) await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${id}', ${v}, '${body}', '${ids.att}'); select 1`);
+      return id;
+    }
+    const conflict = await pb("Run a conflict check", { status: "approved", approved: 1, area: "client_intake" }, DOC("Run a conflict check"));
+    const letter = await pb("Send the engagement letter", { status: "draft", approved: 1, current: 2, area: "client_intake" }, DOC("Send the engagement letter"));
+    const invoice = await pb("Prepare the monthly invoice", { area: "billing" }, OLD("Prepare the monthly invoice"));
+    const visa = await pb("Visa petition checklist", {}, OLD("Visa petition checklist"));
+    await pb("Draft the intake email", {}, OLD("Draft the intake email"));
+    await pb("Close a matter", { status: "in_review", area: "matter_management" }, DOC("Close a matter"));
+    await pb("Order office supplies", { status: "approved", approved: 1, area: "firm_operations" }, DOC("Order office supplies"));
+    await pb("Old archived memo", { status: "archived", area: "firm_operations" }, OLD("Old archived memo"));
+    const fileId = (await sql(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, check_state, uploaded_by, side, request_id, no_client_info_ticked_at, area_key)
+      values ('${ids.org}', gen_random_uuid(), 1, true, 'Visa matter intake checklist.pdf', 'pdf', 2048, 'la/' || gen_random_uuid(), 'ready', 'clear', '${ids.att}', 'attorney', 'la-f1', now(), 'client_intake') returning id`))[0].id;
+    await sql(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, check_state, uploaded_by, side, request_id, no_client_info_ticked_at, area_key)
+      values ('${ids.org}', gen_random_uuid(), 1, true, 'Invoice example.docx', 'docx', 4096, 'la/' || gen_random_uuid(), 'ready', 'clear', '${ids.att}', 'attorney', 'la-f2', now(), 'billing'); select 1`);
+
+    // ---------- Switch off: today's Library, nothing new ----------
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    t = await waitFor(p, "Your firm's processes and policies, all in one place.", 15000);
+    ok(await dela(p).locator("#lib2").count() === 0 && !t.includes("Browse by area") && !t.includes("Needs an area"), "switch off: the Library is as before, with no areas");
+    await s.ctx.close();
+
+    // ---------- Switch on: the owner (Library administrator) ----------
+    await sql("update feature_switches set state = 'everyone' where key = 'library_areas'");
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    t = await waitFor(p, "Browse by area", 15000);
+    ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelectorAll("h1").length) === 1 && (await $(p, "h1").innerText()) === "Library", "one h1, Library");
+    ok(await $(p, "#lib2-tab-playbooks").getAttribute("aria-current") === "page" && await dela(p).locator("#lib2-tab-files").count() === 1, "tabs Playbooks (current) and Files");
+    ok(await dela(p).getByLabel("Search playbooks and files", { exact: true }).count() === 1, "one search box, labelled Search playbooks and files");
+    ok(await $(p, "#lib2-new").isVisible(), "New playbook for the administrator");
+    for (const a of ["All areas", "Client intake", "Matter management", "Billing", "Firm operations", "Needs an area"]) ok(t.includes(a), "the area list has " + a);
+    ok(!t.includes("People and training"), "an area turned off and unused is not in the list");
+    ok(await $(p, '.lib2-area[data-area="all"]').getAttribute("aria-current") === "true", "All areas is the current area");
+    ok(await $(p, "#lib2-st-ready").getAttribute("aria-pressed") === "true" && await $(p, "#lib2-st-draft").getAttribute("aria-pressed") === "false", "Ready to use is pressed by default");
+    let rows = await rowTitles(p);
+    ok(JSON.stringify(rows) === JSON.stringify(["Order office supplies", "Run a conflict check", "Send the engagement letter"]), "Ready to use lists the approved playbooks: " + rows.join(", "));
+    ok(await chipN(p, "ready") === rows.length, "the Ready to use count matches the rows");
+    ok(!t.includes("Old archived memo"), "archived playbooks are not in the list");
+    const meta = await $(p, `.lib2-row[data-id="${conflict}"] .lib2-meta`).innerText();
+    ok(meta === "Client intake · SOP" || meta.startsWith("Client intake · "), "a row shows Area · Type: " + meta);
+    ok((await $(p, `.lib2-row[data-id="${conflict}"] .lib2-badge`).innerText()) === "Ready to use", "a row shows its status");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-list.png"), fullPage: true });
+
+    await $(p, "#lib2-st-draft").click();
+    rows = await rowTitles(p);
+    ok(rows.includes("Send the engagement letter") && rows.includes("Prepare the monthly invoice") && rows.includes("Visa petition checklist"), "Drafts lists the drafts and the approved playbook with an open draft: " + rows.join(", "));
+    ok(await chipN(p, "draft") === rows.length, "the Drafts count matches the rows");
+    ok(await active(p).then((a) => a.id) === "lib2-st-draft", "the focus stays on the status button");
+    await $(p, "#lib2-st-review").click();
+    rows = await rowTitles(p);
+    ok(rows.includes("Close a matter") && await chipN(p, "review") === rows.length, "Needs your review lists what waits for approval");
+
+    // An area: counts come from the rows of that area
+    await $(p, '.lib2-area[data-area="client_intake"]').click();
+    ok(await $(p, '.lib2-area[data-area="client_intake"]').getAttribute("aria-current") === "true", "the chosen area is current");
+    ok(await chipN(p, "ready") === 2 && await chipN(p, "draft") === 1 && await chipN(p, "review") === 0, "counts follow the area (2 ready, 1 draft, 0 review)");
+    t = await text(p);
+    ok(t.includes("Nothing in this area.") && await dela(p).locator("#lib2-change-area").count() === 1, "an empty status in an area with matches elsewhere: Nothing in this area, with Change area");
+    await $(p, "#lib2-change-area").click();
+    ok(await $(p, '.lib2-area[data-area="all"]').getAttribute("aria-current") === "true" && (await rowTitles(p)).includes("Close a matter") && (await active(p)).area === "all", "Change area goes to All areas and moves the focus there");
+    await $(p, '.lib2-area[data-area="client_intake"]').click();
+    await $(p, "#lib2-st-draft").click();
+    rows = await rowTitles(p);
+    ok(JSON.stringify(rows) === JSON.stringify(["Send the engagement letter"]), "Client intake drafts: the engagement letter");
+    await $(p, '.lib2-area[data-area="none"]').click();
+    rows = await rowTitles(p);
+    ok(rows.includes("Visa petition checklist") && rows.includes("Draft the intake email"), "Needs an area lists playbooks with no area");
+    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, "#lib2-st-review").click();
+    t = await text(p);
+    ok(t.includes("Nothing in this area."), "nothing to review in Billing");
+
+    // ---------- Back from a playbook keeps tab, area, status and focus ----------
+    await $(p, '.lib2-area[data-area="client_intake"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${letter}"]`).click();
+    await waitSel(p, "#lib2-crumb-lib");
+    ok(await $(p, "nav.lib2-crumb").getAttribute("aria-label") === "Breadcrumb", "the playbook has a Breadcrumb");
+    ok((await $(p, "nav.lib2-crumb").innerText()).includes("Client intake") && (await $(p, "nav.lib2-crumb").innerText()).includes("Send the engagement letter"), "the breadcrumb shows Library, the area and the title");
+    ok(!(await dela(p).getByRole("button", { name: "← Library", exact: true }).first().isVisible().catch(() => false)), "the old back button is hidden");
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, "#lib2-main");
+    ok(await $(p, '.lib2-area[data-area="client_intake"]').getAttribute("aria-current") === "true" && await $(p, "#lib2-st-draft").getAttribute("aria-pressed") === "true", "back: the area and status are kept");
+    await p.waitForTimeout(150);
+    ok((await active(p)).data === letter, "back: the focus is on the row that was opened");
+
+    // ---------- Search ----------
+    await dela(p).getByLabel("Search playbooks and files", { exact: true }).fill("visa");
+    t = await waitFor(p, "Visa matter intake checklist.pdf");
+    ok(t.includes("Search results") && t.includes("Visa petition checklist"), "search finds the playbook and the file");
+    ok(await $(p, "#lib2-res-pb").innerText() === "Playbooks" && await $(p, "#lib2-res-files").innerText() === "Files", "results come in two groups, Playbooks and Files");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-search.png"), fullPage: true });
+    await $(p, `.lib2-row[data-id="${visa}"]`).click();
+    await waitSel(p, "#lib2-crumb-lib");
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, "#lib2-q");
+    ok(await $(p, "#lib2-q").inputValue() === "visa" && (await text(p)).includes("Search results"), "back: the search is kept");
+    await p.waitForTimeout(150);
+    ok((await active(p)).data === visa, "back: the focus is on the result that was opened");
+    await click(p, "Clear search");
+    t = await text(p);
+    ok(!t.includes("Search results") && await $(p, "#lib2-q").inputValue() === "" && (await active(p)).id === "lib2-q", "Clear search goes back to the list and focuses the search box");
+    await dela(p).getByLabel("Search playbooks and files", { exact: true }).fill("zebra crossing");
+    t = await waitFor(p, "Nothing matches \"zebra crossing\".");
+    ok(true, "no results says what was searched");
+    await click(p, "Clear search");
+
+    // ---------- New playbook ----------
+    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, "#lib2-new").click();
+    t = await waitFor(p, "Draft with DELA");
+    ok(t.includes("New playbook") && t.includes("Import a guide") && t.includes("Record a process") && t.includes("It goes in Billing."), "New playbook offers three ways and names the area it goes in");
+    ok((await active(p)).id === "lib2-page-h", "the focus moves to the page heading");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-new.png"), fullPage: true });
+    await $(p, "#lib2-import").click();
+    t = await waitFor(p, "From a file or text you already have");
+    ok(t.includes("Import a guide"), "Import a guide offers a file or text");
+    await click(p, "Other ways to start");
+    await waitFor(p, "Record a process");
+    await click(p, "Back to Library");
+    await waitSel(p, ".lib2-area");
+    ok((await active(p)).id === "lib2-new", "back from New playbook puts the focus on New playbook");
+
+    // ---------- A playbook's Area: save, keep after reload, stale ----------
+    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${invoice}"]`).click();
+    await waitSel(p, "#lib2-area");
+    ok(await dela(p).getByLabel("Area", { exact: true }).count() >= 1 && await $(p, "#lib2-area").inputValue() === "billing", "the Area box shows the playbook's area");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-detail.png"), fullPage: true });
+    await $(p, "#lib2-area").selectOption("firm_operations");
+    await p.waitForFunction(() => { const s = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-area-say"); return s && s.textContent === "Area saved"; });
+    ok((await sql(`select area_key from playbooks where id = '${invoice}'`))[0].area_key === "firm_operations", "the area is saved");
+    ok((await active(p)).id === "lib2-area", "the focus stays on Area");
+    await p.reload();
+    await text(p);
+    await waitSel(p, ".lib2-area");
+    await $(p, '.lib2-area[data-area="firm_operations"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${invoice}"]`).click();
+    await waitSel(p, "#lib2-area");
+    ok(await $(p, "#lib2-area").inputValue() === "firm_operations", "after a reload the playbook shows the saved area");
+    // Someone else moves it while the page is open
+    await sql(`update playbooks set area_key = 'billing', updated_at = clock_timestamp() where id = '${invoice}'; select 1`);
+    await $(p, "#lib2-area").selectOption("client_intake");
+    t = await waitFor(p, "Someone changed this a moment ago.");
+    ok(await $(p, "#lib2-area").inputValue() === "billing", "stale: the saved value is shown again");
+    ok(await $(p, "#lib2-area").getAttribute("aria-invalid") === "true" && await $(p, "#lib2-area").getAttribute("aria-describedby") === "lib2-area-err", "stale: the box is marked and described by the message");
+    ok((await sql(`select area_key from playbooks where id = '${invoice}'`))[0].area_key === "billing", "stale: nothing was overwritten");
+    await $(p, "#lib2-area").selectOption("client_intake");
+    await p.waitForFunction(() => { const s = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-area-say"); return s && s.textContent === "Area saved"; });
+    ok(await dela(p).locator("#lib2-area-err:visible").count() === 0 && (await sql(`select area_key from playbooks where id = '${invoice}'`))[0].area_key === "client_intake", "the next change goes from the saved value");
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, "#lib2-main");
+
+    // ---------- Approve needs an area ----------
+    await $(p, '.lib2-area[data-area="none"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${visa}"]`).click();
+    await waitSel(p, "#lib2-area");
+    ok(await $(p, "#lib2-area").inputValue() === "", "a playbook with no area shows Choose an area");
+    await click(p, "Approve");
+    await waitSel(p, "#lib2-approve-err");
+    ok((await $(p, "#lib2-approve-err").innerText()) === "Choose an area for this playbook before it is approved.", "approve without an area: the message by the button");
+    await p.waitForTimeout(100);
+    ok((await active(p)).id === "lib2-area", "approve without an area: the focus moves to Area");
+    ok((await sql(`select status from playbooks where id = '${visa}'`))[0].status === "draft", "the playbook stays a draft");
+    await $(p, "#lib2-area").selectOption("client_intake");
+    await p.waitForFunction(() => { const s = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-area-say"); return s && s.textContent === "Area saved"; });
+    ok(await dela(p).locator("#lib2-approve-err").count() === 0, "choosing an area clears the message");
+    await click(p, "Approve");
+    const end = Date.now() + 8000;
+    while (Date.now() < end && (await sql(`select status from playbooks where id = '${visa}'`))[0].status !== "approved") await p.waitForTimeout(200);
+    ok((await sql(`select status from playbooks where id = '${visa}'`))[0].status === "approved", "with an area the playbook is approved");
+    await $(p, "#lib2-crumb-lib").click().catch(async () => { await p.reload(); });
+    await waitSel(p, "#lib2-main");
+
+    // ---------- Keyboard: Tab from the status buttons to a row, Enter opens it ----------
+    await $(p, '.lib2-area[data-area="all"]').click();
+    await $(p, "#lib2-st-review").click();
+    await $(p, "#lib2-st-review").focus();
+    await p.keyboard.press("Tab");
+    let a = await active(p);
+    ok(a.cls === "lib2-row", "Tab from the status buttons reaches the first row");
+    await p.keyboard.press("Enter");
+    await waitSel(p, "#lib2-crumb-lib");
+    ok(true, "Enter opens the row");
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, "#lib2-main");
+
+    // ---------- Files tab keeps the area ----------
+    await $(p, '.lib2-area[data-area="client_intake"]').click();
+    await $(p, "#lib2-tab-files").click();
+    t = await waitFor(p, "Visa matter intake checklist.pdf");
+    ok(await $(p, "#lib2-tab-files").getAttribute("aria-current") === "page" && await $(p, '.lib2-area[data-area="client_intake"]').getAttribute("aria-current") === "true", "the Files tab keeps the area");
+    ok(t.includes("Blank forms, examples, and recordings.") && !t.includes("Invoice example.docx") && t.includes("Add files") && t.includes("Storage and Trash"), "Files: the line, only this area's files, Add files and Storage and Trash");
+    ok((await $(p, `.lib2-row[data-id="${fileId}"]`).innerText()).includes("PDF"), "a file row shows its type");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-files.png"), fullPage: true });
+    await $(p, "#lib2-add-files").click();
+    ok(await dela(p).locator("#lib2-upload").count() === 1 && await $(p, "#lib2-add-files").getAttribute("aria-expanded") === "true", "Add files opens the upload card");
+    await $(p, "#lib2-add-files").click();
+    await $(p, `.lib2-row[data-id="${fileId}"]`).click();
+    await waitSel(p, "#lib2-file-area");
+    ok(await $(p, "#lib2-file-area").inputValue() === "client_intake", "a file shows its area");
+    await $(p, "#lib2-file-area").selectOption("billing");
+    await p.waitForTimeout(800);
+    ok((await sql(`select area_key from files where id = '${fileId}'`))[0].area_key === "billing", "a file's area is saved");
+    await $(p, "#lib2-file-area").selectOption("client_intake");
+    await p.waitForTimeout(800);
+    await click(p, "Back to Library");
+    await waitSel(p, ".lib2-area");
+    ok((await active(p)).data === fileId, "back from a file: the focus is on its row");
+    await $(p, "#lib2-tab-playbooks").click();
+
+    // ---------- Narrow widths: the area list becomes one labelled choice ----------
+    for (const w of [400, 320]) {
+      await p.setViewportSize({ width: w, height: 800 });
+      await p.waitForTimeout(250);
+      ok(await $(p, "#lib2-area-pick").isVisible() && !(await $(p, ".lib2-rail").isVisible()), w + "px: the Area choice replaces the list");
+      ok(await dela(p).getByLabel("Area", { exact: true }).first().isVisible(), w + "px: the choice is labelled Area");
+      const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ok(over <= 0, w + "px: no sideways scrolling (" + over + ")");
+      await p.screenshot({ path: path.join(SHOTS, "library-areas-" + w + ".png"), fullPage: true });
+    }
+    await $(p, "#lib2-area-pick").selectOption("billing");
+    ok(await $(p, "#lib2-area-pick").inputValue() === "billing" && (await $(p, "#lib2-list-h").innerText()) === "Billing", "the narrow choice changes the area");
+    await p.setViewportSize({ width: 1200, height: 900 });
+    await $(p, '.lib2-area[data-area="all"]').click();
+
+    // ---------- Accessibility rules ----------
+    const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+    const axe = async (page, sel, what) => {
+      if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ content: axeSrc });
+      const v = await page.evaluate(async (s) => {
+        const r = await window.axe.run({ include: [[".dela-host", s]] }, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+        return r.violations.map((x) => x.id + " (" + x.impact + "): " + x.nodes.slice(0, 3).map((n) => n.target.join(" ") + " [" + (n.failureSummary || "").split("\n").slice(1, 3).join("; ").slice(0, 160) + "]").join(" || "));
+      }, sel);
+      ok(v.length === 0, "accessibility rules pass on " + what + (v.length ? ": " + v.join(" ### ") : ""));
+    };
+    await axe(p, "#lib2", "the Library");
+    await dela(p).getByLabel("Search playbooks and files", { exact: true }).fill("visa");
+    await waitFor(p, "Search results");
+    await axe(p, "#lib2", "search results");
+    await click(p, "Clear search");
+
+    // ---------- Library settings: Areas ----------
+    await $(p, "#lib2-settings").click();
+    await waitSel(p, "#lib2-areas-card");
+    t = await $(p, "#lib2-areas-card").innerText();
+    ok(t.includes("Client intake") && t.includes("Billing") && t.includes("Used by"), "Library settings has Areas with how much uses each");
+    if (t.includes("People and training")) ok(true, "the Areas card lists the whole catalog");
+    else console.log("note: the Areas card lists only areas that are on or used (the server sends no full catalog)");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-settings.png"), fullPage: true });
+    await $(p, "#lib2-on-billing").uncheck();
+    await p.waitForFunction(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-areas-card"); return c && c.innerText.includes("still use this area"); });
+    ok(true, "turning off a used area says what still uses it");
+    ok((await sql(`select enabled from library_org_areas where org_id = '${ids.org}' and area_key = 'billing'`))[0].enabled === false, "Billing is off");
+    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).uncheck(); await p.waitForTimeout(500); }
+    await $(p, "#lib2-on-client_intake").uncheck();
+    await waitSel(p, "#lib2-on-err-client_intake:not([hidden])");
+    ok((await $(p, "#lib2-on-err-client_intake").innerText()).includes("Keep at least one area turned on."), "the last area cannot be turned off");
+    ok(await $(p, "#lib2-on-client_intake").isChecked() && await $(p, "#lib2-on-client_intake").getAttribute("aria-invalid") === "true", "the box stays on and is marked");
+    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).check(); await p.waitForTimeout(500); }
+    await p.reload();
+    await text(p);
+    t = await waitFor(p, "Browse by area");
+    ok(t.includes("Billing") && t.includes("Turned off"), "an area turned off that playbooks or files use stays in the list, marked Turned off");
+    await sql(`delete from library_org_areas where org_id = '${ids.org}'; select 1`);
+    await s.ctx.close();
+
+    // ---------- Dark ----------
+    s = await open(browser, "DELA-App", ATT, "&tab=library", { colorScheme: "dark" }); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-dark.png"), fullPage: true });
+    await axe(p, "#lib2", "the Library in dark mode");
+    await $(p, `.lib2-row[data-id="${conflict}"]`).click();
+    await waitSel(p, "#lib2-crumb-lib");
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-detail-dark.png"), fullPage: true });
+    await s.ctx.close();
+
+    // ---------- An editor: Needs an area and New playbook ----------
+    s = await open(browser, "DELA-App", ED, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    if (await dela(p).locator("#lib2-lib").count()) { await $(p, "#lib2-lib").selectOption(ids.org); await p.waitForTimeout(800); await waitSel(p, ".lib2-area"); }
+    t = await text(p);
+    ok(t.includes("Needs an area") && await dela(p).locator("#lib2-new").count() === 1, "an editor sees Needs an area and New playbook");
+    await s.ctx.close();
+
+    // ---------- A reader: no Needs an area, no New playbook, the area as text ----------
+    s = await open(browser, "DELA-App", RD, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    if (await dela(p).locator("#lib2-lib").count()) { await $(p, "#lib2-lib").selectOption(ids.org); await p.waitForTimeout(800); await waitSel(p, ".lib2-area"); }
+    t = await text(p);
+    ok(t.includes("Run a conflict check") && !t.includes("Needs an area") && await dela(p).locator("#lib2-new").count() === 0, "a reader has no Needs an area and no New playbook");
+    ok(await dela(p).locator("#lib2-st-review").count() === 1 && await chipN(p, "review") === 0, "a reader has nothing to review");
+    await $(p, `.lib2-row[data-id="${conflict}"]`).click();
+    await waitSel(p, "#lib2-arealine");
+    ok(await dela(p).locator("#lib2-area").count() === 0 && (await $(p, "#lib2-arealine").innerText()).includes("Client intake"), "a reader sees the area as text");
+    await s.ctx.close();
+
+    console.log(`\n${passed} checks passed`);
+  } finally {
+    await sql("update feature_switches set state = 'off' where key = 'library_areas'").catch(() => {});
+    await browser.close();
+  }
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

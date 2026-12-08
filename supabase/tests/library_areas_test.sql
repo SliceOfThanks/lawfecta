@@ -150,6 +150,11 @@ begin
   perform t_ok((dela_file_area_set(own, 'attorney', f2, '')->>'changed')::boolean, 'a file''s area can be cleared');
   perform t_ok(dela_file_areas(other, 'attorney') = '[]'::jsonb or not exists (select 1 from jsonb_array_elements(dela_file_areas(other, 'attorney')) e where e->>'id' in (f1::text, f2::text)), 'another firm does not see these files');
 
+  -- Library settings: the whole catalog for the administrator only
+  perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 8, 'the administrator gets all eight areas');
+  perform t_ok(dela_lib_area_catalog(ed, 'attorney', org) = '[]'::jsonb and dela_lib_area_catalog(vw, 'attorney', org) = '[]'::jsonb, 'an editor and a reader get no catalog');
+  perform t_ok(dela_lib_area_catalog(other, 'attorney', org) = '[]'::jsonb, 'another firm gets no catalog');
+
   -- Leave the switches as they were found
   update feature_switches set state = 'off' where key = 'library_areas';
   update feature_switches set state = v_lib where key = 'playbook_library';

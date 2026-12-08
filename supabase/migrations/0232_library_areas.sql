@@ -117,6 +117,19 @@ begin
     where a.en or coalesce(u.n, 0) > 0 or coalesce(fu.n, 0) > 0);
 end $$;
 
+-- Library settings, "Areas": every area of the catalog with its state for this firm, for the Library administrator only
+create or replace function dela_lib_area_catalog(p_person uuid, p_side text, p_org uuid) returns jsonb language plpgsql stable as $$
+declare v_role text := dela_pb_role(p_person, p_org);
+begin
+  if v_role is null or not dela_lib_side_ok(p_side, p_org) or dela_pb_rank(v_role) < 4 then return '[]'::jsonb; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('key', c.key, 'label', c.label, 'description', c.description, 'examples', c.examples, 'sort', c.sort,
+      'enabled', dela_lib_area_enabled(p_org, c.key),
+      'retired', not dela_lib_area_enabled(p_org, c.key) and exists (select 1 from library_org_areas oa where oa.org_id = p_org and oa.area_key = c.key and oa.retired_at is not null),
+      'playbooks', (select count(*) from playbooks p where p.org_id = p_org and p.area_key = c.key and p.status <> 'deleted'),
+      'files', (select count(distinct f.group_id) from files f where f.org_id = p_org and f.is_current and f.status in ('checking', 'ready', 'held', 'trash') and dela_file_area_of(f.group_id) = c.key))
+    order by c.sort), '[]') from library_area_catalog c);
+end $$;
+
 -- Library settings, "Areas": the administrator turns an area on or off. The last enabled area stays on.
 create or replace function dela_lib_area_set(p_person uuid, p_side text, p_org uuid, p_key text, p_enabled boolean) returns jsonb language plpgsql as $$
 declare v_role text; v_now boolean; v_pb int; v_files int;
@@ -246,7 +259,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in ('dela_lib_area_backfill', 'dela_lib_area_enabled', 'dela_file_area_of', 'dela_lib_side_ok', 'dela_lib_areas',
-             'dela_lib_area_set', 'dela_pb_area_set', 'dela_file_area_set', 'dela_pb_area_rows', 'dela_file_areas', 'dela_pb_status') loop
+             'dela_lib_area_catalog', 'dela_lib_area_set', 'dela_pb_area_set', 'dela_file_area_set', 'dela_pb_area_rows', 'dela_file_areas', 'dela_pb_status') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);
     if not exists (select 1 from unnest(coalesce(f.proconfig, '{}')) c where c like 'search_path=%') then
