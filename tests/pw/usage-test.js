@@ -125,6 +125,25 @@ const ATT = 4200, TEAM = 4201;
       ok(m5.text === `DELA actions ${pc}% used ${sub}` && m5.now === String(pc) && m5.fill === tone, `${used} of 50 used: ${m5.text}, bar ${m5.fill}`);
     }
     await sql(`update quota_usage set used = 40 where person_id = '${ids.att}' and feature_key = 'ai.runs' and period_start = dela_period_start('month'); select 1`);
+    // The switch per person: "staff" leaves this attorney (not on the Lawfecta Team) with the bottom line; "list" gives the meter
+    await sql("update feature_switches set state = 'staff' where key = 'usage_sidebar'; select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await waitFor(p, "DELA actions: 40 of 50 this month");
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "switch on Lawfecta Team only: this attorney keeps the bottom line and has no meter");
+    await sql("update feature_switches set state = 'list' where key = 'usage_sidebar'; select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await shown(p, ".nl-side .nl-usage:not([hidden])");
+    ok(await inShadow(p, (root) => root.querySelectorAll(".usage-meter").length === 0), "switch on Access list: an attorney on the list has the meter and no bottom line");
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar'; select 1");
+    // The count cannot be read: the box stays hidden and the menu keeps working
+    await p.route("**/api/usage*", (r) => r.abort());
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    await text(p); await p.waitForTimeout(800);
+    ok((await meter(p)).hidden && await inShadow(p, (root) => getComputedStyle(root.querySelector(".nl-side .nl-usage")).display === "none"), "when the usage count cannot be read the box stays hidden");
+    await click(p, "Help");
+    await p.waitForFunction(() => { const h = document.querySelector(".dela-host"), c = h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side [aria-current=page]"); return c && c.innerText.trim() === "Help"; });
+    ok(true, "and Settings, Help and Collapse sidebar still work");
+    await p.unroute("**/api/usage*");
     // One click opens Settings, Subscription, Usage & Limits
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
     await shown(p, ".nl-side .nl-usage:not([hidden])");

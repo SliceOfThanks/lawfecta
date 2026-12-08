@@ -33,7 +33,7 @@ Group 1. Log in as the test freelancer.
 
 2. No box for freelancers. Go to: https://www.lawfecta.co/dela?tab=home
    Find: the menu down the left side of the page, at its bottom, the lines "Settings", "Help" and "Collapse sidebar".
-   Expect: there is NO box with the words "DELA actions" above "Settings". The menu goes from its last page name straight to a thin line and then "Settings".
+   Expect: there is NO box with the words "DELA actions" above "Settings". The menu goes from its last page name straight to a thin line and then "Settings". (Freelancers never get this box.)
 
 3. Sign out (round button with your initials at the top right, then "Sign out").
 
@@ -58,30 +58,35 @@ Group 2. Log in as the test attorney.
 
 9. Fold the menu. Do: click "Collapse sidebar", the last line of the left menu.
    Expect: the menu becomes a narrow strip of small pictures with no words. Where the box was, just above the three bottom pictures, there is a small ring with the percentage in its middle (for example "0%").
+   Then do: hold the mouse pointer still over the ring, without clicking.
+   Expect: a small dark label appears to the right of the ring. It starts "DELA actions:", then the same count as the grey line, and ends with the percentage and "used" in brackets (for example "DELA actions: 0 of 1,000 this month (0% used)").
 
 10. Open the menu again. Do: click the last picture at the bottom of the narrow menu, the one inside a small square with a thin border (pointing at it shows "Expand sidebar").
     Expect: the menu is wide again with its words, and the "DELA actions" box shows its two rows and its bar again.
 
-11. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
+11. Mistake check: two fast clicks. Do: click the "DELA actions" box in the left menu twice, quickly.
+    Expect: the "Subscription" page with "Usage & Limits" chosen opens once, with no error message and no second page.
+
+12. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
     Find: the heading "What would you like to get off your plate?" and the large text box under it.
     Do: click in the text box, type: How do I hand off calendar reminders to an assistant?  Then click the dark red button "Send". Wait up to 60 seconds for DELA's answer.
     Expect: DELA answers in the chat. Then look at the "DELA actions" box in the left menu, without reloading the page: the first number in its grey line is higher than the one you wrote down in step 5 (for example "1 of 1,000 this month" after "0 of 1,000 this month"). The percentage may stay the same when the plan's limit is large.
     Write down the new grey line word for word.
 
-12. Sign out (round button with your initials at the top right, then "Sign out").
+13. Sign out (round button with your initials at the top right, then "Sign out").
 
 Group 3. Log in as the owner.
 
-13. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
+14. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 
-14. The owner's own box. Go to: https://www.lawfecta.co/dela?tab=library
+15. The owner's own box. Go to: https://www.lawfecta.co/dela?tab=library
     Find: the menu down the left side of the page, just above the line "Settings". If the top bar shows two small buttons "Attorney" and "Freelancer", click "Attorney" first.
-    Expect: the "DELA actions" box, with a grey line that ends "of 50 this month" (this account is on Attorney Free). Write down the percentage and the grey line.
+    Expect: the "DELA actions" box, with a percentage and a grey line that ends "this month". Its second number is smaller than the test attorney's, because this account is on the Attorney Free plan. Write down the percentage and the grey line.
 
-15. The switch. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
+16. The switch. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
     Find: press Ctrl+F (Cmd+F on a Mac) and type: percentage meter
     Expect: one line reads "DELA actions as a percentage meter in the sidebar (attorneys)", and its setting is "Access list". Do NOT change it.
 
-16. Sign out (button with the owner's name at the top right, then "Sign out").
+17. Sign out (button with the owner's name at the top right, then "Sign out").
 
-At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from step 5, the grey line from step 11, the percentage and grey line from step 14, and anything about the box that was hard to read or confusing.
+At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from step 5, the label from step 9, the grey line from step 12, the percentage and grey line from step 15, and anything about the box that was hard to read or confusing.

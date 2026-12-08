@@ -67,3 +67,7 @@ Attorney:
 - Clicking the block opens Settings, Subscription, "Usage & Limits", and the numbers there match.
 - "Collapse sidebar" turns the block into a ring with the percentage; "Expand sidebar" brings the words back.
 - After one Ask DELA answer the count in the sidebar is one or more higher without a page reload.
+
+## AI review (GitHub issue 26, run 48179175557, 2026-12-08)
+No Must fix items. Done from it: the yellow level comes only from usage.warn_pct (no number in the code); a failed usage read leaves the box hidden (handler and test); tests for the switch on "Lawfecta Team only" and "Access list"; the check file no longer names the Attorney Free limit and has two mistake steps (the ring's label, two fast clicks). The switch is set to "Access list" at release, said in the release note. Not done: showing the count instead of "None left this month" while usage_limits_enforced is off (the review took that switch to cover DELA's AI; it covers saved documents only, and DELA's AI stops at the limit either way: routeKey in app.ts answers no_credits_left). Also not done: a browser test of the spoken words "shared by your firm" (needs a firm with a shared count in the test data; the words are one fixed string added to the label).
+

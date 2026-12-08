@@ -19798,15 +19798,16 @@
     usageEls = usageEls.filter(function (x) { return x.isConnected; });
     usageEls.push(b);
     if (usage.data) paintOne(b, usage.data);
-    loadUsage().then(function (u) { paintOne(b, u); });
+    loadUsage().then(function (u) { paintOne(b, u); }).catch(function () { b.setAttribute("hidden", ""); });
     return b;
   }
   function paintUsage(u) { usageEls.forEach(function (b) { paintOne(b, u); }); fitSidebar(); }
   function paintOne(b, u) {
     if (!u || !u.actions || u.actions.limit === null || u.actions.limit === undefined) { b.setAttribute("hidden", ""); return; }
     var num = function (n) { return Number(n || 0).toLocaleString("en-US"); };
-    var act = u.actions, p = usagePct(act.used, act.limit), warn = u.warn_pct || 80;
-    var tone = p >= 100 ? "var(--bad)" : p >= warn ? "#d9a400" : "var(--brand)";
+    // The yellow level is the setting usage.warn_pct as the server sends it; without it the bar keeps the brand color
+    var act = u.actions, p = usagePct(act.used, act.limit), warn = typeof u.warn_pct === "number" ? u.warn_pct : null;
+    var tone = p >= 100 ? "var(--bad)" : warn !== null && p >= warn ? "#d9a400" : "var(--brand)";
     var count = num(act.used) + " of " + num(act.limit) + " this month";
     var said = "DELA actions: " + count + " (" + p + "% used)";
     D.clear(b);
