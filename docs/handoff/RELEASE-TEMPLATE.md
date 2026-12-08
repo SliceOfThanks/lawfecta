@@ -1,7 +1,9 @@
 # Release hand-off: <feature name>, version <number>
 
-Written <date>. This document is for updating the FAQ help center and the HelpCrunch Help Center.
+Written <date>. This document lists every change to make in the outside knowledge base
+(the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in DELA.
 It stands on its own. Every name, number and step below was checked against the released feature.
+Categories and sections are named exactly as the help articles in this project name them.
 
 ## 1. What was released
 - Feature: <name>
@@ -12,41 +14,60 @@ It stands on its own. Every name, number and step below was checked against the 
 - In short: <two or three plain sentences on what members can now do>
 - Page: <the page and its link>
 
-## 2. FAQ and help topics
-One block for each topic. Write each one out in full, ready to paste.
+## 2. Summary of changes
+- Articles to create: <number>
+- Articles to revise: <number>
+- Articles to remove: <number>
+- Articles to move or rename: <number>
+- Screenshots to add, replace or remove: <number>
 
-### <Topic title, as a member would ask it>
-- Status: <New, Replaces an old one, or Updates an old one>
-- Goes in: <FAQ help center, HelpCrunch Help Center, or both>
+## 3. Articles to create
+One block for each new article. Write "None" if there are none.
+
+### <Article title>
+- Category: <category>
+- Section: <section>
+- Place in the order: <after which article>
 - For: <attorneys, freelancers or both>
-- Help Center article in DELA: <title and link>
+- File in this project: <path and GitHub link>
 
-<The full answer: what it is, the steps in order with the exact button and box names in quotes
-and where each one is on the page, what the member sees after each step, limits, and common mistakes.>
+<The full article text, ready to paste.>
 
-## 3. Old FAQ and help documents this release replaces or changes
-| Old document | Link | What to do | Replaced by |
-| --- | --- | --- | --- |
-| <title> | <link> | <Remove, redirect or change, with the exact wording change> | <new topic title> |
+## 4. Articles to revise
+One block for each article. Write "None" if there are none.
 
-Write "None" if this release replaces nothing.
+### <Article title>
+- Category: <category>
+- Section: <section>
+- File in this project: <path and GitHub link>
+- Why: <what changed in the feature>
 
-## 4. Other documents that mention this feature
-Every FAQ or article that needs a wording change so all the help places say the same thing.
-| Document | Link | Old wording | New wording |
-| --- | --- | --- | --- |
+| Where in the article | Old wording | New wording |
+| --- | --- | --- |
+| <heading or step number> | <exact old text> | <exact new text> |
 
-Write "None" if no other document mentions it.
+Steps added or removed: <step number and full text, or "None">
 
-## 5. Annotated screenshots for HelpCrunch
-| Picture | File and GitHub link | Article and step | What the annotation points at | Alt text |
+## 5. Articles to remove
+Write "None" if there are none.
+| Article title | Category | Section | Why | Replaced by |
 | --- | --- | --- | --- | --- |
 
-How to add them: follow exports/helpcrunch/HOW-TO-IMPORT.md.
+## 6. Articles to move or rename
+Write "None" if there are none.
+| Old title | Old category and section | New title | New category and section |
+| --- | --- | --- | --- |
 
-## 6. Consistency check
+## 7. Annotated screenshots
+Write "None" if there are none.
+| Add, replace or remove | File and GitHub link | Article and step | What the annotation points at | Alt text |
+| --- | --- | --- | --- | --- |
+
+How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
+
+## 8. Consistency check
+- [ ] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version.
 - [ ] Every button and box name matches the screen.
 - [ ] Every number comes from settings and matches config/decisions.json.
-- [ ] The DELA Help Center article, the FAQ text and the HelpCrunch text say the same thing.
+- [ ] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version.
-- [ ] Every replaced document is listed in section 3.
