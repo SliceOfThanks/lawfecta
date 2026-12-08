@@ -7,7 +7,6 @@ Each entry uses this layout:
 
 ```
 ## <date, for example 2026-12-08> · Version <number> · <short title>
-Category: <New feature, Improvement or Fix>
 For: <attorneys, freelancers or both>
 Where: <the test site (hirelegalhelp.com) or Live (lawfecta.com)>
 
