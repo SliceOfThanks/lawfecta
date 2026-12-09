@@ -137,10 +137,16 @@ Deno.test("switch off: create answers and routes are exactly as before", async (
   assertEquals((await call("GET", `/library/search?org=${org}&q=visa`, own.token)).body.reason, "search_off");
   assertEquals((await call("GET", `/playbooks/sources?id=${r.id}`, own.token)).body.reason, "sources_off");
   assertEquals((await call("POST", "/playbooks/area-suggest", own.token, { id: r.id })).body.reason, "sources_off");
+  const lo = (await call("GET", `/library?org=${org}`, own.token)).body.list;
+  assert(lo.areas_on === true && lo.sources_on === undefined && lo.source_max === undefined, "the Library list says nothing about sources with the switch off");
 });
 
 Deno.test("switch on: the member's own area is kept and DELA is not asked", async () => {
   await setSwitch("library_sources", "everyone");
+  // The page reads the picker's limit from the Library list (the setting library.source_max), never from its own code
+  const lo = (await call("GET", `/library?org=${org}`, own.token)).body.list;
+  const max = Number((await pool.query("select value from settings where key = 'library.source_max'")).rows[0].value);
+  assertEquals([lo.sources_on, lo.source_max], [true, max]);
   const n = areaCalls();
   const r = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-own", description: "Open a visa matter", area_key: "billing" })).body;
   assertEquals([r.ok, r.area.key, r.area.method, r.sources_skipped], [true, "billing", "manual", []]);
@@ -179,6 +185,9 @@ Deno.test("switch on: unsure, failed and unreadable answers leave no area and th
   areaMode = "ambiguous";
   const a = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-amb", description: "Something unclear" })).body;
   assertEquals([a.ok, a.area.key, a.area.method, a.area.options], [true, null, "ai", ["billing", "client_intake"]]);
+  // After a reload the page still has DELA's question: GET /playbooks/sources carries the area as the page shows it
+  const as = (await call("GET", "/playbooks/sources?id=" + a.id, ed.token)).body;
+  assertEquals([as.ok, as.sources, as.area], [true, [], { key: null, method: "ai", reason: "Could be either.", options: ["billing", "client_intake"] }]);
   areaMode = "down";
   const d = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-down", description: "Open a visa matter" })).body;
   assertEquals([d.ok, d.area], [true, { key: null, method: null, reason: null, options: [] }]);
@@ -219,6 +228,7 @@ Deno.test("switch on: source files are checked, read, recorded and reported", as
   const card = (await call("GET", "/playbooks/sources?id=" + r.id, vw.token)).body;
   assertEquals(card.sources.map((x: Record<string, unknown>) => [x.name, x.available, x.version]), [["Visa matter opening guide.docx", true, 1]]);
   assertEquals((await call("GET", "/playbooks/sources?id=" + r.id, other.token)).body.reason, "not_found");
+  assertEquals(card.area, { key: "matter_management", method: "manual", reason: null, options: [] }, "the card carries the area");
   // A double click records nothing new
   const again = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "src-1", description: "Open a visa matter", area_key: "matter_management", source_ids: [fGuide] })).body;
   assertEquals([again.duplicate, again.id, again.sources_used], [true, r.id, [fGuide]]);

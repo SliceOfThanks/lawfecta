@@ -1236,6 +1236,11 @@ async function library(ctx: Ctx) {
     // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
     const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
     if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
+    // Step 109b: with library_sources on, the page knows it and the most source files one draft may use (the setting)
+    if (await sourcesOn(ctx, s.person_id)) {
+      list.sources_on = true;
+      list.source_max = Number(await setting(ctx, "library.source_max", "3")) || 3;
+    }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
 }
@@ -1443,6 +1448,16 @@ async function pbAreaSuggest(ctx: Ctx) {
   const r = await suggestArea(ctx, s, id, taskOf(cur.body, stripMarks), { idem: "area:" + id + ":" + (str(ctx.body.request_id, 80) || crypto.randomUUID()), replace: true });
   if (!r?.ok) return json(ctx, r);
   return json(ctx, { ok: true, changed: r.changed === true, updated_at: r.updated_at ?? null, area: await areaOut(ctx, s, id) });
+}
+
+// GET /playbooks/sources: the "Sources" card, with the playbook's area as the page shows it (DELA's reason, and the two
+// areas DELA was unsure between), so "Suggested by DELA" and DELA's question are still there after the page is reloaded
+async function pbSources(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_sources", { p_person: s.person_id, p_playbook: id });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ...r, area: await areaOut(ctx, s, id) });
 }
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
@@ -9623,7 +9638,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /playbooks/create": return await pbCreate(ctx);
       case "POST /playbooks/area": return await pbAreaSet(ctx);
       case "POST /playbooks/area-suggest": return await pbAreaSuggest(ctx);
-      case "GET /playbooks/sources": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_sources", { p_person: s.person_id, p_playbook: need(uuid(ctx.url.searchParams.get("id"))) })); }
+      case "GET /playbooks/sources": return await pbSources(ctx);
       case "POST /playbooks/categories": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_categories_set", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)), p_keys: Array.isArray(ctx.body.categories) ? ctx.body.categories.slice(0, 30).map((x) => str(x, 20)) : [] })); }
       case "POST /playbooks/save": return await pbSave(ctx);
       case "POST /playbooks/working": return await pbWorking(ctx);
