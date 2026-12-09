@@ -492,6 +492,9 @@
       bad_milestone: "Choose one of the gig's milestones.",
       bad_state: "That change is not possible. Reload the page and try again.",
       bad_kind: "That change is not possible. Reload the page and try again.",
+      busy: "DELA is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No DELA action was used for this click.",
+      checklist_items_needed: "Add at least one item.",
+      checklist_settings_missing: "A checklist setting is missing in Settings, so this cannot be done yet. The Lawfecta Team has to fix it.",
     };
     return map[code] || "That did not work (" + code + ").";
   };

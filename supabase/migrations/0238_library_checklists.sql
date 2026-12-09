@@ -11,8 +11,10 @@
 -- Work keeps the link it was made under: each Team work assignment and each gig pins the approved link of its SOP
 -- version when it is made (checklist_link_id), so a later change of the link, approved again, applies to new work only.
 -- A monthly engagement gets a month's run when that month is paid, never for a renewal that is not paid.
--- Going back: before going back past this version, turn the switch library_checklists off, and do not edit checklists
--- under the older version (it does not know the type and would save a checklist as an SOP).
+-- Going back: before going back past this version, turn the switch library_checklists off. The database refuses any
+-- save that would change a record's type into or out of "checklist" (dela_ck_version_guard, dela_ck_doc_type_guard),
+-- so the older version, which does not know the type, cannot save a checklist as an SOP: its save of a checklist fails
+-- and the checklist stays as it was.
 
 insert into feature_switches (key, label, gate) values
   ('library_checklists', 'Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas)', 'Stacey reviews it on the test site (step 109c)')
@@ -31,6 +33,44 @@ on conflict (key) do nothing;
 -- A checklist is a playbook type
 alter table playbooks drop constraint if exists playbooks_doc_type_check;
 alter table playbooks add constraint playbooks_doc_type_check check (doc_type is null or doc_type in ('policy', 'workflow', 'sop', 'playbook', 'checklist'));
+
+-- A checklist stays a checklist, and nothing else becomes one, whatever code writes the row (an older version after
+-- going back, an AI fix, a type change). New records are made in two steps (dela_pb_create writes version 1 with no
+-- type yet, then dela_doc_apply sets the type the body has), so a record with no type may get a checklist body only as
+-- its first version, and its type may then become "checklist" only when that body is a checklist.
+create or replace function dela_ck_version_guard() returns trigger language plpgsql as $$
+declare v_type text; v_ck boolean := coalesce(new.body->>'type', '') = 'checklist';
+begin
+  select doc_type into v_type from playbooks where id = new.playbook_id;
+  if v_type = 'checklist' and not v_ck then
+    raise exception 'checklist_type_fixed: playbook % is a checklist, so each new version must be a checklist', new.playbook_id;
+  end if;
+  if v_ck and (v_type is not null and v_type <> 'checklist' or v_type is null and new.version <> 1) then
+    raise exception 'checklist_type_fixed: playbook % is not a checklist, so it cannot get a checklist version', new.playbook_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists playbook_versions_checklist_guard on playbook_versions;
+create trigger playbook_versions_checklist_guard before insert on playbook_versions for each row execute function dela_ck_version_guard();
+
+create or replace function dela_ck_doc_type_guard() returns trigger language plpgsql as $$
+declare v_ck boolean;
+begin
+  if new.doc_type is not distinct from old.doc_type then return new; end if;
+  if old.doc_type = 'checklist' then
+    raise exception 'checklist_type_fixed: playbook % is a checklist and cannot become a %', old.id, coalesce(new.doc_type, 'record with no type');
+  end if;
+  if new.doc_type = 'checklist' and old.doc_type is not null then
+    raise exception 'checklist_type_fixed: playbook % is a % and cannot become a checklist', old.id, old.doc_type;
+  end if;
+  v_ck := coalesce((select body->>'type' from playbook_versions where playbook_id = new.id and version = new.current_version), '') = 'checklist';
+  if (new.doc_type = 'checklist') <> v_ck then
+    raise exception 'checklist_type_fixed: the type of playbook % must match its current version', old.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists playbooks_checklist_type_guard on playbooks;
+create trigger playbooks_checklist_type_guard before update of doc_type on playbooks for each row execute function dela_ck_doc_type_guard();
 
 -- ---------- Tables ----------
 
@@ -148,6 +188,10 @@ create table if not exists gig_checklists (
 );
 alter table gig_checklists enable row level security;
 revoke all on gig_checklists from anon, authenticated;
+-- "Suggest milestones from the checklist" running now: the request that claimed it and when (one at a time per gig, so
+-- two tabs clicking together spend one DELA action). Never part of what the page compares (updated_at stays).
+alter table gig_checklists add column if not exists suggest_request text;
+alter table gig_checklists add column if not exists suggest_at timestamptz;
 
 -- The open required freelancer items of the milestone when it was submitted (a warning only, never a block)
 alter table milestone_submissions add column if not exists checklist_open jsonb not null default '[]';
@@ -177,6 +221,20 @@ create or replace function dela_ck_items(p_body jsonb) returns jsonb language sq
   from jsonb_array_elements(case when jsonb_typeof(p_body->'items') = 'array' then p_body->'items' else '[]' end) with ordinality t(x, n)
   where jsonb_typeof(x) = 'object' and coalesce(x->>'id', '') <> '' and coalesce(btrim(x->>'text'), '') <> ''
 $$;
+
+-- The checklist limits, read from Settings in this one place (the api reads them through it too): the most items
+-- (library.checklist_max_items) and the longest item (library.checklist_item_max_chars). A setting that is missing or is
+-- not a whole number of 1 or more is an error the caller shows plainly (checklist_settings_missing, naming it); no number
+-- is typed in here as a backup.
+create or replace function dela_ck_limits() returns jsonb language plpgsql stable as $$
+declare v_n int; v_c int;
+begin
+  select case when value #>> '{}' ~ '^[0-9]{1,6}$' then (value #>> '{}')::int end into v_n from settings where key = 'library.checklist_max_items';
+  select case when value #>> '{}' ~ '^[0-9]{1,6}$' then (value #>> '{}')::int end into v_c from settings where key = 'library.checklist_item_max_chars';
+  if coalesce(v_n, 0) < 1 then return jsonb_build_object('ok', false, 'reason', 'checklist_settings_missing', 'setting', 'library.checklist_max_items'); end if;
+  if coalesce(v_c, 0) < 1 then return jsonb_build_object('ok', false, 'reason', 'checklist_settings_missing', 'setting', 'library.checklist_item_max_chars'); end if;
+  return jsonb_build_object('ok', true, 'max_items', v_n, 'item_max_chars', v_c);
+end $$;
 
 -- The items of one version of a checklist
 create or replace function dela_ck_version_items(p_checklist uuid, p_version int) returns jsonb language sql stable as $$
@@ -308,8 +366,15 @@ create or replace function dela_ck_link_json(p_sop uuid) returns jsonb language 
   from playbook_checklist_links l join playbooks c on c.id = l.checklist_id where l.sop_id = p_sop and l.removed_at is null
 $$;
 
+-- What a reader below editor rank may see of a Library record: one with an approved version, not archived or in the
+-- trash (the rule of Library search for non-editors). Titles of drafts and records waiting for review stay with editors.
+create or replace function dela_ck_reader_sees(p playbooks) returns boolean language sql immutable as $$
+  select p.id is not null and p.approved_version is not null and p.status not in ('archived', 'trash', 'deleted')
+$$;
+
 -- An SOP's link for its page: the current link (what the next approval carries) and the one approved with the
--- approved version
+-- approved version. A reader below editor rank gets only the approved link (the current one may name a draft checklist
+-- and is what editors are still changing).
 create or replace function dela_ck_link_get(p_person uuid, p_side text, p_sop uuid) returns jsonb language plpgsql stable as $$
 declare x playbooks; v_role text; a playbook_checklist_link_approvals;
 begin
@@ -321,7 +386,7 @@ begin
   end if;
   if x.approved_version is not null then a := dela_ck_link_for(x.id, x.approved_version); end if;
   return jsonb_build_object('ok', true, 'may_edit', dela_pb_rank(v_role) >= 3 and x.doc_type = 'sop' and x.status not in ('archived', 'trash'),
-    'link', dela_ck_link_json(x.id),
+    'link', case when dela_pb_rank(v_role) >= 3 then dela_ck_link_json(x.id) end,
     'approved', case when a.id is null then null else jsonb_build_object('checklist_id', a.checklist_id, 'title', (select title from playbooks where id = a.checklist_id),
       'checklist_version', a.checklist_version, 'required', a.required, 'sop_version', a.sop_version, 'items', dela_ck_version_items(a.checklist_id, a.checklist_version)) end);
 end $$;
@@ -338,13 +403,22 @@ begin
     from playbooks c where c.org_id = p_org and dela_ck_usable(c)));
 end $$;
 
--- The SOPs that link to a checklist (currently, or as approved), the ones this reader may open
+-- The SOPs that link to a checklist (currently, or as approved), the ones this reader may open. A reader below editor
+-- rank gets only approved SOPs whose approved version links to it, with the link as approved (never a draft's title,
+-- and never a link editors are still changing); a checklist that is itself a draft shows them nothing.
 create or replace function dela_ck_sops_linking(p_person uuid, p_side text, p_checklist uuid) returns jsonb language plpgsql stable as $$
 declare c playbooks; v_role text;
 begin
   select * into c from playbooks where id = p_checklist;
   v_role := dela_pb_role(p_person, c.org_id);
   if c.id is null or v_role is null or not dela_lib_side_ok(p_side, c.org_id) then return '[]'; end if;
+  if dela_pb_rank(v_role) < 3 then
+    if not dela_ck_reader_sees(c) then return '[]'; end if;
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'status', s.status, 'doc_id', s.doc_id,
+        'required', a.required, 'checklist_version', a.checklist_version) order by lower(s.title)), '[]')
+      from playbooks s cross join lateral (select * from dela_ck_link_for(s.id, s.approved_version) z) a
+      where s.org_id = c.org_id and s.doc_type = 'sop' and dela_ck_reader_sees(s) and a.checklist_id = c.id);
+  end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'status', s.status, 'doc_id', s.doc_id,
       'required', coalesce(l.required, a.required), 'checklist_version', coalesce(l.checklist_version, a.checklist_version)) order by lower(s.title)), '[]')
     from playbooks s
@@ -577,7 +651,7 @@ end $$;
 -- The checklist's own page: the SOPs linking to it (the ones the reader may open), whether a new run can start, and
 -- the past runs this person may see (Team work and standalone runs; job runs live on their job pages)
 create or replace function dela_ck_page(p_person uuid, p_side text, p_checklist uuid) returns jsonb language plpgsql stable as $$
-declare c playbooks; v_role text;
+declare c playbooks; v_role text; v_lim jsonb;
 begin
   if not dela_ck_on(p_person) then return jsonb_build_object('ok', false, 'reason', 'checklists_off'); end if;
   select * into c from playbooks where id = p_checklist;
@@ -586,10 +660,12 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
   if coalesce(c.doc_type, '') <> 'checklist' then return jsonb_build_object('ok', false, 'reason', 'not_a_checklist'); end if;
+  v_lim := dela_ck_limits();
+  if not (v_lim->>'ok')::boolean then return v_lim; end if;
   -- agency: an agency's Library is on the freelancer side, where nobody records an "Attorney only" item, so its editor
   -- does not offer that choice
   return jsonb_build_object('ok', true, 'may_start', dela_ck_usable(c) and c.status <> 'archived', 'agency', coalesce(dela_is_agency(c.org_id), false),
-    'max_items', dela_int_setting('library.checklist_max_items', 100), 'item_max_chars', dela_int_setting('library.checklist_item_max_chars', 200),
+    'max_items', v_lim->'max_items', 'item_max_chars', v_lim->'item_max_chars',
     'sops', dela_ck_sops_linking(p_person, p_side, c.id),
     'runs', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'checklist_version', r.checklist_version,
         'started_by', (select display_name from people where id = r.started_by), 'started_at', r.started_at, 'completed_at', r.completed_at,
@@ -742,6 +818,48 @@ begin
   return jsonb_build_object('ok', true, 'changed', true);
 end $$;
 
+-- "Suggest milestones from the checklist", claimed in one locked step before DELA runs: the same checks as a change
+-- (the manager, before signing, the page's copy not old), then one request at a time per gig. Another request while one
+-- is running answers busy and DELA is not asked, so it spends nothing. The same request again (a retry) keeps its claim.
+-- A claim older than two minutes no longer holds (DELA's own time limit is shorter, so a claim left by a request
+-- that stopped half way never blocks the button for long).
+create or replace function dela_ck_gig_suggest_claim(p_person uuid, p_side text, p_gig uuid, p_request text, p_expected timestamptz) returns jsonb language plpgsql as $$
+declare v_why text; gc gig_checklists;
+begin
+  if length(coalesce(p_request, '')) < 1 then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  perform 1 from gigs where id = p_gig for update;
+  v_why := dela_ck_gig_ctx(p_person, p_side, p_gig);
+  if v_why <> '' then return jsonb_build_object('ok', false, 'reason', v_why); end if;
+  select * into gc from gig_checklists where gig_id = p_gig for update;
+  if gc.gig_id is null then return jsonb_build_object('ok', false, 'reason', 'no_checklist'); end if;
+  if p_expected is not null and date_trunc('milliseconds', p_expected) <> date_trunc('milliseconds', gc.updated_at) then
+    return jsonb_build_object('ok', false, 'reason', 'stale', 'checklist', dela_ck_gig_json(p_gig));
+  end if;
+  if gc.suggest_at > clock_timestamp() - interval '2 minutes' and gc.suggest_request is distinct from left(p_request, 80) then
+    return jsonb_build_object('ok', false, 'reason', 'busy');
+  end if;
+  update gig_checklists set suggest_request = left(p_request, 80), suggest_at = clock_timestamp() where gig_id = p_gig;
+  return jsonb_build_object('ok', true, 'checklist', dela_ck_gig_json(p_gig));
+end $$;
+
+-- The claim ends when the request ends (saved, refused or failed)
+create or replace function dela_ck_gig_suggest_release(p_gig uuid, p_request text) returns void language sql as $$
+  update gig_checklists set suggest_request = null, suggest_at = null where gig_id = p_gig and suggest_request = left(p_request, 80)
+$$;
+
+-- A new checklist sent again with the same request id (a second click, a retry after a dropped connection): the record
+-- the first one saved, found before the Library's limit is checked, so a repeat never reads as "the Library is full".
+-- Only for someone who may add to that Library (the api checks the role first).
+create or replace function dela_ck_saved_request(p_person uuid, p_side text, p_org uuid, p_request text) returns uuid language sql stable as $$
+  select p.id from playbooks p where p.org_id = p_org and p.request_id = left(p_request, 80)
+    and dela_pb_rank(dela_pb_role(p_person, p_org)) >= 3 and dela_lib_side_ok(p_side, p_org)
+$$;
+
+-- An area key that is in the catalog (the same check the area itself gets when it is set)
+create or replace function dela_ck_area_known(p_key text) returns boolean language sql stable as $$
+  select exists (select 1 from library_area_catalog where key = p_key)
+$$;
+
 -- The gig's checklist: everything for a person who manages the gig; for anyone else who may see the gig, only its
 -- title and how many items are the freelancer's (before and after hiring: the items open on the job)
 create or replace function dela_ck_gig_get(p_person uuid, p_side text, p_gig uuid) returns jsonb language plpgsql stable as $$
@@ -835,9 +953,17 @@ exception when others then
 end $$;
 
 -- "Submit for review": the open items are stored with the submission so the attorney's review shows them. A warning
--- only: it never blocks the submission, and nothing here touches money.
+-- only: it never blocks the submission, and nothing here touches money. Only when checklists are on for the freelancer
+-- on the job at the moment of submitting: a freelancer who cannot see the checklist is never recorded as leaving its
+-- items open (the attorney's review then says nothing about open items for that submission).
 create or replace function dela_ck_submission_open() returns trigger language plpgsql as $$
+declare v_fl uuid;
 begin
+  select a.freelancer_person into v_fl from milestones m join agreements a on a.id = m.agreement_id where m.id = new.milestone_id;
+  if v_fl is null or not dela_ck_on(v_fl) then
+    new.checklist_open := '[]';
+    return new;
+  end if;
   new.checklist_open := coalesce(dela_ck_milestone_open(new.milestone_id), '[]');
   return new;
 exception when others then
@@ -859,7 +985,9 @@ begin
 end $$;
 
 -- The job page's "Checklist" card, for both sides: the current run (the latest month for a monthly engagement) with
--- progress by milestone, the earlier months, and the warnings stored with submissions
+-- progress by milestone, the earlier months, and the warnings stored with submissions. The client side also learns
+-- whether checklists are on for the freelancer on the job (freelancer_on): when not, the freelancer cannot see or tick
+-- the items, and the card says so.
 create or replace function dela_ck_job(p_person uuid, p_side text, p_agreement uuid) returns jsonb language plpgsql stable as $$
 declare v_role text; r checklist_runs; v_access text;
 begin
@@ -871,6 +999,7 @@ begin
     order by (select mp.n from monthly_periods mp where mp.id = checklist_runs.period_id) desc nulls last, started_at desc, id limit 1;
   if r.id is null then return jsonb_build_object('ok', true, 'has_checklist', false); end if;
   return jsonb_build_object('ok', true, 'has_checklist', true, 'role', v_access, 'run', dela_ck_run_json(p_person, p_side, r, v_access),
+    'freelancer_on', case when v_access = 'client' then dela_ck_on((select freelancer_person from agreements where id = p_agreement)) end,
     'runs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'period_n', (select n from monthly_periods where id = x.period_id), 'state', x.state, 'started_at', x.started_at,
         'done', (select count(*) from jsonb_array_elements(x.items) i join checklist_run_items ri on ri.run_id = x.id and ri.item_id = i->>'id'
                  where ri.state = 'done' and (v_access = 'client' or i->>'scope' = 'freelancer')),

@@ -8242,7 +8242,10 @@
             api.post("/gigs/checklist/suggest-milestones", { gig_id: g.id, request_id: newId(), expected: c.updated_at }).then(ckOk).then(function (x) {
               data().checklist = x.checklist;
               CKS.gigSugg = { gig: g.id, ms: x.milestones.map(function (m) { return { title: m.title, deliverables: m.deliverables || "", ids: m.item_ids.slice() }; }) };
-              paint("#ck-sugg-h", "DELA suggested " + plural(x.milestones.length, "milestone") + ".");
+              // Someone changed the checklist while DELA worked: the grouping came back but is not saved yet; the panel's
+              // "Use these milestones" saves it against the checklist as it is now
+              if (x.saved === false) CKS.gigSugg.unsaved = true;
+              paint("#ck-sugg-h", "DELA suggested " + plural(x.milestones.length, "milestone") + "." + (x.saved === false ? " Someone changed this checklist while DELA was working, so the grouping is not saved yet." : ""));
             }).catch(function (e) { fail(e, "#ck-gig-suggest"); });
           });
           acts.appendChild(sg);
@@ -8267,7 +8270,8 @@
       var p = h("div", { class: "ck-sugg soft", id: "ck-gig-sugg", role: "group", "aria-labelledby": "ck-sugg-h" },
         h("div", { class: "row", style: "align-items:center" }, D.aiLabel(), h("span", { class: "grow" })),
         h("h3", { class: "ck-h3", id: "ck-sugg-h", tabindex: "-1", text: "Suggested milestones" }),
-        h("p", { class: "ck-meta", text: "DELA grouped the freelancer's items around a deliverable or a handoff. Move any item, then click \"Use these milestones\". Nothing changes in the gig's milestones until you do." }));
+        h("p", { class: "ck-meta", text: "DELA grouped the freelancer's items around a deliverable or a handoff. Move any item, then click \"Use these milestones\". Nothing changes in the gig's milestones until you do." }),
+        S.unsaved ? h("p", { class: "ck-warn", id: "ck-sugg-unsaved", text: "Someone changed this checklist while DELA was working, so DELA's grouping is not saved yet. The checklist above is the saved one. Check the grouping below, then click \"Use these milestones\" to save it." }) : null);
       S.ms.forEach(function (m, i) {
         p.appendChild(h("section", { class: "ck-ms", id: "ck-sugg-" + (i + 1), "aria-labelledby": "ck-sugg-h-" + (i + 1) }, h("h4", { id: "ck-sugg-h-" + (i + 1), text: "Milestone " + (i + 1) + ": " + m.title }),
           m.deliverables ? h("p", { class: "ck-meta", text: m.deliverables }) : null,
@@ -8321,6 +8325,8 @@
     card.appendChild(h("p", { class: "ck-meta", text: fl ? "Tick each item as you finish it. Every tick is saved at once, so you can pick up where you left off. When a milestone's work is done, submit it for review as usual." :
       "The freelancer ticks their items as they work; you see their progress by milestone here. You tick your firm's own items." }));
     card.appendChild(h("p", null, h("b", { text: run.title }), h("span", { class: "ck-meta", text: " · version " + run.checklist_version + (run.period_n ? " · Month " + run.period_n : "") })));
+    // The freelancer cannot see or tick their items while checklists are not on for them
+    if (!fl && c.freelancer_on === false) card.appendChild(h("p", { class: "ck-warn", id: "eg-ck-fl-off", text: "The freelancer on this job does not have checklists turned on yet, so they cannot tick items here." }));
     var host = h("div", { id: "eg-ck-run" });
     card.appendChild(host);
     ckRunView(host, run, { job: true });

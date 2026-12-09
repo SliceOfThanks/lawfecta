@@ -393,7 +393,10 @@ export function noHelpHomePaths(b: DocBody): DocBody {
 
 export type CheckItem = { id: string; label: string; status: "pass" | "attention" | "blocking"; detail: string; fix: "code" | "ai" | "split" | "image" | ""; steps?: number[]; images?: string[] };
 export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: number; kpiMin: number; kpiMax: number; skipped: string[]; people?: Array<{ name: string; role: string }>;
-  images?: ImageFacts; imagesPerSlot?: number; checklistMaxItems?: number; checklistItemMaxChars?: number };
+  images?: ImageFacts; imagesPerSlot?: number;
+  // Step 109c: the checklist limits from Settings (the api reads them in one place); null or left out when a setting is
+  // missing, and a checklist then fails its size check with a plain note instead of a number typed in here
+  checklist?: { maxItems: number; itemMaxChars: number } | null };
 
 // The self-check (Sections 2, 3 and 5 of the guide, and the build prompt). Blocking items stop every export, approval and gig.
 export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; blocking: number; attention: number; words: number } {
@@ -520,8 +523,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     add("image_count", "No more than " + per + " images on a step", over.length > 0, over.join(", ") + " " + (over.length === 1 ? "has" : "have") + " more than " + per + " images. Split the step to add more.", "");
   }
   // Step 109c: a checklist within the settings' limits (blocking: approval and exports wait until it fits)
-  if (b.type === "checklist") {
-    const maxN = c.checklistMaxItems ?? 100, maxC = c.checklistItemMaxChars ?? 200;
+  if (b.type === "checklist" && !c.checklist) {
+    add("checklist_size", "The checklist limits are set", true, "The checklist limits (library.checklist_max_items and library.checklist_item_max_chars) are missing in Settings, so this checklist cannot be checked or approved yet. The Lawfecta Team has to set them.", "", "blocking");
+  } else if (b.type === "checklist" && c.checklist) {
+    const maxN = c.checklist.maxItems, maxC = c.checklist.itemMaxChars;
     const long = b.items.map((it, i) => (it.text.length > maxC ? i + 1 : 0)).filter(Boolean);
     add("checklist_size", "No more than " + maxN + " items, each " + maxC + " characters or less", b.items.length > maxN || long.length > 0,
       [b.items.length > maxN ? "This checklist has " + b.items.length + " items." : "", long.length ? "Items " + long.join(", ") + " are longer than " + maxC + " characters. Keep each item short and observable." : ""].filter(Boolean).join(" "), "", "blocking");

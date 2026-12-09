@@ -49,7 +49,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
@@ -1258,8 +1258,8 @@ async function library(ctx: Ctx) {
     // Step 109c: with library_checklists on, the page offers the type "Checklist" and knows its limits (Settings)
     if (await checklistsOn(ctx, s.person_id)) {
       list.checklists_on = true;
-      list.checklist_max_items = Number(await setting(ctx, "library.checklist_max_items", "100")) || 100;
-      list.checklist_item_max_chars = Number(await setting(ctx, "library.checklist_item_max_chars", "200")) || 200;
+      const lim = await checklistLimits(ctx);
+      if (lim) { list.checklist_max_items = lim.maxItems; list.checklist_item_max_chars = lim.itemMaxChars; } else list.checklist_settings_missing = true;
       // An agency's Library (the freelancer side) has no "Attorney only" items: nobody there could tick them
       list.agency = await isAgencyLib(ctx, org);
     }
@@ -1531,6 +1531,14 @@ async function checklistsOn(ctx: Ctx, person: string): Promise<boolean> {
   if (!await areasOn(ctx, person)) return false;
   return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_checklists", p_person: person }).catch(() => false) === true;
 }
+// The checklist limits from Settings (library.checklist_max_items, library.checklist_item_max_chars), read in one place:
+// the database's dela_ck_limits, which the checklist page reads too. Null when a setting is missing or is not a whole
+// number of 1 or more: the Library list says so, the checklist page answers checklist_settings_missing, and the quality
+// check blocks approval with a plain note. No number is typed in here as a backup.
+async function checklistLimits(ctx: Ctx): Promise<{ maxItems: number; itemMaxChars: number } | null> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_ck_limits", {});
+  return r?.ok ? { maxItems: Number(r.max_items), itemMaxChars: Number(r.item_max_chars) } : null;
+}
 async function isAgencyLib(ctx: Ctx, org: string): Promise<boolean> {
   return await rpc<boolean>(ctx, "dela_is_agency", { p_org: org }).catch(() => false) === true;
 }
@@ -1549,11 +1557,20 @@ async function checklistCreate(ctx: Ctx) {
   const org = need(uuid(ctx.body.org_id));
   const requestId = need(str(ctx.body.request_id, 80));
   if (!await checklistsOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "checklists_off" });
+  // The member's place in this Library before anything else: another firm's Library answers not_found whatever its
+  // limit, count or kind, and a reader is told not_allowed (the same rule as POST /documents/draft)
+  const no = await libraryRoleRefusal(ctx, s, org);
+  if (no) return json(ctx, no);
+  // A repeat of a request that already saved answers "already saved", even when that save filled the Library
+  const saved = await rpc<string | null>(ctx, "dela_ck_saved_request", { p_person: s.person_id, p_side: s.side, p_org: org, p_request: requestId });
+  if (saved) return json(ctx, { ok: true, duplicate: true, id: saved });
   const title = str(ctx.body.title, 200).trim();
   if (!title) return json(ctx, { ok: false, reason: "name_needed" });
   const area = areaKey(ctx.body.area_key);
-  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // An area that is not in the catalog is refused before anything is saved (never a checklist saved without it)
+  if (area === null || (area && !await rpc<boolean>(ctx, "dela_ck_area_known", { p_key: area }))) return json(ctx, { ok: false, reason: "bad_area" });
   const items = Array.isArray(ctx.body.items) ? ctx.body.items.slice(0, CHECKLIST_CEILING.items) : [];
+  if (!readItems(items).length) return json(ctx, { ok: false, reason: "checklist_items_needed" });
   const agencyNo = await agencyAttorneyOnly(ctx, org, items);
   if (agencyNo) return json(ctx, agencyNo);
   // A checklist is a Library document, so it counts toward the Library's playbook limit, refused exactly as a playbook is
@@ -1654,47 +1671,60 @@ async function gigChecklistRemove(ctx: Ctx) {
   return json(ctx, await rpc(ctx, "dela_ck_gig_remove", { p_person: s.person_id, p_side: s.side, p_gig: need(uuid(ctx.body.gig_id)) }));
 }
 
-// The cost of "Suggest milestones from the checklist": the setting, or (same_as_gig_draft) what the gig draft costs
-async function checklistMilestoneCredits(ctx: Ctx): Promise<number> {
-  const v = String(await setting(ctx, "ai.credits.milestones_from_checklist", "same_as_gig_draft")).trim();
-  if (/^\d+$/.test(v)) return Number(v);
-  return Number(await setting(ctx, "ai.credits.chat", "1")) || 1;
+// The cost of "Suggest milestones from the checklist" on Lawfecta's key: the setting ai.credits.milestones_from_checklist
+// as a whole number, or (same_as_gig_draft) ai.credits.chat as it is, what the gig draft costs. 0 is a real value:
+// nothing is counted. A setting that is missing or is not a whole number is a configuration problem (null): the
+// request is refused and nothing is charged, never a number typed in here.
+async function checklistMilestoneCredits(ctx: Ctx): Promise<number | null> {
+  const whole = (v: string | null) => v !== null && /^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : null;
+  const v = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "ai.credits.milestones_from_checklist", p_default: null });
+  if (v !== null && v.trim() === "same_as_gig_draft") return whole(await rpc<string | null>(ctx, "dela_setting_text", { p_key: "ai.credits.chat", p_default: null }));
+  return whole(v);
 }
 
 // POST /gigs/checklist/suggest-milestones: DELA groups the freelancer's items into milestones (the same AI path, credits
 // and own-key rules as the gig draft; nothing falls back to Lawfecta's key on its own). The grouping is saved on the
 // gig's checklist and the milestones come back in the gig draft's shape ({title, due}, with deliverables
 // and item_ids; no price shares) for the page's milestone list. When DELA fails, or the page's copy is old, nothing changes.
+// One request at a time per gig: the request claims the gig's checklist in one locked database step before DELA runs
+// (dela_ck_gig_suggest_claim), so a second tab clicking at the same moment answers busy, without asking DELA or spending
+// a DELA action. When a colleague changes the checklist while DELA works, the save is refused as stale; the member still
+// gets DELA's grouping (saved false) with the checklist as it is now, and "Use these milestones" saves it with one click.
+// The DELA action is not given back in that case: the answer was delivered.
 async function gigChecklistSuggest(ctx: Ctx) {
   const s = await client(ctx);
   const gig = need(uuid(ctx.body.gig_id));
   const requestId = need(str(ctx.body.request_id, 80));
   if (!await checklistsOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "checklists_off" });
-  const g = await rpc<Record<string, any> | null>(ctx, "dela_ck_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: gig });
-  if (!g?.full) return json(ctx, { ok: false, reason: "not_found" });
-  if (g.signed) return json(ctx, { ok: false, reason: "gig_signed" });
-  if (!g.checklist) return json(ctx, { ok: false, reason: "no_checklist" });
   // An old copy of the page is answered before DELA runs, so a stale request spends no DELA action
   const expected = changeTime(ctx.body.expected);
-  if (expected && new Date(expected).getTime() !== new Date(String(g.checklist.updated_at)).getTime()) return json(ctx, { ok: false, reason: "stale", checklist: g.checklist });
-  const items: ScopeItem[] = (g.checklist.items as Array<Record<string, any>>).filter((x) => x.scope === "freelancer")
-    .map((x) => ({ id: String(x.id), text: scrubClientData(scrubCredentials(String(x.text)).text).text, required: x.required !== false }));
-  if (!items.length) return json(ctx, { ok: false, reason: "checklist_no_scope" });
-  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
-  const max = normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length;
-  const ai = await runAi(ctx, s, `ckmilestones:${gig}:${requestId}`, CK_MILESTONE_SYSTEM, [{ role: "user", content: ckMilestonePrompt(items) }], await checklistMilestoneCredits(ctx), true,
-    (t) => groupMilestones(readJson(t), items, max) !== null);
-  if (!ai.ok) return json(ctx, ai);
-  const groups = groupMilestones(readJson(ai.text), items, max);
-  if (!groups) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
-  const place = new Map<string, number>();
-  groups.forEach((gr, i) => gr.item_ids.forEach((id) => place.set(id, i)));
-  const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gig,
-    p_items: items.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? groups.length - 1 })), p_expected: expected });
-  if (!up?.ok) return json(ctx, { ...up, source: ai.source });
-  // No price shares: the gig's milestones carry titles only, as before this step; the proposal and the agreement set amounts
-  return json(ctx, { ok: true, source: ai.source, checklist: up.checklist,
-    milestones: groups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids })) });
+  const claim = await rpc<Record<string, any>>(ctx, "dela_ck_gig_suggest_claim", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_request: requestId, p_expected: expected });
+  if (!claim?.ok) return json(ctx, claim);
+  try {
+    const items: ScopeItem[] = (claim.checklist.items as Array<Record<string, any>>).filter((x) => x.scope === "freelancer")
+      .map((x) => ({ id: String(x.id), text: scrubClientData(scrubCredentials(String(x.text)).text).text, required: x.required !== false }));
+    if (!items.length) return json(ctx, { ok: false, reason: "checklist_no_scope" });
+    if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
+    const credits = await checklistMilestoneCredits(ctx);
+    if (credits === null) return json(ctx, { ok: false, reason: "ai_not_set_up" });
+    const max = normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length;
+    const ai = await runAi(ctx, s, `ckmilestones:${gig}:${requestId}`, CK_MILESTONE_SYSTEM, [{ role: "user", content: ckMilestonePrompt(items) }], credits, true,
+      (t) => groupMilestones(readJson(t), items, max) !== null);
+    if (!ai.ok) return json(ctx, ai);
+    const groups = groupMilestones(readJson(ai.text), items, max);
+    if (!groups) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+    const place = new Map<string, number>();
+    groups.forEach((gr, i) => gr.item_ids.forEach((id) => place.set(id, i)));
+    const grouping = items.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? groups.length - 1 }));
+    const milestones = groups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids }));
+    const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_items: grouping, p_expected: claim.checklist.updated_at });
+    if (up?.reason === "stale" && up.checklist) return json(ctx, { ok: true, saved: false, reason: "stale", source: ai.source, checklist: up.checklist, milestones, grouping });
+    if (!up?.ok) return json(ctx, { ...up, source: ai.source });
+    // No price shares: the gig's milestones carry titles only, as before this step; the proposal and the agreement set amounts
+    return json(ctx, { ok: true, saved: true, source: ai.source, checklist: up.checklist, milestones });
+  } finally {
+    await rpc(ctx, "dela_ck_gig_suggest_release", { p_gig: gig, p_request: requestId }).catch(() => null);
+  }
 }
 
 // GET /checklists/job?agreement=: the job page's "Checklist" card (also on GET /agreements/get as "checklist")
@@ -2148,8 +2178,8 @@ async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: stri
   const n = async (k: string, d: number) => Number(await setting(ctx, k, String(d))) || d;
   return { systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
     images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
-    // Step 109c: a checklist's limits (Settings)
-    checklistMaxItems: await n("library.checklist_max_items", 100), checklistItemMaxChars: await n("library.checklist_item_max_chars", 200) };
+    // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
+    checklist: await checklistLimits(ctx) };
 }
 
 // ---------- Images in documents (docs/briefs/step-2e-document-images.md) ----------
