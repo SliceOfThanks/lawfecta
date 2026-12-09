@@ -19787,23 +19787,48 @@
     });
   }
   // ---------- Step 109: DELA actions in the sidebar (docs/briefs/step-109-usage-in-sidebar.md) ----------
-  // Behind the switch usage_sidebar, in the compact workspace, for attorneys.
+  // Behind the switch usage_sidebar, in the compact workspace, for attorneys. Step 110
+  // (docs/briefs/step-110-usage-in-sidebar-freelancers.md): the same box for the freelancer side, behind usage_sidebar_fl.
   // One button: "DELA actions" and "40% used", a thin bar, "20 of 50 this month". Collapsed, it is a ring with the
   // percentage. It opens Settings, Subscription, Usage & Limits. It stays hidden when the plan has no limit or the count
   // could not be read. The same button is the first thing in the phone "More" menu.
   var usageEls = [];
-  function SU() { return NL() && me.side === "attorney" && !!(me.switches || {}).usage_sidebar; }
+  // Step 110: each side has its own switch. Attorneys: usage_sidebar. Freelancers and agencies: usage_sidebar_fl.
+  function SU() { return NL() && !!(me.switches || {})[me.side === "attorney" ? "usage_sidebar" : me.side === "freelancer" ? "usage_sidebar_fl" : "-"]; }
+  // The count for the side on screen. Attorneys share loadUsage with the banners and the Usage page. The freelancer
+  // side has its own copy, so those attorney features keep reading nothing for a freelancer, as before.
+  var flUse = { data: null, at: 0 };
+  function meterData() { var d = me.side === "attorney" ? usage.data : flUse.data; return d && d.side === me.side ? d : null; }
+  function loadMeter(force) {
+    if (me.side === "attorney") return loadUsage(force);
+    if (me.side !== "freelancer") return Promise.resolve(null);
+    if (!force && flUse.data && Date.now() - flUse.at < 60000) return Promise.resolve(flUse.data);
+    return api.get("/usage").then(function (u) { if (u && u.ok && u.side === "freelancer") { flUse.data = u; flUse.at = Date.now(); } return flUse.data; }).catch(function () { return flUse.data; });
+  }
+  // A moment after anything the member sends to DELA, the count is read again and the box repainted. Requests close
+  // together share one read.
+  var usageTimer = null;
+  function usageSoon() {
+    clearTimeout(usageTimer);
+    usageTimer = setTimeout(function () { if (!SU()) return; var side = me.side; loadMeter(true).then(function (u) { if (me && me.side === side) paintUsage(u); }).catch(function () { /* the next page draw reads it again */ }); }, 1200);
+  }
+  ["post", "raw"].forEach(function (k) {
+    var send = api[k];
+    if (typeof send !== "function") return;
+    api[k] = function () { var r = send.apply(api, arguments); r.then(usageSoon, function () { /* the caller handles its own error */ }); return r; };
+  });
   function sideUsage() {
     var b = h("button", { class: "nl-item nl-usage", type: "button", hidden: "", onclick: function () { subTab = "usage"; goTab("subscription"); } });
     usageEls = usageEls.filter(function (x) { return x.isConnected; });
     usageEls.push(b);
-    if (usage.data) paintOne(b, usage.data);
-    loadUsage().then(function (u) { paintOne(b, u); }).catch(function () { b.setAttribute("hidden", ""); });
+    var side = me.side;
+    if (meterData()) paintOne(b, meterData());
+    loadMeter().then(function (u) { if (me.side === side) paintOne(b, u); }).catch(function () { b.setAttribute("hidden", ""); });
     return b;
   }
   function paintUsage(u) { usageEls.forEach(function (b) { paintOne(b, u); }); fitSidebar(); }
   function paintOne(b, u) {
-    if (!u || !u.actions || u.actions.limit === null || u.actions.limit === undefined) { b.setAttribute("hidden", ""); return; }
+    if (!u || u.side !== me.side || !u.actions || u.actions.limit === null || u.actions.limit === undefined) { b.setAttribute("hidden", ""); return; }
     var num = function (n) { return Number(n || 0).toLocaleString("en-US"); };
     // The yellow level is the setting usage.warn_pct as the server sends it; without it the bar keeps the brand color
     var act = u.actions, p = usagePct(act.used, act.limit), warn = typeof u.warn_pct === "number" ? u.warn_pct : null;

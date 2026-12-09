@@ -368,7 +368,10 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 109-1 | An attorney sees the "DELA actions" box in the left menu with the right percentage | Stacey or the ChatGPT check (docs/tests/step-109-usage-in-sidebar-chatgpt-prompt.md) reads the same count in the box and on Settings, Subscription, "Usage & Limits" | Not yet | Behind the switch usage_sidebar ("Access list" until Stacey opens it). |
+| 109-1 | An attorney sees the "DELA actions" box in the left menu with the right percentage | Stacey or the ChatGPT check (docs/tests/step-110-usage-in-sidebar-both-sides-chatgpt-prompt.md) reads the same count in the box and on Settings, Subscription, "Usage & Limits" | Not yet | Behind the switch usage_sidebar ("Access list" until Stacey opens it). |
 | 109-2 | The box moves after a real Ask DELA answer, without a page reload | The grey line goes up by the cost of the answer | Not yet | Claude's browser test covers it with a stand-in AI; the real AI has not been seen. |
 | 109-3 | On a real phone the box is the first item under "More" | A member or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
+| 110-1 | A freelancer sees the "DELA actions" box in the left menu with their own count | Stacey or the ChatGPT check (docs/tests/step-110-usage-in-sidebar-both-sides-chatgpt-prompt.md, which also covers 109-1 and 109-2) reads the same count in the box and on Settings, Subscription, "Usage & Limits" | Not yet | Behind the switch usage_sidebar_fl ("Access list" until Stacey opens it). |
+| 110-2 | The freelancer box moves after a real proposal draft from DELA, without a page reload | The grey line goes up a few seconds after "DELA drafted:" | Not yet | Claude's browser test changes the count in the database; a real draft has not been seen. |
+| 110-3 | A person with both sides sees each side's own count when switching "Attorney" and "Freelancer" | Stacey (owner account) switches and reads two different counts | Not yet | Covered in Claude's browser test with one test person. |
 
