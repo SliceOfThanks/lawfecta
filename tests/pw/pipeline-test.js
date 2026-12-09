@@ -133,6 +133,9 @@ async function teamRequest() {
     ok(await dela(p).locator("#claim-links-make").isVisible(), "growth sees \"Make claim links\" while the setting allows it");
     const ownerName2 = (await sql(`select display_name from people where bd_member_id = ${OWNER}`))[0].display_name;
     await dela(p).locator("#act-table tbody tr").first().waitFor({ timeout: 15000 });
+    // Fix (2026-12-09): the card opens on the server's "today" (Lawfecta's time zone), whatever date the browser has
+    const srvDay = (await sql(`select dela_team_activity((select id from people where bd_member_id = ${GROWTH}), null)->>'day' d`))[0].d;
+    ok(await sr(p, `return r.querySelector("#act-day").value`) === srvDay, "Team activity opens on the server's today (" + srvDay + "), not the browser's date");
     const acts = await sr(p, `return [...r.querySelectorAll("#act-table tbody tr")].map((t) => [...t.children].map((c) => c.innerText.trim()))`);
     ok(acts.some((c) => c[1] === "4822" && c[2].startsWith("Taken off the pipeline list") && c[3].startsWith(ownerName2)) && acts.some((c) => c[2].startsWith("Sheet started") && c[3].startsWith(ownerName2)),
       "the Team activity card lists today's actions with the member number, what happened and who did it: " + JSON.stringify(acts.slice(0, 4)));
