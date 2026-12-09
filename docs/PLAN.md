@@ -208,6 +208,9 @@ code_version bbe9e47, api 127, migrations through 0129. Needs testing: ChatGPT c
 ## AI review 0.10.0 (GitHub issue 11): checked again 2026-11-17
 Every code fix from that review is in. Four of its missing tests were added on 2026-11-17 (tests only, nothing on the site changed): a freelancer's sign-in queues one trial check a day and an attorney's queues none; the engagements list says "review" and "pay" to the attorney only; the monthly date test now requires signed dates; a schedule in business days is not repeated in calendar days. Added later the same day: the queued sign-in check itself, run by the worker in Dry run (lists only) and in Live (plan changed once), in trial_test.ts. Not to be written: a test of the one-time monthly date correction (it was a one-off block in migration 0061 that already ran and cannot run again; the rule it applied, dela_monthly_dates, is tested). Still open from that review: a test of the Inbox hint with the sensitive data switch on and off (waits until Stacey's Inbox check 4 is back).
 
+## Planned for 2027, not built: direct links open the right workspace
+Stacey 2026-12-09: "add to 2027 roadmap for us to test and build". For a person with both workspaces, a direct link to an attorney page opens the freelancer workspace when "Freelancer" was chosen last. No review and no build before 2027. The entry is in docs/ROADMAP.md.
+
 ## Planned for 2027, not built: "Save draft" on step 1 of Post a New Gig
 Stacey 2026-11-18 (step 44, question 1): "Add for 2027 build". Today nothing is stored before DELA writes the draft, and the page says so. Real saving needs a stored record of an unfinished step 1 (document, type, budget, deadline, details) that survives closing the browser, a way to reopen it from Projects, and deleting it.
 
