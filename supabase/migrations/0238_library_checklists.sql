@@ -8,6 +8,11 @@
 -- gig_checklists (one per gig), and the column milestone_submissions.checklist_open (the warning stored with a submission).
 -- Additive and safe to run twice. With the switch off nothing members see changes: nothing is gated, and no route
 -- answers differently. A checklist never stands in the way of money: on a job it warns and never blocks.
+-- Work keeps the link it was made under: each Team work assignment and each gig pins the approved link of its SOP
+-- version when it is made (checklist_link_id), so a later change of the link, approved again, applies to new work only.
+-- A monthly engagement gets a month's run when that month is paid, never for a renewal that is not paid.
+-- Going back: before going back past this version, turn the switch library_checklists off, and do not edit checklists
+-- under the older version (it does not know the type and would save a checklist as an SOP).
 
 insert into feature_switches (key, label, gate) values
   ('library_checklists', 'Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas)', 'Stacey reviews it on the test site (step 109c)')
@@ -147,6 +152,11 @@ revoke all on gig_checklists from anon, authenticated;
 -- The open required freelancer items of the milestone when it was submitted (a warning only, never a block)
 alter table milestone_submissions add column if not exists checklist_open jsonb not null default '[]';
 
+-- The approved link (a row of playbook_checklist_link_approvals) a Team work assignment or a gig was made under. Set
+-- when the row is made and never changed, so work already assigned keeps its checklist and its "required".
+alter table team_assignments add column if not exists checklist_link_id bigint;
+alter table gigs add column if not exists checklist_link_id bigint;
+
 -- ---------- Small helpers ----------
 
 -- The switch: library_checklists and library_areas both on for this person
@@ -177,6 +187,28 @@ $$;
 create or replace function dela_ck_link_for(p_sop uuid, p_version int) returns playbook_checklist_link_approvals language sql stable as $$
   select * from playbook_checklist_link_approvals where sop_id = p_sop and sop_version = p_version order by id desc limit 1
 $$;
+
+-- The link a piece of work was made under (its pinned row), or null: the row must belong to the work's SOP version
+create or replace function dela_ck_link_pinned(p_pin bigint, p_sop uuid, p_version int) returns playbook_checklist_link_approvals language sql stable as $$
+  select * from playbook_checklist_link_approvals where id = p_pin and sop_id = p_sop and sop_version = p_version
+$$;
+
+-- When a Team work assignment or a gig is made from an SOP version: pin the link approved with that version. Never
+-- fails the insert it rides on.
+create or replace function dela_ck_pin_link() returns trigger language plpgsql as $$
+begin
+  if new.checklist_link_id is null and new.playbook_id is not null and new.playbook_version is not null then
+    new.checklist_link_id := (dela_ck_link_for(new.playbook_id, new.playbook_version)).id;
+  end if;
+  return new;
+exception when others then
+  raise warning 'checklist link for % % not pinned: %', tg_table_name, new.id, sqlerrm;
+  return new;
+end $$;
+drop trigger if exists team_assignments_checklist_pin on team_assignments;
+create trigger team_assignments_checklist_pin before insert on team_assignments for each row execute function dela_ck_pin_link();
+drop trigger if exists gigs_checklist_pin on gigs;
+create trigger gigs_checklist_pin before insert on gigs for each row execute function dela_ck_pin_link();
 
 -- A checklist that can be pinned: an approved version, and not archived, in the trash or deleted
 create or replace function dela_ck_usable(c playbooks) returns boolean language sql immutable as $$
@@ -357,23 +389,35 @@ create or replace function dela_ck_tick_refusal(p_person uuid, p_side text, r ch
     else case when p_access = 'starter' then '' else 'not_allowed' end end
 $$;
 
--- The 0-based milestone an item counts under, among p_n milestones: its own, or the last for none or past the end
-create or replace function dela_ck_place(p_milestone int, p_n int) returns int language sql immutable as $$
-  select case when p_n <= 0 then null when p_milestone is null or p_milestone >= p_n or p_milestone < 0 then p_n - 1 else p_milestone end
-$$;
-
 -- The milestones a job run counts against (the agreement's, or the month's for a monthly engagement), in order
 create or replace function dela_ck_run_milestones(r checklist_runs) returns setof milestones language sql stable as $$
   select m.* from milestones m where m.agreement_id = r.agreement_id
     and ((r.period_id is null and m.period_id is null) or m.period_id = r.period_id) order by m.seq
 $$;
 
+-- The run's milestones as [{k, id, status}]: k is the 0-based place by seq among all of them, canceled ones included,
+-- so canceling one never renumbers the others. The server and the page count the same way.
+create or replace function dela_ck_run_ms(r checklist_runs) returns jsonb language sql stable as $$
+  select coalesce(jsonb_agg(jsonb_build_object('k', z.k, 'id', z.id, 'status', z.status) order by z.k), '[]')
+  from (select m.id, m.status, (row_number() over (order by m.seq) - 1)::int as k from dela_ck_run_milestones(r) m) z
+$$;
+
+-- The 0-based milestone an item counts under: its own, when that milestone exists and is not canceled. Otherwise null,
+-- and the item shows under "Not under a milestone" (never moved to another milestone, never hidden).
+create or replace function dela_ck_place(p_item jsonb, p_ms jsonb) returns int language sql immutable as $$
+  select case when jsonb_typeof(p_item->'milestone') = 'number'
+    and exists (select 1 from jsonb_array_elements(p_ms) m where (m->>'k')::numeric = (p_item->>'milestone')::numeric and m->>'status' <> 'canceled')
+    then (p_item->>'milestone')::numeric::int end
+$$;
+
 -- A run as a page shows it to this person. A job's freelancer never gets the firm's items.
 create or replace function dela_ck_run_json(p_person uuid, p_side text, r checklist_runs, p_access text) returns jsonb language plpgsql stable as $$
-declare v_items jsonb; v_prog jsonb := null; v_n int; v_names jsonb;
+declare v_items jsonb; v_prog jsonb := null; v_ms jsonb := '[]'; v_names jsonb;
 begin
+  if r.kind = 'job' then v_ms := dela_ck_run_ms(r); end if;
   select coalesce(jsonb_agg(jsonb_build_object('id', x->>'id', 'text', x->>'text', 'required', coalesce((x->>'required')::boolean, true), 'role', coalesce(x->>'role', ''),
-      'scope', x->'scope', 'milestone', x->'milestone', 'state', coalesce(ri.state, 'open'), 'revision', coalesce(ri.revision, 0),
+      'scope', x->'scope', 'milestone', x->'milestone', 'place', case when r.kind = 'job' then dela_ck_place(x, v_ms) end,
+      'state', coalesce(ri.state, 'open'), 'revision', coalesce(ri.revision, 0),
       'by', (select display_name from people where id = ri.by_person), 'at', ri.at,
       'may_tick', r.state = 'open' and dela_ck_tick_refusal(p_person, p_side, r, p_access, x) = '') order by n), '[]')
   into v_items
@@ -381,11 +425,10 @@ begin
   left join checklist_run_items ri on ri.run_id = r.id and ri.item_id = x->>'id'
   where p_access <> 'freelancer' or x->>'scope' = 'freelancer';
   if r.kind = 'job' then
-    select count(*) into v_n from dela_ck_run_milestones(r);
     select coalesce(jsonb_agg(jsonb_build_object('seq', m.seq, 'milestone_id', m.id, 'title', m.title, 'status', m.status, 'index', m.k,
         'done', (select count(*) from jsonb_array_elements(r.items) x left join checklist_run_items ri on ri.run_id = r.id and ri.item_id = x->>'id'
-                 where x->>'scope' = 'freelancer' and dela_ck_place((x->>'milestone')::int, v_n) = m.k and ri.state = 'done'),
-        'total', (select count(*) from jsonb_array_elements(r.items) x where x->>'scope' = 'freelancer' and dela_ck_place((x->>'milestone')::int, v_n) = m.k)) order by m.seq), '[]')
+                 where x->>'scope' = 'freelancer' and dela_ck_place(x, v_ms) = m.k and ri.state = 'done'),
+        'total', (select count(*) from jsonb_array_elements(r.items) x where x->>'scope' = 'freelancer' and dela_ck_place(x, v_ms) = m.k)) order by m.seq), '[]')
     into v_prog from (select z.*, (row_number() over (order by z.seq) - 1)::int as k from dela_ck_run_milestones(r) z) m where m.status <> 'canceled';
   end if;
   v_names := jsonb_build_object('started_by', (select display_name from people where id = r.started_by), 'completed_by', (select display_name from people where id = r.completed_by));
@@ -411,16 +454,18 @@ begin
   if p_kind = 'assignment' then
     select * into a from team_assignments where id = p_ref;
     v_t := dela_team_role(p_person, p_ref);
-    if a.id is null or v_t = '' or not dela_lib_side_ok(p_side, a.org_id) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
-    l := dela_ck_link_for(a.playbook_id, a.playbook_version);
+    -- Still a member of the firm (a removed team member keeps no access to old Team work), on the firm's side
+    if a.id is null or v_t = '' or dela_pb_role(p_person, a.org_id) is null or not dela_lib_side_ok(p_side, a.org_id) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+    l := dela_ck_link_pinned(a.checklist_link_id, a.playbook_id, a.playbook_version);
     if l.id is null then return jsonb_build_object('ok', false, 'reason', 'no_checklist'); end if;
     v_key := 'assignment:' || a.id;
     select * into r from checklist_runs where occurrence_key = v_key;
     if r.id is not null then return jsonb_build_object('ok', true, 'duplicate', true, 'run', dela_ck_run_json(p_person, p_side, r, dela_ck_run_access(p_person, p_side, r))); end if;
     if v_t <> 'assignee' then return jsonb_build_object('ok', false, 'reason', 'assignee_only'); end if;
     if a.status in ('canceled', 'declined', 'done') then return jsonb_build_object('ok', false, 'reason', 'not_now', 'status', a.status); end if;
+    -- The pinned version's items never change, so work assigned under it starts its run even when the checklist was
+    -- archived or moved to the trash since (a required checklist never blocks that work for good)
     select * into c from playbooks where id = l.checklist_id;
-    if c.status in ('archived', 'trash', 'deleted') then return jsonb_build_object('ok', false, 'reason', 'checklist_archived'); end if;
     insert into checklist_runs (org_id, checklist_id, checklist_version, sop_id, sop_version, kind, occurrence_key, assignment_id, title, items, required, started_by)
     values (a.org_id, c.id, l.checklist_version, a.playbook_id, a.playbook_version, 'assignment', v_key, a.id, c.title, dela_ck_version_items(c.id, l.checklist_version), l.required, p_person)
     on conflict (occurrence_key) do nothing returning id into v_id;
@@ -541,7 +586,9 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
   if coalesce(c.doc_type, '') <> 'checklist' then return jsonb_build_object('ok', false, 'reason', 'not_a_checklist'); end if;
-  return jsonb_build_object('ok', true, 'may_start', dela_ck_usable(c) and c.status <> 'archived',
+  -- agency: an agency's Library is on the freelancer side, where nobody records an "Attorney only" item, so its editor
+  -- does not offer that choice
+  return jsonb_build_object('ok', true, 'may_start', dela_ck_usable(c) and c.status <> 'archived', 'agency', coalesce(dela_is_agency(c.org_id), false),
     'max_items', dela_int_setting('library.checklist_max_items', 100), 'item_max_chars', dela_int_setting('library.checklist_item_max_chars', 200),
     'sops', dela_ck_sops_linking(p_person, p_side, c.id),
     'runs', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'checklist_version', r.checklist_version,
@@ -558,13 +605,14 @@ begin
   if not dela_ck_on(p_person) then return jsonb_build_object('ok', false, 'reason', 'checklists_off'); end if;
   select * into a from team_assignments where id = p_assignment;
   v_t := dela_team_role(p_person, p_assignment);
-  if a.id is null or v_t = '' or not dela_lib_side_ok(p_side, a.org_id) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
-  l := dela_ck_link_for(a.playbook_id, a.playbook_version);
+  if a.id is null or v_t = '' or dela_pb_role(p_person, a.org_id) is null or not dela_lib_side_ok(p_side, a.org_id) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  l := dela_ck_link_pinned(a.checklist_link_id, a.playbook_id, a.playbook_version);
   if l.id is null then return jsonb_build_object('ok', true, 'has_checklist', false); end if;
   select * into r from checklist_runs where occurrence_key = 'assignment:' || a.id;
+  -- The same rule as the gate and "Start checklist": the pinned version, whatever became of the Library checklist since
   return jsonb_build_object('ok', true, 'has_checklist', true, 'checklist_id', l.checklist_id, 'title', coalesce(r.title, (select title from playbooks where id = l.checklist_id)),
     'checklist_version', l.checklist_version, 'required', l.required,
-    'may_start', r.id is null and v_t = 'assignee' and a.status not in ('canceled', 'declined', 'done') and (select status from playbooks where id = l.checklist_id) not in ('archived', 'trash', 'deleted'),
+    'may_start', r.id is null and v_t = 'assignee' and a.status not in ('canceled', 'declined', 'done'),
     'run', case when r.id is null then null else jsonb_build_object('id', r.id, 'state', r.state, 'completed_at', r.completed_at,
       'done', (select count(*) from checklist_run_items ri where ri.run_id = r.id and ri.state = 'done'), 'total', jsonb_array_length(r.items)) end);
 end $$;
@@ -576,7 +624,7 @@ declare a team_assignments; l playbook_checklist_link_approvals; r checklist_run
 begin
   if not dela_ck_on(p_person) then return null; end if;
   select * into a from team_assignments where id = p_assignment;
-  l := dela_ck_link_for(a.playbook_id, a.playbook_version);
+  l := dela_ck_link_pinned(a.checklist_link_id, a.playbook_id, a.playbook_version);
   if l.id is null or not l.required then return null; end if;
   select * into r from checklist_runs where occurrence_key = 'assignment:' || a.id;
   if r.state = 'completed' then return null; end if;
@@ -610,9 +658,9 @@ begin
   select * into g from gigs where id = p_gig for update;
   v_why := dela_ck_gig_ctx(p_person, p_side, p_gig);
   if v_why <> '' then return jsonb_build_object('ok', false, 'reason', v_why); end if;
+  -- The link the gig was made under (pinned when the gig was made from its SOP version)
+  l := dela_ck_link_pinned(g.checklist_link_id, g.playbook_id, g.playbook_version);
   if p_checklist is null then
-    if g.playbook_id is null or g.playbook_version is null then return jsonb_build_object('ok', false, 'reason', 'no_linked_checklist'); end if;
-    l := dela_ck_link_for(g.playbook_id, g.playbook_version);
     if l.id is null then return jsonb_build_object('ok', false, 'reason', 'no_linked_checklist'); end if;
     select * into c from playbooks where id = l.checklist_id;
     v_ver := l.checklist_version;
@@ -631,8 +679,9 @@ begin
   end if;
   select coalesce(jsonb_agg(x || jsonb_build_object('scope', case when x->>'role' = 'attorney_only' then 'firm' else 'freelancer' end, 'milestone', null) order by n), '[]')
   into v_items from jsonb_array_elements(dela_ck_version_items(c.id, v_ver)) with ordinality t(x, n);
+  -- "linked to this playbook" stays true when the same checklist is chosen by hand (its newer version, for example)
   insert into gig_checklists (gig_id, org_id, checklist_id, checklist_version, title, items, from_sop, updated_by, updated_at)
-  values (g.id, g.org_id, c.id, v_ver, c.title, v_items, p_checklist is null, p_person, clock_timestamp())
+  values (g.id, g.org_id, c.id, v_ver, c.title, v_items, p_checklist is null or l.checklist_id is not distinct from c.id, p_person, clock_timestamp())
   on conflict (gig_id) do update set checklist_id = excluded.checklist_id, checklist_version = excluded.checklist_version, title = excluded.title, items = excluded.items,
     from_sop = excluded.from_sop, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
   perform dela_audit('member', p_person, 'gig_checklist_attached', 'gig', g.id::text, jsonb_build_object('checklist_id', c.id, 'checklist_version', v_ver, 'from_sop', p_checklist is null));
@@ -643,9 +692,9 @@ end $$;
 -- p_items [{id, scope?, milestone?}]: a key left out keeps the value; milestone null clears it. p_expected is the
 -- updated_at the page last saw (null skips the check); another one answers stale with the saved checklist.
 create or replace function dela_ck_gig_update(p_person uuid, p_side text, p_gig uuid, p_items jsonb, p_expected timestamptz) returns jsonb language plpgsql as $$
-declare gc gig_checklists; v_why text; u jsonb; v_items jsonb; v_changed boolean;
+declare gc gig_checklists; v_why text; u jsonb; v_items jsonb; v_changed boolean; v_status text;
 begin
-  perform 1 from gigs where id = p_gig for update;
+  select status into v_status from gigs where id = p_gig for update;
   v_why := dela_ck_gig_ctx(p_person, p_side, p_gig);
   if v_why <> '' then return jsonb_build_object('ok', false, 'reason', v_why); end if;
   select * into gc from gig_checklists where gig_id = p_gig for update;
@@ -670,6 +719,11 @@ begin
       from jsonb_array_elements(gc.items) with ordinality t(x, n)
       left join lateral (select e as w from jsonb_array_elements(p_items) e where e->>'id' = x->>'id' limit 1) uu on true) s) q;
   v_changed := v_items is distinct from gc.items;
+  -- Once the gig is posted, freelancers applied for a scope: it is never emptied (removing the whole checklist before
+  -- anyone signs stays allowed)
+  if v_changed and coalesce(v_status, 'draft') <> 'draft' and not exists (select 1 from jsonb_array_elements(v_items) x where x->>'scope' = 'freelancer') then
+    return jsonb_build_object('ok', false, 'reason', 'checklist_no_scope', 'checklist', dela_ck_gig_json(p_gig));
+  end if;
   if v_changed then
     update gig_checklists set items = v_items, updated_by = p_person, updated_at = clock_timestamp() where gig_id = p_gig;
   end if;
@@ -697,7 +751,7 @@ begin
   select * into gc from gig_checklists where gig_id = p_gig;
   if dela_gig_client(p_person, p_side, p_gig) then
     return jsonb_build_object('full', true, 'signed', exists (select 1 from agreements a where a.gig_id = p_gig and a.signed_at is not null),
-      'linked_available', exists (select 1 from gigs g where g.id = p_gig and g.playbook_version is not null and (dela_ck_link_for(g.playbook_id, g.playbook_version)).id is not null),
+      'linked_available', exists (select 1 from gigs g where g.id = p_gig and (dela_ck_link_pinned(g.checklist_link_id, g.playbook_id, g.playbook_version)).id is not null),
       'checklist', dela_ck_gig_json(p_gig));
   end if;
   if gc.gig_id is null or p_side <> 'freelancer' or dela_gig_access(p_person, p_gig) = '' then return null; end if;
@@ -712,9 +766,13 @@ declare a agreements; g gigs; gc gig_checklists; v_key text; v_id uuid;
 begin
   select * into a from agreements where id = p_agreement;
   if a.gig_id is null then return; end if;
-  select * into gc from gig_checklists where gig_id = a.gig_id;
+  -- The gig and its checklist are read with a share lock: a change of the gig's checklist that is saving right now
+  -- (it holds the gig's row) finishes first and the job gets that copy; one that comes after sees the signature and is
+  -- refused (gig_signed). The job never keeps an older copy while the change reports saved.
+  select * into g from gigs where id = a.gig_id for share;
+  select * into gc from gig_checklists where gig_id = a.gig_id for share;
   if gc.gig_id is null then return; end if;
-  select * into g from gigs where id = a.gig_id;
+  if jsonb_typeof(gc.items) <> 'array' then raise exception 'the gig checklist items are not a list'; end if;
   v_key := case when p_period is null then 'job:' || a.id else 'period:' || p_period end;
   insert into checklist_runs (org_id, checklist_id, checklist_version, sop_id, sop_version, kind, occurrence_key, agreement_id, period_id, title, items, started_by)
   values (gc.org_id, gc.checklist_id, gc.checklist_version, g.playbook_id, g.playbook_version, 'job', v_key, a.id, p_period, gc.title, gc.items, a.attorney_person)
@@ -725,40 +783,53 @@ exception when others then
 end $$;
 
 -- Both sides signed (signed_at set for the first time): the job's run. A monthly engagement gets one per month instead.
+-- Never fails the signing: anything wrong is logged and the signing goes on.
 create or replace function dela_ck_after_sign() returns trigger language plpgsql as $$
 begin
   if new.signed_at is not null and (tg_op = 'INSERT' or old.signed_at is null) and coalesce(new.kind, 'one_off') <> 'monthly' then
     perform dela_ck_job_create(new.id, null);
   end if;
   return null;
+exception when others then
+  raise warning 'checklist run at signing of agreement % not made: %', new.id, sqlerrm;
+  return null;
 end $$;
 drop trigger if exists agreements_checklist_run on agreements;
 create trigger agreements_checklist_run after insert or update of signed_at on agreements for each row execute function dela_ck_after_sign();
 
+-- A month's run is made when that month is paid (status 'paid', from monthly_periods in 0049). The next month's row is
+-- made as a draft a few days before billing and may never be paid (canceled, or a failed renewal): it gets no run.
+-- Never fails the period change it rides on.
 create or replace function dela_ck_after_period() returns trigger language plpgsql as $$
 begin
-  perform dela_ck_job_create(new.agreement_id, new.id);
+  if new.status = 'paid' and (tg_op = 'INSERT' or old.status is distinct from 'paid') then
+    perform dela_ck_job_create(new.agreement_id, new.id);
+  end if;
+  return null;
+exception when others then
+  raise warning 'checklist run for month % not made: %', new.id, sqlerrm;
   return null;
 end $$;
 drop trigger if exists monthly_periods_checklist_run on monthly_periods;
-create trigger monthly_periods_checklist_run after insert on monthly_periods for each row execute function dela_ck_after_period();
+create trigger monthly_periods_checklist_run after insert or update of status on monthly_periods for each row execute function dela_ck_after_period();
 
 -- The open required freelancer items of a milestone (its run, its place among the run's milestones)
 create or replace function dela_ck_milestone_open(p_milestone uuid) returns jsonb language plpgsql stable as $$
-declare m milestones; r checklist_runs; v_n int; v_k int;
+declare m milestones; r checklist_runs; v_ms jsonb; v_k int;
 begin
   select * into m from milestones where id = p_milestone;
   if m.id is null then return '[]'; end if;
   select * into r from checklist_runs where kind = 'job' and agreement_id = m.agreement_id and ((m.period_id is null and period_id is null) or period_id = m.period_id)
   order by started_at desc limit 1;
   if r.id is null then return '[]'; end if;
-  select count(*) into v_n from dela_ck_run_milestones(r);
-  select count(*) into v_k from dela_ck_run_milestones(r) z where z.seq < m.seq;
+  -- The same place as the job card: the item's own milestone, counted among all the run's milestones
+  v_ms := dela_ck_run_ms(r);
+  select (z->>'k')::int into v_k from jsonb_array_elements(v_ms) z where z->>'id' = m.id::text;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', x->>'id', 'text', x->>'text') order by n), '[]')
     from jsonb_array_elements(r.items) with ordinality t(x, n)
     left join checklist_run_items ri on ri.run_id = r.id and ri.item_id = x->>'id'
     where x->>'scope' = 'freelancer' and coalesce((x->>'required')::boolean, true) and coalesce(ri.state, 'open') <> 'done'
-      and dela_ck_place((x->>'milestone')::int, v_n) = v_k);
+      and dela_ck_place(x, v_ms) = v_k);
 exception when others then
   return '[]';
 end $$;
@@ -878,6 +949,18 @@ begin
     execute v_new;
   end if;
 
+  -- "Make this monthly": the new monthly gig carries the finished gig's checklist, so each paid month gets its run
+  v_src := pg_get_functiondef('dela_make_monthly(uuid,text,uuid)'::regprocedure);
+  if position('gig_checklists' in v_src) = 0 then
+    v_find := '  update gigs set reservation_id = (q->>''reservation_id'')::uuid where id = v_gig;';
+    v_new := replace(v_src, v_find, v_find || chr(10) || '  -- Step 109c: the finished gig''s checklist goes with it (the saved copy, who does each item and its milestone)' || chr(10)
+      || '  insert into gig_checklists (gig_id, org_id, checklist_id, checklist_version, title, items, from_sop, updated_by, updated_at)' || chr(10)
+      || '  select v_gig, gc.org_id, gc.checklist_id, gc.checklist_version, gc.title, gc.items, gc.from_sop, p_person, clock_timestamp() from gig_checklists gc where gc.gig_id = g.id' || chr(10)
+      || '  on conflict (gig_id) do nothing;');
+    if v_new = v_src then raise exception 'dela_make_monthly changed; update 0238'; end if;
+    execute v_new;
+  end if;
+
   -- The purge of a never-saved draft takes its checklist links with it
   v_src := pg_get_functiondef('dela_pb_draft_purge(uuid)'::regprocedure);
   if position('playbook_checklist_links' in v_src) = 0 then
@@ -894,7 +977,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and (p.proname like 'dela\_ck\_%' or p.proname in ('dela_pb_status', 'dela_team_act', 'dela_gig_publish', 'dela_gig_create',
-             'dela_gigs_mine_side', 'dela_gigs_mine', 'dela_automate_state', 'dela_pb_draft_purge')) loop
+             'dela_gigs_mine_side', 'dela_gigs_mine', 'dela_automate_state', 'dela_pb_draft_purge', 'dela_make_monthly')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);
     if not exists (select 1 from unnest(coalesce(f.proconfig, '{}')) c where c like 'search_path=%') then
