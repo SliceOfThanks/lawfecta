@@ -39,6 +39,12 @@ async function waitFor(page, words, ms) {
   while (Date.now() < end) { t = await text(page); if (t.includes(words)) return t; await page.waitForTimeout(200); }
   throw new Error("FAILED: did not see \"" + words + "\". Page says:\n" + t.slice(0, 3000));
 }
+// Waits for a saved state instead of a fixed time: fails when it never comes
+async function until(check, ms) {
+  const end = Date.now() + (ms || 8000);
+  while (Date.now() < end) { if (await check()) return; await new Promise((r) => setTimeout(r, 150)); }
+  throw new Error("FAILED: the change was not saved in time");
+}
 async function waitSel(page, sel, ms) { await dela(page).locator(sel).first().waitFor({ state: "attached", timeout: ms || 8000 }); }
 const click = (page, name) => dela(page).getByRole("button", { name, exact: true }).first().click();
 const $ = (page, sel) => dela(page).locator(sel).first();
@@ -254,7 +260,9 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     const end = Date.now() + 8000;
     while (Date.now() < end && (await sql(`select status from playbooks where id = '${visa}'`))[0].status !== "approved") await p.waitForTimeout(200);
     ok((await sql(`select status from playbooks where id = '${visa}'`))[0].status === "approved", "with an area the playbook is approved");
-    await $(p, "#lib2-crumb-lib").click().catch(async () => { await p.reload(); });
+    // The way back must be there after an approval: a missing "Library" link fails the test
+    await waitSel(p, "#lib2-crumb-lib");
+    await $(p, "#lib2-crumb-lib").click();
     await waitSel(p, "#lib2-main");
 
     // ---------- Keyboard: Tab from the status buttons to a row, Enter opens it ----------
@@ -285,10 +293,10 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await waitSel(p, "#lib2-file-area");
     ok(await $(p, "#lib2-file-area").inputValue() === "client_intake", "a file shows its area");
     await $(p, "#lib2-file-area").selectOption("billing");
-    await p.waitForTimeout(800);
+    await until(async () => (await sql(`select area_key from files where id = '${fileId}'`))[0].area_key === "billing");
     ok((await sql(`select area_key from files where id = '${fileId}'`))[0].area_key === "billing", "a file's area is saved");
     await $(p, "#lib2-file-area").selectOption("client_intake");
-    await p.waitForTimeout(800);
+    await until(async () => (await sql(`select area_key from files where id = '${fileId}'`))[0].area_key === "client_intake");
     await click(p, "Back to Library");
     await waitSel(p, ".lib2-area");
     ok((await active(p)).data === fileId, "back from a file: the focus is on its row");
@@ -336,12 +344,12 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await p.waitForFunction(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-areas-card"); return c && c.innerText.includes("still use this area"); });
     ok(true, "turning off a used area says what still uses it");
     ok((await sql(`select enabled from library_org_areas where org_id = '${ids.org}' and area_key = 'billing'`))[0].enabled === false, "Billing is off");
-    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).uncheck(); await p.waitForTimeout(500); }
+    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).uncheck(); await until(async () => (await sql(`select enabled from library_org_areas where org_id = '${ids.org}' and area_key = '${k}'`)).some((r) => r.enabled === false)); }
     await $(p, "#lib2-on-client_intake").uncheck();
     await waitSel(p, "#lib2-on-err-client_intake:not([hidden])");
     ok((await $(p, "#lib2-on-err-client_intake").innerText()).includes("Keep at least one area turned on."), "the last area cannot be turned off");
     ok(await $(p, "#lib2-on-client_intake").isChecked() && await $(p, "#lib2-on-client_intake").getAttribute("aria-invalid") === "true", "the box stays on and is marked");
-    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).check(); await p.waitForTimeout(500); }
+    for (const k of ["matter_management", "firm_operations"]) { await $(p, "#lib2-on-" + k).check(); await until(async () => (await sql(`select enabled from library_org_areas where org_id = '${ids.org}' and area_key = '${k}'`)).some((r) => r.enabled === true)); }
     await p.reload();
     await text(p);
     t = await waitFor(p, "Browse by area");
@@ -371,6 +379,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     p.on("request", (r) => { if (/\/files(\?|$)/.test(new URL(r.url()).pathname + new URL(r.url()).search) && r.method() === "GET") fileAsks++; });
     await $(p, "#lib2-add-files").click();
     await $(p, "#dela-no-client").check();
+    // One 4-second timer: 2 reads in 9 seconds on a quiet machine. A second timer would give 4 or more.
     await p.waitForTimeout(9000);
     ok(fileAsks >= 1 && fileAsks <= 3, "the files are looked at again while one is being checked, by one timer (" + fileAsks + " reads in 9 seconds)");
     ok(await dela(p).locator("#lib2-upload").count() === 1 && await $(p, "#dela-no-client").isChecked(), "the upload form stays open with its tick after a refresh");
