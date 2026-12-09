@@ -7,6 +7,15 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+<<<<<<< HEAD
+## Step 109, 2026-12-09: DELA actions as a percentage meter in the sidebar, RELEASED (code_version b16519c, migration 0232_usage_sidebar, GitHub Tests run 48183209005), branch claude/intelligent-maxwell-0lspov
+- Stacey 2026-12-08: a percentage counter in the sidebar for the AI use, in place of the line at the bottom of the page. She approved the plan and the mockup and chose "% used". Brief docs/briefs/step-109-usage-in-sidebar.md (six questions, answers recorded).
+- THE SITE NOW RUNS b16519c. It is ef6f125 (step 108) plus step 109. Browser code and one migration; the server function was not deployed. Migration read from DELA's store and checked by its hash, dela_code_release with a note, sealed, health ok, release record 8. The next free migration number is 0233.
+- Attorneys in the compact workspace: a box above "Settings" in the left menu with "DELA actions", "N% used", a bar and "X of Y this month" (app/dela-app.js sideUsage, paintOne, SU; styles .nl-usage). Folded menu: a ring. Phone: first item under "More". It opens Settings, Subscription, "Usage & Limits" and updates after each Ask DELA answer. Hidden with no limit on the plan and on the freelancer side.
+- Switch usage_sidebar is on "Access list": the owner and the 16 access list accounts see the meter; every other member keeps the bottom line. Waiting on Stacey: the ChatGPT check docs/tests/step-110-usage-in-sidebar-both-sides-chatgpt-prompt.md, then "Everyone" in the admin area, Switches. When it is on for everyone, the Help Center chat adds the sentence in docs/briefs/help-center-handoff-from-onboarding-chat.md.
+- AI review (issue 26): no Must fix items; what was done and what was not is at the end of the brief. Pilot checks 109-1 to 109-3.
+- In a cloud container the browser suites categories-test, documents-test and workspace-test fail when run alone on a new database, with or without this change (they pass in GitHub Tests, where the suites run in order).
+=======
 
 ## Step 109a (the new Library: areas), 2026-12-09: RELEASED behind the switch library_areas (code_version a4e3964, api function 206, migrations 0233_library_areas and 0234_help_library_areas applied with their hashes checked and sealed, GitHub Tests run 48213419918), branch claude/keen-lamport-4gnj7m
 - Stacey's "Lawfecta DELA Library Build Handoff" (2026-12-08, docs/reviews/library-2026-12-08). Plan docs/briefs/step-109-library-plan.md, brief with Claude's answers docs/briefs/step-109a-library-areas.md. Three steps: 109a areas and navigation (this), 109b DELA suggests the area, source files, search inside files (built, not released: commits 58dfee4 and 560fa5a, migration 0235), 109c checklists, runs and gig checklists (not started).
@@ -27,6 +36,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Left in old files on purpose: the old address in docs/reviews reports, in migrations that already ran, and in tools/promote.mjs with its test (the unused two-site push).
 - Open with Stacey: CLAUDE.md still says "Staging first, and only Stacey pushes to Live" and "two Supabase projects". There is one site and one database; she decides whether those rules are rewritten. None of the test accounts has a website plan that may write articles, so the article draft was not seen on the site (PILOT_CHECKS 108-2).
 - Check file: docs/tests/step-108-freelancer-ai-chatgpt-prompt.md. It uses the gig "Answer new client inquiries (test 96b)", which closes 2026-12-13.
+>>>>>>> a4e396427552b10c76cd975be819ee7cf7cd7dbf
 
 ## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
 - Stacey: "build the exports left line". Brief docs/briefs/step-105b-exports-left-line.md (Claude's answers recorded).

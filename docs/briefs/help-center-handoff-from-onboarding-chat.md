@@ -36,3 +36,5 @@ Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or fro
 
 ## From the sidebar usage meter chat (step 109, 2026-12-08)
 - "DELA actions and your usage" (dela-actions-and-usage), under "How to use it", once the switch usage_sidebar is on for everyone, add as the first step: "Look at the **DELA actions** box at the bottom of the menu on the left, above **Settings**. It shows the share of this month's actions you have used. The bar turns yellow when you are near the limit and red when none are left. Click it to open **Usage & Limits**." On a phone the box is the first item under **More**. Until the switch is on, the article is right as it is.
+
+Step 110 (2026-12-09): freelancers and agencies get the same box, behind the switch usage_sidebar_fl. When both switches are on "Everyone", the sentence in "DELA actions and your usage" can speak to everyone: the box is in the left menu above "Settings" on both sides, and each side has its own count.

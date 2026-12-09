@@ -85,7 +85,7 @@ const ATT = 4200, TEAM = 4201;
     ok(!t.includes("read-only"), "nothing is read-only while blocking is off");
 
     // ---------- Step 109: with the switch usage_sidebar on, the count is a percentage meter in the sidebar ----------
-    const nlWas = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('new_layout', 'ask_dela_workspace', 'usage_sidebar')"))[0].sw;
+    const nlWas = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('new_layout', 'ask_dela_workspace', 'usage_sidebar', 'usage_sidebar_fl')"))[0].sw;
     ok(nlWas.usage_sidebar === "off", "the switch usage_sidebar starts off");
     // Switch off: the compact workspace keeps the line at the bottom of the page and has no meter
     await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'ask_dela_workspace'); select 1");
@@ -187,10 +187,138 @@ const ATT = 4200, TEAM = 4201;
     await dela(p).getByRole("button", { name: "Freelancer", exact: true }).first().click();
     await p.waitForFunction(() => { const h = document.querySelector(".dela-host"); return !!(h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side") && !h.shadowRoot.querySelector(".nl-side").innerText.includes("Talent")); });
     await p.waitForTimeout(800);
-    ok(await inShadow(p, (root) => !!root.querySelector(".nl-side") && !root.querySelector(".nl-usage")) && !(await text(p)).includes("DELA actions"), "the freelancer side of the same person has no DELA actions meter");
-    await dela(p).getByRole("button", { name: "Attorney", exact: true }).first().click();
+    ok(nlWas.usage_sidebar_fl === "off", "the switch usage_sidebar_fl starts off");
+    ok(await inShadow(p, (root) => !!root.querySelector(".nl-side") && !root.querySelector(".nl-usage")) && !(await text(p)).includes("DELA actions"), "with the freelancer switch off, the freelancer side of the same person has no DELA actions meter");
+
+    // ---------- Step 110: the same meter for the freelancer side, behind its own switch usage_sidebar_fl ----------
+    const flLimit = (await sql(`select (dela_usage('${ids.att}', 'freelancer')->'actions'->>'limit')::int n`))[0].n;
+    ok(flLimit > 0, "the freelancer plan counts DELA actions: " + flLimit + " a month");
+    const flSet = (n) => sql(`insert into quota_usage (person_id, side, feature_key, period_start, used) values ('${ids.att}', 'freelancer', 'ai.runs', dela_period_start('month'), ${n}) on conflict (person_id, side, feature_key, period_start) do update set used = excluded.used; select 1`);
+    const flSays = (n) => "DELA actions " + Math.min(100, Math.round(n * 100 / flLimit)) + "% used " + n + " of " + flLimit + " this month";
+    const side = async (name) => {
+      await dela(p).getByRole("button", { name, exact: true }).first().click();
+      await p.waitForFunction((att) => { const h = document.querySelector(".dela-host"), sb = h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side"); return !!sb && sb.innerText.includes("Talent") === att; }, name === "Attorney");
+    };
+    const meterHas = (words) => p.waitForFunction((w) => { const h = document.querySelector(".dela-host"), b = h && h.shadowRoot && h.shadowRoot.querySelector(".nl-side .nl-usage"); return !!b && !b.hidden && b.innerText.replace(/\s+/g, " ").includes(w); }, words, { timeout: 20000 });
+    // A reload of the test page may come back on either side: go to the freelancer side if it is not there yet
+    const openFl = async () => {
+      await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+      await shown(p, ".nl-side");
+      await text(p);
+      if (await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))) await side("Freelancer");
+      await shown(p, ".nl-side .nl-usage:not([hidden])");
+      await meterHas(" of " + flLimit + " this month");
+    };
+    await flSet(12);
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar_fl'; select 1");
+    await openFl();
+    let m6 = await meter(p);
+    ok(m6.text === flSays(12) && !(await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))), "the freelancer side has the meter with its own count: " + m6.text);
+    ok(await inShadow(p, (root) => { const b = root.querySelector(".nl-side .nl-usage"), s = root.querySelector(".nl-side"); const items = [...s.querySelectorAll(".nl-item")]; return items.indexOf(b) > -1 && /Settings/.test(items[items.indexOf(b) + 1].innerText); }), "it sits just above Settings, as on the attorney side");
+    await p.screenshot({ path: path.join(SHOTS, "usage-sidebar-freelancer.png") });
+    ok(await inShadow(p, (root) => !root.querySelector(".usage-meter") && !root.querySelector(".usage-banner")), "the freelancer side gets no bottom line and no attorney banner");
+    // It opens the freelancer's own Usage & Limits
+    await dela(p).locator(".nl-side .nl-usage").click();
+    t = await waitFor(p, "DELA actions this month");
+    ok(await dela(p).locator("#sub-tab-usage[aria-selected=true]").count() === 1 && t.replace(/\s+/g, " ").includes("12 of " + flLimit), "the freelancer meter opens Settings, Subscription, Usage & Limits with the same count");
+    // The two sides never mix: the attorney side still reads 40 of 50
+    await side("Attorney");
+    await meterHas("40 of 50 this month");
+    ok((await meter(p)).text === "DELA actions 80% used 40 of 50 this month", "switching to Attorney shows the attorney count, not the freelancer one");
+    // Anything sent to DELA reads the count again a moment later, without a reload: the count changed behind the page's back
+    await flSet(25);
+    await side("Freelancer");
+    await meterHas("25 of " + flLimit + " this month");
+    m6 = await meter(p);
+    ok(m6.text === flSays(25), "after a request the freelancer meter reads the count again without a reload: " + m6.text);
+    // At the limit
+    await flSet(flLimit);
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("None left this month");
+    m6 = await meter(p);
+    ok(m6.text === "DELA actions 100% used None left this month", "at the limit the freelancer meter says none left: " + m6.text);
+    await flSet(12);
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("12 of " + flLimit + " this month");
+    // AI review of step 110: the read after a request comes from the new code, not from the 60 seconds the page keeps
+    // a count. The count changes behind the page's back, then one switch away and back: two requests close together
+    // make one read per side at most, and the new number shows well inside the 60 seconds.
+    await p.waitForTimeout(1600);
+    await flSet(30);
+    let usageReads = 0;
+    const countReads = (req) => { if (/\/usage(\?|$)/.test(req.url()) && req.method() === "GET") usageReads++; };
+    p.on("request", countReads);
+    const t0 = Date.now();
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("30 of " + flLimit + " this month");
+    const took = Date.now() - t0;
+    await p.waitForTimeout(1500);
+    m6 = await meter(p);
+    ok(m6.text === flSays(30) && took < 30000 && usageReads >= 1 && usageReads <= 2, "the new count shows " + took + " ms after the request, long before the 60 seconds are over, with " + usageReads + " read(s) of the count");
+    p.off("request", countReads);
+    // A slow freelancer count that arrives after the switch to Attorney never shows on the attorney side
+    await side("Attorney");
+    await meterHas("40 of 50 this month");
+    await p.waitForTimeout(1600);
+    await flSet(7);
+    let held = 0;
+    await p.route("**/api/usage*", async (r) => { held++; await new Promise((res) => setTimeout(res, 2500)); await r.continue(); });
+    await side("Freelancer");
+    await p.waitForTimeout(1700);
+    await side("Attorney");
+    const seen = [];
+    for (let i = 0; i < 18; i++) { const mm = await meter(p); if (!mm.hidden) seen.push(mm.text); await p.waitForTimeout(300); }
+    await p.unroute("**/api/usage*");
+    ok(held > 0 && seen.length > 0 && seen.every((x) => x === "DELA actions 80% used 40 of 50 this month"), "a late freelancer count never shows on the attorney side (" + held + " held, saw: " + [...new Set(seen)].join(" | ") + ")");
+    await side("Freelancer");
+    await meterHas("7 of " + flLimit + " this month");
+    await flSet(12);
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("12 of " + flLimit + " this month");
+    // Folded: the ring, as on the attorney side
+    await click(p, "Collapse sidebar");
+    await shown(p, ".nl-side.mini .nl-usage:not([hidden])");
+    m6 = await meter(p);
+    ok(m6.ringShown && !m6.barShown && m6.ringText === Math.round(1200 / flLimit) + "%" && m6.w === 44 && m6.tip === "DELA actions: 12 of " + flLimit + " this month (" + Math.round(1200 / flLimit) + "% used)", "folded, the freelancer meter is a 44-pixel ring that says " + m6.ringText);
+    await dela(p).getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await shown(p, ".nl-side:not(.mini) .nl-usage:not([hidden])");
+    // A phone: first item of the More menu
+    await p.setViewportSize({ width: 390, height: 844 });
+    await dela(p).locator(".nl-bar").getByRole("button", { name: "More", exact: true }).click();
+    await shown(p, ".nl-sheet .nl-usage:not([hidden])");
+    m6 = await meter(p, ".nl-sheet");
+    ok(m6.text === flSays(12) && await inShadow(p, (root) => root.querySelectorAll(".nl-sheet button")[1].classList.contains("nl-usage")), "on a phone the freelancer meter is the first item of the More menu: " + m6.text);
+    await dela(p).locator(".nl-sheet .nl-usage").click();
+    await waitFor(p, "DELA actions this month");
+    await p.setViewportSize({ width: 1200, height: 900 });
+    // The count cannot be read: the box stays hidden. The switch off: the box is gone.
+    await p.route("**/api/usage*", (r) => r.abort());
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+    await shown(p, ".nl-side"); await text(p);
+    if (await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))) await side("Freelancer");
+    await p.waitForTimeout(1500);
+    ok((await meter(p)).hidden, "when the freelancer count cannot be read the box stays hidden");
+    await p.unroute("**/api/usage*");
+    await sql("update feature_switches set state = 'off' where key = 'usage_sidebar_fl'; select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+    await shown(p, ".nl-side"); await text(p);
+    if (await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))) await side("Freelancer");
+    await p.waitForTimeout(800);
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-usage")), "with the freelancer switch off again the box is gone");
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar_fl'; select 1");
+    // Each side has its own switch: attorney off and freelancer on
+    await sql("update feature_switches set state = 'off' where key = 'usage_sidebar'; select 1");
+    await openFl();
+    ok((await meter(p)).text === flSays(12), "with only the freelancer switch on, the freelancer keeps the meter");
+    await side("Attorney");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
+    t = await waitFor(p, "DELA actions: 40 of 50 this month");
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "and the attorney side keeps the old line at the bottom, with no meter");
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar'; select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
     await shown(p, ".nl-side .nl-usage:not([hidden])");
     for (const k of Object.keys(nlWas)) await sql(`update feature_switches set state = '${nlWas[k]}' where key = '${k}'; select 1`);
+    await sql(`delete from quota_usage where person_id = '${ids.att}' and side = 'freelancer' and feature_key = 'ai.runs'; select 1`);
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
     t = await waitFor(p, "DELA actions: 40 of 50 this month");
     ok(await inShadow(p, (root) => !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "the old layout has no sidebar and keeps the line at the bottom of the page");

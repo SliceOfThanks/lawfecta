@@ -1,9 +1,9 @@
--- Step 109b review tests: the help update in 0236 changes the article "Find your way around the Library" only when
+-- Step 109b review tests: the help update in 0237 changes the article "Find your way around the Library" only when
 -- the Team has not edited it by hand in the admin Help tab, and an untouched article gets the new text with exactly
 -- one new version line. Each case runs inside a transaction that is rolled back. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
--- 1. Untouched: the article is put back to the text it was created with, then 0236 runs again.
+-- 1. Untouched: the article is put back to the text it was created with, then 0237 runs again.
 begin;
 create temp table t_help_before on commit drop as
   select a.version, (select count(*) from help_article_versions v where v.slug = a.slug) as lines, a.body as new_body
@@ -16,10 +16,10 @@ begin
         order by version limit 1) v
   where a.slug = 'find-your-way-around-the-library';
   if (select body from help_articles where slug = 'find-your-way-around-the-library') = (select new_body from t_help_before) then
-    raise exception 'help seed: the created text should differ from the 0236 text';
+    raise exception 'help seed: the created text should differ from the 0237 text';
   end if;
 end $$;
-\i supabase/migrations/0236_help_library_sources.sql
+\i supabase/migrations/0237_help_library_sources.sql
 do $$
 declare b record; a record; n int;
 begin
@@ -57,7 +57,7 @@ end $$;
 create temp table t_help_hand on commit drop as
   select a.version, a.title, a.summary, a.body, (select count(*) from help_article_versions v where v.slug = a.slug) as lines
   from help_articles a where a.slug = 'find-your-way-around-the-library';
-\i supabase/migrations/0236_help_library_sources.sql
+\i supabase/migrations/0237_help_library_sources.sql
 do $$
 declare b record; a record; n int;
 begin
