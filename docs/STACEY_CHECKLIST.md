@@ -1,5 +1,7 @@
 # Stacey's setup checklist (staging first, only you push to Live)
 
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
 Approved 2026-10-26. Nothing members use today changes: DELA is added next to the current site.
 Never paste a password, token or secret in chat. You type them only into BD, Supabase or GitHub.
 
@@ -23,7 +25,7 @@ Never paste a password, token or secret in chat. You type them only into BD, Sup
 13. Supabase > Account > Access Tokens: create a token named DELA push. Copy it once.
 14. GitHub > lawfecta > Settings > Environments: create an environment named live.
     - Secrets: SUPABASE_ACCESS_TOKEN (the token from step 13), RELEASE_CI_SECRET (make 40 letters and numbers).
-    - Variables: LIVE_PROJECT_REF (the dela-live project ID from its Supabase address), STAGING_API_URL (from Claude), OWNER_BD_MEMBER_ID (your member ID on lawfecta.com, from lawfecta.com's own Brilliant Directories admin > Members; never the number from hirelegalhelp.com, because the two sites number their members separately).
+    - Variables: LIVE_PROJECT_REF (the dela-live project ID from its Supabase address), STAGING_API_URL (from Claude), OWNER_BD_MEMBER_ID (your member ID on lawfecta.com, from lawfecta.com's own Brilliant Directories admin > Members; never the number from www.lawfecta.co, because the two sites number their members separately).
 15. GitHub > Settings > Developer settings > Fine-grained tokens: create a token for lawfecta only, with Actions: Read and write. Put it in Supabase > DELA Staging > Secrets as GITHUB_DISPATCH_TOKEN. Also add RELEASE_CI_SECRET there (same value as step 14) and GITHUB_REPO = SliceOfThanks/lawfecta.
 
 15a. /dela-admin (Staging) > Release Control > Live setup: type the dela-live project ID (the 20 letters and numbers in its address) and click Save. Tick "I did this" for the GitHub environment once step 14 is done.
@@ -33,7 +35,7 @@ Never paste a password, token or secret in chat. You type them only into BD, Sup
 
 ## Part D. First push and after
 16. /dela-admin (Staging) > Release Control: tick "I tested this version on Staging", click Push to Live, enter your release password, then the 6 digit code sent to you. Watch the steps tick through. Live is then watched for 15 minutes and goes back by itself if it becomes unhealthy.
-17. When it says Live now: in Brilliant Directories on lawfecta.com (the main site), create the pages /dela and /dela-admin (logged-in members only, not in any menu) and the widgets DELA-Auth, DELA-App and DELA-Admin with the code Claude sends. Type Live's BD_SHARED_SECRET into DELA-Auth, and put the dela-live address (https://<project id>.supabase.co/functions/v1/api) into the data-api field of DELA-App and DELA-Admin. Click Refresh Live Site. The test site (hirelegalhelp.com) keeps its own widgets pointing at Staging.
+17. When it says Live now: in Brilliant Directories on lawfecta.com (the main site), create the pages /dela and /dela-admin (logged-in members only, not in any menu) and the widgets DELA-Auth, DELA-App and DELA-Admin with the code Claude sends. Type Live's BD_SHARED_SECRET into DELA-Auth, and put the dela-live address (https://<project id>.supabase.co/functions/v1/api) into the data-api field of DELA-App and DELA-Admin. Click Refresh Live Site. The Lawfecta site (www.lawfecta.co, live, with real members) keeps its own widgets pointing at Staging.
 18. Open lawfecta.com/dela-admin: you are owner of Live automatically. Then follow docs/LIVE_READINESS.md section 3, step C: link the eight BD plan numbers (Plans), set email (Settings), turn on the beta switches (Switches), and add real members to the access list in small groups only when you are ready. Test accounts stay on the test site.
 
 From then on, every release is steps 10 and 16 only.

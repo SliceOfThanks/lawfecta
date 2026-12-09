@@ -15,7 +15,7 @@ Status: questions answered (acceleration mode, Stacey 2026-11-19), built and tes
 - The card "Upload a new catalog" stays as a backup.
 
 ## Where
-- Admin area (https://www.hirelegalhelp.com/dela-admin?tab=catalog), Tech catalog page:
+- Admin area (https://www.lawfecta.co/dela-admin?tab=catalog), Tech catalog page:
   - card "Google Sheet" near the top: the line with the last read ("Read 10:14 AM: 33 tools, no change"), "Read the sheet now", "Download the current catalog", the box "Google Sheet link (published as CSV)" with "Save", the box "Apps Script web address" with "Save". A read that waits shows "Confirm and replace the catalog" and "Cancel". Problems are listed in a table (Row, Column, What to fix).
   - card "Suggested by members" below "Tools in the catalog now": Tool, Website, Firms using it, First seen, Looks like, and "Copy as a row".
 - One notice (in the admin area and by email) to the owner and support when a read fails (once per distinct problem) or waits.
@@ -76,11 +76,11 @@ New settings (config/decisions.json, section "Tech catalog"): catalog.sheet_csv_
 
 ## Stacey's one-time steps
 1. Publish the Tools tab. Open the sheet https://docs.google.com/spreadsheets/d/1FUXctOkFaa5lbRpgzBYoHiqnr9NP0Pt4aMSpR9g4JKg/edit . Click File (top left), then Share, then "Publish to the web". In the first box choose "Tools" (not "Entire document"); in the second box choose "Comma-separated values (.csv)". Click "Publish", then OK. Copy the link it shows (it starts https://docs.google.com/spreadsheets/d/e/ and ends output=csv).
-2. Save it in DELA. Open https://www.hirelegalhelp.com/dela-admin?tab=catalog . Near the top, card "Google Sheet", paste the link in the box "Google Sheet link (published as CSV)" and click "Save" beside it. The line above the buttons then says "Read ...: 33 tools, no change" (or "first catalog").
+2. Save it in DELA. Open https://www.lawfecta.co/dela-admin?tab=catalog . Near the top, card "Google Sheet", paste the link in the box "Google Sheet link (published as CSV)" and click "Save" beside it. The line above the buttons then says "Read ...: 33 tools, no change" (or "first catalog").
 3. (For suggestions on the sheet; skip it and they are only listed on the page.) In the sheet, click Extensions (top menu), then "Apps Script". Delete what is in the editor, paste the whole file https://github.com/SliceOfThanks/lawfecta/blob/claude/catalog-sheet/docs/tools/catalog-sheet-apps-script.gs and click the save icon. In the menu next to "Run" choose "setup", click "Run", and allow access with your Google account when asked. Open "Execution log" at the bottom: copy the long value after "CATALOG_SHEET_SECRET = ".
 4. Add the secret in Supabase. Open supabase.com, project "Lawfecta AI" (the test site's project), left menu "Edge Functions", then "Secrets". Click "Add new secret": name CATALOG_SHEET_SECRET, value the one you copied. Save.
 5. Deploy the script. Back in Apps Script click "Deploy" (top right), then "New deployment". Click the gear next to "Select type" and choose "Web app". "Execute as": Me. "Who has access": Anyone. Click "Deploy" and copy the "Web app" address (it ends in /exec).
-6. Save it in DELA: https://www.hirelegalhelp.com/dela-admin?tab=catalog , card "Google Sheet", box "Apps Script web address", paste, "Save". Within the hour the card "Suggested by members" says "Suggestions sent to the sheet".
+6. Save it in DELA: https://www.lawfecta.co/dela-admin?tab=catalog , card "Google Sheet", box "Apps Script web address", paste, "Save". Within the hour the card "Suggested by members" says "Suggestions sent to the sheet".
 
 ## Success looks like
 - Owner (one login): save the published link, see "Read ...: 33 tools"; change Clio Manage's lawfecta_partner to Yes in the sheet, "Read the sheet now", see "1 changed (Clio Manage: lawfecta_partner Yes)" and "Yes" under Partner; type "Maybe" in a partner cell, see "Not read: row N, column lawfecta_partner: Use Yes or No." and nothing changed; put it back; "Download the current catalog" and open the file (31 columns, 33 tools); "Suggested by members" lists a tool the test attorney added, without the attorney's name; "Copy as a row".

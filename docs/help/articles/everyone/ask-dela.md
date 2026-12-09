@@ -13,7 +13,7 @@ summary: Ask DELA is the AI assistant inside DELA. Type or talk, add your own do
 How to ask, how to give DELA the right sources, how to talk instead of type, and how to keep what DELA writes.
 
 ## What it is
-**Ask DELA** is a chat with DELA's AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers use it to plan work, draft checklists and tidy a process.
+**Ask DELA** is a chat with DELA's AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers have no Ask DELA page: DELA helps them on the Profile, on a proposal, under "Your articles" and at the top of the Help Center. An agency that hires has the page.
 
 ## Why you would use it
 It turns a rough idea into a clear plan, checklist or document in minutes, using your own firm's words and documents.

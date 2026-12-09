@@ -4,6 +4,7 @@
 // Sign in: the DELA-Auth widget in BD signs a one-use pass; POST /bootstrap swaps it for a DELA session token.
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
+import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -21,7 +22,7 @@ import { asksAboutTools, CATALOG_RULES, catalogCsv, catalogText, COLUMNS, rankFo
 import { scriptHost, scriptUrlCheck, sheetHost, sheetMessage, sheetUrlCheck, signedSuggestions, suggestionRow } from "./lib/catalog/sheet.ts";
 import { imagePath, richImages, richPlain } from "./lib/profiles/rich.ts";
 import { AGENCY_TEXT_LABELS, CONTACT_WORDS, PROFILE_TEXT_LABELS, stripContact, stripProfile, type ContactKind } from "./lib/profiles/contact.ts";
-import { aiContext, fromBd, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
+import { aiContext, fromBd, isListingPhoto, LABELS, normalize as normalizeProfile, PRACTICE_AREAS, PROFILE_SYSTEM, profileText, readiness, FIELD_GUIDE, FIELD_SYSTEM, TECH_GROUPS, TECH_TOOLS, TIMEZONES, toBd, type BdMap, type Side } from "./lib/profiles/model.ts";
 import { encryptionReady, openKey, sealKey } from "./lib/ai/keycrypt.ts";
 import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode } from "./lib/imports/scribe.ts";
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
@@ -33,7 +34,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -49,6 +50,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
 import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDraft, readSuggest, readSummary, SUGGEST_SYSTEM, SUMMARY_SYSTEM, type CaseFacts } from "./lib/disputes/ai.ts";
@@ -80,10 +82,10 @@ class HttpError extends Error {
 
 const MAX_BODY = 64 * 1024;
 
-// The BD site DELA runs on: hirelegalhelp.com (BD site 24325, Stacey 2026-10-28), renamed to lawfecta.co for the pilot
+// The BD site DELA runs on: www.lawfecta.co (BD site 24325). The old test address is gone and is not allowed (Stacey 2026-12-04)
 // (Stacey 2026-11-11). Both addresses are allowed so nothing breaks at the moment of the change.
 // DELA_ORIGINS can override this list (comma separated) without a code change.
-const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://www.hirelegalhelp.com", "https://hirelegalhelp.com", "https://lawfecta.com", "https://www.lawfecta.com"];
+const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://lawfecta.com", "https://www.lawfecta.com"];
 
 // Supabase passes the full path (/functions/v1/api/...) or just /api/...; keep what follows "/api"
 function apiPath(url: URL): string {
@@ -883,7 +885,16 @@ function storageOf(ctx: Ctx): Storage {
 
 async function filesList(ctx: Ctx) {
   const s = await memberSide(ctx);
-  return json(ctx, await rpc(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side }));
+  const r = await rpc<Record<string, any>>(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side });
+  // Step 109a: with library_areas on, each file carries its area (null when it has none)
+  if (r?.ok && Array.isArray(r.files) && await areasOn(ctx, s.person_id)) {
+    const areas = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_file_areas", { p_person: s.person_id, p_side: s.side })) ?? []).map((a) => [String(a.id), a.area_key ?? null]));
+    for (const f of r.files as Array<Record<string, unknown>>) f.area_key = areas.get(String(f.id)) ?? null;
+    r.areas_on = true;
+    // The firm these files belong to, so the Library shows them only on that firm's Library (another firm's has its own)
+    r.org_id = await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: s.side });
+  }
+  return json(ctx, r);
 }
 
 async function filesVersions(ctx: Ctx) {
@@ -1208,7 +1219,67 @@ async function library(ctx: Ctx) {
     list.workspace = true;
     list.groups = PLAIN_GROUPS;
   }
+  // Step 109a: with library_areas on, the firm's areas come with the list and each playbook carries its area
+  if (list?.ok && await areasOn(ctx, s.person_id)) {
+    const rows = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: org })) ?? []).map((r) => [String(r.id), r]));
+    for (const p of (list.playbooks ?? []) as Array<Record<string, unknown>>) {
+      const r = rows.get(String(p.id));
+      p.area_key = r?.area_key ?? null;
+      p.area_method = r?.area_method ?? null;
+      p.area_from = r?.area_from ?? null;
+    }
+    list.areas_on = true;
+    list.areas = (await rpc(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
+    const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
+  }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
+}
+
+// ---------- Step 109a: Library areas (docs/briefs/step-109a-library-areas.md) ----------
+async function areasOn(ctx: Ctx, person: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_areas", p_person: person }).catch(() => false) === true;
+}
+
+// Library settings, "Areas": the Library administrator turns an area on or off
+async function libraryAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const key = areaKey(ctx.body.key);
+  if (typeof ctx.body.enabled !== "boolean") throw new HttpError(400, "bad_request");
+  if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_lib_area_set", { p_person: s.person_id, p_side: s.side, p_org: org, p_key: key, p_enabled: ctx.body.enabled }));
+}
+
+// A playbook's area, from the Area box. "expected" is the playbook's updated_at as the page last saw it.
+async function pbAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Carried from "New playbook" (the area chosen in the Library when the playbook was started): only onto a playbook with
+  // no area yet, never over one a person chose or one set in the meantime
+  const carried = ctx.body.carried === true;
+  if (carried) {
+    if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+    const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+    if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+    const rows = (await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: cur.playbook.org_id })) ?? [];
+    const row = rows.find((r) => String(r.id) === id);
+    if (!row) return json(ctx, { ok: false, reason: "not_found" });
+    if (row.area_key) return json(ctx, { ok: true, changed: false, kept: true, area_key: row.area_key, area_method: row.area_method, updated_at: cur.playbook.updated_at });
+  }
+  return json(ctx, await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: key, p_expected: changeTime(ctx.body.expected), p_method: carried ? "carried" : "manual" }));
+}
+
+// A file's area (optional; an empty key clears it). The same access as rename and move.
+async function fileAreaSet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
 }
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
@@ -2549,7 +2620,28 @@ async function profileGet(ctx: Ctx) {
   if (Array.isArray(r.licenses)) {
     for (const l of r.licenses as Array<Record<string, any>>) if (l.method === "email" && !l.email_confirmed) l.email_delivery = await rpc(ctx, "dela_license_delivery", { p_license: l.id });
   }
-  const body = normalizeProfile(r.body);
+  let body = normalizeProfile(r.body);
+  // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
+  // unless the member uploaded one in DELA, chose a ready-made picture, or removed their photo (those are never replaced)
+  if (!body.avatar && !body.photo_listing_off && (!body.photo_file || isListingPhoto(body.photo_file))) {
+    const lf = await listingPhotoFile(ctx, s, body.photo_file).catch((e) => { console.error("listing_photo", String(e).slice(0, 120)); return null; });
+    if (lf !== null && lf !== body.photo_file) {
+      const old = body.photo_file;
+      if (r.exists) {
+        const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_photo", { p_person: s.person_id, p_side: s.side, p_old: old, p_new: lf }).catch(() => null);
+        if (u?.ok) {
+          body.photo_file = lf; r.version = u.version;
+          // The earlier listing copy is not needed any more (the database says no profile of this person still uses it)
+          if (old && isListingPhoto(old) && u.old_unused === true) await storageOf(ctx).remove([old]).catch(() => {});
+        } else if (u?.reason === "changed") {
+          // Changed at the same moment (another tab): answer with what is saved now, so the page has the right version
+          const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+          if (again?.ok) { body = normalizeProfile(again.body); r.version = again.version; }
+        }
+      } else body.photo_file = lf;
+    }
+  }
+  const photo_source = body.avatar ? "avatar" : !body.photo_file ? "" : isListingPhoto(body.photo_file) ? "listing" : "upload";
   const photo_view_url = body.photo_file ? await storageOf(ctx).signDownload(body.photo_file, 86400).catch(() => "") : "";
   // Which boxes Save copies to the directory listing (UX review R02): the fields in the listing map, named as on the form
   const map = (await rpc<Record<string, string> | null>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {};
@@ -2559,7 +2651,80 @@ async function profileGet(ctx: Ctx) {
   // Step 101: promotions and articles the Lawfecta Team prepared for a claimed listing, until the member adds them
   const preparedPosts = s.side === "freelancer" ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_posts_of", { p_person: s.person_id }).catch(() => null) : null;
   const postsWrite = preparedPosts ? await setting(ctx, "bd.articles_write_path", "") : "";
-  return json(ctx, { ...r, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
+  const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
+  const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
+  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+}
+
+// The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
+// address. "" when the listing has no photo (or only the site's default picture); null when the website cannot be read
+// or the picture cannot be used, so nothing changes. Only pictures on the website's own host (or bd.photo_hosts).
+// The body of a response, or null as soon as it passes max bytes
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); return b.length > max ? null : b; }
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+async function listingPhotoFile(ctx: Ctx, s: Session, current: string): Promise<string | null> {
+  if (!s.bd_member_id) return null;
+  const site = (await setting(ctx, "site.url", "")).replace(/\/+$/, "");
+  if (!site.startsWith("https://")) return null;
+  const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), s.bd_member_id);
+  if (!m.ok) return null;
+  const rec = m.data as Record<string, unknown>;
+  const defaults = ((await rpc<unknown>(ctx, "dela_setting", { p_key: "bd.default_photos" }).catch(() => null)) as unknown[] | null ?? []).map((x) => String(x).toLowerCase());
+  const map = (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {};
+  const fields = [...new Set([map.photo_url || "image_main_file", "image_main_file", await setting(ctx, "bd.photo_field", "profile_photo"), "profile_photo"])];
+  const hosts = new Set([new URL(site).host.toLowerCase()]);
+  const extra = await rpc<unknown>(ctx, "dela_setting", { p_key: "bd.photo_hosts" }).catch(() => null);
+  if (Array.isArray(extra)) for (const h of extra) if (typeof h === "string" && h) hosts.add(h.toLowerCase());
+  for (const h of [...hosts]) hosts.add(h.startsWith("www.") ? h.slice(4) : "www." + h);
+  let url = "";
+  for (const k of fields) {
+    const raw = htmlToText(rec[k], 400).trim();
+    if (!raw) continue;
+    // The website keeps listing photos as /pictures/profile/pimage-<member>-<n>-photo.webp (seen on www.lawfecta.co,
+    // 2026-12-04); the API may give the whole address, the path, or only the file name
+    const u = /^https:\/\//i.test(raw) ? raw : raw.startsWith("/") ? site + raw : /^[A-Za-z0-9_\-./]+\.(jpe?g|png|webp)$/i.test(raw)
+      ? site + "/" + (raw.includes("/") ? raw : "pictures/profile/" + raw) : "";
+    let p: URL;
+    try { p = new URL(u); } catch { continue; }
+    if (p.protocol !== "https:" || !hosts.has(p.host.toLowerCase()) || defaults.includes(p.pathname.toLowerCase())) continue;
+    url = p.toString();
+    break;
+  }
+  if (!url) return current && isListingPhoto(current) ? "" : null;
+  const key = (await sha256Hex(url)).slice(0, 16);
+  if (current && current.includes("/listing-" + key + ".")) return current;
+  // A time limit, no redirects, and the size limit checked while reading, so a slow or huge picture is stopped early
+  const res = await f(ctx)(url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return null;
+  const max = (Number(await setting(ctx, "profile.photo_max_kb", "3072")) || 3072) * 1024;
+  if (Number(res.headers.get("content-length") || 0) > max) return null;
+  const bytes = await readCapped(res, max);
+  if (!bytes || !bytes.length) return null;
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const webp = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (!png && !jpg && !webp) return null;
+  const ext = png ? "png" : jpg ? "jpg" : "webp";
+  const path = `profiles/${s.person_id}/listing-${key}.${ext}`;
+  await storageOf(ctx).put(path, bytes, ext === "png" ? "image/png" : ext === "jpg" ? "image/jpeg" : "image/webp");
+  return path;
 }
 
 // What the member's Lawfecta listing holds now, to offer (never copied without the member choosing it)
@@ -3412,14 +3577,17 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   const warn = (await sensitive(ctx, s, notes + "\n" + now, "public"));
   if (warn) return json(ctx, warn);
   const idem = "profilefield:" + (await sha256Hex(s.person_id + s.side + key + notes + now)).slice(0, 40);
-  const ai = await runAi(ctx, s, idem, FIELD_SYSTEM, [{ role: "user", content: `Side: ${s.side}\nThe box: ${key} (${guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${profileText(s.side, cur) || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
+  const ai = await runAi(ctx, s, idem, FIELD_SYSTEM, [{ role: "user", content: `Side: ${s.side}\nThe box: ${key} (${guide})\nWhat the box says now:\n${now || "(empty)"}\n\nThe rest of the profile:\n${profileText(s.side, cur, { noTools: key === "experience" }) || "(empty)"}\n\nThe member's notes:\n${notes || "(none: improve what the box says now)"}` }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
   if (!ai.ok) return json(ctx, ai);
   const out = readJson(ai.text) as Record<string, any> | null;
   // The headline is plain words. The longer boxes may keep light formatting (step 50); pictures are the member's to add.
-  const text = out && typeof out.text === "string" ? (key === "headline" ? plainText(out.text) : out.text.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")).trim().slice(0, key === "headline" ? 120 : key === "education" ? 1500 : 3000) : "";
+  let text = out && typeof out.text === "string" ? (key === "headline" ? plainText(out.text) : out.text.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")).trim().slice(0, key === "headline" ? 120 : key === "education" ? 1500 : 3000) : "";
+  // Michelle's sign-up test (2026-12-04): a line that only lists tools leaves Experience; its tools go to the Tools box
+  let software: string[] | undefined;
+  if (key === "experience" && text) { const t = toolsOutOfExperience(text, cur.software); text = t.experience; if (t.software.length > cur.software.length) software = t.software; }
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
-  return json(ctx, { ok: true, source: ai.source, field: key, text, questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
+  return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
 }
 
 async function licenseAdd(ctx: Ctx) {
@@ -4120,7 +4288,16 @@ async function freelancerProfile(ctx: Ctx) {
   }
   delete r.bd_member_id;
   return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok,
-    ...(arts ? { articles: arts.list, articles_ok: arts.ok, articles_write: String(r.person_id) === s.person_id ? await setting(ctx, "bd.articles_write_path", "") : "" } : {}) });
+    ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
+}
+// The author's own links to write and manage articles on the website, only when their plan may write one there
+// (Stacey 2026-12-01; settings bd.articles_plans, bd.articles_write_path, bd.articles_manage_path). Anyone else gets none.
+async function articleLinks(ctx: Ctx, person: string) {
+  const none = { articles_write: "", articles_manage: "", articles_min_plan: "", articles_upgrade: "" };
+  if (!person) return none;
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: person }).catch(() => null);
+  if (!l) return none;
+  return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
 // ---------- Step 73: team work, with no gig ----------
@@ -4434,12 +4611,46 @@ async function proposalHelp(ctx: Ctx) {
   const g = gig.gig, pub = normalizePublic(g.public);
   const content = `The gig: ${g.title}\nTask: ${pub.task}\nOutcome: ${pub.outcome}\nSteps: ${pub.steps.join("; ")}\nTools: ${pub.tools.join(", ")}\nPractice area: ${pub.practice_area}\n\n` +
     `The freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}\n\nThe freelancer's notes: ${notes || "(none)"}`;
-  const ai = await runAi(ctx, s, "prophelp:" + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), PROPOSAL_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  // Step 108: "Draft my proposal with DELA" asks for every box but the price and the days (full: true)
+  const full = ctx.body.full === true;
+  if (full && !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (full && g.status !== "open") return json(ctx, { ok: false, reason: "gig_not_open" });
+  const ai = await runAi(ctx, s, (full ? "propdraft:" : "prophelp:") + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), full ? PROPOSAL_DRAFT_SYSTEM : PROPOSAL_SYSTEM,
+    [{ role: "user", content: full ? content + `\nDone looks like: ${pub.outcome}\nUsual time the attorney names: ${pub.timing || "(not said)"}` : content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    // Step 108 (AI review): a draft DELA's own check throws away is not counted against the member's DELA actions
+    full ? (text) => !!readProposalDraft(readJson(text)) : undefined);
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text) as Record<string, any> | null;
   if (!j) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  if (full) {
+    const d = readProposalDraft(j);
+    if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+    return json(ctx, { ok: true, source: ai.source, full: true, ...d });
+  }
   return json(ctx, { ok: true, source: ai.source, qualifications: plainText(str(j.qualifications, 4000)), included: plainText(str(j.included, 4000)),
     questions: (Array.isArray(j.questions) ? j.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 2) });
+}
+
+// Step 108: "Draft an article with DELA". A freelancer whose plan may write community articles gives a topic and a few
+// points; DELA drafts a title and the article from those and the freelancer's own profile. Nothing is kept or published:
+// the member copies it into the website's own article form.
+async function articleDraft(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (!(await articleLinks(ctx, s.person_id)).articles_write) return json(ctx, { ok: false, reason: "articles_plan_needed" });
+  const topic = str(ctx.body.topic, 200).trim(), notes = str(ctx.body.notes, 3000).trim();
+  if (topic.length < 5 || notes.length < 20) return json(ctx, { ok: false, reason: "tell_us_more" });
+  const warn = await sensitive(ctx, s, topic + "\n" + notes, "public");
+  if (warn) return json(ctx, warn);
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" });
+  const content = `The topic: ${topic}\n\nThe freelancer's points:\n${notes}\n\nThe freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}`;
+  const ai = await runAi(ctx, s, "articledraft:" + (await sha256Hex(s.person_id + topic + notes)).slice(0, 40), ARTICLE_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    (text) => !!readArticleDraft(readJson(text))); // a draft that is too thin is not counted
+  if (!ai.ok) return json(ctx, ai);
+  const d = readArticleDraft(readJson(ai.text));
+  if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  return json(ctx, { ok: true, source: ai.source, ...d });
 }
 
 async function questionAsk(ctx: Ctx) {
@@ -6434,7 +6645,7 @@ async function mcpCall(ctx: Ctx, w: McpWho, name: string, a: Record<string, any>
     const ai = await rpc<Record<string, any>>(ctx, "dela_ai_state", { p_person: w.person_id, p_side: w.side });
     const c = ai?.credits;
     const data = { name: w.name, bd_member_id: w.bd_member_id, side: w.side, ai: ai?.mode === "own_key" ? "member's own key" : "Lawfecta's AI", credits_left: c ? (c.unlimited ? "no cap" : c.remaining) : null };
-    return { text: `${w.name} (Lawfecta member ${w.bd_member_id}), ${w.side} side. AI: ${data.ai}; credits left this month: ${data.credits_left ?? "n/a"}.` + (w.side === "freelancer" ? " Freelancer tools (profile and work) come in a later DELA update." : ""), data };
+    return { text: `${w.name} (Lawfecta member ${w.bd_member_id}), ${w.side} side. AI: ${data.ai}; credits left this month: ${data.credits_left ?? "n/a"}.`, data };
   }
   if (name === "list_my_threads") {
     const r = await rpc<Record<string, any>>(ctx, "dela_threads", { p_person: w.person_id, p_side: w.side });
@@ -6448,6 +6659,8 @@ async function mcpCall(ctx: Ctx, w: McpWho, name: string, a: Record<string, any>
     const ls = (r.lines ?? []) as Array<Record<string, any>>;
     return { text: `Thread about "${r.gig_title}":\n` + (ls.length ? ls.map((l) => `${l.who}: ${l.text}`).join("\n") : "(no messages yet)"), data: ls };
   }
+  // Fix (82d review): an account on hold saves no drafts here either, as on the website
+  if (w.on_hold && (name === "save_reply_draft" || name === "save_proposal_draft")) throw new ToolError("Some actions are paused on this account. Contact the Lawfecta Team.");
   if (name === "save_reply_draft") {
     const body = str(a.body, 8000);
     await mcpSensitive(ctx, w, body, "conversation", (await rpc<boolean>(ctx, "dela_thread_signed", { p_thread: uuid(a.thread_id) }).catch(() => false)) === true);
@@ -6712,7 +6925,7 @@ async function mcpEndpoint(ctx: Ctx) {
       // Step 66: the connector follows the same name rule as the pages
       if (out.data !== undefined) { const done = await nameShield(ctx, who.person_id, out.data); if (done.length) out.text = String(deepReplace(out.text, done)); }
       await rpc(ctx, "dela_mcp_log", { p_conn: who.connection_id, p_tool: name, p_ok: true, p_error: "" });
-      return reply({ content: [{ type: "text", text: out.text }], ...(out.data !== undefined ? { structuredContent: { result: out.data } } : {}), isError: false });
+      return reply({ content: [{ type: "text", text: out.text }, ...detailsBlock(out.data)], ...(out.data !== undefined ? { structuredContent: { result: out.data } } : {}), isError: false });
     } catch (e) {
       const text = e instanceof ToolError ? e.message : "Something went wrong in DELA. Please try again.";
       if (!(e instanceof ToolError)) console.error("mcp_tool", name, String(e).slice(0, 200));
@@ -6730,7 +6943,14 @@ async function mcpEndpoint(ctx: Ctx) {
 const TEAM_PATH = "/mcp/admin";
 const isTeamResource = (v: string | null) => { try { return !!v && new URL(v).pathname.replace(/\/+$/, "").endsWith(TEAM_PATH); } catch { return false; } };
 const TEAM_NOTE = "This connector never contacts anyone: no email, no message, no post. Outreach is sent by a person from their own tool and then recorded here with outreach_mark.";
-function teamTools(role = "owner") {
+// Step 82d: the claim listing tools are for an owner, and for the role growth while claim.growth_manages is Yes
+type TeamToolOpts = { manage?: boolean; atOnce?: boolean; live?: boolean };
+async function teamToolOpts(ctx: Ctx): Promise<TeamToolOpts> {
+  const v = async (k: string) => (await rpc<unknown>(ctx, "dela_setting", { p_key: k }).catch(() => null)) === true;
+  return { manage: await v("claim.growth_manages"), atOnce: await v("claim.create_at_once"), live: await v("claim.prepared_live_at_once") };
+}
+function teamTools(role = "owner", o: TeamToolOpts = {}) {
+  const may = role === "owner" || !!o.manage;
   const read = { readOnlyHint: true }, ids = { type: "array", items: { type: "integer" }, description: "Website member numbers (Brilliant Directories member IDs)" };
   return [
     { name: "pipeline_rules", title: "The pipeline's stages and rules", description: "Lists the eight stages in order, how each is set (by a person or by DELA from what happened), the rules that make an attorney count as stuck, and which website plans are claim listings. Read this first.", inputSchema: { type: "object", properties: {} }, annotations: read },
@@ -6752,25 +6972,27 @@ function teamTools(role = "owner") {
       { name: "gig_draft_from_playbook", title: "Point the attorney to a gig from the prepared playbook", description: "Owner only. Asks DELA to show the attorney, on their prepared playbook once they have approved it, a line that starts a gig draft from it. A gig is always made from an approved playbook, by the attorney, so nothing is drafted or posted here.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_batch_status", title: "A batch of claim listings", description: "One batch of claim listings by its ID: whether it is a draft, approved or done, how many rows are ready, invalid, duplicates, created or failed, and each row with its problem or its listing's address. A row's email address is never returned.", inputSchema: { type: "object", properties: { batch_id: { type: "string" } }, required: ["batch_id"] }, annotations: read },
-    ...(role === "owner" ? [
-      { name: "claim_batch_check", title: "Check rows for claim listings", description: "Owner only. Takes rows from the sheet the owner has reviewed, checks each one, finds duplicates and people who asked not to be listed, and keeps the batch as a draft in DELA. NOTHING is created on the website by this: an owner must open the batch in the DELA admin area (Pipeline page) and click \"Create these listings\". Columns taken: " + CLAIM_COLUMNS.join(", ") + ". kind is freelancer, attorney or agency. source_url is the public page the facts came from. No phone numbers, no bar numbers, no other columns.",
+    ...(may ? [
+      { name: "claim_batch_check", title: "Check rows for claim listings", description: "Takes the rows of a sheet (a CSV the person attached), checks each one, and finds duplicates and people who asked not to be listed. " + (o.atOnce ? "Then DELA starts creating the ready rows as claim listings on the Lawfecta website at once, a few at a time, within the daily cap; rows with a problem are not created and come back with the problem. Check the result with claim_batch_status. " : "The batch waits as a draft: NOTHING is created on the website until an owner opens it in the DELA admin area (Pipeline page) and clicks \"Create these listings\". ") + "Every row needs an email address. Columns taken: " + CLAIM_COLUMNS.join(", ") + ". kind is freelancer, attorney or agency. source_url is the public page the facts came from. No phone numbers, no bar numbers, no other columns.",
         inputSchema: { type: "object", properties: { rows: { type: "array", items: { type: "object" } }, note: { type: "string" }, request_id: { type: "string" } }, required: ["rows", "request_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Owner only. Corrects the name, company, city, state, website or short description of a claim listing DELA created that nobody has claimed yet.",
+      { name: "claim_listing_fix", title: "Correct an unclaimed listing", description: "Corrects the name, company, city, state, website or short description of a claim listing DELA created that nobody has claimed yet. Once claimed, the listing belongs to the member.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, first_name: { type: "string" }, last_name: { type: "string" }, company: { type: "string" }, city: { type: "string" }, state: { type: "string" }, website: { type: "string" }, description: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Owner only. Takes down a claim listing DELA created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
+      { name: "claim_listing_remove", title: "Take an unclaimed listing down", description: "Takes down a claim listing DELA created, when the person asks, and remembers them so they are not listed again. The listing is hidden on the website, not deleted.",
         inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" }, reason: { type: "string" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
-      { name: "claim_links_make", title: "Make claim links", description: "Owner only. Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
+      { name: "claim_links_make", title: "Make claim links", description: "Makes a private claim link for each listing on a claim plan, by its website member number (up to 50). Each link opens the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one for that listing. The links are shown once: put them in your outreach. Nothing is sent to anyone.",
         inputSchema: { type: "object", properties: { bd_member_ids: { type: "array", items: { type: "integer" } } }, required: ["bd_member_ids"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } }] : []),
     { name: "claim_listing_read", title: "Read a claim listing", description: "What a claim listing has now: the website listing (name, company, headline, summary, place, categories; never email or phone) and the sections the team has prepared for it, with their status. Use it before preparing a listing.",
       inputSchema: { type: "object", properties: { bd_member_id: { type: "integer" } }, required: ["bd_member_id"] }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
     { name: "claim_prepare_status", title: "Prepared claim listings", description: "Every claim listing the team has prepared: draft or approved, which sections, and whether it has been claimed.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
-    ...(role === "owner" ? [
-      { name: "claim_prepare_save", title: "Prepare claim listings from a spreadsheet", description: "Owner only. For each claim listing (by website member number), the sections of its profile that you wrote from the spreadsheet: headline, summary, experience, education, skills, software, practice_areas, services [{title, for_whom, price_from_cents, price_to_cents, unit: hour or project}], promotions [{title, text, code, ends YYYY-MM-DD}], articles [{title, text}]. Write in plain words, as the person would describe their own work, using only facts from the spreadsheet; never invent qualifications, licenses or reviews. No contact details, client names or sensitive data. DELA checks each listing and keeps them as drafts: nothing shows on the claim page until an owner approves it on the admin Pipeline page. When the person claims, the approved sections become their own profile. Saving a listing again makes it a draft again.",
+    ...(may ? [
+      { name: "claim_prepare_save", title: "Prepare claim listings from a spreadsheet", description: "For each claim listing (by website member number), the sections of its profile that you wrote from the spreadsheet: headline, summary, experience, education, skills, software, practice_areas, services [{title, for_whom, price_from_cents, price_to_cents, unit: hour or project}], promotions [{title, text, code, ends YYYY-MM-DD}], articles [{title, text}]. Write in plain words, as the person would describe their own work, using only facts from the spreadsheet; never invent qualifications, licenses or reviews. No contact details, client names or sensitive data. DELA checks each listing. " + (o.live ? "The sections show on the claim page at once. " : "They wait as drafts: nothing shows on the claim page until an owner approves it on the admin Pipeline page. Saving a listing again makes it a draft again. ") + "When the person claims, the sections become their own profile.",
         inputSchema: { type: "object", properties: { listings: { type: "array", items: { type: "object", properties: { bd_member_id: { type: "integer" }, sections: { type: "object" } }, required: ["bd_member_id", "sections"] } }, request_id: { type: "string" } }, required: ["listings", "request_id"] },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } }] : []),
     { name: "claim_links_status", title: "Claim links and claims", description: "The claim links the team made (by website member number, when made, opened, claimed or replaced) and the listings claimed, with their trial. Never returns a link's code or anyone's email address.",
       inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true } },
+    { name: "team_activity", title: "What the team did on a day", description: "The activity for one day (today when no day is given): when, the website member number, what happened (sheet checked, listing created, corrected, taken down, claim link made, profile sections saved, attorney added, email or follow-up recorded, listing claimed) and who did it. Day as YYYY-MM-DD.",
+      inputSchema: { type: "object", properties: { day: { type: "string" } } }, annotations: read },
     { name: "pipeline_counts", title: "Counts by stage", description: "For a period (this week, Monday to Sunday, when no dates are given): how many attorneys reached each stage in the period, how many ever did, and how many sit at each stage now. Dates as YYYY-MM-DD.", inputSchema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }, annotations: read },
   ];
 }
@@ -6838,16 +7060,17 @@ async function pipelineDeliver(ctx: Ctx, s: Session) {
 // creates the listings a few at a time. No welcome email is asked for, and the password made for a listing is thrown away.
 const CLAIM_COLUMNS = ["kind", "first_name", "last_name", "company", "city", "state", "country", "website", "category", "description", "source_url", "email"];
 const CLAIM_WORDS: Record<string, string> = { claims_off: "Creating claim listings is switched off. An owner turns it on in the admin area, Switches (\"Create claim listings on the website\").", no_rows: "Give at least one row.", too_many_rows: "That is more rows than one batch takes. Send fewer rows at a time.",
-  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not a claim listing DELA created.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
+  not_found: "No batch has that ID.", not_a_claim_listing: "That member is not a claim listing DELA created.", removed: "That listing was taken down, so it cannot be changed.", already_claimed: "That listing has been claimed. It belongs to the member now and cannot be changed or taken down from here.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." };
 async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<string, string>>> {
   const cats = await rpc<Record<string, any>>(ctx, "dela_categories", {}).catch(() => null);
   const tops = new Map<string, string>();
   for (const t of (Array.isArray(cats?.tops) ? cats!.tops : []) as Array<[string, string]>) { tops.set(String(t[1]).toLowerCase(), String(t[0])); tops.set(String(t[0]).toLowerCase(), String(t[0])); }
-  const domain = (await setting(ctx, "claim.placeholder_domain", "")).trim(), plans = (await rpc<Record<string, any>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
+  const plans = (await rpc<Record<string, any>>(ctx, "dela_setting", { p_key: "claim.plan_ids" }).catch(() => null)) ?? {};
   const https = (v: string) => /^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i.test(v);
   return (Array.isArray(list) ? list : []).map((raw) => {
     const x = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, problems: string[] = [];
-    const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").trim();
+    // Fix (82d review): htmlToText decodes &lt; and &gt;, so a cell could carry markup to the website; plain fields keep no angle brackets
+    const t = (k: string, n: number) => htmlToText(x[k], n).split("\n").join(" ").split("<").join("").split(">").join("").trim();
     const extra = Object.keys(x).filter((k) => !CLAIM_COLUMNS.includes(k));
     if (extra.length) problems.push("Columns DELA does not take: " + extra.slice(0, 6).join(", ") + ". Take them out of the sheet.");
     const kind = String(x.kind ?? "").toLowerCase().trim();
@@ -6861,7 +7084,7 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
     if (website && !https(website)) problems.push("The website must start with https://.");
     if (!https(source)) problems.push("A public source link that starts with https:// is needed.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("The email address is not valid.");
-    if (!email && !domain) problems.push("The row has no email address, and no placeholder domain is set (Settings, \"Pipeline\").");
+    if (!email) problems.push("Every row needs an email address.");
     const desc = t("description", 2000);
     if (desc.length > 500) problems.push("The description is longer than 500 characters.");
     if (stripContact(desc).kinds.length) problems.push("The description holds contact details. Take them out.");
@@ -6873,11 +7096,17 @@ async function claimCheckRows(ctx: Ctx, list: unknown): Promise<Array<Record<str
   });
 }
 // Creates the next few listings of an approved batch on the website, and queues itself again while rows are left
-async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
+async function claimCreate(ctx: Ctx, batchId: string, turn: number, busy = 0) {
   const n = await rpc<Record<string, any>>(ctx, "dela_claim_next", { p_batch: batchId, p_n: 8 });
+  // Fix (82d review): the person who started it may no longer change claim listings: the batch is closed, not left waiting
+  if (n?.not_allowed) { await rpc(ctx, "dela_claim_batch_stop", { p_batch: batchId }); return; }
   if (!n?.approved) return;
   const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), ff = f(ctx), domain = (await setting(ctx, "claim.placeholder_domain", "")).trim();
   const rows = (n.rows ?? []) as Array<Record<string, any>>;
+  // Fix (82d review): the next turn waits a little, so a sheet of 50 does not send 100 calls at once; a busy website
+  // (no answer, 429 or 5xx) leaves the row ready and tries again later, up to 10 times, instead of failing it for good
+  const again = (seconds: number, nextBusy: number) => rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1, busy: nextBusy }, p_run_at: new Date(Date.now() + seconds * 1000).toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
+  const isBusy = (r: { status: number }) => r.status === 0 || r.status === 429 || r.status >= 500;
   for (const l of rows) {
     const done = (ok: boolean, bd: number | null, path: string, problem: string) => rpc(ctx, "dela_claim_result", { p_listing: l.id, p_ok: ok, p_bd: bd, p_path: path, p_problem: problem });
     const plan = Number(n.plans?.[l.kind]) || 0;
@@ -6886,8 +7115,17 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
     if (!email) { await done(false, null, "", "No email address and no placeholder domain."); continue; }
     // The website must not already have this email address
     const dup = await bdList(ff, site, key, "/api/v2/user/get?property=email&property_value=" + encodeURIComponent(email), 1);
-    if (dup.ok && dup.data.some((x) => String(x.email ?? "").toLowerCase() === email.toLowerCase())) { await done(false, null, "", "The website already has a member with this email address."); continue; }
-    if (!dup.ok && dup.status !== 404) { await done(false, null, "", dup.status === 403 ? "The website's API key may not read members." : "The website did not answer."); continue; }
+    if (!dup.ok && dup.status !== 404) {
+      if (isBusy(dup)) { if (busy < 10) { await again(30 * (busy + 1), busy + 1); return; } await done(false, null, "", "The website did not answer, ten times over about half an hour."); continue; }
+      await done(false, null, "", dup.status === 403 ? "The website's API key may not read members." : "The website did not answer."); continue;
+    }
+    const found = dup.ok ? dup.data.find((x) => String(x.email ?? "").toLowerCase() === email.toLowerCase()) : undefined;
+    if (found) {
+      // Fix (82d review): a member with this email on this kind's claim plan is the listing an earlier, cut-short turn made
+      // (it was created but its result was not written). It is linked, so it can be corrected, taken down and counted.
+      if (Number(found.subscription_id) === plan && Number(found.user_id) > 0) { await done(true, Number(found.user_id), htmlToText(found.filename, 200), ""); continue; }
+      await done(false, null, "", "The website already has a member with this email address."); continue;
+    }
     const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     // A password nobody knows: the person sets their own when they claim the listing. It is not kept or logged.
     const form: Record<string, string> = { email, password: b64url(crypto.getRandomValues(new Uint8Array(24))) + "aA1!", subscription_id: String(plan), listing_type: l.kind === "agency" ? "Company" : "Individual", active: "2",
@@ -6896,11 +7134,13 @@ async function claimCreate(ctx: Ctx, batchId: string, turn: number) {
     if (l.description) { form.search_description = String(l.description).slice(0, 170); form.about_me = "<p>" + esc(String(l.description)) + "</p>"; }
     if (/^p[0-9]{1,9}$/.test(String(l.category_key))) form.profession_id = String(l.category_key).slice(1);
     const r = await bdCall<Record<string, unknown>>(ff, site, key, "POST", "/api/v2/user/create", form);
+    // A busy answer may still have made the member: the next turn's email check finds it and links it
+    if (!r.ok && isBusy(r) && busy < 10) { await again(30 * (busy + 1), busy + 1); return; }
     const made = r.ok ? (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | null : null, bd = Number(made?.user_id) || 0;
     if (!r.ok || !bd) { await done(false, null, "", !r.ok && r.status === 403 ? "The website's API key may not create members." : "The website refused: " + (r.ok ? "no member number came back" : r.error.slice(0, 120))); continue; }
     await done(true, bd, htmlToText(made?.filename, 200), "");
   }
-  if (rows.length === 8) await rpc(ctx, "dela_job_enqueue", { p_kind: "claim_create", p_payload: { batch_id: batchId, turn: turn + 1 }, p_run_at: new Date().toISOString(), p_idem: "claim_create:" + batchId + ":" + (turn + 1), p_person: null });
+  if (rows.length === 8) await again(5, 0);
 }
 // ---------- Step 100: members marked Verified on the website (docs/briefs/step-100-website-verified-in-talent.md) ----------
 // The website is asked for its members marked Verified. Only the fields a profile needs are passed on; contact details are
@@ -7102,7 +7342,7 @@ async function claimFix(ctx: Ctx, actor: string, a: Record<string, any>) {
   const l = await rpc<Record<string, any>>(ctx, "dela_claim_listing_of", { p_actor: actor, p_bd: bd });
   if (!l?.ok) throw new ToolError(CLAIM_WORDS[String(l?.reason)] ?? "DELA refused this: " + String(l?.reason ?? "unknown"));
   const fields: Record<string, string> = {}, map: Record<string, [string, number]> = { first_name: ["first_name", 80], last_name: ["last_name", 80], company: ["company", 160], city: ["city", 80], state: ["state_code", 2], website: ["website", 300], description: ["search_description", 170] };
-  for (const [k, [to, n]] of Object.entries(map)) if (typeof a[k] === "string" && a[k].trim()) fields[to] = htmlToText(a[k], n).split("\n").join(" ");
+  for (const [k, [to, n]] of Object.entries(map)) if (typeof a[k] === "string" && a[k].trim()) fields[to] = htmlToText(a[k], n).split("\n").join(" ").split("<").join("").split(">").join("").trim();
   if (fields.website && !/^https:\/\//i.test(fields.website)) throw new ToolError("The website must start with https://.");
   if (fields.search_description && stripContact(fields.search_description).kinds.length) throw new ToolError("The description holds contact details. Take them out.");
   if (!Object.keys(fields).length) throw new ToolError("Give at least one of: first_name, last_name, company, city, state, website, description.");
@@ -7154,7 +7394,7 @@ export function claimPick(m: Record<string, unknown>) {
     headline: stripContact(t(m.search_description, 300) || t(m.position, 300)).text.slice(0, 160),
     summary: stripContact(scrubCredentials(htmlToText(m.about_me, 6000)).text).text.slice(0, 4000),
     website: web ? (/^https?:\/\//i.test(web) ? web : "https://" + web) : "", city: t(m.city, 80), state: t(m.state_code, 2).toUpperCase() || t(m.state_ln, 40),
-    category: "", categories: [...(/^[0-9]{1,9}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
+    category: "", categories: [...(/^[1-9][0-9]{0,8}$/.test(String(m.profession_id ?? "")) ? ["p" + String(m.profession_id)] : []), ...services].slice(0, 12),
   };
 }
 type ClaimTarget = { ok: true; bd: number; via: string; kind: string; email: string; member: Record<string, unknown>; open: Record<string, any> } | { ok: false; reason: string };
@@ -7412,7 +7652,7 @@ async function claimPrepareSave(ctx: Ctx, actor: string, rows: unknown, requestI
     const sv = await rpc<Record<string, any>>(ctx, "dela_claim_prepare_save", { p_actor: actor, p_rows: good, p_request_id: requestId });
     if (!sv?.ok) return sv;
   }
-  return { ok: true, saved: good.length, results, next: good.length ? "An owner approves them on the admin Pipeline page, card \"Prepared listings\". Nothing shows on the claim page before that." : "" };
+  return { ok: true, saved: good.length, results, next: good.length && !(await teamToolOpts(ctx)).live ? "An owner approves them on the admin Pipeline page, card \"Prepared listings\". Nothing shows on the claim page before that." : "" };
 }
 // ---------- Step 101: public profiles (Stacey 2026-12-01: "The old profiles should never show") ----------
 // Every website profile page sends its visitor here (/profile?m=MEMBER, widget DELA-ClaimButton 2). A claim listing goes on
@@ -7516,6 +7756,25 @@ function teamMarkArgs(a: Record<string, any>) {
     at: when ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(when) ? when + "T18:00:00Z" : when).toISOString() : "", tool: str(a.tool, 60).trim(), note: str(a.note, 500).trim(), request_id: str(a.request_id, 80).trim() };
 }
 const TEAM_WORDS: Record<string, string> = { bad_list: "Give between 1 and 200 website member numbers.", request_id_needed: "Give a request_id, so the same call sent twice is recorded once.", date_in_future: "That day is in the future.", bad_period: "The period is not valid. Give two dates, from before to, at most a year apart.", bad_stage: "The kind must be emailed or follow_up." };
+// Fix (82d check 2026-12-01): Claude shows the text of an answer, not its data, so the details go into the text
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+function claimRowsText(rows: unknown): string {
+  return ((Array.isArray(rows) ? rows : []) as Array<Record<string, any>>).map((x) => `- Row ${x.row} (${x.kind}) ${x.name || x.company || ""}: ${x.status}` +
+    (x.bd_member_id ? `, website member ${x.bd_member_id}` : "") + (x.problem ? `. ${x.problem}` : "")).join("\n");
+}
+function claimCountsText(c: Record<string, number>): string {
+  return [["created", "created"], ["ready", "ready"], ["invalid", "with problems"], ["duplicate", "duplicate"], ["failed", "failed"], ["removed", "taken down"]].filter(([k]) => c[k]).map(([k, w]) => k === "duplicate" ? plural(c[k], "duplicate") : `${c[k]} ${w}`).join(", ") || "no rows";
+}
+function preparedText(body: unknown): string {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, any>;
+  const out: string[] = [];
+  for (const k of ["headline", "summary", "experience", "education"]) if (typeof b[k] === "string" && b[k].trim()) out.push(`${k}: ${b[k].trim()}`);
+  for (const k of ["skills", "software", "practice_areas"]) if (Array.isArray(b[k]) && b[k].length) out.push(`${k}: ${b[k].join(", ")}`);
+  for (const k of ["services", "promotions", "articles"]) if (Array.isArray(b[k]) && b[k].length) out.push(`${k}: ` + b[k].map((x: Record<string, unknown>) => String(x?.title ?? "")).filter(Boolean).join("; "));
+  return out.join("\n");
+}
+// Step 82d: an owner, or the role growth while claim.growth_manages is Yes (the database checks again at the moment it runs)
+async function claimMay(ctx: Ctx, w: { role: string }) { return w.role === "owner" || (w.role === "growth" && !!(await teamToolOpts(ctx)).manage); }
 async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: string, a: Record<string, any>): Promise<{ text: string; data: unknown }> {
   const done = (r: Record<string, any> | null, text: (r: Record<string, any>) => string) => { if (!r?.ok) throw new ToolError(TEAM_WORDS[String(r?.reason)] ?? "DELA refused this: " + String(r?.reason ?? "unknown")); return { text: text(r), data: r }; };
   if (name === "pipeline_rules") return done(await rpc(ctx, "dela_pipeline_rules", { p_actor: w.person_id }), (r) => "The stages, in order: " + (r.stages as string[]).join(", ") + ". " + TEAM_NOTE);
@@ -7531,32 +7790,37 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     return done(r ? { ...r, website_listing: live.ok ? live.row : null, website_listing_note: live.ok ? "" : live.error } : r, (x) => x.known ? `${x.attorney.name || "Member " + bd}: stage ${x.attorney.stage}${x.attorney.in_pipeline ? "" : " (not in the pipeline yet; add with pipeline_add)"}.` : live.ok ? `Member ${bd} is on the website and not in the pipeline or DELA yet. Add them with pipeline_add.` : `Member ${bd} was not found (${live.error}).`);
   }
   if (name === "outreach_mark") return done(await rpc(ctx, "dela_pipeline_mark", { p_actor: w.person_id, p: teamMarkArgs(a) }), (r) => `Recorded "${r.stage}" for ${(r.recorded as unknown[]).length}.` + ((r.already_recorded as unknown[]).length ? ` Already recorded: ${(r.already_recorded as unknown[]).length}.` : "") + ((r.not_in_pipeline as unknown[]).length ? ` Not in the pipeline (add them first): ${(r.not_in_pipeline as unknown[]).join(", ")}.` : "") + " Nothing was sent.");
-  if (name === "claim_batch_status") return done(await rpc(ctx, "dela_claim_batch_get", { p_actor: w.person_id, p_id: uuid(a.batch_id) }), (r) => `Batch ${r.status}: ` + Object.entries(r.counts as Record<string, number>).map(([k, v]) => v + " " + k).join(", ") + ".");
-  if (name === "claim_listing_read") { const bd = Math.trunc(Number(a.bd_member_id)) || 0; const r = await claimListingRead(ctx, w.person_id, bd); if (!r.ok) throw new ToolError(({ not_on_website: "That member is not on the website.", website_unreachable: "The website did not answer. Try again in a minute.", inactive: "That listing is not active on the website.", not_claim: "That member is not on a claim plan." } as Record<string, string>)[String(r.reason)] ?? "DELA refused this."); return { text: `${r.listing?.name || r.listing?.company} (${r.kind}): ` + (r.prepared ? "prepared, " + r.prepared.status : "nothing prepared yet") + (r.claimed ? ", already claimed" : ""), data: r }; }
+  if (name === "claim_batch_status") return done(await rpc(ctx, "dela_claim_batch_get", { p_actor: w.person_id, p_id: uuid(a.batch_id) }), (r) => `Batch ${r.batch_id} is ${r.status}: ${claimCountsText(r.counts ?? {})}.\n` + claimRowsText(r.rows));
+  if (name === "claim_listing_read") { const bd = Math.trunc(Number(a.bd_member_id)) || 0; const r = await claimListingRead(ctx, w.person_id, bd); if (!r.ok) throw new ToolError(({ not_on_website: "That member is not on the website.", website_unreachable: "The website did not answer. Try again in a minute.", inactive: "That listing is not active on the website.", not_claim: "That member is not on a claim plan." } as Record<string, string>)[String(r.reason)] ?? "DELA refused this."); const prep = r.prepared ? preparedText(r.prepared.sections) : ""; return { text: `${r.listing?.name || r.listing?.company} (${r.kind}, website member ${bd}): ` + (r.prepared ? "prepared, " + (r.prepared.status === "approved" ? "showing on the claim page" : "draft") : "nothing prepared yet") + (r.claimed ? ", already claimed" : "") + (prep ? "\nPrepared sections:\n" + prep : ""), data: r }; }
   if (name === "claim_prepare_status") return done(await rpc(ctx, "dela_claim_prepared_list", { p_actor: w.person_id }), (r) => `${(r.rows as unknown[]).length} prepared listings.`);
   if (name === "claim_prepare_save") {
-    if (w.role !== "owner") throw new ToolError("Only an owner prepares claim listings.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner prepares claim listings.");
     const r = await claimPrepareSave(ctx, w.person_id, a.listings, str(a.request_id, 80));
     if (!r?.ok) throw new ToolError(({ no_rows: "Give at least one listing.", too_many_rows: "That is more listings than one call takes. Send fewer at a time.", request_id_needed: "Give a request_id, so the same call sent twice is kept once." } as Record<string, string>)[String(r?.reason)] ?? "DELA refused this.");
     const res = r.results as Array<Record<string, any>>;
-    return { text: `Saved ${r.saved} as drafts.` + res.filter((x) => !x.ok).map((x) => ` ${x.bd_member_id}: ${(x.problems as string[]).join(" ")}`).join("") + (r.next ? " " + r.next : ""), data: r };
+    const live = !!(await teamToolOpts(ctx)).live;
+    return { text: `Saved ${r.saved}` + (live ? ". They show on the claim page now." : " as drafts.") + res.filter((x) => !x.ok).map((x) => ` ${x.bd_member_id}: ${(x.problems as string[]).join(" ")}`).join("") + (r.next ? " " + r.next : ""), data: r };
   }
   if (name === "claim_links_status") return done(await rpc(ctx, "dela_claim_links", { p_actor: w.person_id }), (r) => `${(r.links as unknown[]).length} links, ${(r.claims as unknown[]).length} claimed.`);
   if (name === "claim_links_make") {
-    if (w.role !== "owner") throw new ToolError("Only an owner makes claim links.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner makes claim links.");
     const r = await claimLinksMake(ctx, w.person_id, a.bd_member_ids);
     if (!r.ok) throw new ToolError("Give the website member numbers of claim listings.");
     return { text: (r.links as Array<Record<string, unknown>>).map((l) => l.ok ? `${l.bd_member_id} ${l.name}: ${l.url}` : `${l.bd_member_id}: no link (${l.reason})`).join("\n"), data: r };
   }
   if (name === "claim_batch_check" || name === "claim_listing_fix" || name === "claim_listing_remove") {
-    if (w.role !== "owner") throw new ToolError("Only an owner can do this.");
+    if (!(await claimMay(ctx, w))) throw new ToolError("Only an owner can do this.");
     if (name === "claim_listing_fix") { const r = await claimFix(ctx, w.person_id, a); return { text: `Changed ${(r.changed as string[]).join(", ")} on listing ${r.bd_member_id}.`, data: r }; }
     if (name === "claim_listing_remove") return done(await claimRemove(ctx, w.person_id, a), () => "Taken down, and remembered so they are not listed again.");
     const rows = await claimCheckRows(ctx, a.rows);
-    const r = await rpc<Record<string, any>>(ctx, "dela_claim_batch_save", { p_actor: w.person_id, p: { request_id: str(a.request_id, 80).trim(), note: str(a.note, 300), rows } });
+    const r = await rpc<Record<string, any>>(ctx, "dela_claim_batch_save_start", { p_actor: w.person_id, p: { request_id: str(a.request_id, 80).trim(), note: str(a.note, 300), rows } });
     if (!r?.ok) throw new ToolError(CLAIM_WORDS[String(r?.reason)] ?? "DELA refused this: " + String(r?.reason ?? "unknown"));
     const c = (r.counts ?? {}) as Record<string, number>;
-    return { text: `Checked ${(r.rows as unknown[]).length} rows: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${c.duplicate ?? 0} duplicates. Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`, data: r };
+    const head = `Checked ${plural((r.rows as unknown[]).length, "row")}: ${c.ready ?? 0} ready, ${c.invalid ?? 0} with problems, ${plural(c.duplicate ?? 0, "duplicate")}. Batch ${r.batch_id}.\n` + claimRowsText(r.rows) + "\n";
+    if (r.started) return { text: `${head}DELA is creating the ${plural(c.ready ?? 0, "ready listing")} on the website now, a few at a time. Check batch ${r.batch_id} with claim_batch_status in a minute or two.`, data: r };
+    const why = r.start_reason === "daily_cap" ? `The daily cap of ${r.cap} new listings is reached, so nothing was created; the batch waits and an owner or Growth can start it tomorrow from the Pipeline page ("Create these listings").`
+      : r.start_reason === "nothing_ready" ? "No row was ready, so nothing was created." : `Nothing was created on the website. An owner opens the Pipeline page in the DELA admin area and clicks "Create these listings" for batch ${r.batch_id}.`;
+    return { text: head + why, data: r };
   }
   if (name === "playbook_prefill" || name === "gig_draft_from_playbook") {
     if (w.role !== "owner") throw new ToolError("Only an owner can do this.");
@@ -7565,6 +7829,10 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     if (!g?.ok) throw new ToolError(PREFILL_WORDS[String(g?.reason)] ?? "DELA refused this: " + String(g?.reason ?? "unknown"));
     return { text: `Set for "${g.title}". Once the attorney approves that playbook, DELA shows them a line that starts a gig draft from it. Nothing was drafted or posted.`, data: g };
   }
+  if (name === "team_activity") {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a.day ?? "")) ? String(a.day) : null;
+    return done(await rpc(ctx, "dela_team_activity", { p_actor: w.person_id, p_day: day }), (r) => `${plural((r.rows as unknown[]).length, "entry", "entries")} on ${r.day} (times in ${r.time_zone}), newest first:\n` + (r.rows as Array<Record<string, any>>).map((x) => `- ${new Date(x.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: String(r.time_zone) })}` + (x.bd_member_id ? ` | member ${x.bd_member_id}` : "") + ` | ${String(x.what).split("_").join(" ")} | ${x.who}${x.role ? " (" + x.role + ")" : ""}`).join("\n"));
+  }
   if (name === "pipeline_stalled") return done(await rpc(ctx, "dela_pipeline_stalled", { p_actor: w.person_id }), (r) => r.count ? `${r.count} stuck, oldest first.` : "Nobody is stuck right now.");
   if (name === "pipeline_gigs") return done(await rpc(ctx, "dela_pipeline_gigs", { p_actor: w.person_id, p_only_flagged: a.only_flagged === true }), (r) => `${r.gigs_total} gigs; ${r.gigs_with_no_proposals} with no proposals, ${r.flagged} of them flagged.`);
   if (name === "pipeline_counts") {
@@ -7572,6 +7840,13 @@ async function teamCall(ctx: Ctx, w: { person_id: string; role: string }, name: 
     return done(await rpc(ctx, "dela_pipeline_counts", { p_actor: w.person_id, p_from: day(a.from), p_to: day(a.to) }), (r) => `${r.from} to ${r.to}: ` + (r.stages as Array<Record<string, any>>).map((x) => `${x.stage} ${x.reached_in_period}`).join(", ") + `. In the pipeline: ${r.attorneys_in_pipeline}.`);
   }
   throw new ToolError("Unknown tool: " + name);
+}
+// Fix (82d check 2026-12-01): ChatGPT and Claude show the text blocks of an answer; the full details go in a second block
+function detailsBlock(data: unknown): Array<{ type: "text"; text: string }> {
+  if (data === undefined || data === null) return [];
+  const t = JSON.stringify(data);
+  if (!t || t === "{}" || t === "[]") return [];
+  return [{ type: "text", text: "\n\nDetails: " + (t.length > 30000 ? t.slice(0, 30000) + " (cut short)" : t) }];
 }
 function teamUnauthorized(ctx: Ctx) {
   const base = publicBase(ctx.deps);
@@ -7597,14 +7872,14 @@ async function teamEndpoint(ctx: Ctx) {
       instructions: "The Lawfecta Team's view of the attorney outreach pipeline in DELA: who was added, emailed, claimed, posted a gig, got proposals and hired, who is stuck, and the counts by stage. " + TEAM_NOTE + " " + NOTICE_TOOLS });
   }
   if (msg.method === "ping") return reply({});
-  if (msg.method === "tools/list") return reply({ tools: teamTools(String(w.role)) });
+  if (msg.method === "tools/list") return reply({ tools: teamTools(String(w.role), await teamToolOpts(ctx)) });
   if (msg.method === "tools/call") {
     const name = str(msg.params?.name, 60);
-    if (!teamTools(String(w.role)).some((t) => t.name === name)) return json(ctx, { jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Unknown tool: " + name } });
+    if (!teamTools(String(w.role), await teamToolOpts(ctx)).some((t) => t.name === name)) return json(ctx, { jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Unknown tool: " + name } });
     try {
       const out = await teamCall(ctx, { person_id: String(w.person_id), role: String(w.role) }, name, (msg.params?.arguments ?? {}) as Record<string, any>);
       await rpc(ctx, "dela_mcp_log", { p_conn: w.connection_id, p_tool: "team:" + name, p_ok: true, p_error: "" });
-      return reply({ content: [{ type: "text", text: out.text }], structuredContent: { result: out.data }, isError: false });
+      return reply({ content: [{ type: "text", text: out.text }, ...detailsBlock(out.data)], structuredContent: { result: out.data }, isError: false });
     } catch (e) {
       const text = e instanceof ToolError ? e.message : "Something went wrong in DELA. Please try again.";
       if (!(e instanceof ToolError)) console.error("team_tool", name, String(e).slice(0, 200));
@@ -7712,6 +7987,7 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/access": (c, a) => rpc(c, "dela_admin_access", { p_actor: a }),
   "/admin/staff": (c, a) => rpc(c, "dela_admin_staff", { p_actor: a }),
   "/admin/claims": (c, a) => rpc(c, "dela_claim_batches", { p_actor: a }),
+  "/admin/team-activity": (c, a) => { const d = String(c.url.searchParams.get("day") ?? ""); return rpc(c, "dela_team_activity", { p_actor: a, p_day: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null }); },
   "/admin/claim-links": (c, a) => rpc(c, "dela_claim_links", { p_actor: a }),
   "/admin/claim-prepared": (c, a) => rpc(c, "dela_claim_prepared_list", { p_actor: a }),
   "/admin/profile-links": (c, a) => profileLinks(c, a),
@@ -8361,7 +8637,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "health_check") return await healthCheck(ctx, j.payload ?? {});
   if (j.kind === "code_pull") return await codePull(ctx, j.payload ?? {});
   if (j.kind === "code_seal") return await codeSeal(ctx, j.payload ?? {});
-  if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0); return { ok: true }; }
+  if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0, Number(j.payload?.busy) || 0); return { ok: true }; }
   if (j.kind === "posts_sync") { const r = await postsSync(ctx); return r?.ok ? { ok: true } : { ok: true, error: "not_all_read" }; }
   if (j.kind === "website_verified") return await websiteVerifiedJob(ctx);
   if (j.kind === "categories_sync") { const r = await categoriesSync(ctx, String(j.payload?.source ?? "job").slice(0, 20)); return r?.ok ? { ok: true } : { ok: true, error: String(r?.reason ?? "not_synced") }; }
@@ -8816,6 +9092,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /files/open": return await filesOpen(ctx);
       case "POST /files/action": return await filesAction(ctx);
       case "GET /library": return await library(ctx);
+      case "POST /library/areas": return await libraryAreaSet(ctx);
+      case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
       case "POST /engagements/feedback": return await docFeedbackAdd(ctx);
@@ -8898,6 +9176,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /engagements/people": return await engagementPeople(ctx);
       case "POST /engagements/team": { const s = await freelancerOnly(ctx); return json(ctx, await rpc(ctx, "dela_engagement_team_set", { p_person: s.person_id, p_agreement: need(uuid(ctx.body.agreement_id)), p_member: need(uuid(ctx.body.person_id)), p_on: ctx.body.on !== false, p_role: str(ctx.body.role, 80) })); }
       case "POST /proposals/help": return await proposalHelp(ctx);
+      case "POST /articles/draft": return await articleDraft(ctx);
       case "POST /proposals/withdraw": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_withdraw", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/reconfirm": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_reconfirm", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/ask-reconfirm": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_proposal_ask_reconfirm", { p_person: s.person_id, p_prop: need(uuid(ctx.body.id)) })); }
@@ -9150,6 +9429,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /engagements/checkpoint": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_checkpoint_act", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.agreement_id)), p_step: need(int(ctx.body.step_no)), p_note: str(ctx.body.note, 1000) })); }
       case "GET /playbooks/get": return await pbGet(ctx);
       case "POST /playbooks/create": return await pbCreate(ctx);
+      case "POST /playbooks/area": return await pbAreaSet(ctx);
       case "POST /playbooks/categories": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_categories_set", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)), p_keys: Array.isArray(ctx.body.categories) ? ctx.body.categories.slice(0, 30).map((x) => str(x, 20)) : [] })); }
       case "POST /playbooks/save": return await pbSave(ctx);
       case "POST /playbooks/working": return await pbWorking(ctx);

@@ -29,3 +29,12 @@ Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or fro
 ## Changes the onboarding chat made that touch your work
 - Merged your 8b567e7 into claude/step-2a-ai-keys-voice-files (commit 923f485). The tests workflow there lists help_test.ts, help-test.js and tools/help_seed.py --check.
 - The owner alert words "tell Claude" were replaced (migration 0184). No Help Center text was changed.
+
+## From the AI credits chat (step 106, 2026-12-01)
+- "Use your own AI key" (own-ai-key), under "Rules and common mistakes", add: "Voice notes are the one exception. With a Claude key, or a key set for chat and documents only, DELA turns your voice notes into text on Lawfecta's AI, and each one uses 1 DELA action." This is how DELA works today (dela_ai_route, migration 0014); the article does not say it yet.
+- No article lists the monthly DELA actions per plan, so the new freelancer numbers (step 106) need no article change.
+
+## From the sidebar usage meter chat (step 109, 2026-12-08)
+- "DELA actions and your usage" (dela-actions-and-usage), under "How to use it", once the switch usage_sidebar is on for everyone, add as the first step: "Look at the **DELA actions** box at the bottom of the menu on the left, above **Settings**. It shows the share of this month's actions you have used. The bar turns yellow when you are near the limit and red when none are left. Click it to open **Usage & Limits**." On a phone the box is the first item under **More**. Until the switch is on, the article is right as it is.
+
+Step 110 (2026-12-09): freelancers and agencies get the same box, behind the switch usage_sidebar_fl. When both switches are on "Everyone", the sentence in "DELA actions and your usage" can speak to everyone: the box is in the left menu above "Settings" on both sides, and each side has its own count.

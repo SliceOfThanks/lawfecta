@@ -91,13 +91,17 @@ Deno.test("cors only allows Lawfecta", async () => {
 Deno.test("cors falls back to the DELA BD site when DELA_ORIGINS is not set", async () => {
   const bare: Deps = { ...deps, env: (k) => (k === "DELA_ORIGINS" ? "" : deps.env(k)) };
   const req = (origin: string) => handle(new Request("http://localhost/functions/v1/api/health", { headers: { origin } }), bare);
-  assertEquals((await req("https://www.hirelegalhelp.com")).headers.get("access-control-allow-origin"), "https://www.hirelegalhelp.com");
-  assertEquals((await req("https://hirelegalhelp.com")).headers.get("access-control-allow-origin"), "https://hirelegalhelp.com");
+  assertEquals((await req("https://www.lawfecta.co")).headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
+  assertEquals((await req("https://lawfecta.co")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
   assertEquals((await req("https://www.lawfecta.com")).headers.get("access-control-allow-origin"), "https://www.lawfecta.com");
   // The pilot's address (Stacey 2026-11-11): lawfecta.co is allowed next to the old one, and is the default
   assertEquals((await req("https://lawfecta.co")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
   assertEquals((await req("https://www.lawfecta.co")).headers.get("access-control-allow-origin"), "https://www.lawfecta.co");
   assertEquals((await req("https://evil.invalid")).headers.get("access-control-allow-origin"), "https://lawfecta.co");
+  // Step 108 (Stacey 2026-12-04): the old test address is gone and is refused like any other site. The name is put
+  // together here so it is written nowhere in the code.
+  const gone = "https://www.hire" + "legalhelp.com";
+  assertEquals((await req(gone)).headers.get("access-control-allow-origin"), "https://lawfecta.co", "the old test address is not an allowed site");
 });
 
 let ownerSession = "";
@@ -332,12 +336,12 @@ Deno.test("BD email: notices go through BD's email outbox on the DELA site", asy
     'title', 'DELA test notice', 'body', 'BD outbox test', 'dedupe_key', 'bd-test:' || gen_random_uuid()))`, [await sessionHashOf(owner)]);
   await call("POST", "/worker", { headers: { "x-dela-worker": WORKER } });
   const sent = outbox.find((o) => o.url.endsWith("/api/v2/email_outbox/create"));
-  assertEquals(sent.url, "https://hirelegalhelp.com/api/v2/email_outbox/create");
+  assertEquals(sent.url, "https://www.lawfecta.co/api/v2/email_outbox/create");
   assertEquals(sent.key, "bd-test-key");
   assertEquals(sent.form.subject, "[Test site] DELA test notice");
   // Each link is read as an address and its site compared exactly (a text search could be fooled by a look-alike address)
   const links = [...String(sent.form.html).matchAll(/href="([^"]+)"/g)].map((m) => new URL(m[1].replaceAll("&amp;", "&")));
-  assert(links.some((u) => u.origin === "https://hirelegalhelp.com" && u.pathname.startsWith("/dela")), "links point to the DELA site");
+  assert(links.some((u) => u.origin === "https://www.lawfecta.co" && u.pathname.startsWith("/dela")), "links point to the DELA site");
   const n = (await pool.query("select status, provider, provider_ref from notifications where channel = 'email' and kind = 'test' order by created_at desc limit 1")).rows[0];
   assertEquals([n.status, n.provider, n.provider_ref], ["sent", "bd", "bd-outbox-901"]);
   await pool.query(`update settings set value = '"log"' where key = 'email.sender'`);
@@ -346,9 +350,9 @@ Deno.test("BD email: notices go through BD's email outbox on the DELA site", asy
 Deno.test("BD email adapter explains what is missing", async () => {
   const { bd } = await import("./lib/mail/bd.ts");
   const msg = { from: { name: "Lawfecta DELA", email: "dela@lawfecta.com" }, to: { email: "m@test.invalid" }, subject: "s", html: "<p>h</p>", text: "h" };
-  assertEquals((await bd.send(msg, "", fetch, { siteUrl: "https://www.hirelegalhelp.com" })), { ok: false, retry: false, error: "bd_api_key_missing" });
+  assertEquals((await bd.send(msg, "", fetch, { siteUrl: "https://www.lawfecta.co" })), { ok: false, retry: false, error: "bd_api_key_missing" });
   assertEquals((await bd.send(msg, "k", fetch, { siteUrl: "" })), { ok: false, retry: false, error: "bd_site_url_missing" });
-  const refused = await bd.send(msg, "k", (async () => Response.json({ status: "error", message: "API key not valid" }, { status: 403 })) as typeof fetch, { siteUrl: "https://www.hirelegalhelp.com" });
+  const refused = await bd.send(msg, "k", (async () => Response.json({ status: "error", message: "API key not valid" }, { status: 403 })) as typeof fetch, { siteUrl: "https://www.lawfecta.co" });
   assertEquals(refused, { ok: false, retry: false, error: "bd 403 API key not valid" });
   // BD skips outbox records without a send_date, so every email carries one in the site's format and time zone
   const { bdSendDate } = await import("./lib/mail/bd.ts");
@@ -356,20 +360,20 @@ Deno.test("BD email adapter explains what is missing", async () => {
   assertEquals(bdSendDate(Date.UTC(2026, 0, 15, 12, 0, 0)), "20260115040000");
   let form = new URLSearchParams();
   const grab = (async (_u: string, init: RequestInit) => { form = new URLSearchParams(String(init.body)); return Response.json({ status: "success", message: { email_id: 5 } }); }) as typeof fetch;
-  await bd.send(msg, "k", grab, { siteUrl: "https://hirelegalhelp.com", now: Date.UTC(2026, 9, 28, 3, 28, 2) });
+  await bd.send(msg, "k", grab, { siteUrl: "https://lawfecta.co", now: Date.UTC(2026, 9, 28, 3, 28, 2) });
   assertEquals([form.get("send_date"), form.get("status")], ["20261027202802", "pending"]);
   // A redirect (www to plain address) must be followed with a POST, not turned into a GET
   const seen: string[] = [];
   const hop = (async (url: string, init: RequestInit) => {
     seen.push(String(init.method) + " " + url + " " + String(init.redirect));
-    if (url.startsWith("https://www.")) return new Response("", { status: 301, headers: { location: "https://hirelegalhelp.com/api/v2/email_outbox/create" } });
+    if (url.startsWith("https://www.")) return new Response("", { status: 301, headers: { location: "https://lawfecta.co/api/v2/email_outbox/create" } });
     return Response.json({ status: "success", message: { email_id: 77 } });
   }) as typeof fetch;
-  assertEquals(await bd.send(msg, "k", hop, { siteUrl: "https://www.hirelegalhelp.com" }), { ok: true, messageId: "bd-outbox-77" });
-  assertEquals(seen, ["POST https://www.hirelegalhelp.com/api/v2/email_outbox/create manual", "POST https://hirelegalhelp.com/api/v2/email_outbox/create manual"]);
+  assertEquals(await bd.send(msg, "k", hop, { siteUrl: "https://www.lawfecta.co" }), { ok: true, messageId: "bd-outbox-77" });
+  assertEquals(seen, ["POST https://www.lawfecta.co/api/v2/email_outbox/create manual", "POST https://lawfecta.co/api/v2/email_outbox/create manual"]);
   const away = (async () => new Response("", { status: 302, headers: { location: "https://elsewhere.example/login" } })) as typeof fetch;
-  assertEquals(await bd.send(msg, "k", away, { siteUrl: "https://www.hirelegalhelp.com" }), { ok: false, retry: false, error: "bd 302 redirected to https://elsewhere.example/login" });
-  const busy = await bd.send(msg, "k", (async () => new Response("", { status: 503 })) as typeof fetch, { siteUrl: "https://www.hirelegalhelp.com" });
+  assertEquals(await bd.send(msg, "k", away, { siteUrl: "https://www.lawfecta.co" }), { ok: false, retry: false, error: "bd 302 redirected to https://elsewhere.example/login" });
+  const busy = await bd.send(msg, "k", (async () => new Response("", { status: 503 })) as typeof fetch, { siteUrl: "https://www.lawfecta.co" });
   assertEquals(busy.ok === false && busy.retry, true);
 });
 

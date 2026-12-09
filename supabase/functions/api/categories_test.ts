@@ -676,8 +676,33 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     const prof = await get("/freelancers/profile?person=" + fNurse.id, att);
     assertEquals(prof.articles.map((a: any) => [a.title, a.at]), [["How I build a medical chronology", "2026-11-01"]]);
     assert(prof.articles[0].text.startsWith("Start with the intake notes.") && !/nurse@example|nursesite/.test(JSON.stringify(prof.articles)), "an article is shown without contact details: " + prof.articles[0].text);
-    assertEquals([prof.articles_ok, prof.articles_write], [true, ""], "only the author gets the link to write one");
-    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/home");
+    assertEquals([prof.articles_ok, prof.articles_write, prof.articles_manage, prof.articles_min_plan], [true, "", "", ""], "only the author gets the links to write one");
+    // Fix (Stacey 2026-12-01): the button pointed to the website dashboard (/account/home), which now sends members to /dela.
+    // It opens the website's own article pages, and only for a plan the website lets add a Community Article.
+    const free = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([free.articles_write, free.articles_manage, free.articles_min_plan, free.articles_upgrade], ["", "", "Plus", "/account/upgrade"], "Free cannot write one on the website: the author is told which plan can, with the website's upgrade page");
+    await pool.query("update side_profiles set plan_code = 'fl_plus' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
+    const plus = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([plus.articles_write, plus.articles_manage, plus.articles_min_plan], ["/account/articles/add", "/account/articles/view", ""], "Plus gets the website's write and manage pages");
+    assertEquals(plus.articles_upgrade, "", "no upgrade button when they can write");
+    // The same links on the profile editor's "Your articles" card (Stacey 2026-12-01)
+    const ed = await get("/profile", fNurse);
+    assertEquals([ed.articles_on, ed.articles_write, ed.articles_manage, ed.articles_min_plan], [true, "/account/articles/add", "/account/articles/view", ""], "the editor card gets the write and manage pages");
+    assertEquals((await get("/profile", att)).articles_on, false, "no articles card for an attorney");
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, att)).articles_write, "", "still none for someone else");
+    // A plan given by the Lawfecta Team in DELA while the website plan is Free (3): the website refuses, so no button
+    const signIn = (plan: string) => pool.query("select dela_audit('member', $1, 'sign_in', 'session', 'test', $2::jsonb, '')", [fNurse.id, JSON.stringify({ side: "freelancer", bd_plan_id: plan, plan_mapped: true })]);
+    await signIn("3");
+    const teamPlan = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
+    assertEquals([teamPlan.articles_write, teamPlan.articles_min_plan, teamPlan.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
+    const edFree = await get("/profile", fNurse);
+    assertEquals([edFree.articles_on, edFree.articles_write, edFree.articles_min_plan, edFree.articles_upgrade], [true, "", "Plus", "/account/upgrade"], "the editor card follows the website plan too");
+    await signIn("7");
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "after upgrading on the website (signed in with plan 7) the button is back");
+    await pool.query("update settings set value = '[]' where key = 'bd.articles_plans'");
+    await pool.query("update side_profiles set plan_code = 'fl_free' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
+    assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).articles_write, "/account/articles/add", "an empty plan list lets every freelancer write");
+    await pool.query("update settings set value = '[\"fl_plus\", \"fl_pro\", \"fl_business\"]' where key = 'bd.articles_plans'");
 
     // Recent activity: read from the website once, kept, people without a DELA workspace left out, freelancers see articles only
     feedPosts = [

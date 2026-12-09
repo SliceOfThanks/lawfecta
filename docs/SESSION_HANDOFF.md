@@ -114,7 +114,7 @@ DELA is LIVE on https://www.lawfecta.co (one site, one database, the pilot). The
 - Feature briefs: `docs/briefs/` (step 16 is `step-16-subscription.md`). Test prompts: `docs/tests/`. Her checklist: `docs/STACEY_TODO.md`. Go-live record: `docs/PILOT_GO_LIVE.md`.
 
 ## 4. The live site, exactly
-- Supabase project "Lawfecta AI", ref `ojshgsxgsypbywtqhkch`. This is the only database. CLAUDE.md still describes two copies (Staging and Live, hirelegalhelp.com and lawfecta.com); that plan was replaced on 2026-11-10 by one pilot site on www.lawfecta.co. STATUS.md has the current truth.
+- Supabase project "Lawfecta AI", ref `ojshgsxgsypbywtqhkch`. This is the only database. CLAUDE.md still describes two copies (Staging and Live, the old test address and lawfecta.com); that plan was replaced on 2026-11-10 by one pilot site on www.lawfecta.co. STATUS.md has the current truth.
 - At handoff: `code_version` = 37ddf80fc7e72a9135e6768112abefce02d9fe7c, api function version 105 pinned to that commit, migrations through 0102, health "ok", environment "live".
 - Settings that matter: `access.mode` = "everyone" (any website member with a linked plan gets in; the access list is not needed), `usage.warn_pct` 80, `usage.upgrade_url` /account/upgrade, the three `account.*_path` settings are empty on purpose.
 - Switches: `new_layout` everyone, `live_payments` everyone, `fee_per_milestone` everyone (her decision of 2026-11-10; it stays on), `confidential_materials` OFF (Live refuses those uploads until a virus scanner is set: `confidential.scan_provider`, secrets CONF_SCAN_URL and CONF_SCAN_TOKEN).

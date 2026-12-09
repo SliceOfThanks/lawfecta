@@ -36,7 +36,7 @@ Each plan has a button. The button goes to the signup link for that plan (sectio
 
 Where: at the very top of each widget's code there is a block that starts with the words `SIGNUP LINKS (change these)`. Under it is a short list, one line per plan. Every link starts as `"/join"` (the website's join page) because the DELA membership plans are not set up on the website yet.
 
-What: replace `/join` between the quotes with the signup page for that plan on www.hirelegalhelp.com. Use only the part after the website name, starting with a slash. For example, if the signup page is www.hirelegalhelp.com/checkout/7, the line becomes `fl_plus: "/checkout/7",`. If Stacey does not have a plan's signup page yet, leave that line as `"/join"`.
+What: replace `/join` between the quotes with the signup page for that plan on www.lawfecta.co. Use only the part after the website name, starting with a slash. For example, if the signup page is www.lawfecta.co/checkout/7, the line becomes `fl_plus: "/checkout/7",`. If Stacey does not have a plan's signup page yet, leave that line as `"/join"`.
 
 Stacey can find a plan's signup page in the BD admin where her membership plans are listed (Membership Plans). The exact link depends on how each plan is set up, so ask her to open the plan's signup page on the website, copy the address from the browser, and paste it to you. Then give her back the finished line, using only the part after the website name.
 
@@ -94,7 +94,7 @@ Optional word changes (not needed): in the code, the big heading is inside `<h2>
 
 Repeat these steps for each widget Stacey wants to use.
 
-1. Go to the BD admin for www.hirelegalhelp.com and sign in.
+1. Go to the BD admin for www.lawfecta.co and sign in.
 2. Click **Toolbox**, then **Widget Manager**.
 3. Click **Create New Widget**.
 4. In the widget name box, type the widget name exactly, for example `DELA-Plans-Attorney`.
@@ -199,7 +199,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$0<small> / month</small></span><span class="dp-y">$0<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">No monthly charge</span><span class="dp-y">No yearly charge</span></p>
 <a class="dp-btn" data-plan="att_free" href="/join">Join free</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>1</span></li><li><span>Saved playbooks</span><span>3</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>25</span></li><li><span>Playbook exports per month</span><span>0</span></li><li><span>Connected calendars (Google or Outlook)</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>File storage</span><span>250</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>1</span></li><li><span>Saved playbooks</span><span>3</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>25</span></li><li><span>Document exports per month</span><span>3</span></li><li><span>Connected calendars (Google or Outlook)</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>File storage</span><span>250</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Plus</p>
@@ -207,7 +207,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$19<small> / month</small></span><span class="dp-y">$190<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $190 a year (two months free)</span><span class="dp-y">same as $15.83 a month</span></p>
 <a class="dp-btn" data-plan="att_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>15</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>100</span></li><li><span>Playbook exports per month</span><span>2</span></li><li><span>Connected calendars (Google or Outlook)</span><span>2</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>File storage</span><span>1000</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>15</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>100</span></li><li><span>Document exports per month</span><span>15</span></li><li><span>Connected calendars (Google or Outlook)</span><span>2</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>File storage</span><span>1000</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -215,7 +215,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$49<small> / month</small></span><span class="dp-y">$490<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $490 a year (two months free)</span><span class="dp-y">same as $40.83 a month</span></p>
 <a class="dp-btn" data-plan="att_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>50</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>300</span></li><li><span>Playbook exports per month</span><span>5</span></li><li><span>Connected calendars (Google or Outlook)</span><span>5</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>File storage</span><span>5120</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>50</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>300</span></li><li><span>Document exports per month</span><span>30</span></li><li><span>Connected calendars (Google or Outlook)</span><span>5</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>File storage</span><span>5120</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For firms</span>
 <p class="dp-name">Business</p>
@@ -223,7 +223,7 @@ var delaPlansAttLinks = {
 <p class="dp-price"><span class="dp-m">$99<small> / month</small></span><span class="dp-y">$990<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $990 a year (two months free)</span><span class="dp-y">same as $82.50 a month</span></p>
 <a class="dp-btn" data-plan="att_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>1000</span></li><li><span>Playbook exports per month</span><span>15</span></li><li><span>Connected calendars (Google or Outlook)</span><span>10</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>File storage</span><span>20480</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>1000</span></li><li><span>Document exports per month</span><span>No cap</span></li><li><span>Connected calendars (Google or Outlook)</span><span>10</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>File storage</span><span>20480</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>
@@ -614,7 +614,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$0<small> / month</small></span><span class="dp-y">$0<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">No monthly charge</span><span class="dp-y">No yearly charge</span></p>
 <a class="dp-btn" data-plan="att_free" href="/join">Join free</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>1</span></li><li><span>Saved playbooks</span><span>3</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>25</span></li><li><span>Playbook exports per month</span><span>0</span></li><li><span>Connected calendars (Google or Outlook)</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>File storage</span><span>250</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>1</span></li><li><span>Saved playbooks</span><span>3</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>25</span></li><li><span>Document exports per month</span><span>3</span></li><li><span>Connected calendars (Google or Outlook)</span><span>1</span></li><li><span>Webhook endpoints</span><span>1</span></li><li><span>File storage</span><span>250</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Plus</p>
@@ -622,7 +622,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$19<small> / month</small></span><span class="dp-y">$190<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $190 a year (two months free)</span><span class="dp-y">same as $15.83 a month</span></p>
 <a class="dp-btn" data-plan="att_plus" href="/join">Choose Plus</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>15</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>100</span></li><li><span>Playbook exports per month</span><span>2</span></li><li><span>Connected calendars (Google or Outlook)</span><span>2</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>File storage</span><span>1000</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>3</span></li><li><span>Saved playbooks</span><span>15</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>100</span></li><li><span>Document exports per month</span><span>15</span></li><li><span>Connected calendars (Google or Outlook)</span><span>2</span></li><li><span>Webhook endpoints</span><span>2</span></li><li><span>File storage</span><span>1000</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card">
 <p class="dp-name">Pro</p>
@@ -630,7 +630,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$49<small> / month</small></span><span class="dp-y">$490<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $490 a year (two months free)</span><span class="dp-y">same as $40.83 a month</span></p>
 <a class="dp-btn" data-plan="att_pro" href="/join">Choose Pro</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>50</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>300</span></li><li><span>Playbook exports per month</span><span>5</span></li><li><span>Connected calendars (Google or Outlook)</span><span>5</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>File storage</span><span>5120</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>10</span></li><li><span>Saved playbooks</span><span>50</span></li><li><span>Team seats included</span><span>1</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>300</span></li><li><span>Document exports per month</span><span>30</span></li><li><span>Connected calendars (Google or Outlook)</span><span>5</span></li><li><span>Webhook endpoints</span><span>5</span></li><li><span>File storage</span><span>5120</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 <div class="dp-card dp-feat"><span class="dp-badge">For firms</span>
 <p class="dp-name">Business</p>
@@ -638,7 +638,7 @@ var delaPlansAllLinks = {
 <p class="dp-price"><span class="dp-m">$99<small> / month</small></span><span class="dp-y">$990<small> / year</small></span></p>
 <p class="dp-sub"><span class="dp-m">or $990 a year (two months free)</span><span class="dp-y">same as $82.50 a month</span></p>
 <a class="dp-btn" data-plan="att_business" href="/join">Choose Business</a>
-<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>1000</span></li><li><span>Playbook exports per month</span><span>15</span></li><li><span>Connected calendars (Google or Outlook)</span><span>10</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>File storage</span><span>20480</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
+<ul class="dp-list"><li><span>Platform fee (your side)</span><span>5%</span></li><li><span>Open Flex Gigs at one time</span><span>No cap</span></li><li><span>Saved playbooks</span><span>No cap</span></li><li><span>Team seats included</span><span>3</span></li><li><span>Weighted AI credits per month on Lawfecta's key</span><span>1000</span></li><li><span>Document exports per month</span><span>No cap</span></li><li><span>Connected calendars (Google or Outlook)</span><span>10</span></li><li><span>Webhook endpoints</span><span>10</span></li><li><span>File storage</span><span>20480</span></li><li><span>Bring your own AI key</span><span>Included</span></li></ul>
 </div>
 </div>
 <div class="dp-notes"><ul>

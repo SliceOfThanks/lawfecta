@@ -125,7 +125,7 @@ begin
   perform t_ok((r->>'version')::int = (select max(version) from plan_versions where plan_code = 'att_plus'), 'the draft is the newest version');
   perform t_ok((dela_admin_plan_approve(owner_id, (r->>'version_id')::bigint)->>'ok')::boolean, 'approve');
   perform t_ok((select monthly_cents from plan_versions where plan_code = 'att_plus' and status = 'approved') = 2400, 'new price applies');
-  perform t_ok((select quota_limit from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'exports') = 2, 'untouched limits are copied');
+  perform t_ok((select quota_limit from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'att.exports') = 15, 'untouched limits are copied');
   begin
     update plan_versions set monthly_cents = 1 where plan_code = 'att_plus' and version = 1;
     raise exception 'FAILED: retired plan changed';

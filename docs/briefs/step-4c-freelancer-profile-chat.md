@@ -136,7 +136,7 @@ New switches, both off until tested:
    - limits; intro chat to gig; blocks; the timeout
    - no AI call when the switch is off
    - browser tests for both sides
-5. Deploy to hirelegalhelp.com with the switches on for the access list.
+5. Deploy to www.lawfecta.co with the switches on for the access list.
 6. Write one ChatGPT test and one Claude test, in the "How to work" format.
 
 Order: after the security build (step-6d), because chat before a gig must follow the new sensitive-data rules.

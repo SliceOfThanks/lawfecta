@@ -31,7 +31,7 @@ async function call<T>(f: Fetch, siteUrl: string, key: string, method: string, p
   const send = (url: string) => f(url, { method, headers: { "X-Api-Key": key, accept: "application/json", ...type }, body: body(), redirect: "manual" });
   try {
     let res = await send(b + path);
-    // hirelegalhelp.com moves www to the plain address; follow once on the same site, keeping the method
+    // The website may move www to the plain address; follow once on the same site, keeping the method
     if (res.status >= 300 && res.status < 400) {
       const to = res.headers.get("location") ?? "";
       const next = to ? new URL(to, b + "/").toString() : "";
@@ -55,6 +55,9 @@ export type BdMember = Record<string, unknown>;
 
 export async function bdMember(f: Fetch, siteUrl: string, key: string, userId: number): Promise<BdResult<BdMember>> {
   const r = await call<unknown>(f, siteUrl, key, "GET", "/api/v2/user/get/" + Math.trunc(userId));
+  // Fix (claims open to everyone): BD answers a member number it does not have with status "error" and a "not found"
+  // message, not always with a 404. That read as "the website did not answer"; it is a missing member.
+  if (!r.ok && r.status > 0 && notFoundText(r.error)) return { ok: false, status: 404, error: "bd_member_not_found" };
   if (!r.ok) return r;
   const rec = Array.isArray(r.data) ? r.data[0] : r.data;
   if (!rec || typeof rec !== "object") return { ok: false, status: 404, error: "bd_member_not_found" };
@@ -71,11 +74,18 @@ export async function bdCategories(f: Fetch, siteUrl: string, key: string): Prom
 
 // Every row of a BD list (list_professions, list_services), page by page with BD's next_page token. A page that fails
 // fails the whole list, so a half list is never taken for the whole one.
+// The website's words for "nobody matches" (it does not always send a 404 with them)
+function notFoundText(error: string) { return /not\s*found|no\s+(user|member|record|result)s?\b|does\s*n[o']t\s+exist|invalid\s+user/i.test(error); }
+
 export async function bdList(f: Fetch, siteUrl: string, key: string, path: string, maxPages = 60): Promise<BdResult<Array<Record<string, unknown>>>> {
   const rows: Array<Record<string, unknown>> = [];
   let page = "";
   for (let i = 0; i < maxPages; i++) {
     const r = await call<unknown>(f, siteUrl, key, "GET", path + (path.includes("?") ? "&" : "?") + "limit=100" + (page ? "&page=" + encodeURIComponent(page) : ""));
+    // Fix (step 82d review, 2026-12-01): the website answers a search that finds nobody (for example an email address it
+    // does not have) with HTTP 200, status "error" and "User not found". That is an empty list, not "the website did not
+    // answer"; read as a failure, every new claim listing and every member move stopped at its email check.
+    if (!r.ok && r.status > 0 && notFoundText(r.error)) return i === 0 ? { ok: false, status: 404, error: "bd_not_found" } : { ok: true, data: rows };
     if (!r.ok) return r;
     if (Array.isArray(r.data)) for (const x of r.data) if (x && typeof x === "object") rows.push(x as Record<string, unknown>);
     if (!r.next || r.next === page) return { ok: true, data: rows };

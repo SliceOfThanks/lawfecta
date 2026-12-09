@@ -41,7 +41,7 @@ Deno.test("invoices: user_id in the form, never client_id; the { total, invoices
       { invoice_details: { id: "51", status: "Unpaid" }, subscription_details: { packageid: "8" } },
       { invoice_details: { id: "52", status: "Paid" }, subscription_details: { packageid: "7" } }] } }),
   });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   const r = await bd.invoices(11);
   assertEquals(r.ok && r.data, [{ id: "51", plan_id: 8, paid: false, open: true }, { id: "52", plan_id: 7, paid: true, open: false }]);
   assertEquals(calls[0].form, { user_id: "11" });
@@ -50,10 +50,10 @@ Deno.test("invoices: user_id in the form, never client_id; the { total, invoices
 
 Deno.test("invoices: BD's \"No billing account for this member\" means no invoices; other errors stay errors", async () => {
   const none = (async () => Response.json({ status: "error", message: "No billing account for this member: 0 subscriptions, 0 transactions. An unknown user_id returns the same response; confirm the member with getUser." }, { status: 200 })) as typeof fetch;
-  const r = await liveBd(none, "https://hirelegalhelp.com", "key").invoices(689);
+  const r = await liveBd(none, "https://lawfecta.co", "key").invoices(689);
   assertEquals(r.ok && r.data, []);
   const bad = (async () => Response.json({ status: "error", message: "Something else went wrong" }, { status: 500 })) as typeof fetch;
-  const e = await liveBd(bad, "https://hirelegalhelp.com", "key").invoices(689);
+  const e = await liveBd(bad, "https://lawfecta.co", "key").invoices(689);
   assert(!e.ok && e.error.includes("Something else went wrong"), "other BD errors stay errors");
 });
 
@@ -65,11 +65,11 @@ Deno.test("invoices: BD's \"user_id or client_id is required\" for a member DELA
     sent.push(String(init.body));
     return Response.json({ status: "error", message: "user_id or client_id is required" }, { status: 400 });
   }) as typeof fetch;
-  const r = await liveBd(noBilling, "https://hirelegalhelp.com", "key").invoices(689);
+  const r = await liveBd(noBilling, "https://lawfecta.co", "key").invoices(689);
   assertEquals(r.ok && r.data, []);
   assertEquals(sent, ["user_id=689"], "one read, user_id in the form, as BD's spec says");
   const denied = (async () => Response.json({ status: "error", message: "API key does not have permission" }, { status: 403 })) as typeof fetch;
-  const e = await liveBd(denied, "https://hirelegalhelp.com", "key").invoices(689);
+  const e = await liveBd(denied, "https://lawfecta.co", "key").invoices(689);
   assert(!e.ok && e.error.startsWith("bd_permission_needed"), "a missing permission is still an error");
 });
 
@@ -80,7 +80,7 @@ Deno.test("search: one call per plan, every page, the plan and the signup date c
       ? { message: [{ user_id: "11", subscription_id: "8", signup_date: "20261105100000", first_name: "Ann", email: "a@x.test" }, { user_id: "12", subscription_id: "3", signup_date: "20261105100000" }], next_page: "p2" }
       : { message: [{ user_id: "13", subscription_id: "8", signup_date: "20250101000000" }] },
   });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   const r = await bd.search([8], "2026-11-01");
   assert(r.ok);
   assertEquals(r.data.map((c) => c.user_id), [11], "another plan and an old signup are left out");
@@ -95,7 +95,7 @@ Deno.test("users_meta: read only this member's dela_ keys; update a key that exi
       { meta_id: "6", database: "users_data", database_id: "11", key: "last_login_ip", value: "1.2.3.4" },
       { meta_id: "7", database: "users_data", database_id: "99", key: "dela_trial_status", value: "converted" }],
   });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   const m = await bd.meta(11);
   assertEquals(m.ok && m.data, { dela_trial_status: "active" });
   await bd.setMeta(11, { dela_trial_status: "downgraded", dela_downgraded_at: "2026-11-08T10:00:00Z" });
@@ -112,7 +112,7 @@ Deno.test("a BD answer about another member is refused: nothing is read as this 
     "GET /api/v2/data_posts/get": () => [{ post_id: "31", user_id: "11", data_type: "video", post_status: "1" }, { post_id: "32", user_id: "99", data_type: "video", post_status: "1" }],
     "GET /api/v2/users_portfolio_groups/get": () => [],
   });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   const areas = await bd.areas(11);
   assertEquals([areas.ok, !areas.ok && areas.error], [false, "bd_wrong_member"], "the member record is for someone else");
   const posts = await bd.posts(11);
@@ -125,7 +125,7 @@ Deno.test("plan, posts, areas: the confirmed update calls", async () => {
     "GET /api/v2/users_portfolio_groups/get": () => [{ group_id: "40", group_status: "1" }],
     "GET /api/v2/user/get/11": () => [{ user_id: "11", subscription_id: "8", services: "1,2,3,4,5" }],
   });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   await bd.changePlan(11, 3);
   const posts = await bd.posts(11);
   assertEquals(posts.ok && posts.data.map((p) => p.id + ":" + p.type + ":" + p.published), ["31:video:true", "g:40:portfolio:true"]);
@@ -145,18 +145,18 @@ Deno.test("plan, posts, areas: the confirmed update calls", async () => {
 
 Deno.test("billing has no API: canceling is a task for BD admin; the Active status is set only once its value is confirmed", async () => {
   const { f, calls } = fakeBd({ "GET /api/v2/user/get/11": () => [{ user_id: "11", active: "1" }] });
-  const bd = liveBd(f, "https://hirelegalhelp.com", "key");
+  const bd = liveBd(f, "https://lawfecta.co", "key");
   assertEquals(bd.manualBilling, true);
   assert((await bd.cancelInvoice("41")).ok && (await bd.cancelSubscription(11, 8)).ok);
   assert((await bd.setActive(11)).ok);
   assertEquals(calls.length, 0, "nothing sent to BD for billing or status");
-  const withValue = liveBd(f, "https://hirelegalhelp.com", "key", { activeValue: "2" });
+  const withValue = liveBd(f, "https://lawfecta.co", "key", { activeValue: "2" });
   await withValue.setActive(11);
   assertEquals(calls.filter((c) => c.method === "PUT").map((c) => c.form), [{ user_id: "11", active: "2" }]);
 });
 
 Deno.test("a missing permission says so", async () => {
   const { f } = fakeBd({}, 403);
-  const r = await liveBd(f, "https://hirelegalhelp.com", "key").search([8], "2026-11-01");
+  const r = await liveBd(f, "https://lawfecta.co", "key").search([8], "2026-11-01");
   assert(!r.ok && r.error.startsWith("bd_permission_needed"), JSON.stringify(r));
 });

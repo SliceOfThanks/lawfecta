@@ -1,6 +1,8 @@
 # DELA Phase 1 roadmap
 
-Each step: feature brief and Stacey's answers, build on the test site (hirelegalhelp.com), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
+**Note of 2026-12-04.** There is one site: www.lawfecta.co. It is live and has real members and real payments. It is not a test site. Any step below about a second site (lawfecta.com, "Live", "Staging") applies only if a separate copy is ever set up; do not treat anything on www.lawfecta.co as test data.
+
+Each step: feature brief and Stacey's answers, build on the Lawfecta site (www.lawfecta.co, live, with real members), ChatGPT test, next step. The full plan, with what needs testing and what is waiting on Stacey, is docs/PLAN.md.
 Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 | Step | What | Status |
@@ -30,6 +32,12 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 2027 (Stacey 2026-11-12): tell a freelancer when an attorney bookmarks them; being seen shows progress and value on the platform. In 2026 bookmarks are silent.
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
+
+## 2027 launch: Refer and earn (Stacey 2026-12-01: "add the launch of this to 2027. Nobody except the administrator should be able to see this information or have this menu button or be able to use this until we evaluate and launch it on the roadmap in 2027")
+Refer and earn (step 103, brief docs/briefs/step-7b-partnero-referrals.md) is built, tested (checks 103 and 103b) and on the site, with the switch referrals at "staff". Today only the owner holds a Lawfecta Team role, so only Stacey sees the menu item "Refer and earn", its page, the Home card, the website dashboard card, the Help Center guide and the admin Referrals page. Every other member sees none of it, and the website card stores nothing about them. Invite links already shared say "This invite link is not active, but you can still join Lawfecta."
+- Until the launch: do not give anyone else a Lawfecta Team role without first deciding whether they may see Refer and earn (the "staff" setting lets every Team role in). Do not change the switch.
+- 2027 evaluation: reward amounts and the yearly cap (settings referrals.*), the lawyer's review of "The rules" card, whether to add outside affiliates (a Partnero account, the secret PARTNERO_API_KEY, the setting referrals.partnero_sync and Partnero's script on /invite), and spending credit at DELA checkout (credit_use dela_plans).
+- 2027 launch: set the switch to "everyone", run the ChatGPT checks again (docs/tests/refer-and-earn-chatgpt-prompt.md, then 103b), and tell members.
 
 ## 2027 review: Onboarding (Stacey 2026-12-01: "I am unable to test right now - add to 2027 roadmap to work on this and collect feedback in between from users on bugs, issues etc")
 Onboarding ("Get started" for attorneys, freelancers and agencies, with the license, LinkedIn and business checks) is built and live (31d150f and later). The one final ChatGPT test was not run. Until the 2027 review:

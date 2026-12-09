@@ -1,7 +1,7 @@
 # Feature brief: Michelle creates and refines claim listings through Claude
 
 Step: 82d (adds to Step 82, the Lawfecta Team connector)   Spec references: docs/briefs/step-82-admin-pipeline-connector.md (82c), STATUS.md Step 82 and the claim page (migrations 0163, 0189, 0197)
-Status: Stacey answered the three main questions on 2026-12-01; four smaller questions below are open
+Status: all questions answered by Stacey on 2026-12-01; built (migration 0202)
 
 ## Who
 - The Lawfecta Team role "Growth" (Michelle), working in her own Claude or ChatGPT through the Team connector (/mcp/admin).
@@ -52,11 +52,20 @@ Done looks like: Michelle goes from a CSV to live claim listings with claim link
 - Existing: claim.plan_ids (agency 16, set by Stacey), claim.batch_max 50, claim.per_day 100, claim.placeholder_domain empty.
 - Switch claim_listings stays off until Stacey turns it on after this release is tested.
 
-## Questions to make it better
-1. Can Michelle also take a listing down when someone asks not to be listed? Suggested: yes. DELA then remembers them so they are not listed again.
-2. Profile sections Michelle prepares are a draft until an owner approves them today. Should Michelle's be live at once, like her listings? Suggested: yes, the same as answer 1.
-3. A website edit to a listing after it has been claimed: should DELA just flag it to Stacey, or also undo it? Suggested: flag only.
-4. Would you like a daily email of what the team created and changed that day? Suggested: yes, one short email to the owner.
+## Questions to make it better (all answered by Stacey, 2026-12-01)
+1. Upload and create at once, or wait for Stacey's click? **At once** (setting claim.create_at_once, Yes).
+2. How does Michelle refine a listing? **Both ways**: through Claude, and by "login as member" in the website admin (her own website admin login; nothing to build in DELA).
+3. Who makes claim links? **Michelle too** (setting claim.growth_manages, Yes, covers creating, correcting, taking down, links and profile sections).
+4. Can Michelle take a listing down when someone asks not to be listed? **Yes.**
+5. Do profile sections Michelle writes show at once? **Yes** (setting claim.prepared_live_at_once, Yes).
+6. A change to a listing after it has been claimed: notify Stacey? **No.** "People should be able to claim and change their profile as they see fit." Nothing is built for it; the team's tools simply stop at a claimed listing.
+7. A daily email of what the team did? **No.** "Just an activity stream we can see for each day with a clear indication on what member #, what happened and who did it." Built as the "Team activity" card on the Pipeline page and the connector tool team_activity.
+
+## As built (step 82d)
+- Migration 0202_growth_claims.sql: settings claim.growth_manages, claim.create_at_once, claim.prepared_live_at_once (all Yes, Confirmed); dela_claim_staff (owner, or growth while claim.growth_manages is Yes) now guards every function that changes claim listings; dela_claim_batch_save_start (check, then start at once within claim.per_day); dela_claim_result writes claim_listing_created or claim_listing_failed to the audit under the person who uploaded; dela_claim_prepare_save shows sections at once and names the listings in its audit; dela_claim_batches gives who uploaded and the three settings; dela_team_activity (owner and growth) for one day in the time zone of quota.timezone.
+- Server: the Team connector shows the claim tools to growth while claim.growth_manages is Yes, with descriptions that follow the settings; new read tool team_activity; GET /admin/team-activity?day=YYYY-MM-DD. A row with no email address is refused: "Every row needs an email address."
+- Admin, Pipeline page: "Team activity" card (pick a day; time, member #, what happened, who and their role); "Listing batches" shows "Uploaded by"; Growth sees "Make claim links", "Create these listings" and "Approve" or "Take back" while the setting allows it. The Lawfecta Team page names the role "Growth (the pipeline, claim listings and the Team connector, nothing else)".
+- Tests: supabase/functions/api/pipeline_test.ts (the No flow and the Yes flow), claim_in_dela_test.ts and supabase/tests/claim_in_dela_test.sql (both settings), tests/pw/pipeline-test.js (uploaded by, Growth's links, the activity card).
 
 ## Success looks like
 - Growth login (Michelle's test account): attaches a 5-row CSV in Claude; 4 good rows become listings at once; a duplicate and a row without email come back with their problem in plain words.

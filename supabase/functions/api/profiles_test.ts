@@ -6,7 +6,8 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
-import { normalize, toBd } from "./lib/profiles/model.ts";
+import { cleanTimezone, normalize, toBd } from "./lib/profiles/model.ts";
+import { readStart, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { richImages, richPlain } from "./lib/profiles/rich.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
@@ -25,8 +26,22 @@ const BD_RECORD = {
   image_main_file: "/pictures/profile/fran.jpg", card_info: "4111 1111 1111 1111", subscription_id: 7, revenue: { total: 99 },
 };
 
+// Step 107: pictures the website serves, by address (none unless a test puts one here)
+const sitePictures = new Map<string, Uint8Array>();
+const pictureCalls: string[] = [];
+// Picture addresses that answer with a redirect to another website (a real fetch with redirect "error" refuses them)
+const siteRedirects = new Set<string>();
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes("/pictures/") || url.startsWith("https://evil.example/")) {
+    pictureCalls.push(url);
+    if (siteRedirects.has(url)) {
+      if (init.redirect === "error") throw new TypeError("fetch failed: redirect was not allowed");
+      return new Response(null, { status: 302, headers: { location: "https://evil.example/x.jpg" } });
+    }
+    const b = sitePictures.get(url);
+    return b ? new Response(b as BodyInit, { status: 200 }) : new Response("missing", { status: 404 });
+  }
   if (url.includes("/api/v2/user/")) {
     bdCalls.push({ method: String(init.method ?? "GET"), url, body: String(init.body ?? "") });
     assertEquals(new Headers(init.headers).get("x-api-key"), BD_KEY);
@@ -128,7 +143,7 @@ Deno.test("fill from the listing: only the mapped fields leave BD; a refused key
   assertEquals(r.fields.state, "TX");
   assertEquals(r.fields.website, "https://lancerlegal.com");
   assertEquals(r.fields.software, ["Clio", "Word"]);
-  assertEquals(r.fields.photo_url, "https://hirelegalhelp.com/pictures/profile/fran.jpg");
+  assertEquals(r.fields.photo_url, "https://www.lawfecta.co/pictures/profile/fran.jpg");
   const all = JSON.stringify(r);
   assert(!all.includes("4111") && !all.includes("private@login.invalid") && !all.includes("revenue"), "nothing outside the map is returned");
   assert(bdCalls.at(-1)!.url.endsWith("/api/v2/user/get/" + fl.bd));
@@ -448,6 +463,174 @@ Deno.test("profile photo: uploaded on the profile page, PNG or JPG only, kept wh
   await call("POST", "/profile/save", fl.token, { body: { ...flCur.body, photo_file: r.photo_file }, version: flCur.version, directory: false });
   assertEquals((await call("GET", "/profile", fl.token)).body.body.photo_file, "", "nobody can use another member's photo");
   assert(other.ok);
+});
+
+// Step 107 (Michelle's sign-up test, 2026-12-04): the listing photo becomes the DELA photo by itself, no click
+Deno.test("step 107: the website listing photo is the DELA photo by itself, and never replaces the member's own", async () => {
+  const lia = await member(17, "fl_free");
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 5, 6]);
+  const keep = BD_RECORD.image_main_file;
+  const SITE = String((await pool.query("select dela_setting_text('site.url', '') as u")).rows[0].u).replace(/\/+$/, "");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'profiles'");
+  try {
+    sitePictures.set(SITE + "/pictures/profile/fran.jpg", jpg);
+    let r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.startsWith("profiles/" + lia.id + "/listing-") && r.body.photo_file.endsWith(".jpg"), "a new member's page opens with the listing photo: " + r.body.photo_file);
+    assertEquals(r.photo_source, "listing");
+    assert(r.photo_view_url.includes(r.body.photo_file), "with a private link to show it");
+    assertEquals(objects.get(r.body.photo_file)?.length, jpg.length, "the picture is copied into DELA's own storage");
+    const first = r.body.photo_file;
+    const saved = (await call("POST", "/profile/save", lia.token, { body: { ...r.body, first_name: "Lia" }, version: r.version, directory: false })).body;
+    assertEquals(saved.ok, true, JSON.stringify(saved));
+    r = (await call("GET", "/profile", lia.token)).body;
+    assertEquals(r.body.photo_file, first, "saving keeps it");
+    const n = pictureCalls.length;
+    r = (await call("GET", "/profile", lia.token)).body;
+    assertEquals(pictureCalls.length, n, "the same listing photo is not copied again");
+    // A new photo on the listing replaces the old listing photo
+    BD_RECORD.image_main_file = "/pictures/profile/fran-new.png";
+    sitePictures.set(SITE + "/pictures/profile/fran-new.png", png);
+    const v = r.version;
+    r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.endsWith(".png") && r.body.photo_file !== first, "a new listing photo comes in");
+    assertEquals(r.version, v + 1, "as a new version of the profile, so an older page cannot save over it unseen");
+    // The website's own WEBP photos, given by file name only (as on www.lawfecta.co)
+    BD_RECORD.image_main_file = "pimage-2384-238-photo.webp";
+    const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 8, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50]);
+    sitePictures.set(SITE + "/pictures/profile/pimage-2384-238-photo.webp", webp);
+    r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.endsWith(".webp"), "a WEBP listing photo given by file name comes in: " + r.body.photo_file);
+    // A picture on another website is never fetched
+    BD_RECORD.image_main_file = "https://evil.example/x.jpg";
+    const m = pictureCalls.length;
+    const same = r.body.photo_file;
+    r = (await call("GET", "/profile", lia.token)).body;
+    assertEquals(pictureCalls.length, m, "a picture address outside the website is not fetched");
+    assertEquals(r.body.photo_file, "", "and the listing has no usable photo now, so the old listing copy is taken off");
+    assert(same);
+    // The member's own upload is never replaced
+    BD_RECORD.image_main_file = "/pictures/profile/fran.jpg";
+    const own = "profiles/" + lia.id + "/photo-" + crypto.randomUUID() + ".jpg";
+    r = (await call("GET", "/profile", lia.token)).body;
+    const s2 = (await call("POST", "/profile/save", lia.token, { body: { ...r.body, photo_file: own }, version: r.version, directory: false })).body;
+    assertEquals(s2.ok, true, JSON.stringify(s2));
+    r = (await call("GET", "/profile", lia.token)).body;
+    assertEquals(r.body.photo_file, own, "a photo uploaded in DELA stays");
+    assertEquals(r.photo_source, "upload");
+    // The site's default picture is not a photo
+    await call("POST", "/profile/save", lia.token, { body: { ...r.body, photo_file: "" }, version: r.version, directory: false });
+    BD_RECORD.image_main_file = "/images/Lawtica-Logo-06.png";
+    sitePictures.set(SITE + "/images/Lawtica-Logo-06.png", png);
+    r = (await call("GET", "/profile", lia.token)).body;
+    assertEquals(r.body.photo_file, "", "the website's default logo is not taken as the member's photo");
+    assertEquals(r.photo_source, "");
+    // Preview profile shows it to attorneys too
+    BD_RECORD.image_main_file = "/pictures/profile/fran.jpg";
+    r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.includes("/listing-"));
+  } finally {
+    BD_RECORD.image_main_file = keep;
+    sitePictures.clear();
+  }
+});
+
+Deno.test("step 107 (AI review): a removed photo stays removed, old copies go, and a bad or slow picture changes nothing", async () => {
+  const mo = await member(18, "fl_free");
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 9]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7]);
+  const keep = BD_RECORD.image_main_file;
+  const SITE = String((await pool.query("select dela_setting_text('site.url', '') as u")).rows[0].u).replace(/\/+$/, "");
+  const maxKb = (await pool.query("select value from settings where key = 'profile.photo_max_kb'")).rows[0]?.value;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'profiles'");
+  try {
+    BD_RECORD.image_main_file = "/pictures/profile/mo.jpg";
+    sitePictures.set(SITE + "/pictures/profile/mo.jpg", jpg);
+    let r = (await call("GET", "/profile", mo.token)).body;
+    const first = r.body.photo_file;
+    assert(first.includes("/listing-"), "the listing photo comes in: " + first);
+    const made = (await call("POST", "/profile/save", mo.token, { body: { ...r.body, first_name: "Mo" }, version: r.version, directory: false })).body;
+    assertEquals(made.ok, true, JSON.stringify(made));
+    // Opening the page twice at the same moment: both answers show the same photo and version
+    const [x, y] = await Promise.all([call("GET", "/profile", mo.token), call("GET", "/profile", mo.token)]);
+    assertEquals(x.body.body.photo_file, y.body.body.photo_file);
+    assertEquals(x.body.version, y.body.version);
+    r = x.body;
+    // A new listing photo: the earlier copy is deleted from DELA's storage
+    BD_RECORD.image_main_file = "/pictures/profile/mo-2.png";
+    sitePictures.set(SITE + "/pictures/profile/mo-2.png", png);
+    r = (await call("GET", "/profile", mo.token)).body;
+    const second = r.body.photo_file;
+    assert(second.endsWith(".png"), "the new listing photo comes in");
+    assert(!objects.has(first), "the earlier listing copy is gone from storage");
+    assert(objects.has(second));
+    // Pictures that must change nothing: not found, a redirect, not a picture, too big, and the website not answering
+    const bad: Array<[string, () => void]> = [
+      ["/pictures/profile/gone.jpg", () => {}],
+      ["/pictures/profile/moved.jpg", () => siteRedirects.add(SITE + "/pictures/profile/moved.jpg")],
+      ["/pictures/profile/page.jpg", () => sitePictures.set(SITE + "/pictures/profile/page.jpg", new TextEncoder().encode("<html>not a picture</html>"))],
+      ["/pictures/profile/huge.jpg", () => sitePictures.set(SITE + "/pictures/profile/huge.jpg", new Uint8Array([0xff, 0xd8, 0xff, ...new Array(2048).fill(1)]))],
+    ];
+    await pool.query("update settings set value = '1' where key = 'profile.photo_max_kb'");
+    for (const [path, prep] of bad) {
+      prep();
+      BD_RECORD.image_main_file = path;
+      const v = r.version;
+      r = (await call("GET", "/profile", mo.token)).body;
+      assertEquals(r.body.photo_file, second, path + " leaves the photo as it was");
+      assertEquals(r.version, v, path + " makes no new version");
+    }
+    assert(pictureCalls.includes(SITE + "/pictures/profile/moved.jpg"), "the redirect was asked for, and refused");
+    bdMode = "forbidden";
+    const v = r.version;
+    const down = await call("GET", "/profile", mo.token);
+    bdMode = "ok";
+    assertEquals(down.status, 200, "the page opens while the website cannot be read");
+    assertEquals(down.body.body.photo_file, second);
+    assertEquals(down.body.version, v);
+    // "Use the default picture" and save: the listing photo does not come back
+    BD_RECORD.image_main_file = "/pictures/profile/mo-2.png";
+    const saved = (await call("POST", "/profile/save", mo.token, { body: { ...r.body, photo_file: "", avatar: "", photo_listing_off: true }, version: r.version, directory: false })).body;
+    assertEquals(saved.ok, true, JSON.stringify(saved));
+    r = (await call("GET", "/profile", mo.token)).body;
+    assertEquals(r.body.photo_file, "", "the removed photo stays removed");
+    assertEquals(r.body.photo_listing_off, true);
+    assertEquals(r.photo_source, "");
+    r = (await call("GET", "/profile", mo.token)).body;
+    assertEquals(r.body.photo_file, "", "and on the next visit too");
+    // Asking for the listing photo again (Fill from my Lawfecta listing clears the mark) brings it back
+    await call("POST", "/profile/save", mo.token, { body: { ...r.body, photo_listing_off: false }, version: r.version, directory: false });
+    r = (await call("GET", "/profile", mo.token)).body;
+    assert(r.body.photo_file.includes("/listing-"), "the listing photo comes back once the member asks for it");
+  } finally {
+    BD_RECORD.image_main_file = keep;
+    bdMode = "ok";
+    sitePictures.clear();
+    siteRedirects.clear();
+    if (maxKb !== undefined) await pool.query("update settings set value = $1 where key = 'profile.photo_max_kb'", [JSON.stringify(maxKb)]);
+  }
+});
+
+Deno.test("step 107: a time zone outside the US is kept with its name; tools never stay in Experience", () => {
+  assertEquals(cleanTimezone("Central"), "Central");
+  assertEquals(cleanTimezone("Outside the US"), "Outside the US");
+  assertEquals(cleanTimezone("Outside the US: Asia/Manila"), "Outside the US: Asia/Manila");
+  assertEquals(cleanTimezone("Outside the US:America/Toronto"), "Outside the US: America/Toronto");
+  assertEquals(cleanTimezone("Outside the US: <script>"), "Outside the US", "a made-up zone keeps only the choice");
+  assertEquals(cleanTimezone("Mars"), "");
+  assertEquals(normalize({ timezone: "Outside the US: Europe/London" }).timezone, "Outside the US: Europe/London");
+  assertEquals(toolsOutOfExperience("Uses " + Array.from({ length: 40 }, (_, i) => "Tool" + i).join(", "), Array.from({ length: 40 }, (_, i) => "Tool" + i)).software.length <= FORM_LIMITS.software_max, true, "never more tools than a profile keeps");
+  const id = "0f0e0d0c-0b0a-4909-8807-060504030201";
+  assertEquals(normalize({ photo_file: `profiles/${id}/listing-0123456789abcdef.jpg` }).photo_file, `profiles/${id}/listing-0123456789abcdef.jpg`, "a listing copy is a photo");
+  assertEquals(normalize({ photo_file: `profiles/${id}/listing-0123.jpg` }).photo_file, "");
+  const t = toolsOutOfExperience("- Client intake: I log new inquiries.\n- I use Clio, Smokeball and Filevine.\n- Organized case files in Clio for 3 attorneys.\nTools: Microsoft 365", ["Clio"]);
+  assertEquals(t.experience, "- Client intake: I log new inquiries.\n- Organized case files in Clio for 3 attorneys.", "lines that only list tools leave; real work that names a tool stays");
+  assertEquals(t.software, ["Clio", "Smokeball", "Filevine", "Microsoft 365"], "their tools go to the Tools box");
+  const u = toolsOutOfExperience("- Uses spreadsheets and good judgment", []);
+  assertEquals(u.experience, "- Uses spreadsheets and good judgment", "a line that is not only tools is kept");
+  const d = readStart({ headline: "Remote admin support", summary: "I help.", experience: "- Intake support\n- Tools I use: Clio, Filevine", software: ["Clio"] })!;
+  assertEquals(d.experience, "- Intake support");
+  assertEquals(d.software, ["Clio", "Filevine"]);
 });
 
 // Fix (AI review 0.9.1, payments 2): the server sends its form limits with the account, and keeps to the same numbers

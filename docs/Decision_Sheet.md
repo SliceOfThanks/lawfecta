@@ -33,10 +33,12 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Open Flex Gigs at one time | 1 | 3 | 10 | No cap | Confirmed | |
 | Saved playbooks | 3 | 15 | 50 | No cap | Confirmed | |
 | Team seats included | 1 | 1 | 1 | 3 | Confirmed | |
+| Document exports per month (per month) | 3 | 15 | 30 | No cap | Confirmed | |
 
 - Open Flex Gigs at one time: No numerical cap still keeps anti-spam and security safeguards.
 - Saved playbooks: Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced.
 - Team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
+- Document exports per month: One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on.
 
 ### Freelancer side
 
@@ -47,26 +49,28 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Running promotions at one time | 0 | 1 | 3 | No cap | Confirmed | |
 | Approved pitches to attorneys per month (per month) | 3 | 10 | 25 | 100 | Confirmed | |
 | Agency team seats included | 1 | 1 | 1 | 3 | Confirmed | |
+| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
 
 - Proposals sent per month: Business has no monthly cap but keeps spam and rate limits. Matches stay visible when the allowance runs out.
 - Published services at one time: Question 1: original 1/3/10 or revised 3/5/10. Revised shown (recommended).
 - Approved pitches to attorneys per month: Separate from the proposal allowance.
 - Agency team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
+- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports. Since step 105 (Stacey 2026-12-01) attorney libraries use att.exports; this allowance is for freelancer and agency libraries.
 
 ### Both sides (each side counts its own)
 
 | Limit | Free | Plus | Pro | Business | Status | Your decision |
 |---|---|---|---|---|---|---|
-| Weighted AI credits per month on Lawfecta's key (per month) | 25 | 100 | 300 | 1000 | Confirmed | |
-| Playbook exports per month (per month) | 0 | 2 | 5 | 15 | Confirmed | |
+| Weighted AI credits per month on Lawfecta's key (attorneys) (per month) | 50 | 300 | 1000 | 2500 | Confirmed | |
+| Weighted AI credits per month on Lawfecta's key (freelancers and agencies) (per month) | 50 | 200 | 600 | 1500 | Confirmed | |
 | Connected calendars (Google or Outlook) | 1 | 2 | 5 | 10 | Confirmed | |
 | Webhook endpoints | 1 | 2 | 5 | 10 | Confirmed | |
-| File storage | 250 | 1000 | 5120 | 20480 | Confirmed | |
+| File storage (attorneys) | 1024 | 10240 | 51200 | 204800 | Confirmed | |
+| File storage (freelancers and agencies) | 250 | 1000 | 5120 | 20480 | Confirmed | |
 | Bring your own AI key (OpenAI or Claude) | Yes | Yes | Yes | Yes | Confirmed | |
 
-- Weighted AI credits per month on Lawfecta's key: Provisional until costs are validated. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. Attorney plans since step 9b (Stacey 2026-11-06), shown to attorneys as DELA actions: Free 50, Plus 300, Pro 1,000, Business 2,500 shared by the firm. The values here are the freelancer plans, unchanged. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
-- Playbook exports per month: Free members still earn the consultation export and the engagement playbook, and can buy single exports.
-- File storage: Attorney plans since step 9b (Stacey 2026-11-06): Free 1,024, Plus 10,240, Pro 51,200, Business 204,800 MB, shared by the firm. The values here are the freelancer plans, unchanged.
+- Weighted AI credits per month on Lawfecta's key: Shown to members as DELA actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
+- File storage: values_by_side holds each side's numbers; values repeats the freelancer numbers for older readers. Attorney plans since step 9b (Stacey 2026-11-06), shared by the firm.
 
 ## 3. Engagement money
 
@@ -105,11 +109,11 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hour the daily trial check runs (Pacific). 2:00 AM Pacific. | 2 hour (0 to 23) | Confirmed | Developer notes 2026-11-06 | |
 | Areas of law a Free member shows. Areas past the first 3 are hidden at the downgrade, never deleted. | 3 areas | Confirmed | Developer notes 2026-11-06 | |
 | BD plan IDs the trial job uses. Only members on 7 or 8 with dela_trial_status active are ever changed. Never changed, even with trial data: attorney plans 5, 12, 13, 14 and the lifetime plans 10, 11 (answer 1). | {'pro': 8, 'free': 3, 'plus': 7, 'agency': 9, 'trial': [7, 8], 'never': [5, 10, 11, 12, 13, 14]} BD plan IDs | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
-| More BD plans that give a DELA plan (BD plan number to DELA plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the test site's (hirelegalhelp.com); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to DELA plan | Confirmed | Stacey 2026-11-08 | |
+| More BD plans that give a DELA plan (BD plan number to DELA plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to DELA plan | Confirmed | Stacey 2026-11-08 | |
 | Who gets the daily downgrade summary email. One email on a day with at least one downgrade, listing each member's name, user ID and trial end date. None on other days (answer 8). | stacey@lawfecta.com | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
 | What comes back when a downgraded member upgrades. Stacey 2026-11-10, from the BD plan settings: Plus (7) shows 10 areas of law and Community Articles; Promotions and Videos need Pro. Pro (8) and Agency Business (9) get everything back. What Plus does not allow stays saved and hidden, and comes back on Pro. The plan numbers are the test site's. | {'7': {'areas': 10, 'types': ['article']}, '8': {'areas': None, 'types': ['video', 'promotion', 'article']}, '9': {'areas': None, 'types': ['video', 'promotion', 'article']}} per BD plan: areas shown (null = all) and post types | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Suggested by Claude 2026-11-08 | |
 | Post types hidden when a trial member moves to Free. Videos, Promotions and Community Articles are unpublished at the downgrade, never deleted (AI review 0.10.0, payments 6: a setting, not code). | video, promotion, article | Confirmed | Developer notes 2026-11-06 | |
-| BD member status value for Active (the trial check sets it after a downgrade). Stacey 2026-11-10: looked up on hirelegalhelp.com, Active is status value 2. Check the value on lawfecta.com before the trial check runs there. | 2 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08 | |
+| BD member status value for Active (the trial check sets it after a downgrade). Stacey 2026-11-10: looked up on www.lawfecta.co, Active is status value 2. Check the value on lawfecta.com before the trial check runs there. | 2 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08 | |
 
 ## 5. Flex Gigs and proposals
 
@@ -341,6 +345,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Phase 4 AI helpers (checks before a commitment and writing helpers) | Phase 4 part B tested |
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
+| The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |

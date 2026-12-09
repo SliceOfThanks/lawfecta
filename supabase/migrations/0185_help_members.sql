@@ -372,7 +372,7 @@ Find the answer in seconds.
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- Ask DELA "How do I ..." for anything not listed here; it answers from these guides.
+- For anything not listed here, type your question under "Ask DELA how something works" at the top of the Help Center; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.
@@ -428,11 +428,13 @@ The guided path for a new freelancer: what each screen asks, and how to finish f
 It is the quickest way to a complete profile. Attorneys only find freelancers whose profile is complete and checked.
 
 ## How to use it
-1. On the first screen, **Tell DELA about your work**, add your name and a few lines in **About your work**. Or use **Paste my LinkedIn About** or **Paste my resume**.
+1. On the first screen, **Tell DELA about your work**, check your name. If you filled in your Lawfecta listing, DELA has already put your name, company, place and About text here, so you do not type them again. Or use **Paste my LinkedIn About** or **Paste my resume**.
 ![Get started](shot:get-started-freelancer/1.png)
-2. Click **Draft my profile**. The first draft is free of your DELA actions.
-3. Check each screen and click **Continue**. Use **Back** to change an earlier screen, or **Skip for now** to come back later.
-4. On the last screen add your **LinkedIn profile address** and click **Finish**.
+2. A photo on your listing shows here by itself. With no photo yet, click **Upload a photo** or pick one of the ready-made pictures under **Add a photo**.
+3. Click **Draft my profile**. The first draft is free of your DELA actions.
+4. Check each screen and click **Continue**. Use **Back** to change an earlier screen.
+5. On **When you can work**, pick your time zone. Outside the US? Pick **Outside the US**, then your own zone in **Your time zone** (DELA presets it from your computer).
+6. On the last screen add your **LinkedIn profile address** (marked **Required to finish**) and click **Finish**. No LinkedIn yet? Click **Finish without the check for now** and add it later on your Profile.
 
 ## The goal
 The end screen says **You are ready. Attorneys can find you.**
@@ -443,6 +445,8 @@ The end screen says **You are ready. Attorneys can find you.**
 
 ## Rules and common mistakes
 - DELA never invents a qualification. Check every word before you continue.
+- Your tools go in **Tools you use**, not in your experience. DELA moves a line that only lists tools to **Tools you use** for you.
+- A photo you upload in DELA, a ready-made picture you choose, or the default picture after **Use the default picture**, stays. A new photo on your listing only replaces an earlier listing photo.
 - Prefer to type it all yourself? Click **I will fill in my profile myself**.
 
 ## If something goes wrong
@@ -739,7 +743,7 @@ By the end of month 1, DELA is part of how you work every week.
 - Keep availability confirmed so you never drop out of matches.
 - Ask past clients for reviews to build trust early.
 - Offer monthly work to clients who need you every month.
-- Use Ask DELA to plan and check your work.
+- Let DELA draft where you write: your profile, a proposal and a community article.
 
 ## Rules and common mistakes
 - Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
@@ -814,6 +818,7 @@ The card shows the check as passed, and you count as verified.
 - Where it is offered, you can send proposals while the check runs (see [Send proposals while your check runs](help:proposals-while-checking)).
 
 ## Rules and common mistakes
+- On the last screen of **Get started** the address is marked **Required to finish**. No LinkedIn yet? Click **Finish without the check for now**; attorneys can hire you once the check has passed.
 - The name on LinkedIn must match your name on Lawfecta.
 - Paste the full address, for example linkedin.com/in/your-name.
 
@@ -1295,7 +1300,7 @@ Attorneys compare proposals side by side. A clear, complete proposal stands out.
 
 ## How to use it
 1. Open the gig from **Work** and scroll to **Your proposal**.
-2. Fill in every part. Use **✦ Let DELA help with qualifications** to draft that part.
+2. Click **✦ Draft my proposal with DELA** for a first draft of every part except the price and the days, or fill in each part yourself. **✦ Let DELA help with qualifications** drafts that one part.
 3. Click **✦ Check my proposal** for a quick check ({num:ai.credits.proposal_check} action).
 4. Click **Save draft** to finish later, or send it.
 
