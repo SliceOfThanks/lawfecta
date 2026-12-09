@@ -35,7 +35,7 @@ Group 1. Log in as the test freelancer.
 
 3. Go to: https://www.lawfecta.co/dela?tab=help
    Find: scroll down past the guides to the heading "More help", near the bottom of the page. Under it is a white card with several lines.
-   Expect: the first line of that card is "Chat with support", with the grey words "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health details or passwords." under it. The next line is "Contact the Lawfecta Team".
+   Expect: the first line of that card is "Chat with support", with the grey words "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health or biometric details, or passwords." under it. The next line is "Contact the Lawfecta Team".
 
 4. Do: click "Chat with support" (the line from step 3).
    Expect: within a few seconds the HelpCrunch chat window opens over the bottom right of the page. Do not type in it. Take one screenshot of the open chat window.
@@ -72,7 +72,7 @@ Group 2. Log in as the test attorney.
 
 13. Go to: https://www.lawfecta.co/dela?tab=help
     Find: scroll down to the heading "More help", near the bottom of the page.
-    Expect: the first line of the card under it is "Chat with support", with "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health details or passwords." under it.
+    Expect: the first line of the card under it is "Chat with support", with "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health or biometric details, or passwords." under it.
 
 14. Do: click "Chat with support".
     Expect: the HelpCrunch chat window opens. Do not type in it. Close it with its own close or minimize button.

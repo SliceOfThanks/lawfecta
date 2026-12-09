@@ -19,7 +19,7 @@ The bubble is hidden as soon as the DELA page loads on a screen narrower than 90
 The bottom menu is how members move around DELA on a phone. A bubble on top of it blocks Earnings, Meetings and More. Support stays one tap away, in the place members look for everything else.
 
 ## How it could go wrong
-- HelpCrunch changes its page names: the page hides every element on the page whose class or id holds "helpcrunch" (only top-level ones, never the page itself), and the HelpCrunch frame.
+- HelpCrunch changes its page names: the page hides every top-level element whose class or id holds "helpcrunch", every HelpCrunch frame, and the outer box of any HelpCrunch frame or element (marked by DELA), so an empty box cannot catch taps on the menu. Never the box that holds DELA itself.
 - HelpCrunch's open command does not work: the bubble shows after "Chat with support", so the member can tap it. If nobody opens the chat within a minute, the bubble hides again.
 - The commands used are HelpCrunch's own, checked against a published package that wraps the same web widget: "openChat", "onChatClose" and "onNewUnreadChat".
 - HelpCrunch does not report that the chat closed: the page sees the chat window shrink back to a bubble and hides it.
@@ -41,11 +41,12 @@ No number and no switch. The 900-pixel width is the layout's own phone width, no
 4. Show it when the chat code is off? Answer: no, it shows only when HelpCrunch is on the page.
 5. Hide the bubble on the rest of the website too? Answer: no. Only the DELA page has the bottom menu.
 6. How does a member on a phone learn the Team answered? Answer: a dot on "More" and "New reply" beside "Chat with support".
-7. Remind members about sensitive data? Answer: yes, under "Chat with support" in More and on the Help page row: "Never type ID numbers, account numbers, health details or passwords." (AI reviews, issues 33 and 35).
+7. Remind members about sensitive data? Answer: yes, under "Chat with support" in More and on the Help page row: "Never type ID numbers, account numbers, health or biometric details, or passwords." (AI reviews, issues 33 and 35).
 8. The Help page was drawn before a late chat arrived? Answer: the page is drawn again once the chat arrives, so the row shows.
 
 ## Success looks like
 - Phone: no bubble and no "What's your question?" over the bottom menu, on Home, Help and every other DELA page.
 - Phone: More, "Chat with support" opens the chat; closing it hides the bubble again.
 - Computer: the bubble shows as before.
-- Browser test: tests/pw/support-chat-test.js, 34 checks (phone, misuse, a reply from the Team, a tall pop-up with HelpCrunch's own events, a chat that never opens, a late chat, a wide screen, no chat) (fails on the old code, passes on the new).
+- Browser test: tests/pw/support-chat-test.js, 56 checks: phone, misuse (a second tap while open), a reply read in the open chat, a reply while hidden and its clearing, a person with both sides, an attorney on a phone, HelpCrunch's own events with a tall pop-up, a chat that never opens, three other HelpCrunch page shapes (id only, frame address only, a separate pop-up box), 899 and 900 pixels, a wide screen, a late chat on the Help page, no chat.
+- On a computer the bubble opens HelpCrunch directly, without DELA's reminder. Stacey can put the same reminder in HelpCrunch's own greeting (HelpCrunch settings), so it shows inside the chat on every screen. (fails on the old code, passes on the new).

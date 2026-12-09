@@ -89,8 +89,22 @@
   // the bubble hides again. A wide screen keeps the bubble as before. HelpCrunch's own commands are used when they are
   // there; if they are not, the page itself hides the bubble and shows it while the chat is open.
   var HC_PHONE = "(max-width:899px)";
-  var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"]';
-  var hcChat = { open: false, big: false, seen: false, events: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false };
+  var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [data-dela-hc]';
+  var HC_INNER = 'iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [class*="helpcrunch"], [id*="helpcrunch"]';
+  // A HelpCrunch frame inside a box with no HelpCrunch name: the box is marked too, so an empty box left on the page
+  // cannot catch taps meant for the bottom menu
+  function hcMark() {
+    try {
+      var list = document.body ? document.body.querySelectorAll(HC_INNER) : [];
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+        while (el.parentElement && el.parentElement !== document.body) el = el.parentElement;
+        if (el.parentElement === document.body && el.tagName !== "SCRIPT" && !el.hasAttribute("data-dela-hc") && !el.contains(root)) el.setAttribute("data-dela-hc", "1");
+      }
+    } catch (e) { /* the chat must never stop DELA */ }
+  }
+  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false };
   // The commands used are HelpCrunch's own: openChat, onChatOpen, onChatClose, onNewUnreadChat
   function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
   function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
@@ -104,10 +118,10 @@
     // The Help page was drawn before the chat arrived: draw it again so "Chat with support" shows
     if (hcChat.helpWithout && tab === "help") { hcChat.helpWithout = false; try { draw(); } catch (e) { /* the next page draw shows it */ } }
     hcCall("onChatClose", function () { if (hcChat.open) hcShut(); });
-    // Once HelpCrunch says the chat opened, its own events decide (the bubble with its pop-up can be as tall as a window)
-    hcCall("onChatOpen", function () { hcChat.events = true; hcChat.seen = true; });
-    // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu
-    hcCall("onNewUnreadChat", function (e) { var n = Number(e && (e.unreadChats != null ? e.unreadChats : e.detail && e.detail.unreadChats)); hcChat.unread = n > 0 ? n : 0; hcDot(); });
+    hcCall("onChatOpen", function () { hcChat.seen = true; });
+    // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu. One that
+    // arrives while the chat is open is read there, so it leaves no dot.
+    hcCall("onNewUnreadChat", function (e) { var n = Number(e && (e.unreadChats != null ? e.unreadChats : e.detail && e.detail.unreadChats)); hcChat.unread = n > 0 && !hcChat.open ? n : 0; hcDot(); });
   }
   function hcDot() {
     try {
@@ -118,10 +132,11 @@
   function hcHide() {
     if (!document.getElementById("dela-hc-hide")) document.head.appendChild(h("style", { id: "dela-hc-hide", text: "@media " + HC_PHONE + "{html.dela-hc-off " + HC_SEL.split(", ").join(", html.dela-hc-off ") + "{display:none !important}}" }));
     document.documentElement.classList.add("dela-hc-off");
+    hcMark();
     hcHook();
   }
   function hcShut() {
-    hcChat.open = false; hcChat.big = false;
+    hcChat.open = false; hcChat.max = 0; hcChat.seen = false;
     if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
     document.documentElement.classList.add("dela-hc-off");
     hcDot();
@@ -134,26 +149,33 @@
   }
   function supportChat() {
     hcHook();
-    hcChat.open = true; hcChat.big = false; hcChat.seen = false; hcChat.since = Date.now(); hcChat.unread = 0; hcDot();
+    hcChat.unread = 0;
+    // A second tap while the chat is open only asks HelpCrunch to open it again; what DELA has seen is kept
+    if (hcChat.open) { hcCall("openChat"); hcDot(); return; }
+    hcChat.open = true; hcChat.max = 0; hcChat.seen = false; hcChat.since = Date.now(); hcDot();
     document.documentElement.classList.remove("dela-hc-off");
     hcCall("openChat");
     if (hcChat.timer) clearInterval(hcChat.timer);
-    // When HelpCrunch does not say the chat closed, the page sees the window shrink back to the bubble. If the chat
-    // never opened (the bubble was left alone for a minute), the bubble hides again so it does not sit on the menu.
+    // HelpCrunch says when the chat closes (onChatClose). As a second way, the page sees the window shrink: an open chat
+    // is taller than 300 pixels, and a closed one (bubble and pop-up) is well under that. If the chat never opened (the
+    // bubble was left alone for a minute), the bubble hides again so it does not sit on the menu.
     hcChat.timer = setInterval(function () {
       if (!hcChat.open) return;
-      var late = Date.now() - hcChat.since > HC_WAIT;
-      if (hcChat.events) { if (hcPhone() && !hcChat.seen && late) hcShut(); return; }
       var s = hcSize();
-      if (s > 200) hcChat.big = true;
-      else if (hcPhone() && (hcChat.big || late)) hcShut();
+      if (s > hcChat.max) hcChat.max = s;
+      if (hcChat.max > 300) hcChat.seen = true;
+      if (!hcPhone()) return;
+      if (hcChat.max > 300 && s < hcChat.max * 0.6) hcShut();
+      else if (!hcChat.seen && Date.now() - hcChat.since > HC_WAIT) hcShut();
     }, 700);
   }
   // One minute; a browser test may set a shorter wait
   var HC_WAIT = Number(window.__delaHcWait) || 60000;
-  var HC_REMIND = "Never type ID numbers, account numbers, health details or passwords.";
+  var HC_REMIND = "Never type ID numbers, account numbers, health or biometric details, or passwords.";
   hcHide();
-  [1500, 4000, 9000].forEach(function (ms) { setTimeout(hcHook, ms); });
+  [300, 1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { hcMark(); hcHook(); }, ms); });
+  // The chat may build its boxes later than that: they are marked as they arrive
+  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
   var drawer = null;
   var menu = null;
   var tab = "home";
