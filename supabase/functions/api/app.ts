@@ -4428,6 +4428,11 @@ async function gigGet(ctx: Ctx) {
   if (r?.ok && s.side === "freelancer") r.client = await clientFace(ctx, "dela_client_face_gig", { p_gig: id });
   // Step 96b-2: the freelancer the gig is handed to (invited, applied or hired) gets the help pages of its tools
   if (r?.ok && s.side === "freelancer" && ["invited", "applicant", "hired"].includes(String(r.access))) r.tool_help = await rpc(ctx, "dela_gig_tool_help", { p_gig: id }).catch(() => []);
+  // Step 108b: a freelancer whose own profile is not ready is told that (the same answer whether or not the gig exists)
+  if (!r?.ok && s.side === "freelancer") {
+    const st = await rpc<Record<string, any>>(ctx, "dela_profile_state", { p_person: s.person_id, p_side: "freelancer" }).catch(() => null);
+    return json(ctx, { ...(r ?? { ok: false, reason: "not_found" }), profile_ready: !st || st.readiness === "match_ready" });
+  }
   return json(ctx, r);
 }
 
