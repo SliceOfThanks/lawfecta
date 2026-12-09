@@ -65,6 +65,9 @@ const $ = (page, sel) => dela(page).locator(sel).first();
 const count = (page, sel) => dela(page).locator(sel).count();
 const inner = (page, sel) => $(page, sel).innerText();
 const active = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return a ? { id: a.id, tag: a.tagName, text: a.textContent } : {}; });
+// A tick box's id carries its run's id ("ck-i-<run>-<item>"), so a label in "Earlier months" never ticks this month's box
+const bx = (iid) => "input[type=checkbox][id^='ck-i-'][id$='-" + iid + "']";
+const isBox = (id, iid) => typeof id === "string" && id.startsWith("ck-i-") && id.endsWith("-" + iid) && id.length > ("ck-i--" + iid).length;
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
 
@@ -211,29 +214,31 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await $(p, "#ck-start").click();
     await waitSel(p, "#ck-run");
     ok((await inner(p, "#ck-run-prog")).includes("0 of 5 done") && (await active(p)).id === "ck-run-h", "\"Start checklist\": a new run, 0 of 5 done, the focus on its heading");
-    await $(p, "#ck-i-" + IID[0]).check();
+    const runId = await $(p, "#ck-run").getAttribute("data-run");
+    ok(runId && await count(p, "#ck-i-" + runId + "-" + IID[0]) === 1 && await count(p, "label[for='ck-i-" + runId + "-" + IID[0] + "']") === 1, "each tick box id and its label carry the run's id");
+    await $(p, bx(IID[0])).check();
     await soon(async () => (await inner(p, "#ck-run-prog")).includes("1 of 5 done"));
     t = await inner(p, "#ck-run");
     ok(t.includes("1 of 5 done") && t.includes("Ticked by "), "a tick is saved at once, with who and when");
     ok(await soon(async () => ((await say(p, "ck-run-say")) || "").includes("1 of 5 done")), "the change is announced politely");
     await $(p, "#ck-complete").click();
     await waitSel(p, "#ck-run-err");
-    ok((await inner(p, "#ck-run-err")).includes("\"" + ITEMS[1] + "\" is required and still open") && (await active(p)).id === "ck-i-" + IID[1], "\"Complete checklist\" with a required item open: the item is named and has the focus");
+    ok((await inner(p, "#ck-run-err")).includes("\"" + ITEMS[1] + "\" is required and still open") && isBox((await active(p)).id, IID[1]), "\"Complete checklist\" with a required item open: the item is named and has the focus");
     // Another tab changes the same item first: this page shows the saved state again and says so
     const s2 = await open(browser, "DELA-App", ATT, "&tab=library&pb=" + ck);
     await waitSel(s2.page, "#ck-runs");
     await dela(s2.page).getByRole("button", { name: /Open the run from/ }).first().click();
     await waitSel(s2.page, "#ck-run");
     ok((await inner(s2.page, "#ck-run-prog")).includes("1 of 5 done"), "a second tab resumes the same run");
-    await $(s2.page, "#ck-i-" + IID[2]).check();
-    await soon(async () => (await inner(s2.page, "#ck-run-prog")).includes("2 of 5 done") && !(await $(s2.page, "#ck-i-" + IID[2]).isDisabled()));
-    await $(s2.page, "#ck-i-" + IID[2]).uncheck();
+    await $(s2.page, bx(IID[2])).check();
+    await soon(async () => (await inner(s2.page, "#ck-run-prog")).includes("2 of 5 done") && !(await $(s2.page, bx(IID[2])).isDisabled()));
+    await $(s2.page, bx(IID[2])).uncheck();
     ok(await soon(async () => (await inner(s2.page, "#ck-run")).includes("Unticked by ")), "the second tab ticks an item and unticks it again");
     await s2.ctx.close();
-    await $(p, "#ck-i-" + IID[2]).check();
+    await $(p, bx(IID[2])).check();
     ok(await soon(async () => (await inner(p, "#ck-run-err").catch(() => "")).includes("Someone else changed this checklist a moment ago")), "a tick on an old copy: said in place");
-    ok(!(await $(p, "#ck-i-" + IID[2]).isChecked()) && (await inner(p, "#ck-run")).includes("Unticked by ") && (await active(p)).id === "ck-i-" + IID[2], "and the run is shown again as saved, the focus on that item");
-    for (const i of [1, 2, 3]) { await $(p, "#ck-i-" + IID[i]).check(); await soon(async () => !(await $(p, "#ck-i-" + IID[i]).isDisabled()) && await $(p, "#ck-i-" + IID[i]).isChecked()); }
+    ok(!(await $(p, bx(IID[2])).isChecked()) && (await inner(p, "#ck-run")).includes("Unticked by ") && isBox((await active(p)).id, IID[2]), "and the run is shown again as saved, the focus on that item");
+    for (const i of [1, 2, 3]) { await $(p, bx(IID[i])).check(); await soon(async () => !(await $(p, bx(IID[i])).isDisabled()) && await $(p, bx(IID[i])).isChecked()); }
     await $(p, "#ck-complete").click();
     await waitSel(p, "#ck-run-done");
     ok((await inner(p, "#ck-run-done")).includes("Completed on") && (await active(p)).id === "ck-run-done", "completed: \"Completed on\" the date, the focus moves there");
@@ -294,19 +299,19 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await $(p, "#tw-ck-gate-go").click();
     await waitSel(p, "#ck-run");
     ok((await active(p)).id === "ck-run-h", "\"Start checklist\" from the message starts the run and moves the focus to it");
-    ok(await $(p, "#ck-i-" + IID[4]).isDisabled() && (await inner(p, "#ck-run")).includes("Attorney only"), "an Attorney only item is off for a member who is not a verified attorney");
+    ok(await $(p, bx(IID[4])).isDisabled() && (await inner(p, "#ck-run")).includes("Attorney only"), "an Attorney only item is off for a member who is not a verified attorney");
     // Misuse: the box forced on in the page is still refused by the server
-    await page_enable(p, "#ck-i-" + IID[4]);
-    await $(p, "#ck-i-" + IID[4]).check({ force: true });
+    await page_enable(p, bx(IID[4]));
+    await $(p, bx(IID[4])).check({ force: true });
     ok(await soon(async () => (await inner(p, "#ck-run-err").catch(() => "")).includes("Only a verified attorney of the firm can tick this item.")), "forcing the Attorney only box is refused and said in place");
-    ok(!(await $(p, "#ck-i-" + IID[4]).isChecked()), "and the box is unticked again");
+    ok(!(await $(p, bx(IID[4])).isChecked()), "and the box is unticked again");
     // Keyboard only: Tab to each box, Space to tick, Tab to Complete checklist, Enter
     await $(p, "#ck-run-h").focus();
     for (let i = 0; i < 4; i++) {
       await p.keyboard.press("Tab");
-      ok((await active(p)).id === "ck-i-" + IID[i], "keyboard: Tab reaches item " + (i + 1));
+      ok(isBox((await active(p)).id, IID[i]), "keyboard: Tab reaches item " + (i + 1));
       await p.keyboard.press("Space");
-      ok(await soon(async () => (await inner(p, "#ck-run-prog")).includes((i + 1) + " of 5 done") && (await active(p)).id === "ck-i-" + IID[i]), "keyboard: Space ticks item " + (i + 1) + " and the focus stays on it");
+      ok(await soon(async () => (await inner(p, "#ck-run-prog")).includes((i + 1) + " of 5 done") && isBox((await active(p)).id, IID[i])), "keyboard: Space ticks item " + (i + 1) + " and the focus stays on it");
     }
     await p.keyboard.press("Tab");
     ok((await active(p)).text === "Complete checklist", "keyboard: the disabled Attorney only box is skipped; Tab reaches \"Complete checklist\"");
@@ -372,6 +377,7 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await waitSel(p, "#ck-gig-flash", 15000);
     ok(await dela(p).getByLabel("Milestones, one per line").inputValue() === "Matter set up\nIntake packet ready for review", "\"Use these milestones\" fills the gig's milestones");
     ok(await soon(async () => (await sql(`select milestones from gigs where id = '${gig}'`))[0].milestones.map((m) => m.title).join("|") === "Matter set up|Intake packet ready for review"), "and the gig is saved with them");
+    ok((await sql(`select milestones from gigs where id = '${gig}'`))[0].milestones.every((m) => m.share_pct == null && !("amount_cents" in m)), "\"Use these milestones\" saves titles only: no price share the attorney did not see (share unset, as the gig save leaves it)");
     const placed = (await sql(`select items from gig_checklists where gig_id = '${gig}'`))[0].items;
     ok(placed.filter((x) => x.scope === "freelancer").map((x) => x.milestone).join(",") === "0,0,1,1", "each item is saved under its milestone");
     ok((await inner(p, "#ck-gig-items")).includes("Under Milestone 1: Matter set up"), "the card says which milestone each item is under");
@@ -419,6 +425,20 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await waitSel(p, "#ck-newer", 15000);
     ok((await inner(p, "#ck-sop")).includes("Version 2 of this checklist is approved"), "the SOP offers \"Use the newer version\"");
     await s.ctx.close();
+    // A new gig from the SOP still gets the version the SOP links (1); "Use the newer version" attaches version 2 and stays linked
+    const gig2 = (await sql(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, request_id)
+      values ('${ids.org}', '${ids.att}', '${sop}', ${sopV}, 'Intake help again', '{"task":"Help with new client intake","outcome":"An intake packet ready for review"}', 50000, 90000, 'draft', 'lcpw-g2-${RUN}') returning id`))[0].id;
+    s = await open(browser, "DELA-App", ATT, "&tab=projects&gig=" + gig2 + "&view=details"); p = s.page;
+    await waitSel(p, "#ck-gig-linked", 15000);
+    await $(p, "#ck-gig-linked").click();
+    await waitSel(p, "#ck-gig-newer");
+    t = await inner(p, "#ck-gig");
+    ok(t.includes("version 1") && t.includes("linked to this playbook") && t.includes("A newer approved version"), "a gig from the SOP: version 1, linked to this playbook, and the newer version is offered");
+    await $(p, "#ck-gig-newer").click();
+    ok(await soon(async () => (await sql(`select checklist_version v from gig_checklists where gig_id = '${gig2}'`))[0].v === 2), "\"Use the newer version\" attaches version 2");
+    ok(await soon(async () => { const x = await inner(p, "#ck-gig"); return x.includes("version 2") && x.includes("linked to this playbook") && !x.includes("A newer approved version"); }), "and the card says version 2, still linked to this playbook, with no newer version left");
+    await s.ctx.close();
+    await sql(`delete from gig_checklists where gig_id = '${gig2}'; update gigs set status = 'canceled' where id = '${gig2}'; select 1`);
 
     // The freelancer: their items by milestone, ticks kept after a reload, the warning before submitting
     await sql(`update milestones set status = 'in_progress' where agreement_id = '${ag}' and seq = 1; select 1`);
@@ -429,11 +449,11 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     ok(!(await text(p)).includes("Confirm the conflict check") && await count(p, "#ck-ms-firm") === 0, "the firm's item never shows to the freelancer");
     ok(await count(p, "#ck-gig-line") === 0, "once hired, the before-hiring line is gone");
     ok((await inner(p, "#ck-ms-prog-1")).includes("0 of 2 done"), "progress per milestone: 0 of 2 done");
-    await $(p, "#ck-i-" + IID[0]).check();
+    await $(p, bx(IID[0])).check();
     ok(await soon(async () => (await inner(p, "#ck-ms-prog-1")).includes("1 of 2 done")), "a tick: 1 of 2 done on milestone 1");
     await p.reload();
     await waitSel(p, "#eg-checklist", 15000);
-    ok(await $(p, "#ck-i-" + IID[0]).isChecked() && (await inner(p, "#ck-ms-prog-1")).includes("1 of 2 done"), "after a reload the freelancer picks up where they left off");
+    ok(await $(p, bx(IID[0])).isChecked() && (await inner(p, "#ck-ms-prog-1")).includes("1 of 2 done"), "after a reload the freelancer picks up where they left off");
     await shot(p, "checklist-job-freelancer.png");
     // "Submit for DELA's check" with a required item open: a warning, then "Go back to the checklist" or "Submit anyway"
     await dela(p).getByLabel("Completion statement").first().fill("The matter record is made. The documents come next.");
@@ -442,7 +462,7 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     ok((await inner(p, "#eg-ck-warn-1")).includes(ITEMS[1]) && (await active(p)).id === "eg-ck-warn-go-1", "a warning lists the open required item, the focus on \"Submit anyway\"");
     ok((await sql(`select count(*)::int n from milestone_submissions s join milestones m on m.id = s.milestone_id where m.agreement_id = '${ag}'`))[0].n === 0, "nothing is submitted yet");
     await $(p, "#eg-ck-warn-back-1").click();
-    ok((await active(p)).id === "ck-i-" + IID[1] && await $(p, "#eg-ck-warn-1").isHidden(), "\"Go back to the checklist\" puts the focus on the open item");
+    ok(isBox((await active(p)).id, IID[1]) && await $(p, "#eg-ck-warn-1").isHidden(), "\"Go back to the checklist\" puts the focus on the open item");
     await dela(p).getByRole("button", { name: "Submit for DELA's check", exact: true }).first().click();
     await waitSel(p, "#eg-ck-warn-go-1");
     await $(p, "#eg-ck-warn-go-1").click();
@@ -460,12 +480,23 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await waitSel(p, "#eg-checklist", 15000);
     t = await inner(p, "#eg-checklist");
     ok(t.includes("The freelancer's items: 1 of 4 done") && t.includes("Your firm's items: 0 of 1 done") && (await inner(p, "#ck-ms-prog-1")).includes("1 of 2 done"), "the attorney sees progress by milestone and the firm's count");
-    ok(t.includes("Ticked by ") && await $(p, "#ck-i-" + IID[0]).isDisabled() && t.includes("The freelancer ticks this."), "the freelancer's items are read-only for the attorney, with who ticked and when");
-    await $(p, "#ck-i-" + IID[4]).check();
+    ok(t.includes("Ticked by ") && await $(p, bx(IID[0])).isDisabled() && t.includes("The freelancer ticks this."), "the freelancer's items are read-only for the attorney, with who ticked and when");
+    await $(p, bx(IID[4])).check();
     ok(await soon(async () => (await inner(p, "#eg-checklist")).includes("Your firm's items: 1 of 1 done")), "the attorney ticks the firm's own item");
     ok((await inner(p, "[id^=eg-ck-open-]")).includes(ITEMS[1]), "the submission shows the checklist items still open when it was sent");
     await shot(p, "checklist-job-attorney.png");
     await s.ctx.close();
+    // A canceled milestone: its items show under "Not under a milestone" on both sides, never vanish
+    const m2 = (await sql(`select id, status from milestones where agreement_id = '${ag}' and seq = 2`))[0];
+    await sql(`update milestones set status = 'canceled' where id = '${m2.id}'; select 1`);
+    for (const [uid, q] of [[FL, "&tab=work&gig=" + gig], [ATT, "&tab=projects&gig=" + gig + "&view=agreement"]]) {
+      s = await open(browser, "DELA-App", uid, q); p = s.page;
+      await waitSel(p, "#ck-ms-none", 15000);
+      t = await inner(p, "#ck-ms-none");
+      ok(t.includes("Not under a milestone") && t.includes(ITEMS[2]) && t.includes(ITEMS[3]) && !(await inner(p, "#eg-checklist")).includes("Milestone 2: Intake packet"), "a canceled milestone: its items show under \"Not under a milestone\" (" + (uid === FL ? "freelancer" : "attorney") + ")");
+      await s.ctx.close();
+    }
+    await sql(`update milestones set status = '${m2.status}' where id = '${m2.id}'; select 1`);
 
     // ---------- 320px: the authoring page and a run ----------
     s = await open(browser, "DELA-App", ATT, "&tab=library", { viewport: { width: 320, height: 800 } }); p = s.page;
@@ -497,6 +528,12 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
       await s.ctx.close();
     }
     ok(offAsks.length === 0, "switch off: no checklist request (" + offAsks.join(", ") + ")");
+    // The checklist's own record with the switch off: read-only, one plain line, nothing to edit, start or approve
+    s = await open(browser, "DELA-App", ATT, "&tab=library&pb=" + ck); p = s.page;
+    await waitSel(p, "#ck-off", 15000);
+    ok((await inner(p, "#ck-off")).includes("Checklists are turned off") && (await inner(p, "#ck-read")).includes(ITEMS[0]), "switch off: the checklist's page is read-only with one plain line");
+    ok(await count(p, "#ck-edit,#ck-use,#ck-start,#ck-runs,#ck-submit,#ck-approve,#ck-new-draft,#ck-save,#ck-run,input[type=checkbox]") === 0, "switch off: nothing to edit, start or approve on the checklist's page");
+    await s.ctx.close();
 
     if (pageErr) throw new Error("page error: " + pageErr.message);
     // Nothing left behind that other suites trip on

@@ -6,7 +6,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
-import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, sharesByItems } from "./lib/library/checklists.ts";
+import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones } from "./lib/library/checklists.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const LAWFECTA = "sk-lawfecta" + "C".repeat(40); // rules-ok: a made-up test key
@@ -60,7 +60,7 @@ async function member(n: number, plan: string): Promise<M> {
 }
 const ckCalls = () => sent.filter((x) => x.system.startsWith(MARK)).length;
 const SWITCHES = ["ai_generation", "playbook_library", "library_areas", "library_checklists", "document_standard", "team_assignments", "flex_gigs", "engagements", "milestone_check", "profiles", "hide_last_names"];
-const SETTINGS = ["verify.freelancer_linkedin", "ai.credits.milestones_from_checklist"];
+const SETTINGS = ["verify.freelancer_linkedin", "ai.credits.milestones_from_checklist", "agency.playbooks_saved"];
 const setSwitch = (key: string, state: string) => pool.query("update feature_switches set state = $1 where key = $2", [state, key]);
 const saved: Record<string, string> = {};
 const savedSettings: Record<string, unknown> = {};
@@ -76,7 +76,7 @@ const INTAKE = [
 let own: M, ed: M, vw: M, other: M, fl: M, fl2: M;
 let org = "", ck = "", sop = "", ids: string[] = [], gig = "", ag = "", asg = "", run = "";
 
-Deno.test("helpers: the prompt, the grouping made safe, the shares", () => {
+Deno.test("helpers: the prompt, the grouping made safe", () => {
   const items = [{ id: "a", text: "One", required: true }, { id: "b", text: "Two", required: false }, { id: "c", text: "Three", required: true }];
   assertEquals(ckMilestonePrompt(items), "The freelancer's items, in order:\n1. [a] One\n2. [b] Two (optional)\n3. [c] Three");
   assert(CK_MILESTONE_SYSTEM.includes("item_ids") && CK_MILESTONE_SYSTEM.includes("exactly one milestone"));
@@ -86,8 +86,6 @@ Deno.test("helpers: the prompt, the grouping made safe, the shares", () => {
   assertEquals(groupMilestones({ milestones: [{ name: "A", item_ids: ["a"] }, { name: "B", item_ids: ["b"] }, { name: "C", item_ids: ["c"] }] }, items, 2)!.map((g) => g.item_ids), [["a"], ["b", "c"]], "past the limit the rest join the last");
   assertEquals(groupMilestones("nonsense", items, 8), null);
   assertEquals(groupMilestones({ milestones: [{ name: "X", item_ids: ["zz"] }] }, items, 8), null);
-  assertEquals(sharesByItems([{ title: "", deliverables: "", item_ids: ["a"] }, { title: "", deliverables: "", item_ids: ["b", "c"] }]), [33, 67]);
-  assertEquals(sharesByItems([{ title: "", deliverables: "", item_ids: ["a", "b"] }, { title: "", deliverables: "", item_ids: ["c", "d"] }]), [50, 50]);
 });
 
 Deno.test("setup", async () => {
@@ -280,7 +278,8 @@ Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milesto
   assertEquals(ckCalls() - before, 1);
   const prompt = sent.filter((x) => x.system.startsWith(MARK)).at(-1)!.user;
   assert(prompt.includes("Create the matter record") && !prompt.includes("Confirm the conflict check"), "only the freelancer's items go to DELA");
-  assertEquals(sg.milestones.map((m: any) => [m.title, m.item_ids, m.share_pct, m.due]), [["Matter set up", ids.slice(0, 2), 50, ""], ["Intake packet ready for review", ids.slice(2, 4), 50, ""]]);
+  assertEquals(sg.milestones.map((m: any) => [m.title, m.item_ids, m.due]), [["Matter set up", ids.slice(0, 2), ""], ["Intake packet ready for review", ids.slice(2, 4), ""]]);
+  assert(sg.milestones.every((m: any) => !("share_pct" in m)), "no price share is suggested: the gig's milestones carry titles only, as before this step");
   assertEquals(sg.checklist.items.filter((x: any) => x.scope === "freelancer").map((x: any) => x.milestone), [0, 0, 1, 1], "the grouping is saved on the gig's checklist");
   t = sg.checklist.updated_at;
   // A messy answer is made safe; a failed one changes nothing
@@ -297,9 +296,12 @@ Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milesto
   ckMode = "intake";
   const again = (await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-3", expected: t })).body;
   assertEquals(again.ok, true, JSON.stringify(again));
-  assertEquals((await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-4", expected: t })).body.reason, "stale", "an old page cannot overwrite the grouping");
-  // The page fills the gig's milestone list from the answer
-  await pool.query("update gigs set milestones = $2 where id = $1", [gig, JSON.stringify(again.milestones.map((m: any) => ({ title: m.title, share_pct: m.share_pct })))]);
+  const callsBefore = ckCalls();
+  const old = (await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-4", expected: t })).body;
+  assertEquals([old.reason, old.checklist?.updated_at], ["stale", again.checklist.updated_at], "an old page cannot overwrite the grouping, and gets the saved checklist back");
+  assertEquals(ckCalls(), callsBefore, "a stale request is answered before DELA runs, so it spends no DELA action");
+  // The page fills the gig's milestone list from the answer (titles only)
+  await pool.query("update gigs set milestones = $2 where id = $1", [gig, JSON.stringify(again.milestones.map((m: any) => ({ title: m.title })))]);
 });
 
 Deno.test("hiring: the pre-hire view, signing makes the job run, each side sees its part, the warning never blocks", async () => {
@@ -377,6 +379,44 @@ Deno.test("link: use the newer version, remove", async () => {
   assertEquals([rm.ok, rm.changed], [true, true]);
   assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "remove" })).body.changed, false, "removing twice changes nothing");
   assert((await one("select count(*)::int n from audit_log where object_id = $1 and action like 'checklist_link_%'", [sop])).n >= 2, "audit lines");
+});
+
+Deno.test("agency: no \"Attorney only\" item in an agency's Library; the Library limit refuses a checklist like a playbook", async () => {
+  const hiring = (await one("select state from feature_switches where key = 'agency_hiring'")).state;
+  await setSwitch("agency_hiring", "everyone");
+  try {
+    const bd = 8_990_000 + RUN * 10 + 9;
+    const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Checklist agency', 'lc9@test.invalid') returning id", [bd])).id;
+    await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
+    await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+    const agency = (await one("insert into organizations (kind, name, owner_person_id) values ('agency', 'Checklist Agency LLC', $1) returning id", [id])).id;
+    const tok = "ds_test_" + crypto.randomUUID();
+    await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, 'freelancer', 1, now() + interval '1 hour')", [await sessionHash(tok), id]);
+    await pool.query("select dela_doc_firm_save($1, $2::jsonb)", [id, JSON.stringify({ size: "solo", practice_areas: ["Marketing"], jurisdictions: "Texas", roles: [{ name: "Owner", kind: "staff" }], systems: {} })]).catch(() => null);
+    const L = (await call("GET", "/library?org=" + agency, tok)).body;
+    assertEquals([L.org_id, L.list?.checklists_on, L.list?.agency], [agency, true, true], JSON.stringify(L).slice(0, 300));
+    assertEquals((await call("GET", `/library?org=${org}`, own.token)).body.list.agency, false, "a firm's Library is not an agency's");
+    const bad = (await call("POST", "/checklists/create", tok, { org_id: agency, request_id: "ag-1-" + RUN, title: "Agency intake", items: [{ text: "Check the brief", role: "attorney_only" }] })).body;
+    assertEquals(bad, { ok: false, reason: "attorney_only_agency" }, "an agency's checklist cannot have an Attorney only item");
+    const okc = (await call("POST", "/checklists/create", tok, { org_id: agency, request_id: "ag-2-" + RUN, title: "Agency intake", items: [{ text: "Check the brief" }] })).body;
+    assertEquals(okc.ok, true, JSON.stringify(okc));
+    const v = (await one("select current_version v, (select body from playbook_versions where playbook_id = p.id order by version desc limit 1) b from playbooks p where id = $1", [okc.id]));
+    const sv = (await call("POST", "/playbooks/save", tok, { id: okc.id, base_version: v.v, body: { ...v.b, items: v.b.items.map((x: any) => ({ ...x, role: "attorney_only" })) } })).body;
+    assertEquals(sv.reason, "attorney_only_agency", "and a save cannot add one: " + JSON.stringify(sv));
+    // The agency's playbook limit: a checklist is a Library document and is refused exactly as a playbook is
+    const n = (await one("select dela_pb_count($1) n", [agency])).n;
+    await pool.query("update settings set value = $1 where key = 'agency.playbooks_saved'", [JSON.stringify(n)]);
+    const full = (await call("POST", "/checklists/create", tok, { org_id: agency, request_id: "ag-3-" + RUN, title: "One more", items: [{ text: "Item" }] })).body;
+    const pbFull = (await call("POST", "/playbooks/create", tok, { org_id: agency, request_id: "ag-4-" + RUN, title: "One more playbook" })).body;
+    assertEquals(full, { ok: false, reason: "playbook_limit", count: n, limit: n }, JSON.stringify(full));
+    assertEquals([pbFull.reason, pbFull.count, pbFull.limit], [full.reason, full.count, full.limit], "the same refusal a playbook gets: " + JSON.stringify(pbFull));
+  } finally {
+    if (savedSettings["agency.playbooks_saved"] !== undefined) await pool.query("update settings set value = $1 where key = 'agency.playbooks_saved'", [JSON.stringify(savedSettings["agency.playbooks_saved"])]);
+    // Leave no agency behind (history is append-only: the test firm is closed and stops being an agency)
+    await pool.query("update organizations set kind = 'firm', status = 'closed' where kind = 'agency' and name = 'Checklist Agency LLC'");
+    assertEquals((await one("select count(*)::int n from organizations where kind = 'agency' and name = 'Checklist Agency LLC'")).n, 0);
+    await setSwitch("agency_hiring", hiring);
+  }
 });
 
 Deno.test("teardown", async () => {

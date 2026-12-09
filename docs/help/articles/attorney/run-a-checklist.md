@@ -46,7 +46,8 @@ The run says **Completed on** with the date, every required item is ticked with 
 ## Rules and common mistakes
 - Only the person the work is assigned to ticks the items in Team work, and only the person who started a run ticks it on its own. Others with access can see it.
 - An **Attorney only** item can be ticked only by a verified attorney of your firm.
-- A run uses the checklist version linked when the SOP was approved. Later edits apply to new runs only.
+- A run uses the checklist version linked when the work was assigned. If the SOP's link changes later and the SOP is approved again, work already assigned keeps its own checklist, and new work gets the new one.
+- If the checklist is archived or moved to the trash after the work was assigned, the assignee can still start and complete the run from the version the work was assigned with.
 - Never type sensitive data anywhere in DELA. See [What never goes in DELA](help:sensitive-data).
 
 ## If something goes wrong

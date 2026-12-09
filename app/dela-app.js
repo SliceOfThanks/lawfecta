@@ -7578,7 +7578,7 @@
   // own (started from the checklist, from Team work, or a job's copy made when both sign). With the switch off nothing
   // here shows: every hook checks ckOn() first, and the server answers checklists_off. Limits come from the server
   // (the settings library.checklist_max_items and library.checklist_item_max_chars).
-  var CKS = { sop: null, page: null, gigSugg: null, gigFlash: null, shares: {}, twOpen: null };
+  var CKS = { sop: null, page: null, gigSugg: null, gigFlash: null, twOpen: null };
   function ckOn() { return lib2On() && !!(me.switches || {}).library_checklists; }
   function ckLibOn() { return ckOn() && !!(lib.data && lib.data.list && lib.data.list.checklists_on); }
   function ckIsDoc() { return !!(lib.pb && lib.pb.body && lib.pb.body.schema === 2 && lib.pb.body.type === "checklist"); }
@@ -7587,6 +7587,10 @@
     var max = Number(x.max_items || L.checklist_max_items) || 0, chars = Number(x.item_max_chars || L.checklist_item_max_chars) || 0;
     return { max: max > 0 ? max : 0, chars: chars > 0 ? chars : 0 };
   }
+  // An agency's Library is on the freelancer side: nobody there can tick an "Attorney only" item, so it is not offered
+  function ckAgency(pg) { return !!((pg && pg.agency) || (lib.data && lib.data.list && lib.data.list.agency)); }
+  // A run's tick box: the run's id is part of it, so a label in "Earlier months" never ticks this month's box
+  function ckBoxId(runId, itemId) { return "ck-i-" + runId + "-" + itemId; }
   function ckRoleWord(role) { return role === "attorney_only" ? "Attorney only" : role || "Anyone"; }
   function ckSay(el, text) { if (!el) return; el.textContent = ""; setTimeout(function () { el.textContent = text; }, 60); }
   function ckFocus(el) {
@@ -7607,7 +7611,7 @@
   // The checklist editor: its title and its items. o: { state: {title, items}, roles, max, chars }. Item ids go back as the
   // server gave them; a new item has none and the server gives it one.
   function ckEditor(o) {
-    var st = o.state, max = o.max, chars = o.chars, roles = (o.roles || []).slice();
+    var st = o.state, max = o.max, chars = o.chars, roles = (o.roles || []).slice(), agency = !!o.agency;
     var title = h("input", { id: "ck-title", class: "ck-in", maxlength: "200", value: st.title || "", autocomplete: "off", "aria-describedby": "ck-title-err" });
     var terr = ckErrBox("ck-title-err");
     title.addEventListener("input", function () { st.title = title.value; terr.hidden = true; title.removeAttribute("aria-invalid"); });
@@ -7619,7 +7623,8 @@
     function roleOpts(cur) {
       var names = roles.slice();
       if (cur && cur !== "attorney_only" && names.indexOf(cur) < 0) names.push(cur);
-      return [["", "Anyone"], ["attorney_only", "Attorney only"]].concat(names.map(function (n) { return [n, n]; }));
+      // An agency's Library has no "Attorney only" (shown only on an item that already has it, so it can be changed)
+      return [["", "Anyone"]].concat(!agency || cur === "attorney_only" ? [["attorney_only", "Attorney only"]] : []).concat(names.map(function (n) { return [n, n]; }));
     }
     function paintCount() {
       count.textContent = (max ? st.items.length + " of " + max + " items" + (st.items.length >= max ? ". That is the most a checklist can have." : ".") : plural(st.items.length, "item") + ".") + (chars ? " Each item can be up to " + chars + " characters." : "");
@@ -7714,7 +7719,7 @@
     var area = h("select", { id: "ck-area", class: "lib2-sel" }, h("option", { value: "", text: "No area yet", selected: !np.area }),
       areas.map(function (a) { return h("option", { value: a.key, text: a.label, selected: a.key === np.area }); }));
     area.addEventListener("change", function () { np.area = area.value; });
-    var ed = ckEditor({ state: np, roles: np.roles || [], max: lim.max, chars: lim.chars,
+    var ed = ckEditor({ state: np, roles: np.roles || [], max: lim.max, chars: lim.chars, agency: ckAgency(),
       extra: h("div", { class: "ck-field" }, h("label", { for: "ck-area", class: "ck-k", text: "Area" }), area) });
     if (!np.roles) (DOC.firm ? Promise.resolve(DOC.firm) : docFirm()).then(function (f) { np.roles = ckNames(f); if (ed.el.isConnected) ed.roles(np.roles); }).catch(function () { np.roles = []; });
     var save = h("button", { class: "blue", type: "button", id: "ck-save" }, "Save draft");
@@ -7743,6 +7748,18 @@
   // Send for review and Approve like any playbook, and the runs ("Start checklist", earlier runs).
   function drawChecklistDoc() {
     var P = lib.pb.playbook, b = lib.pb.body || {}, AV = lib.pb.approved || null, qc = lib.pb.check || { items: [], blocking: 0 };
+    // With library_checklists off the record stays readable, and nothing of the step shows: no editor, no runs, no review
+    if (!ckOn()) {
+      D.clear(libEl);
+      var subOff = app.querySelector("#nl-sub"); if (subOff) subOff.style.display = "none";
+      libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "ghost small", type: "button", onclick: function () { lib.doc = null; lib.dp = null; loadLibrary(); } }, "← Library")));
+      libEl.appendChild(h("h1", { class: "ck-h1", id: "ck-doc-h", text: P.title }));
+      libEl.appendChild(h("p", { class: "notice", role: "note", id: "ck-off", text: "Checklists are turned off for your account, so this checklist can only be read here." }));
+      libEl.appendChild(h("section", { class: "card", id: "ck-items-card", "aria-labelledby": "ck-items-h" }, h("h2", { id: "ck-items-h", text: "Items" }),
+        (b.items || []).length ? h("ol", { class: "ck-read", id: "ck-read" }, b.items.map(function (it) { return h("li", { text: it.text }); })) : h("p", { class: "muted", text: "No items." })));
+      return;
+    }
     var locked = docLocked(P.id), inUse = !!(AV && AV.current && lib.editDraft !== P.id);
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !locked && !inUse && (P.status === "draft" || lib.editDraft === P.id || !P.approved_version);
     if (["read", "approved", "activity", "versions"].indexOf(lib.view) < 0) lib.view = "read";
@@ -7758,7 +7775,7 @@
         if (libEl.querySelector("#ck-edit-wait")) { drawChecklistDoc(); return; }
         var uh = libEl.querySelector("#ck-use-host");
         if (uh && x && x.ok) { D.clear(uh); uh.appendChild(ckUseCard(P, x)); }
-      }).catch(function () { if (CKS.page && CKS.page.id === P.id) CKS.page.data = {}; });
+      }).catch(function () { if (CKS.page && CKS.page.id === P.id) { CKS.page.data = {}; if (tab === "library" && libEl.querySelector("#ck-edit-wait")) drawChecklistDoc(); } });
     }
     D.clear(libEl);
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
@@ -7775,7 +7792,8 @@
       h("span", { text: "Nobody can start this checklist, link it to an SOP version or attach it to a gig until it is approved." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") })));
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Saving makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", role: "status", text: n })); });
-    lib.docNotices = [];
+    // The editor waits for the checklist's limits and the page is drawn again then: the notice ("Checklist saved...") stays for that draw
+    if (!(edit && !pg)) lib.docNotices = [];
     var views = [["read", inUse || !AV ? "Checklist" : "Draft"]];
     if (AV && !inUse) views.push(["approved", "Approved version"]);
     views.push(["activity", "Activity"], ["versions", "Versions"]);
@@ -7794,11 +7812,11 @@
       return;
     }
     var lim = ckLimits(pg || {});
-    if (edit && (pg || !ckOn() || lim.max)) {
+    if (edit && pg) {
       var key = P.id + ":" + P.version;
       if (!CKS.draft || CKS.draft.key !== key) CKS.draft = { key: key, title: b.title || P.title, items: (b.items || []).map(function (x) { return { id: x.id, text: x.text, required: x.required !== false, role: x.role || "" }; }) };
       if (!CKS.draft.items.length) CKS.draft.items.push({ text: "", required: true, role: "" });
-      var ed = ckEditor({ state: CKS.draft, roles: (lib.pb.firm_roles || []).map(function (r) { return r.name; }), max: lim.max, chars: lim.chars });
+      var ed = ckEditor({ state: CKS.draft, roles: (lib.pb.firm_roles || []).map(function (r) { return r.name; }), max: lim.max, chars: lim.chars, agency: ckAgency(pg) });
       var saveBtn = h("button", { class: "blue", type: "button", id: "ck-save" }, "Save draft");
       var serr = ckErrBox("ck-save-err");
       saveBtn.addEventListener("click", function () {
@@ -7896,16 +7914,19 @@
       if (run.state === "completed") box.appendChild(h("p", { class: "ck-okline", id: "ck-run-done", text: "Completed on " + D.date(run.completed_at) + (run.completed_by ? " by " + run.completed_by : "") + ". This is a dated record and cannot change." }));
       else if (o.job && run.access === "client") box.appendChild(h("p", { class: "ck-meta", text: "The freelancer ticks their own items. You tick your firm's items below." }));
       box.appendChild(err); box.appendChild(say);
-      if (o.job && run.progress && run.progress.length) {
-        var idx = run.progress.map(function (p) { return p.index; }), n = Math.max.apply(null, idx) + 1, placed = {};
+      if (o.job && run.progress) {
+        // Each item's place comes from the server (its own milestone, counted among all the job's milestones); an item
+        // whose milestone was canceled or is gone shows under "Not under a milestone", on both sides
+        var placed = {};
         run.progress.forEach(function (p) {
-          var its = run.items.filter(function (x) { if (x.scope !== "freelancer") return false; var m = x.milestone === null || x.milestone === undefined || x.milestone < 0 || x.milestone >= n ? n - 1 : x.milestone; return m === p.index; });
+          var its = run.items.filter(function (x) { return x.scope === "freelancer" && x.place === p.index; });
           its.forEach(function (x) { placed[x.id] = true; });
           box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-" + p.seq, "aria-labelledby": "ck-ms-h-" + p.seq },
             h("h4", { id: "ck-ms-h-" + p.seq, text: "Milestone " + p.seq + ": " + p.title }), h("p", { class: "ck-meta", id: "ck-ms-prog-" + p.seq, text: p.done + " of " + p.total + " done" }), itemsList(its)));
         });
         var rest = run.items.filter(function (x) { return x.scope === "freelancer" && !placed[x.id]; });
-        if (rest.length) box.appendChild(h("section", { class: "ck-ms", "aria-label": "Other items" }, h("h4", { text: "Other items" }), itemsList(rest)));
+        if (rest.length) box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-none", "aria-labelledby": "ck-ms-h-none" }, h("h4", { id: "ck-ms-h-none", text: "Not under a milestone" }),
+          h("p", { class: "ck-meta", text: "These items are not under any of the job's milestones now (their milestone was canceled, or none was chosen)." }), itemsList(rest)));
         var firm = run.items.filter(function (x) { return x.scope === "firm"; });
         if (firm.length) box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-firm", "aria-labelledby": "ck-ms-h-firm" }, h("h4", { id: "ck-ms-h-firm", text: "Your firm's items" }),
           h("p", { class: "ck-meta", text: "The freelancer never sees these." }), itemsList(firm)));
@@ -7920,7 +7941,7 @@
     }
     function itemsList(its) {
       return h("ul", { class: "ck-items" }, its.map(function (it) {
-        var cid = "ck-i-" + it.id, cb = h("input", { type: "checkbox", id: cid, checked: it.state === "done", disabled: !it.may_tick, "aria-describedby": cid + "-m" });
+        var cid = ckBoxId(run.id, it.id), cb = h("input", { type: "checkbox", id: cid, checked: it.state === "done", disabled: !it.may_tick, "aria-describedby": cid + "-m" });
         cb.addEventListener("change", function () { tick(it, cb); });
         var why = !it.may_tick && run.state === "open" ? (it.role === "attorney_only" ? "" : o.job && run.access === "client" && it.scope === "freelancer" ? "The freelancer ticks this." : "") : "";
         var who = it.by && it.at ? (it.state === "done" ? "Ticked by " : "Unticked by ") + it.by + ", " + D.dateTime(it.at) : "";
@@ -7941,14 +7962,14 @@
           run.done = run.items.filter(function (x) { return x.state === "done"; }).length;
           var all = run.items.filter(function (x) { return o.job && run.access === "client" ? x.scope === "freelancer" : true; });
           if (run.firm && it.scope === "firm") run.firm.done = run.items.filter(function (x) { return x.scope === "firm" && x.state === "done"; }).length;
-          if (run.progress) return reload((want === "done" ? "Ticked: " : "Unticked: ") + it.text, "ck-i-" + it.id);
-          paint("ck-i-" + it.id, (want === "done" ? "Ticked. " : "Unticked. ") + all.filter(function (x) { return x.state === "done"; }).length + " of " + all.length + " done.");
+          if (run.progress) return reload((want === "done" ? "Ticked: " : "Unticked: ") + it.text, ckBoxId(run.id, it.id));
+          paint(ckBoxId(run.id, it.id), (want === "done" ? "Ticked. " : "Unticked. ") + all.filter(function (x) { return x.state === "done"; }).length + " of " + all.length + " done.");
           if (o.after) o.after(run);
           return;
         }
         var why = (r && r.reason) || "server_error";
         if (why === "stale" || why === "run_completed" || why === "job_closed") {
-          return reload(why === "stale" ? "Someone else changed this checklist a moment ago. It is shown again as saved. Tick the item again if you still need to." : D.errorText(why), "ck-i-" + it.id).then(function () {
+          return reload(why === "stale" ? "Someone else changed this checklist a moment ago. It is shown again as saved. Tick the item again if you still need to." : D.errorText(why), ckBoxId(run.id, it.id)).then(function () {
             if (why !== "stale") ckShow(box.querySelector("#ck-run-err"), D.errorText(why));
             else ckShow(box.querySelector("#ck-run-err"), "Someone else changed this checklist a moment ago. It is shown again as saved.");
           });
@@ -7963,7 +7984,7 @@
       api.post("/checklists/runs/complete", { run_id: run.id }).then(function (r) {
         if (r && r.ok) { run = r.run || run; paint("ck-run-done", "Checklist completed"); if (o.after) o.after(run); return; }
         if (c) c.disabled = false;
-        if (r && r.reason === "required_open" && r.item) { ckShow(err, "\"" + r.item.text + "\" is required and still open. Tick it before you complete the checklist."); ckFocus(box.querySelector("#ck-i-" + r.item.id)); return; }
+        if (r && r.reason === "required_open" && r.item) { ckShow(err, "\"" + r.item.text + "\" is required and still open. Tick it before you complete the checklist."); ckFocus(box.querySelector("#" + ckBoxId(run.id, r.item.id))); return; }
         ckShow(err, D.errorText((r && r.reason) || "server_error")); if (c) ckFocus(c);
       }).catch(function (e) { if (c) c.disabled = false; ckShow(err, ckErr(e)); });
     }
@@ -8128,8 +8149,6 @@
     var card = h("section", { class: "card ck", id: "ck-gig", "aria-labelledby": "ck-gig-h" });
     var say = h("p", { class: "ck-sr", id: "ck-gig-say", role: "status", "aria-live": "polite" });
     var err = ckErrBox("ck-gig-err");
-    var shareMap = CKS.shares[g.id] || (CKS.shares[g.id] = {});
-    (g.milestones || []).forEach(function (m) { if (typeof m.share_pct === "number" && shareMap[m.title] === undefined) shareMap[m.title] = m.share_pct; });
     function data() { return r.checklist; }
     function cl() { return data().checklist; }
     function busy(on) { [].forEach.call(card.querySelectorAll("button,input,select"), function (b) { if (on) { b.setAttribute("data-was", b.disabled ? "1" : ""); b.disabled = true; } else if (b.hasAttribute("data-was")) { b.disabled = b.getAttribute("data-was") === "1"; b.removeAttribute("data-was"); } }); }
@@ -8137,6 +8156,8 @@
       busy(false);
       if (e && e.reason === "stale" && e.checklist) { data().checklist = e.checklist; paint(); ckShow(card.querySelector("#ck-gig-err"), D.errorText("stale")); ckFocus(card.querySelector(focusSel || "#ck-gig-h")); return; }
       if (e && e.reason === "gig_signed") { data().signed = true; paint(); }
+      // A posted gig keeps one item for the freelancer: the card goes back to what is saved
+      if (e && e.reason === "checklist_no_scope" && e.checklist) { data().checklist = e.checklist; paint(); }
       ckShow(card.querySelector("#ck-gig-err"), e && e.reason === "ai_failed" ? failText(e) : ckErr(e));
       ckFocus(card.querySelector(focusSel || "#ck-gig-h"));
     }
@@ -8197,7 +8218,7 @@
         card.appendChild(h("p", null, h("b", { id: "ck-gig-title", text: c.title }), h("span", { class: "ck-meta", text: " · version " + c.checklist_version + (c.from_sop ? " · linked to this playbook" : "") })));
         card.appendChild(h("p", { class: "ck-prog", id: "ck-gig-count", text: c.freelancer_items + " of " + c.items.length + " items for the freelancer" }));
         if (c.newer) card.appendChild(h("p", { class: "ck-meta" }, "A newer approved version of this checklist exists. Using it starts the choices below again. ",
-          h("button", { class: "ghost small", type: "button", id: "ck-gig-newer", onclick: function () { attach(c.from_sop ? { from_sop: true } : { checklist_id: c.checklist_id }, "The newer version is attached. Check who does each item again."); } }, "Use the newer version")));
+          h("button", { class: "ghost small", type: "button", id: "ck-gig-newer", onclick: function () { attach({ checklist_id: c.checklist_id }, "The newer version is attached. Check who does each item again."); } }, "Use the newer version")));
         if (!c.freelancer_items) card.appendChild(h("p", { class: "ck-warn", id: "ck-gig-noscope", text: "No item is for the freelancer yet. Choose at least one, or remove the checklist, before you post the gig." }));
         var titles = msTitles();
         card.appendChild(h("ol", { class: "ck-gitems", id: "ck-gig-items" }, c.items.map(function (it, i) {
@@ -8266,11 +8287,8 @@
       });
       var use = h("button", { class: "blue small", type: "button", id: "ck-sugg-use" }, "Use these milestones");
       use.addEventListener("click", function () {
+        // Titles only: no price share is set here (the proposal and the agreement set the amounts, as before)
         var kept = S.ms.filter(function (m) { return m.ids.length; });
-        var total = kept.reduce(function (s, m) { return s + m.ids.length; }, 0), sum = 0;
-        var shares = kept.map(function (m, i) { var v = i === kept.length - 1 ? 100 - sum : Math.round(m.ids.length * 100 / total); sum += v; return v; });
-        var map = CKS.shares[g.id] = {};
-        kept.forEach(function (m, i) { map[m.title] = shares[i]; });
         var items = [];
         kept.forEach(function (m, i) { m.ids.forEach(function (id) { items.push({ id: id, milestone: i }); }); });
         f.miles.value = kept.map(function (m) { return m.title; }).join("\n");
@@ -8292,8 +8310,7 @@
     if (CKS.gigSugg && CKS.gigSugg.gig !== g.id) CKS.gigSugg = null;
     paint();
     if (flash) { card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-flash", role: "status", text: flash })); }
-    return { el: card, refuseNoScope: function () { paint(); var w = card.querySelector("#ck-gig-noscope"); ckFocus(w ? (card.querySelector("input[type=radio]:not([disabled])") || card.querySelector("#ck-gig-h")) : card.querySelector("#ck-gig-h")); },
-      share: function (t) { return ckOn() && data().checklist && typeof shareMap[t] === "number" ? shareMap[t] : null; } };
+    return { el: card, refuseNoScope: function () { paint(); var w = card.querySelector("#ck-gig-noscope"); ckFocus(w ? (card.querySelector("input[type=radio]:not([disabled])") || card.querySelector("#ck-gig-h")) : card.querySelector("#ck-gig-h")); } };
   }
 
   // The job's "Checklist" card: the freelancer ticks their items, grouped by milestone; the attorney sees the same with
@@ -8321,11 +8338,8 @@
   function ckOpenFor(r, m) {
     var c = ckOn() && r.checklist && r.checklist.run, p = c && (c.progress || []).filter(function (x) { return x.milestone_id === m.id; })[0];
     if (!p || r.role !== "freelancer") return [];
-    var n = Math.max.apply(null, c.progress.map(function (x) { return x.index; })) + 1;
-    return c.items.filter(function (x) {
-      var at = x.milestone === null || x.milestone === undefined || x.milestone < 0 || x.milestone >= n ? n - 1 : x.milestone;
-      return x.scope === "freelancer" && x.required !== false && x.state !== "done" && at === p.index;
-    });
+    // The same place the server stores the warning with: the item's own milestone
+    return c.items.filter(function (x) { return x.scope === "freelancer" && x.required !== false && x.state !== "done" && x.place === p.index; });
   }
 
   // ---------- One playbook ----------
@@ -10744,7 +10758,7 @@
     function payload() {
       return { id: g.id, version: g.version, budget_min: f.bmin.value, budget_max: f.bmax.value, deadline: f.deadline.value,
         public: { title: f.title.value, task: f.task.value, outcome: f.outcome.value, steps: lines(f.steps.value), tools: commas(f.tools.value), skills: commas(f.skills.value), timing: f.timing.value, state: f.state.value, practice_area: f.area.value, categories: gigCats.slice() },
-        milestones: lines(f.miles.value).map(function (t) { var sp = ckCard ? ckCard.share(t) : null; return sp === null ? { title: t } : { title: t, share_pct: sp }; }) };
+        milestones: lines(f.miles.value).map(function (t) { return { title: t }; }) };
     }
     function save(then) {
       return api.post("/gigs/save", payload()).then(function (x) {
@@ -16165,7 +16179,7 @@
         h("button", { class: "blue small", type: "button", id: "eg-ck-warn-go-" + m.seq, onclick: function () { warn.hidden = true; send(); } }, "Submit anyway"),
         h("button", { class: "ghost small", type: "button", id: "eg-ck-warn-back-" + m.seq, onclick: function () {
           warn.hidden = true;
-          var cb = app.querySelector("#ck-i-" + open[0].id);
+          var cb = r.checklist && r.checklist.run ? app.querySelector("#" + ckBoxId(r.checklist.run.id, open[0].id)) : null;
           if (cb) ckFocus(cb); else ckFocus(app.querySelector("#eg-ck-h"));
         } }, "Go back to the checklist")));
       warn.hidden = false;

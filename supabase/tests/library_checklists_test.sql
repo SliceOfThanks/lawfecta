@@ -25,6 +25,7 @@ declare
   own uuid; ed uuid; vw uuid; other uuid; fl uuid; fl2 uuid; org uuid; org2 uuid; ag uuid; org3 uuid;
   ck uuid; ck2 uuid; sop uuid; sop2 uuid; ock uuid; a1 uuid; a2 uuid; a3 uuid; run1 uuid; run2 uuid; run3 uuid; jr uuid;
   g uuid; gm uuid; g3 uuid; pr uuid; prm uuid; agr uuid; agm uuid; m1 uuid; m2 uuid; p1 uuid; p2 uuid;
+  a0 uuid; a4 uuid; g4 uuid; g5 uuid; g6 uuid; pr6 uuid; ag6 uuid; mon jsonb; v_rec text;
   r jsonb; t timestamptz; n int; items jsonb;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
@@ -33,6 +34,7 @@ begin
   select state into v_team from feature_switches where key = 'team_assignments';
   select state into v_gigs from feature_switches where key = 'flex_gigs';
   select state into v_eng from feature_switches where key = 'engagements';
+  select state into v_rec from feature_switches where key = 'recurring_engagements';
   perform t_ok(v_ck = 'off', 'the switch library_checklists starts off');
   perform t_ok((select (value #>> '{}')::int from settings where key = 'library.checklist_max_items') = 100
     and (select (value #>> '{}')::int from settings where key = 'library.checklist_item_max_chars') = 200
@@ -96,12 +98,21 @@ begin
   perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'then the SOP');
   perform t_ok((select checklist_version from playbook_checklist_links where sop_id = sop and removed_at is null) = 1, 'the waiting link is pinned at approval');
   perform t_ok((dela_ck_link_for(sop, 1)).checklist_version = 1 and not (dela_ck_link_for(sop, 1)).required, 'the link is recorded with the approved SOP version');
+  -- Work assigned now pins this link (optional)
+  insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Early matter', own, vw, 'accepted') returning id into a0;
+  perform t_ok((select checklist_link_id from team_assignments where id = a0) = (dela_ck_link_for(sop, 1)).id, 'an assignment pins the link of its SOP version when it is made');
   -- Require it: the SOP goes back to draft, and the next approval carries it
   r := dela_ck_link(ed, 'attorney', sop, 'required', null, true);
   perform t_ok((r->>'changed')::boolean and r->>'status' = 'draft', 'requiring the checklist sends the approved SOP back to draft: ' || r::text);
   perform t_ok(not (dela_ck_link(ed, 'attorney', sop, 'required', null, true)->>'changed')::boolean, 'the same again changes nothing');
   perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'approved again');
   perform t_ok((dela_ck_link_for(sop, 1)).required, 'approved again: required');
+  -- Fixed stays fixed (review item 1): work already assigned keeps the link it was assigned under
+  r := dela_ck_assignment(vw, 'attorney', a0);
+  perform t_ok((r->>'has_checklist')::boolean and not (r->>'required')::boolean and (r->>'checklist_version')::int = 1, 'the earlier assignment still shows its optional checklist: ' || r::text);
+  perform t_ok(dela_ck_gate(vw, a0) is null, 'the earlier assignment is not gated by the link approved later');
+  r := dela_ck_run_start(vw, 'attorney', 'assignment', a0, '');
+  perform t_ok((r->>'ok')::boolean and not (r->'run'->>'required')::boolean, 'its run starts from the link it was assigned under: ' || r::text);
   perform t_ok(dela_ck_link_get(vw, 'attorney', sop)->'approved'->>'required' = 'true' and not (dela_ck_link_get(vw, 'attorney', sop)->>'may_edit')::boolean, 'a reader sees the approved link and may not edit');
   perform t_ok(dela_ck_link_get(other, 'attorney', sop)->>'reason' = 'not_found', 'another firm does not see the link');
   begin
@@ -195,7 +206,7 @@ begin
   perform t_ok(dela_ck_run_start(vw, 'attorney', 'standalone', ck2, 'req-3')->>'reason' = 'checklist_not_approved', 'a checklist with no approved version cannot run');
   perform t_ok(dela_ck_item_set(ed, 'attorney', run2, 'i1', 'done', 0)->>'reason' = 'not_allowed', 'only the starter ticks a standalone run');
   r := dela_ck_page(vw, 'attorney', ck);
-  perform t_ok((r->>'may_start')::boolean and r->'sops'->0->>'id' = sop::text and jsonb_array_length(r->'runs') = 3, 'the checklist page: linked SOPs and runs: ' || r::text);
+  perform t_ok((r->>'may_start')::boolean and r->'sops'->0->>'id' = sop::text and jsonb_array_length(r->'runs') = 4, 'the checklist page: linked SOPs and runs: ' || r::text);
   perform t_ok(dela_ck_page(other, 'attorney', ck)->>'reason' = 'not_found', 'another firm does not see the page');
   -- Edits never change a run: version 2 of the checklist
   insert into playbook_versions (playbook_id, version, body, created_by) values (ck, 2, jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'New client intake',
@@ -213,6 +224,20 @@ begin
   perform t_ok(not (dela_ck_link(ed, 'attorney', sop, 'newer', null, null)->>'changed')::boolean, 'twice changes nothing');
   perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'approved again with the newer version');
   perform t_ok((dela_ck_link_for(sop, 1)).checklist_version = 2, 'approved with version 2');
+  -- Review item 2: a required checklist archived (or trashed) after the work was assigned never blocks that work
+  insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Park matter', own, vw, 'accepted') returning id into a4;
+  perform t_ok((dela_pb_status(own, ck, 'archive')->>'ok')::boolean, 'the linked checklist is archived');
+  r := dela_ck_assignment(vw, 'attorney', a4);
+  perform t_ok((r->>'required')::boolean and (r->>'may_start')::boolean, 'the card still offers "Start checklist": ' || r::text);
+  perform t_ok(dela_team_act(vw, a4, 'submit', '', null)->>'reason' = 'checklist_open', 'and the gate still asks for it, so the two agree');
+  r := dela_ck_run_start(vw, 'attorney', 'assignment', a4, '');
+  perform t_ok((r->>'ok')::boolean and jsonb_array_length(r->'run'->'items') = 5, 'the run starts from the pinned version: ' || r::text);
+  perform dela_ck_item_set(vw, 'attorney', (r->'run'->>'id')::uuid, x, 'done', 0) from unnest(array['i1', 'i2', 'i5']) x;
+  perform dela_ck_item_set(own, 'attorney', (r->'run'->>'id')::uuid, 'i4', 'done', 0);
+  perform t_ok((dela_ck_run_complete(vw, 'attorney', (r->'run'->>'id')::uuid)->>'ok')::boolean, 'and completes');
+  perform t_ok((dela_team_act(vw, a4, 'submit', '', null)->>'ok')::boolean, 'so the work is marked done');
+  perform t_ok(dela_ck_run_start(vw, 'attorney', 'standalone', ck, 'req-arch')->>'reason' = 'checklist_archived', 'an archived checklist still starts no new standalone run');
+  perform t_ok((dela_pb_status(own, ck, 'unarchive')->>'ok')::boolean, 'back from the archive');
   -- Archived: no new run, old runs still read
   perform t_ok((dela_pb_status(own, ck2, 'archive')->>'ok')::boolean, 'archive a checklist');
   perform t_ok(dela_ck_link(ed, 'attorney', sop2, 'set', ck2, true)->>'reason' = 'checklist_archived', 'an archived checklist cannot be linked');
@@ -245,6 +270,18 @@ begin
   r := dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","scope":"freelancer","milestone":0},{"id":"i2","scope":"freelancer","milestone":0},{"id":"i3","scope":"freelancer","milestone":1},{"id":"i5","scope":"freelancer","milestone":1}]', null);
   perform t_ok((r->'checklist'->>'freelancer_items')::int = 4, 'back to four freelancer items');
   perform t_ok(dela_ck_gig_get(fl2, 'freelancer', g) is null, 'a freelancer with no access to the gig gets nothing');
+  -- Review item 11: once posted, the freelancer's scope is never emptied
+  update gigs set status = 'open' where id = g;
+  t := (dela_ck_gig_get(own, 'attorney', g)->'checklist'->>'updated_at')::timestamptz;
+  r := dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","scope":"firm"},{"id":"i2","scope":"firm"},{"id":"i3","scope":"firm"},{"id":"i5","scope":"firm"}]', t);
+  perform t_ok(r->>'reason' = 'checklist_no_scope' and (r->'checklist'->>'freelancer_items')::int = 4, 'a posted gig refuses a change that leaves the freelancer nothing: ' || r::text);
+  perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"firm"}]', t)->>'changed')::boolean, 'a change that leaves the freelancer items is saved');
+  perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"freelancer","milestone":1}]', null)->'checklist'->>'freelancer_items')::int = 4, 'and back');
+  -- Review item 6, the gig from the Library: attached at version 2 (checked once version 3 is approved, below)
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
+  values (org, own, sop2, 1, 'Library list gig', 50000, 90000, 'ck-g5', '{"task":"Intake"}') returning id into g5;
+  r := dela_ck_gig_attach(own, 'attorney', g5, ck);
+  perform t_ok((r->'checklist'->>'checklist_version')::int = 2 and not (r->'checklist'->>'from_sop')::boolean and not (r->'checklist'->>'newer')::boolean, 'a checklist chosen from the Library: ' || r::text);
 
   -- ---------- Signed: the job run ----------
   insert into proposals (gig_id, freelancer_id, status) values (g, fl, 'selected') returning id into pr;
@@ -282,6 +319,21 @@ begin
   update playbooks set current_version = 3, status = 'in_review' where id = ck;
   perform t_ok((dela_pb_status(own, ck, 'approve')->>'ok')::boolean, 'version 3 approved');
   perform t_ok(jsonb_array_length(dela_ck_job(fl, 'freelancer', agr)->'run'->'items') = 4, 'the running job keeps its saved copy');
+  -- Review item 6: "Use the newer version" sends the checklist's id and gets the newer approved version, from the Library
+  -- and from the SOP alike (the gig from the SOP stays "linked to this playbook")
+  perform t_ok((dela_ck_gig_get(own, 'attorney', g5)->'checklist'->>'newer')::boolean, 'the Library gig is offered the newer version');
+  r := dela_ck_gig_attach(own, 'attorney', g5, ck);
+  perform t_ok((r->>'changed')::boolean and (r->'checklist'->>'checklist_version')::int = 3 and not (r->'checklist'->>'from_sop')::boolean and not (r->'checklist'->>'newer')::boolean, 'newer from the Library: ' || r::text);
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
+  values (org, own, sop, 1, 'Intake help again', 50000, 90000, 'ck-g4', '{"task":"Intake"}') returning id into g4;
+  r := dela_ck_gig_attach(own, 'attorney', g4, null);
+  perform t_ok((r->'checklist'->>'checklist_version')::int = 2 and (r->'checklist'->>'from_sop')::boolean and (r->'checklist'->>'newer')::boolean, 'from the SOP: the version the SOP pins, and a newer one exists: ' || r::text);
+  perform t_ok(not (dela_ck_gig_attach(own, 'attorney', g4, null)->>'changed')::boolean, 'attaching from the SOP again cannot reach the newer version');
+  r := dela_ck_gig_attach(own, 'attorney', g4, ck);
+  perform t_ok((r->>'changed')::boolean and (r->'checklist'->>'checklist_version')::int = 3 and (r->'checklist'->>'from_sop')::boolean and not (r->'checklist'->>'newer')::boolean, 'newer from the SOP: ' || r::text);
+  -- Review item 11: removing the whole checklist before signing stays allowed, also on a posted gig
+  update gigs set status = 'open' where id = g5;
+  perform t_ok((dela_ck_gig_remove(own, 'attorney', g5)->>'changed')::boolean, 'a posted gig''s checklist can still be removed before signing');
   -- The warning at "Submit for review": stored, never a block
   update milestones set status = 'in_progress' where id in (m1, m2);
   insert into milestone_submissions (milestone_id, n, statement, request_id, submitted_by) values (m1, 1, 'The matter record is made.', 'ck-s1', fl);
@@ -291,6 +343,21 @@ begin
   perform t_ok(dela_ck_submission_warning(own, 'attorney', (select id from milestone_submissions where milestone_id = m1))->0->>'id' = 'i2', 'the attorney''s review shows the warning');
   perform t_ok(dela_ck_submission_warning(fl2, 'freelancer', (select id from milestone_submissions where milestone_id = m1)) = '[]'::jsonb, 'nobody else gets it');
   perform t_ok(jsonb_array_length(dela_ck_job(own, 'attorney', agr)->'warnings') = 2, 'the job card lists the warnings');
+  -- Review item 10: a canceled milestone never renumbers the others; its items are "Not under a milestone" (place null)
+  perform t_ok((select string_agg(x->>'id' || ':' || coalesce(x->>'place', '-'), ',' order by x->>'id') from jsonb_array_elements(dela_ck_job(fl, 'freelancer', agr)->'run'->'items') x) = 'i1:0,i2:0,i3:1,i5:1', 'each item carries its place');
+  update milestones set status = 'canceled' where id = m1;
+  r := dela_ck_job(fl, 'freelancer', agr)->'run';
+  perform t_ok(jsonb_array_length(r->'progress') = 1 and (r->'progress'->0->>'index')::int = 1 and (r->'progress'->0->>'total')::int = 2, 'only the open milestone, still counted as the second: ' || (r->'progress')::text);
+  perform t_ok((select string_agg(x->>'id' || ':' || coalesce(x->>'place', '-'), ',' order by x->>'id') from jsonb_array_elements(r->'items') x) = 'i1:-,i2:-,i3:1,i5:1', 'the canceled milestone''s items have no place: ' || (r->'items')::text);
+  perform t_ok(jsonb_array_length(dela_ck_milestone_open(m2)) = 1 and dela_ck_milestone_open(m2)->0->>'id' = 'i5', 'the second milestone''s warning counts the same items as the card');
+  update milestones set status = 'in_progress' where id = m1;
+  -- Review item 12: "Make this monthly" carries the gig's checklist to the new monthly gig
+  update feature_switches set state = 'everyone' where key = 'recurring_engagements';
+  update agreements set status = 'completed' where id = agr;
+  mon := dela_make_monthly(own, 'attorney', agr);
+  perform t_ok((mon->>'ok')::boolean, 'made monthly: ' || mon::text);
+  perform t_ok((select x.items from gig_checklists x where x.gig_id = (mon->>'gig_id')::uuid) = (select x.items from gig_checklists x where x.gig_id = g)
+    and (select x.checklist_version from gig_checklists x where x.gig_id = (mon->>'gig_id')::uuid) = 2, 'the monthly gig has the job''s checklist');
   update agreements set status = 'canceled' where id = agr;
   perform t_ok(dela_ck_item_set(fl, 'freelancer', jr, 'i2', 'done', 0)->>'reason' = 'job_closed', 'a closed job''s checklist no longer changes');
 
@@ -303,16 +370,55 @@ begin
   perform t_ok((select kind from agreements where id = agm) = 'monthly', 'a monthly agreement');
   update agreements set status = 'signed', signed_at = now() where id = agm;
   select mp.id into p1 from monthly_periods mp where mp.agreement_id = agm and mp.n = 1;
-  perform t_ok(p1 is not null and exists (select 1 from checklist_runs where occurrence_key = 'period:' || p1), 'month 1 gets its run');
+  perform t_ok(p1 is not null and not exists (select 1 from checklist_runs where occurrence_key = 'period:' || p1), 'month 1 has no run before it is paid');
+  update monthly_periods set status = 'paid', paid_at = now() where id = p1;
+  perform t_ok(exists (select 1 from checklist_runs where occurrence_key = 'period:' || p1), 'month 1 gets its run when it is paid');
   perform t_ok(not exists (select 1 from checklist_runs where occurrence_key = 'job:' || agm), 'no job-wide run for a monthly engagement');
-  insert into monthly_periods (agreement_id, n, price_cents, status) values (agm, 2, 60000, 'due') returning id into p2;
-  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 2, 'month 2 starts fresh');
+  -- Review item 4: the next month's row is made as a draft before billing; it gets a run only once paid
+  insert into monthly_periods (agreement_id, n, price_cents, status) values (agm, 2, 60000, 'draft') returning id into p2;
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 1, 'a draft renewal gets no run');
+  update monthly_periods set status = 'due' where id = p2;
   r := dela_ck_job(fl, 'freelancer', agm);
-  perform t_ok((r->'run'->>'period_n')::int = 2 and jsonb_array_length(r->'runs') = 2 and jsonb_array_length(r->'run'->'items') = 1, 'the card shows the latest month and the earlier ones: ' || r::text);
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 1 and (r->'run'->>'period_n')::int = 1, 'a due renewal neither: the card shows the paid month: ' || r::text);
+  update monthly_periods set status = 'paid', paid_at = now() where id = p2;
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 2, 'month 2 starts fresh once paid');
+  update monthly_periods set status = 'paid' where id = p2;
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 2, 'paid again changes nothing');
+  r := dela_ck_job(fl, 'freelancer', agm);
+  perform t_ok((r->'run'->>'period_n')::int = 2 and jsonb_array_length(r->'runs') = 2 and jsonb_array_length(r->'run'->'items') = 1, 'the card shows the latest paid month and the earlier ones: ' || r::text);
+
+  -- ---------- Review item 9: signing and a month never fail because of the checklist ----------
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
+  values (org, own, sop2, 1, 'Broken list gig', 50000, 90000, 'ck-g6', '{"task":"Intake"}') returning id into g6;
+  perform t_ok((dela_ck_gig_attach(own, 'attorney', g6, ck)->>'ok')::boolean, 'a checklist on another gig');
+  update gig_checklists set items = '{"not": "a list"}' where gig_id = g6;
+  insert into proposals (gig_id, freelancer_id, status) values (g6, fl, 'selected') returning id into pr6;
+  insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents, status, version) values (g6, pr6, org, own, fl, 100000, 'signing', 1) returning id into ag6;
+  update agreements set status = 'signed', signed_at = now() where id = ag6;
+  perform t_ok((select signed_at is not null from agreements where id = ag6) and not exists (select 1 from checklist_runs where agreement_id = ag6), 'a broken gig checklist: the signing goes on, with no run');
+  perform t_ok(not (dela_ck_job(own, 'attorney', ag6)->>'has_checklist')::boolean, 'and the job page answers as without a checklist');
+  -- The trigger functions themselves never raise: the run maker replaced by one that fails, then rolled back
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
+  values (org, own, sop2, 1, 'Second broken gig', 50000, 90000, 'ck-g3', '{"task":"Intake"}') returning id into g3;
+  perform dela_ck_gig_attach(own, 'attorney', g3, ck);
+  insert into proposals (gig_id, freelancer_id, status) values (g3, fl, 'selected') returning id into pr6;
+  insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents, status, version) values (g3, pr6, org, own, fl, 100000, 'signing', 1) returning id into ag6;
+  begin
+    execute $f$create or replace function dela_ck_job_create(p_agreement uuid, p_period uuid) returns void language plpgsql as $b$ begin raise exception 'boom'; end $b$ $f$;
+    update agreements set status = 'signed', signed_at = now() where id = ag6;
+    perform t_ok((select signed_at is not null from agreements where id = ag6), 'the signing goes on when the run maker fails');
+    insert into monthly_periods (agreement_id, n, price_cents, status, paid_at) values (agm, 3, 60000, 'paid', now()) returning id into p2;
+    perform t_ok(p2 is not null and (select count(*) from checklist_runs where agreement_id = agm) = 2, 'a paid month is saved when the run maker fails');
+    raise exception using errcode = 'CK002', message = 'roll back the failing run maker';
+  exception when sqlstate 'CK002' then null;
+  end;
+  perform t_ok(position('boom' in pg_get_functiondef('dela_ck_job_create(uuid,uuid)'::regprocedure)) = 0, 'the real run maker is back');
 
   -- ---------- A removed team member ----------
   update org_members set status = 'removed' where org_id = org and person_id = vw;
   perform t_ok(dela_ck_run_get(vw, 'attorney', run2)->>'reason' = 'not_found', 'a removed team member sees nothing');
+  perform t_ok(dela_ck_run_start(vw, 'attorney', 'assignment', a2, '')->>'reason' = 'not_found' and not exists (select 1 from checklist_runs where assignment_id = a2), 'a removed team member cannot start a run on old Team work');
+  perform t_ok(dela_ck_assignment(vw, 'attorney', a2)->>'reason' = 'not_found', 'nor see its checklist');
   update org_members set status = 'active' where org_id = org and person_id = vw;
 
   -- ---------- An agency's checklists (the freelancer side); rolled back, so no agency is left behind ----------
@@ -326,6 +432,7 @@ begin
     perform t_ok(dela_ck_link(ag, 'attorney', sop2, 'set', ck2, false)->>'reason' = 'not_found', 'the attorney side cannot link in an agency''s Library');
     perform t_ok((dela_ck_link(ag, 'freelancer', sop2, 'set', ck2, false)->>'changed')::boolean, 'the agency owner links from the freelancer side');
     perform t_ok(dela_ck_link(own, 'attorney', sop2, 'remove', null, null)->>'reason' = 'not_found', 'an attorney of another firm cannot touch it');
+    perform t_ok((dela_ck_page(ag, 'freelancer', ck2)->>'agency')::boolean and not (dela_ck_page(own, 'attorney', ck)->>'agency')::boolean, 'the checklist page says when the Library is an agency''s (no "Attorney only" there)');
     raise exception using errcode = 'CK001', message = 'roll back the agency block';
   exception when sqlstate 'CK001' then null;
   end;
@@ -338,6 +445,7 @@ begin
   update playbooks set doc_type = 'sop' where org_id in (org, org2) and doc_type is null;
   update feature_switches set state = v_ck where key = 'library_checklists';
   update feature_switches set state = v_eng where key = 'engagements';
+  update feature_switches set state = v_rec where key = 'recurring_engagements';
   update feature_switches set state = v_gigs where key = 'flex_gigs';
   update feature_switches set state = v_team where key = 'team_assignments';
   update feature_switches set state = v_areas where key = 'library_areas';

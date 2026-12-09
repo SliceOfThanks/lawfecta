@@ -39,7 +39,8 @@ The SOP says how. The checklist records what was done, by whom and when. Attache
 ## How it could go wrong
 - Two people tick the same item, or one person double clicks: each item change sends the wanted state and the revision it was based on; the second gets the saved state back, nothing is lost and nothing is duplicated.
 - Start clicked twice, or by two people: one run per assignment occurrence and per job (unique key); the second click resumes.
-- The checklist is edited or archived while a run is open: the run keeps its pinned version and items. An archived checklist cannot start new runs.
+- The checklist is edited or archived while a run is open: the run keeps its pinned version and items. An archived or trashed checklist cannot start new runs of its own, but work already assigned with it as a required checklist can still start and complete its run from the pinned version, so a required checklist never blocks work forever.
+- The SOP's link changes (another checklist, a newer version, Required turned on) after work was assigned: each Team work assignment and each gig keeps the link of the SOP approval it was created under (review fix). Only new work gets the new link.
 - A freelancer tries to tick an item that stays with the firm, or an attorney-only item: refused at the moment of the action. Only a verified attorney of the firm records an attorney-only item.
 - A freelancer not hired on the job, another firm, a removed team member, a member whose plan ended: not_found or not_allowed, checked on every read and action.
 - A freelancer sees the firm's internal items before hiring: before the agreement is signed, the gig shows only the checklist's title and the number of items in the freelancer's scope. Items that stay with the firm are never shown to the freelancer.
@@ -75,6 +76,14 @@ The SOP says how. The checklist records what was done, by whom and when. Attache
 10. Does DELA's milestone grouping spend DELA actions? Answer: yes, the same as drafting milestones today, from the same setting, with the same own-key rules.
 11. Does "Complete checklist" exist on gigs? Answer: no. Progress is shown per milestone and the milestone review closes the work.
 12. Notes or attachments on a run item? Answer: not in this step (keeps sensitive data out of runs).
+13. Does a checklist count toward the Library's limit of saved playbooks? Answer: yes. A checklist is a Library document like any playbook, so it counts toward the same plan limit, and a full Library refuses a new checklist with the same message and "See plans" as a new playbook.
+14. When does a monthly engagement's month get its run? Answer: when that month's period is paid. A renewal still in draft or due has no run yet, and the job page shows the current paid month.
+15. Can an agency's checklist have "Attorney only" items? Answer: no. An agency's Library is on the freelancer side, so nobody could tick them. The choice is hidden and refused on save.
+16. Does "Use these milestones" set each milestone's share of the price? Answer: no. It saves the milestone titles only; amounts are set in the proposal as before.
+17. Can the attorney take every item away from the freelancer after posting? Answer: no. A posted gig keeps at least one item for the freelancer. Removing the whole checklist stays possible until the agreement is signed.
+
+## Going back
+Before going back past this version, turn the switch library_checklists off, and do not edit checklists under the older version: the older version does not know the checklist type and would save a checklist as an SOP.
 
 ## Success looks like
 Attorney (editor and approver):

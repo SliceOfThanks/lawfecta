@@ -5,7 +5,7 @@
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
 import { areaKey, changeTime } from "./lib/library/areas.ts";
-import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, sharesByItems, type ScopeItem } from "./lib/library/checklists.ts";
+import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
@@ -49,7 +49,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
@@ -1260,6 +1260,8 @@ async function library(ctx: Ctx) {
       list.checklists_on = true;
       list.checklist_max_items = Number(await setting(ctx, "library.checklist_max_items", "100")) || 100;
       list.checklist_item_max_chars = Number(await setting(ctx, "library.checklist_item_max_chars", "200")) || 200;
+      // An agency's Library (the freelancer side) has no "Attorney only" items: nobody there could tick them
+      list.agency = await isAgencyLib(ctx, org);
     }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
@@ -1529,6 +1531,16 @@ async function checklistsOn(ctx: Ctx, person: string): Promise<boolean> {
   if (!await areasOn(ctx, person)) return false;
   return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_checklists", p_person: person }).catch(() => false) === true;
 }
+async function isAgencyLib(ctx: Ctx, org: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_is_agency", { p_org: org }).catch(() => false) === true;
+}
+// An agency's Library is on the freelancer side, where nobody is a verified attorney of the firm, so an "Attorney only"
+// item could never be ticked: a checklist saved there may not have one (the page does not offer it)
+async function agencyAttorneyOnly(ctx: Ctx, org: string, items: unknown): Promise<Record<string, unknown> | null> {
+  const list = Array.isArray(items) ? items : [];
+  const has = list.some((x) => x && typeof x === "object" && ((x as Record<string, unknown>).role === ATTORNEY_ONLY || (x as Record<string, unknown>).attorney_only === true));
+  return has && await isAgencyLib(ctx, org) ? { ok: false, reason: "attorney_only_agency" } : null;
+}
 
 // POST /checklists/create: a new checklist written by hand (DELA drafts one through POST /documents/draft with type
 // "checklist"). The same path as every playbook: the sensitive-data scrub, the quality checks, the Library limit.
@@ -1542,6 +1554,9 @@ async function checklistCreate(ctx: Ctx) {
   const area = areaKey(ctx.body.area_key);
   if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
   const items = Array.isArray(ctx.body.items) ? ctx.body.items.slice(0, CHECKLIST_CEILING.items) : [];
+  const agencyNo = await agencyAttorneyOnly(ctx, org, items);
+  if (agencyNo) return json(ctx, agencyNo);
+  // A checklist is a Library document, so it counts toward the Library's playbook limit, refused exactly as a playbook is
   const full = await libraryFull(ctx, org);
   if (full) return json(ctx, full);
   const firm = await docFirm(ctx, s);
@@ -1648,8 +1663,8 @@ async function checklistMilestoneCredits(ctx: Ctx): Promise<number> {
 
 // POST /gigs/checklist/suggest-milestones: DELA groups the freelancer's items into milestones (the same AI path, credits
 // and own-key rules as the gig draft; nothing falls back to Lawfecta's key on its own). The grouping is saved on the
-// gig's checklist and the milestones come back in the gig draft's shape ({title, due, share_pct}, with deliverables
-// and item_ids) for the page's milestone list. When DELA fails nothing changes.
+// gig's checklist and the milestones come back in the gig draft's shape ({title, due}, with deliverables
+// and item_ids; no price shares) for the page's milestone list. When DELA fails, or the page's copy is old, nothing changes.
 async function gigChecklistSuggest(ctx: Ctx) {
   const s = await client(ctx);
   const gig = need(uuid(ctx.body.gig_id));
@@ -1659,6 +1674,9 @@ async function gigChecklistSuggest(ctx: Ctx) {
   if (!g?.full) return json(ctx, { ok: false, reason: "not_found" });
   if (g.signed) return json(ctx, { ok: false, reason: "gig_signed" });
   if (!g.checklist) return json(ctx, { ok: false, reason: "no_checklist" });
+  // An old copy of the page is answered before DELA runs, so a stale request spends no DELA action
+  const expected = changeTime(ctx.body.expected);
+  if (expected && new Date(expected).getTime() !== new Date(String(g.checklist.updated_at)).getTime()) return json(ctx, { ok: false, reason: "stale", checklist: g.checklist });
   const items: ScopeItem[] = (g.checklist.items as Array<Record<string, any>>).filter((x) => x.scope === "freelancer")
     .map((x) => ({ id: String(x.id), text: scrubClientData(scrubCredentials(String(x.text)).text).text, required: x.required !== false }));
   if (!items.length) return json(ctx, { ok: false, reason: "checklist_no_scope" });
@@ -1672,11 +1690,11 @@ async function gigChecklistSuggest(ctx: Ctx) {
   const place = new Map<string, number>();
   groups.forEach((gr, i) => gr.item_ids.forEach((id) => place.set(id, i)));
   const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gig,
-    p_items: items.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? groups.length - 1 })), p_expected: changeTime(ctx.body.expected) });
+    p_items: items.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? groups.length - 1 })), p_expected: expected });
   if (!up?.ok) return json(ctx, { ...up, source: ai.source });
-  const shares = sharesByItems(groups);
+  // No price shares: the gig's milestones carry titles only, as before this step; the proposal and the agreement set amounts
   return json(ctx, { ok: true, source: ai.source, checklist: up.checklist,
-    milestones: groups.map((gr, i) => ({ title: gr.title, due: "", share_pct: shares[i], deliverables: gr.deliverables, item_ids: gr.item_ids })) });
+    milestones: groups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids })) });
 }
 
 // GET /checklists/job?agreement=: the job page's "Checklist" card (also on GET /agreements/get as "checklist")
@@ -1877,6 +1895,10 @@ async function pbSave(ctx: Ctx) {
     const wasChecklist = prev?.ok && isDoc(prev.body) && normalizeDoc(prev.body).type === "checklist";
     if (wasChecklist !== ((ctx.body.body as Record<string, unknown>)?.type === "checklist")) {
       if (wasChecklist || (ctx.body.body as Record<string, unknown>)?.type === "checklist") return json(ctx, { ok: false, reason: "checklist_type_fixed" });
+    }
+    if (wasChecklist && prev?.playbook?.org_id) {
+      const agencyNo = await agencyAttorneyOnly(ctx, String(prev.playbook.org_id), (ctx.body.body as Record<string, unknown>)?.items);
+      if (agencyNo) return json(ctx, agencyNo);
     }
     const saved = await docSave(ctx, s, id, int(ctx.body.base_version) ?? -1, ctx.body.body, prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null, str(ctx.body.note, 300)) as Record<string, any>;
     // Step 80: once it is a version, the member's working copy has done its job
@@ -2450,6 +2472,8 @@ async function docDraft(ctx: Ctx) {
       if (shots.length > added) shotNotes.push((shots.length - added) + " more " + (shots.length - added === 1 ? "screenshot is" : "screenshots are") + " on your Files page: a section holds " + img.per_step + " images.");
     } else if (shots.length) shotNotes.push(slot ? "The screenshots from your chat are on your Files page. Images in documents are not turned on for your account yet." : "The screenshots from your chat are on your Files page. A policy holds text only.");
   }
+  // Step 109c: DELA's checklist for an agency's Library has no "Attorney only" item (nobody there could tick it)
+  if (body.type === "checklist" && body.items.some((it) => it.role === ATTORNEY_ONLY) && await isAgencyLib(ctx, org)) body.items = body.items.map((it) => it.role === ATTORNEY_ONLY ? { ...it, role: "" } : it);
   const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) || src.ids.length ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);

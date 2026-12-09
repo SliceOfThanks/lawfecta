@@ -22,7 +22,7 @@ Each item has:
 - **Required** or optional;
 - **Who does this**: Anyone, Attorney only, or one of your firm's roles (such as Paralegal).
 
-An item marked Attorney only can be ticked only by a verified attorney of your firm.
+An item marked Attorney only can be ticked only by a verified attorney of your firm. An agency's Library does not offer Attorney only, because nobody on the freelancer side can tick it.
 
 ## Why you would use it
 - Your team does the same steps the same way every time, and nothing is forgotten.
@@ -48,7 +48,8 @@ The SOP's **Linked checklist** card shows your checklist with its version and nu
 - Keep items short and checkable: one action each, with a clear finish.
 - Mark firm-only decisions, such as a conflict check, as Attorney only.
 - To change an approved checklist, open it and click **Edit a new draft**. The approved version stays in use until the new one is approved. When it is, each SOP that links to it shows **Use the newer version** in its **Linked checklist** card.
-- To use a different checklist, choose it in **Choose a checklist** and click **Change checklist**. To unlink it, click **Remove link**.
+- To use a different checklist, choose it in **Choose a checklist** and click **Change checklist**. To unlink it, click **Remove link**. Work already assigned keeps the checklist it was assigned with; the change applies to work assigned after you approve the SOP again.
+- A checklist is a Library document: it counts toward your plan's saved playbooks, like an SOP.
 - Attach the same checklist to a gig. See [Add a checklist to a gig](help:add-a-checklist-to-a-gig).
 
 ## Rules and common mistakes

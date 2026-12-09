@@ -36,7 +36,8 @@ Every item of the milestone is ticked when you submit it, and the attorney sees 
 ## Use it to full capacity
 - Tick items as you finish them, not all at the end. The attorney sees steady progress.
 - Mention in your **Completion statement** anything you could not do and why, especially an item you leave open.
-- On a monthly engagement, each month starts a fresh checklist. Earlier months are listed under **Earlier months**.
+- On a monthly engagement, each month starts a fresh checklist once that month is paid. Earlier months are listed under **Earlier months**.
+- If a milestone is canceled, its items show under **Not under a milestone**.
 
 ## Rules and common mistakes
 - You see and tick only your own items. The firm's items stay with the firm.

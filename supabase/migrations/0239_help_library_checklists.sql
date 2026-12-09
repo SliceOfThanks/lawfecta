@@ -20,7 +20,7 @@ When you and the freelancer both sign, the checklist as it is then is saved with
 3. **Choose who does each item:** for each item, choose **Freelancer does this** or **Stays with the firm**. An Attorney only item always stays with the firm. The card shows how many items are for the freelancer.
 4. **Let DELA suggest milestones:** click **✦ Suggest milestones from the checklist**. DELA groups the freelancer''s items into milestones and shows each milestone with its items under **Suggested milestones**.
 5. **Move items:** to put an item under another milestone, choose it in that item''s **Move to** list.
-6. **Use them:** click **Use these milestones**. The milestones go into **Milestones, one per line**, each item is kept under its milestone, and the gig is saved. Click **Dismiss** to keep your own milestones instead.
+6. **Use them:** click **Use these milestones**. The milestones go into **Milestones (private)**, each item is kept under its milestone, and the gig is saved. Click **Dismiss** to keep your own milestones instead.
 7. **Post the gig:** click **Post the gig** as usual.
 8. **Follow the job:** once you both sign, the gig''s card says **Saved with the job**. Open the gig''s **Agreement and work** tab. The **Checklist** card shows the freelancer''s items by milestone with "done" counts, who ticked each and when, and your firm''s own items to tick.
 9. **Review a milestone:** if the freelancer submitted a milestone with required items still open, the submission says "Checklist items still open when this was submitted:" with the list. It is a warning to help your review; you decide.
@@ -32,19 +32,21 @@ The job''s **Checklist** card shows each milestone with its items and progress, 
 - Keep your firm''s own checks, such as a conflict check, as **Stays with the firm**. The freelancer never sees them.
 - Before hiring, freelancers see only the checklist''s title and how many items are theirs. The items show once they are hired.
 - If a newer version of the checklist is approved before you sign, click **Use the newer version** on the card. Check who does each item again afterwards.
-- For a monthly engagement, each month gets a fresh copy, and earlier months are listed under **Earlier months**.
+- For a monthly engagement, each month gets a fresh copy once that month is paid, and earlier months are listed under **Earlier months**.
+- **Use these milestones** fills in the milestone names only. The amounts are set with the freelancer''s proposal and the agreement, as for any gig.
 
 ## Rules and common mistakes
-- A gig with a checklist needs at least one item for the freelancer before it can be posted. Choose one, or click **Remove checklist**.
+- A gig with a checklist needs at least one item for the freelancer before it can be posted. Choose one, or click **Remove checklist**. Once the gig is posted, at least one item stays with the freelancer; you can still remove the whole checklist until both of you sign.
+- If a milestone of the job is canceled, its items show under **Not under a milestone** on the job''s **Checklist** card.
 - **Suggest milestones from the checklist** uses DELA actions on Lawfecta''s AI, the same as DELA''s gig draft, and none on your own AI key. Only the freelancer''s items are sent to the AI.
 - After both signatures the checklist on the job is fixed. Edit the Library checklist for your next gigs.
 - A checklist never holds up payment: an open item is a warning on the submission, never a block.
 - Never put sensitive data in a checklist. See [What never goes in DELA](help:sensitive-data).
 
 ## If something goes wrong
-- **"Choose at least one checklist item for the freelancer, or remove the checklist, before posting.":** set at least one item to **Freelancer does this**, then click **Post the gig** again.
+- **"Choose at least one checklist item for the freelancer, or remove the checklist...":** set at least one item to **Freelancer does this**, then click **Post the gig** again. On a posted gig, keep at least one item with the freelancer, or click **Remove checklist**.
 - **"Someone changed this a moment ago":** the card was changed in another tab or by a colleague. It shows the saved choices again; make your change again.
-- **DELA could not suggest milestones:** nothing changed. Try again, or type your milestones in **Milestones, one per line**.
+- **DELA could not suggest milestones:** nothing changed. Try again, or type your milestones in **Milestones (private)**.
 - **Your Library has no approved checklist yet:** write one first. See [Write a checklist and link it to an SOP](help:write-a-checklist-and-link-it-to-an-sop).
 
 ## Related
@@ -90,7 +92,8 @@ The run says **Completed on** with the date, every required item is ticked with 
 ## Rules and common mistakes
 - Only the person the work is assigned to ticks the items in Team work, and only the person who started a run ticks it on its own. Others with access can see it.
 - An **Attorney only** item can be ticked only by a verified attorney of your firm.
-- A run uses the checklist version linked when the SOP was approved. Later edits apply to new runs only.
+- A run uses the checklist version linked when the work was assigned. If the SOP''s link changes later and the SOP is approved again, work already assigned keeps its own checklist, and new work gets the new one.
+- If the checklist is archived or moved to the trash after the work was assigned, the assignee can still start and complete the run from the version the work was assigned with.
 - Never type sensitive data anywhere in DELA. See [What never goes in DELA](help:sensitive-data).
 
 ## If something goes wrong
@@ -132,7 +135,8 @@ Every item of the milestone is ticked when you submit it, and the attorney sees 
 ## Use it to full capacity
 - Tick items as you finish them, not all at the end. The attorney sees steady progress.
 - Mention in your **Completion statement** anything you could not do and why, especially an item you leave open.
-- On a monthly engagement, each month starts a fresh checklist. Earlier months are listed under **Earlier months**.
+- On a monthly engagement, each month starts a fresh checklist once that month is paid. Earlier months are listed under **Earlier months**.
+- If a milestone is canceled, its items show under **Not under a milestone**.
 
 ## Rules and common mistakes
 - You see and tick only your own items. The firm''s items stay with the firm.
@@ -163,7 +167,7 @@ Each item has:
 - **Required** or optional;
 - **Who does this**: Anyone, Attorney only, or one of your firm''s roles (such as Paralegal).
 
-An item marked Attorney only can be ticked only by a verified attorney of your firm.
+An item marked Attorney only can be ticked only by a verified attorney of your firm. An agency''s Library does not offer Attorney only, because nobody on the freelancer side can tick it.
 
 ## Why you would use it
 - Your team does the same steps the same way every time, and nothing is forgotten.
@@ -189,7 +193,8 @@ The SOP''s **Linked checklist** card shows your checklist with its version and n
 - Keep items short and checkable: one action each, with a clear finish.
 - Mark firm-only decisions, such as a conflict check, as Attorney only.
 - To change an approved checklist, open it and click **Edit a new draft**. The approved version stays in use until the new one is approved. When it is, each SOP that links to it shows **Use the newer version** in its **Linked checklist** card.
-- To use a different checklist, choose it in **Choose a checklist** and click **Change checklist**. To unlink it, click **Remove link**.
+- To use a different checklist, choose it in **Choose a checklist** and click **Change checklist**. To unlink it, click **Remove link**. Work already assigned keeps the checklist it was assigned with; the change applies to work assigned after you approve the SOP again.
+- A checklist is a Library document: it counts toward your plan''s saved playbooks, like an SOP.
 - Attach the same checklist to a gig. See [Add a checklist to a gig](help:add-a-checklist-to-a-gig).
 
 ## Rules and common mistakes

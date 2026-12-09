@@ -54,14 +54,3 @@ export function groupMilestones(raw: unknown, items: ScopeItem[], max: number): 
   for (const g of groups) g.item_ids.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
   return groups;
 }
-
-// Each milestone's share of the gig, by its number of items, in whole percents that add up to 100
-export function sharesByItems(groups: ItemGroup[]): number[] {
-  const total = groups.reduce((n, g) => n + g.item_ids.length, 0) || 1;
-  const raw = groups.map((g) => (g.item_ids.length * 100) / total);
-  const out = raw.map((x) => Math.floor(x));
-  let left = 100 - out.reduce((a, b) => a + b, 0);
-  const order = raw.map((x, i) => [x - Math.floor(x), i] as [number, number]).sort((a, b) => b[0] - a[0]);
-  for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length, left--) out[order[k][1]]++;
-  return out;
-}
