@@ -337,6 +337,8 @@
     if (g.second.length) { s.appendChild(h("div", { class: "nl-sep" })); g.second.forEach(function (t) { s.appendChild(navItem(t, folded)); }); }
     if (g.account.length) { s.appendChild(h("div", { class: "nl-sep" })); g.account.forEach(function (t) { s.appendChild(navItem(t, folded)); }); }
     s.appendChild(h("div", { class: "nl-grow" }));
+    // Step 109: the month's DELA actions as a percentage, above Settings and Help
+    if (SU()) s.appendChild(sideUsage());
     s.appendChild(h("div", { class: "nl-sep" }));
     g.foot.forEach(function (t) { s.appendChild(navItem(t, folded)); });
     var word = folded ? "Expand sidebar" : "Collapse sidebar";
@@ -434,6 +436,8 @@
     var head = h("b", { tabindex: "-1", text: WORKSPACE[me.side] || "DELA" });
     var sheet = h("div", { class: "nl-sheet", role: "dialog", "aria-modal": "true", "aria-label": "More" }, h("div", { class: "nl-grab", "aria-hidden": "true" }),
       h("div", { class: "nl-sheethead" }, head, h("button", { class: "nl-x", type: "button", "aria-label": "Close menu", onclick: function () { closeMore(true); } }, icon("close"))));
+    // Step 109: a phone has no sidebar, so the DELA actions meter is the first thing in this menu
+    if (SU()) sheet.appendChild(sideUsage());
     var lists = [g.second, g.account, g.foot].filter(function (l) { return l.length; });
     lists.forEach(function (l, i) { if (i) sheet.appendChild(h("div", { class: "nl-sep" })); l.forEach(function (t) { sheet.appendChild(navItem(t)); }); });
     var other = (me.sides || []).filter(function (x) { return x.side !== me.side; })[0];
@@ -4071,9 +4075,10 @@
       }
       chat.ask = r.ask || null;
       // ChatGPT check 12 (2026-11-19): the DELA actions left stayed at the old number until the page was left. After an
-      // answer the count is read again: in the line under the heading, and in the meter at the foot of the page.
+      // answer the count is read again: in the line under the heading, in the sidebar meter (step 109), and in the old
+      // layout's line at the foot of the page.
       api.get("/ai").then(function (x) { if (x) { chat.ai = x; var cl = app.querySelector("#chat-credits"); if (cl) cl.textContent = creditsLine(); } }).catch(function () { /* the next page load shows it */ });
-      loadUsage(true).then(function (u) { var mt = app.querySelector(".usage-meter a"); if (mt && u && u.actions && u.actions.limit !== null) mt.textContent = "DELA actions: " + u.actions.used + " of " + u.actions.limit + " this month";
+      loadUsage(true).then(function (u) { paintUsage(u); var mt = app.querySelector(".usage-meter a"); if (mt && u && u.actions && u.actions.limit !== null) mt.textContent = "DELA actions: " + u.actions.used + " of " + u.actions.limit + " this month";
         var bn = app.querySelector(".usage-banner .grow"); if (bn && u && u.actions && u.actions.limit) bn.textContent = bn.textContent.split("You've used ").map(function (part, i) { return i && part.indexOf(" DELA actions this month.") > 0 && part.indexOf(" DELA actions this month.") < 24 ? u.actions.used + " of " + u.actions.limit + part.slice(part.indexOf(" DELA actions this month.")) : part; }).join("You've used "); });
       chat.pending = null;
       chat.attach = [];
@@ -20299,8 +20304,9 @@
     var lm = me.side ? learnMore() : null;
     if (lm) { var lmAt = main.firstChild; while (lmAt && (lmAt === subRow || /(^| )(notice|infonote)( |$)/.test(lmAt.className || ""))) lmAt = lmAt.nextSibling; main.insertBefore(lm, lmAt); }
     if (NL()) limitBanner(main); else if (me.side === "attorney") usageBanner(main);
-    // Step 29: the Talent page keeps its focus on finding people; the usage line shows on the other pages
-    if (me.side === "attorney" && tab !== "talent" && !(NL() && tab === "home")) usageMeter(main);
+    // Step 29: the Talent page keeps its focus on finding people; the usage line shows on the other pages.
+    // Step 109: with the switch usage_sidebar on, the count is in the sidebar instead (sideUsage) and this line is gone.
+    if (me.side === "attorney" && tab !== "talent" && !(NL() && tab === "home") && !SU()) usageMeter(main);
     closeMore();
     app.classList.toggle("nl", NL());
     show(NL() ? shellNew(main) : h("div", null, header(), nav(), main));
@@ -20317,7 +20323,8 @@
   }
 
   // ---------- Step 9b: usage limits (docs/briefs/step-9b-attorney-usage-limits.md) ----------
-  // Attorneys see what they have used: a yellow banner at 80% of any limit, a small meter at the bottom of DELA, the
+  // Attorneys see what they have used: a yellow banner at 80% of any limit, a meter in the sidebar (step 109, switch usage_sidebar; else a line at
+  // the bottom of DELA in the old layout), the
   // Usage page, and a pop-up when an action hits a limit. Viewing, exporting, assigning, messaging, posting, hiring and
   // paying are never blocked by these limits.
   var usage = { data: null, at: 0 };
@@ -20354,6 +20361,42 @@
       host.appendChild(h("p", { class: "small muted usage-meter", style: "text-align:center;margin:18px 0 4px" },
         h("a", { href: "#", onclick: function (e) { e.preventDefault(); if (NL()) { subTab = "usage"; goTab("subscription"); } else { tab = "usage"; draw(); } }, text: "DELA actions: " + u.actions.used + " of " + u.actions.limit + " this month" })));
     });
+  }
+  // ---------- Step 109: DELA actions in the sidebar (docs/briefs/step-109-usage-in-sidebar.md) ----------
+  // Behind the switch usage_sidebar, in the compact workspace, for attorneys.
+  // One button: "DELA actions" and "40% used", a thin bar, "20 of 50 this month". Collapsed, it is a ring with the
+  // percentage. It opens Settings, Subscription, Usage & Limits. It stays hidden when the plan has no limit or the count
+  // could not be read. The same button is the first thing in the phone "More" menu.
+  var usageEls = [];
+  function SU() { return NL() && me.side === "attorney" && !!(me.switches || {}).usage_sidebar; }
+  function sideUsage() {
+    var b = h("button", { class: "nl-item nl-usage", type: "button", hidden: "", onclick: function () { subTab = "usage"; goTab("subscription"); } });
+    usageEls = usageEls.filter(function (x) { return x.isConnected; });
+    usageEls.push(b);
+    if (usage.data) paintOne(b, usage.data);
+    loadUsage().then(function (u) { paintOne(b, u); }).catch(function () { b.setAttribute("hidden", ""); });
+    return b;
+  }
+  function paintUsage(u) { usageEls.forEach(function (b) { paintOne(b, u); }); fitSidebar(); }
+  function paintOne(b, u) {
+    if (!u || !u.actions || u.actions.limit === null || u.actions.limit === undefined) { b.setAttribute("hidden", ""); return; }
+    var num = function (n) { return Number(n || 0).toLocaleString("en-US"); };
+    // The yellow level is the setting usage.warn_pct as the server sends it; without it the bar keeps the brand color
+    var act = u.actions, p = usagePct(act.used, act.limit), warn = typeof u.warn_pct === "number" ? u.warn_pct : null;
+    var tone = p >= 100 ? "var(--bad)" : warn !== null && p >= warn ? "#d9a400" : "var(--brand)";
+    var count = num(act.used) + " of " + num(act.limit) + " this month";
+    var said = "DELA actions: " + count + " (" + p + "% used)";
+    D.clear(b);
+    b.removeAttribute("hidden");
+    b.setAttribute("data-tip", said);
+    b.setAttribute("data-pct", String(p));
+    b.setAttribute("aria-label", said + (act.shared ? ", shared by your firm" : "") + ". Open Usage & Limits");
+    var ring = homeRing(p, tone, p + "%", "", "");
+    ring.removeAttribute("role"); ring.removeAttribute("aria-label"); ring.setAttribute("aria-hidden", "true");
+    b.appendChild(h("span", { class: "u-top" }, h("span", { text: "DELA actions" }), h("span", { class: "u-pct", text: p + "% used" })));
+    b.appendChild(h("span", { class: "bar", role: "progressbar", "aria-label": "DELA actions used this month", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, h("span", { style: "width:" + p + "%;background:" + tone })));
+    b.appendChild(h("span", { class: "u-sub", text: act.used >= act.limit ? "None left this month" : count }));
+    b.appendChild(ring);
   }
   // ---------- Step 16: Subscription (docs/briefs/step-16-subscription.md) ----------
   // Every limit the member's plan counts, with what is used. Attorneys also get saved documents and storage.
