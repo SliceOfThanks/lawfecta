@@ -6,13 +6,14 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
-import { readStart } from "./lib/profiles/start.ts";
+import { experienceFromNotes, readStart } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const RUN = Date.now() % 1000000;
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
+let answer: unknown = null; // a different AI answer for one test
 const ANSWER = {
   headline: "Litigation paralegal for small Texas firms", summary: "**I** draft discovery and prepare e-filings for small firms.", experience: "Litigation paralegal, small firms in Texas, eight years",
   practice_areas: ["family law", "Underwater Basket Law"], software: ["clio", "CourtFiler 3000"], skills: ["Discovery", "E-filing"],
@@ -27,7 +28,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (system.includes("legal operations tool")) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: false, kinds: [] }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
     asked.push(system + "\n" + String(body.messages.at(-1).content));
     if (aiDown) return new Response("{}", { status: 500 });
-    return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(ANSWER) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
+    return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(answer ?? ANSWER) } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
   }
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
@@ -130,6 +131,20 @@ Deno.test("an answer that is not a profile is refused, and an outage says so", a
   aiDown = false;
   assertEquals([r.ok, r.reason], [false, "ai_failed"]);
   assertEquals((await call("GET", "/start", fl2.token)).body.free_drafts_left, 1, "a failed draft is not counted");
+});
+
+// ChatGPT check 2026-12-09: "Draft my profile" left Experience empty. With no experience, no services and no skills
+// from the AI, the member's own sentences about their work fill it; a sentence that only lists tools stays out.
+Deno.test("a draft never leaves Experience empty when the member described their work", async () => {
+  assertEquals(experienceFromNotes(NOTES, ["Clio"]), "I have been a litigation paralegal for eight years at small firms in Texas.\nI draft discovery and prepare e-filings.\nI charge 45 to 60 dollars an hour.");
+  assertEquals(experienceFromNotes("I use Clio and Smokeball.", []), "");
+  answer = { headline: "Litigation paralegal", summary: "I support small firms.", experience: "", software: ["Clio"], skills: [], services: [] };
+  const fl5 = await member(5, "fl_free");
+  const r = (await call("POST", "/start/draft", fl5.token, { notes: NOTES })).body;
+  answer = null;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  assert(r.draft.experience.includes("I draft discovery and prepare e-filings."), r.draft.experience);
+  assert(!/I use Clio/.test(r.draft.experience), r.draft.experience);
 });
 
 Deno.test("progress: the screen reached is kept, going back does not lose the furthest, and it can be finished or put away", async () => {

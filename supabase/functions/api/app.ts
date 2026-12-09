@@ -35,7 +35,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -3274,7 +3274,7 @@ async function startDraft(ctx: Ctx) {
   } else {
     const d = readStart(readJson(text));
     if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
-    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
+    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience || experienceFromNotes(notes, d.software)) };
   }
   const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft: { ...(att && st.draft && typeof st.draft === "object" ? st.draft : {}), ...draft }, count_draft: true } });
   return { ok: true, source: ai.source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0), ...(site ? { site_read: site.read } : {}) };

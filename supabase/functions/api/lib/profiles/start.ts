@@ -79,6 +79,19 @@ export function toolsOutOfExperience(experience: string, software: string[]): { 
   return { experience: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), software: tools.slice(0, FORM_LIMITS.software_max) };
 }
 
+// Last resort when a draft still has no Experience: the member's own sentences about their work, without the
+// sentences that only list tools. Never invented text, only what the member typed (ChatGPT check 2026-12-09).
+export function experienceFromNotes(notes: string, software: string[]): string {
+  const out: string[] = [];
+  for (const raw of notes.split(/\n+|(?<=[.!?])\s+/)) {
+    const line = raw.trim().slice(0, 300);
+    if (line.length < 15 || !toolsOutOfExperience(line, software).experience) continue;
+    out.push(line);
+    if (out.length === 4) break;
+  }
+  return out.join("\n");
+}
+
 // The tools named in the member's old experience that the new text no longer names, added to software (once each).
 // Only names on DELA's tools list or the member's own list count, so a word of ordinary work is never taken for a tool.
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
