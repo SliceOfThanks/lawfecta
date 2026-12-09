@@ -25,6 +25,7 @@ async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POS
 function fakeChat(o) {
   if (window.top !== window) return;
   o = o || {};
+  window.__delaHcTest = true;
   if (o.wait) window.__delaHcWait = o.wait;
   if (o.none) window.__delaHcNone = o.none;
   window.__hc = { calls: [], on: {}, opens: 0 };
@@ -118,11 +119,20 @@ async function bubble(page, shown, ms) {
     await page.waitForFunction((want) => {
       const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return getComputedStyle(el).display !== "none" && r.width > 0 && r.height > 0; };
       const w = document.querySelector("[data-fake-chat]");
+      // Hidden counts only when the stand-in is on the page: a chat that never came is not "hidden"
+      if (!want && !w) return false;
       return (vis(w) && vis(w.querySelector("iframe"))) === want;
     }, shown, { timeout: ms || 2500 });
     return true;
   } catch (e) { return false; }
 }
+// Waits until DELA has looked at the chat n more times (it looks every 0.7 seconds while the chat is open)
+async function looks(page, n) {
+  const from = await page.evaluate(() => window.__delaHcState.looks);
+  await page.waitForFunction((x) => window.__delaHcState.looks >= x, from + n, { timeout: 15000 });
+}
+// Waits until DELA has seen the chat open
+const sawOpen = (page) => page.waitForFunction(() => window.__delaHcState.seen, null, { timeout: 5000 });
 const lastBar = (page) => page.evaluate(() => { const b = [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".nl-bar button")].pop(); return { cls: b.className, label: b.getAttribute("aria-label") }; });
 const dotOn = async (page) => (await lastBar(page)).cls.includes("hc-new");
 const REMIND = "Never type ID numbers, account numbers, health or biometric details, or logins or passwords.";
@@ -157,7 +167,7 @@ const FL = 5180, ATT = 5181;
     s = await open(browser, FL, "&tab=home", 390, 844, true); p = s.page;
     w = await seen(p);
     ok(w.bar, "phone: the bottom menu is there");
-    ok(await bubble(p, false), "phone: the chat bubble and its pop-up are hidden, so they do not cover the bottom menu");
+    ok(await bubble(p, false), "phone: the chat bubble is hidden, so it does not cover the bottom menu");
     await dela(p).getByRole("button", { name: "More", exact: true }).click();
     t = await waitFor(p, "Chat with support");
     ok(t.includes("Help") && t.includes("Sign out") && !t.includes(REMIND), "phone: More lists \"Chat with support\" as one line, like the other items (the reminder is on the Help page)");
@@ -169,7 +179,7 @@ const FL = 5180, ATT = 5181;
     ok(await bubble(p, false, 1000), "phone: closing the chat (HelpCrunch says so) hides the bubble within a second");
     await openFromMore(p);
     ok(await bubble(p, true), "phone: the chat opens a second time");
-    await p.waitForTimeout(900); // the page looks every 0.7 seconds and must have seen the open window once
+    await sawOpen(p);
     await p.evaluate(() => window.__hcClose(true));
     ok(await bubble(p, false, 2000), "phone: when HelpCrunch does not say the chat closed, the bubble still hides within 2 seconds (the window shrank)");
     // A tap on "Chat with support" while the chat is open keeps it open
@@ -240,16 +250,16 @@ const FL = 5180, ATT = 5181;
     await openFromMore(p);
     ok(await bubble(p, true), "events: \"Chat with support\" opens the chat");
     await tapAgain(p);
-    await p.waitForTimeout(4500);
+    await looks(p, 6); // 4.2 seconds of DELA's checks, past the 3-second wait
     ok((await seen(p)).box, "events: a second tap while the chat is open, with no second open event, does not hide the chat after the wait");
     await p.evaluate(() => window.__hcClose(true));
     ok(await bubble(p, false, 2000), "events: closed without HelpCrunch saying so, the tall bubble still hides (the window shrank)");
     await openFromMore(p);
     ok(await bubble(p, true), "events: opens again");
-    await p.waitForTimeout(900);
+    await sawOpen(p);
     // The keyboard makes the open chat shorter (600 to 340 pixels): it stays open
     await p.evaluate(() => { document.querySelector("[data-fake-chat]").style.height = "340px"; });
-    await p.waitForTimeout(1600);
+    await looks(p, 3);
     ok((await seen(p)).box, "events: an open chat made shorter by the keyboard (600 to 340 pixels) stays open");
     await p.evaluate(() => { document.querySelector("[data-fake-chat]").style.height = "600px"; });
     await p.evaluate(() => window.__hcClose());
@@ -352,6 +362,19 @@ const FL = 5180, ATT = 5181;
     ok(t.includes("Chat with support"), "phone: the bottom menu still works and More opens");
     await s.ctx.close();
 
+    // ---------- A HelpCrunch frame inside a website box that holds other content (a footer) ----------
+    s = await open(browser, FL, "&tab=home", 390, 844, true); p = s.page;
+    await p.evaluate(() => {
+      const foot = document.createElement("footer"); foot.setAttribute("data-site-foot", "1");
+      const words = document.createElement("p"); words.textContent = "Lawfecta footer links"; foot.appendChild(words);
+      const holder = document.createElement("div"); const f = document.createElement("iframe"); f.setAttribute("src", "about:blank?helpcrunch"); holder.appendChild(f); foot.appendChild(holder);
+      document.body.appendChild(foot);
+    });
+    await p.waitForTimeout(800);
+    ok(await p.evaluate(() => { const foot = document.querySelector("[data-site-foot]"); const r = foot.querySelector("p").getBoundingClientRect(); return getComputedStyle(foot).display !== "none" && r.height > 0 && !foot.hasAttribute("data-dela-hc"); }), "phone: a website box holding a HelpCrunch frame and other content stays visible");
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector("[data-site-foot] div")).display === "none"), "phone: only the box holding nothing but the HelpCrunch frame is hidden");
+    await s.ctx.close();
+
     // ---------- HelpCrunch is down: the command is there, nothing of the chat ever comes ----------
     s = await open(browser, FL, "&tab=home", 390, 844, { nobox: true, none: 2000 }); p = s.page;
     await openFromMore(p);
@@ -362,6 +385,16 @@ const FL = 5180, ATT = 5181;
     ok(await bubble(p, true, 2500) && (await seen(p)).h > 300, "slow chat: a chat that arrives after the message is shown, not left open where it cannot be seen");
     await p.evaluate(() => window.__hcClose());
     ok(await bubble(p, false, 1000), "slow chat: closing it hides the bubble again");
+    await s.ctx.close();
+
+    // ---------- The chat arrives after DELA's wait (a minute on the site, 3 seconds here): it stays hidden ----------
+    s = await open(browser, FL, "&tab=home", 390, 844, { nobox: true, none: 1500, wait: 3000 }); p = s.page;
+    await openFromMore(p);
+    await waitFor(p, "The chat could not open just now.", 8000);
+    await p.waitForTimeout(3500);
+    await p.evaluate(() => window.__hcArrive());
+    await p.waitForTimeout(1000);
+    ok(await bubble(p, false), "very slow chat: a chat that arrives after the wait stays hidden, so a late pop-up never covers the menu");
     await s.ctx.close();
 
     // ---------- A reply that was waiting before the page opened ----------

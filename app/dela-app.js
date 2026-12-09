@@ -92,19 +92,31 @@
   var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [data-dela-hc]';
   var HC_INNER = 'iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [class*="helpcrunch"], [id*="helpcrunch"]';
   // A HelpCrunch frame inside a box with no HelpCrunch name: the box is marked too, so an empty box left on the page
-  // cannot catch taps meant for the bottom menu
+  // cannot catch taps meant for the bottom menu. Only boxes that hold nothing but the chat: a website box with other
+  // content in it (a footer, say) is never hidden, and neither is the box that holds DELA.
+  var HC_SKIP = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+  function hcAlone(box, child) {
+    for (var n = box.firstChild; n; n = n.nextSibling) {
+      if (n === child) continue;
+      if (n.nodeType === 3 && n.nodeValue.trim()) return false;
+      if (n.nodeType === 1 && !HC_SKIP[n.tagName]) return false;
+    }
+    return true;
+  }
   function hcMark() {
     try {
       var list = document.body ? document.body.querySelectorAll(HC_INNER) : [];
       for (var i = 0; i < list.length; i++) {
         var el = list[i];
-        if (el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
-        while (el.parentElement && el.parentElement !== document.body) el = el.parentElement;
-        if (el.parentElement === document.body && el.tagName !== "SCRIPT" && !el.hasAttribute("data-dela-hc") && !el.contains(root)) el.setAttribute("data-dela-hc", "1");
+        if (HC_SKIP[el.tagName]) continue;
+        while (el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement && hcAlone(el.parentElement, el)) el = el.parentElement;
+        if (!HC_SKIP[el.tagName] && !el.hasAttribute("data-dela-hc") && !el.contains(root)) el.setAttribute("data-dela-hc", "1");
       }
     } catch (e) { /* the chat must never stop DELA */ }
   }
-  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false, failed: 0 };
+  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false, failed: 0, looks: 0 };
+  // A browser test reads how often DELA has looked at the chat, so it waits for that instead of guessing a time
+  if (window.__delaHcTest) window.__delaHcState = hcChat;
   // The commands used are HelpCrunch's own: openChat, onChatOpen, onChatClose, onNewUnreadChat
   function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
   function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
@@ -188,6 +200,7 @@
     // bubble was left alone for a minute), the bubble hides again so it does not sit on the menu.
     hcChat.timer = setInterval(function () {
       if (!hcChat.open) return;
+      hcChat.looks++;
       var s = hcSize();
       if (s > hcChat.max) hcChat.max = s;
       if (hcChat.max > 300) hcChat.seen = true;

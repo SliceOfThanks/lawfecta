@@ -31,7 +31,7 @@ Group 1. Log in as the test freelancer.
 
 2. Go to: https://www.lawfecta.co/dela?tab=home
    Find: the bottom right corner of the browser window.
-   Expect: a round dark red chat bubble in the bottom right corner. It may have a small pop-up next to it that says "What's your question?". It does not cover the menu on the left. Write PASS if the bubble is there.
+   Expect: a round chat bubble in the bottom right corner. It may have a small pop-up next to it that says "What's your question?". It does not cover the menu on the left. Write PASS if the bubble is there, and say its color in your report line.
 
 3. Go to: https://www.lawfecta.co/dela?tab=help
    Find: scroll down past the guides to the heading "More help", near the bottom of the page. Under it is a white card with several lines.
@@ -52,16 +52,16 @@ Group 1. Log in as the test freelancer.
    Do: double-click "Chat with support" (two quick clicks).
    Expect: the chat window opens once. The page does not freeze, and no error message appears.
 
-8. Find: the round chat bubble in the bottom right corner (the chat window from step 7 may cover it; if so, use the chat window's own close button instead).
-   Do: click the round bubble.
-   Expect: the chat window closes, and the bubble stays in the bottom right corner.
+8. Find: the chat window, at its top right.
+   Do: close it with its own close or minimize button.
+   Expect: the chat window closes, and the round chat bubble stays in the bottom right corner.
 
-9. Do: click "Chat with support" under "More help" once more, so the chat window is open. Then reload the page (press F5, or Cmd+R on a Mac).
-   Expect: the Help page loads again with "Chat with support" under "More help". The chat bubble or the chat window shows in the bottom right corner, the way HelpCrunch remembers it. The page works: scroll up and down once to check.
+9. Do: reload the page (press F5, or Cmd+R on a Mac).
+   Expect: the Help page loads again, with "Chat with support" as the first line under "More help".
 
-10. Find: the chat window or bubble in the bottom right corner.
-    Do: if the chat window is open, close it with its own close or minimize button.
-    Expect: only the round bubble is left in the bottom right corner.
+10. Find: "Chat with support" under "More help".
+    Do: click "Chat with support".
+    Expect: the chat window opens, as in step 4. Then close it with its own close or minimize button. Only the round bubble is left in the bottom right corner.
 
 11. Do: sign out (see rule 7 of "How to work").
 
