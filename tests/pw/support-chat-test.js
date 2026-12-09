@@ -73,7 +73,8 @@ const FL = 5180;
 (async () => {
   const browser = await chromium.launch();
   let s, p, t;
-  const before = (await sql("select state from feature_switches where key = 'new_layout'"))[0].state;
+  const before = {};
+  for (const r of await sql("select key, state from feature_switches where key in ('new_layout', 'profiles')")) before[r.key] = r.state;
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'profiles'); select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${FL}, 'Cora Chat', '${FL}@test.invalid') on conflict (bd_member_id) do nothing;
@@ -109,7 +110,7 @@ const FL = 5180;
     // The Help page has the same way in
     await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=help`);
     t = await waitFor(p, "Chat with support", 12000);
-    ok(t.includes("Opens a chat with the Lawfecta Team on this page."), "phone: the Help page has \"Chat with support\" under More help");
+    ok(t.includes("Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords."), "phone: the Help page has \"Chat with support\" under More help");
     await p.waitForTimeout(600);
     ok(!(await where(p)).shown, "phone: the Help page also hides the bubble");
     await dela(p).getByRole("button", { name: /Chat with support/ }).first().click();
@@ -135,7 +136,7 @@ const FL = 5180;
     console.error(e.message || e);
     process.exitCode = 1;
   } finally {
-    await sql(`update feature_switches set state = '${before}' where key = 'new_layout'`).catch(() => null);
+    for (const k of Object.keys(before)) await sql(`update feature_switches set state = '${before[k]}' where key = '${k}'`).catch(() => null);
     await browser.close();
   }
 })();

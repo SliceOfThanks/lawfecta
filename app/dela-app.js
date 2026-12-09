@@ -4583,7 +4583,7 @@
     if (askPageOn()) list.appendChild(hrow({ title: "Ask DELA", sub: "Ask how something in DELA works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
     if (att && sw.guided_setup) list.appendChild(hrow({ title: "See all setup steps", sub: "The six steps of getting set up, with what is done and what is left.", go: function () { goTab("setup"); } }));
     if (sw.profiles) list.appendChild(hrow({ title: "Your profile", sub: att ? "Firm details, license verification and your profile." : "Your profile, the LinkedIn check and your availability.", go: function () { goProfile(null); } }));
-    if (hcHere()) list.appendChild(hrow({ title: "Chat with support", sub: "Opens a chat with the Lawfecta Team on this page.", go: supportChat }));
+    if (hcHere()) list.appendChild(hrow({ title: "Chat with support", sub: "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords.", go: supportChat }));
     list.appendChild(h("a", { class: "hrow", href: "/security#contact", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "Contact the Lawfecta Team" }), h("span", { class: "sub", text: "Opens the contact form on the Security page." })), icon("chev")));
     list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How DELA keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
     if (helpOn()) el.appendChild(h("h2", { class: "hc-h", text: "More help" }));

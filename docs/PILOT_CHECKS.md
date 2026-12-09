@@ -384,5 +384,5 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| SC-1 | On a real phone the HelpCrunch bubble and "What's your question?" do not show on the DELA page | Stacey opens https://www.hirelegalhelp.com/dela on her phone | Not yet | Claude's browser test used a stand-in for HelpCrunch; the real widget's page names were not seen. |
+| SC-1 | On a real phone the HelpCrunch bubble and "What's your question?" do not show on the DELA page | Stacey opens https://www.lawfecta.co/dela on her phone | Not yet | Claude's browser test used a stand-in for HelpCrunch; the real widget's page names were not seen. |
 | SC-2 | More, "Chat with support" opens the real HelpCrunch chat, and closing it hides the bubble again | Stacey taps it on her phone, then closes the chat | Not yet | Uses HelpCrunch's "openChat" command; if it does not open, the bubble shows and can be tapped. |

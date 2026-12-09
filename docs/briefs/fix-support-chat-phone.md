@@ -10,7 +10,7 @@ Every member on a phone: attorneys, freelancers, agency owners and members, on e
 On a phone the HelpCrunch chat bubble and its "What's your question?" pop-up sat on DELA's bottom menu and covered "Earnings", "Meetings" and "More". Done means: on a phone the bubble and the pop-up are gone from the DELA page, the bottom menu is free, and a member who wants to chat taps "More", then "Chat with support". When the chat is closed the bubble goes away again. On a computer nothing changes.
 
 ## Where
-The DELA page (https://www.hirelegalhelp.com/dela). Phone: "More" at the bottom right, item "Chat with support" under "Settings" and "Help". Every screen size: the Help page (https://www.hirelegalhelp.com/dela?tab=help), card "More help", first row "Chat with support". The chat itself comes from the code in the admin area, Site code, "Before the closing body tag". The rest of the website is not touched.
+The DELA page (https://www.lawfecta.co/dela). Phone: "More" at the bottom right, item "Chat with support" under "Settings" and "Help". Every screen size: the Help page (https://www.lawfecta.co/dela?tab=help), card "More help", first row "Chat with support". The chat itself comes from the code in the admin area, Site code, "Before the closing body tag". The rest of the website is not touched.
 
 ## When
 The bubble is hidden as soon as the DELA page loads on a screen narrower than 900 pixels (the width at which DELA shows the bottom menu instead of the sidebar). It shows again when the member taps "Chat with support" and hides again when the chat closes.
@@ -27,7 +27,7 @@ The bottom menu is how members move around DELA on a phone. A bubble on top of i
 - The site's own footer also loads HelpCrunch: the same hiding applies on the DELA page.
 
 ## Help article
-None changed. The new row on the Help page explains itself ("Opens a chat with the Lawfecta Team on this page."). Changing an article needs a new help seed migration; Stacey can add a line in the admin area, Help tab, if she wants one.
+None changed. The new row on the Help page explains itself ("Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords."). Changing an article needs a new help seed migration; Stacey can add a line in the admin area, Help tab, if she wants one.
 
 ## Settings and switches it uses
 No number and no switch. The 900-pixel width is the layout's own phone width, not a business number. The chat is on when its code is in the admin area, Site code, with "On" ticked.
