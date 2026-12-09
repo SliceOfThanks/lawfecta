@@ -456,11 +456,11 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await $(p, `.lib2-row[data-id="${conflict}"]`).click();
     await waitSel(p, "#lib2-arealine");
     ok(await dela(p).locator("#lib2-area").count() === 0 && (await $(p, "#lib2-arealine").innerText()).includes("Client intake"), "a reader sees the area as text");
-    // Fix (review 2026-12-08): a playbook with no area shows a reader no "Needs an area" link (that view is for editors)
+    // Fix (review 2026-12-08): a playbook with no area shows a reader no "Needs an area" link (that view is for editors).
+    // Opened right after an approved document: the older-format page opens on Read instead of failing back to the list.
     await $(p, "#lib2-crumb-lib").click();
     await waitSel(p, `.lib2-row[data-id="${greet}"]`);
     await $(p, `.lib2-row[data-id="${greet}"]`).click();
-    await p.waitForTimeout(3000); console.log("DEBUG", (await text(p)).slice(0, 1500));
     await waitSel(p, "#lib2-arealine");
     ok(await dela(p).locator("#lib2-crumb-area").count() === 0 && !(await $(p, "nav.lib2-crumb").innerText()).includes("Needs an area"), "a reader's breadcrumb for a playbook with no area has no area part");
     await s.ctx.close();
