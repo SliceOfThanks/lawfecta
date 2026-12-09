@@ -2,6 +2,7 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas for the Lawfecta Team and test accounts (a4e3964, api 206, migrations 0233 and 0234). Step 109b (DELA suggests the area, source files, search inside files) built, in review, not released. Step 109c (checklists, runs, gig checklists and milestones from a checklist) next. One ChatGPT test for all three at the end.
 
 ## Newest (2026-12-09): step 110, the DELA actions meter in the sidebar for freelancers and agencies, RELEASED (a1797b0, migration 0236), ON FOR EVERYONE since 2026-12-09 (both switches)
 Brief docs/briefs/step-110-usage-in-sidebar-freelancers.md. Freelancers and agencies get the same box as attorneys, with their own count, and the box now updates a moment after any request on both sides. Stacey ran the ChatGPT check on 2026-12-09 (18 of 20; the two others could not run) and asked for the box for all users: done. Next: one sentence in the Help Center guide "DELA actions and your usage" (handed to the Help Center chat). Not built, and only if Stacey asks: the yellow "near the limit" banner for freelancers.

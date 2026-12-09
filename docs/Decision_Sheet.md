@@ -312,7 +312,19 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Longest DELA waits for Google to send the Tech catalog sheet | 20 seconds | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 | Most suggested tools DELA sends to the sheet in one go. The rest go with the next read. | 50 suggestions | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 
-## 16. On and off switches
+## 16. Library
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Source files DELA suggests once an area is chosen. The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: at most three suggestions) | |
+| Source files a member can choose for one draft. A request with more is refused. The server checks each file again when DELA drafts. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: up to three selected files for this release) | |
+| Files on one page of "Find more in this area". A short list with pages, as the handoff asks. | 10 files | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
+| Results in each group (Playbooks, Files) of one Library search. More matches show "More results: add a word to narrow the search". | 50 results | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
+| Times one person may click "Ask DELA to suggest an area" in a day on Lawfecta's key. Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap. | 20 suggestions | Suggested | Claude 2026-12-09 (step 109b review: the free suggestion needs a cap) | |
+| Longest wait for DELA's area answer. After this the draft is kept without an area and the member chooses one. | 20 seconds | Suggested | Claude 2026-12-09 (step 109b review) | |
+| DELA actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
+
+## 17. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -346,6 +358,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
+| Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |

@@ -454,7 +454,20 @@
       needs_area: "Choose an area for this playbook before it is approved.",
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
       manual_kept: "The area a person chose stays. DELA does not replace it.",
+      area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
+      sources_off: "Source files are not turned on.",
+      source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
+      search_off: "Search inside files is not turned on.",
+      no_area: "Choose an area to see relevant files.",
+      too_many_sources: "Choose fewer source files.",
+      source_gone: "This file is no longer available. Remove it or choose another.",
+      source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
+      source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
+      source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
+      source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
+      bad_version: "That version of the playbook is not there. Reload the page and try again.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
@@ -1225,10 +1238,30 @@ D.openTab = function (getUrl, onFail, opts) {
     ".lib2 .lib2-err{color:var(--l2-err);background:var(--l2-errbg);border-radius:8px;padding:6px 10px;margin:6px 0 0;font-size:14px;flex-basis:100%}.lib2 .lib2-err[hidden]{display:none}.lib2.lib2-approve-err{display:block}" +
     ".lib2-arealist{list-style:none;margin:8px 0 0;padding:0}.lib2-arearow{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.lib2-arearow:first-child{border-top:0}" +
     ".lib2-arearow-t{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-on{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}.lib2 .lib2-on input{width:20px;height:20px;accent-color:var(--brand)}.lib2-use{flex-basis:100%;margin:0}.lib2-use:empty{display:none}" +
+    // Step 109b (switch library_sources): the New playbook form and its source picker, "Suggested by DELA" and DELA's
+    // question on a playbook, the Sources card, and the server search's lines
+    ".lib2-srccard,.lib2-srcdone,.lib2-refused{container-type:normal}.lib2-np{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}" +
+    ".lib2-field label{display:block;font-weight:700;margin:0 0 4px}.lib2-field .lib2-meta{margin:4px 0 0}.lib2-np .lib2-sel{width:100%}" +
+    ".dela .lib2 .lib2-in{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--l2-ctl);border-radius:10px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink)}.lib2 .lib2-in::placeholder{color:var(--muted);opacity:1}" +
+    ".lib2-src{border:1px solid var(--line);border-radius:12px;padding:12px 16px 14px;margin:0;background:var(--card);min-width:0}.lib2-src legend{font-weight:700;padding:0 6px}.lib2-src>.lib2-meta{margin:0 0 6px}" +
+    ".lib2-pick{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:8px}" +
+    ".lib2-pickrow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.lib2-pickrow.gone{border-color:var(--l2-err)}" +
+    ".lib2 .lib2-pickrow input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--brand)}.lib2 .lib2-pickrow input:disabled{cursor:not-allowed}" +
+    ".lib2-pickl{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-weight:400}.lib2-pickrow .lib2-err{margin:2px 0 0 32px}" +
+    ".lib2-limit{margin:4px 0 6px}.lib2-limit[hidden]{display:none}.lib2-more{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.lib2-more .lib2-k{margin:0 0 6px}" +
+    ".lib2-pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.dela .lib2 .lib2-btn:disabled{cursor:not-allowed;border-color:var(--line);color:var(--muted)}" +
+    ".lib2-note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lib2-note p{margin:0}.lib2-note ul{margin:0;padding-left:20px}" +
+    ".lib2 .lib2-badge.lib2-ai{background:var(--pink);color:var(--pink-ink)}.lib2-why{flex-basis:100%}.lib2-why summary{cursor:pointer;color:var(--pink-ink);font-weight:700;padding:4px 0;min-height:24px}.lib2-why p{margin:4px 0 0}" +
+    ".lib2-ask{flex-basis:100%;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:4px 0 0}.lib2-ask p{margin:0 0 6px}.lib2-askbtns{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}" +
+    ".lib2-check{display:flex;gap:10px;align-items:center;margin:0 0 12px;min-height:44px}.lib2 .lib2-check input{width:20px;height:20px;accent-color:var(--brand)}.lib2-check label{font-weight:600}" +
+    ".lib2 .lib2-where{display:block}.lib2-srccard{margin:22px 0;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px}" +
+    ".lib2-srclist{list-style:none;margin:8px 0 0;padding:0}.lib2-srcrow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib2-srcrow:first-child{border-top:0}" +
+    ".dela .lib2 summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
     ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
     "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
-    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}}",
+    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +
+    ".lib2-pickrow,.lib2-note,.lib2-ask,.lib2-srccard,.lib2-src{border:1px solid CanvasText}.lib2-pickrow.gone{border:2px solid Mark}.dela .lib2 .lib2-btn:disabled{color:GrayText;border-color:GrayText}}",
   ].join("");
 
   // Inter for DELA. Fonts must load at the page level to reach inside the shadow root.
