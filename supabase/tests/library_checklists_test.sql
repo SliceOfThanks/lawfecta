@@ -1,0 +1,347 @@
+-- Step 109c tests: checklists, links to SOPs and the approval gate, runs (Team work and standalone), the Team work gate,
+-- checklists on gigs, the job run made at signing (one per month for monthly engagements) and the warning at submission.
+-- Run with tools/dbtest.sh. Leaves every switch as it found them, no agency behind and no older-format playbooks.
+\set ON_ERROR_STOP 1
+
+create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
+begin
+  if p is not true then raise exception 'FAILED: %', p_msg; end if;
+end $$;
+
+-- A checklist (or SOP) record in the current format, with its first version
+create or replace function t_ckdoc(p_org uuid, p_by uuid, p_type text, p_title text, p_items jsonb) returns uuid language plpgsql as $$
+declare v_id uuid;
+begin
+  insert into playbooks (org_id, title, request_id, created_by, completeness, doc_type, area_key, lifecycle)
+  values (p_org, p_title, 'ck-' || gen_random_uuid(), p_by, 100, p_type, 'client_intake', 'INT') returning id into v_id;
+  insert into playbook_versions (playbook_id, version, body, created_by)
+  values (v_id, 1, jsonb_build_object('schema', 2, 'type', p_type, 'title', p_title, 'items', p_items), p_by);
+  return v_id;
+end $$;
+
+do $$
+declare
+  v_lib text; v_areas text; v_ck text; v_team text; v_gigs text; v_eng text;
+  own uuid; ed uuid; vw uuid; other uuid; fl uuid; fl2 uuid; org uuid; org2 uuid; ag uuid; org3 uuid;
+  ck uuid; ck2 uuid; sop uuid; sop2 uuid; ock uuid; a1 uuid; a2 uuid; a3 uuid; run1 uuid; run2 uuid; run3 uuid; jr uuid;
+  g uuid; gm uuid; g3 uuid; pr uuid; prm uuid; agr uuid; agm uuid; m1 uuid; m2 uuid; p1 uuid; p2 uuid;
+  r jsonb; t timestamptz; n int; items jsonb;
+begin
+  select state into v_lib from feature_switches where key = 'playbook_library';
+  select state into v_areas from feature_switches where key = 'library_areas';
+  select state into v_ck from feature_switches where key = 'library_checklists';
+  select state into v_team from feature_switches where key = 'team_assignments';
+  select state into v_gigs from feature_switches where key = 'flex_gigs';
+  select state into v_eng from feature_switches where key = 'engagements';
+  perform t_ok(v_ck = 'off', 'the switch library_checklists starts off');
+  perform t_ok((select (value #>> '{}')::int from settings where key = 'library.checklist_max_items') = 100
+    and (select (value #>> '{}')::int from settings where key = 'library.checklist_item_max_chars') = 200
+    and (select value #>> '{}' from settings where key = 'ai.credits.milestones_from_checklist') = 'same_as_gig_draft', 'the settings exist with their values');
+
+  insert into people (bd_member_id, display_name) values (1091101, 'Cora Admin') returning id into own;
+  insert into people (bd_member_id, display_name) values (1091102, 'Cal Editor') returning id into ed;
+  insert into people (bd_member_id, display_name) values (1091103, 'Cia Teammate') returning id into vw;
+  insert into people (bd_member_id, display_name) values (1091104, 'Cy Other') returning id into other;
+  insert into people (bd_member_id, display_name) values (1091105, 'Fay Freelancer') returning id into fl;
+  insert into people (bd_member_id, display_name) values (1091106, 'Fox Freelancer') returning id into fl2;
+  perform dela_ensure_side(own, 'attorney', 'att_pro', 'staff_grant');
+  perform dela_ensure_side(ed, 'attorney', 'att_pro', 'staff_grant');
+  perform dela_ensure_side(vw, 'attorney', 'att_pro', 'staff_grant');
+  perform dela_ensure_side(other, 'attorney', 'att_pro', 'staff_grant');
+  perform dela_ensure_side(fl, 'freelancer', 'fl_pro', 'staff_grant');
+  perform dela_ensure_side(fl2, 'freelancer', 'fl_pro', 'staff_grant');
+  org := dela_side_org(own, 'attorney');
+  org2 := dela_side_org(other, 'attorney');
+  insert into org_members (org_id, person_id, member_role) values (org, ed, 'member'), (org, vw, 'member') on conflict do nothing;
+  insert into library_roles (org_id, person_id, role, added_by) values (org, ed, 'editor', own), (org, vw, 'viewer', own);
+  -- The administrator is a verified attorney; the editor is not
+  insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) values (own, 'ck-l', 'TX', 'CK109', 'CK109', 'Cora Admin', 'video', 'verified');
+  perform t_ok(dela_ck_verified(own) and not dela_ck_verified(ed) and not dela_ck_verified(vw), 'a verified attorney is the one with a license that counts');
+
+  ck := t_ckdoc(org, own, 'checklist', 'New client intake', '[{"id":"i1","text":"Create the matter record","required":true,"role":""},
+    {"id":"i2","text":"Organize the received documents","required":true,"role":""},{"id":"i3","text":"List what is missing","required":false,"role":"Paralegal"},
+    {"id":"i4","text":"Confirm the conflict check","required":true,"role":"attorney_only"}]');
+  sop := t_ckdoc(org, own, 'sop', 'Open a new client matter', '[]');
+  ock := t_ckdoc(org2, other, 'checklist', 'Other firm list', '[{"id":"o1","text":"Other item","required":true,"role":""}]');
+  perform t_ok((select doc_type from playbooks where id = ck) = 'checklist', 'a checklist is a playbook record with type checklist');
+  perform t_ok(dela_ck_items((select body from playbook_versions where playbook_id = ck))->3->>'role' = 'attorney_only', 'items keep their ids, texts and roles');
+
+  -- ---------- Switch off: nothing new answers and nothing is gated ----------
+  update feature_switches set state = 'everyone' where key in ('playbook_library', 'library_areas', 'team_assignments', 'flex_gigs', 'engagements');
+  perform t_ok(dela_ck_link(ed, 'attorney', sop, 'set', ck, false)->>'reason' = 'checklists_off', 'switch off: no link');
+  perform t_ok(dela_ck_run_start(own, 'attorney', 'standalone', ck, 'x')->>'reason' = 'checklists_off', 'switch off: no run');
+  perform t_ok(dela_ck_gig_get(own, 'attorney', gen_random_uuid()) is null, 'switch off: no gig checklist');
+  update feature_switches set state = 'everyone' where key = 'library_checklists';
+  update feature_switches set state = 'off' where key = 'library_areas';
+  perform t_ok(dela_ck_link(ed, 'attorney', sop, 'set', ck, false)->>'reason' = 'checklists_off', 'library_checklists needs library_areas');
+  update feature_switches set state = 'everyone' where key = 'library_areas';
+
+  -- ---------- Linking a checklist to an SOP ----------
+  perform t_ok(dela_ck_link(vw, 'attorney', sop, 'set', ck, false)->>'reason' = 'not_allowed', 'a viewer cannot link');
+  perform t_ok(dela_ck_link(other, 'attorney', sop, 'set', ck, false)->>'reason' = 'not_found', 'another firm gets not_found');
+  perform t_ok(dela_ck_link(ed, 'freelancer', sop, 'set', ck, false)->>'reason' = 'not_found', 'the wrong side gets not_found');
+  perform t_ok(dela_ck_link(ed, 'attorney', ck, 'set', ck, false)->>'reason' = 'sop_only', 'only an SOP gets a link');
+  perform t_ok(dela_ck_link(ed, 'attorney', sop, 'set', sop, false)->>'reason' = 'not_found' or dela_ck_link(ed, 'attorney', sop, 'set', sop, false)->>'reason' = 'not_a_checklist', 'the target must be a checklist');
+  perform t_ok(dela_ck_link(ed, 'attorney', sop, 'set', ock, false)->>'reason' = 'not_found', 'another firm''s checklist cannot be linked');
+  perform t_ok(dela_ck_link(ed, 'attorney', sop, 'required', null, true)->>'reason' = 'no_checklist', 'nothing to require yet');
+  r := dela_ck_link(ed, 'attorney', sop, 'set', ck, false);
+  perform t_ok((r->>'changed')::boolean and (r->'link'->>'pending')::boolean and r->'link'->>'checklist_id' = ck::text, 'the editor links a checklist that has no approved version yet: ' || r::text);
+  perform t_ok(not (dela_ck_link(ed, 'attorney', sop, 'set', ck, null)->>'changed')::boolean, 'the same link again changes nothing');
+  perform t_ok((select count(*) from playbook_activity where playbook_id = sop and action = 'checklist_linked') = 1 and (select count(*) from audit_log where object_id = sop::text and action = 'checklist_link_set') = 1,
+    'one activity line and one audit line');
+  -- The approval gate
+  update playbooks set status = 'in_review' where id = sop;
+  perform t_ok(dela_pb_status(own, sop, 'approve')->>'reason' = 'checklist_not_approved', 'an SOP waits for its linked checklist''s approval');
+  perform t_ok((dela_pb_status(own, ck, 'approve')->>'ok')::boolean, 'the checklist is approved');
+  perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'then the SOP');
+  perform t_ok((select checklist_version from playbook_checklist_links where sop_id = sop and removed_at is null) = 1, 'the waiting link is pinned at approval');
+  perform t_ok((dela_ck_link_for(sop, 1)).checklist_version = 1 and not (dela_ck_link_for(sop, 1)).required, 'the link is recorded with the approved SOP version');
+  -- Require it: the SOP goes back to draft, and the next approval carries it
+  r := dela_ck_link(ed, 'attorney', sop, 'required', null, true);
+  perform t_ok((r->>'changed')::boolean and r->>'status' = 'draft', 'requiring the checklist sends the approved SOP back to draft: ' || r::text);
+  perform t_ok(not (dela_ck_link(ed, 'attorney', sop, 'required', null, true)->>'changed')::boolean, 'the same again changes nothing');
+  perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'approved again');
+  perform t_ok((dela_ck_link_for(sop, 1)).required, 'approved again: required');
+  perform t_ok(dela_ck_link_get(vw, 'attorney', sop)->'approved'->>'required' = 'true' and not (dela_ck_link_get(vw, 'attorney', sop)->>'may_edit')::boolean, 'a reader sees the approved link and may not edit');
+  perform t_ok(dela_ck_link_get(other, 'attorney', sop)->>'reason' = 'not_found', 'another firm does not see the link');
+  begin
+    update playbook_checklist_link_approvals set required = false where sop_id = sop;
+    raise exception 'the approved link changed';
+  exception when others then
+    perform t_ok(sqlerrm = 'append-only', 'the approved link is append-only');
+  end;
+  -- With the switch off an SOP is approved as before, even with an unapproved checklist
+  ck2 := t_ckdoc(org, own, 'checklist', 'Draft list', '[{"id":"d1","text":"Draft item","required":true,"role":""}]');
+  sop2 := t_ckdoc(org, own, 'sop', 'Second SOP', '[]');
+  perform t_ok((dela_ck_link(ed, 'attorney', sop2, 'set', ck2, false)->>'ok')::boolean, 'a second link');
+  update feature_switches set state = 'off' where key = 'library_checklists';
+  perform t_ok((dela_pb_status(own, sop2, 'approve')->>'ok')::boolean, 'switch off: approval as before');
+  update feature_switches set state = 'everyone' where key = 'library_checklists';
+  perform t_ok((dela_ck_link_for(sop2, 1)).id is null, 'no approved version to pin, so nothing is recorded');
+
+  -- ---------- Team work runs ----------
+  insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Smith matter', own, vw, 'accepted') returning id into a1;
+  insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Lee matter', own, vw, 'accepted') returning id into a2;
+  insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Kim matter', own, vw, 'accepted') returning id into a3;
+  r := dela_ck_assignment(vw, 'attorney', a1);
+  perform t_ok((r->>'has_checklist')::boolean and (r->>'required')::boolean and (r->>'may_start')::boolean and r->'run' = 'null'::jsonb, 'the assignment shows its checklist: ' || r::text);
+  perform t_ok(dela_ck_run_start(own, 'attorney', 'assignment', a1, '')->>'reason' = 'assignee_only', 'the assigner does not start it');
+  perform t_ok(dela_ck_run_start(other, 'attorney', 'assignment', a1, '')->>'reason' = 'not_found', 'another firm gets not_found');
+  perform t_ok(dela_ck_run_start(vw, 'freelancer', 'assignment', a1, '')->>'reason' = 'not_found', 'the wrong side gets not_found');
+  r := dela_ck_run_start(vw, 'attorney', 'assignment', a1, '');
+  run1 := (r->'run'->>'id')::uuid;
+  perform t_ok((r->>'ok')::boolean and r->>'duplicate' is null and jsonb_array_length(r->'run'->'items') = 4 and r->'run'->>'access' = 'assignee', 'the assignee starts the checklist: ' || r::text);
+  r := dela_ck_run_start(vw, 'attorney', 'assignment', a1, '');
+  perform t_ok((r->>'duplicate')::boolean and r->'run'->>'id' = run1::text, 'a second start resumes the same run');
+  perform t_ok((select count(*) from checklist_runs where assignment_id = a1) = 1, 'one run per assignment');
+  -- The Team work gate
+  r := dela_team_act(vw, a1, 'submit', '', null);
+  perform t_ok(r->>'reason' = 'checklist_open' and r->'item'->>'id' = 'i1', 'a required checklist stops "done": ' || r::text);
+  r := dela_team_act(vw, a3, 'submit', '', null);
+  perform t_ok(r->>'reason' = 'checklist_open' and r->'item'->>'id' = 'i1', 'also before the run is started');
+  -- Ticks: the wanted state and the revision the page saw
+  r := dela_ck_item_set(vw, 'attorney', run1, 'i1', 'done', 0);
+  perform t_ok((r->>'changed')::boolean and r->'item'->>'state' = 'done' and (r->'item'->>'revision')::int = 1 and r->'item'->>'by' = 'Cia Teammate', 'a tick: ' || r::text);
+  r := dela_ck_item_set(vw, 'attorney', run1, 'i1', 'done', 0);
+  perform t_ok((r->>'ok')::boolean and not (r->>'changed')::boolean and (r->'item'->>'revision')::int = 1, 'a double click changes nothing');
+  r := dela_ck_item_set(vw, 'attorney', run1, 'i1', 'open', 0);
+  perform t_ok(r->>'reason' = 'stale' and r->'item'->>'state' = 'done' and (r->'item'->>'revision')::int = 1, 'an old revision gets the saved state back');
+  perform t_ok((dela_ck_item_set(vw, 'attorney', run1, 'i1', 'open', 1)->'item'->>'revision')::int = 2, 'untick with the right revision');
+  perform t_ok((dela_ck_item_set(vw, 'attorney', run1, 'i1', 'done', 2)->'item'->>'revision')::int = 3, 'tick again');
+  perform t_ok(dela_ck_item_set(vw, 'attorney', run1, 'i4', 'done', 0)->>'reason' = 'attorney_only', 'a team member cannot tick an attorney-only item');
+  perform t_ok(dela_ck_item_set(ed, 'attorney', run1, 'i4', 'done', 0)->>'reason' = 'attorney_only', 'an editor who is not a verified attorney cannot either');
+  perform t_ok(dela_ck_item_set(ed, 'attorney', run1, 'i2', 'done', 0)->>'reason' = 'assignee_only', 'an editor does not tick the assignee''s items');
+  perform t_ok(dela_ck_item_set(other, 'attorney', run1, 'i2', 'done', 0)->>'reason' = 'not_found', 'another firm cannot tick');
+  perform t_ok(dela_ck_item_set(vw, 'attorney', run1, 'zz', 'done', 0)->>'reason' = 'not_found', 'an unknown item');
+  perform t_ok(dela_ck_item_set(vw, 'attorney', run1, 'i2', 'maybe', 0)->>'reason' = 'bad_state', 'a bad state');
+  perform t_ok((dela_ck_item_set(own, 'attorney', run1, 'i4', 'done', 0)->>'changed')::boolean, 'the verified attorney of the firm records the attorney-only item');
+  r := dela_ck_run_complete(vw, 'attorney', run1);
+  perform t_ok(r->>'reason' = 'required_open' and r->'item'->>'id' = 'i2', 'complete names the next open required item: ' || r::text);
+  perform t_ok(dela_ck_run_complete(own, 'attorney', run1)->>'reason' = 'assignee_only', 'only the assignee completes');
+  perform t_ok((dela_ck_item_set(vw, 'attorney', run1, 'i2', 'done', 0)->>'changed')::boolean, 'the last required item');
+  r := dela_ck_run_complete(vw, 'attorney', run1);
+  perform t_ok((r->>'ok')::boolean and r->'run'->>'state' = 'completed' and r->'run'->>'completed_by' = 'Cia Teammate', 'completed without the optional item');
+  perform t_ok((dela_ck_run_complete(vw, 'attorney', run1)->>'duplicate')::boolean, 'complete twice');
+  perform t_ok(dela_ck_item_set(vw, 'attorney', run1, 'i3', 'done', 0)->>'reason' = 'run_completed', 'a completed run is read-only');
+  perform t_ok((select count(*) from checklist_run_history where run_id = run1) = 7, 'every change is a history line (start, 5 ticks, completion)');
+  begin
+    delete from checklist_run_history where run_id = run1;
+    raise exception 'history deleted';
+  exception when others then
+    perform t_ok(sqlerrm = 'append-only', 'the run history is append-only');
+  end;
+  perform t_ok((dela_team_act(vw, a1, 'submit', '', null)->>'ok')::boolean, 'the completed checklist lets the work be submitted');
+  perform t_ok((dela_team_act(own, a1, 'approve', '', null)->>'ok')::boolean, 'and approved');
+  -- The assigner cannot approve over an open required checklist
+  update team_assignments set status = 'submitted' where id = a2;
+  perform t_ok(dela_team_act(own, a2, 'approve', '', null)->>'reason' = 'checklist_open', 'approval waits for the checklist too');
+  -- Switch off: nothing is gated
+  update feature_switches set state = 'off' where key = 'library_checklists';
+  perform t_ok((dela_team_act(vw, a3, 'submit', '', null)->>'ok')::boolean, 'switch off: the work is submitted as before');
+  perform t_ok(dela_ck_run_get(vw, 'attorney', run1)->>'reason' = 'checklists_off', 'switch off: the run is stored but not shown');
+  update feature_switches set state = 'everyone' where key = 'library_checklists';
+  perform t_ok((dela_ck_run_get(vw, 'attorney', run1)->>'ok')::boolean, 'switch on again: it shows');
+  perform t_ok(dela_ck_run_get(ed, 'attorney', run1)->'run'->>'access' = 'reader' and dela_ck_run_get(other, 'attorney', run1)->>'reason' = 'not_found', 'an editor reads it, another firm does not');
+
+  -- ---------- Standalone runs ----------
+  r := dela_ck_run_start(vw, 'attorney', 'standalone', ck, 'req-1');
+  run2 := (r->'run'->>'id')::uuid;
+  perform t_ok((r->>'ok')::boolean and r->'run'->>'access' = 'starter', 'a reader starts a new checklist: ' || r::text);
+  perform t_ok(dela_ck_run_start(vw, 'attorney', 'standalone', ck, 'req-1')->'run'->>'id' = run2::text, 'the same click twice is one run');
+  run3 := (dela_ck_run_start(vw, 'attorney', 'standalone', ck, 'req-2')->'run'->>'id')::uuid;
+  perform t_ok(run3 <> run2, 'another click is another run');
+  perform t_ok(dela_ck_run_start(other, 'attorney', 'standalone', ck, 'req-3')->>'reason' = 'not_found', 'another firm cannot run it');
+  perform t_ok(dela_ck_run_start(vw, 'attorney', 'standalone', sop, 'req-3')->>'reason' = 'not_found', 'an SOP is not run as a checklist');
+  perform t_ok(dela_ck_run_start(vw, 'attorney', 'standalone', ck2, 'req-3')->>'reason' = 'checklist_not_approved', 'a checklist with no approved version cannot run');
+  perform t_ok(dela_ck_item_set(ed, 'attorney', run2, 'i1', 'done', 0)->>'reason' = 'not_allowed', 'only the starter ticks a standalone run');
+  r := dela_ck_page(vw, 'attorney', ck);
+  perform t_ok((r->>'may_start')::boolean and r->'sops'->0->>'id' = sop::text and jsonb_array_length(r->'runs') = 3, 'the checklist page: linked SOPs and runs: ' || r::text);
+  perform t_ok(dela_ck_page(other, 'attorney', ck)->>'reason' = 'not_found', 'another firm does not see the page');
+  -- Edits never change a run: version 2 of the checklist
+  insert into playbook_versions (playbook_id, version, body, created_by) values (ck, 2, jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'New client intake',
+    'items', '[{"id":"i1","text":"Create the matter record in Clio","required":true,"role":""},{"id":"i2","text":"Organize the received documents","required":true,"role":""},
+    {"id":"i3","text":"List what is missing","required":false,"role":""},{"id":"i4","text":"Confirm the conflict check","required":true,"role":"attorney_only"},
+    {"id":"i5","text":"Prepare a packet for attorney review","required":true,"role":""}]'::jsonb), own);
+  update playbooks set current_version = 2, status = 'in_review' where id = ck;
+  perform t_ok((dela_pb_status(own, ck, 'approve')->>'ok')::boolean, 'version 2 approved');
+  perform t_ok(dela_ck_run_get(vw, 'attorney', run2)->'run'->'items'->0->>'text' = 'Create the matter record' and jsonb_array_length(dela_ck_run_get(vw, 'attorney', run2)->'run'->'items') = 4,
+    'an open run keeps its pinned version');
+  r := dela_ck_link_get(ed, 'attorney', sop);
+  perform t_ok((r->'link'->>'newer')::boolean and (r->'link'->>'checklist_version')::int = 1, 'the SOP page offers the newer version');
+  r := dela_ck_link(ed, 'attorney', sop, 'newer', null, null);
+  perform t_ok((r->>'changed')::boolean and (r->'link'->>'checklist_version')::int = 2, 'use the newer version: ' || r::text);
+  perform t_ok(not (dela_ck_link(ed, 'attorney', sop, 'newer', null, null)->>'changed')::boolean, 'twice changes nothing');
+  perform t_ok((dela_pb_status(own, sop, 'approve')->>'ok')::boolean, 'approved again with the newer version');
+  perform t_ok((dela_ck_link_for(sop, 1)).checklist_version = 2, 'approved with version 2');
+  -- Archived: no new run, old runs still read
+  perform t_ok((dela_pb_status(own, ck2, 'archive')->>'ok')::boolean, 'archive a checklist');
+  perform t_ok(dela_ck_link(ed, 'attorney', sop2, 'set', ck2, true)->>'reason' = 'checklist_archived', 'an archived checklist cannot be linked');
+
+  -- ---------- A gig with the checklist ----------
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
+  values (org, own, sop, 1, 'Intake help', 50000, 90000, 'ck-g1', '{"task":"Intake"}') returning id into g;
+  perform t_ok(dela_ck_gig_attach(ed, 'attorney', g, null)->>'reason' = 'not_found', 'a member who does not manage gigs cannot attach');
+  perform t_ok(dela_ck_gig_attach(other, 'attorney', g, null)->>'reason' = 'not_found', 'another firm cannot attach');
+  perform t_ok(dela_ck_gig_attach(own, 'attorney', g, ock)->>'reason' = 'not_found', 'another firm''s checklist cannot be attached');
+  perform t_ok(dela_ck_gig_attach(own, 'attorney', g, sop)->>'reason' = 'not_a_checklist', 'an SOP is not a checklist');
+  r := dela_ck_gig_attach(own, 'attorney', g, null);
+  perform t_ok((r->>'changed')::boolean and (r->'checklist'->>'from_sop')::boolean and (r->'checklist'->>'checklist_version')::int = 2 and (r->'checklist'->>'freelancer_items')::int = 4,
+    'the checklist linked to the SOP is brought in: ' || r::text);
+  perform t_ok((select x->>'scope' from jsonb_array_elements(r->'checklist'->'items') x where x->>'id' = 'i4') = 'firm', 'the attorney-only item stays with the firm');
+  perform t_ok(not (dela_ck_gig_attach(own, 'attorney', g, null)->>'changed')::boolean, 'attaching twice changes nothing');
+  t := (r->'checklist'->>'updated_at')::timestamptz;
+  perform t_ok(dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","scope":"everyone"}]', t)->>'reason' = 'bad_scope', 'a bad scope');
+  perform t_ok(dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","milestone":1.5}]', t)->>'reason' = 'bad_milestone', 'a milestone that is not a whole number');
+  perform t_ok(dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","milestone":100}]', t)->>'reason' = 'bad_milestone', 'a milestone out of range');
+  perform t_ok(dela_ck_gig_update(own, 'attorney', g, '[{"id":"q1","milestone":0}]', t)->>'reason' = 'unknown_item', 'an unknown item');
+  r := dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","milestone":0},{"id":"i2","milestone":0},{"id":"i3","milestone":1},{"id":"i5","milestone":1},{"id":"i4","scope":"freelancer","milestone":0}]', t);
+  perform t_ok((r->>'changed')::boolean and (select x->>'scope' from jsonb_array_elements(r->'checklist'->'items') x where x->>'id' = 'i4') = 'firm'
+    and (select x->'milestone' from jsonb_array_elements(r->'checklist'->'items') x where x->>'id' = 'i4') = 'null'::jsonb, 'grouping saved; the attorney-only item is forced to the firm: ' || r::text);
+  perform t_ok(dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","milestone":1}]', t)->>'reason' = 'stale', 'an old copy of the page is stale');
+  t := (r->'checklist'->>'updated_at')::timestamptz;
+  -- Posting with every item kept by the firm is refused
+  r := dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","scope":"firm"},{"id":"i2","scope":"firm"},{"id":"i3","scope":"firm"},{"id":"i5","scope":"firm"}]', t);
+  perform t_ok(dela_gig_publish(own, g)->>'reason' = 'checklist_no_scope', 'no posting with an empty freelancer scope');
+  r := dela_ck_gig_update(own, 'attorney', g, '[{"id":"i1","scope":"freelancer","milestone":0},{"id":"i2","scope":"freelancer","milestone":0},{"id":"i3","scope":"freelancer","milestone":1},{"id":"i5","scope":"freelancer","milestone":1}]', null);
+  perform t_ok((r->'checklist'->>'freelancer_items')::int = 4, 'back to four freelancer items');
+  perform t_ok(dela_ck_gig_get(fl2, 'freelancer', g) is null, 'a freelancer with no access to the gig gets nothing');
+
+  -- ---------- Signed: the job run ----------
+  insert into proposals (gig_id, freelancer_id, status) values (g, fl, 'selected') returning id into pr;
+  insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents, status, version) values (g, pr, org, own, fl, 100000, 'signing', 1) returning id into agr;
+  insert into milestones (agreement_id, seq, title, amount_cents, from_version) values (agr, 1, 'Matter set up', 50000, 1) returning id into m1;
+  insert into milestones (agreement_id, seq, title, amount_cents, from_version) values (agr, 2, 'Intake packet ready for review', 50000, 1) returning id into m2;
+  r := dela_ck_gig_get(fl, 'freelancer', g);
+  perform t_ok(not (r->>'full')::boolean and r->'checklist' = '{"title": "New client intake", "freelancer_items": 4}'::jsonb, 'before signing the freelancer sees only the title and the count: ' || r::text);
+  perform t_ok(not exists (select 1 from checklist_runs where agreement_id = agr), 'no run before both signed');
+  update agreements set status = 'signed', signed_at = now() where id = agr;
+  select id into jr from checklist_runs where occurrence_key = 'job:' || agr;
+  perform t_ok(jr is not null, 'both signed: the job run is made');
+  update agreements set signed_at = now() + interval '1 second' where id = agr;
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agr) = 1, 'one run per job');
+  perform t_ok(dela_ck_gig_attach(own, 'attorney', g, ck)->>'reason' = 'gig_signed' and dela_ck_gig_update(own, 'attorney', g, '[]', null)->>'reason' = 'gig_signed'
+    and dela_ck_gig_remove(own, 'attorney', g)->>'reason' = 'gig_signed', 'after signing the gig''s checklist is fixed');
+  r := dela_ck_job(fl, 'freelancer', agr);
+  perform t_ok((r->>'has_checklist')::boolean and jsonb_array_length(r->'run'->'items') = 4 and not exists (select 1 from jsonb_array_elements(r->'run'->'items') x where x->>'id' = 'i4')
+    and r->'run'->'firm' = 'null'::jsonb, 'the freelancer gets only their items: ' || r::text);
+  perform t_ok(r->'run'->'progress'->0->>'title' = 'Matter set up' and (r->'run'->'progress'->0->>'total')::int = 2 and (r->'run'->'progress'->1->>'total')::int = 2, 'progress by milestone');
+  r := dela_ck_job(own, 'attorney', agr);
+  perform t_ok(r->>'role' = 'client' and jsonb_array_length(r->'run'->'items') = 5 and (r->'run'->'firm'->>'total')::int = 1, 'the client sees every item and the firm''s count');
+  perform t_ok(dela_ck_job(fl2, 'freelancer', agr)->>'reason' = 'not_found' and dela_ck_job(other, 'attorney', agr)->>'reason' = 'not_found' and dela_ck_job(ed, 'attorney', agr)->>'reason' = 'not_found',
+    'a freelancer not on the job, another firm and a plain member get nothing');
+  perform t_ok(dela_ck_job(fl, 'attorney', agr)->>'reason' = 'not_found', 'the freelancer from the attorney side gets nothing');
+  perform t_ok((dela_ck_item_set(fl, 'freelancer', jr, 'i1', 'done', 0)->>'changed')::boolean, 'the freelancer ticks their item');
+  perform t_ok(dela_ck_item_set(fl, 'freelancer', jr, 'i4', 'done', 0)->>'reason' = 'not_found', 'the firm''s item does not exist for the freelancer');
+  perform t_ok(dela_ck_item_set(own, 'attorney', jr, 'i2', 'done', 0)->>'reason' = 'freelancer_item', 'the client does not tick the freelancer''s items');
+  perform t_ok((dela_ck_item_set(own, 'attorney', jr, 'i4', 'done', 0)->>'changed')::boolean, 'the verified attorney ticks the firm''s attorney-only item');
+  perform t_ok(dela_ck_item_set(fl2, 'freelancer', jr, 'i2', 'done', 0)->>'reason' = 'not_found', 'a freelancer not on the job cannot tick');
+  perform t_ok(dela_ck_run_complete(fl, 'freelancer', jr)->>'reason' = 'not_for_jobs', 'a job has no "Complete checklist"');
+  perform t_ok((dela_ck_job(fl, 'freelancer', agr)->'run'->'progress'->0->>'done')::int = 1, 'one of two done in the first milestone');
+  -- Later edits of the Library checklist never change the job
+  insert into playbook_versions (playbook_id, version, body, created_by) values (ck, 3, jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'Changed', 'items', '[{"id":"z1","text":"Only item","required":true,"role":""}]'::jsonb), own);
+  update playbooks set current_version = 3, status = 'in_review' where id = ck;
+  perform t_ok((dela_pb_status(own, ck, 'approve')->>'ok')::boolean, 'version 3 approved');
+  perform t_ok(jsonb_array_length(dela_ck_job(fl, 'freelancer', agr)->'run'->'items') = 4, 'the running job keeps its saved copy');
+  -- The warning at "Submit for review": stored, never a block
+  update milestones set status = 'in_progress' where id in (m1, m2);
+  insert into milestone_submissions (milestone_id, n, statement, request_id, submitted_by) values (m1, 1, 'The matter record is made.', 'ck-s1', fl);
+  perform t_ok((select checklist_open from milestone_submissions where milestone_id = m1) = '[{"id": "i2", "text": "Organize the received documents"}]'::jsonb, 'the open required item is stored with the submission');
+  insert into milestone_submissions (milestone_id, n, statement, request_id, submitted_by) values (m2, 1, 'The packet is ready.', 'ck-s2', fl);
+  perform t_ok((select jsonb_array_length(checklist_open) from milestone_submissions where milestone_id = m2) = 1, 'optional items do not warn');
+  perform t_ok(dela_ck_submission_warning(own, 'attorney', (select id from milestone_submissions where milestone_id = m1))->0->>'id' = 'i2', 'the attorney''s review shows the warning');
+  perform t_ok(dela_ck_submission_warning(fl2, 'freelancer', (select id from milestone_submissions where milestone_id = m1)) = '[]'::jsonb, 'nobody else gets it');
+  perform t_ok(jsonb_array_length(dela_ck_job(own, 'attorney', agr)->'warnings') = 2, 'the job card lists the warnings');
+  update agreements set status = 'canceled' where id = agr;
+  perform t_ok(dela_ck_item_set(fl, 'freelancer', jr, 'i2', 'done', 0)->>'reason' = 'job_closed', 'a closed job''s checklist no longer changes');
+
+  -- ---------- Monthly: one run per month ----------
+  insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public, kind)
+  values (org, own, sop, 1, 'Monthly intake', 50000, 90000, 'ck-g2', '{"task":"Intake"}', 'monthly') returning id into gm;
+  perform t_ok((dela_ck_gig_attach(own, 'attorney', gm, ck)->>'ok')::boolean, 'a checklist on a monthly gig');
+  insert into proposals (gig_id, freelancer_id, status) values (gm, fl, 'selected') returning id into prm;
+  insert into agreements (gig_id, proposal_id, attorney_org, attorney_person, freelancer_person, total_cents, status, version) values (gm, prm, org, own, fl, 60000, 'signing', 1) returning id into agm;
+  perform t_ok((select kind from agreements where id = agm) = 'monthly', 'a monthly agreement');
+  update agreements set status = 'signed', signed_at = now() where id = agm;
+  select mp.id into p1 from monthly_periods mp where mp.agreement_id = agm and mp.n = 1;
+  perform t_ok(p1 is not null and exists (select 1 from checklist_runs where occurrence_key = 'period:' || p1), 'month 1 gets its run');
+  perform t_ok(not exists (select 1 from checklist_runs where occurrence_key = 'job:' || agm), 'no job-wide run for a monthly engagement');
+  insert into monthly_periods (agreement_id, n, price_cents, status) values (agm, 2, 60000, 'due') returning id into p2;
+  perform t_ok((select count(*) from checklist_runs where agreement_id = agm) = 2, 'month 2 starts fresh');
+  r := dela_ck_job(fl, 'freelancer', agm);
+  perform t_ok((r->'run'->>'period_n')::int = 2 and jsonb_array_length(r->'runs') = 2 and jsonb_array_length(r->'run'->'items') = 1, 'the card shows the latest month and the earlier ones: ' || r::text);
+
+  -- ---------- A removed team member ----------
+  update org_members set status = 'removed' where org_id = org and person_id = vw;
+  perform t_ok(dela_ck_run_get(vw, 'attorney', run2)->>'reason' = 'not_found', 'a removed team member sees nothing');
+  update org_members set status = 'active' where org_id = org and person_id = vw;
+
+  -- ---------- An agency's checklists (the freelancer side); rolled back, so no agency is left behind ----------
+  begin
+    update feature_switches set state = 'everyone' where key = 'agency_hiring';
+    insert into people (bd_member_id, display_name) values (1091107, 'Gil Agency') returning id into ag;
+    perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
+    insert into organizations (kind, name, owner_person_id) values ('agency', 'Gil Agency LLC', ag) returning id into org3;
+    ck2 := t_ckdoc(org3, ag, 'checklist', 'Agency list', '[{"id":"a1","text":"Agency item","required":true,"role":""}]');
+    sop2 := t_ckdoc(org3, ag, 'sop', 'Agency SOP', '[]');
+    perform t_ok(dela_ck_link(ag, 'attorney', sop2, 'set', ck2, false)->>'reason' = 'not_found', 'the attorney side cannot link in an agency''s Library');
+    perform t_ok((dela_ck_link(ag, 'freelancer', sop2, 'set', ck2, false)->>'changed')::boolean, 'the agency owner links from the freelancer side');
+    perform t_ok(dela_ck_link(own, 'attorney', sop2, 'remove', null, null)->>'reason' = 'not_found', 'an attorney of another firm cannot touch it');
+    raise exception using errcode = 'CK001', message = 'roll back the agency block';
+  exception when sqlstate 'CK001' then null;
+  end;
+  perform t_ok(not exists (select 1 from organizations where name = 'Gil Agency LLC'), 'the agency block left nothing behind');
+
+  -- Remove a link: a record stays
+  perform t_ok((dela_ck_link(ed, 'attorney', sop, 'remove', null, null)->>'changed')::boolean and not (dela_ck_link(ed, 'attorney', sop, 'remove', null, null)->>'changed')::boolean, 'remove once');
+  perform t_ok((select count(*) from playbook_checklist_links where sop_id = sop and removed_at is not null) >= 1, 'the removed link is kept as a record');
+
+  update playbooks set doc_type = 'sop' where org_id in (org, org2) and doc_type is null;
+  update feature_switches set state = v_ck where key = 'library_checklists';
+  update feature_switches set state = v_eng where key = 'engagements';
+  update feature_switches set state = v_gigs where key = 'flex_gigs';
+  update feature_switches set state = v_team where key = 'team_assignments';
+  update feature_switches set state = v_areas where key = 'library_areas';
+  update feature_switches set state = v_lib where key = 'playbook_library';
+end $$;
+drop function t_ckdoc(uuid, uuid, text, text, jsonb);
+select 'library checklists tests passed' as result;

@@ -468,6 +468,29 @@
       source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
       source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
       bad_version: "That version of the playbook is not there. Reload the page and try again.",
+      checklists_off: "Checklists are not turned on.",
+      checklist_not_approved: "Approve the checklist before approving this SOP.",
+      checklist_archived: "This checklist is archived. Choose another checklist, or ask your Library administrator to restore it.",
+      not_a_checklist: "That playbook is not a checklist. Choose a checklist.",
+      sop_only: "Only an SOP can have a linked checklist.",
+      no_checklist: "There is no checklist here. Add one first.",
+      no_linked_checklist: "The SOP this gig uses has no approved linked checklist. Choose a checklist from the Library instead.",
+      checklist_type_fixed: "A checklist stays a checklist, and other playbooks cannot become one. Create a new checklist instead.",
+      checklist_open: "Complete the checklist before marking this work done.",
+      required_open: "A required item is still open. Tick it before completing the checklist.",
+      run_completed: "This checklist is completed. It is a dated record and cannot be changed.",
+      assignee_only: "Only the person this work is assigned to can do this.",
+      attorney_only: "Only a verified attorney of the firm can tick this item.",
+      freelancer_item: "This item is the freelancer's. The freelancer ticks it on their side of the job.",
+      not_for_jobs: "A job's checklist has no separate completion. The milestone review closes the work.",
+      job_closed: "This job is closed, so its checklist can no longer change.",
+      gig_signed: "The agreement for this gig is signed, so its checklist is fixed. Changes apply to your next gig.",
+      checklist_no_scope: "Choose at least one checklist item for the freelancer, or remove the checklist, before posting.",
+      unknown_item: "That item is not on this checklist. Reload the page and try again.",
+      bad_scope: "Choose \"Freelancer does this\" or \"Stays with the firm\".",
+      bad_milestone: "Choose one of the gig's milestones.",
+      bad_state: "That change is not possible. Reload the page and try again.",
+      bad_kind: "That change is not possible. Reload the page and try again.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
@@ -1262,6 +1285,31 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
     "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +
     ".lib2-pickrow,.lib2-note,.lib2-ask,.lib2-srccard,.lib2-src{border:1px solid CanvasText}.lib2-pickrow.gone{border:2px solid Mark}.dela .lib2 .lib2-btn:disabled{color:GrayText;border-color:GrayText}}",
+    // Step 109c: checklists (switch library_checklists). The app's own tokens, and status colours for light and dark.
+    ".ck{--ck-err:#a12339;--ck-errbg:#fdedf0;--ck-ok:#225839;--ck-okbg:#e7f4eb;--ck-warn:#79411b;--ck-warnbg:#fff1db}" +
+    D.darkCss(".ck{--ck-err:#ffb0bb;--ck-errbg:#492631;--ck-ok:#a9e1ba;--ck-okbg:#203c2f;--ck-warn:#ffcd90;--ck-warnbg:#493221}") +
+    ".ck .ck-sr,.ck-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
+    ".ck-h1{margin:8px 0 4px;overflow-wrap:anywhere}.ck-h3{margin:14px 0 6px;font-size:16px}.ck-k{display:block;font-weight:700;margin:0 0 4px}.ck-field{margin:10px 0}" +
+    ".ck .ck-in{width:100%;box-sizing:border-box;min-height:40px}.ck .ck-sel{max-width:100%;min-height:40px}.ck-meta{font-size:13px;color:var(--muted)}.ck-prog{margin:6px 0}" +
+    ".ck-list{list-style:none;margin:8px 0;padding:0}.ck-row{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}" +
+    ".ck-rowacts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}.ck-rowacts label,.ck-tick{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;min-height:40px}" +
+    ".ck-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ck-pick label{font-weight:400;margin:0}" +
+    ".ck-err,.ck-warn,.ck-okline{border-radius:8px;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere}.ck-err{color:var(--ck-err);background:var(--ck-errbg)}.ck-warn{color:var(--ck-warn);background:var(--ck-warnbg)}.ck-okline{color:var(--ck-ok);background:var(--ck-okbg)}" +
+    ".ck-err[hidden],.ck-warn[hidden]{display:none}.ck-err .linkish,.ck-warn .linkish{color:inherit;text-decoration:underline}" +
+    ".ck-items,.ck-plain{list-style:none;margin:6px 0;padding:0}.ck-plain li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ck-plain li:first-child{border-top:0}" +
+    ".ck-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.ck-item:first-child{border-top:0}" +
+    ".ck-item input[type=checkbox]{width:22px;height:22px;margin:2px 0 0;flex:none}.ck-itxt{flex:1 1 auto;min-width:0}.ck-itxt label{font-weight:400;margin:0;overflow-wrap:anywhere;cursor:pointer}" +
+    ".ck-item input:disabled+.ck-itxt label{cursor:default}.ck-tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px}" +
+    ".ck-bar{height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin:4px 0 8px}.ck-bar span{display:block;height:100%;background:var(--ok)}" +
+    ".ck-ms{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)}.ck-ms h4{margin:0;font-size:15px;overflow-wrap:anywhere}" +
+    ".ck-read{margin:8px 0;padding-left:24px}.ck-read li{padding:4px 0;overflow-wrap:anywhere}.ck-notes{margin:6px 0;padding-left:20px}" +
+    ".ck-gitems{margin:8px 0;padding-left:22px}.ck-gitem{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ck-gitem:first-child{border-top:0}.ck-gitem p{margin:4px 0 0}" +
+    ".ck-scope{display:flex;flex-wrap:wrap;gap:4px 16px;border:0;padding:0;margin:6px 0 0;min-width:0}.ck-scope label{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;min-height:40px}" +
+    ".ck-sugg{margin-top:12px;padding:12px;border-radius:12px}.ck-moverow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}" +
+    ".ck-earlier{margin-top:10px}.ck-jump{margin:6px 0}.ck-pair{container-type:inline-size}" +
+    "@container (min-width:880px){.ck-pairin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:16px;align-items:start}.ck-pairin>.card{margin:0}.ck-pair .ck-jump{display:none}}" +
+    "@container (min-width:900px){.dp-main .ck-jump{display:none}}" +
+    "@media (forced-colors:active){.ck-row,.ck-err,.ck-warn,.ck-okline,.ck-tag{border:1px solid CanvasText}.ck-bar span{background:Highlight}}",
   ].join("");
 
   // Inter for DELA. Fonts must load at the page level to reach inside the shadow root.
