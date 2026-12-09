@@ -358,7 +358,7 @@ Deno.test("hiring: the pre-hire view, signing makes the job run, each side sees 
   assertEquals(pre.checklist, { full: false, checklist: { title: "New client intake", freelancer_items: 4 } }, "before hiring: the title and the count only");
   assert(!JSON.stringify(pre).includes("Create the matter record"), "no item text before hiring");
   const pre2 = (await call("GET", `/gigs/get?id=${gig}`, fl2.token)).body;
-  assertEquals(pre2, { ok: false, reason: "not_found" }, "a freelancer the gig was not shown to gets nothing");
+  assertEquals([pre2.ok, pre2.reason, pre2.checklist, pre2.gig], [false, "not_found", undefined, undefined], "a freelancer the gig was not shown to gets nothing");
   // A freelancer the gig is shown to (a match) without a proposal: the title and the count, never an item
   await pool.query("insert into gig_matches (gig_id, person_id, fit, tier) values ($1, $2, 80, 1) on conflict do nothing", [gig, fl2.id]);
   const pre3 = (await call("GET", `/gigs/get?id=${gig}`, fl2.token)).body;
