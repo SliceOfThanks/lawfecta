@@ -138,11 +138,12 @@ Deno.test("an answer that is not a profile is refused, and an outage says so", a
 Deno.test("a draft never leaves Experience empty when the member described their work", async () => {
   assertEquals(experienceFromNotes(NOTES, ["Clio"]), "I have been a litigation paralegal for eight years at small firms in Texas.\nI draft discovery and prepare e-filings.", "a price is left out");
   assertEquals(experienceFromNotes("Paralegal at a firm on 1200 Main Street. Email me at a@b.co please. Visit www.example.org today. I organize trial binders for litigators.", []), "I organize trial binders for litigators.", "an address, contact details and a link are left out");
+  assertEquals(experienceFromNotes("I drafted the discovery in Smith v. Jones last spring. I prepared the Garcia family's filings for Maria Garcia. I returned to work after cancer treatment and a diagnosis. Paralegal since 2018 at a family law firm. I manage email intake for attorneys.", []), "Paralegal since 2018 at a family law firm.\nI manage email intake for attorneys.", "case names, people's names and health details are left out; a year and email intake stay");
   assertEquals(experienceFromNotes("I use Clio and Smokeball.", []), "");
   answer = { headline: "Litigation paralegal", summary: "I support small firms.", experience: "", software: ["Clio"], skills: [], services: [] };
   const fl5 = await member(5, "fl_free");
-  const r = (await call("POST", "/start/draft", fl5.token, { notes: NOTES })).body;
-  answer = null;
+  let r: Record<string, any>;
+  try { r = (await call("POST", "/start/draft", fl5.token, { notes: NOTES })).body; } finally { answer = null; }
   assertEquals(r.ok, true, JSON.stringify(r));
   assert(r.draft.experience.includes("I draft discovery and prepare e-filings."), r.draft.experience);
   assert(!/I use Clio/.test(r.draft.experience), r.draft.experience);

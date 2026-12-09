@@ -87,7 +87,7 @@ NEW FREELANCER (create the account once; you stay logged in as this account unti
     Expect: the grey line under it starts with "Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed."
     Expect: the profile shows the same round photo, the name Marisol Tavera, and "LinkedIn check in progress". It does NOT show "Not taking new work right now" and does NOT show "LinkedIn check not completed".
     Write down: every line near the name at the top of the profile, word for word.
-    Do: click the tab "Experience" in the row of tabs under the top of the profile.
+    Do: click "Experience" in the short row of words inside the profile itself, just under the name and photo ("Overview" is the first of them). This row belongs to the profile, not to the menu on the left.
     Expect: under the heading "Professional experience" there is text about the work, and no line that only lists tools. In the row labelled "Software", "Microsoft 365" is listed with Clio.
     Write down: the text under "Professional experience" and the names in the "Software" row.
 15. Do: click "Edit profile", the outlined button in the bar at the top of the view.

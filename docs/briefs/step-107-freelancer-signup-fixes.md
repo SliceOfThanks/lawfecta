@@ -51,7 +51,7 @@ docs/help/articles/freelancer/get-started-freelancer.md (switch guided_onboardin
 ## Questions to make it better (acceleration mode: answered by Claude, Stacey may ask for a revision)
 1. Q: Should DELA write the last name back to the listing? A: No. The listing form comes before DELA is ever opened, so the fix has to be on the website's form. It goes in the website connector prompt, which asks the connector to report what it found.
 2. Q: Copy the listing photo into DELA, or link to the website's picture? A: Copy it into the member's own private folder. It then shows everywhere DELA already shows photos (Profile, Preview profile, Talent, proposals) with no other change, and it keeps working if the website changes the picture's address.
-3. Q: Which listing field holds the photo? A: Michelle's listing serves it as /pictures/profile/pimage-2384-238-photo.webp. DELA reads image_main_file, then profile_photo, and accepts a whole address, a path or only the file name.
+3. Q: Which listing field holds the photo? A: Michelle's listing serves it as an address under /pictures/profile/. DELA reads image_main_file, then profile_photo, and accepts a whole address, a path or only the file name.
 4. Q: When the listing photo changes, should DELA follow? A: Yes, while the member has not uploaded their own photo in DELA or picked a ready-made picture. Those are never replaced.
 5. Q: Where does a member with no photo choose one? A: On "Get started" and the Profile page: "Upload a photo" beside the ready-made pictures, shown open.
 6. Q: How is a zone outside the US kept? A: As "Outside the US: Asia/Manila" in the same time zone box, so every screen that shows the time zone keeps working. It is shown as "Manila time (UTC+8)".
@@ -93,3 +93,11 @@ ChatGPT ran the test with a new account (Lina Castellvi, member 2395). Each FAIL
 - Confusing: "LinkedIn check not completed" and "Finish the steps on the profile form first" while the check was with the Team. Fixed: "LinkedIn check in progress", and the owner's bar says the check is with the Lawfecta Team.
 - The "Also update my Lawfecta directory listing" box ticked by default: intended. No change.
 Retest: docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md.
+
+## AI review (issue 38, 317ef87..e67e384) and what was done
+Released as e67e384 (api 211, no migration). No Must fix items. Security and payments: no problems. Done in the next version:
+- The Experience safety net copies a member's sentence only when it holds no price, contact details, link, address, case name ("v.", "vs"), person's or client's name, health word, or anything the sensitive-data patterns find. "Smith v. Jones" is no longer split into two sentences. A year (2018) and words such as "email intake" are allowed.
+- A tool name that is also an everyday word ("box", "scribe") is moved to the tools only when written as the product (capitalized).
+- Tests: the "Not taking new work right now" badge still shows for a member who chose it; the owner's bar sentence is checked word for word in each case; the test that swaps the AI answer always puts it back.
+- The retest file says where the profile's own "Experience" tab is.
+- A real member's last name and photo address were removed from the handoff note and the brief (they stay in older commits of the file history).
