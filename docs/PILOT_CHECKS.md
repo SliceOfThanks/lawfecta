@@ -371,4 +371,6 @@ How to read the "State" column:
 | 109-1 | An attorney sees the "DELA actions" box in the left menu with the right percentage | Stacey or the ChatGPT check (docs/tests/step-109-usage-in-sidebar-chatgpt-prompt.md) reads the same count in the box and on Settings, Subscription, "Usage & Limits" | Not yet | Behind the switch usage_sidebar ("Access list" until Stacey opens it). |
 | 109-2 | The box moves after a real Ask DELA answer, without a page reload | The grey line goes up by the cost of the answer | Not yet | Claude's browser test covers it with a stand-in AI; the real AI has not been seen. |
 | 109-3 | On a real phone the box is the first item under "More" | A member or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
-
+| 109a-1 | The new Library opens for a test attorney with "Browse by area" and the three views | The ChatGPT check for the new Library (written after step 109c) | Not yet | Behind the switch library_areas (list). Claude saw it only in the local browser suite. |
+| 109a-2 | The old categories landed in the right areas on the site | Stacey or the check opens each area and finds the expected playbooks | Not yet | 31 playbooks moved at release, 1 without an area. |
+| 109a-3 | A playbook without an area cannot be approved, and "Choose the area" leads to the Area box | The ChatGPT check | Not yet | |

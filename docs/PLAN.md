@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas for the Lawfecta Team and test accounts (a4e3964, api 206, migrations 0233 and 0234). Step 109b (DELA suggests the area, source files, search inside files) built, in review, not released. Step 109c (checklists, runs, gig checklists and milestones from a checklist) next. One ChatGPT test for all three at the end.
+
 ## Newest (2026-12-08): step 108, no Ask DELA page for freelancers, AI help where they work, and one site only, RELEASED (ef6f125, api 205, migrations 0230 and 0231)
 Stacey 2026-12-04: the freelancer Ask DELA page has no purpose; build the helpers; the old test address is gone, Lawfecta only. Brief: docs/briefs/step-108-freelancer-ai-in-place.md (12 questions answered by Claude in acceleration mode). Check file: docs/tests/step-108-freelancer-ai-chatgpt-prompt.md. Needs real use: PILOT_CHECKS 108-1 to 108-3. Open with Stacey: CLAUDE.md still describes "Staging first" and two Supabase projects; with one site she decides whether those rules are rewritten. Next ideas: a helper for Community topics if members ask; a test account whose website plan may write articles.
 
