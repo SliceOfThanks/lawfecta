@@ -90,6 +90,9 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     await p.waitForTimeout(600);
     const leftAfter = parseInt(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-left").textContent), 10);
     ok(leftAfter === leftBefore - 1, "DELA answers in the Help Center, and Enter twice uses one free answer (" + leftBefore + " to " + leftAfter + ")");
+    // Step 108b: when the guide points at a place to go, its button is under the answer and stays inside DELA
+    const goBtn = await p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-go"); return a ? { href: a.getAttribute("href"), label: a.textContent.trim() } : null; });
+    ok(goBtn && goBtn.href.indexOf("/dela") === 0 && goBtn.label.length > 1, "the guide's button shows under the answer: " + JSON.stringify(goBtn));
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "freelancer-ai-help.png") });
     await s.ctx.close();
 
