@@ -133,6 +133,10 @@ async function teamRequest() {
     ok(await dela(p).locator("#claim-links-make").isVisible(), "growth sees \"Make claim links\" while the setting allows it");
     const ownerName2 = (await sql(`select display_name from people where bd_member_id = ${OWNER}`))[0].display_name;
     await dela(p).locator("#act-table tbody tr").first().waitFor({ timeout: 15000 });
+    // Fix (2026-12-09): the Day box starts on the site's own today (its time zone), not the browser's date, so the card is
+    // not empty in the hours when the two differ
+    const siteDay = (await sql(`select (now() at time zone coalesce(nullif(dela_setting_text('quota.timezone', ''), ''), 'America/Los_Angeles'))::date::text d`))[0].d;
+    ok(await dela(p).locator("#act-day").inputValue() === siteDay && await dela(p).locator("#act-day").getAttribute("max") === siteDay, "the Day box starts on the site's today (" + siteDay + ")");
     const acts = await sr(p, `return [...r.querySelectorAll("#act-table tbody tr")].map((t) => [...t.children].map((c) => c.innerText.trim()))`);
     ok(acts.some((c) => c[1] === "4822" && c[2].startsWith("Taken off the pipeline list") && c[3].startsWith(ownerName2)) && acts.some((c) => c[2].startsWith("Sheet started") && c[3].startsWith(ownerName2)),
       "the Team activity card lists today's actions with the member number, what happened and who did it: " + JSON.stringify(acts.slice(0, 4)));
