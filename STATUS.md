@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 108c, 2026-12-09: RELEASED, the Help Center guide "DELA's AI helpers for freelancers" (code_version c2ec4f3, migration 0242_help_freelancer_helpers applied with its hash checked and sealed, api function 210 unchanged, GitHub Tests run 48370708936), branch claude/serene-wright-6ktw06
+- THE SITE NOW RUNS c2ec4f3. The next free migration number is 0243 (another chat's branch holds 0241_help_usage_picture, not yet on the site). Help wave 10 is used.
+- Stacey 2026-12-09: "We do need to create a section for the help center on these freelancer helpers so they know: what they are, what they do, when to use them, how to use them." One guide, docs/help/articles/freelancer/dela-helpers-for-freelancers.md, lists every freelancer helper (profile, the three proposal helpers, AI tools in a conversation, the agreement check, the review helper, the article draft, the question box on Help). It shows under "For freelancers" while fl_writing_help is on. Brief: docs/briefs/step-108-freelancer-ai-in-place.md, section "Step 108c" (three questions answered by Claude).
+- No screen or server change. Three new browser checks in tests/pw/freelancer-ai-test.js (34 in all): the guide is listed, it names every helper, it is hidden when the switch is off.
+- Checked on the site: the article is published, the test freelancer can open it, the test attorney is told it is for freelancers.
+- Stacey 2026-12-09 on the CLAUDE.md wording ("Staging first", "two Supabase projects"): only critical things. Left as it is; do not raise it again.
+
 ## Step 108b, 2026-12-09: RELEASED, fixes from Stacey's ChatGPT check of step 108 (code_version 78f9820, api function 210, no migration, GitHub Tests run 48362718800), branch claude/serene-wright-6ktw06
 - THE SITE NOW RUNS 78f9820. It is f28eb40 (the other chat's Help guide update, migration 0240) plus step 108b. Health ok.
 - Stacey 2026-12-09, after her ChatGPT check (10 items passed, the gig and proposal draft blocked): "i dont want to do any more tests. debug, revise, test and deploy end to end". Cause of the blocked items: ChatGPT ran on the owner account's Freelancer workspace, whose profile is not finished, so the public test gig was closed to it and it landed on guided setup; the Attorney/Freelancer switch showed only from 900px wide.
