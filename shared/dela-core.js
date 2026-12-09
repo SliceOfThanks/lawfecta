@@ -1354,11 +1354,16 @@ D.openTab = function (getUrl, onFail, opts) {
     var hb = editBtn("headline", headBox); if (hb) headBox.appendChild(hb);
     var org = (x.agencies || []).join(", ") || x.company || "";
     var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
-    var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? "LinkedIn check completed " : "LinkedIn check not completed", verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
+    // ChatGPT check 2026-12-09: a check with the Team reads "in progress", not "not completed"
+    var checking = !verified && x.verification === "pending";
+    var checkWords = verified ? "LinkedIn check completed" : checking ? "LinkedIn check in progress" : "LinkedIn check not completed";
+    // "Not taking new work" only when the member says so; a profile still waiting for its check is not "not taking work"
+    var notTaking = x.availability !== undefined && x.availability !== null && x.availability !== "" ? x.availability === "unavailable" : !x.available_now;
+    var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? checkWords + " " : checkWords, verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
       h("span", { class: n ? "" : "muted" }, n && rv.average ? h("span", { class: "talent-star", "aria-hidden": "true", text: "★ " }) : null, !n ? "No reviews yet" : rv.average ? rv.average + " out of 5 · " + n + (n === 1 ? " review" : " reviews") : n + (n === 1 ? " review" : " reviews")),
       x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + D.tzLabel(x.timezone)) : null,
       org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
-      x.available_now || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
+      !notTaking || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
     var hasActs = !!(acts.bookmark || acts.call || acts.msg || acts.invite || (self && !dirty && o.photoEdit));
     var head = h("div", { class: "card tp-head" },
       h("div", { class: "tp-head-grid", style: hasActs ? null : "grid-template-columns:auto minmax(0,1fr)" },
@@ -1408,8 +1413,8 @@ D.openTab = function (getUrl, onFail, opts) {
       var q = h("section", { class: "card" }, h("h2", { text: "At a glance" })); col.appendChild(q);
       var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
       if (qf.length) q.appendChild(h("ul", { class: "tp-glance" }, qf.map(function (r) { return h("li", null, icon(r[0]), h("span", { class: "sr", text: r[1] + ": " }), h("span", { text: r[2] })); }))); else none(q, "Nothing added yet.");
-      var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), verified ? "LinkedIn check completed" : "LinkedIn check not completed")); col.appendChild(v);
-      v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
+      var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), checkWords)); col.appendChild(v);
+      v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : checking ? "Lawfecta is checking this member's LinkedIn profile." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
       v.appendChild(h("details", { class: "small", style: "margin-top:8px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: "What the check covers" }),
         h("p", { text: D.HELP && D.HELP.verified ? D.HELP.verified : "The Lawfecta Team checked that this member is who they say they are. The Help page says what is checked." }),
         h("p", { text: "It does not mean Lawfecta checked a license, a certificate or each job listed, and it does not promise the member fits your project." })));

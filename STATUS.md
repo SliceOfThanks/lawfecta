@@ -15,6 +15,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Help: get-started-freelancer and linkedin-check updated on the site directly (0185 is generated and adds new articles only).
 - Website (BD) items, for Stacey's connector: docs/handoff/bd-freelancer-listing-form-prompt.md (last name, service areas, photo fields, sign-up wording). Connector report 2026-12-09 (in that file): both forms use the same last name field (no change); service areas unchanged, no remote choice possible, empty and Makati checked in the ChatGPT test step 1; image_main_file is the whole site address, which DELA already reads (test added); the sign-up wording could not be found, consent boxes already labelled. No DELA release needed; the test file was corrected. The site now runs a1797b0 (another chat), which contains step 107.
 - Test: docs/tests/step-107-freelancer-signup-chatgpt-prompt.md (one freelancer login, 23 steps), notes beside it. Then Michelle signs up again.
+- ChatGPT report 2026-12-09 (Lina Castellvi, 2395): photo and About failures came from an empty listing; fixed Experience empty after a draft, rewrite tools, Preview opening in edit mode, the "Not taking new work" badge and the pending-check wording (no migration). Retest: docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md.
 - Local tests: API 703 passed, SQL listing_photo_test, browser profiles 144, start 74, home 95.
 
 ## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
