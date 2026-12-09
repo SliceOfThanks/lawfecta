@@ -192,8 +192,25 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     ok(!(await text(p)).includes("Help Center"), "and the page opens");
     await s.ctx.close();
 
+    // ---------- Step 108c: one guide to every freelancer helper ----------
+    s = await open(browser, 2711, "", "tab=help");
+    p = s.page;
+    t = await waitFor(p, "For freelancers");
+    ok(t.includes("DELA's AI helpers for freelancers"), "the Help Center lists the guide to every freelancer helper");
+    await s.ctx.close();
+    s = await open(browser, 2711, "", "tab=help&article=dela-helpers-for-freelancers");
+    p = s.page;
+    t = await waitFor(p, "Why you would use it");
+    ok(["Write with DELA", "Draft my proposal with DELA", "Check my proposal", "AI tools", "Check this for me", "Help me write a review", "Draft an article with DELA", "Ask DELA how something works"].every((w) => t.includes(w)), "the guide names every helper");
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    await s.ctx.close();
+
     // ---------- Writing help off: no buttons ----------
     await sql("update feature_switches set state = 'off' where key in ('fl_ask_page', 'fl_writing_help')");
+    s = await open(browser, 2711, "", "tab=help");
+    t = await waitFor(s.page, "For freelancers");
+    ok(!t.includes("DELA's AI helpers for freelancers"), "with writing help off, the guide to the helpers is not listed");
+    await s.ctx.close();
     s = await open(browser, 2711, "", "tab=work&gig=" + gig);
     p = s.page;
     t = await waitFor(p, "Your proposal");
