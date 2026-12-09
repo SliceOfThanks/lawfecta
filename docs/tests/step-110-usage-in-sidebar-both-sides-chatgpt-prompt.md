@@ -52,30 +52,37 @@ Group 1. Log in as the owner. This is the only login in this test.
 7. Mistake check: two fast clicks. Do: click the "DELA actions" box in the left menu twice, quickly.
    Expect: the "Subscription" page with "Usage & Limits" chosen opens once, with no error message and no second page.
 
-8. The attorney box. Do: in the top bar, on its right side, click the small button "Attorney". Wait 5 seconds. Then go to: https://www.lawfecta.co/dela?tab=library
+8. One draft from DELA. Go to: https://www.lawfecta.co/dela?tab=work&gig=b50ef630-2342-4093-a8dc-fd8cfc8faedc
+   Find: the title "Answer new client inquiries (test 96b)" at the top. Scroll down to the card titled "Your proposal", the last card on the page. Near the top of that card is a light blue box with a text box and an outlined button "✦ Draft my proposal with DELA".
+   Do: click in the text box inside the blue box and type: I can start Monday.  Then click "✦ Draft my proposal with DELA". The words "DELA is writing..." show. Wait up to 60 seconds.
+   Expect: a message in the blue box that starts "DELA drafted:". Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 2 (for example "1 of 200 this month" after "0 of 200 this month").
+   Write down the new grey line word for word.
+   Do NOT click "Save draft" and do NOT click the dark red "Send proposal" button.
+
+9. The attorney box. Do: in the top bar, on its right side, click the small button "Attorney". Wait 5 seconds. Then go to: https://www.lawfecta.co/dela?tab=library
    Find: the menu down the left side of the page, near its bottom, just above the line "Settings".
    Expect: the left menu is the attorney menu ("Home", "Projects", "Ask DELA", "Library" and so on). The same kind of white box is above "Settings": "DELA actions" in bold, a percentage followed by "used", a thin bar, and one grey line that ends with "this month" (for example "0 of 1,000 this month"). The second number in the grey line is different from the one you wrote down in step 2, because each workspace has its own count.
    Write down the percentage and the grey line word for word.
 
-9. The old line is gone. On the same page, scroll to the very bottom of the page.
+10. The old line is gone. On the same page, scroll to the very bottom of the page.
    Expect: there is NO small underlined line that starts with "DELA actions:" at the bottom of the page.
 
-10. Click the box. Do: click anywhere on the "DELA actions" box in the left menu.
-    Expect: the page changes to "Subscription". Near the top is a row of four names: "My Subscription", "Usage & Limits", "Compare Plans", "Billing & History", and "Usage & Limits" is the chosen one. Under it is the heading "Your plan usage", and under that "DELA actions this month" with a count that ends "this month". The two numbers in that count are the same as in the grey line you wrote down in step 8.
+11. Click the box. Do: click anywhere on the "DELA actions" box in the left menu.
+    Expect: the page changes to "Subscription". Near the top is a row of four names: "My Subscription", "Usage & Limits", "Compare Plans", "Billing & History", and "Usage & Limits" is the chosen one. Under it is the heading "Your plan usage", and under that "DELA actions this month" with a count that ends "this month". The two numbers in that count are the same as in the grey line you wrote down in step 9.
 
-11. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
+12. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
     Find: the heading "What would you like to get off your plate?" and the large text box under it.
     Do: click in the text box, type: How do I hand off calendar reminders to an assistant?  Then click the dark red button "Send". Wait up to 60 seconds for DELA's answer.
-    Expect: DELA answers in the chat. Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 8.
+    Expect: DELA answers in the chat. Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 9.
     Write down the new grey line word for word.
 
-12. Each side keeps its own count. Do: in the top bar, click "Freelancer". Wait 5 seconds.
-    Expect: the left menu changes to the freelancer menu ("Home", "Work", "Earnings" and so on). The "DELA actions" box is still above "Settings", and its grey line is the same as the one you wrote down in step 2. The question in step 11 did not change it.
+13. Each side keeps its own count. Do: in the top bar, click "Freelancer". Wait 5 seconds.
+    Expect: the left menu changes to the freelancer menu ("Home", "Work", "Earnings" and so on). The "DELA actions" box is still above "Settings", and its grey line is the same as the one you wrote down in step 8. The question in step 12 did not change it.
 
-13. The two switches. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
+14. The two switches. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
     Find: press Ctrl+F (Cmd+F on a Mac) and type: percentage meter
     Expect: two lines. One reads "DELA actions as a percentage meter in the sidebar (attorneys)" and the other reads "DELA actions as a percentage meter in the sidebar (freelancers and agencies)". The setting of each is "Access list". Do NOT change them.
 
-14. Sign out (button with the owner's name at the top right, then "Sign out").
+15. Sign out (button with the owner's name at the top right, then "Sign out").
 
-At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from steps 2, 8, 11 and 12, the label from step 5, and anything about the box that was hard to read or confusing.
+At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from steps 2, 8, 9, 12 and 13, the label from step 5, and anything about the box that was hard to read or confusing.
