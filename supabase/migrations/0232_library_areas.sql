@@ -97,7 +97,8 @@ create or replace function dela_lib_side_ok(p_side text, p_org uuid) returns boo
 $$;
 
 -- The firm's areas for the Library: enabled ones, and ones turned off that records still use. Counts of records only
--- for the Library administrator (the list itself uses the permission-filtered rows).
+-- for the Library administrator (the list itself uses the permission-filtered rows). A turned-off area shows to a
+-- person only when a record that person may open uses it: held and trashed files count for the administrator alone.
 create or replace function dela_lib_areas(p_person uuid, p_side text, p_org uuid) returns jsonb language plpgsql stable as $$
 declare v_role text := dela_pb_role(p_person, p_org); v_admin boolean;
 begin
@@ -109,7 +110,7 @@ begin
     u as (select area_key as k, count(*) as n from playbooks where org_id = p_org and area_key is not null and status <> 'deleted'
           and (status <> 'trash' or v_admin) group by area_key),
     fu as (select dela_file_area_of(group_id) as k, count(distinct group_id) as n from files where org_id = p_org and is_current
-          and status in ('checking', 'ready', 'held', 'trash') group by 1)
+          and (status in ('checking', 'ready') or (v_admin and status in ('held', 'trash'))) group by 1)
     select coalesce(jsonb_agg(jsonb_build_object('key', a.key, 'label', a.label, 'description', a.description, 'examples', a.examples, 'sort', a.sort,
         'enabled', a.en, 'retired', not a.en and a.retired_at is not null)
         || case when v_admin then jsonb_build_object('playbooks', coalesce(u.n, 0), 'files', coalesce(fu.n, 0)) else '{}'::jsonb end order by a.sort), '[]')
@@ -176,6 +177,11 @@ begin
   if dela_pb_rank(v_role) < 3 then return jsonb_build_object('ok', false, 'reason', 'not_allowed'); end if;
   if x.status = 'trash' then return jsonb_build_object('ok', false, 'reason', 'not_now'); end if;
   if v_key is not null and not exists (select 1 from library_area_catalog where key = v_key) then return jsonb_build_object('ok', false, 'reason', 'bad_area'); end if;
+  -- A carried area (the one chosen on "New playbook") never replaces an area the playbook already has. Checked here, under
+  -- the row lock, so a choice made by hand in the same moment is kept.
+  if v_method = 'carried' and x.area_key is not null then
+    return jsonb_build_object('ok', true, 'changed', false, 'kept', true, 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);
+  end if;
   -- Saved already (a double click, or the same choice again)
   if x.area_key is not distinct from v_key and (v_method = 'ai' or x.area_method is not distinct from v_method) then
     return jsonb_build_object('ok', true, 'changed', false, 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);

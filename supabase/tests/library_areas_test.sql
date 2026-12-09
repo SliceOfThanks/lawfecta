@@ -1,5 +1,5 @@
 -- Step 109a tests: Library areas (catalog, firm choices, backfill, playbook and file areas, the approval gate).
--- Run with tools/dbtest.sh. Leaves the switches library_areas and playbook_library as it found them.
+-- Run with tools/dbtest.sh. Leaves the switches library_areas, playbook_library and agency_hiring as it found them.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -9,7 +9,7 @@ end $$;
 
 do $$
 declare
-  v_lib text; own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; pb uuid; pb2 uuid; pb3 uuid; f1 uuid; g1 uuid; f2 uuid; t timestamptz; k text; n int;
+  v_lib text; v_ah text; own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; pb uuid; pb2 uuid; pb3 uuid; ag uuid; org3 uuid; f1 uuid; g1 uuid; f2 uuid; t timestamptz; k text; n int;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
   perform t_ok((select count(*) from library_area_catalog) = 8, 'eight areas in the catalog');
@@ -97,6 +97,17 @@ begin
   perform t_ok(r->>'reason' = 'stale' and r->>'area_key' = 'matter_management', 'stale returns the saved area');
   r := dela_pb_area_set(ed, 'attorney', pb, 'billing', null, 'ai');
   perform t_ok(r->>'reason' = 'manual_kept' and r->>'area_key' = 'matter_management', 'DELA never replaces a person''s choice');
+  -- Fix (AI review 2026-12-09): a carried area (from "New playbook") never replaces an area the playbook has, also with
+  -- no change time, and the database itself refuses it (the check runs under the row lock)
+  r := dela_pb_area_set(ed, 'attorney', pb, 'billing', null, 'carried');
+  perform t_ok((r->>'ok')::boolean and not (r->>'changed')::boolean and (r->>'kept')::boolean and r->>'area_key' = 'matter_management' and r->>'area_method' = 'manual',
+    'a carried area never replaces a choice made by hand: ' || r::text);
+  perform t_ok((select area_key = 'matter_management' and area_method = 'manual' from playbooks where id = pb), 'the manual area is still saved');
+  -- Every action re-checks permission when it runs: an editor whose Library role was removed is refused
+  update library_roles set removed_at = now() where org_id = org and person_id = ed;
+  select updated_at into t from playbooks where id = pb;
+  perform t_ok(dela_pb_area_set(ed, 'attorney', pb, 'billing', t)->>'reason' = 'not_found', 'an editor whose role was removed can no longer change an area');
+  update library_roles set removed_at = null where org_id = org and person_id = ed;
   -- A draft never approved may be left without an area
   select updated_at into t from playbooks where id = pb;
   perform t_ok((dela_pb_area_set(ed, 'attorney', pb, '', t)->>'ok')::boolean, 'a new draft can be cleared');
@@ -150,6 +161,39 @@ begin
   perform t_ok((dela_file_area_set(own, 'attorney', f2, '')->>'changed')::boolean, 'a file''s area can be cleared');
   perform t_ok(dela_file_areas(other, 'attorney') = '[]'::jsonb or not exists (select 1 from jsonb_array_elements(dela_file_areas(other, 'attorney')) e where e->>'id' in (f1::text, f2::text)), 'another firm does not see these files');
 
+  -- Fix (AI review 2026-12-09): a turned-off area shows to a reader only when a record the reader may open uses it.
+  -- A held or trashed file keeps the area listed for the administrator alone.
+  perform dela_lib_area_set(own, 'attorney', org, 'people_training', true);
+  perform dela_file_area_set(own, 'attorney', f2, 'people_training');
+  update files set status = 'held' where id = f2;
+  perform dela_lib_area_set(own, 'attorney', org, 'people_training', false);
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_areas(own, 'attorney', org)) e where e->>'key' = 'people_training'), 'the administrator still sees the turned-off area a held file uses');
+  perform t_ok(not exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'people_training'), 'a reader does not see an area used only by a held file');
+  perform t_ok(not exists (select 1 from jsonb_array_elements(dela_lib_areas(ed, 'attorney', org)) e where e->>'key' = 'people_training'), 'nor does an editor');
+  update files set status = 'trash' where id = f2;
+  perform t_ok(not exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'people_training'), 'nor one used only by a file in the Trash');
+  update files set status = 'ready' where id = f2;
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'people_training' and (e->>'retired')::boolean), 'a reader sees it once a file they may open uses it');
+
+  -- ---------- An agency's Library (reached from the freelancer side) ----------
+  insert into people (bd_member_id, display_name) values (1090905, 'Gia Agency') returning id into ag;
+  perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
+  select state into v_ah from feature_switches where key = 'agency_hiring';
+  update feature_switches set state = 'everyone' where key = 'agency_hiring';
+  insert into organizations (kind, name, owner_person_id) values ('agency', 'Gia Agency LLC', ag) returning id into org3;
+  perform t_ok(dela_pb_role(ag, org3) = 'administrator' and dela_is_agency(org3), 'the agency owner administers the agency''s Library');
+  perform t_ok(jsonb_array_length(dela_lib_areas(ag, 'freelancer', org3)) = 4, 'the agency owner lists the four starting areas from the freelancer side');
+  perform t_ok(dela_lib_areas(ag, 'attorney', org3) = '[]'::jsonb, 'and nothing from the attorney side');
+  perform t_ok((dela_lib_area_set(ag, 'freelancer', org3, 'marketing', true)->>'changed')::boolean, 'the agency owner turns an area on');
+  perform t_ok(dela_lib_area_set(ag, 'attorney', org3, 'risk_compliance', true)->>'reason' = 'not_found', 'the attorney side of the same person is refused');
+  insert into playbooks (org_id, title, request_id, created_by, completeness) values (org3, 'Agency onboarding', 'la-ag', ag, 100) returning id into pb3;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pb3, 1, '{"title":"Agency onboarding"}', ag);
+  select updated_at into t from playbooks where id = pb3;
+  perform t_ok(dela_pb_area_set(ag, 'attorney', pb3, 'marketing', t)->>'reason' = 'not_found', 'the attorney side cannot set an agency playbook''s area');
+  r := dela_pb_area_set(ag, 'freelancer', pb3, 'marketing', t);
+  perform t_ok((r->>'changed')::boolean and r->>'area_key' = 'marketing', 'the agency owner sets a playbook''s area');
+  perform t_ok(dela_lib_areas(own, 'attorney', org3) = '[]'::jsonb and dela_pb_area_set(own, 'attorney', pb3, 'billing', (r->>'updated_at')::timestamptz)->>'reason' = 'not_found', 'an attorney of another firm sees and changes nothing there');
+
   -- Library settings: the whole catalog for the administrator only
   perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 8, 'the administrator gets all eight areas');
   perform t_ok(dela_lib_area_catalog(ed, 'attorney', org) = '[]'::jsonb and dela_lib_area_catalog(vw, 'attorney', org) = '[]'::jsonb, 'an editor and a reader get no catalog');
@@ -158,5 +202,6 @@ begin
   -- Leave the switches as they were found
   update feature_switches set state = 'off' where key = 'library_areas';
   update feature_switches set state = v_lib where key = 'playbook_library';
+  update feature_switches set state = v_ah where key = 'agency_hiring';
 end $$;
 select 'library areas tests passed' as result;

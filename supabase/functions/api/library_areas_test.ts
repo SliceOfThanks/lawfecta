@@ -75,6 +75,7 @@ Deno.test("switch off: GET /library and GET /files are as before, and the routes
   assertEquals((await call("POST", "/library/areas", own.token, { org_id: org, key: "marketing", enabled: true })).body.reason, "areas_off");
   const id = await playbook(org, own.id, "No area yet");
   assertEquals((await call("POST", "/playbooks/area", own.token, { id, key: "billing", expected: new Date().toISOString() })).body.reason, "areas_off");
+  assertEquals((await call("POST", "/files/area", own.token, { id: crypto.randomUUID(), key: "billing" })).body.reason, "areas_off");
   // Approval without an area works as before
   assertEquals((await call("POST", "/playbooks/status", own.token, { id, action: "approve" })).body.ok, true);
 });
@@ -172,7 +173,51 @@ Deno.test("POST /playbooks/area carried: method carried, no expected needed, nev
 Deno.test("GET /files names the firm its files belong to (switch on), so another firm's Library does not show them", async () => {
   const F = (await call("GET", "/files", own.token)).body;
   assertEquals(F.org_id, org);
-  assertEquals((await call("GET", "/files", ed.token)).body.org_id !== org, true);
+  // The editor's own files belong to the editor's own firm: the ID of that firm, not only "a different one"
+  const edOrg = (await pool.query("select dela_side_org($1, 'attorney') o", [ed.id])).rows[0].o;
+  assert(edOrg && edOrg !== org);
+  assertEquals((await call("GET", "/files", ed.token)).body.org_id, edOrg);
+});
+
+Deno.test("every action re-checks permission: an editor whose Library role was removed can no longer change an area", async () => {
+  const id = await playbook(org, own.id, "Role removed");
+  const t = (await pool.query("select to_json(updated_at) #>> '{}' t from playbooks where id = $1", [id])).rows[0].t;
+  await pool.query("update library_roles set removed_at = now() where org_id = $1 and person_id = $2", [org, ed.id]);
+  try {
+    assertEquals((await call("POST", "/playbooks/area", ed.token, { id, key: "billing", expected: t })).body.reason, "not_found");
+    assertEquals((await pool.query("select area_key from playbooks where id = $1", [id])).rows[0].area_key, null);
+  } finally {
+    await pool.query("update library_roles set removed_at = null where org_id = $1 and person_id = $2", [org, ed.id]);
+  }
+});
+
+Deno.test("an agency owner uses the areas from the freelancer side; the attorney side of the same person does not reach them", async () => {
+  const hiring = (await pool.query("select state from feature_switches where key = 'agency_hiring'")).rows[0].state;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'agency_hiring'");
+  try {
+    const bd = 8_600_000 + RUN * 10 + 7;
+    const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Areas agency', 'la7@test.invalid') returning id", [bd])).rows[0].id;
+    await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
+    await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
+    await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+    const agency = (await pool.query("insert into organizations (kind, name, owner_person_id) values ('agency', 'Areas Agency LLC', $1) returning id", [id])).rows[0].id;
+    const fl = "ds_test_" + crypto.randomUUID(), att = "ds_test_" + crypto.randomUUID();
+    await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $3, 'freelancer', 1, now() + interval '1 hour'), ($2, $3, 'attorney', 1, now() + interval '1 hour')",
+      [await sessionHash(fl), await sessionHash(att), id]);
+    const L = (await call("GET", "/library?org=" + agency, fl)).body;
+    assertEquals([L.org_id, L.list.areas_on, L.list.areas.length, L.list.area_catalog.length], [agency, true, 4, 8]);
+    assertEquals((await call("POST", "/library/areas", fl, { org_id: agency, key: "marketing", enabled: true })).body.changed, true);
+    const pb = await playbook(agency, id, "Agency playbook");
+    const t = (await pool.query("select to_json(updated_at) #>> '{}' t from playbooks where id = $1", [pb])).rows[0].t;
+    // The attorney side of the same person: the agency's Library is not there, and its records cannot be changed
+    assertEquals((await call("GET", "/library?org=" + agency, att)).body.org_id !== agency, true);
+    assertEquals((await call("POST", "/library/areas", att, { org_id: agency, key: "risk_compliance", enabled: true })).body.reason, "not_found");
+    assertEquals((await call("POST", "/playbooks/area", att, { id: pb, key: "marketing", expected: t })).body.reason, "not_found");
+    const r = (await call("POST", "/playbooks/area", fl, { id: pb, key: "marketing", expected: t })).body;
+    assertEquals([r.ok, r.changed, r.area_key], [true, true, "marketing"]);
+  } finally {
+    await pool.query("update feature_switches set state = $1 where key = 'agency_hiring'", [hiring]);
+  }
 });
 
 Deno.test("POST /files/area and GET /files with the switch on", async () => {
