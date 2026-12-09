@@ -104,7 +104,7 @@
       }
     } catch (e) { /* the chat must never stop DELA */ }
   }
-  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false };
+  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false, failed: 0 };
   // The commands used are HelpCrunch's own: openChat, onChatOpen, onChatClose, onNewUnreadChat
   function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
   function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
@@ -118,7 +118,7 @@
     // The Help page was drawn before the chat arrived: draw it again so "Chat with support" shows
     if (hcChat.helpWithout && tab === "help") { hcChat.helpWithout = false; try { draw(); } catch (e) { /* the next page draw shows it */ } }
     hcCall("onChatClose", function () { if (hcChat.open) hcShut(); });
-    hcCall("onChatOpen", function () { hcChat.seen = true; });
+    hcCall("onChatOpen", function () { hcLate(true); hcChat.seen = true; });
     // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu. One that
     // arrives while the chat is open is read there, so it leaves no dot.
     hcCall("onNewUnreadChat", function (e) { var n = hcCount(e); hcChat.unread = n > 0 && !hcChat.open ? n : 0; hcDot(); });
@@ -133,7 +133,17 @@
     try {
       var b = moreButton(), on = hcChat.unread > 0 && !hcChat.open;
       if (b) { b.classList.toggle("hc-new", on); b.setAttribute("aria-label", on ? "More, new reply from support" : "More"); }
+      // A reply that comes while More is open shows in the open menu too
+      var old = moreOpen && moreOpen.sheet.querySelector("[data-hc-item]");
+      if (old) { var fresh = hcItem(); old.parentNode.replaceChild(fresh, old); }
     } catch (e) { /* the chat must never stop DELA */ }
+  }
+  // "Chat with support" in the More menu: one line like the other items (Stacey 2026-12-09: the reminder under it was
+  // wasted space; it stays on the Help page row)
+  function hcItem() {
+    var on = hcChat.unread > 0 && !hcChat.open;
+    return h("button", { class: "nl-item", type: "button", "data-hc-item": "1", "aria-label": on ? "Chat with support, new reply" : null, onclick: function () { closeMore(); supportChat(); } }, icon("chat"),
+      h("span", { class: "lbl", text: "Chat with support" }), on ? h("span", { class: "badge hc-badge", "aria-hidden": "true", text: "New reply" }) : null);
   }
   function hcHide() {
     if (!document.getElementById("dela-hc-hide")) document.head.appendChild(h("style", { id: "dela-hc-hide", text: "@media " + HC_PHONE + "{html.dela-hc-off " + HC_SEL.split(", ").join(", html.dela-hc-off ") + "{display:none !important}}" }));
@@ -142,7 +152,7 @@
     hcHook();
   }
   function hcShut() {
-    hcChat.open = false; hcChat.max = 0; hcChat.seen = false;
+    hcChat.open = false; hcChat.max = 0; hcChat.seen = false; hcChat.failed = 0;
     if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
     document.documentElement.classList.add("dela-hc-off");
     hcDot();
@@ -158,9 +168,20 @@
     hcChat.unread = 0;
     // A second tap while the chat is open only asks HelpCrunch to open it again; what DELA has seen is kept
     if (hcChat.open) { hcCall("openChat"); hcDot(); return; }
-    hcChat.open = true; hcChat.max = 0; hcChat.seen = false; hcChat.since = Date.now(); hcDot();
-    document.documentElement.classList.remove("dela-hc-off");
+    hcShow();
     hcCall("openChat");
+  }
+  // The chat came after DELA said it could not open (a slow phone connection): HelpCrunch opens the chat it was asked
+  // for, so DELA shows it instead of leaving an open chat that cannot be seen. Only within the minute after the tap, so
+  // HelpCrunch's own pop-ups never bring the bubble back over the menu.
+  function hcLate(opened) {
+    if (!hcChat.failed || hcChat.open) return;
+    if (Date.now() - hcChat.failed > HC_WAIT) { hcChat.failed = 0; return; }
+    if (opened || document.querySelector(HC_SEL)) { hcChat.failed = 0; hcShow(); if (opened) hcChat.seen = true; }
+  }
+  function hcShow() {
+    hcChat.open = true; hcChat.max = 0; hcChat.seen = false; hcChat.since = Date.now(); hcChat.failed = 0; hcDot();
+    document.documentElement.classList.remove("dela-hc-off");
     if (hcChat.timer) clearInterval(hcChat.timer);
     // HelpCrunch says when the chat closes (onChatClose). As a second way, the page sees the window shrink: an open chat
     // is taller than 300 pixels, and a closed one (bubble and pop-up) is well under that. If the chat never opened (the
@@ -171,7 +192,7 @@
       if (s > hcChat.max) hcChat.max = s;
       if (hcChat.max > 300) hcChat.seen = true;
       // Nothing of the chat came to the page (HelpCrunch is down or blocked): say so and point to the contact form
-      if (!hcChat.seen && !s && Date.now() - hcChat.since > HC_NONE) { hcShut(); D.toast(app, "The chat could not open just now. Open Help, then \"Contact the Lawfecta Team\".", true); return; }
+      if (!hcChat.seen && !s && Date.now() - hcChat.since > HC_NONE) { var none = !document.querySelector(HC_SEL); hcShut(); if (none) hcChat.failed = Date.now(); D.toast(app, "The chat could not open just now. Open Help, then \"Contact the Lawfecta Team\".", true); return; }
       if (!hcPhone()) return;
       // Closed: the window is back to bubble size. An open chat made shorter by the keyboard stays well above that.
       if (hcChat.max > 300 && s <= 300 && s < hcChat.max * 0.6) hcShut();
@@ -182,12 +203,12 @@
   var HC_WAIT = Number(window.__delaHcWait) || 60000;
   // Six seconds for HelpCrunch to put anything on the page after "Chat with support"
   var HC_NONE = Number(window.__delaHcNone) || 6000;
-  var HC_REMIND = "Never type ID numbers, account numbers, health or biometric details, or passwords.";
+  var HC_REMIND = "Never type ID numbers, account numbers, health or biometric details, or logins or passwords.";
   hcHide();
   [300, 1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { hcMark(); hcHook(); }, ms); });
   // The chat may build its boxes later than that: they are marked as they arrive
   // and DELA connects to the chat then, however late it comes
-  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); hcHook(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
+  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); hcHook(); hcLate(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
   var drawer = null;
   var menu = null;
   var tab = "home";
@@ -546,10 +567,7 @@
     var lists = [g.second, g.account, g.foot].filter(function (l) { return l.length; });
     lists.forEach(function (l, i) { if (i) sheet.appendChild(h("div", { class: "nl-sep" })); l.forEach(function (t) { sheet.appendChild(navItem(t)); }); });
     // Stacey 2026-12-09: on a phone the chat bubble is hidden, so the chat opens from here
-    // The sensitive data reminder is under it, because the chat is a place to type (AI review, issue 35)
-    if (hcHere()) sheet.appendChild(h("button", { class: "nl-item hc-item", type: "button", "aria-labelledby": "hc-more-l", "aria-describedby": "hc-more-d", onclick: function () { closeMore(); supportChat(); } }, icon("chat"),
-      h("span", { class: "hc-words" }, h("span", { class: "lbl", id: "hc-more-l", text: "Chat with support" }), h("span", { class: "hc-sub", id: "hc-more-d", text: HC_REMIND })),
-      hcChat.unread > 0 ? h("span", { class: "badge hc-badge", text: "New reply" }) : null));
+    if (hcHere()) sheet.appendChild(hcItem());
     var other = (me.sides || []).filter(function (x) { return x.side !== me.side; })[0];
     if (other) {
       sheet.appendChild(h("div", { class: "nl-sep" }));
