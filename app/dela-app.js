@@ -118,7 +118,6 @@
   // A browser test reads how often DELA has looked at the chat, so it waits for that instead of guessing a time
   if (window.__delaHcTest) window.__delaHcState = hcChat;
   // The commands used are HelpCrunch's own: openChat, onChatOpen, onChatClose, onNewUnreadChat
-  function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
   function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
   // The chat is on this page when the site code (or the website) loaded HelpCrunch
   function hcHere() { return typeof window.HelpCrunch === "function" || !!document.querySelector(HC_SEL); }
@@ -206,8 +205,8 @@
       if (hcChat.max > 300) hcChat.seen = true;
       // Nothing of the chat came to the page (HelpCrunch is down or blocked): say so and point to the contact form
       if (!hcChat.seen && !s && Date.now() - hcChat.since > HC_NONE) { var none = !document.querySelector(HC_SEL); hcShut(); if (none) hcChat.failed = Date.now(); D.toast(app, "The chat could not open just now. Open Help, then \"Contact the Lawfecta Team\".", true); return; }
-      if (!hcPhone()) return;
       // Closed: the window is back to bubble size. An open chat made shorter by the keyboard stays well above that.
+      // On every width, so a chat closed without HelpCrunch saying so still lets a reply put the dot on More.
       if (hcChat.max > 300 && s <= 300 && s < hcChat.max * 0.6) hcShut();
       else if (!hcChat.seen && Date.now() - hcChat.since > HC_WAIT) hcShut();
     }, 700);

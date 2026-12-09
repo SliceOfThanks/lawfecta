@@ -185,9 +185,12 @@ const FL = 5180, ATT = 5181;
     // A tap on "Chat with support" while the chat is open keeps it open
     await openFromMore(p);
     ok(await bubble(p, true), "phone: open again");
+    await sawOpen(p);
+    const st1 = await p.evaluate(() => ({ since: window.__delaHcState.since, seen: window.__delaHcState.seen }));
     await tapAgain(p);
-    await p.waitForTimeout(1500);
-    ok((await seen(p)).box, "phone: \"Chat with support\" while the chat is open keeps it open");
+    await looks(p, 2);
+    const st2 = await p.evaluate(() => ({ since: window.__delaHcState.since, seen: window.__delaHcState.seen }));
+    ok((await seen(p)).box && st1.since === st2.since && st2.seen, "phone: \"Chat with support\" while the chat is open keeps it open, and what DELA saw of it is kept");
     // A reply that arrives while the chat is open was read there: no dot afterwards
     await p.evaluate(() => window.__hcReply(1));
     await p.evaluate(() => window.__hcClose());
@@ -249,8 +252,10 @@ const FL = 5180, ATT = 5181;
     ok(await bubble(p, false), "events: the bubble and its 260-pixel pop-up are hidden on a phone");
     await openFromMore(p);
     ok(await bubble(p, true), "events: \"Chat with support\" opens the chat");
+    const ev1 = await p.evaluate(() => window.__delaHcState.since);
     await tapAgain(p);
     await looks(p, 6); // 4.2 seconds of DELA's checks, past the 3-second wait
+    ok(await p.evaluate((x) => window.__delaHcState.since === x && window.__delaHcState.open, ev1), "events: a second tap does not restart DELA's watch of the open chat");
     ok((await seen(p)).box, "events: a second tap while the chat is open, with no second open event, does not hide the chat after the wait");
     await p.evaluate(() => window.__hcClose(true));
     ok(await bubble(p, false, 2000), "events: closed without HelpCrunch saying so, the tall bubble still hides (the window shrank)");
@@ -307,6 +312,15 @@ const FL = 5180, ATT = 5181;
     await p.evaluate(() => window.__hcClose());
     await p.waitForTimeout(1600);
     ok((await seen(p)).box && (await seen(p)).h < 100, "wide screen: after the chat closes the bubble is still there");
+    // Closed without HelpCrunch saying so: DELA sees the window shrink, so a reply still puts the dot on More at phone width
+    await dela(p).getByRole("button", { name: /Chat with support/ }).first().click();
+    await sawOpen(p);
+    await p.evaluate(() => window.__hcClose(true));
+    await p.waitForFunction(() => !window.__delaHcState.open, null, { timeout: 4000 });
+    await p.evaluate(() => window.__hcReply(1));
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForFunction(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelectorAll(".nl-bar button"); return b.length && b[b.length - 1].classList.contains("hc-new"); }, null, { timeout: 6000 }).catch(() => null);
+    ok(await dotOn(p) && await bubble(p, false), "wide screen: a chat closed without HelpCrunch saying so is seen as closed, so a reply gives the dot and the bubble hides when the window narrows");
     await s.ctx.close();
 
     // ---------- An attorney on a phone ----------
@@ -357,6 +371,7 @@ const FL = 5180, ATT = 5181;
     });
     await p.waitForTimeout(800);
     ok(await p.evaluate(() => { const h = document.querySelector(".dela-host"); let el = h; while (el && el !== document.body) { if (getComputedStyle(el).display === "none" || el.hasAttribute("data-dela-hc")) return false; el = el.parentElement; } return h.getBoundingClientRect().height > 300; }), "phone: a HelpCrunch box inside DELA's own page box does not hide DELA");
+    ok(await p.evaluate(() => { const x = document.querySelector(".helpcrunch-badge"); return x.hasAttribute("data-dela-hc") && getComputedStyle(x).display === "none"; }), "phone: DELA did look at that box: the HelpCrunch item itself is marked and hidden");
     await dela(p).getByRole("button", { name: "More", exact: true }).click();
     t = await waitFor(p, "Sign out");
     ok(t.includes("Chat with support"), "phone: the bottom menu still works and More opens");
