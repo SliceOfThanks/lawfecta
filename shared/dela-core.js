@@ -1345,6 +1345,7 @@ D.openTab = function (getUrl, onFail, opts) {
     files: [["path", "M6 3h8l4 4v14H6z"], ["path", "M14 3v4h4"]],
     check: [["path", "M4 12l5 5L20 6"]],
     inbox: [["path", "M3 6h18v12H3z"], ["path", "M3 7l9 6 9-6"]],
+    chat: [["path", "M4 5h16v11H10l-4 4v-4H4z"]],
     bell: [["path", "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"], ["path", "M10 20a2 2 0 0 0 4 0"]],
     more: [["circle", 5, 12, 1], ["circle", 12, 12, 1], ["circle", 19, 12, 1]],
     chev: [["path", "M9 6l6 6-6 6"]],

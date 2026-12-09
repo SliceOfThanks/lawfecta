@@ -83,6 +83,48 @@
   function cornerSoon() { if (cornerTimer) clearTimeout(cornerTimer); cornerTimer = setTimeout(function () { cornerTimer = null; cornerRoom(); }, 150); }
   window.addEventListener("resize", cornerSoon);
   [1500, 4000, 9000].forEach(function (ms) { setTimeout(cornerRoom, ms); });
+  // Stacey 2026-12-09: on a phone the website's HelpCrunch chat bubble and its "What's your question?" pop-up sat on
+  // DELA's bottom menu. On a screen narrower than 900 pixels DELA now hides them on its own page (the rest of the website
+  // is not touched). "Chat with support" in the More menu and on the Help page opens the chat; when the chat is closed
+  // the bubble hides again. A wide screen keeps the bubble as before. HelpCrunch's own commands are used when they are
+  // there; if they are not, the page itself hides the bubble and shows it while the chat is open.
+  var HC_PHONE = "(max-width:899px)";
+  var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"]';
+  var hcChat = { open: false, big: false, since: 0, timer: null, hooked: false };
+  function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
+  function hcCall() { try { if (typeof window.HelpCrunch === "function") window.HelpCrunch.apply(window, arguments); } catch (e) { /* the chat must never stop DELA */ } }
+  // The chat is on this page when the site code (or the website) loaded HelpCrunch
+  function hcHere() { return typeof window.HelpCrunch === "function" || !!document.querySelector(HC_SEL); }
+  function hcHide() {
+    if (!document.getElementById("dela-hc-hide")) document.head.appendChild(h("style", { id: "dela-hc-hide", text: "@media " + HC_PHONE + "{html.dela-hc-off " + HC_SEL.split(", ").join(", html.dela-hc-off ") + "{display:none !important}}" }));
+    document.documentElement.classList.add("dela-hc-off");
+    if (!hcChat.hooked) { hcChat.hooked = true; hcCall("onChatClose", function () { if (hcChat.open) hcShut(); }); }
+  }
+  function hcShut() {
+    hcChat.open = false; hcChat.big = false;
+    if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
+    document.documentElement.classList.add("dela-hc-off");
+  }
+  // The biggest HelpCrunch box on the page: a closed chat is a small bubble, an open one is large
+  function hcSize() {
+    var list = document.querySelectorAll(HC_SEL), most = 0;
+    for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (r.width && r.height) most = Math.max(most, r.height); }
+    return most;
+  }
+  function supportChat() {
+    hcChat.open = true; hcChat.big = false; hcChat.since = Date.now();
+    document.documentElement.classList.remove("dela-hc-off");
+    hcCall("showChatWidget"); hcCall("openChat");
+    if (hcChat.timer) clearInterval(hcChat.timer);
+    // When HelpCrunch does not say the chat closed, the page sees the window shrink back to the bubble
+    hcChat.timer = setInterval(function () {
+      if (!hcChat.open) return;
+      var s = hcSize();
+      if (s > 200) hcChat.big = true;
+      else if (hcChat.big && hcPhone()) hcShut();
+    }, 700);
+  }
+  hcHide();
   var drawer = null;
   var menu = null;
   var tab = "home";
@@ -440,6 +482,8 @@
     if (SU()) sheet.appendChild(sideUsage());
     var lists = [g.second, g.account, g.foot].filter(function (l) { return l.length; });
     lists.forEach(function (l, i) { if (i) sheet.appendChild(h("div", { class: "nl-sep" })); l.forEach(function (t) { sheet.appendChild(navItem(t)); }); });
+    // Stacey 2026-12-09: on a phone the chat bubble is hidden, so the chat opens from here
+    if (hcHere()) sheet.appendChild(h("button", { class: "nl-item", type: "button", onclick: function () { closeMore(); supportChat(); } }, icon("chat"), h("span", { class: "lbl", text: "Chat with support" })));
     var other = (me.sides || []).filter(function (x) { return x.side !== me.side; })[0];
     if (other) {
       sheet.appendChild(h("div", { class: "nl-sep" }));
@@ -4539,6 +4583,7 @@
     if (askPageOn()) list.appendChild(hrow({ title: "Ask DELA", sub: "Ask how something in DELA works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
     if (att && sw.guided_setup) list.appendChild(hrow({ title: "See all setup steps", sub: "The six steps of getting set up, with what is done and what is left.", go: function () { goTab("setup"); } }));
     if (sw.profiles) list.appendChild(hrow({ title: "Your profile", sub: att ? "Firm details, license verification and your profile." : "Your profile, the LinkedIn check and your availability.", go: function () { goProfile(null); } }));
+    if (hcHere()) list.appendChild(hrow({ title: "Chat with support", sub: "Opens a chat with the Lawfecta Team on this page.", go: supportChat }));
     list.appendChild(h("a", { class: "hrow", href: "/security#contact", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "Contact the Lawfecta Team" }), h("span", { class: "sub", text: "Opens the contact form on the Security page." })), icon("chev")));
     list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How DELA keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
     if (helpOn()) el.appendChild(h("h2", { class: "hc-h", text: "More help" }));

@@ -90,6 +90,7 @@ jobs:
           SHOTS=shots node tests/pw/guide-test.js
           SHOTS=shots node tests/pw/help-test.js
           SHOTS=shots node tests/pw/workspace-test.js
+          SHOTS=shots node tests/pw/support-chat-test.js
           SHOTS=shots node tests/pw/categories-test.js
           SHOTS=shots node tests/pw/home-test.js
           SHOTS=shots node tests/pw/projects-test.js

@@ -379,3 +379,10 @@ How to read the "State" column:
 | 110-3 | A person with both sides sees each side's own count when switching "Attorney" and "Freelancer" | Stacey (owner account) switches and reads two different counts | Not yet | Covered in Claude's browser test with one test person. |
 | 110-4 | On a real phone a freelancer's box is the first item under "More" | A freelancer or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
 
+
+## Fix: support chat off the phone menu (2026-12-09)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| SC-1 | On a real phone the HelpCrunch bubble and "What's your question?" do not show on the DELA page | Stacey opens https://www.hirelegalhelp.com/dela on her phone | Not yet | Claude's browser test used a stand-in for HelpCrunch; the real widget's page names were not seen. |
+| SC-2 | More, "Chat with support" opens the real HelpCrunch chat, and closing it hides the bubble again | Stacey taps it on her phone, then closes the chat | Not yet | Uses HelpCrunch's "openChat" command; if it does not open, the bubble shows and can be tapped. |
