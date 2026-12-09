@@ -216,6 +216,10 @@ Deno.test("an agency owner uses the areas from the freelancer side; the attorney
     const r = (await call("POST", "/playbooks/area", fl, { id: pb, key: "marketing", expected: t })).body;
     assertEquals([r.ok, r.changed, r.area_key], [true, true, "marketing"]);
   } finally {
+    // Leave no agency behind: other suites look for "the" agency. History is append-only, so the test firm is closed
+    // and stops being an agency instead of being deleted.
+    await pool.query("update organizations set kind = 'firm', status = 'closed' where kind = 'agency' and name = 'Areas Agency LLC'");
+    assertEquals((await pool.query("select count(*)::int n from organizations where kind = 'agency' and name = 'Areas Agency LLC'")).rows[0].n, 0);
     await pool.query("update feature_switches set state = $1 where key = 'agency_hiring'", [hiring]);
   }
 });

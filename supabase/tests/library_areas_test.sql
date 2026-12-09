@@ -1,5 +1,5 @@
 -- Step 109a tests: Library areas (catalog, firm choices, backfill, playbook and file areas, the approval gate).
--- Run with tools/dbtest.sh. Leaves the switches library_areas, playbook_library and agency_hiring as it found them.
+-- Run with tools/dbtest.sh. Leaves the switches library_areas and playbook_library as it found them, and no agency behind.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -9,7 +9,7 @@ end $$;
 
 do $$
 declare
-  v_lib text; v_ah text; own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; pb uuid; pb2 uuid; pb3 uuid; ag uuid; org3 uuid; f1 uuid; g1 uuid; f2 uuid; t timestamptz; k text; n int;
+  v_lib text; own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; pb uuid; pb2 uuid; pb3 uuid; ag uuid; org3 uuid; f1 uuid; g1 uuid; f2 uuid; t timestamptz; k text; n int;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
   perform t_ok((select count(*) from library_area_catalog) = 8, 'eight areas in the catalog');
@@ -176,23 +176,28 @@ begin
   perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'people_training' and (e->>'retired')::boolean), 'a reader sees it once a file they may open uses it');
 
   -- ---------- An agency's Library (reached from the freelancer side) ----------
-  insert into people (bd_member_id, display_name) values (1090905, 'Gia Agency') returning id into ag;
-  perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
-  select state into v_ah from feature_switches where key = 'agency_hiring';
-  update feature_switches set state = 'everyone' where key = 'agency_hiring';
-  insert into organizations (kind, name, owner_person_id) values ('agency', 'Gia Agency LLC', ag) returning id into org3;
-  perform t_ok(dela_pb_role(ag, org3) = 'administrator' and dela_is_agency(org3), 'the agency owner administers the agency''s Library');
-  perform t_ok(jsonb_array_length(dela_lib_areas(ag, 'freelancer', org3)) = 4, 'the agency owner lists the four starting areas from the freelancer side');
-  perform t_ok(dela_lib_areas(ag, 'attorney', org3) = '[]'::jsonb, 'and nothing from the attorney side');
-  perform t_ok((dela_lib_area_set(ag, 'freelancer', org3, 'marketing', true)->>'changed')::boolean, 'the agency owner turns an area on');
-  perform t_ok(dela_lib_area_set(ag, 'attorney', org3, 'risk_compliance', true)->>'reason' = 'not_found', 'the attorney side of the same person is refused');
-  insert into playbooks (org_id, title, request_id, created_by, completeness) values (org3, 'Agency onboarding', 'la-ag', ag, 100) returning id into pb3;
-  insert into playbook_versions (playbook_id, version, body, created_by) values (pb3, 1, '{"title":"Agency onboarding"}', ag);
-  select updated_at into t from playbooks where id = pb3;
-  perform t_ok(dela_pb_area_set(ag, 'attorney', pb3, 'marketing', t)->>'reason' = 'not_found', 'the attorney side cannot set an agency playbook''s area');
-  r := dela_pb_area_set(ag, 'freelancer', pb3, 'marketing', t);
-  perform t_ok((r->>'changed')::boolean and r->>'area_key' = 'marketing', 'the agency owner sets a playbook''s area');
-  perform t_ok(dela_lib_areas(own, 'attorney', org3) = '[]'::jsonb and dela_pb_area_set(own, 'attorney', pb3, 'billing', (r->>'updated_at')::timestamptz)->>'reason' = 'not_found', 'an attorney of another firm sees and changes nothing there');
+  -- Everything in this block is rolled back at its end (the exception block), so no agency is left for other suites
+  begin
+    update feature_switches set state = 'everyone' where key = 'agency_hiring';
+    insert into people (bd_member_id, display_name) values (1090905, 'Gia Agency') returning id into ag;
+    perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
+    insert into organizations (kind, name, owner_person_id) values ('agency', 'Gia Agency LLC', ag) returning id into org3;
+    perform t_ok(dela_pb_role(ag, org3) = 'administrator' and dela_is_agency(org3), 'the agency owner administers the agency''s Library');
+    perform t_ok(jsonb_array_length(dela_lib_areas(ag, 'freelancer', org3)) = 4, 'the agency owner lists the four starting areas from the freelancer side');
+    perform t_ok(dela_lib_areas(ag, 'attorney', org3) = '[]'::jsonb, 'and nothing from the attorney side');
+    perform t_ok((dela_lib_area_set(ag, 'freelancer', org3, 'marketing', true)->>'changed')::boolean, 'the agency owner turns an area on');
+    perform t_ok(dela_lib_area_set(ag, 'attorney', org3, 'risk_compliance', true)->>'reason' = 'not_found', 'the attorney side of the same person is refused');
+    insert into playbooks (org_id, title, request_id, created_by, completeness) values (org3, 'Agency onboarding', 'la-ag', ag, 100) returning id into pb3;
+    insert into playbook_versions (playbook_id, version, body, created_by) values (pb3, 1, '{"title":"Agency onboarding"}', ag);
+    select updated_at into t from playbooks where id = pb3;
+    perform t_ok(dela_pb_area_set(ag, 'attorney', pb3, 'marketing', t)->>'reason' = 'not_found', 'the attorney side cannot set an agency playbook''s area');
+    r := dela_pb_area_set(ag, 'freelancer', pb3, 'marketing', t);
+    perform t_ok((r->>'changed')::boolean and r->>'area_key' = 'marketing', 'the agency owner sets a playbook''s area');
+    perform t_ok(dela_lib_areas(own, 'attorney', org3) = '[]'::jsonb and dela_pb_area_set(own, 'attorney', pb3, 'billing', (r->>'updated_at')::timestamptz)->>'reason' = 'not_found', 'an attorney of another firm sees and changes nothing there');
+    raise exception using errcode = 'LA001', message = 'roll back the agency block';
+  exception when sqlstate 'LA001' then null;
+  end;
+  perform t_ok(not exists (select 1 from organizations where name = 'Gia Agency LLC'), 'the agency block left nothing behind');
 
   -- Library settings: the whole catalog for the administrator only
   perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 8, 'the administrator gets all eight areas');
@@ -202,6 +207,5 @@ begin
   -- Leave the switches as they were found
   update feature_switches set state = 'off' where key = 'library_areas';
   update feature_switches set state = v_lib where key = 'playbook_library';
-  update feature_switches set state = v_ah where key = 'agency_hiring';
 end $$;
 select 'library areas tests passed' as result;
