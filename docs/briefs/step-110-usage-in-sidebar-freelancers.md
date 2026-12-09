@@ -18,7 +18,7 @@ Done looks like:
 
 ## Where
 - app/dela-app.js: SU (which side has the box), loadMeter (reads GET /usage for the side on screen), usageSoon (reads the count again after a request), sideUsage.
-- supabase/migrations/0233_usage_sidebar_freelancers.sql: one switch, off.
+- supabase/migrations/0236_usage_sidebar_freelancers.sql: one switch, off.
 - No server change. GET /usage already answers for the freelancer side (dela_usage takes the side).
 
 ## When
@@ -39,7 +39,7 @@ A freelancer on the Free plan has the smallest allowance and the least room for 
 "DELA actions and your usage" (audience everyone) gets the same sentence as for step 109, once the switches are on for everyone. Handed to the Help Center chat in docs/briefs/help-center-handoff-from-onboarding-chat.md.
 
 ## Settings and switches it uses
-- Switch usage_sidebar_fl (new, migration 0233, starts off): the box for the freelancer side. Separate from usage_sidebar (attorneys), so each side opens on its own.
+- Switch usage_sidebar_fl (new, migration 0236, starts off): the box for the freelancer side. Separate from usage_sidebar (attorneys), so each side opens on its own.
 - Switch new_layout, setting usage.warn_pct, and ai.runs per plan, all read from GET /usage. No number in the code.
 
 ## Questions to make it better
