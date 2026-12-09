@@ -21,7 +21,7 @@ You need about 20 minutes. You copy two secret values from Stripe into Supabase.
 4. If it asks which account type, choose "Express".
 5. If Stripe asks for a platform profile or branding:
    - name: Lawfecta
-   - website: https://www.hirelegalhelp.com
+   - website: https://www.lawfecta.co
    - add your logo if it asks
 6. Finish the steps. You do not need to add any connected accounts yourself; freelancers do that from DELA's Earnings tab.
 
@@ -59,8 +59,8 @@ DELA refuses any key that starts with sk_live_ while live payments are off, so a
 9. Click "Save".
 
 ## Part 5. Check it worked
-1. Log in to https://www.hirelegalhelp.com/login as the owner (stacey@lawfecta.com).
-2. Open https://www.hirelegalhelp.com/dela-admin and click "Payments" in the row of tabs near the top.
+1. Log in to https://www.lawfecta.co/login as the owner (stacey@lawfecta.com).
+2. Open https://www.lawfecta.co/dela-admin and click "Payments" in the row of tabs near the top.
 3. Under the heading "Money on DELA", expect: "Stripe is connected in test mode (no real money)".
 4. If it still says "Stripe is not connected yet", check the two secret names are spelled exactly STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, then tell Claude.
 

@@ -7,6 +7,16 @@
   var m = D.mount(root);
   var app = m.app;
   app.classList.add("dela-adm");
+  // Fix (82d check 2026-12-01): on a narrow screen each table row stacks, and each value is labelled with its column
+  if (typeof MutationObserver !== "undefined") new MutationObserver(function () {
+    [].forEach.call(app.querySelectorAll("table"), function (t) {
+      var heads = [].map.call(t.querySelectorAll("thead th"), function (x) { return (x.innerText || x.textContent || "").trim(); });
+      if (!heads.length) return;
+      [].forEach.call(t.querySelectorAll("tbody tr"), function (tr) {
+        [].forEach.call(tr.children, function (td, i) { if (td.tagName === "TD" && !td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i] || ""); });
+      });
+    });
+  }).observe(app, { childList: true, subtree: true });
   D.markAi(app);
   var h = D.h;
   var api = D.client(root, function () { body(h("div", { class: "notice bad", text: "Your sign in ended. Refresh the page." })); });
@@ -1102,6 +1112,65 @@
   var STAGE_WORD = { added: "Added", listing_built: "Listing built", playbook_made: "Playbook made", emailed: "Emailed", claimed: "Claimed", playbook_opened: "Playbook opened", gig_posted: "Gig posted", proposals_received: "Proposals received", hired: "Hired" };
   var pipeSeq = 0;
   // Step 82c: batches of claim listings. The agent checks the rows; an owner's click here is what creates them.
+  // Step 82d: the team's activity for one day (Stacey 2026-12-01: "an activity stream we can see for each day with a clear
+  // indication on what member #, what happened and who did it"). Nothing is emailed.
+  var ACT_WORD = { claim_batch_checked: "Sheet checked", claim_batch_approved: "Sheet started (listings being created)", claim_batch_stopped: "Sheet stopped (the uploader may no longer create listings)", claim_listing_created: "Claim listing created",
+    claim_listing_failed: "Claim listing could not be created", claim_listing_fixed: "Claim listing corrected", claim_listing_removed: "Claim listing taken down (asked not to be listed)",
+    claim_listing_removed_by_person: "Listing taken down by the person", claim_link_made: "Claim link made", claim_prepared_saved: "Profile sections written",
+    claim_prepared_approved: "Profile sections approved", claim_prepared_taken_back: "Profile sections taken back", claim_code_locked: "Claim code locked after too many tries",
+    claim_trial_ended: "Claim trial ended", pipeline_added: "Added to the pipeline", pipeline_left_out: "Taken off the pipeline list", pipeline_playbook_prepared: "Playbook prepared",
+    outreach_emailed: "Email recorded", outreach_follow_up: "Follow-up recorded", listing_claimed: "Listing claimed" };
+  function teamActivityCard() {
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var now = new Date(), today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    var first = true;
+    var dayIn = h("input", { type: "date", id: "act-day", value: today, max: today, "aria-label": "Day" });
+    var list = h("div", { id: "act-list" }, h("p", { class: "muted small", text: "Loading..." }));
+    var card = h("div", { class: "card", id: "pipe-activity" }, titled("h2", "Team activity", "pipeline_activity"),
+      h("p", { class: "small muted", text: "Everything the team and DELA did with claim listings and the pipeline on one day: the time, the website member number, what happened and who did it." }),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("label", { for: "act-day", style: "font-weight:700" }, "Day"), dayIn), list);
+    var detailText = function (x) {
+      var d = x.detail || {};
+      if (x.what === "claim_batch_checked") return (d.rows || 0) + (d.rows === 1 ? " row" : " rows");
+      if (x.what === "claim_batch_approved") return (d.ready || 0) + (d.ready === 1 ? " ready row" : " ready rows");
+      if (x.what === "claim_prepared_saved") return (d.bd_member_ids || []).join(", ") + (d.live ? " (showing at once)" : " (drafts)");
+      if (x.what === "claim_listing_created" || x.what === "claim_listing_failed") return [d.name, d.kind, d.problem].filter(Boolean).join(", ");
+      if (x.what === "outreach_emailed" || x.what === "outreach_follow_up") return [d.tool, d.note].filter(Boolean).join(": ");
+      if (x.what === "claim_listing_removed") return d.reason || "";
+      return "";
+    };
+    var draw = function () {
+      list.style.minHeight = list.offsetHeight ? list.offsetHeight + "px" : "";
+      D.clear(list).appendChild(h("p", { class: "muted small", text: "Loading..." }));
+      // Fix (2026-12-09): the first read asks for no day, so the server answers with its own today (the site's time zone),
+      // and the Day box takes that day. The browser's date is a day ahead for part of every evening.
+      api.get("/admin/team-activity" + (first ? "" : "?day=" + encodeURIComponent(dayIn.value || today))).then(check).then(function (r) {
+        if (first && r.day) { first = false; today = String(r.day); dayIn.max = today; dayIn.value = today; }
+        first = false;
+        D.clear(list);
+        list.style.minHeight = "";
+        var rows = r.rows || [];
+        if (!rows.length) { list.appendChild(h("p", { class: "muted", id: "act-none", text: "Nothing happened on this day." })); return; }
+        list.appendChild(h("p", { class: "small muted", text: rows.length + (rows.length === 1 ? " entry" : " entries") + ", newest first. Times in " + String(r.time_zone || "").split("_").join(" ") + "." }));
+        list.appendChild(h("div", { class: "scroll" }, h("table", { id: "act-table" }, h("thead", null, h("tr", null, h("th", { text: "Time" }), h("th", { text: "Member #" }), h("th", { text: "What happened" }), h("th", { text: "Who" }))),
+          h("tbody", null, rows.map(function (x) {
+            var more = detailText(x);
+            return h("tr", null, h("td", { text: new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: r.time_zone || undefined }) }),
+              h("td", { text: x.bd_member_id ? String(x.bd_member_id) : "" }),
+              h("td", null, h("strong", { text: ACT_WORD[x.what] || (x.what.charAt(0).toUpperCase() + x.what.slice(1)).split("_").join(" ") }), more ? h("div", { class: "small muted", text: more }) : null),
+              h("td", null, x.who || "", x.role ? h("div", { class: "small muted", text: x.role.charAt(0).toUpperCase() + x.role.slice(1) }) : null));
+          })))));
+      }).catch(fail);
+    };
+    dayIn.addEventListener("change", draw);
+    draw();
+    return card;
+  }
+  // Step 82d: an owner, or the role growth while claim.growth_manages is Yes, changes claim listings (the server checks again)
+  var isGrowth = (me.staff || []).indexOf("growth") >= 0;
+  var claimFlagsP = null;
+  function claimFlags() { if (!claimFlagsP) claimFlagsP = api.get("/admin/claims").then(check).catch(function () { return {}; }); return claimFlagsP; }
+  function claimMay(r) { return isOwner || (isGrowth && !!(r && r.growth_manages)); }
   var CLAIM_WORD = { ready: "ready", invalid: "with problems", duplicate: "duplicates", created: "created", failed: "failed", removed: "taken down" };
   function claimsCard() {
     var card = h("div", { class: "card", id: "pipe-claims" }, titled("h2", "Listing batches", "pipeline_claims"), h("p", { class: "muted small", text: "Loading..." }));
@@ -1110,13 +1179,14 @@
         while (card.children.length > 1) card.removeChild(card.lastChild);
         if (card.lastChild && card.lastChild.tagName === "P") card.removeChild(card.lastChild);
         if (!r.on) { card.appendChild(h("p", { class: "notice", text: "Creating claim listings is switched off. Before it is turned on (Switches, \"Create claim listings on the website\"): the plan \"Agency Claim Listing\" exists on the website, \"Listing Searchable\" is off on the claim plans, the website's API key may create members, and the lawyer has reviewed listing people who have not signed up." })); return; }
-        card.appendChild(h("p", { class: "small muted", text: "The Team connector checks rows from your reviewed sheet and keeps them here as a draft. Nothing is on the website until an owner clicks \"Create these listings\". No welcome email is sent." }));
+        claimFlagsP = Promise.resolve(r);
+        card.appendChild(h("p", { class: "small muted", text: r.create_at_once ? "A sheet uploaded through the Team connector is checked here, and its ready rows are created on the website at once, a few at a time. Rows with a problem are left out. No welcome email is sent." : "The Team connector checks rows from your sheet and keeps them here as a draft. Nothing is on the website until someone clicks \"Create these listings\". No welcome email is sent." }));
         if (!(r.batches || []).length) { card.appendChild(h("p", { class: "muted", id: "claims-none", text: "No batches yet." })); return; }
         var detail = h("div", { id: "claims-detail" });
-        card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Checked" }), h("th", { text: "State" }), h("th", { text: "Rows" }), h("th", { text: "" }))),
+        card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Checked" }), h("th", { text: "Uploaded by" }), h("th", { text: "State" }), h("th", { text: "Rows" }), h("th", { text: "" }))),
           h("tbody", null, r.batches.map(function (b) {
-            var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + CLAIM_WORD[k]; }).join(", ");
-            return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", null, h("span", { class: "badge", text: { draft: "Waiting for an owner", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
+            var c = b.counts || {}, words = Object.keys(CLAIM_WORD).filter(function (k) { return c[k]; }).map(function (k) { return c[k] + " " + (k === "duplicate" && c[k] === 1 ? "duplicate" : CLAIM_WORD[k]); }).join(", ");
+            return h("tr", null, h("td", null, D.dateTime(b.created_at), b.note ? h("div", { class: "muted small", text: b.note }) : null), h("td", { text: b.by || "" }), h("td", null, h("span", { class: "badge", text: b.status === "draft" && !(b.counts || {}).ready ? "Nothing to create" : { draft: "Waiting to be created", approved: "Being created", done: "Done", canceled: "Canceled" }[b.status] || b.status })),
               h("td", { text: words || "No rows" }), h("td", null, h("button", { class: "ghost small", type: "button", onclick: function () { show(b.batch_id); } }, "Open")));
           })))));
         card.appendChild(detail);
@@ -1131,7 +1201,7 @@
                   h("td", { text: [x.city, x.state].filter(Boolean).join(", ") }), h("td", null, h("span", { class: "badge" + (x.status === "ready" || x.status === "created" ? " ready" : x.status === "invalid" || x.status === "failed" ? " bad" : ""), text: CLAIM_WORD[x.status] === "with problems" ? "Problem" : x.status.charAt(0).toUpperCase() + x.status.slice(1) }),
                     x.problem ? h("div", { class: "small", text: x.problem }) : null, x.listing_path ? h("div", { class: "small muted", text: "Website member " + x.bd_member_id + ", /" + x.listing_path }) : null));
               })))));
-            if (b.status === "draft") detail.appendChild(ownerOnly(h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:10px" },
+            if (b.status === "draft" && claimMay(r)) detail.appendChild((h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:10px" },
               h("button", { type: "button", id: "claims-approve", disabled: !c.ready, onclick: function () {
                 if (!confirm("Create " + c.ready + (c.ready === 1 ? " listing" : " listings") + " on the website now? Rows with problems and duplicates are left out. No email is sent to anyone.")) return;
                 api.post("/admin/claims/approve", { id: b.batch_id }).then(check).then(function () { ok("Approved. DELA is creating the listings; this takes a minute or two."); draw(b.batch_id); }).catch(fail);
@@ -1159,7 +1229,7 @@
         if (r.on !== "everyone") card.appendChild(h("p", { class: "notice", text: r.on === "list" ? "The claim page is open only for listings on the access list (Switches, \"Claim a listing on the DELA claim page\")." : "The claim page is switched off. Links can be made now and work once it is turned on (Switches, \"Claim a listing on the DELA claim page\")." }));
         card.appendChild(h("p", { class: "small muted", text: "Type the website member numbers of claim listings, one or more, separated by commas. Each gets a private link to the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one. Links are shown once, here: copy them into your outreach. Nothing is sent to anyone." }));
         var box = h("input", { id: "claim-links-ids", "aria-label": "Website member numbers", placeholder: "For example 709, 712" });
-        card.appendChild(ownerOnly(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, box, h("button", { type: "button", id: "claim-links-make", onclick: function () {
+        var makeRow = h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, box, h("button", { type: "button", id: "claim-links-make", onclick: function () {
           if (!String(box.value || "").trim()) return;
           api.post("/admin/claim-links/make", { bd_member_ids: box.value }).then(check).then(function (x) {
             D.clear(made);
@@ -1172,7 +1242,10 @@
             box.value = "";
             draw();
           }).catch(fail);
-        } }, "Make claim links"))));
+        } }, "Make claim links"));
+        card.appendChild(makeRow);
+        makeRow.hidden = !isOwner;
+        claimFlags().then(function (f) { makeRow.hidden = !claimMay(f); });
         card.appendChild(made);
         var links = r.links || [];
         card.appendChild(links.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Made" }), h("th", { text: "Opened" }), h("th", { text: "State" }))),
@@ -1200,18 +1273,19 @@
     var card = h("div", { class: "card", id: "pipe-prepared" }, titled("h2", "Prepared listings", "pipeline_prepared"), h("p", { class: "muted small", text: "Loading..." }));
     var view = h("div", { id: "prepared-view" });
     var draw = function () {
-      api.get("/admin/claim-prepared").then(check).then(function (r) {
+      var flags = {};
+      claimFlags().then(function (f) { flags = f || {}; return api.get("/admin/claim-prepared"); }).then(check).then(function (r) {
         while (card.children.length > 1) card.removeChild(card.lastChild);
-        card.appendChild(h("p", { class: "small muted", text: "In ChatGPT or Claude, upload your spreadsheet and ask the Team connector to prepare the claim listings (services, promotions, articles and the rest of the profile). They wait here as drafts. Approve one to show it on its claim page; when the person claims, the approved sections become their own profile." }));
+        card.appendChild(h("p", { class: "small muted", text: "In ChatGPT or Claude, upload your spreadsheet and ask the Team connector to prepare the claim listings (services, promotions, articles and the rest of the profile). " + (flags.prepared_live ? "They show on the claim page at once. Take one back to hide it again; when the person claims, the sections become their own profile." : "They wait here as drafts. Approve one to show it on its claim page; when the person claims, the approved sections become their own profile.") }));
         var rows = r.rows || [];
         if (!rows.length) { card.appendChild(h("p", { class: "muted", id: "prepared-none", text: "Nothing prepared yet." })); return; }
         card.appendChild(h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Sections" }), h("th", { text: "State" }), h("th", { text: "" }))),
           h("tbody", null, rows.map(function (x) {
             return h("tr", null, h("td", { text: String(x.bd_member_id) }), h("td", { class: "small", text: (x.parts || []).join(", ").replace(/_/g, " ") }),
-              h("td", null, h("span", { class: "badge" + (x.status === "approved" ? " ready" : ""), text: x.claimed ? "Claimed" : x.status === "approved" ? "Approved " + D.date(x.approved_at) : "Draft, waiting for an owner" })),
+              h("td", null, h("span", { class: "badge" + (x.status === "approved" ? " ready" : ""), text: x.removed ? "Taken down" : x.claimed ? "Claimed" : x.status === "approved" ? (flags.prepared_live ? "Showing since " : "Approved ") + D.date(x.approved_at) : "Draft, waiting for approval" })),
               h("td", null, h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" },
                 h("button", { class: "ghost small", type: "button", onclick: function () { preview(x.bd_member_id); } }, "Preview"),
-                x.claimed ? null : ownerOnly(h("button", { class: x.status === "approved" ? "ghost small" : "small", type: "button", id: "prepared-set-" + x.bd_member_id, onclick: function () {
+                x.claimed || x.removed || !claimMay(flags) ? null : (h("button", { class: x.status === "approved" ? "ghost small" : "small", type: "button", id: "prepared-set-" + x.bd_member_id, onclick: function () {
                   api.post("/admin/claim-prepared/set", { bd_member_id: x.bd_member_id, approve: x.status !== "approved" }).then(check).then(function () { ok(x.status === "approved" ? "Taken back. The claim page no longer shows it." : "Approved. The claim page shows it now."); draw(); }).catch(fail);
                 } }, x.status === "approved" ? "Take back" : "Approve")))));
           })))));
@@ -1478,6 +1552,7 @@
       var day = function (v) { return v ? D.date(v) : ""; };
       body(h("div", { id: "pipeline-page" }, pageHead("Pipeline", "pipeline"),
         h("p", { class: "muted", text: "Attorneys the team is reaching out to, from a listing on the website to a first hire. DELA sends nothing from here: outreach goes out from your own tool and is recorded here. What an attorney does (claims, posts a gig, gets proposals, hires) is read from DELA and never typed in." }),
+        teamActivityCard(),
         h("div", { class: "card", id: "pipe-counts" }, titled("h2", "This week by stage", "pipeline_counts", h("span", { class: "small muted", text: (c.from ? D.date(c.from) + " to " + D.date(c.to) : "") + " | " + (c.attorneys_in_pipeline || 0) + " in the pipeline" })),
           h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Stage" }), h("th", { text: "Reached this week" }), h("th", { text: "Reached ever" }), h("th", { text: "At this stage now" }), h("th", { text: "Who records it" }))),
             h("tbody", null, (c.stages || []).map(function (s) { return h("tr", null, h("td", { text: STAGE_WORD[s.stage] || s.stage }), h("td", { text: String(s.reached_in_period) }), h("td", { text: String(s.reached_ever) }), h("td", { text: String(s.at_this_stage_now) }), h("td", { class: "small muted", text: STAGE_HOW[s.stage] || "" })); }))))),
@@ -1522,7 +1597,7 @@
   function team() {
     api.get("/admin/staff").then(function (r) {
       var idIn = h("input", { type: "number", min: "1", placeholder: "BD member ID", "aria-label": "BD member ID" });
-      var roleIn = h("select", { "aria-label": "Role" }, h("option", { value: "reviewer", text: "Reviewer (checks attorneys and milestones)" }), h("option", { value: "support", text: "Support (access list, holds, jobs)" }), h("option", { value: "finance", text: "Finance (payments and holds)" }), h("option", { value: "growth", text: "Growth (the attorney pipeline and its connector, nothing else)" }), h("option", { value: "owner", text: "Owner (everything)" }));
+      var roleIn = h("select", { "aria-label": "Role" }, h("option", { value: "reviewer", text: "Reviewer (checks attorneys and milestones)" }), h("option", { value: "support", text: "Support (access list, holds, jobs)" }), h("option", { value: "finance", text: "Finance (payments and holds)" }), h("option", { value: "growth", text: "Growth (the pipeline, claim listings and the Team connector, nothing else)" }), h("option", { value: "owner", text: "Owner (everything)" }));
       body(h("div", null, pageHead("Lawfecta Team", "team"),
         h("p", { class: "muted", text: "Team members can open DELA and this admin area. Only owners can change settings, plans and switches. A person must open DELA once before they can be added." }),
         ownerOnly(h("div", { class: "card" }, titled("h2", "Add a team member", "team_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, roleIn,
@@ -3530,9 +3605,10 @@
     pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
     pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's DELA page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows.",
-    pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. Drafts never show on the claim page. Approve one to show it; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
+    pipeline_activity: "Each thing the team or DELA did with claim listings and the pipeline on the day you pick: sheets checked, listings created, corrected or taken down, claim links made, profile sections written, attorneys added, emails and follow-ups recorded, and listings claimed by their members. Each line shows the website member number and who did it. Nothing is emailed.",
+    pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. While the setting \"profile sections the team writes show on the claim page at once\" is Yes, they show at once; otherwise drafts wait for approval. Approve or take one back here; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
     pipeline_claim_links: "Private links to the DELA claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and DELA fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
-    pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks rows from a sheet you reviewed and keeps them here. Only an owner's click creates them on the website. A listing can be corrected or taken down from the connector while nobody has claimed it.",
+    pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks the rows of a sheet and keeps each batch here. While the setting \"a checked sheet starts creating its ready rows at once\" is Yes, the ready rows are created on the website right away; otherwise a click on \"Create these listings\" starts them. An owner, and Growth while the setting allows it, can create, correct, take down and make claim links. Once someone claims their listing it is theirs to change.",
     pipeline_connect: "A connector for the team's own ChatGPT or Claude. It reads this page's numbers and records outreach. It cannot send email, post a gig, hire, or touch money.",
     team_add: "Add a team member by BD member ID and role. They must have opened DELA once first.",
     holds: "A hold pauses new actions for one person (and later hiring and payments) while you check something. Release it with a note on what you checked.",

@@ -1,6 +1,6 @@
 # Pilot go-live: what is left, in order (2026-11-11)
 
-The pilot runs on https://www.lawfecta.co (formerly hirelegalhelp.com), on the database it already had. Each step below that changes the site for good needs Stacey's yes at that moment.
+The pilot runs on https://www.lawfecta.co, on the database it already had. Each step below that changes the site for good needs Stacey's yes at that moment.
 
 ## 1. Clear the test data (cannot be undone)
 **DONE 2026-11-12, 20:09 UTC.** Stacey ran `tools/pilot_clear_money.sql` in the Supabase SQL Editor after confirming the backup of 12 Nov. Audit log row "pilot_money_cleared": agreements 5, milestones 7, payments 7, payouts 3, refunds 3, ledger lines 24, disputes 4, payout accounts 1, Stripe events 46, plus their versions, signatures, submissions, statements and offers. Left: agreements 12, milestones 15, people 7, gigs 27, proposals 19, documents 17. The live key and webhook secret went into Supabase the same day; `live_payments` is still off (DELA refuses a live key while it is off, lib/payments/stripe.ts). `fee_per_milestone` stays on.
@@ -14,9 +14,9 @@ On the site today (counts from 2026-11-11): 7 accounts, all made up except Stace
 | Account | BD member | What it is |
 |---|---|---|
 | Stacey Lake | 686 | The owner. Kept. |
-| DELA Test Attorney | 687 | Test login |
-| DELA Test Freelancer | 688 | Test login, runs "Roe Test Agency LLC" |
-| (no name) | 690 | hello@legalstacey.com, Stacey's second test login |
+| DELA Test Attorney | 687 | Old test person; the website account is gone (2026-12-09). Not a login. |
+| DELA Test Freelancer | 688 | Old test person; the website account is gone (2026-12-09). Not a login. |
+| (no name) | 690 | Old test person; the website account is gone (2026-12-09). Not a login. |
 | Demo Account | 685 | Has no DELA side |
 | Guide Test Firm (made up) | 999013 | Made by Claude for a test |
 | Sample Freelancer (prepared) | 999000001 | Made by Claude for a test |

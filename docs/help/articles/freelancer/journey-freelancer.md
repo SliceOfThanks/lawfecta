@@ -31,7 +31,7 @@ By the end of month 1, DELA is part of how you work every week.
 - Keep availability confirmed so you never drop out of matches.
 - Ask past clients for reviews to build trust early.
 - Offer monthly work to clients who need you every month.
-- Use Ask DELA to plan and check your work.
+- Let DELA draft where you write: your profile, a proposal and a community article.
 
 ## Rules and common mistakes
 - Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).

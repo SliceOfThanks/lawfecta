@@ -18,7 +18,7 @@ Read these first, in order: CLAUDE.md, STATUS.md, docs/PLAN.md, docs/HANDOFF.md.
 Then do the "First hour" checklist in docs/HANDOFF.md section 0 and tell me what
 you found.
 
-The MVP is on the test site (hirelegalhelp.com). I approved the launch review
+The MVP is on the test site (the old test address). I approved the launch review
 fix plan on 2026-11-10; the 24 fixes and their order are in docs/HANDOFF.md.
 None is made yet.
 
@@ -56,9 +56,9 @@ Does not carry over:
 
 ## 1. Where things stand
 - Branch: `claude/step-2a-ai-keys-voice-files`. No pull requests unless Stacey asks.
-- The MVP (Stacey's 16 items, see STATUS.md) is on the test site, hirelegalhelp.com.
+- The MVP (Stacey's 16 items, see STATUS.md) is on the test site, the old test address.
 - Test site database: Supabase project "Lawfecta AI" / DELA Staging, ref `ojshgsxgsypbywtqhkch`.
-- On the pilot site (https://www.lawfecta.co, formerly the test site): `code_version` = the commit named on the last "Code on the site" line of STATUS.md, api function version 95 (its code is commit e356745; later commits changed only the screens), migrations through 0091, health ok (397 API tests, 26 browser suites).
+- On the pilot site (https://www.lawfecta.co): `code_version` = the commit named on the last "Code on the site" line of STATUS.md, api function version 95 (its code is commit e356745; later commits changed only the screens), migrations through 0091, health ok (397 API tests, 26 browser suites).
 - What is left before members come in, in order, with what the live switch changes and the clearing plan with counts: docs/PILOT_GO_LIVE.md. The clearing script is tools/pilot_clear.sql (tried locally, NOT run on the site; it needs Stacey's yes at that moment).
 - Done 2026-11-11 from the launch list: items 6, 7, 12, 13, 14, 15, 16 and 17; a month charged twice is refunded (migration 0091); a reversal is looked up at Stripe before it is sent again; a refund with no Stripe reference alerts the team; trial and release-code emails carry the postal address; "Check my payout status" updates in place; the screens name the site by its own address. Item 7 detail: the visitor's address comes from cf-connecting-ip, which Supabase's front door overwrites (checked on the site by sending a typed value and reading the function log). Also done: the admin area explains that the pilot runs on one site (a card on Release Control while no second copy is set up, and the Guide), and an automated accessibility check (axe-core 4.10.2, WCAG 2 A and AA, run by hand from the scratchpad against the local browser test server on 20 member screens, the admin area and the Security page) whose findings are fixed: file boxes have names, the gig and Talent tabs no longer carry aria-pressed, the microphone bar and the push progress bar are named. One finding is left for Stacey: white text on the brand blue #0d83dd has a contrast of 3.95, under the 4.5 guideline (buttons with class "blue" and the "Coming soon" tag); a slightly darker blue such as #0b6fbd would pass. Item 25 is BUILT (step 14, migration 0093, switch `fee_per_milestone` off): the timing is saved on `agreements.attorney_fee_timing` at the first signing from the signed text (`body.fees.attorney_fee_timing`, set by `agreementFacts` in app.ts from `dela_fee_plan`); each milestone carries `milestones.attorney_fee_cents`; `dela_payment_next` charges that fee; refunds carry `refunds.fee_cents` (cancel: the whole fee of the refunded milestone; dispute: the same share, half a cent up) and a sent refund writes a negative `attorney_fee` ledger row, so the admin Attorney fees total is fees charged minus fees refunded; a change order keeps fees on paid milestones and spreads the rest over the unpaid ones; the agreement text (`PER_MILESTONE_TERMS` in lib/engagements/agreement.ts) changes three sentences for these agreements only. Tests: "step 14" in engagements_test.ts and the last block of tests/pw/engagements-test.js. Next for it: a sandbox run by Stacey with the switch on, then she turns it on one to two weeks after the first real payments. Also on 2026-11-11: the pilot live check passed 13 of 13; a closed engagement takes no more attorney decisions (0092); the button blue is #0b6fbd; Stacey said to KEEP the test data for now. Still open: 27, and a pass with a real screen reader.
 - Live (lawfecta.com) is not set up. Never touch it.
@@ -115,7 +115,7 @@ What the run found:
 This replaces the two-site design (test site, then Live) and the earlier two-stage triage. Stacey approved this plan.
 
 **Her decisions**
-- hirelegalhelp.com is renamed to lawfecta.co and becomes the pilot site, on its current database (Supabase `ojshgsxgsypbywtqhkch`). lawfecta.com is not part of this.
+- the old test address is renamed to lawfecta.co and becomes the pilot site, on its current database (Supabase `ojshgsxgsypbywtqhkch`). lawfecta.com is not part of this.
 - 10 to 50 invited members.
 - Live payments, through Lawfecta's existing live Stripe account (the one whose keys are in Brilliant Directories).
 - No test copy during the pilot: fixes go straight to pilot members after the automated tests pass. Claude recommended a separate clean pilot database with the current one kept as a test copy; she chose not to.
@@ -129,7 +129,7 @@ This replaces the two-site design (test site, then Live) and the earlier two-sta
 
 **Part B: turn the test site into the pilot site**
 4. List what the `environment` setting changes before switching it to live: file uploads need a virus scanner outside staging (`app.ts`, the function near "virus_scan_not_set_up"), worker and admin checks, the trial emails, the "Test site" label. Give Stacey the list with a recommendation each.
-5. The new address. DONE 2026-11-11: lawfecta.co and www.lawfecta.co are allowed next to hirelegalhelp.com (`DEFAULT_ORIGINS`, `lib/meetings/meet.ts`); the DELA_ORIGINS secret is not set on the site, so the code's list applies (checked with a live request). Stacey switched the domain on 2026-11-11. Checked from the database that day: https://lawfecta.co answers and shows DELA; https://www.lawfecta.co fails its certificate check (http://www.lawfecta.co answers), so BD's certificate does not cover www yet; https://www.hirelegalhelp.com no longer answers. Later the same day the www certificate was fixed and both https://www.lawfecta.co and https://lawfecta.co answer and show DELA. The `site.url` setting on the pilot database is now `https://www.lawfecta.co`, the address Stacey named (set by hand; migrations 0011 and 0012 still seed the old address, and 31 lines in the tests use it, so a migration plus test updates is a follow-up). Every test prompt in docs/tests still has hirelegalhelp.com links: replace them with https://lawfecta.co before the next ChatGPT test. Waiting on Stacey: her 3-step check (log in, open DELA, open the admin Payments tab). Later wording clean-up: the admin area's wording about two copies, the sign-in help text in `shared/dela-core.js`. Stacey updates the DELA_ORIGINS secret.
+5. The new address. DONE 2026-11-11: lawfecta.co and www.lawfecta.co are allowed next to the old test address (`DEFAULT_ORIGINS`, `lib/meetings/meet.ts`); the DELA_ORIGINS secret is not set on the site, so the code's list applies (checked with a live request). Stacey switched the domain on 2026-11-11. Checked from the database that day: https://lawfecta.co answers and shows DELA; https://www.lawfecta.co fails its certificate check (http://www.lawfecta.co answers), so BD's certificate does not cover www yet; https://the old test address no longer answers. Later the same day the www certificate was fixed and both https://www.lawfecta.co and https://lawfecta.co answer and show DELA. The `site.url` setting on the pilot database is now `https://www.lawfecta.co`, the address Stacey named (set by hand; migrations 0011 and 0012 still seed the old address, and 31 lines in the tests use it, so a migration plus test updates is a follow-up). Every test prompt in docs/tests still has the old test address links: replace them with https://lawfecta.co before the next ChatGPT test. Waiting on Stacey: her 3-step check (log in, open DELA, open the admin Payments tab). Later wording clean-up: the admin area's wording about two copies, the sign-in help text in `shared/dela-core.js`. Stacey updates the DELA_ORIGINS secret.
 6. Widgets never load code from `@main` (the part of item 21 that still applies).
 7. DONE 2026-11-11 (commit f2974a0, migration 0088): the postal address (setting `email.postal_address`, Stacey's) on every notice email; on non-essential emails an unsubscribe link to the public Security page (`/security?unsubscribe=TOKEN`, card in `app/dela-security.js`, route `POST /public/unsubscribe`), the List-Unsubscribe one-click headers, and suppression for members who opted out (table `email_optouts`). A member turns them back on with `POST /prefs {optional_emails: true}`; there is NO switch for it on a settings screen yet: add one. The trial emails and the release code email carry the postal address too (commit e356745). Item 22 does not apply on the pilot site (its sender is Brevo).
 8. Clear the test data: write the script, show Stacey what is kept (settings, switches, tech catalog, starter library, staff roles, her owner account) and what is removed, confirm a backup, and run it only when she approves at that moment. It cannot be undone.
@@ -186,7 +186,7 @@ Every fix is a commit starting "Fix" with a test that fails before the fix, in t
 20. HIGH. Test-site plan numbers are seeded into Live: `bd.plan_aliases` (10, 11) and `trial.allowances` (7, 8, 9) from migrations 0073, 0068 and 0003. Fix: the first push sets both empty on Live; add them to the Live checklist.
 21. HIGH, confirmed. The widgets fall back to `data-api-staging` and to code from `@main` (`widgets/DELA-App.php` about 44, and the other two). On lawfecta.com that would send sign-in passes to the test database. Fix: commit Live copies of the widgets with no fallback; refuse to load on a non-test domain without an address; never load from `@main`.
 22. HIGH. Emails are marked "sent" while `email.sender` is "log" (`lib/mail/index.ts`). Fix: on Live, "log" marks them not sent and the admin area warns.
-23. MEDIUM. Tie the sign-in pass audience to the site (it says only "dela" for both). Add an unsubscribe link, a List-Unsubscribe header and a postal address to emails. Remove hirelegalhelp.com from the default allowed websites on Live.
+23. MEDIUM. Tie the sign-in pass audience to the site (it says only "dela" for both). Add an unsubscribe link, a List-Unsubscribe header and a postal address to emails. Remove the old test address from the default allowed websites on Live.
 24. Docs. Update docs/LIVE_READINESS.md: 79 migrations; the switches the MVP needs (`dispute_center`, `onboarding_widget`, `gig_alerts`, `library_workspace`); the secrets list (`PUBLIC_API_URL`, `LIVE_SITE_URL`; no `STAGING_API_URL` on Live); the DELA-Security widget install. Update docs/PLAN.md.
 
 ### Part 6: decisions from Stacey's answers (2026-11-10)
@@ -213,7 +213,7 @@ Sign-in, sessions, the admin gate, the Stripe webhook signature, the live-key gu
 - The undecided numbers: done. Stacey approved all 43 on 2026-11-10 (config/decisions.json, docs/Decision_Sheet.md). Six items wait on her lawyer: the 45-day wait before a team review, automatic acceptance, the second chargeback rule, recording consent, transcript use, and Stripe live mode.
 - Her answers to the 8 layout questions (docs/briefs/step-12-layout.md). The mockup is a private page in her Claude account (6 boards).
 - Her look at the Library workspace (step 8b Part B).
-- Confirming no real members are on hirelegalhelp.com, since test-site alerts email every member there.
+- Confirming no real members are on the old test address, since test-site alerts email every member there.
 
 ## 4. Other open items
 - Pro trial check: read dry-run days 2 and 3. Then the two BD values (the hidden post type codes; the "Active" status value) through a BD connector prompt, then switch to Live on the admin Trials tab.
@@ -253,10 +253,8 @@ Things that bit the last chat:
 - A saved ChatGPT report must have its long dashes replaced before commit, or the rules check fails.
 
 ## 7. Test accounts and prepared data on the test site
-- Test freelancer: stacey+dela-freelancer@lawfecta.com (fl_business, runs "Roe Test Agency LLC").
-- Test attorney: stacey+dela-attorney@lawfecta.com (att_pro).
-- New attorney: hello@legalstacey.com (BD member 690, att_pro).
-- Owner: Stacey's own account (admin area).
+- The logins tests may use are listed in CLAUDE.md under "LOGINS FOR TESTS" (also docs/tests/AGENT-RULES.md and the database, test_accounts note "USE FOR TESTS"). Take them only from there.
+- Until 2026-12-09 this section named an older test freelancer, test attorney and "new attorney" login. Those website accounts no longer exist; their DELA rows (members 687, 688, 690) are hidden test people marked "DO NOT USE IN TESTS".
 - Passwords are never written in GitHub. Test prompts in GitHub say TEST_PASSWORD; the ready-to-paste copy sent to Stacey in chat has them filled in. Ask her if needed.
 - Prepared data: three jobs named "Test job: Dispute ... (prepared)" (their agreements have milestones only, so parties and fees show "-"; history is append-only, so they stay), and "Test job: Guide new gig (prepared)" (gig `e2552eed-94fd-48bf-adb6-fa33bd913d9d`, made-up firm BD 999013). A normally made agreement to open in tests: gig `64ed7250-64b3-4423-a4f1-e0e890da40dc`.
 

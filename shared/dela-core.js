@@ -54,6 +54,24 @@
     return isNaN(d) ? "" : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
   D.firstName = function (name) { return String(name || "").split(" ")[0] || "there"; };
+  // A profile time zone in words: "Eastern time", or for "Outside the US: Asia/Manila" the city and its offset,
+  // "Manila time (UTC+8)" (Michelle's sign-up test, 2026-12-04)
+  D.tzOffset = function (zone) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date());
+      var o = parts.filter(function (x) { return x.type === "timeZoneName"; })[0];
+      var t = o ? String(o.value).replace("GMT", "UTC") : "";
+      return t === "UTC" ? "UTC+0" : t;
+    } catch (e) { return ""; }
+  };
+  D.tzCity = function (zone) { return String(zone || "").split("/").pop().split("_").join(" "); };
+  D.tzLabel = function (v) {
+    v = String(v || "");
+    if (!v) return "";
+    var m = v.indexOf("Outside the US: ") === 0 ? v.slice(16) : "";
+    if (m) { var off = D.tzOffset(m); return D.tzCity(m) + " time" + (off ? " (" + off + ")" : ""); }
+    return v === "Outside the US" ? v : v + " time";
+  };
 
   // How an allowance reads to a member
   // Storage allowances are kept in MB, 1024 to the GB: 51200 reads "50 GB" (Stacey's Subscription pictures, 2026-11-12)
@@ -430,6 +448,13 @@
       not_your_own: "Someone else on the Lawfecta Team has to check your own profile.",
       not_verified_yet: "That license is not verified yet.",
       directory_unreachable: "Your Lawfecta listing could not be reached just now. Try again in a minute, or fill in the form yourself.",
+      bad_area: "That area is not one of the Library areas. Choose an area from the list.",
+      last_area: "Keep at least one area turned on. Turn on another area first.",
+      area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
+      needs_area: "Choose an area for this playbook before it is approved.",
+      stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
+      manual_kept: "The area a person chose stays. DELA does not replace it.",
+      areas_off: "Library areas are not turned on.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
@@ -899,6 +924,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".scroll{overflow-x:auto}",
     // Stacey 2026-12-01: a long word, code or nested setting stretched admin tables past their card and pushed "Change" out of reach.
     // In the admin area a cell breaks anywhere it must, so every table fits its card and every button stays in view.
+    "@media (max-width:640px){.dela-adm thead{display:none}.dela-adm table,.dela-adm tbody,.dela-adm tr,.dela-adm td{display:block;width:auto}.dela-adm tbody tr{padding:8px 0;border-bottom:1px solid var(--line)}.dela-adm td{border:0;padding:2px 0;min-width:0!important}.dela-adm td[data-label]:not([data-label=\"\"])::before{content:attr(data-label) \": \";font-weight:700;color:var(--muted)}}",
     ".dela-adm td{overflow-wrap:anywhere;min-width:4.5em}.dela-adm .set-tbl td:first-child{min-width:15em}.dela-adm td button{overflow-wrap:normal}.dela-adm td select,.dela-adm td .badge{overflow-wrap:normal;white-space:nowrap}",
     ".tabs{display:flex;gap:4px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:transparent;color:var(--ink);border-color:transparent;font-weight:700;white-space:nowrap}.tabs button[aria-selected=true]{background:var(--pink);color:var(--pink-ink);border-color:transparent}",
     ".stat{font-size:28px;font-weight:800;line-height:1.1}",
@@ -982,6 +1008,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dela.nl .top{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:0 8px 0 14px;min-height:52px;gap:6px;flex-wrap:nowrap}" +
     ".dela.nl .top .where{font-size:16px;font-weight:700;display:none}.dela.nl .top .brand span{color:var(--ink);font-size:13px;letter-spacing:.14em}.dela.nl .top .brand img{width:28px;height:28px}" +
     ".dela.nl .top .bell{background:transparent;border:1px solid transparent;color:var(--ink);border-radius:8px;min-width:44px;height:44px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;font-size:14px;font-weight:600}" +
+    ".dela.nl .top .bell:not(.icon){background:var(--pink);color:var(--pink-ink);border-color:var(--brand)}.dela.nl .top .bell:not(.icon):hover{filter:brightness(.94)}" +
     ".dela.nl .top .bell .lbl{display:none}.dela.nl .top .bell b{position:absolute;top:4px;right:2px;background:var(--brand);color:#fff}.dela.nl .avatar{background:var(--brand);flex:none}" +
     ".dela.nl .top .seg{border-color:var(--line)}.dela.nl .top .seg button{color:var(--ink)}.dela.nl .top .seg button[aria-pressed=true]{background:var(--pink);color:var(--pink-ink)}" +
     ".dela.nl .wrap{max-width:1120px;width:100%;margin:0;padding:14px 16px}.dela.nl h1{font-size:22px;margin:4px 0 10px}.dela.nl h2{font-size:17px;font-weight:700}" +
@@ -995,6 +1022,11 @@ D.openTab = function (getUrl, onFail, opts) {
     ".nl-item[aria-current=page]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--pink-ink)}" +
     ".nl-item .cnt{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}" +
     ".nl-sep{height:1px;background:var(--line);margin:8px 6px;flex:none}.nl-grow{flex:1 1 auto}" +
+    // Step 109: the month's DELA actions as a percentage (sidebar and the phone More menu); a ring when the sidebar is folded
+    ".dela .nl-usage{flex-direction:column;align-items:stretch;justify-content:center;gap:0;height:auto;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);flex:none;margin:6px 0 0}.dela .nl-usage[hidden]{display:none}" +
+    ".nl-usage .u-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.nl-usage .u-pct{font-variant-numeric:tabular-nums;white-space:nowrap}.nl-usage .bar{display:block;height:6px;margin:8px 0 6px}.nl-usage .bar span{background:var(--brand)}" +
+    ".nl-usage .u-sub{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}.nl-usage .usage-ring{display:none;width:40px;height:40px;margin:0}.nl-usage .usage-mid b{font-size:11px;font-weight:700}.nl-usage .usage-mid span{display:none}" +
+    ".nl-sheet .nl-usage{margin:0 0 4px}.nl-sheet .nl-usage .u-top{font-size:15px}.nl-sheet .nl-usage .u-sub{font-size:13px}" +
     ".nl-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}.nl-brand img{width:32px;height:32px;border-radius:50%}.nl-brand b{font-size:15px;letter-spacing:.14em}" +
     // Phones: five labeled items at the bottom; the fifth opens the More sheet
     ".nl-bar{position:fixed;left:0;right:0;bottom:var(--lift,0px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}" +
@@ -1137,10 +1169,66 @@ D.openTab = function (getUrl, onFail, opts) {
     "@media (min-width:900px){.nl-side{display:flex;flex-direction:column;gap:2px;width:232px;flex:none;position:sticky;top:var(--dela-top,0px);align-self:flex-start;height:calc(100vh - var(--dela-top,0px));overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:12px 10px;box-sizing:border-box}" +
     ".nl-side .nl-item{min-height:40px}.nl-side.mini{width:64px;align-items:center;overflow:visible}.nl-side.mini .nl-item{width:44px;padding:0;justify-content:center}.nl-side.mini .lbl,.nl-side.mini .cnt,.nl-side.mini .nl-brand b,.nl-side.mini .nl-brand .badge{display:none}.nl-side.mini .nl-brand{padding:4px 0 14px}" +
     ".nl-side.mini .nl-item:hover::after,.nl-side.mini .nl-item:focus-visible::after{content:attr(data-tip);position:absolute;left:54px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--card);font-size:13px;font-weight:600;padding:6px 10px;border-radius:6px;white-space:nowrap;z-index:20}" +
+    ".dela .nl-side.mini .nl-usage{width:44px;height:44px;padding:0;border:0;align-items:center;background:transparent}.nl-side.mini .nl-usage .u-top,.nl-side.mini .nl-usage .bar,.nl-side.mini .nl-usage .u-sub{display:none}.nl-side.mini .nl-usage .usage-ring{display:block}" +
     ".nl-side.mini .nl-fold{border:1px solid var(--line)}.nl-bar{display:none}.nl-main{padding-bottom:40px}.dela.nl .top{min-height:56px;padding:0 24px;gap:10px}.dela.nl .top .where{display:block}.dela.nl .top .brand{display:none}" +
     ".dela.nl .top .bell{border-color:var(--line);height:38px}.dela.nl .top .bell .lbl{display:inline}.dela.nl .top .bell.icon{border-color:transparent}.dela.nl .top .bell b{top:-6px;right:-6px}.dela.nl .top .bell.icon b{top:2px;right:2px}" +
     ".dela.nl .wrap{padding:22px 28px}.dela.nl h1{font-size:24px;margin:2px 0 14px}.dela.nl .card{padding:18px 20px;margin:16px 0}.hcols{grid-template-columns:minmax(0,1fr) 320px;gap:20px}.hcols.capped{grid-template-columns:minmax(0,760px) 320px}.hstack{gap:20px}" +
     ".hneed .hrow:nth-child(-n+3){display:flex}.dela.nl .top .nl-seg{display:inline-flex}.hstats{grid-template-columns:repeat(4,minmax(0,1fr))}.hacts .blue{flex:none}.hask input{font-size:15px;height:36px}.hask .send{width:36px;height:36px}}",
+    // Step 109a: the new Library (switch library_areas; docs/briefs/step-109a-library-areas.md). Colours use the app's own
+    // tokens where the handoff's roles match (--bg, --card, --ink, --muted, --brand, --pink, --pink-ink, --line); the
+    // control border and the status colours are the handoff's own, light and dark.
+    ".lib2{container-type:inline-size;--l2-ctl:#8a7d86;--l2-ok:#225839;--l2-okbg:#e7f4eb;--l2-rev:#79411b;--l2-revbg:#fff1db;--l2-err:#a12339;--l2-errbg:#fdedf0}" +
+    D.darkCss(".lib2{--l2-ctl:#897a85;--l2-ok:#a9e1ba;--l2-okbg:#203c2f;--l2-rev:#ffcd90;--l2-revbg:#493221;--l2-err:#ffb0bb;--l2-errbg:#492631}") +
+    ".lib2-crumb,.lib2-arealine{container-type:normal}.lib2-shell{padding:24px;font-size:14px;line-height:1.5;color:var(--ink)}" +
+    ".lib2 .lib2-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
+    ".lib2-head{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-start;justify-content:space-between}.lib2-titles{flex:1 1 220px;min-width:0}" +
+    ".dela .lib2 h1.lib2-h1{font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.01em;margin:0}.lib2-sub{margin:4px 0 0;color:var(--muted);font-size:14px}" +
+    ".dela .lib2 h2.lib2-h2{font-size:18px;line-height:1.3;font-weight:800;margin:0 0 4px;overflow-wrap:anywhere}.dela .lib2 h2.lib2-page{font-size:22px;margin:4px 0 12px}.dela .lib2 h2.lib2-page:focus{outline:none}" +
+    ".dela .lib2 h3.lib2-h3{font-size:16px;font-weight:700;margin:20px 0 8px}" +
+    ".lib2 svg.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
+    ".dela .lib2 .lib2-primary{display:inline-flex;gap:8px;align-items:center;justify-content:center;background:var(--brand);border:1.5px solid var(--brand);color:var(--brand-ink);border-radius:10px;min-height:44px;padding:10px 18px;font-size:14px;font-weight:700;line-height:1.2}" +
+    ".dela .lib2 .lib2-btn{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--l2-ctl);color:var(--ink);border-radius:10px;min-height:44px;padding:10px 16px;font-size:14px;font-weight:700;line-height:1.2}" +
+    ".dela .lib2 .lib2-primary:hover{filter:brightness(1.08)}.dela .lib2 .lib2-btn:hover{border-color:var(--pink-ink)}" +
+    ".dela .lib2 .lib2-link{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-radius:6px;color:var(--pink-ink);font-weight:700;font-size:14px;padding:6px 2px;min-height:44px;min-width:44px;text-decoration:underline;text-underline-offset:3px;line-height:1.3;text-align:left}" +
+    ".lib2-bar{display:flex;flex-wrap:wrap-reverse;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin:18px 0 0;border-bottom:1px solid var(--line)}" +
+    ".lib2-tabs{display:flex;gap:4px}.dela .lib2 .lib2-tab{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;color:var(--ink);font-weight:700;font-size:16px;padding:10px 16px;min-height:44px}" +
+    ".dela .lib2 .lib2-tab:hover{background:var(--soft)}.dela .lib2 .lib2-tab[aria-current=page]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}" +
+    ".lib2-search{position:relative;flex:0 1 380px;min-width:0;margin:0 0 10px}.lib2-search svg.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}" +
+    ".dela .lib2 .lib2-q{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px 10px 40px;border:1px solid var(--l2-ctl);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px}.lib2 .lib2-q::placeholder{color:var(--muted);opacity:1}" +
+    ".lib2-main{margin-top:20px}.lib2-body{display:grid;grid-template-columns:174px minmax(0,1fr);gap:24px;align-items:start}.lib2-col{min-width:0}" +
+    ".lib2-rail{border-right:1px solid var(--line);padding:0 14px 8px 0;margin-right:-10px}.dela .lib2 h2.lib2-railh{font-size:12px;font-weight:700;color:var(--muted);margin:2px 0 8px;padding:0 10px;letter-spacing:.02em}" +
+    ".lib2-areas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}" +
+    ".dela .lib2 .lib2-area{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;color:var(--ink);font-weight:500;font-size:14px;padding:9px 10px;min-height:44px;line-height:1.3}" +
+    ".dela .lib2 .lib2-area:hover{background:var(--soft)}.dela .lib2 .lib2-area[aria-current=true]{background:var(--pink);color:var(--pink-ink);font-weight:700}.lib2-al{min-width:0;overflow-wrap:anywhere}.lib2-off{display:block;font-size:12px;font-weight:500;color:var(--muted)}" +
+    ".lib2-areapick{display:none;margin:0 0 14px}.lib2-areapick label,.lib2-libpick label{display:block;font-weight:700;margin:0 0 4px}" +
+    ".dela .lib2 .lib2-sel{min-height:44px;border:1px solid var(--l2-ctl);border-radius:10px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink);max-width:100%;box-sizing:border-box}.lib2-areapick .lib2-sel{width:100%}" +
+    ".lib2-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}" +
+    ".dela .lib2 .lib2-chip{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;min-height:44px;padding:8px 14px;font-weight:700;font-size:14px;line-height:1.2}" +
+    ".dela .lib2 .lib2-chip:hover{border-color:var(--pink-ink)}.dela .lib2 .lib2-chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);border-color:var(--pink-ink)}.lib2-n{font-variant-numeric:tabular-nums}" +
+    ".lib2-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}" +
+    ".dela .lib2 .lib2-row{display:flex;gap:14px;align-items:center;width:100%;box-sizing:border-box;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-height:44px;color:var(--ink);font-weight:400;font-size:14px;line-height:1.4}" +
+    ".dela .lib2 .lib2-row:hover{border-color:var(--pink-ink)}" +
+    ".lib2-ico{flex:none;width:40px;height:40px;border-radius:10px;background:var(--pink);color:var(--pink-ink);display:inline-flex;align-items:center;justify-content:center}" +
+    ".lib2-rt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-title{font-weight:700;font-size:15px;overflow-wrap:anywhere}.lib2 .lib2-meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere;margin:0}" +
+    ".lib2 .lib2-badge{flex:none;display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--soft);color:var(--ink);text-align:center;max-width:100%;white-space:normal}" +
+    ".lib2 .lib2-badge.ready{background:var(--l2-okbg);color:var(--l2-ok)}.lib2 .lib2-badge.review{background:var(--l2-revbg);color:var(--l2-rev)}.lib2 .lib2-badge.bad{background:var(--l2-errbg);color:var(--l2-err)}" +
+    ".lib2-chev{flex:none;color:var(--muted);display:inline-flex}" +
+    ".lib2-empty{background:var(--card);border:1px dashed var(--l2-ctl);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}.lib2-empty p{margin:0}" +
+    ".lib2-sechead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin:0 0 14px}" +
+    ".lib2-foot{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}.lib2-links{display:flex;flex-wrap:wrap;gap:0 18px}.lib2-foot>.card{margin:10px 0}.lib2-libpick{margin:12px 0}" +
+    ".lib2-back{margin:0 0 6px}" +
+    ".lib2-choices{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.lib2-choices>li+li{border-top:1px solid var(--line)}" +
+    ".dela .lib2 .lib2-choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:0;padding:16px;min-height:44px;color:var(--ink);font-weight:400;font-size:14px;line-height:1.4}" +
+    ".dela .lib2 .lib2-choice:hover{background:var(--soft)}.dela .lib2 .lib2-choice:focus-visible{outline-offset:-4px}" +
+    ".lib2-crumb ol{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:10px 0 0;padding:0;font-size:14px;color:var(--muted)}.lib2-crumb li{display:inline-flex;align-items:center;min-width:0;overflow-wrap:anywhere}.lib2-crumb li+li::before{content:'/';margin:0 8px 0 4px;color:var(--muted)}.lib2-crumb [aria-current]{color:var(--ink);font-weight:600}" +
+    ".lib2-arealine{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0 10px;font-size:14px}.lib2 .lib2-k{font-weight:700}.lib2-areatext{margin:0}" +
+    ".lib2 .lib2-err{color:var(--l2-err);background:var(--l2-errbg);border-radius:8px;padding:6px 10px;margin:6px 0 0;font-size:14px;flex-basis:100%}.lib2 .lib2-err[hidden]{display:none}.lib2.lib2-approve-err{display:block}" +
+    ".lib2-arealist{list-style:none;margin:8px 0 0;padding:0}.lib2-arearow{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.lib2-arearow:first-child{border-top:0}" +
+    ".lib2-arearow-t{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-on{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}.lib2 .lib2-on input{width:20px;height:20px;accent-color:var(--brand)}.lib2-use{flex-basis:100%;margin:0}.lib2-use:empty{display:none}" +
+    ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
+    ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
+    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}}",
   ].join("");
 
   // Inter for DELA. Fonts must load at the page level to reach inside the shadow root.
@@ -1254,6 +1342,11 @@ D.openTab = function (getUrl, onFail, opts) {
     target: [["circle", 12, 12, 8], ["circle", 12, 12, 3.5], ["path", "M12 12l8-8M17 4h3v3"]],
     wand: [["path", "M4 20L15 9"], ["path", "M13.5 7.5l3 3"], ["path", "M18 3v4M16 5h4"], ["path", "M8 3v2.5M6.75 4.25h2.5"], ["path", "M20 12v2.5M18.75 13.25h2.5"]],
     lock: [["path", "M6 11h12v9H6z"], ["path", "M9 11V8a3 3 0 0 1 6 0v3"]],
+    // Step 109a: the new Library (areas, upload, record)
+    folder: [["path", "M3 6.5h6l2 2h10V19H3z"]],
+    layers: [["path", "M12 3l9 5-9 5-9-5z"], ["path", "M3 13l9 5 9-5"]],
+    upload: [["path", "M12 15V4"], ["path", "M7 9l5-5 5 5"], ["path", "M4 15v5h16v-5"]],
+    video: [["path", "M3 7h12v10H3z"], ["path", "M15 11l6-4v10l-6-4"]],
     grip: [["circle", 9, 6, 1], ["circle", 15, 6, 1], ["circle", 9, 12, 1], ["circle", 15, 12, 1], ["circle", 9, 18, 1], ["circle", 15, 18, 1]],
   };
   var SVG_NS = "http://www.w3.org/2000/svg"; // rules-ok: the SVG namespace name, not a web address DELA calls
@@ -1336,7 +1429,7 @@ D.openTab = function (getUrl, onFail, opts) {
     var liMark = function () { return h("span", { class: "tp-li", "aria-hidden": "true", text: "in" }); };
     var meta = [h("span", { class: verified ? "tp-check" : "muted tp-check" }, liMark(), verified ? "LinkedIn check completed " : "LinkedIn check not completed", verified ? h("span", { class: "tp-okdot", "aria-hidden": "true", text: "✓" }) : null),
       h("span", { class: n ? "" : "muted" }, n && rv.average ? h("span", { class: "talent-star", "aria-hidden": "true", text: "★ " }) : null, !n ? "No reviews yet" : rv.average ? rv.average + " out of 5 · " + n + (n === 1 ? " review" : " reviews") : n + (n === 1 ? " review" : " reviews")),
-      x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + x.timezone + " time") : null,
+      x.capacity_hours_week ? h("span", null, icon("clock"), " " + x.capacity_hours_week + " hours/week") : null, x.timezone ? h("span", null, icon("clock"), " " + D.tzLabel(x.timezone)) : null,
       org ? h("span", null, icon("agency"), " " + org) : null, x.state ? h("span", { text: "Based in " + x.state }) : null,
       x.available_now || o.claim ? null : h("span", { class: "badge held", text: "Not taking new work right now" })].filter(Boolean);
     var hasActs = !!(acts.bookmark || acts.call || acts.msg || acts.invite || (self && !dirty && o.photoEdit));
@@ -1386,7 +1479,7 @@ D.openTab = function (getUrl, onFail, opts) {
     }
     function glance(col) {
       var q = h("section", { class: "card" }, h("h2", { text: "At a glance" })); col.appendChild(q);
-      var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? x.timezone + " time" : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
+      var qf = [["clock", "Hours", x.capacity_hours_week ? x.capacity_hours_week + " hours/week" + (x.availability === "limited" ? " (limited right now)" : "") : ""], ["clock", "Usual hours", x.hours || ""], ["clock", "Time zone", x.timezone ? D.tzLabel(x.timezone) : ""], ["agency", "Agency", org]].filter(function (r) { return r[2]; });
       if (qf.length) q.appendChild(h("ul", { class: "tp-glance" }, qf.map(function (r) { return h("li", null, icon(r[0]), h("span", { class: "sr", text: r[1] + ": " }), h("span", { text: r[2] })); }))); else none(q, "Nothing added yet.");
       var v = h("section", { class: "card", id: "tp-check" }, h("h2", { class: "tp-check-h" }, liMark(), verified ? "LinkedIn check completed" : "LinkedIn check not completed")); col.appendChild(v);
       v.appendChild(h("p", { class: "small", style: "margin:0", text: (verified ? "Lawfecta completed the LinkedIn check." : "Lawfecta has not completed this member's LinkedIn check.") + " Experience, education and skills are provided by the member." }));
@@ -1480,8 +1573,13 @@ D.openTab = function (getUrl, onFail, opts) {
       },
       articles: function () {
         var c = card("Articles");
-        if (own && o.articlesWrite) c.appendChild(h("p", null, h("a", { class: "btn small ghost", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
-          h("span", { class: "small muted", text: " New articles show here within the hour." })));
+        // Stacey 2026-12-01: the website's own article pages (the dashboard menu is hidden there), only for plans that may write one
+        if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+          h("a", { class: "btn small blue", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
+          o.articlesManage ? h("a", { class: "btn small ghost", id: "tp-article-manage", href: o.articlesManage, target: "_blank", rel: "noopener" }, "Manage my articles") : null,
+          h("span", { class: "small muted", text: "Opens in a new tab. New articles show here within the hour." })));
+        else if (own && o.articlesMinPlan) c.appendChild(h("p", { id: "tp-article-plan" }, h("span", { class: "small", text: "Writing community articles on the Lawfecta website comes with the " + o.articlesMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-article-upgrade", href: o.articlesUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {

@@ -305,6 +305,15 @@ Deno.test("freelancer: their own tools; attorney tools are not there", async () 
   assertEquals(names, ["lawfecta_whoami", "get_my_profile", "list_my_gig_work", "save_proposal_draft", "list_my_threads", "read_thread", "save_reply_draft", "list_my_meetings", "list_my_reviews", "list_my_bench", "list_my_engagements", "list_my_recurring_work", "get_engagement"], "Step 4 adds the freelancer's gig tools");
   assertEquals((await mcp(t, "tools/call", { name: "list_playbooks", arguments: {} })).body.error.code, -32602);
   assert((await tool(t, "lawfecta_whoami")).content[0].text.includes("freelancer side"));
+  // Fix (82d review): no "later update" promise for freelancers, and an account on hold saves no drafts
+  assert(!(await tool(t, "lawfecta_whoami")).content[0].text.includes("later DELA update"), "the freelancer whoami no longer promises a later update");
+  const flId = (await pool.query("select person_id from sessions where token_hash = $1", [await sessionHash(fl.token)])).rows[0].person_id;
+  const hold = (await pool.query("insert into holds (scope_type, scope_id, rule, reason) values ('person', $1, 'test', 'test') returning id", [flId])).rows[0].id;
+  for (const [name, args] of [["save_reply_draft", { thread_id: crypto.randomUUID(), body: "Hello" }], ["save_proposal_draft", { gig_id: crypto.randomUUID(), price_dollars: 100, request_id: "hold-1" }]] as Array<[string, Record<string, unknown>]>) {
+    const h = await mcp(t, "tools/call", { name, arguments: args });
+    assert(h.body.result?.isError && /paused on this account/.test(h.body.result.content[0].text), name + " is refused while the account is on hold: " + JSON.stringify(h.body));
+  }
+  await pool.query("delete from holds where id = $1", [hold]);
   // Step 6: engagements are read-only in the connector; signing and paying stay on the website
   await pool.query("update feature_switches set state = 'everyone' where key = 'engagements'");
   assertEquals((await tool(t, "list_my_engagements")).content[0].text, "No engagements yet.");

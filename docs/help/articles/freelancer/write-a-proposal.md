@@ -20,7 +20,7 @@ Attorneys compare proposals side by side. A clear, complete proposal stands out.
 
 ## How to use it
 1. Open the gig from **Work** and scroll to **Your proposal**.
-2. Fill in every part. Use **✦ Let DELA help with qualifications** to draft that part.
+2. Click **✦ Draft my proposal with DELA** for a first draft of every part except the price and the days, or fill in each part yourself. **✦ Let DELA help with qualifications** drafts that one part.
 3. Click **✦ Check my proposal** for a quick check ({num:ai.credits.proposal_check} action).
 4. Click **Save draft** to finish later, or send it.
 

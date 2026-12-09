@@ -277,6 +277,12 @@ const OWNER = 3800, MGR = 3801, ATT = 3802, PIA = 3803, FRED = 3804;
     s = await open(browser, OWNER, `&tab=agency`);
     t = await waitFor(s.page, "Posting gigs");
     ok(t.includes("Library") && t.includes("Projects") && t.includes("Talent"), "an agency that hires gets the Library, Projects and Talent tabs");
+    // Step 108: freelancers have no Ask DELA page, but an agency that hires keeps it (it plans and delegates as a firm does)
+    await sql("update feature_switches set state = 'everyone' where key = 'ai_generation'; update feature_switches set state = 'off' where key = 'fl_ask_page'; select 1");
+    await s.page.reload();
+    await waitFor(s.page, "Posting gigs");
+    const agMenu = await s.page.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll("nav button, nav a"), (b) => b.textContent.trim()));
+    ok(agMenu.some((x) => /Ask DELA/.test(x)), "step 108: an agency that hires keeps Ask DELA in its menu: " + agMenu.join(" | "));
     await label(s.page, "Who signs for the agency").fill("Olive Owner");
     await label(s.page, "Billing address").fill("1 Main St, Austin TX");
     await label(s.page, "Email for notices").fill("olive@roe.example");

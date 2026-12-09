@@ -54,7 +54,7 @@ Attorneys on the four attorney plans: Attorney Free (BD plan 5), Attorney Plus (
 2. Freelancers share ai.runs today. Keep freelancer AI limits as they are for now (the note sets attorney values only)?
 3. Saved playbooks were "unlimited on every plan" (Decision Register v1.1). Confirm the new 3, 15, 50, unlimited, and that it counts every saved document (SOPs, workflows, policies and playbooks, drafts included, archived and trash not counted).
 4. Plan check: DELA already reads the plan each time a DELA page opens, from the signed sign-in pass. Is that enough, plus the 2:00 AM nightly BD API sync and the admin "Resync plan" button? A 15-minute timer adds BD API calls for every open tab. Suggested: page load plus nightly plus Resync.
-5. /account/usage and /account/upgrade are Brilliant Directories pages. Claude makes the Usage widget; you add the page in BD (Member Dashboard, Account Settings). What address on hirelegalhelp.com opens the upgrade page with a plan already chosen? Claude can check BD's upgrade page if you confirm the address.
+5. /account/usage and /account/upgrade are Brilliant Directories pages. Claude makes the Usage widget; you add the page in BD (Member Dashboard, Account Settings). What address on www.lawfecta.co opens the upgrade page with a plan already chosen? Claude can check BD's upgrade page if you confirm the address.
 6. Attorneys who use their own AI key: do their actions count against the monthly limit? Today they do not use credits. Suggested: they do not count, as today.
 7. Business "shared by the firm": count all members of the firm's DELA workspace together, owner included?
 8. Turn on: count and show usage on the test site first, with blocking off, then turn blocking on after a test. Agreed?
