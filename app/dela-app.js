@@ -121,7 +121,13 @@
     hcCall("onChatOpen", function () { hcChat.seen = true; });
     // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu. One that
     // arrives while the chat is open is read there, so it leaves no dot.
-    hcCall("onNewUnreadChat", function (e) { var n = Number(e && (e.unreadChats != null ? e.unreadChats : e.detail && e.detail.unreadChats)); hcChat.unread = n > 0 && !hcChat.open ? n : 0; hcDot(); });
+    hcCall("onNewUnreadChat", function (e) { var n = hcCount(e); hcChat.unread = n > 0 && !hcChat.open ? n : 0; hcDot(); });
+  }
+  // HelpCrunch gives the count of unread chats as { unreadChats: n }, inside "detail", or as a plain number
+  function hcCount(e) {
+    var n = typeof e === "number" || typeof e === "string" ? e : e && (e.unreadChats != null ? e.unreadChats : e.detail && (typeof e.detail === "object" ? e.detail.unreadChats : e.detail));
+    n = Number(n);
+    return n > 0 ? Math.floor(n) : 0;
   }
   function hcDot() {
     try {
@@ -164,18 +170,24 @@
       var s = hcSize();
       if (s > hcChat.max) hcChat.max = s;
       if (hcChat.max > 300) hcChat.seen = true;
+      // Nothing of the chat came to the page (HelpCrunch is down or blocked): say so and point to the contact form
+      if (!hcChat.seen && !s && Date.now() - hcChat.since > HC_NONE) { hcShut(); D.toast(app, "The chat could not open just now. Open Help, then \"Contact the Lawfecta Team\".", true); return; }
       if (!hcPhone()) return;
-      if (hcChat.max > 300 && s < hcChat.max * 0.6) hcShut();
+      // Closed: the window is back to bubble size. An open chat made shorter by the keyboard stays well above that.
+      if (hcChat.max > 300 && s <= 300 && s < hcChat.max * 0.6) hcShut();
       else if (!hcChat.seen && Date.now() - hcChat.since > HC_WAIT) hcShut();
     }, 700);
   }
   // One minute; a browser test may set a shorter wait
   var HC_WAIT = Number(window.__delaHcWait) || 60000;
+  // Six seconds for HelpCrunch to put anything on the page after "Chat with support"
+  var HC_NONE = Number(window.__delaHcNone) || 6000;
   var HC_REMIND = "Never type ID numbers, account numbers, health or biometric details, or passwords.";
   hcHide();
   [300, 1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { hcMark(); hcHook(); }, ms); });
   // The chat may build its boxes later than that: they are marked as they arrive
-  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
+  // and DELA connects to the chat then, however late it comes
+  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); hcHook(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
   var drawer = null;
   var menu = null;
   var tab = "home";

@@ -26,6 +26,7 @@ function fakeChat(o) {
   if (window.top !== window) return;
   o = o || {};
   if (o.wait) window.__delaHcWait = o.wait;
+  if (o.none) window.__delaHcNone = o.none;
   window.__hc = { calls: [], on: {}, opens: 0 };
   var closedH = o.tall ? "260px" : "64px";
   function box() { return document.querySelector("[data-fake-chat]"); }
@@ -64,9 +65,12 @@ function fakeChat(o) {
     w.style.width = "64px"; w.style.height = closedH;
     if (!silent && window.__hc.on.onChatClose) window.__hc.on.onChatClose();
   };
-  window.__hcReply = function (n) { if (window.__hc.on.onNewUnreadChat) window.__hc.on.onNewUnreadChat({ unreadChats: n }); };
-  if (o.late) setTimeout(function () { window.HelpCrunch = chat; bubble(); }, 2500);
-  else { window.HelpCrunch = chat; document.addEventListener("DOMContentLoaded", bubble); }
+  // form: "detail" sends { detail: { unreadChats: n } }, "number" sends n itself
+  window.__hcReply = function (n, form) { var f = window.__hc.on.onNewUnreadChat; if (f) f(form === "detail" ? { detail: { unreadChats: n } } : form === "number" ? n : { unreadChats: n }); };
+  // o.nobox: the HelpCrunch command is there but nothing of the chat ever comes (its service is down or blocked)
+  var make = o.nobox ? function () {} : bubble;
+  if (o.late) setTimeout(function () { window.HelpCrunch = chat; make(); }, o.late === true ? 2500 : o.late);
+  else { window.HelpCrunch = chat; document.addEventListener("DOMContentLoaded", make); }
 }
 async function open(browser, uid, query, w, h, chat) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
@@ -180,8 +184,15 @@ const FL = 5180, ATT = 5181;
     await p.evaluate(() => window.__hcReply(0));
     await p.waitForTimeout(200);
     ok(!(await dotOn(p)) && (await lastBar(p)).label === "More", "phone: HelpCrunch saying there are no unread replies clears the dot");
-    await p.evaluate(() => window.__hcReply(2));
+    await p.evaluate(() => window.__hcReply(1, "detail"));
     await p.waitForTimeout(200);
+    ok(await dotOn(p), "phone: a reply count sent inside \"detail\" also puts the dot on More");
+    await p.evaluate(() => window.__hcReply(0, "number"));
+    await p.waitForTimeout(200);
+    ok(!(await dotOn(p)), "phone: a plain number 0 clears it");
+    await p.evaluate(() => window.__hcReply(2, "number"));
+    await p.waitForTimeout(200);
+    ok(await dotOn(p), "phone: a plain number 2 puts it back");
     await dela(p).getByRole("button", { name: "More, new reply from support", exact: true }).click();
     t = await waitFor(p, "New reply");
     ok(t.includes("Chat with support"), "phone: More shows \"New reply\" beside \"Chat with support\"");
@@ -220,6 +231,11 @@ const FL = 5180, ATT = 5181;
     await openFromMore(p);
     ok(await bubble(p, true), "events: opens again");
     await p.waitForTimeout(900);
+    // The keyboard makes the open chat shorter (600 to 340 pixels): it stays open
+    await p.evaluate(() => { document.querySelector("[data-fake-chat]").style.height = "340px"; });
+    await p.waitForTimeout(1600);
+    ok((await seen(p)).box, "events: an open chat made shorter by the keyboard (600 to 340 pixels) stays open");
+    await p.evaluate(() => { document.querySelector("[data-fake-chat]").style.height = "600px"; });
     await p.evaluate(() => window.__hcClose());
     ok(await bubble(p, false, 1000), "events: closed with HelpCrunch saying so, the bubble hides within a second");
     await p.evaluate(() => { window.__hc.dead = true; });
@@ -234,6 +250,11 @@ const FL = 5180, ATT = 5181;
       await p.waitForTimeout(600);
       w = await seen(p);
       ok(!w.box && !w.pop, "phone, HelpCrunch named by " + (shape === "id" ? "its id only" : shape === "iframe" ? "its frame's address only" : "a separate \"What's your question?\" box") + ": nothing of the chat shows");
+      ok(await p.evaluate(() => getComputedStyle(document.querySelector("[data-fake-chat]")).display === "none"), "phone, " + shape + ": the outer box itself is hidden");
+      const mb = await dela(p).getByRole("button", { name: "More", exact: true }).boundingBox();
+      await p.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2);
+      ok(await p.evaluate(() => !!document.querySelector(".dela-host").shadowRoot.querySelector(".nl-sheet")), "phone, " + shape + ": a tap on the spot of More reaches More");
+      await p.keyboard.press("Escape");
       await openFromMore(p);
       ok(await bubble(p, true), "phone, " + shape + ": \"Chat with support\" shows it");
       await p.evaluate(() => window.__hcClose());
@@ -285,6 +306,40 @@ const FL = 5180, ATT = 5181;
     ok(await bubble(p, true) && (await seen(p)).calls.includes("onChatClose") && (await seen(p)).calls.includes("openChat"), "late chat: DELA listens to it and opens it");
     await p.evaluate(() => window.__hcClose());
     ok(await bubble(p, false, 1000), "late chat: closing it hides the bubble again");
+    await s.ctx.close();
+
+    // ---------- HelpCrunch arrives after 10 seconds (a slow phone connection) ----------
+    s = await open(browser, FL, "&tab=help", 390, 844, { late: 10500 }); p = s.page;
+    t = await text(p);
+    ok(!t.includes("Chat with support"), "very late chat: before it arrives, no \"Chat with support\"");
+    t = await waitFor(p, "Chat with support", 16000);
+    ok(t.includes("Opens a chat with the Lawfecta Team."), "very late chat: after 10 seconds the Help page shows \"Chat with support\"");
+    ok(await bubble(p, false) && (await seen(p)).calls.includes("onNewUnreadChat"), "very late chat: the bubble is hidden and DELA listens for replies");
+    await p.evaluate(() => window.__hcReply(1));
+    await p.waitForTimeout(200);
+    ok(await dotOn(p), "very late chat: a reply puts the dot on More");
+    await s.ctx.close();
+
+    // ---------- A HelpCrunch-named box inside the same page box as DELA never hides DELA ----------
+    s = await open(browser, FL, "&tab=home", 390, 844, true); p = s.page;
+    // Placed once DELA has drawn itself (DELA empties its own box when it starts); a new box on the page makes DELA look again
+    await p.evaluate(() => {
+      let top = document.querySelector(".dela-host"); while (top.parentElement && top.parentElement !== document.body) top = top.parentElement;
+      const x = document.createElement("span"); x.className = "helpcrunch-badge"; top.appendChild(x);
+      const nudge = document.createElement("div"); document.body.appendChild(nudge); setTimeout(() => nudge.remove(), 50);
+    });
+    await p.waitForTimeout(800);
+    ok(await p.evaluate(() => { const h = document.querySelector(".dela-host"); let el = h; while (el && el !== document.body) { if (getComputedStyle(el).display === "none" || el.hasAttribute("data-dela-hc")) return false; el = el.parentElement; } return h.getBoundingClientRect().height > 300; }), "phone: a HelpCrunch box inside DELA's own page box does not hide DELA");
+    await dela(p).getByRole("button", { name: "More", exact: true }).click();
+    t = await waitFor(p, "Sign out");
+    ok(t.includes("Chat with support"), "phone: the bottom menu still works and More opens");
+    await s.ctx.close();
+
+    // ---------- HelpCrunch is down: the command is there, nothing of the chat ever comes ----------
+    s = await open(browser, FL, "&tab=home", 390, 844, { nobox: true, none: 2000 }); p = s.page;
+    await openFromMore(p);
+    t = await waitFor(p, "The chat could not open just now.", 8000);
+    ok(t.includes("Open Help, then \"Contact the Lawfecta Team\"."), "chat down: \"Chat with support\" says the chat could not open and points to the contact form");
     await s.ctx.close();
 
     // ---------- No chat on the page: no "Chat with support" ----------

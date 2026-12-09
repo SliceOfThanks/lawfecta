@@ -25,11 +25,13 @@ The bottom menu is how members move around DELA on a phone. A bubble on top of i
 - HelpCrunch does not report that the chat closed: the page sees the chat window shrink back to a bubble and hides it.
 - No chat code on the page (the site code is turned off): "Chat with support" does not show anywhere.
 - An answer from the Team while the bubble is hidden: "More" gets a small dot (a screen reader hears "More, new reply from support") and "Chat with support" shows "New reply". Opening the chat clears it.
-- The website's own footer loads HelpCrunch after DELA: DELA connects to it when it arrives (checked again at 1.5, 4 and 9 seconds).
+- The website's own footer loads HelpCrunch after DELA: DELA connects to it when it arrives, however late (it watches the page for new boxes).
+- HelpCrunch is down or blocked: when nothing of the chat appears within six seconds of "Chat with support", DELA says "The chat could not open just now. Open Help, then "Contact the Lawfecta Team"."
+- The keyboard makes an open chat shorter: DELA treats the chat as closed only when its window is back to bubble size (300 pixels or less), so the chat stays while the member types.
 - The site's own footer also loads HelpCrunch: the same hiding applies on the DELA page.
 
 ## Help article
-None changed. The new row on the Help page explains itself ("Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords."). Changing an article needs a new help seed migration; Stacey can add a line in the admin area, Help tab, if she wants one.
+None changed. The new row on the Help page explains itself ("Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health or biometric details, or passwords."). Changing an article needs a new help seed migration; Stacey can add a line in the admin area, Help tab, if she wants one.
 
 ## Settings and switches it uses
 No number and no switch. The 900-pixel width is the layout's own phone width, not a business number. The chat is on when its code is in the admin area, Site code, with "On" ticked.
@@ -48,5 +50,5 @@ No number and no switch. The 900-pixel width is the layout's own phone width, no
 - Phone: no bubble and no "What's your question?" over the bottom menu, on Home, Help and every other DELA page.
 - Phone: More, "Chat with support" opens the chat; closing it hides the bubble again.
 - Computer: the bubble shows as before.
-- Browser test: tests/pw/support-chat-test.js, 56 checks: phone, misuse (a second tap while open), a reply read in the open chat, a reply while hidden and its clearing, a person with both sides, an attorney on a phone, HelpCrunch's own events with a tall pop-up, a chat that never opens, three other HelpCrunch page shapes (id only, frame address only, a separate pop-up box), 899 and 900 pixels, a wide screen, a late chat on the Help page, no chat.
+- Browser test: tests/pw/support-chat-test.js, 73 checks: phone, misuse (a second tap while open), a reply read in the open chat, a reply while hidden and its clearing, a person with both sides, an attorney on a phone, HelpCrunch's own events with a tall pop-up, a chat that never opens, three other HelpCrunch page shapes (id only, frame address only, a separate pop-up box), 899 and 900 pixels, a wide screen, a late chat on the Help page and one after 10 seconds, every form of HelpCrunch's reply count, an open chat made shorter by the keyboard, the outer box hidden and More tappable at its spot, a HelpCrunch box inside DELA's own page box (DELA stays), HelpCrunch down (a message points to the contact form), no chat.
 - On a computer the bubble opens HelpCrunch directly, without DELA's reminder. Stacey can put the same reminder in HelpCrunch's own greeting (HelpCrunch settings), so it shows inside the chat on every screen. (fails on the old code, passes on the new).
