@@ -255,7 +255,7 @@ begin
     if dela_switch_on(''library_areas'', p_person) and not dela_lib_area_enabled(x.org_id, x.area_key) then
       return jsonb_build_object(''ok'', false, ''reason'', ''needs_area'', ''area_key'', x.area_key);
     end if;');
-  if v_new = v_src then raise exception 'dela_pb_status changed; update 0232'; end if;
+  if v_new = v_src then raise exception 'dela_pb_status changed; update 0233'; end if;
   execute v_new;
 end $mig$;
 

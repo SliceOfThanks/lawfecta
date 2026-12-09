@@ -30,7 +30,7 @@ Acceleration mode applies: each step gets its brief with my own questions and re
 
 Switch `library_areas` (created off, set to the Lawfecta Team and test accounts at release). While off, the Library looks as it does today.
 
-Database, one additive migration (next free number, 0232; 0202 to 0231 are taken):
+Database, one additive migration (0233 and 0234; 0232 went to the usage step released the same night):
 - `library_area_catalog`: stable key, label, description, examples, sort order, starts enabled. Seeded with the eight areas from the handoff (four enabled, four optional).
 - `library_org_areas`: org, area key, enabled, retired_at. A firm with no rows gets the four defaults. Guard: at least one area stays enabled.
 - `playbooks.area_key`, `playbooks.area_method` (manual, ai, migrated, carried), `playbooks.area_from` (the old category label, kept for the administrator). `files.area_key` (optional).
