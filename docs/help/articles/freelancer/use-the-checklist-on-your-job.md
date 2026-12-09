@@ -2,7 +2,7 @@
 slug: use-the-checklist-on-your-job
 title: Use the checklist on your job
 audience: freelancer
-wave: 10
+wave: 11
 kind: article
 switch: library_checklists
 screen: work

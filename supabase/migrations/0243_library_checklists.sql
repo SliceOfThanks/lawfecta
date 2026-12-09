@@ -1021,11 +1021,11 @@ begin
     v_find := '''needs_area'', ''area_key'', x.area_key);' || chr(10) || '    end if;';
     v_new := replace(v_src, v_find, v_find || chr(10) || '    -- Step 109c: an SOP is approved only once its linked checklist has an approved version' || chr(10)
       || '    if dela_ck_on(p_person) and dela_ck_link_block(x.id) is not null then return jsonb_build_object(''ok'', false, ''reason'', ''checklist_not_approved'', ''checklist_id'', dela_ck_link_block(x.id)); end if;');
-    if v_new = v_src then raise exception 'dela_pb_status changed (area check); update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_pb_status changed (area check); update 0243'; end if;
     v_src := v_new;
     v_find := '    if x.doc_type is not null then insert into document_changes (playbook_id, version, kind, what, person_id) values (x.id, x.current_version, ''approval'', ''Approved'', p_person); end if;';
     v_new := replace(v_src, v_find, v_find || chr(10) || '    perform dela_ck_link_snapshot(x.id, x.current_version, p_person);');
-    if v_new = v_src then raise exception 'dela_pb_status changed (approval line); update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_pb_status changed (approval line); update 0243'; end if;
     execute v_new;
   end if;
 
@@ -1034,11 +1034,11 @@ begin
   if position('dela_ck_gate' in v_src) = 0 then
     v_find := '    update team_assignments set status = ''submitted'', submitted_at = now() where id = a.id;';
     v_new := replace(v_src, v_find, '    if dela_ck_gate(p_person, a.id) is not null then return dela_ck_gate(p_person, a.id); end if;' || chr(10) || v_find);
-    if v_new = v_src then raise exception 'dela_team_act changed (submit); update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_team_act changed (submit); update 0243'; end if;
     v_src := v_new;
     v_find := '    update team_assignments set status = case p_action when ''approve'' then ''done'' else ''changes_requested'' end, reviewed_at = now() where id = a.id;';
     v_new := replace(v_src, v_find, '    if p_action = ''approve'' and dela_ck_gate(p_person, a.id) is not null then return dela_ck_gate(p_person, a.id); end if;' || chr(10) || v_find);
-    if v_new = v_src then raise exception 'dela_team_act changed (approve); update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_team_act changed (approve); update 0243'; end if;
     execute v_new;
   end if;
 
@@ -1048,7 +1048,7 @@ begin
     v_find := '  if g.status <> ''draft'' then return jsonb_build_object(''ok'', false, ''reason'', ''gig_closed''); end if;';
     v_new := replace(v_src, v_find, v_find || chr(10) || '  if dela_ck_on(p_person) and exists (select 1 from gig_checklists gc where gc.gig_id = g.id and not exists (select 1 from jsonb_array_elements(gc.items) x where x->>''scope'' = ''freelancer'')) then'
       || chr(10) || '    return jsonb_build_object(''ok'', false, ''reason'', ''checklist_no_scope'');' || chr(10) || '  end if;');
-    if v_new = v_src then raise exception 'dela_gig_publish changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_gig_publish changed; update 0243'; end if;
     execute v_new;
   end if;
 
@@ -1056,25 +1056,25 @@ begin
   v_src := pg_get_functiondef('dela_gig_create(uuid,jsonb)'::regprocedure);
   if position('''checklist''' in v_src) = 0 then
     v_new := replace(v_src, 'if pb.doc_type in (''policy'', ''playbook'') then', 'if pb.doc_type in (''policy'', ''playbook'', ''checklist'') then');
-    if v_new = v_src then raise exception 'dela_gig_create changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_gig_create changed; update 0243'; end if;
     execute v_new;
   end if;
   v_src := pg_get_functiondef('dela_gigs_mine_side(uuid,text)'::regprocedure);
   if position('''checklist''' in v_src) = 0 then
     v_new := replace(v_src, 'coalesce(pb.doc_type, '''') not in (''policy'', ''playbook'')', 'coalesce(pb.doc_type, '''') not in (''policy'', ''playbook'', ''checklist'')');
-    if v_new = v_src then raise exception 'dela_gigs_mine_side changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_gigs_mine_side changed; update 0243'; end if;
     execute v_new;
   end if;
   v_src := pg_get_functiondef('dela_gigs_mine(uuid)'::regprocedure);
   if position('''checklist''' in v_src) = 0 then
     v_new := replace(v_src, 'coalesce(pb.doc_type, '''') not in (''policy'', ''playbook'')', 'coalesce(pb.doc_type, '''') not in (''policy'', ''playbook'', ''checklist'')');
-    if v_new = v_src then raise exception 'dela_gigs_mine changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_gigs_mine changed; update 0243'; end if;
     execute v_new;
   end if;
   v_src := pg_get_functiondef('dela_automate_state(uuid,uuid)'::regprocedure);
   if position('''checklist''' in v_src) = 0 then
     v_new := replace(v_src, 'x.doc_type <> ''policy''', 'x.doc_type not in (''policy'', ''checklist'')');
-    if v_new = v_src then raise exception 'dela_automate_state changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_automate_state changed; update 0243'; end if;
     execute v_new;
   end if;
 
@@ -1086,7 +1086,7 @@ begin
       || '  insert into gig_checklists (gig_id, org_id, checklist_id, checklist_version, title, items, from_sop, updated_by, updated_at)' || chr(10)
       || '  select v_gig, gc.org_id, gc.checklist_id, gc.checklist_version, gc.title, gc.items, gc.from_sop, p_person, clock_timestamp() from gig_checklists gc where gc.gig_id = g.id' || chr(10)
       || '  on conflict (gig_id) do nothing;');
-    if v_new = v_src then raise exception 'dela_make_monthly changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_make_monthly changed; update 0243'; end if;
     execute v_new;
   end if;
 
@@ -1095,7 +1095,7 @@ begin
   if position('playbook_checklist_links' in v_src) = 0 then
     v_find := '  delete from playbook_versions where playbook_id = p_playbook;';
     v_new := replace(v_src, v_find, '  delete from playbook_checklist_links where sop_id = p_playbook or checklist_id = p_playbook;' || chr(10) || v_find);
-    if v_new = v_src then raise exception 'dela_pb_draft_purge changed; update 0238'; end if;
+    if v_new = v_src then raise exception 'dela_pb_draft_purge changed; update 0243'; end if;
     execute v_new;
   end if;
 end $mig$;

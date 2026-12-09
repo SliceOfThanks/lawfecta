@@ -2,7 +2,7 @@
 slug: add-a-checklist-to-a-gig
 title: Add a checklist to a gig
 audience: attorney
-wave: 10
+wave: 11
 kind: article
 switch: library_checklists
 screen: projects

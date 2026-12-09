@@ -2,7 +2,7 @@
 slug: run-a-checklist
 title: Run a checklist
 audience: attorney
-wave: 10
+wave: 11
 kind: article
 switch: library_checklists
 screen: library

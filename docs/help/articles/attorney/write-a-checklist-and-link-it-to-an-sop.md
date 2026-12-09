@@ -2,7 +2,7 @@
 slug: write-a-checklist-and-link-it-to-an-sop
 title: Write a checklist and link it to an SOP
 audience: attorney
-wave: 10
+wave: 11
 kind: article
 switch: library_checklists
 screen: library
