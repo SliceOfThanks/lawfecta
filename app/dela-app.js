@@ -311,7 +311,7 @@
     if (lib2On() && (tab === "library" || tab === "files")) {
       if (tab === "library") return null;
       return h("nav", { class: "nl-sub", id: "nl-sub", "aria-label": "Library pages" }, [["playbooks", "Playbooks"], ["files", "Files"]].map(function (g) {
-        return h("button", { class: "nl-sub-b", type: "button", onclick: function () { lib.ar.tab = g[0]; lib.ar.page = "list"; goTab("library"); window.scrollTo(0, 0); } }, g[1]);
+        return h("button", { class: "nl-sub-b", type: "button", onclick: function () { lib.ar.tab = g[0]; lib.ar.page = "list"; lib.pb = null; lib.doc = null; lib.dp = null; goTab("library"); window.scrollTo(0, 0); } }, g[1]);
       }).concat(h("button", { class: "nl-sub-b", type: "button", "aria-current": "page" }, "Storage and Trash")));
     }
     var have = { ai: 1, subscription: 1 };
@@ -324,7 +324,7 @@
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }
-  function goTab(key) { if (tab === "library" && key !== "library") dpLeave(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
+  function goTab(key) { if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
   function navItem(t, folded) {
     return h("button", { class: "nl-item", type: "button", "aria-current": t[0] === tab || SUBPARENT[tab] === t[0] ? "page" : null, "aria-label": folded ? t[1] : null, "data-tip": t[1], onclick: function () { goTab(t[0]); } },
       icon(ICON_FOR[t[0]] || "chev"), h("span", { class: "lbl", text: t[1] }));
@@ -2922,7 +2922,12 @@
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-cols" }, h("div", { class: "dw-main" }, main), side)));
     var say = h("p", { class: "notice small", role: "status", id: "dw-hand-say" }); say.hidden = true;
     function tell(t, bad) { say.textContent = t; say.className = "notice small" + (bad ? " bad" : " ok"); say.hidden = !t; if (t) { dwSay(t); D.toast(app, t, !!bad); } setTimeout(dwFocusBack, 50); }
-    function fail(e) { tell(e && e.reason ? autoErr(e) : D.errorText(e && e.message), true); }
+    var sopId = null;
+    function fail(e) {
+      tell(e && e.reason ? autoErr(e) : D.errorText(e && e.message), true);
+      // Step 109a: approval needs an area; this page has no Area box, so the guide opens in the Library on it
+      if (e && e.reason === "needs_area" && lib2On() && sopId) say.appendChild(lib2AreaButton(sopId));
+    }
     var editSteps = false, editCrit = false;
     function post(path, body, msg) {
       return api.post(path, Object.assign({ id: id }, body || {})).then(function (x) { if (!x.ok) throw x; editSteps = false; editCrit = false; render(x, msg); return x; })
@@ -2933,6 +2938,7 @@
       D.clear(main); D.clear(side); D.clear(headActs);
       if (!v || !v.ok) { main.appendChild(h("section", { class: "card" }, h("p", { class: "notice", id: "dw-hand-gone", style: "margin:0", text: v ? autoErr(v) : "This handoff could not be read." }), h("button", { class: "ghost small", type: "button", onclick: function () { dwGo("opportunities"); } }, "Back to delegation opportunities"))); return; }
       var d = v.delegation, sop = v.sop, k = v.kpis || {}, steps = v.parent_steps || [], locked = sop && sop.status === "approved";
+      sopId = sop ? sop.id : null;
       var chosen = steps.filter(function (p) { return p.chosen; }), kept = steps.filter(function (p) { return p.attorney_decides || p.judgment; });
       headActs.appendChild(h("button", { class: "ghost small", type: "button", id: "dw-hand-orig", onclick: function () { openDocFromChat(d.playbook_id); } }, "View original playbook"));
       main.appendChild(say); if (msg) tell(msg);
@@ -3382,7 +3388,11 @@
         var acts = h("div", { class: "row dw-acts", style: "gap:8px;flex-wrap:wrap;margin-top:12px" }, h("button", { class: "ghost small", type: "button", id: "dw-chg-open", onclick: function () { openDocFromChat(pid); } }, "Open the draft in the Library"), h("span", { class: "grow" }));
         var st = function (action, msg2) { return function (ev, onFail) {
           ev.target.disabled = true;
-          api.post("/playbooks/status", { id: pid, action: action }).then(function (x) { if (!x || x.ok === false) throw x || {}; dw.lib = null; load(msg2); }).catch(function (e) { ev.target.disabled = false; if (onFail) onFail(); tell(e && e.reason ? failText(e) : D.errorText(e && e.message), true); });
+          api.post("/playbooks/status", { id: pid, action: action }).then(function (x) { if (!x || x.ok === false) throw x || {}; dw.lib = null; load(msg2); }).catch(function (e) {
+            ev.target.disabled = false; if (onFail) onFail(); tell(e && e.reason ? failText(e) : D.errorText(e && e.message), true);
+            // Step 109a: approval needs an area; this page has no Area box, so the playbook opens in the Library on it
+            if (e && e.reason === "needs_area" && lib2On()) say.appendChild(lib2AreaButton(pid));
+          });
         }; };
         if (pb.status === "draft" && mayEdit) acts.appendChild(h("button", { class: mayApprove ? "ghost small" : "blue small", type: "button", id: "dw-chg-request", onclick: st("submit", "Sent to the author and the administrator for review.") }, "Request approval"));
         if (hasDraft && mayApprove) acts.appendChild(dwConfirm({ id: "dw-chg-approve", label: "Approve this version", cls: "blue small", disabled: !!pb.blocking, yes: "Yes, approve it",
@@ -3538,7 +3548,7 @@
   function chatTranscript() {
     return chat.messages.filter(function (m) { return m.role === "user" || (m.role === "assistant" && m.source !== ""); }).map(function (m) { return (m.role === "user" ? "Me: " : "DELA: ") + m.content; }).join("\n\n").slice(0, 20000);
   }
-  function openDocFromChat(id) { tab = "library"; lib.importId = null; lib.pb = { playbook: { id: id } }; lib.view = "read"; draw(); }
+  function openDocFromChat(id) { lib2Forget(); tab = "library"; lib.importId = null; lib.pb = { playbook: { id: id } }; lib.view = "read"; draw(); }
   // Step 60, the DELA workflow (Stacey's diagram, 2026-11-19): seven steps and the loop back. The path says
   // "playbook", as her diagram does (Stacey 2026-11-19: Use "playbook"); the rest of DELA keeps "document". Each document of the
   // firm stands at one of them. The facts come from the server; this turns them into the path and one next action.
@@ -5920,19 +5930,29 @@
     loadFiles();
     return filesEl;
   }
-  function loadFiles() {
+  function loadFiles(poll) {
+    fileState.loading = true;
     api.get("/files").then(function (r) {
+      fileState.loading = false;
       if (r.ok === false) throw new Error(r.reason);
       fileState.data = r;
-      drawFiles();
-      // Files being checked finish in seconds; look again shortly
-      if (r.files.some(function (f) { return f.status === "checking"; })) setTimeout(function () { if (tab === "files" || (tab === "library" && lib.ar.repaint && !lib.pb)) loadFiles(); }, 4000);
-    }).catch(function (e) { D.clear(filesEl); filesEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+      lib.ar.filesErr = null;
+      // Step 109a: a timed refresh does not redraw the Library's list while someone works in it (only the status words change)
+      if (poll && lib2Quiet()) lib2PatchFiles(); else drawFiles();
+      // Files being checked finish in seconds; look again shortly (one timer, however often this runs)
+      clearTimeout(fileState.poll);
+      if (r.files.some(function (f) { return f.status === "checking"; })) fileState.poll = setTimeout(function () { if (tab === "files" || lib2InFiles()) loadFiles(true); }, 4000);
+    }).catch(function (e) {
+      fileState.loading = false;
+      if (lib2InFiles()) { lib.ar.filesErr = D.errorText(e.message); lib.ar.repaint(); return; }
+      if (!filesEl) return;
+      D.clear(filesEl); filesEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) }));
+    });
   }
 
   function drawFiles() {
     // Step 109a: inside the new Library the Files tab draws the files (an upload or a file action ends here)
-    if (tab === "library" && lib.ar.repaint && !lib.pb) { lib.ar.repaint(); return; }
+    if (lib2InFiles()) { lib.ar.repaint(); return; }
     var d = fileState.data;
     D.clear(filesEl);
     filesEl.appendChild(h("h1", { text: "Files" }));
@@ -6179,7 +6199,9 @@
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "";
     lib.pb = null;
     lib.importId = null;
-    Promise.all([api.get("/library" + (lib.org ? "?org=" + lib.org : "")), loadUsage(true)]).then(function (rs) { var r = rs[0]; lib.data = r; lib.org = r.org_id; drawLibrary(); })
+    var my = ++lib.ar.seq;
+    lib.ar.due = null;
+    Promise.all([api.get("/library" + (lib.org ? "?org=" + lib.org : "")), loadUsage(true)]).then(function (rs) { var r = rs[0]; if (my !== lib.ar.seq) return; lib.data = r; lib.org = r.org_id; drawLibrary(); })
       .catch(function (e) { D.clear(libEl); libEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
 
@@ -6399,12 +6421,11 @@
   // "Drafts" and "Needs your review" over a compact list. Counts come from the same rows the list shows (the server has
   // already applied the person's access). Coming back from a playbook or a file restores the tab, area, status, search,
   // scroll and keyboard focus on the row that was opened. With the switch off none of this runs.
-  lib.ar = { tab: "playbooks", area: "all", st: "ready", q: "", focusId: null, scroll: null, page: "list", fileId: null, more: null, upload: false, newArea: null, known: null, fetchFor: null, repaint: null };
+  lib.ar = { tab: "playbooks", area: "all", st: "ready", q: "", focusId: null, scroll: null, page: "list", fileId: null, more: null, upload: false, newArea: null, known: null, startedAt: 0, fetchFor: null, repaint: null, needArea: null, filesErr: null, seq: 0, due: null };
   var L2_STATES = [["ready", "Ready to use"], ["draft", "Drafts"], ["review", "Needs your review"]];
   var L2_BADGE = { ready: "Ready to use", draft: "Draft", review: "Needs your review" };
   var L2_FILE_TYPE = { pdf: "PDF", docx: "Word", doc: "Word", txt: "Text", md: "Markdown", png: "Image", jpg: "Image", jpeg: "Image" };
   var L2_FILE_ATTN = { checking: "Processing", uploading: "Processing", held: "Held for review", refused: "Failed" };
-  var lib2FilesBusy = false;
   function lib2On() { return !!(me && (me.switches || {}).library_areas); }
   // The Files tab: the member's own files, as on the Files page (attorney side, file_uploads)
   function lib2Filed() { return me.side === "attorney" && !!(me.switches || {}).file_uploads; }
@@ -6414,7 +6435,47 @@
   function lib2Live(L) { return (L.playbooks || []).filter(function (p) { return p.status !== "trash" && p.status !== "archived"; }); }
   function lib2Row(id) { var L = lib.data && lib.data.list; return L && L.areas_on ? (L.playbooks || []).filter(function (p) { return p.id === id; })[0] || null : null; }
   function lib2Type(p) { return DOC_TYPE_WORDS[p.doc_type] || "Playbook"; }
-  function lib2Files() { return fileState.data && fileState.data.files ? fileState.data.files.filter(function (f) { return f.status !== "trash"; }) : []; }
+  // GET /files answers with the member's own firm's files. The Library on screen can be another firm's (an editor's place
+  // in a firm they work for), so its Files tab and file search show them only on the member's own Library.
+  function lib2FilesHere() {
+    if (!lib2Filed()) return false;
+    var fo = fileState.data && fileState.data.org_id;
+    if (fo) return fo === lib.org;
+    var l = ((lib.data && lib.data.libraries) || []).filter(function (x) { return x.org_id === lib.org; })[0];
+    return !!(l && l.mine);
+  }
+  function lib2Files() { return lib2FilesHere() && fileState.data && fileState.data.files ? fileState.data.files.filter(function (f) { return f.status !== "trash"; }) : []; }
+  // The Library's list is open (not a playbook): file refreshes draw there
+  function lib2InFiles() { return tab === "library" && !!lib.ar.repaint && !lib.pb; }
+  // Someone is working in the list (the upload form is open, or the keyboard is on something in it): a refresh does not redraw
+  function lib2Quiet() {
+    if (!lib2InFiles()) return false;
+    if (lib.ar.upload) return true;
+    var m = libEl && libEl.querySelector("#lib2-main"), a = libEl && libEl.getRootNode && libEl.getRootNode().activeElement;
+    return !!(m && a && m.contains(a));
+  }
+  // A quiet refresh changes only the status words on the file rows already shown
+  function lib2PatchFiles() {
+    (fileState.data.files || []).forEach(function (f) {
+      var row = libEl.querySelector('.lib2-row[data-id="' + f.id + '"]'), b = row && row.querySelector(".lib2-badge.review,.lib2-badge.bad"), attn = L2_FILE_ATTN[f.status];
+      if (!b) return;
+      if (!attn) b.remove(); else { b.textContent = attn; b.className = "lib2-badge " + (f.status === "refused" ? "bad" : "review"); }
+    });
+  }
+  // Every /library fetch of the new Library goes through here, so a late answer never replaces a newer list
+  function lib2Fetch(org, then) {
+    var my = ++lib.ar.seq;
+    return api.get("/library?org=" + org).then(function (x) {
+      if (my !== lib.ar.seq || !x || !x.list) return;
+      lib.data = x; lib.org = x.org_id;
+      return then ? then(x) : x;
+    });
+  }
+  // A flow started from "New playbook" is over: nothing is carried any more
+  function lib2Forget() { lib.ar.newArea = null; lib.ar.known = null; lib.ar.startedAt = 0; }
+  // Approval refused on a page with no Area box (the Delegate pages): open the playbook in the Library on its Area box
+  function lib2ChooseArea(id) { lib2Forget(); lib.ar.needArea = id; lib.ar.fetchFor = null; openDocFromChat(id); window.scrollTo(0, 0); }
+  function lib2AreaButton(id) { return h("button", { class: "ghost small", type: "button", id: "lib2-choose-area", style: "margin-left:8px", onclick: function () { lib2ChooseArea(id); } }, "Choose the area"); }
   function lib2FileType(f) { return L2_FILE_TYPE[String(f.ext || "").toLowerCase()] || String(f.ext || "File").toUpperCase(); }
   // The views a playbook shows in. A playbook with an approved version is always Ready to use; with an open draft as well
   // it is also under Drafts (handoff, "Finding playbooks and files"). Readers have nothing to review.
@@ -6429,7 +6490,7 @@
   }
   function lib2Main(p, L) { var s = lib2States(p, L); return s.review ? "review" : s.ready ? "ready" : "draft"; }
   // Opening a row remembers it, so coming back puts the focus on it again
-  function lib2Open(id, fn) { lib.ar.focusId = id; lib.ar.scroll = window.pageYOffset || 0; fn(); }
+  function lib2Open(id, fn) { lib2Forget(); lib.ar.focusId = id; lib.ar.scroll = window.pageYOffset || 0; fn(); }
   function lib2PbGo(p, k, L) {
     var c = cardState(p, L);
     if (k === "ready") return function () { openPlaybook(p.id); };
@@ -6441,38 +6502,34 @@
     drawLibraryAreas();
     if (focusSel) { var el = libEl.querySelector(focusSel); if (el) { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } } }
   }
-  function lib2LoadFiles() {
-    if (lib2FilesBusy || !lib2Filed()) return;
-    lib2FilesBusy = true;
-    api.get("/files").then(function (r) {
-      lib2FilesBusy = false;
-      if (!r || r.ok === false) throw new Error((r && r.reason) || "server_error");
-      fileState.data = r;
-      if (lib.ar.repaint) lib.ar.repaint();
-      if (r.files.some(function (f) { return f.status === "checking"; })) setTimeout(function () { if (tab === "library" && !lib.pb && lib.ar.repaint) { fileState.data = null; lib2LoadFiles(); } }, 4000);
-    }).catch(function (e) { lib2FilesBusy = false; lib.ar.filesErr = D.errorText(e.message); if (lib.ar.repaint) lib.ar.repaint(); });
-  }
+  // The first load of the files for the Library; refreshes are the Files page's own loop (loadFiles)
+  function lib2LoadFiles() { if (!fileState.loading && lib2Filed()) loadFiles(); }
   function lib2Start(fn) {
     var ar = lib.ar, a = lib2Area(ar.area);
     ar.page = "list";
     // A playbook started while an area is chosen goes in that area (set after it is created, if it has none)
     ar.newArea = a && a.enabled ? a.key : null;
+    ar.startedAt = Date.now();
     ar.known = {};
     ((lib.data.list || {}).playbooks || []).forEach(function (p) { ar.known[p.id] = true; });
     DOC.flow = null;
     fn();
   }
   // After a flow started from "New playbook" opens the playbook it created, the area chosen in the Library is set on it
+  // Only a playbook this member made in that flow: not in the list when it started, made by them, and made after it
+  // started (a minute's leeway for the clocks). The server never replaces an area the playbook already has.
   function lib2Carry(r) {
     var ar = lib.ar, P = r && r.playbook;
     if (!lib2On() || !P || !ar.newArea || !ar.known || ar.known[P.id]) return;
-    var key = ar.newArea;
-    ar.newArea = null; ar.known = null;
-    api.get("/library?org=" + P.org_id).then(function (x) {
-      var row = x && x.list && x.list.areas_on ? (x.list.playbooks || []).filter(function (p) { return p.id === P.id; })[0] : null;
-      if (!row || row.area_key) return;
-      lib.data = x; lib.org = x.org_id;
-      return api.post("/playbooks/area", { id: P.id, key: key, expected: row.updated_at }).then(function (s) {
+    var key = ar.newArea, since = ar.startedAt;
+    lib2Forget();
+    if (!P.created_at || !(Date.parse(P.created_at) >= since - 60000)) return;
+    lib2Fetch(P.org_id, function (x) {
+      var row = x.list.areas_on ? (x.list.playbooks || []).filter(function (p) { return p.id === P.id; })[0] : null;
+      // This newer list replaced the one the page asked for: draw the area line from it
+      if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id) lib2Decorate();
+      if (!row || row.area_key || !row.mine) return;
+      return api.post("/playbooks/area", { id: P.id, key: key, expected: row.updated_at, carried: true }).then(function (s) {
         if (!s || !s.ok) return;
         row.area_key = s.area_key; row.area_method = s.area_method; row.updated_at = s.updated_at;
         if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id) { lib.pb.playbook.updated_at = s.updated_at; lib2Decorate(); }
@@ -6483,7 +6540,7 @@
   function drawLibraryAreas() {
     D.clear(libEl);
     var d = lib.data, L = d.list, ar = lib.ar, editors = can(3);
-    ar.newArea = null; ar.known = null;
+    lib2Forget(); ar.fetchFor = null;
     if (ar.tab === "files" && !lib2Filed()) ar.tab = "playbooks";
     if (!fileState.data && lib2Filed() && (ar.tab === "files" || ar.q.trim())) lib2LoadFiles();
     var shell = h("div", { class: "lib2-shell" });
@@ -6507,7 +6564,7 @@
     q.addEventListener("input", function () {
       var was = !!ar.q.trim();
       ar.q = q.value; ar.page = "list";
-      if (ar.q.trim() && !fileState.data && lib2Filed()) lib2LoadFiles();
+      if (ar.q.trim() && !fileState.data) lib2LoadFiles();
       content();
       if (was !== !!ar.q.trim() && !ar.q.trim()) lib2Say("Search cleared");
     });
@@ -6589,7 +6646,8 @@
         return box;
       }
       function pbRow(p, k, showArea) {
-        var meta = [showArea ? lib2Label(p.area_key) : null, lib2Type(p)].filter(Boolean).join(" · ");
+        // "Needs an area" is the editors' view; a reader sees "No area"
+        var meta = [showArea ? (p.area_key || editors ? lib2Label(p.area_key) : "No area") : null, lib2Type(p)].filter(Boolean).join(" · ");
         var go = lib2PbGo(p, k, L);
         return h("li", null, h("button", { type: "button", class: "lib2-row", "data-id": p.id, onclick: function () { lib2Open(p.id, go); } },
           h("span", { class: "lib2-ico" }, icon("book")),
@@ -6613,7 +6671,9 @@
               h("button", { class: "ghost small", type: "button", "data-id": p.id, onclick: function () { lib2Open(p.id, function () { openPlaybook(p.id, "read"); }); } }, "Open"));
           }))));
         if (ar.more === "rec" && editors) foot.appendChild(recordingsCard());
-        foot.appendChild(draftsDueCard());
+        // Built once for each load of the Library, not on every redraw of the list
+        if (!ar.due) ar.due = draftsDueCard();
+        foot.appendChild(ar.due);
         if (d.libraries.length > 1) {
           var lp = h("select", { id: "lib2-lib", class: "lib2-sel" }, d.libraries.map(function (l) { return h("option", { value: l.org_id, selected: l.org_id === lib.org, text: (l.mine ? "My library" : l.name) + " (" + ROLE_WORDS[l.role] + ")" }); }));
           lp.addEventListener("change", function () { lib.org = lp.value; ar.area = "all"; loadLibrary(); });
@@ -6624,6 +6684,11 @@
 
       function filesTab(host, files) {
         if (!filesEl) filesEl = h("div");
+        if (!lib2FilesHere()) {
+          host.appendChild(h("h2", { class: "lib2-h2", id: "lib2-list-h", text: "Files" }));
+          host.appendChild(h("div", { class: "lib2-empty", id: "lib2-files-elsewhere" }, h("p", { text: "Files belong to your own firm. Switch to your own Library to see them." })));
+          return;
+        }
         host.appendChild(h("div", { class: "lib2-sechead" },
           h("div", { class: "lib2-titles" }, h("h2", { class: "lib2-h2", id: "lib2-list-h", text: ar.area === "all" ? "All files" : lib2Label(ar.area === "none" ? null : ar.area) }),
             h("p", { class: "lib2-sub", text: "Blank forms, examples, and recordings." })),
@@ -6631,7 +6696,8 @@
             ar.upload = !ar.upload; content();
             var el = main.querySelector(ar.upload ? "#lib2-upload input[type=file]" : "#lib2-add-files"); if (el) el.focus();
           } }, icon("upload"), "Add files")));
-        if (!fileState.data) { host.appendChild(h("p", { class: "lib2-meta", text: ar.filesErr || "Loading files..." })); return; }
+        if (ar.filesErr) host.appendChild(h("p", { class: "lib2-err", id: "lib2-files-err", role: "alert", text: ar.filesErr }));
+        if (!fileState.data) { if (!ar.filesErr) host.appendChild(h("p", { class: "lib2-meta", text: "Loading files..." })); return; }
         if (ar.upload) { var up = uploadCard(fileState.data); up.id = "lib2-upload"; host.appendChild(up); }
         var rows = files.filter(function (f) { return inArea(f.area_key); }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
         if (rows.length) host.appendChild(h("ul", { class: "lib2-list" }, rows.map(function (f) { return fileItem(f, ar.area === "all"); })));
@@ -6666,7 +6732,7 @@
           ar.q = ""; var box = libEl.querySelector("#lib2-q"); if (box) box.value = ""; content(); if (box) box.focus(); lib2Say("Search cleared");
         } }, "Clear search");
         main.appendChild(h("div", { class: "lib2-sechead" }, h("h2", { class: "lib2-h2", id: "lib2-list-h", text: "Search results" }), clear));
-        var filesWait = lib2Filed() && !fileState.data;
+        var filesWait = lib2FilesHere() && !fileState.data;
         if (!pbs.length && !imps.length && !fs.length && !filesWait) {
           main.appendChild(h("div", { class: "lib2-empty", id: "lib2-empty" }, h("p", { text: "Nothing matches \"" + ar.q.trim() + "\"." })));
           lib2Say("Nothing matches " + ar.q.trim());
@@ -6679,13 +6745,13 @@
             h("span", { class: "lib2-badge review", text: L2_BADGE.review }), h("span", { class: "lib2-chev" }, icon("chev"))));
         }))));
         else main.appendChild(h("p", { class: "lib2-meta", text: "No playbooks match." }));
-        if (lib2Filed()) {
+        if (lib2FilesHere()) {
           main.appendChild(h("h3", { class: "lib2-h3", id: "lib2-res-files", text: "Files" }));
           if (filesWait) main.appendChild(h("p", { class: "lib2-meta", text: ar.filesErr || "Loading files..." }));
           else if (fs.length) main.appendChild(h("ul", { class: "lib2-list", "aria-labelledby": "lib2-res-files" }, fs.map(function (f) { return fileItem(f, true, function () { ar.tab = "files"; }); })));
           else main.appendChild(h("p", { class: "lib2-meta", text: "No files match." }));
         }
-        lib2Say((pbs.length + imps.length) + " playbooks and " + fs.length + " files match");
+        lib2Say((pbs.length + imps.length) + " playbooks" + (lib2FilesHere() ? " and " + fs.length + " files" : "") + " match");
       }
 
       function backTo(label, fn) { return h("p", { class: "lib2-back" }, h("button", { type: "button", class: "lib2-link", id: "lib2-back", onclick: fn }, icon("collapse"), label)); }
@@ -6713,7 +6779,7 @@
       }
       // One file: what the Files page offers for it, and its area
       function filePage() {
-        var f = (fileState.data && fileState.data.files || []).filter(function (x) { return x.id === ar.fileId; })[0];
+        var f = lib2FilesHere() ? (fileState.data && fileState.data.files || []).filter(function (x) { return x.id === ar.fileId; })[0] : null;
         main.appendChild(backTo("Back to Library", function () { ar.page = "list"; ar.focusId = ar.fileId; drawLibraryAreas(); }));
         if (!f) { main.appendChild(h("p", { class: "lib2-meta", text: fileState.data ? "This file is not here any more." : "Loading files..." })); return; }
         main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: f.name }));
@@ -6769,15 +6835,17 @@
     if ((!row || lib.org !== P.org_id) && ar.fetchFor !== P.id) {
       // Opened from a link or just created: the Library list has the area
       ar.fetchFor = P.id;
-      api.get("/library?org=" + P.org_id).then(function (x) {
-        if (!x || !x.list) return;
-        lib.data = x; lib.org = x.org_id;
+      lib2Fetch(P.org_id, function () {
         if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id) lib2Decorate();
       }).catch(function () { /* the page works without the area line */ });
     }
+    if (row) ar.fetchFor = null;
+    // Opened from a Delegate page after approval was refused for want of an area: the message, and the focus on Area
+    if (row && ar.needArea === P.id) { ar.needArea = null; if (can(3) && P.status !== "trash") { o = Object.assign({}, o, { err: D.errorText("needs_area"), focus: true }); } }
     var crumb = h("nav", { class: "lib2 lib2-crumb", "aria-label": "Breadcrumb" }, h("ol", null,
       h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-lib", onclick: lib2Back }, "Library")),
-      row ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = "playbooks"; ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
+      // The area, as a link back to it; "Needs an area" is a view for editors only, so a reader sees no area part
+      row && (row.area_key || can(3)) ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = "playbooks"; ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
       h("li", null, h("span", { "aria-current": "page", text: P.title }))));
     libEl.insertBefore(crumb, libEl.firstChild);
     if (!row) return;
@@ -6862,7 +6930,7 @@
           paint();
           say.textContent = ""; setTimeout(function () { say.textContent = a.label + (a.enabled ? " is on." : " is off."); }, 60);
           // The Library behind the panel shows the change at once
-          api.get("/library?org=" + lib.org).then(function (x) { if (!x || !x.list) return; lib.data = x; if (tab === "library" && !lib.pb && libEl.isConnected) drawLibrary(); }).catch(function () {});
+          lib2Fetch(lib.org, function () { if (tab === "library" && !lib.pb && libEl.isConnected) drawLibrary(); }).catch(function () {});
         }).catch(function (e) {
           cb.checked = !want; err.hidden = false; err.textContent = D.errorText(e.message);
           cb.setAttribute("aria-invalid", "true"); cb.setAttribute("aria-describedby", errId); cb.focus();
@@ -15941,7 +16009,12 @@
 
   function delegatePanel(id, reloadCard) {
     var box = h("div", { id: "delegate-panel", style: "border-top:2px solid var(--line);margin-top:12px;padding-top:8px" }, h("p", { class: "small muted", text: "Loading..." }));
-    function fail(e) { cardSay("delegate", e && e.reason ? autoErr(e) : D.errorText(e && e.message), true); }
+    var sopId = null;
+    function fail(e) {
+      cardSay("delegate", e && e.reason ? autoErr(e) : D.errorText(e && e.message), true);
+      // Step 109a: approval needs an area; this panel has no Area box, so the guide opens in the Library on it
+      if (e && e.reason === "needs_area" && lib2On() && sopId && cardEls.delegate) cardEls.delegate.appendChild(lib2AreaButton(sopId));
+    }
     function post(path, body, msg) { return api.post(path, Object.assign({ id: id }, body || {})).then(function (x) { if (!x.ok) throw x; if (msg) cardSay("delegate", msg); render(x); return x; }).catch(fail); }
     function section(n, title, stage, body) {
       return h("div", { class: "soft", style: "margin:8px 0" + (n === stage ? ";border:2px solid var(--brand)" : "") }, h("h3", { style: "margin:0 0 4px", text: n + ". " + title }), body);
@@ -15950,6 +16023,7 @@
       D.clear(box);
       if (!v.ok) { box.appendChild(h("p", { class: "notice", text: autoErr(v) })); return; }
       var d = v.delegation, sop = v.sop, stage = d.stage;
+      sopId = sop ? sop.id : null;
       box.appendChild(h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: (d.kind === "setup" ? "Hire a freelancer to set it up: " : "Delegate: ") + d.title }),
         h("button", { class: "ghost small", type: "button", onclick: function () { auto.open = null; reloadCard(); } }, "Close")));
       box.appendChild(h("p", { class: "small muted", text: "Your progress is saved. You can stop and come back from this card." }));

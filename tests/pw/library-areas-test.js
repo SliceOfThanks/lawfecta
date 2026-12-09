@@ -53,6 +53,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 (async () => {
   const browser = await chromium.launch();
   let s, p, t;
+  const NLKEYS = "('new_layout', 'ask_dela_workspace', 'dela_workspace_v2')";
+  const nlBefore = await sql(`select key, state from feature_switches where key in ${NLKEYS}`);
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads')");
     await sql("update feature_switches set state = 'off' where key = 'library_areas'");
@@ -114,7 +116,14 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok((await $(p, `.lib2-row[data-id="${conflict}"] .lib2-badge`).innerText()) === "Ready to use", "a row shows its status");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-list.png"), fullPage: true });
 
+    // Fix (review 2026-12-08): "Drafts due to be deleted" is read once for each load of the Library, not on every redraw
+    let dueAsks = 0;
+    p.on("request", (r) => { if (r.url().includes("/playbooks/drafts-due")) dueAsks++; });
     await $(p, "#lib2-st-draft").click();
+    await $(p, "#lib2-st-ready").click();
+    await $(p, "#lib2-st-draft").click();
+    await p.waitForTimeout(300);
+    ok(dueAsks === 0, "changing the status does not read the drafts due again (" + dueAsks + ")");
     rows = await rowTitles(p);
     ok(rows.includes("Send the engagement letter") && rows.includes("Prepare the monthly invoice") && rows.includes("Visa petition checklist"), "Drafts lists the drafts and the approved playbook with an open draft: " + rows.join(", "));
     ok(await chipN(p, "draft") === rows.length, "the Drafts count matches the rows");
@@ -321,8 +330,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await waitSel(p, "#lib2-areas-card");
     t = await $(p, "#lib2-areas-card").innerText();
     ok(t.includes("Client intake") && t.includes("Billing") && t.includes("Used by"), "Library settings has Areas with how much uses each");
-    if (t.includes("People and training")) ok(true, "the Areas card lists the whole catalog");
-    else console.log("note: the Areas card lists only areas that are on or used (the server sends no full catalog)");
+    ok(t.includes("People and training") && t.includes("Risk and compliance") && !(await $(p, "#lib2-on-people_training").isChecked()), "the Areas card lists the whole catalog, with the optional areas off");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-settings.png"), fullPage: true });
     await $(p, "#lib2-on-billing").uncheck();
     await p.waitForFunction(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-areas-card"); return c && c.innerText.includes("still use this area"); });
@@ -352,15 +360,93 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await p.screenshot({ path: path.join(SHOTS, "library-areas-detail-dark.png"), fullPage: true });
     await s.ctx.close();
 
+    // ---------- Fix (review 2026-12-08): a timed file refresh does not wipe the upload form ----------
+    const scanning = (await sql(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, check_state, uploaded_by, side, request_id, no_client_info_ticked_at, area_key)
+      values ('${ids.org}', gen_random_uuid(), 1, true, 'Scanning now.pdf', 'pdf', 1024, 'la/' || gen_random_uuid(), 'checking', 'clear', '${ids.att}', 'attorney', 'la-f3', now(), null) returning id`))[0].id;
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, "#lib2-tab-files").click();
+    await waitFor(p, "Scanning now.pdf");
+    let fileAsks = 0;
+    p.on("request", (r) => { if (/\/files(\?|$)/.test(new URL(r.url()).pathname + new URL(r.url()).search) && r.method() === "GET") fileAsks++; });
+    await $(p, "#lib2-add-files").click();
+    await $(p, "#dela-no-client").check();
+    await p.waitForTimeout(9000);
+    ok(fileAsks >= 1 && fileAsks <= 3, "the files are looked at again while one is being checked, by one timer (" + fileAsks + " reads in 9 seconds)");
+    ok(await dela(p).locator("#lib2-upload").count() === 1 && await $(p, "#dela-no-client").isChecked(), "the upload form stays open with its tick after a refresh");
+    await sql(`update files set status = 'ready' where id = '${scanning}'; select 1`);
+    await s.ctx.close();
+
+    // ---------- Fix (review 2026-12-08): "New playbook" with an area chosen starts the playbook in that area ----------
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, "#lib2-new").click();
+    await $(p, "#lib2-draft").click();
+    await waitFor(p, "I know which type I want");
+    await click(p, "I know which type I want");
+    await waitFor(p, "Pick what to build");
+    await dela(p).getByRole("button", { name: /^SOP/ }).first().click();
+    await waitFor(p, "About this process");
+    await dela(p).getByLabel("Process name").fill("Send the monthly statements");
+    await click(p, "Draft it with DELA");
+    let end2 = Date.now() + 20000, made = [];
+    while (Date.now() < end2) { made = await sql("select area_key, area_method from playbooks where title = 'Send the monthly statements' and org_id = '" + ids.org + "'"); if (made.length && made[0].area_key) break; await p.waitForTimeout(400); }
+    ok(made.length === 1 && made[0].area_key === "billing" && made[0].area_method === "carried", "a playbook started with Billing chosen goes into Billing (" + JSON.stringify(made) + ")");
+    await s.ctx.close();
+
+    // ---------- The Ask DELA pages (new layout and workspace switches) ----------
+    await sql(`update feature_switches set state = 'everyone' where key in ${NLKEYS}; select 1`);
+    // Fix (review 2026-12-08): leaving the Library ends the "New playbook" flow; opening another playbook later does not get the area
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, "#lib2-new").click();
+    await $(p, "#lib2-draft").click();
+    await waitFor(p, "I know which type I want");
+    const later = await pb("Unrelated later playbook", {}, OLD("Unrelated later playbook"));
+    await dela(p).getByRole("button", { name: "Ask DELA", exact: true }).first().click();
+    await $(p, "#dw-pages").click();
+    await dela(p).locator(".dw-item", { hasText: "My playbooks" }).first().click();
+    await dela(p).getByRole("button", { name: "Continue Unrelated later playbook", exact: true }).click();
+    await waitSel(p, "#lib2-crumb-lib", 15000);
+    await p.waitForTimeout(2000);
+    ok((await sql(`select area_key from playbooks where id = '${later}'`))[0].area_key === null, "a playbook opened after leaving the Library does not get the area of an earlier New playbook");
+    await s.ctx.close();
+
+    // Fix (review 2026-12-08): approving on "Playbook changes" without an area offers "Choose the area", which opens the Area box
+    const phones = await pb("Answer the phones", { status: "draft", approved: 1, current: 2 }, OLD("Answer the phones"));
+    s = await open(browser, "DELA-App", ATT, `&tab=delegate&ws=changes&doc=${phones}`); p = s.page;
+    await waitSel(p, "#dw-chg-approve", 15000);
+    await $(p, "#dw-chg-approve").click();
+    await $(p, "#dw-chg-approve-yes").click();
+    await waitSel(p, "#lib2-choose-area");
+    ok((await $(p, "#dw-chg-say").innerText()).includes("Choose an area for this playbook before it is approved.") && (await $(p, "#lib2-choose-area").innerText()) === "Choose the area", "the refusal says why and offers Choose the area");
+    ok((await sql(`select status from playbooks where id = '${phones}'`))[0].status === "draft", "the playbook is not approved");
+    await $(p, "#lib2-choose-area").click();
+    await waitSel(p, "#lib2-area", 15000);
+    await p.waitForTimeout(200);
+    ok((await active(p)).id === "lib2-area" && (await $(p, "#lib2-area-err").innerText()).includes("Choose an area for this playbook") && (await $(p, "nav.lib2-crumb").innerText()).includes("Answer the phones"), "Choose the area opens the playbook in the Library with the focus on Area");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'off' where key in ${NLKEYS}; select 1`);
+
     // ---------- An editor: Needs an area and New playbook ----------
     s = await open(browser, "DELA-App", ED, "&tab=library"); p = s.page;
     await waitFor(p, "Browse by area", 15000);
     if (await dela(p).locator("#lib2-lib").count()) { await $(p, "#lib2-lib").selectOption(ids.org); await p.waitForTimeout(800); await waitSel(p, ".lib2-area"); }
     t = await text(p);
     ok(t.includes("Needs an area") && await dela(p).locator("#lib2-new").count() === 1, "an editor sees Needs an area and New playbook");
+    // Fix (review 2026-12-08): files belong to the member's own firm; another firm's Library does not show them as its own
+    await $(p, "#lib2-tab-files").click();
+    await waitSel(p, "#lib2-files-elsewhere");
+    ok((await $(p, "#lib2-files-elsewhere").innerText()).includes("Files belong to your own firm. Switch to your own Library to see them.") && await dela(p).locator("#lib2-add-files").count() === 0, "another firm's Library: the Files tab says files belong to your own firm");
+    await dela(p).getByLabel("Search playbooks and files", { exact: true }).fill("visa");
+    t = await waitFor(p, "Search results");
+    ok(t.includes("Visa petition checklist") && await dela(p).locator("#lib2-res-files").count() === 0, "another firm's Library: search shows playbooks only");
     await s.ctx.close();
 
     // ---------- A reader: no Needs an area, no New playbook, the area as text ----------
+    const greet = await pb("Greet visitors", { status: "approved", approved: 1 }, OLD("Greet visitors"));
     s = await open(browser, "DELA-App", RD, "&tab=library"); p = s.page;
     await waitFor(p, "Browse by area", 15000);
     if (await dela(p).locator("#lib2-lib").count()) { await $(p, "#lib2-lib").selectOption(ids.org); await p.waitForTimeout(800); await waitSel(p, ".lib2-area"); }
@@ -370,11 +456,19 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await $(p, `.lib2-row[data-id="${conflict}"]`).click();
     await waitSel(p, "#lib2-arealine");
     ok(await dela(p).locator("#lib2-area").count() === 0 && (await $(p, "#lib2-arealine").innerText()).includes("Client intake"), "a reader sees the area as text");
+    // Fix (review 2026-12-08): a playbook with no area shows a reader no "Needs an area" link (that view is for editors)
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, `.lib2-row[data-id="${greet}"]`);
+    await $(p, `.lib2-row[data-id="${greet}"]`).click();
+    await p.waitForTimeout(3000); console.log("DEBUG", (await text(p)).slice(0, 1500));
+    await waitSel(p, "#lib2-arealine");
+    ok(await dela(p).locator("#lib2-crumb-area").count() === 0 && !(await $(p, "nav.lib2-crumb").innerText()).includes("Needs an area"), "a reader's breadcrumb for a playbook with no area has no area part");
     await s.ctx.close();
 
     console.log(`\n${passed} checks passed`);
   } finally {
     await sql("update feature_switches set state = 'off' where key = 'library_areas'").catch(() => {});
+    for (const r of nlBefore) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

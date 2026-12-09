@@ -150,6 +150,31 @@ Deno.test("POST /playbooks/area: edit access, enabled area, stale guard, no new 
   assertEquals(pbOf((await call("GET", "/library", own.token)).body.list, id).status, "approved");
 });
 
+Deno.test("POST /playbooks/area carried: method carried, no expected needed, never over an area it has", async () => {
+  const id = await playbook(org, own.id, "Started from New playbook");
+  const c = (await call("POST", "/playbooks/area", own.token, { id, key: "billing", carried: true })).body;
+  assertEquals([c.ok, c.changed, c.area_key, c.area_method], [true, true, "billing", "carried"]);
+  // A second carry, or one onto a playbook a person gave an area, changes nothing
+  const again = (await call("POST", "/playbooks/area", own.token, { id, key: "client_intake", carried: true })).body;
+  assertEquals([again.ok, again.changed, again.kept, again.area_key], [true, false, true, "billing"]);
+  const id2 = await playbook(org, own.id, "Chosen by hand");
+  const exp = pbOf((await call("GET", "/library?org=" + org, own.token)).body.list, id2).updated_at;
+  assertEquals((await call("POST", "/playbooks/area", own.token, { id: id2, key: "matter_management", expected: exp })).body.area_method, "manual");
+  assertEquals((await call("POST", "/playbooks/area", own.token, { id: id2, key: "billing", carried: true })).body.kept, true);
+  const rows = (await pool.query("select id, area_key, area_method from playbooks where id = any($1) order by title", [[id, id2]])).rows;
+  assertEquals(rows.map((r: Record<string, unknown>) => [r.area_key, r.area_method]), [["matter_management", "manual"], ["billing", "carried"]]);
+  // The same checks as any area change: a reader, another firm, an empty key
+  assertEquals((await call("POST", "/playbooks/area", vw.token, { id: await playbook(org, own.id, "Reader try"), key: "billing", carried: true })).body.reason, "not_allowed");
+  assertEquals((await call("POST", "/playbooks/area", other.token, { id, key: "billing", carried: true })).body.reason, "not_found");
+  assertEquals((await call("POST", "/playbooks/area", own.token, { id, key: "", carried: true })).body.reason, "bad_area");
+});
+
+Deno.test("GET /files names the firm its files belong to (switch on), so another firm's Library does not show them", async () => {
+  const F = (await call("GET", "/files", own.token)).body;
+  assertEquals(F.org_id, org);
+  assertEquals((await call("GET", "/files", ed.token)).body.org_id !== org, true);
+});
+
 Deno.test("POST /files/area and GET /files with the switch on", async () => {
   const g = crypto.randomUUID();
   const fid = (await pool.query(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, uploaded_by, side, request_id, no_client_info_ticked_at)

@@ -891,6 +891,8 @@ async function filesList(ctx: Ctx) {
     const areas = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_file_areas", { p_person: s.person_id, p_side: s.side })) ?? []).map((a) => [String(a.id), a.area_key ?? null]));
     for (const f of r.files as Array<Record<string, unknown>>) f.area_key = areas.get(String(f.id)) ?? null;
     r.areas_on = true;
+    // The firm these files belong to, so the Library shows them only on that firm's Library (another firm's has its own)
+    r.org_id = await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: s.side });
   }
   return json(ctx, r);
 }
@@ -1256,7 +1258,19 @@ async function pbAreaSet(ctx: Ctx) {
   const id = need(uuid(ctx.body.id));
   const key = areaKey(ctx.body.key);
   if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
-  return json(ctx, await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: key, p_expected: changeTime(ctx.body.expected), p_method: "manual" }));
+  // Carried from "New playbook" (the area chosen in the Library when the playbook was started): only onto a playbook with
+  // no area yet, never over one a person chose or one set in the meantime
+  const carried = ctx.body.carried === true;
+  if (carried) {
+    if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+    const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+    if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+    const rows = (await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: cur.playbook.org_id })) ?? [];
+    const row = rows.find((r) => String(r.id) === id);
+    if (!row) return json(ctx, { ok: false, reason: "not_found" });
+    if (row.area_key) return json(ctx, { ok: true, changed: false, kept: true, area_key: row.area_key, area_method: row.area_method, updated_at: cur.playbook.updated_at });
+  }
+  return json(ctx, await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: key, p_expected: changeTime(ctx.body.expected), p_method: carried ? "carried" : "manual" }));
 }
 
 // A file's area (optional; an empty key clears it). The same access as rename and move.

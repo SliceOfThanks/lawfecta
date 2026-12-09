@@ -31,11 +31,11 @@ Every playbook belongs to one area. A file can have an area too, but it does not
 1. **Open the Library:** click **Library** in the menu. It opens on the **Playbooks** tab with **Ready to use** selected, so you see the playbooks your firm has approved.
 2. **Browse by area:** in the list on the left under **Browse by area**, click an area, for example "Client intake". Click **All areas** to see every area again. The counts on the status buttons change to match the area you chose.
 3. **Pick a status:** above the list, click **Ready to use** for approved playbooks, **Drafts** for playbooks still being written, or **Needs your review** for playbooks waiting for your decision.
-4. **Open a playbook:** click its row. At the top of the playbook is a line of links, for example "Library / Matter management / Open a new visa matter". Click **Library** in that line, or **Back to Library**, to return. You come back to the same tab, area, status and search, with the row you opened still in view.
+4. **Open a playbook:** click its row. At the top of the playbook is a line of links, for example "Library / Matter management / Open a new visa matter". Click **Library** in that line to return. You come back to the same tab, area, status and search, with the row you opened still in view.
 5. **Search:** click in **Search playbooks and files** at the top right and type a word, for example "visa". The page shows **Search results** with two groups, **Playbooks** and **Files**. Each row shows its area and status. Click **Clear search** on the right to go back to the list.
-6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with DELA** (describe the process and add source files), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). Each choice asks for the title and the **Area** first. Click **Back to Library** to leave without starting.
+6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with DELA** (describe the process and add source files), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). If you chose an area under **Browse by area** before you clicked **New playbook**, the new playbook goes into that area, and the page says which one. You can set or change the area later in the **Area** box on the playbook. Click **Back to Library** to leave without starting.
 7. **Change a playbook's area:** open the playbook. Under the title, choose a new area in the **Area** box. Changing the area does not make a new version; it is kept in the playbook's history.
-8. **Use the Files tab:** click **Files** next to **Playbooks**. The area you chose stays chosen. Click **Add files** at the top right of the list to upload. The links **Storage and Trash** and **Recordings** are on this tab too.
+8. **Use the Files tab:** click **Files** next to **Playbooks**. The area you chose stays chosen. Click **Add files** at the top right of the list to upload. The link **Storage and Trash** is on this tab too. Editors and administrators also see **Recordings** there and under the list of playbooks.
 
 On a narrow screen, the area list becomes a box named **Area** above the list. Choose an area there.
 
@@ -46,8 +46,8 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - Work from **Ready to use** when you do the task. A playbook there is approved by your firm. DELA checks how a playbook is written, not whether it is legally correct.
 - Check **Needs your review** each day if you approve playbooks. The count shows how many wait for you.
 - Use **Drafts** to finish what you started. A playbook with an approved version and a draft being changed shows under both **Ready to use** and **Drafts**.
-- Search by a playbook's ID (for example PB-021), a word from its title, its area or its type.
-- Choose the area when you start a new playbook. It saves a step later, because a playbook needs an area before it can be approved.
+- Search by a playbook's ID (for example MAT-01), a word from its title, its area or its type.
+- Click the area under **Browse by area** before you click **New playbook**, so the new playbook starts in that area. It saves a step later, because a playbook needs an area before it can be approved.
 - Keep blank forms and examples on the **Files** tab with the same area as the playbook that uses them, so the search shows them side by side.
 - See [Choose your firm's Library areas](help:choose-your-library-areas) to turn on more areas.
 
