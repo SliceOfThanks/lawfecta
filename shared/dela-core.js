@@ -1046,7 +1046,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".nl-bar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:64px;padding:0 2px;border:0;border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:500;position:relative;cursor:pointer;min-width:0}" +
     ".nl-bar button[aria-current=page],.nl-bar button[aria-expanded=true]{color:var(--pink-ink);font-weight:700}" +
     ".nl-bar button[aria-current=page]::before,.nl-bar button[aria-expanded=true]::before{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--pink-ink)}" +
-    ".nl-bar button.hc-new::after{content:'';position:absolute;top:9px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--brand);border:2px solid var(--card)}.nl-sheet .hc-badge{margin-left:auto}" +
+    ".nl-bar button.hc-new::after{content:'';position:absolute;top:9px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--brand);border:2px solid var(--card)}.nl-sheet .hc-badge{margin-left:auto;flex:none}.nl-sheet .hc-item{padding-top:8px;padding-bottom:8px}.hc-words{display:flex;flex-direction:column;gap:2px;min-width:0}.hc-sub{font-size:13px;font-weight:400;color:var(--muted);line-height:1.35;white-space:normal}" +
     "@media (max-width:340px){.nl-bar button{font-size:11px}.dela.nl .top .brand span{display:none}}" +
     ".dela.nl.kb .nl-bar{display:none}.dela.nl.kb .nl-main{padding-bottom:16px}" +
     ".nl-scrim{position:fixed;inset:0;background:rgba(12,14,20,.55);z-index:2147483000}.dela.nl.sheet .nl-bar{z-index:2147483002}" +

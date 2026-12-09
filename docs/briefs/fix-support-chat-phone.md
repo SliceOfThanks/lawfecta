@@ -41,10 +41,11 @@ No number and no switch. The 900-pixel width is the layout's own phone width, no
 4. Show it when the chat code is off? Answer: no, it shows only when HelpCrunch is on the page.
 5. Hide the bubble on the rest of the website too? Answer: no. Only the DELA page has the bottom menu.
 6. How does a member on a phone learn the Team answered? Answer: a dot on "More" and "New reply" beside "Chat with support".
-7. Remind members about sensitive data? Answer: yes, on the Help page row: "Never type ID numbers, account numbers or passwords." (AI review, issue 33).
+7. Remind members about sensitive data? Answer: yes, under "Chat with support" in More and on the Help page row: "Never type ID numbers, account numbers, health details or passwords." (AI reviews, issues 33 and 35).
+8. The Help page was drawn before a late chat arrived? Answer: the page is drawn again once the chat arrives, so the row shows.
 
 ## Success looks like
 - Phone: no bubble and no "What's your question?" over the bottom menu, on Home, Help and every other DELA page.
 - Phone: More, "Chat with support" opens the chat; closing it hides the bubble again.
 - Computer: the bubble shows as before.
-- Browser test: tests/pw/support-chat-test.js, 22 checks (fails on the old code, passes on the new).
+- Browser test: tests/pw/support-chat-test.js, 34 checks (phone, misuse, a reply from the Team, a tall pop-up with HelpCrunch's own events, a chat that never opens, a late chat, a wide screen, no chat) (fails on the old code, passes on the new).

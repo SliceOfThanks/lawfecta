@@ -1,4 +1,4 @@
-You are checking one fix in DELA on the Lawfecta site, www.lawfecta.co. DELA is the part of Lawfecta where attorneys hand work to freelance paralegals and agencies. The fix: on a phone, the round chat bubble from HelpCrunch (the Lawfecta Team's support chat) and its "What's your question?" pop-up used to cover DELA's bottom menu. On a phone DELA now hides them and offers "Chat with support" instead. You use a computer screen, so the bubble must still show for you, and the new "Chat with support" line on the Help page must open the chat. Do not type anything in the chat: a real person on the Lawfecta Team reads it.
+You are checking one fix in DELA on the Lawfecta site, www.lawfecta.co. DELA is the part of Lawfecta where attorneys hand work to freelance paralegals and agencies. The fix: on a phone, the round chat bubble from HelpCrunch (the Lawfecta Team's support chat) and its "What's your question?" pop-up used to cover DELA's bottom menu. On a phone DELA now hides them and offers "Chat with support" instead. You use a computer screen, so the bubble must still show for you, and the new "Chat with support" line on the Help page must open the chat, also when it is clicked twice, clicked while the chat is open, or after the page is reloaded. Do not type anything in the chat: a real person on the Lawfecta Team reads it.
 
 Logins (I log in for you each time; ask me when a step says so):
 - test freelancer: stacey+dela-freelancer@lawfecta.com
@@ -35,32 +35,51 @@ Group 1. Log in as the test freelancer.
 
 3. Go to: https://www.lawfecta.co/dela?tab=help
    Find: scroll down past the guides to the heading "More help", near the bottom of the page. Under it is a white card with several lines.
-   Expect: the first line of that card is "Chat with support", with the grey words "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords." under it. The next line is "Contact the Lawfecta Team".
+   Expect: the first line of that card is "Chat with support", with the grey words "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health details or passwords." under it. The next line is "Contact the Lawfecta Team".
 
 4. Do: click "Chat with support" (the line from step 3).
    Expect: within a few seconds the HelpCrunch chat window opens over the bottom right of the page. Do not type in it. Take one screenshot of the open chat window.
 
-5. Find: the chat window from step 4, at its top right.
+5. Find: the same "Chat with support" line under "More help" (the chat window is still open).
+   Do: click "Chat with support" again.
+   Expect: the chat window stays open. Nothing else changes on the page, and no error message appears.
+
+6. Find: the chat window, at its top right.
    Do: close the chat window with its own close or minimize button (usually an "X" or a "–" at its top right).
    Expect: the chat window closes, and the round chat bubble is still in the bottom right corner (on a computer screen it stays).
 
-6. Do: sign out (see rule 7 of "How to work").
+7. Find: "Chat with support" under "More help".
+   Do: double-click "Chat with support" (two quick clicks).
+   Expect: the chat window opens once. The page does not freeze, and no error message appears.
+
+8. Find: the round chat bubble in the bottom right corner (the chat window from step 7 may cover it; if so, use the chat window's own close button instead).
+   Do: click the round bubble.
+   Expect: the chat window closes, and the bubble stays in the bottom right corner.
+
+9. Do: click "Chat with support" under "More help" once more, so the chat window is open. Then reload the page (press F5, or Cmd+R on a Mac).
+   Expect: the Help page loads again with "Chat with support" under "More help". The chat bubble or the chat window shows in the bottom right corner, the way HelpCrunch remembers it. The page works: scroll up and down once to check.
+
+10. Find: the chat window or bubble in the bottom right corner.
+    Do: if the chat window is open, close it with its own close or minimize button.
+    Expect: only the round bubble is left in the bottom right corner.
+
+11. Do: sign out (see rule 7 of "How to work").
 
 Group 2. Log in as the test attorney.
 
-7. Go to: https://www.lawfecta.co/login
-   Do: stop and ask me to log in as the test attorney. Wait until I say I'm logged in.
+12. Go to: https://www.lawfecta.co/login
+    Do: stop and ask me to log in as the test attorney. Wait until I say I'm logged in.
 
-8. Go to: https://www.lawfecta.co/dela?tab=help
-   Find: scroll down to the heading "More help", near the bottom of the page.
-   Expect: the first line of the card under it is "Chat with support", with "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers or passwords." under it.
+13. Go to: https://www.lawfecta.co/dela?tab=help
+    Find: scroll down to the heading "More help", near the bottom of the page.
+    Expect: the first line of the card under it is "Chat with support", with "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health details or passwords." under it.
 
-9. Do: click "Chat with support".
-   Expect: the HelpCrunch chat window opens. Do not type in it. Close it with its own close or minimize button.
-   Expect: the round chat bubble stays in the bottom right corner.
+14. Do: click "Chat with support".
+    Expect: the HelpCrunch chat window opens. Do not type in it. Close it with its own close or minimize button.
+    Expect: the round chat bubble stays in the bottom right corner.
 
-10. Go to: https://www.lawfecta.co/dela?tab=home
+15. Go to: https://www.lawfecta.co/dela?tab=home
     Find: the menu down the left side of the page, then the bottom right corner of the window.
     Expect: the bubble does not cover any line of the left menu, including "Collapse sidebar" at the bottom of the menu.
 
-11. Do: sign out (see rule 7 of "How to work").
+16. Do: sign out (see rule 7 of "How to work").
