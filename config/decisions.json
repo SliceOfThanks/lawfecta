@@ -2070,6 +2070,11 @@
       "gate": "Lawyer reviews the privacy policy and data handling"
     },
     {
+      "key": "library_areas",
+      "label": "The new Library: browse by area and status, one search, Library areas (step 109a)",
+      "gate": "Stacey reviews it on the test site (step 109a)"
+    },
+    {
       "key": "library_workspace",
       "label": "The plain-language Library: cards, plain categories, \"What would you like to document?\"",
       "gate": "Stacey reviews it on computer and phone (step 8b Part B, question B10)"

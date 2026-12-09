@@ -4,6 +4,7 @@
 // Sign in: the DELA-Auth widget in BD signs a one-use pass; POST /bootstrap swaps it for a DELA session token.
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
+import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -884,7 +885,16 @@ function storageOf(ctx: Ctx): Storage {
 
 async function filesList(ctx: Ctx) {
   const s = await memberSide(ctx);
-  return json(ctx, await rpc(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side }));
+  const r = await rpc<Record<string, any>>(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side });
+  // Step 109a: with library_areas on, each file carries its area (null when it has none)
+  if (r?.ok && Array.isArray(r.files) && await areasOn(ctx, s.person_id)) {
+    const areas = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_file_areas", { p_person: s.person_id, p_side: s.side })) ?? []).map((a) => [String(a.id), a.area_key ?? null]));
+    for (const f of r.files as Array<Record<string, unknown>>) f.area_key = areas.get(String(f.id)) ?? null;
+    r.areas_on = true;
+    // The firm these files belong to, so the Library shows them only on that firm's Library (another firm's has its own)
+    r.org_id = await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: s.side });
+  }
+  return json(ctx, r);
 }
 
 async function filesVersions(ctx: Ctx) {
@@ -1209,7 +1219,67 @@ async function library(ctx: Ctx) {
     list.workspace = true;
     list.groups = PLAIN_GROUPS;
   }
+  // Step 109a: with library_areas on, the firm's areas come with the list and each playbook carries its area
+  if (list?.ok && await areasOn(ctx, s.person_id)) {
+    const rows = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: org })) ?? []).map((r) => [String(r.id), r]));
+    for (const p of (list.playbooks ?? []) as Array<Record<string, unknown>>) {
+      const r = rows.get(String(p.id));
+      p.area_key = r?.area_key ?? null;
+      p.area_method = r?.area_method ?? null;
+      p.area_from = r?.area_from ?? null;
+    }
+    list.areas_on = true;
+    list.areas = (await rpc(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
+    const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
+  }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
+}
+
+// ---------- Step 109a: Library areas (docs/briefs/step-109a-library-areas.md) ----------
+async function areasOn(ctx: Ctx, person: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_areas", p_person: person }).catch(() => false) === true;
+}
+
+// Library settings, "Areas": the Library administrator turns an area on or off
+async function libraryAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const key = areaKey(ctx.body.key);
+  if (typeof ctx.body.enabled !== "boolean") throw new HttpError(400, "bad_request");
+  if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_lib_area_set", { p_person: s.person_id, p_side: s.side, p_org: org, p_key: key, p_enabled: ctx.body.enabled }));
+}
+
+// A playbook's area, from the Area box. "expected" is the playbook's updated_at as the page last saw it.
+async function pbAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Carried from "New playbook" (the area chosen in the Library when the playbook was started): only onto a playbook with
+  // no area yet, never over one a person chose or one set in the meantime
+  const carried = ctx.body.carried === true;
+  if (carried) {
+    if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+    const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+    if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+    const rows = (await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: cur.playbook.org_id })) ?? [];
+    const row = rows.find((r) => String(r.id) === id);
+    if (!row) return json(ctx, { ok: false, reason: "not_found" });
+    if (row.area_key) return json(ctx, { ok: true, changed: false, kept: true, area_key: row.area_key, area_method: row.area_method, updated_at: cur.playbook.updated_at });
+  }
+  return json(ctx, await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: key, p_expected: changeTime(ctx.body.expected), p_method: carried ? "carried" : "manual" }));
+}
+
+// A file's area (optional; an empty key clears it). The same access as rename and move.
+async function fileAreaSet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
 }
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
@@ -9022,6 +9092,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /files/open": return await filesOpen(ctx);
       case "POST /files/action": return await filesAction(ctx);
       case "GET /library": return await library(ctx);
+      case "POST /library/areas": return await libraryAreaSet(ctx);
+      case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
       case "POST /engagements/feedback": return await docFeedbackAdd(ctx);
@@ -9357,6 +9429,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /engagements/checkpoint": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_checkpoint_act", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.agreement_id)), p_step: need(int(ctx.body.step_no)), p_note: str(ctx.body.note, 1000) })); }
       case "GET /playbooks/get": return await pbGet(ctx);
       case "POST /playbooks/create": return await pbCreate(ctx);
+      case "POST /playbooks/area": return await pbAreaSet(ctx);
       case "POST /playbooks/categories": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_categories_set", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)), p_keys: Array.isArray(ctx.body.categories) ? ctx.body.categories.slice(0, 30).map((x) => str(x, 20)) : [] })); }
       case "POST /playbooks/save": return await pbSave(ctx);
       case "POST /playbooks/working": return await pbWorking(ctx);

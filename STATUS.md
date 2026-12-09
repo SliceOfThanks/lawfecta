@@ -7,6 +7,7 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+<<<<<<< HEAD
 ## Step 109, 2026-12-09: DELA actions as a percentage meter in the sidebar, RELEASED (code_version b16519c, migration 0232_usage_sidebar, GitHub Tests run 48183209005), branch claude/intelligent-maxwell-0lspov
 - Stacey 2026-12-08: a percentage counter in the sidebar for the AI use, in place of the line at the bottom of the page. She approved the plan and the mockup and chose "% used". Brief docs/briefs/step-109-usage-in-sidebar.md (six questions, answers recorded).
 - THE SITE NOW RUNS b16519c. It is ef6f125 (step 108) plus step 109. Browser code and one migration; the server function was not deployed. Migration read from DELA's store and checked by its hash, dela_code_release with a note, sealed, health ok, release record 8. The next free migration number is 0233.
@@ -14,6 +15,17 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Switch usage_sidebar is on "Access list": the owner and the 16 access list accounts see the meter; every other member keeps the bottom line. Waiting on Stacey: the ChatGPT check docs/tests/step-110-usage-in-sidebar-both-sides-chatgpt-prompt.md, then "Everyone" in the admin area, Switches. When it is on for everyone, the Help Center chat adds the sentence in docs/briefs/help-center-handoff-from-onboarding-chat.md.
 - AI review (issue 26): no Must fix items; what was done and what was not is at the end of the brief. Pilot checks 109-1 to 109-3.
 - In a cloud container the browser suites categories-test, documents-test and workspace-test fail when run alone on a new database, with or without this change (they pass in GitHub Tests, where the suites run in order).
+=======
+
+## Step 108, 2026-12-08: RELEASED, no Ask DELA page for freelancers, AI help where they work, one site (code_version ef6f125, api function 205, migrations 0230_freelancer_ai_in_place and 0231_help_freelancer_writing applied with their hashes checked and sealed, GitHub Tests run 47444729187), branch claude/serene-wright-6ktw06
+- Stacey 2026-12-04: the freelancer Ask DELA page has no purpose, build the helpers, and the old test address is gone (Lawfecta only, www.lawfecta.co). Brief with Claude's 12 answers: docs/briefs/step-108-freelancer-ai-in-place.md. It was called step 107 until another session released its own step 107 (freelancer sign-up fixes, 5e3e48f, which this release contains).
+- On the site: freelancers and agencies that do not hire have no "Ask DELA" in the menu; /dela?tab=ask opens Help with a note. Agencies that hire and attorneys keep the page. Help has the card "Ask DELA how something works" (the guide's free answers, setting guide.ai_replies_per_day). A gig's "Your proposal" card has "✦ Draft my proposal with DELA" (never the price or the days, only empty boxes). "Your articles" on the Profile has "✦ Draft an article with DELA" for members whose website plan may write articles.
+- Switches: fl_writing_help = everyone (set at release, Stacey's "build all the helpers"); fl_ask_page = off (on brings the page back).
+- AI review (issue 23) fixed before release: a rejected draft is not counted against DELA actions; a price or a length of time in words is removed from a proposal draft; Enter twice is one question; the sensitive data notice on the draft box; tests for the old address being refused, a hiring agency, a repeated request and the client information question; documents no longer call the live site a test site. Not changed, and why: the fl_ask_page switch hides the page in the browser only, because the same chat route serves other screens; a freelancer who calls it directly spends only their own DELA actions. The seed files 0003, 0179 and 0185 were regenerated from their sources, as tools/decisions.py --check and tools/help_seed.py --check require (the site got the wording through 0230).
+- Left in old files on purpose: the old address in docs/reviews reports, in migrations that already ran, and in tools/promote.mjs with its test (the unused two-site push).
+- Open with Stacey: CLAUDE.md still says "Staging first, and only Stacey pushes to Live" and "two Supabase projects". There is one site and one database; she decides whether those rules are rewritten. None of the test accounts has a website plan that may write articles, so the article draft was not seen on the site (PILOT_CHECKS 108-2).
+- Check file: docs/tests/step-108-freelancer-ai-chatgpt-prompt.md. It uses the gig "Answer new client inquiries (test 96b)", which closes 2026-12-13.
+>>>>>>> a4e396427552b10c76cd975be819ee7cf7cd7dbf
 
 ## Step 105b, 2026-12-01: the "exports left" line under the export buttons (branch claude/happy-thompson-bltbx8)
 - Stacey: "build the exports left line". Brief docs/briefs/step-105b-exports-left-line.md (Claude's answers recorded).
