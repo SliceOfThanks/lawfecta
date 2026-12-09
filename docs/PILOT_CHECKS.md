@@ -363,6 +363,7 @@ How to read the "State" column:
 | 108-1 | A real freelancer drafts a proposal with "✦ Draft my proposal with DELA", edits it, sets the price and days and sends it; the draft holds no price, no contact details and nothing they have not done | A member report, or check file step-108-freelancer-ai, steps 6 to 9 | Not yet | Built 2026-12-04. The browser tests use a stand-in for the AI; what the real AI writes was not seen |
 | 108-2 | A freelancer whose website plan may write articles sees "✦ Draft an article with DELA" under "Your articles", gets a title and an article, and pastes them into the website's form | A member on a paid freelancer website plan | Not yet | None of the three test accounts has a website plan that may write articles (website plan 3 or 12), so the check file can only see the upgrade line |
 | 108-3 | A freelancer who used the old Ask DELA page finds the Help Center box and the writing buttons, and nobody asks where the page went | Member questions to the Team | Not yet | The switch "Ask DELA page for freelancers" brings the page back without a release |
+| 108-4 | A freelancer whose profile is not finished opens a gig link, reads "You cannot open gigs yet", presses "Finish my profile" and lands on the profile | A new freelancer during the pilot | Not yet | Built 2026-12-09 (step 108b). Seen in the browser tests; on the site only the ready test freelancer was used, never the owner account |
 
 ## Step 109: DELA actions meter in the sidebar (2026-12-08)
 
