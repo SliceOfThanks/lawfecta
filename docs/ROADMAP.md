@@ -57,3 +57,9 @@ The member side of the Help Center is built and on the site for the access list 
 - Retake the guide pictures after a release that changes a screen (tools/help_shots.mjs), and reminders when a guide is due for review.
 - More "?" tips: about 40 more words from docs/help/EVALUATION.md, each with its guide.
 - The help panel's top row on very narrow screens (under about 360 px): "Help" overlaps "Open in Help Center" and "Close" wraps (seen in the tips check, 2026-11-30). Every button works.
+
+## 2027 test and build: direct links open the right workspace (Stacey 2026-12-09: "no need to review and make direct links open the right workspace - i wuld say add to 2027 roadmap for us to test and build")
+Seen in Stacey's ChatGPT check of the sidebar meter on 2026-12-09, with the owner account, which has both workspaces: with "Freelancer" chosen, a direct link to an attorney page did not open the attorney workspace. https://www.lawfecta.co/dela?tab=library opened the freelancer workspace with the note "This page is for attorneys" and a button to switch. https://www.lawfecta.co/dela?tab=delegate opened the freelancer Help page. Freelancer Home also went to "Get started" on that account. Until 2027:
+- No change and no review. The note and its switch button work, and most members have one workspace.
+- 2027, test first: which links (typed links, links in emails and notifications, links in the Help Center and in test prompts), on which accounts (both workspaces, one workspace, agency), and what a member expects to land on.
+- 2027, then build: a feature brief with its questions for Stacey, the change behind a switch that starts off, its Help Center note, and one ChatGPT check for both sides.
