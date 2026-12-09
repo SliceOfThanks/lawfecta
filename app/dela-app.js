@@ -90,20 +90,37 @@
   // there; if they are not, the page itself hides the bubble and shows it while the chat is open.
   var HC_PHONE = "(max-width:899px)";
   var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"]';
-  var hcChat = { open: false, big: false, since: 0, timer: null, hooked: false };
+  var hcChat = { open: false, big: false, since: 0, timer: null, hooked: false, unread: 0 };
+  // The commands used are HelpCrunch's own: openChat, onChatClose, onNewUnreadChat
   function hcPhone() { return !!(window.matchMedia && window.matchMedia(HC_PHONE).matches); }
-  function hcCall() { try { if (typeof window.HelpCrunch === "function") window.HelpCrunch.apply(window, arguments); } catch (e) { /* the chat must never stop DELA */ } }
+  function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
   // The chat is on this page when the site code (or the website) loaded HelpCrunch
   function hcHere() { return typeof window.HelpCrunch === "function" || !!document.querySelector(HC_SEL); }
+  // Listens to the chat once HelpCrunch is on the page. The website's own code may load it after DELA, so this is
+  // tried again on a slow clock until it works.
+  function hcHook() {
+    if (hcChat.hooked || typeof window.HelpCrunch !== "function") return;
+    hcChat.hooked = true;
+    hcCall("onChatClose", function () { if (hcChat.open) hcShut(); });
+    // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu
+    hcCall("onNewUnreadChat", function (e) { var n = Number(e && (e.unreadChats != null ? e.unreadChats : e.detail && e.detail.unreadChats)); hcChat.unread = n > 0 ? n : 0; hcDot(); });
+  }
+  function hcDot() {
+    try {
+      var b = moreButton(), on = hcChat.unread > 0 && !hcChat.open;
+      if (b) { b.classList.toggle("hc-new", on); b.setAttribute("aria-label", on ? "More, new reply from support" : "More"); }
+    } catch (e) { /* the chat must never stop DELA */ }
+  }
   function hcHide() {
     if (!document.getElementById("dela-hc-hide")) document.head.appendChild(h("style", { id: "dela-hc-hide", text: "@media " + HC_PHONE + "{html.dela-hc-off " + HC_SEL.split(", ").join(", html.dela-hc-off ") + "{display:none !important}}" }));
     document.documentElement.classList.add("dela-hc-off");
-    if (!hcChat.hooked) { hcChat.hooked = true; hcCall("onChatClose", function () { if (hcChat.open) hcShut(); }); }
+    hcHook();
   }
   function hcShut() {
     hcChat.open = false; hcChat.big = false;
     if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
     document.documentElement.classList.add("dela-hc-off");
+    hcDot();
   }
   // The biggest HelpCrunch box on the page: a closed chat is a small bubble, an open one is large
   function hcSize() {
@@ -112,19 +129,24 @@
     return most;
   }
   function supportChat() {
-    hcChat.open = true; hcChat.big = false; hcChat.since = Date.now();
+    hcHook();
+    hcChat.open = true; hcChat.big = false; hcChat.since = Date.now(); hcChat.unread = 0; hcDot();
     document.documentElement.classList.remove("dela-hc-off");
-    hcCall("showChatWidget"); hcCall("openChat");
+    hcCall("openChat");
     if (hcChat.timer) clearInterval(hcChat.timer);
-    // When HelpCrunch does not say the chat closed, the page sees the window shrink back to the bubble
+    // When HelpCrunch does not say the chat closed, the page sees the window shrink back to the bubble. If the chat
+    // never opened (the bubble was left alone for a minute), the bubble hides again so it does not sit on the menu.
     hcChat.timer = setInterval(function () {
       if (!hcChat.open) return;
       var s = hcSize();
       if (s > 200) hcChat.big = true;
-      else if (hcChat.big && hcPhone()) hcShut();
+      else if (hcPhone() && (hcChat.big || Date.now() - hcChat.since > HC_WAIT)) hcShut();
     }, 700);
   }
+  // One minute; a browser test may set a shorter wait
+  var HC_WAIT = Number(window.__delaHcWait) || 60000;
   hcHide();
+  [1500, 4000, 9000].forEach(function (ms) { setTimeout(hcHook, ms); });
   var drawer = null;
   var menu = null;
   var tab = "home";
@@ -483,7 +505,7 @@
     var lists = [g.second, g.account, g.foot].filter(function (l) { return l.length; });
     lists.forEach(function (l, i) { if (i) sheet.appendChild(h("div", { class: "nl-sep" })); l.forEach(function (t) { sheet.appendChild(navItem(t)); }); });
     // Stacey 2026-12-09: on a phone the chat bubble is hidden, so the chat opens from here
-    if (hcHere()) sheet.appendChild(h("button", { class: "nl-item", type: "button", onclick: function () { closeMore(); supportChat(); } }, icon("chat"), h("span", { class: "lbl", text: "Chat with support" })));
+    if (hcHere()) sheet.appendChild(h("button", { class: "nl-item", type: "button", onclick: function () { closeMore(); supportChat(); } }, icon("chat"), h("span", { class: "lbl", text: "Chat with support" }), hcChat.unread > 0 ? h("span", { class: "badge hc-badge", text: "New reply" }) : null));
     var other = (me.sides || []).filter(function (x) { return x.side !== me.side; })[0];
     if (other) {
       sheet.appendChild(h("div", { class: "nl-sep" }));
@@ -517,7 +539,8 @@
       n.appendChild(h("button", { type: "button", "aria-current": t[0] === tab ? "page" : null, onclick: function () { goTab(t[0]); } }, icon(ICON_FOR[t[0]] || "chev"), h("span", { text: t[1] })));
     });
     var inMore = g.second.concat(g.account, g.foot).some(function (t) { return t[0] === tab; });
-    n.appendChild(h("button", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-current": inMore ? "page" : null, onclick: function () { openMore(g); } }, icon("more"), h("span", { text: "More" })));
+    var hcOn = hcChat.unread > 0 && !hcChat.open;
+    n.appendChild(h("button", { type: "button", class: hcOn ? "hc-new" : null, "aria-label": hcOn ? "More, new reply from support" : null, "aria-haspopup": "dialog", "aria-expanded": "false", "aria-current": inMore ? "page" : null, onclick: function () { openMore(g); } }, icon("more"), h("span", { text: "More" })));
     return n;
   }
   function headerNew(g) {

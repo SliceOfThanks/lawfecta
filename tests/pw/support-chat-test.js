@@ -17,20 +17,24 @@ function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++;
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
 // The stand-in chat: a 64 x 64 bubble with a pop-up in the bottom right corner; "openChat" makes it a large window,
 // window.__hcClose() is the member closing it (it tells DELA through onChatClose unless told not to)
-function fakeChat() {
+function fakeChat(late) {
   if (window.top !== window) return;
-  window.__hc = { calls: [], close: null };
-  window.HelpCrunch = function (cmd, fn) {
+  window.__delaHcWait = 3000;
+  window.__hc = { calls: [], on: {} };
+  function chat(cmd, fn) {
     window.__hc.calls.push(cmd);
     var w = document.querySelector(".helpcrunch-iframe-wrapper");
-    if (cmd === "onChatClose") window.__hc.close = fn;
-    if (cmd === "openChat" && w) { w.style.width = "380px"; w.style.height = "600px"; }
-  };
+    if (cmd.indexOf("on") === 0) window.__hc.on[cmd] = fn;
+    if (cmd === "openChat" && w && !window.__hc.dead) { w.style.width = "380px"; w.style.height = "600px"; }
+  }
+  // late: HelpCrunch arrives 2.5 seconds after the page, as when the website's own footer loads it
+  if (late) setTimeout(function () { window.HelpCrunch = chat; }, 2500); else window.HelpCrunch = chat;
   window.__hcClose = function (silent) {
     var w = document.querySelector(".helpcrunch-iframe-wrapper");
     w.style.width = "64px"; w.style.height = "64px";
-    if (!silent && window.__hc.close) window.__hc.close();
+    if (!silent && window.__hc.on.onChatClose) window.__hc.on.onChatClose();
   };
+  window.__hcReply = function (n) { if (window.__hc.on.onNewUnreadChat) window.__hc.on.onNewUnreadChat({ unreadChats: n }); };
   document.addEventListener("DOMContentLoaded", function () {
     var w = document.createElement("div");
     w.className = "helpcrunch-iframe-wrapper";
@@ -41,7 +45,7 @@ function fakeChat() {
 }
 async function open(browser, uid, query, w, h, chat) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-  if (chat) await ctx.addInitScript(fakeChat);
+  if (chat) await ctx.addInitScript(fakeChat, chat === "late");
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message + "\n" + e.stack); });
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); const f = u.pathname.split("@")[1].split("/").slice(1).join("/"); route.fulfill({ path: path.join(ROOT, f), contentType: f.endsWith(".png") ? "image/png" : "application/javascript" }); });
@@ -107,6 +111,29 @@ const FL = 5180;
     await p.evaluate(() => window.__hcClose(true));
     await p.waitForTimeout(1600);
     ok(!(await where(p)).shown, "phone: the bubble hides again even when the chat does not say it closed");
+    // An answer from the Team while the bubble is hidden: a dot on More and "New reply" in the menu
+    await p.evaluate(() => window.__hcReply(1));
+    await p.waitForTimeout(200);
+    const dot = await p.evaluate(() => { const b = [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".nl-bar button")].pop(); return { cls: b.className, label: b.getAttribute("aria-label") }; });
+    ok(dot.cls.includes("hc-new") && dot.label === "More, new reply from support", "phone: a reply from the Team puts a dot on More and says so to a screen reader");
+    ok(!(await where(p)).shown, "phone: the reply does not bring the bubble back over the menu");
+    await dela(p).getByRole("button", { name: "More, new reply from support", exact: true }).click();
+    t = await waitFor(p, "New reply");
+    ok(t.includes("Chat with support"), "phone: More shows \"New reply\" beside \"Chat with support\"");
+    await dela(p).getByRole("button", { name: /Chat with support/ }).first().click();
+    await p.waitForTimeout(300);
+    ok((await where(p)).shown && !(await p.evaluate(() => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".nl-bar button")].pop().className)).includes("hc-new"), "phone: opening the chat shows it and clears the dot");
+    await p.evaluate(() => window.__hcClose());
+    await p.waitForTimeout(300);
+    // If the chat never opens (HelpCrunch did not answer), the bubble hides again after the wait (3 seconds in this test, a minute on the site)
+    await p.evaluate(() => { window.__hc.dead = true; });
+    await dela(p).getByRole("button", { name: "More", exact: true }).click();
+    await dela(p).getByRole("button", { name: "Chat with support", exact: true }).click();
+    await p.waitForTimeout(500);
+    ok((await where(p)).shown, "phone: when the chat does not open, the bubble shows so the member can tap it");
+    await p.waitForTimeout(3600);
+    ok(!(await where(p)).shown, "phone: and it hides again when nobody opened the chat");
+    await p.evaluate(() => { window.__hc.dead = false; });
     // The Help page has the same way in
     await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=help`);
     t = await waitFor(p, "Chat with support", 12000);
@@ -123,6 +150,20 @@ const FL = 5180;
     s = await open(browser, FL, "&tab=home", 1280, 900, true); p = s.page;
     await p.waitForTimeout(600);
     ok((await where(p)).shown, "wide screen: the chat bubble shows as before");
+    await s.ctx.close();
+
+    // ---------- HelpCrunch loads after DELA (the website's own footer) ----------
+    s = await open(browser, FL, "&tab=home", 390, 844, "late"); p = s.page;
+    await p.waitForTimeout(5000);
+    ok(!(await where(p)).shown, "late chat: the bubble is hidden on a phone");
+    await dela(p).getByRole("button", { name: "More", exact: true }).click();
+    await dela(p).getByRole("button", { name: "Chat with support", exact: true }).click();
+    await p.waitForTimeout(300);
+    w = await where(p);
+    ok(w.shown && w.calls.includes("onChatClose") && w.calls.includes("openChat"), "late chat: DELA listens to it and opens it");
+    await p.evaluate(() => window.__hcClose());
+    await p.waitForTimeout(300);
+    ok(!(await where(p)).shown, "late chat: closing it hides the bubble again");
     await s.ctx.close();
 
     // ---------- No chat on the page: no "Chat with support" ----------

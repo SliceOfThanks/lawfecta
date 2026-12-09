@@ -20,10 +20,12 @@ The bottom menu is how members move around DELA on a phone. A bubble on top of i
 
 ## How it could go wrong
 - HelpCrunch changes its page names: the page hides every element on the page whose class or id holds "helpcrunch" (only top-level ones, never the page itself), and the HelpCrunch frame.
-- HelpCrunch's open command does not work: the bubble still shows after "Chat with support", so the member can tap it.
+- HelpCrunch's open command does not work: the bubble shows after "Chat with support", so the member can tap it. If nobody opens the chat within a minute, the bubble hides again.
+- The commands used are HelpCrunch's own, checked against a published package that wraps the same web widget: "openChat", "onChatClose" and "onNewUnreadChat".
 - HelpCrunch does not report that the chat closed: the page sees the chat window shrink back to a bubble and hides it.
 - No chat code on the page (the site code is turned off): "Chat with support" does not show anywhere.
-- An answer from the Team while the bubble is hidden: the member does not see a badge on a phone. HelpCrunch also emails a reply when the member left their email.
+- An answer from the Team while the bubble is hidden: "More" gets a small dot (a screen reader hears "More, new reply from support") and "Chat with support" shows "New reply". Opening the chat clears it.
+- The website's own footer loads HelpCrunch after DELA: DELA connects to it when it arrives (checked again at 1.5, 4 and 9 seconds).
 - The site's own footer also loads HelpCrunch: the same hiding applies on the DELA page.
 
 ## Help article
@@ -38,9 +40,11 @@ No number and no switch. The 900-pixel width is the layout's own phone width, no
 3. What is it called? Answer: "Chat with support".
 4. Show it when the chat code is off? Answer: no, it shows only when HelpCrunch is on the page.
 5. Hide the bubble on the rest of the website too? Answer: no. Only the DELA page has the bottom menu.
+6. How does a member on a phone learn the Team answered? Answer: a dot on "More" and "New reply" beside "Chat with support".
+7. Remind members about sensitive data? Answer: yes, on the Help page row: "Never type ID numbers, account numbers or passwords." (AI review, issue 33).
 
 ## Success looks like
 - Phone: no bubble and no "What's your question?" over the bottom menu, on Home, Help and every other DELA page.
 - Phone: More, "Chat with support" opens the chat; closing it hides the bubble again.
 - Computer: the bubble shows as before.
-- Browser test: tests/pw/support-chat-test.js (fails on the old code, passes on the new).
+- Browser test: tests/pw/support-chat-test.js, 22 checks (fails on the old code, passes on the new).
