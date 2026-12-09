@@ -151,7 +151,7 @@ Knowing the cost lets you spend actions on the work that matters most, and avoid
 ## How to use it
 1. Look at the **DELA actions** box in the left menu, just above **Settings**. It shows the percentage you have used and the count for this month, for example "12 of 50 this month". On a phone, tap **More**: the box is at the top of the menu.
 2. Click the box for the full picture. It opens **Settings**, then **Subscription**, then **Usage & Limits**. Attorneys can also open the **Usage** page.
-![Usage shows actions left and the reset date](shot:dela-actions-and-usage/1.png)
+![The DELA actions box in the left menu, with Usage & Limits open behind it](shot:dela-actions-and-usage/1.png)
 3. Read the number of actions left and the date they reset.
 4. Before you use a "✦" helper, check the cost written on its button or next to it.
 
