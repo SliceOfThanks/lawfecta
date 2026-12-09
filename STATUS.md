@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Fix, 2026-12-09: support chat off the phone menu (branch claude/funny-bohr-on70gr, no migration, api function unchanged)
+- Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
+- On the DELA page below 900 px the bubble and its pop-up are hidden (app/dela-app.js hcHide, hcMark: only boxes that hold nothing but the chat, never the box with DELA or a website box with other content). "Chat with support" is one line in More (Stacey: no reminder there) and the first row under "More help" on the Help page (with the sensitive data reminder). Closing the chat hides the bubble again (HelpCrunch onChatClose, or the window shrinking back). A reply from the Team: a dot on More and "New reply". A slow chat that arrives after "could not open" is shown within the minute after the tap. Wide screens keep the bubble.
+- Tests: tests/pw/support-chat-test.js (83 checks, in GitHub Tests). AI reviews issues 33, 35, 36, 37, 39, 40, 41: security and payments clean in every round; the last must-fix is Stacey's phone check with the real HelpCrunch (PILOT_CHECKS SC-1 to SC-7; HelpCrunch cannot load in Claude's container). Waiting on Stacey: the ChatGPT check docs/tests/support-chat-chatgpt-prompt.md plus the phone check, and the reminder line in the HelpCrunch greeting (SC-7).
+- The HelpCrunch app id in the site code (admin, Site code, body_end) differs from the one Stacey pasted in chat; both are left as they are.
+
 ## Step 107, 2026-12-04: fixes from Michelle's freelancer sign-up test, RELEASED (branch claude/bold-feynman-okx3ps)
 - Stacey: "Build it, test it, deploy and implement it", then one ChatGPT test, then Michelle. Brief docs/briefs/step-107-freelancer-signup-fixes.md (acceleration mode, 9 questions answered by Claude, AI review items recorded).
 - First release 641caaf (migration 0226, api 203). Live now: 5e3e48f with the AI review fixes (migration 0227, api 204, GitHub Tests run 47439523737, health 200, release record 7). Help articles updated on the site.
