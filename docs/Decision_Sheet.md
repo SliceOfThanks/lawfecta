@@ -320,6 +320,8 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Source files a member can choose for one draft. A request with more is refused. The server checks each file again when DELA drafts. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: up to three selected files for this release) | |
 | Files on one page of "Find more in this area". A short list with pages, as the handoff asks. | 10 files | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
 | Results in each group (Playbooks, Files) of one Library search. More matches show "More results: add a word to narrow the search". | 50 results | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
+| Times one person may click "Ask DELA to suggest an area" in a day on Lawfecta's key. Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap. | 20 suggestions | Suggested | Claude 2026-12-09 (step 109b review: the free suggestion needs a cap) | |
+| Longest wait for DELA's area answer. After this the draft is kept without an area and the member chooses one. | 20 seconds | Suggested | Claude 2026-12-09 (step 109b review) | |
 | DELA actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
 
 ## 17. On and off switches

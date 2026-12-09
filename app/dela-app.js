@@ -7286,8 +7286,9 @@
           }), h("button", { type: "button", class: "lib2-link", id: "lib2-ask-other", onclick: function () {
             sel.focus(); say.textContent = ""; setTimeout(function () { say.textContent = "Choose an area from the Area list."; }, 60);
           } }, "Choose another area"))));
-      } else if (src && !row.area_key) {
-        // No area and no question (DELA was not asked, could not answer, or the member asks again): ask DELA now
+      } else if (src && !row.area_key && ["manual", "carried", "migrated"].indexOf(row.area_method) < 0) {
+        // No area and no question (DELA was not asked, could not answer, or the member asks again): ask DELA now. Not
+        // when a person cleared the area by hand: DELA never replaces a person's choice, so the button could only say no.
         var ask = h("button", { type: "button", class: "lib2-link", id: "lib2-ask-dela" }, "Ask DELA to suggest an area");
         ask.addEventListener("click", function () {
           var gen = ar.areaGen, pid = P.id;

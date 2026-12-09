@@ -53,6 +53,12 @@ async function until(check, ms, what) {
   if (pageErr) throw new Error("page error: " + pageErr.message);
   throw new Error("FAILED: " + (what || "the change was not saved in time"));
 }
+// true once the check holds, false when the time is up (for ok(), so a check can really fail)
+async function soon(check, ms) {
+  const end = Date.now() + (ms || 8000);
+  while (Date.now() < end && !pageErr) { if (await check()) return true; await new Promise((r) => setTimeout(r, 150)); }
+  return false;
+}
 async function waitSel(page, sel, ms) { await dela(page).locator(sel).first().waitFor({ state: "attached", timeout: ms || 8000 }); }
 const click = (page, name) => dela(page).getByRole("button", { name, exact: true }).first().click();
 const $ = (page, sel) => dela(page).locator(sel).first();
@@ -142,7 +148,8 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await $(p, '.lib2-area[data-area="matter_management"]').click();
     await $(p, `.lib2-row[data-id="${visaPb}"]`).click();
     await waitSel(p, "#lib2-arealine");
-    await p.waitForTimeout(500);
+    // Every request the page makes on opening the playbook is done before the counts below
+    await p.waitForLoadState("networkidle");
     ok(await count(p, "#lib2-sources") === 0 && await count(p, "#lib2-area-ai") === 0 && await count(p, "#lib2-ask-dela") === 0, "switch off: a playbook has no Sources card and no DELA area words");
     ok(newAsks.length === 0, "switch off: none of the new requests is made (" + newAsks.join(", ") + ")");
     await s.ctx.close();
@@ -168,8 +175,7 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     ok(rows.length === Math.min(SUGG, matterUsable) && rows.every((r) => !r.checked && !r.disabled), "suggestions: " + rows.length + " files, none ticked");
     ok(rows[0].name === "Visa matter opening guide.docx" && rows[0].meta === "Word document · Word guide", "the best match first, with its kind and use cue: " + rows[0].name + " / " + rows[0].meta);
     ok(!rows.some((r) => ["Held visa notes.pdf", "Scan without text.pdf", "Billing worksheet.docx", "Other firm visa.pdf"].includes(r.name)), "a held file, a file with no text, another area's file and another firm's file are never offered");
-    await until(async () => (await say(p, "lib2-src-say")) === "Sources updated for Matter management", 4000, "the status says Sources updated for Matter management");
-    ok(true, "the polite status says Sources updated for Matter management");
+    ok(await soon(async () => (await say(p, "lib2-src-say")) === "Sources updated for Matter management", 4000), "the polite status says Sources updated for Matter management");
     ok((await $(p, "#lib2-src-limit").innerText()) === "No files chosen.", "the count line says No files chosen");
     await p.screenshot({ path: path.join(SHOTS, "library-sources-new.png"), fullPage: true });
 
@@ -189,12 +195,10 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await until(async () => (await text(p)).includes("Page 2 of"), 4000, "page 2");
     ok((await picker(p, "lib2-more-list")).length > 0, "Next page shows the next files");
     await dela(p).getByLabel("Search files in this area", { exact: true }).fill("checklist");
-    await until(async () => { const m = await picker(p, "lib2-more-list"); return m.length === 2 && m.every((r) => r.name.startsWith("Matter checklist")); }, 4000, "the search finds the two checklists");
-    ok(true, "searching in Find more finds files of this area by name");
+    ok(await soon(async () => { const m = await picker(p, "lib2-more-list"); return m.length === 2 && m.every((r) => r.name.startsWith("Matter checklist")); }, 4000), "searching in Find more finds files of this area by name");
     const extra = (await picker(p, "lib2-more-list")).find((r) => !rows.some((x) => x.name === r.name)) || (await picker(p, "lib2-more-list"))[0];
     await dela(p).locator("#lib2-more-list .lib2-pickrow").filter({ hasText: extra.name }).locator("input").check();
-    await until(async () => (await picker(p)).some((r) => r.name === extra.name && r.checked), 3000, "a file ticked in Find more joins the list");
-    ok(true, "a file ticked in Find more joins the list above, ticked");
+    ok(await soon(async () => (await picker(p)).some((r) => r.name === extra.name && r.checked), 3000), "a file ticked in Find more joins the list above, ticked");
     // Tick until the limit
     while ((await picker(p)).filter((r) => r.checked).length < MAX) {
       const free = (await picker(p)).findIndex((r) => !r.checked);
@@ -316,6 +320,30 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     ok(await count(p, ".lib2-pickrow.gone") === 0 && !(await picker(p)).some((r) => r.name === nameA), "unticking removes the marked file from the list");
     await sql(`update files set status = 'ready', check_state = 'clear' where id = '${heldId}'; select 1`);
 
+    // ---------- A file trashed between choosing and drafting, with a description: the draft goes on and says so ----------
+    await dela(p).getByLabel("Playbook title", { exact: true }).fill("Visa intake form");
+    await dela(p).getByLabel("Area", { exact: true }).selectOption("matter_management");
+    await waitSel(p, "#lib2-src-list");
+    await dela(p).locator("#lib2-src-list .lib2-pickrow").filter({ hasText: "Visa intake form.pdf" }).locator("input").check();
+    await sql(`update files set status = 'trash' where id = '${fForm}'; select 1`);
+    await $(p, "#lib2-draft").click();
+    await waitSel(p, 'textarea[aria-label="Describe the task"]');
+    await dela(p).getByLabel("Describe the task").fill("Open every visa matter from the intake form.");
+    const statuses = [];
+    p.on("response", (r) => { if (r.url().includes("/playbooks/create")) statuses.push(r.status()); });
+    await click(p, "Draft it with DELA");
+    await waitSel(p, "#lib2-srcdone", 20000);
+    t = await $(p, "#lib2-srcdone").innerText();
+    ok(statuses.length === 1 && statuses[0] === 200 && t.includes("DELA did not use any of the files you chose.") && t.includes("Visa intake form.pdf (no longer available)"),
+      "a file trashed since it was chosen: the draft is made from the description and the page names the file left out (" + statuses.join() + ")");
+    ok(!(await text(p)).includes("Something went wrong") && !(await text(p)).includes("file_not_usable"), "no bare error");
+    await sql(`update files set status = 'ready' where id = '${fForm}'; select 1`);
+    await s.ctx.close();
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, "#lib2-new").click();
+    await waitSel(p, "#lib2-np");
+
     // ---------- No area chosen: DELA suggests it ----------
     await areaSays("clear:matter_management");
     await dela(p).getByLabel("Area", { exact: true }).selectOption("");
@@ -355,8 +383,7 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await $(p, '.lib2-area[data-area="none"]').click();
     await $(p, "#lib2-st-draft").click();
     await $(p, `.lib2-row[data-id="${pid}"]`).click();
-    await waitSel(p, "#lib2-ask", 10000);
-    ok(true, "after a reload the question is still there");
+    ok(await soon(async () => (await count(p, "#lib2-ask")) === 1 && (await $(p, "#lib2-ask").innerText()).includes("Billing or Client intake"), 10000), "after a reload the question is still there");
     await $(p, "#lib2-ask-other").click();
     ok((await active(p)).id === "lib2-area", "Choose another area moves the focus to the Area box");
     await $(p, "#lib2-ask-client_intake").click();
@@ -378,14 +405,33 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     pid = (await sql(`select id from playbooks where org_id = '${ids.org}' order by created_at desc limit 1`))[0].id;
     ok((await sql(`select area_key from playbooks where id = '${pid}'`))[0].area_key === null && await count(p, "#lib2-ask") === 0, "DELA down: the draft is made with no area, and Ask DELA to suggest an area is offered");
     await areaSays("clear:billing:3000");
+    const lateAnswer = p.waitForResponse((r) => r.url().includes("/playbooks/area-suggest"), { timeout: 20000 });
     await $(p, "#lib2-ask-dela").click();
-    await p.waitForTimeout(300);
+    await until(async () => (await $(p, "#lib2-ask-dela").isDisabled()) && (await $(p, "#lib2-ask-dela").innerText()) === "DELA is looking at the playbook...", 3000, "the button says DELA is looking");
     await $(p, "#lib2-area").selectOption("firm_operations");
     await until(async () => (await say(p, "lib2-area-say")) === "Area saved");
-    await p.waitForTimeout(4000);
-    ok(await $(p, "#lib2-area").inputValue() === "firm_operations" && await count(p, "#lib2-area-ai") === 0, "a late DELA answer does not replace the Area box the person chose");
+    const lateBody = await (await lateAnswer).json();
+    await p.evaluate(() => new Promise((r) => setTimeout(r, 50)));
+    ok(lateBody.reason === "manual_kept" && await $(p, "#lib2-area").inputValue() === "firm_operations" && await count(p, "#lib2-area-ai") === 0, "a late DELA answer does not replace the Area box the person chose (" + JSON.stringify(lateBody) + ")");
     ok(JSON.stringify((await sql(`select area_key, area_method from playbooks where id = '${pid}'`))[0]) === JSON.stringify({ area_key: "firm_operations", area_method: "manual" }), "the server kept the person's choice");
     await areaSays("");
+    await s.ctx.close();
+
+    // ---------- An editor cleared the area by hand: no "Ask DELA to suggest an area" (DELA would only say no) ----------
+    await sql(`update playbooks set area_key = null, area_method = 'manual' where id = '${pid}'; select 1`);
+    const noArea = await pb("Ask DELA shows here", { status: "draft" }, DOC("Ask DELA shows here"));
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, '.lib2-area[data-area="none"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${noArea}"]`).click();
+    await waitSel(p, "#lib2-ask-dela", 10000);
+    ok(await $(p, "#lib2-area").inputValue() === "", "a draft nobody placed yet offers Ask DELA to suggest an area");
+    await $(p, "#lib2-crumb-lib").click();
+    await $(p, `.lib2-row[data-id="${pid}"]`).click();
+    await waitSel(p, "#lib2-arealine", 10000);
+    await p.waitForLoadState("networkidle");
+    ok(await $(p, "#lib2-area").inputValue() === "" && await count(p, "#lib2-ask-dela") === 0 && await count(p, "#lib2-ask") === 0, "a draft whose area an editor cleared by hand: no Ask DELA to suggest an area");
     await s.ctx.close();
     await sw(["document_standard"], "everyone");
 
@@ -408,8 +454,7 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await waitSel(p, "#lib2-use-why");
     ok((await $(p, "#lib2-use-why").innerText()) === "To use this file in a draft, choose its area first." && await count(p, "#lib2-use-draft") === 0, "a file with no area: it says to choose its area first");
     await $(p, "#lib2-file-area").selectOption("billing");
-    await waitSel(p, "#lib2-use-draft");
-    ok(true, "once the file has an area, Use in a draft appears");
+    ok(await soon(async () => (await count(p, "#lib2-use-draft")) === 1 && (await count(p, "#lib2-use-why")) === 0), "once the file has an area, Use in a draft appears");
     await sql(`update files set area_key = null where id = '${fLoose}'; select 1`);
     await click(p, "Back to Library");
     await waitFor(p, "Held visa notes.pdf");
@@ -425,7 +470,8 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     const box = dela(p).getByLabel("Search playbooks and files", { exact: true });
     await box.fill("z");
     t = await waitFor(p, "Type at least 2 letters to search.");
-    await p.waitForTimeout(500);
+    // Longer than the page's wait before it searches, with no request on the way
+    await p.waitForLoadState("networkidle");
     ok(searches.length === 0, "one letter: no search is sent");
     await box.fill("zephyrcode");
     await waitSel(p, `#lib2-main .lib2-row[data-id="${visaPb}"]`);
@@ -436,8 +482,7 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await waitSel(p, `#lib2-main .lib2-row[data-id="${fGuide}"]`);
     t = await text(p);
     ok(t.includes("Found in the file's text: ") && !t.includes("Other firm visa.pdf") && await $(p, "#lib2-res-files").innerText() === "Files", "a word only inside a file finds it under Files, never another firm's file");
-    await until(async () => (await say(p, "lib2-say")) === "0 playbooks and 1 file match", 3000, "the result count is announced");
-    ok(true, "the polite status gives the counts");
+    ok(await soon(async () => (await say(p, "lib2-say")) === "0 playbooks and 1 file match", 3000), "the polite status gives the counts");
     await p.screenshot({ path: path.join(SHOTS, "library-sources-search.png"), fullPage: true });
     await $(p, `#lib2-main .lib2-row[data-id="${fGuide}"]`).click();
     await waitSel(p, "#lib2-page-h");
@@ -551,7 +596,7 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     ok(!t.includes("Open a new visa matter") && !t.includes("Visa matter opening guide.docx"), "another firm's search finds only its own records");
     await s.ctx.close();
 
-    ok(true, "no page error on the way");
+    if (pageErr) throw new Error("page error: " + pageErr.message);
     console.log(`\n${passed} checks passed`);
   } finally {
     await areaSays("").catch(() => {});

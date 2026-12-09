@@ -1,7 +1,7 @@
 ---
 slug: draft-from-your-firms-files
 title: Draft from your firm's files
-audience: attorney
+audience: everyone
 wave: 9
 kind: article
 switch: library_sources
@@ -13,6 +13,8 @@ summary: Let DELA draft a playbook from files already in your Library, see which
 How to choose source files for a new playbook so DELA drafts from your firm's own forms and guides, how to see later which files a playbook came from, how DELA suggests a playbook's area, and how to search the words inside playbooks and files.
 
 ## What it is
+This guide is for attorneys, and for agencies that hire, which have a Library of their own on the freelancer side. Freelancers without an agency have no Library, so this does not apply to them.
+
 Four parts of the **Library** work together:
 - **Source files (optional):** on the **New playbook** page, under **Area**, you can tick files from that area. **Draft with DELA** then drafts from them. There is a most you can tick for one draft; the page tells you the number.
 - **Sources:** a card on a playbook that lists the files DELA drafted it from, with each file's version and the date it was used.
@@ -36,7 +38,7 @@ Four parts of the **Library** work together:
 8. **Check what was used:** the new playbook opens with a box that says which files DELA drafted from and which it left out, with the reason for each. Further down, the **Sources** card keeps that list.
 9. **Use a file in a draft from the Files tab:** click **Files**, open a file, and click **Use in a draft**. The **New playbook** page opens with the file's area chosen and the file ticked.
 10. **Check DELA's area:** on a playbook DELA placed, the words **Suggested by DELA** sit beside the **Area** box. Click **Why DELA suggested it** to read DELA's reason. To change it, choose another area in the **Area** box. Your choice replaces DELA's.
-11. **Answer DELA's question:** if DELA was unsure, the playbook asks "Which area fits this playbook?" with two areas to pick from. Click one, or click **Choose another area** to use the **Area** box. If DELA could not suggest an area, click **Ask DELA to suggest an area**, or choose one yourself.
+11. **Answer DELA's question:** if DELA was unsure, the playbook asks "Which area fits this playbook?" with two areas to pick from. Click one, or click **Choose another area** to use the **Area** box. If DELA could not suggest an area, click **Ask DELA to suggest an area**, or choose one yourself. The button is not there once someone cleared the area by hand, because DELA never replaces a person's choice.
 12. **Search inside playbooks and files:** type at least 2 letters in **Search playbooks and files** at the top right. Results come in two groups, **Playbooks** and **Files**, and each says where it matched, for example "Found in the text", with the words around the match. Editors can tick **Include drafts and archived** to search those too. Click **Clear search** to go back to the list.
 
 ## The goal
@@ -62,8 +64,10 @@ Your new playbook is drafted from the right firm files, sits in the right area, 
 - **"DELA cannot use any of the source files you chose, and there is nothing else to draft from.":** every file you ticked was moved, held or removed since. The page lists each file and why. Click **Back to New playbook**, untick those files, and choose others or draft without files. Nothing was used from your DELA actions.
 - **A file shows "This file is waiting for a check for client information.":** someone needs to check the file first. Untick it to remove it from the list.
 - **The box after the draft says a file was left out:** DELA drafted without that file, for the reason shown (for example "not in the chosen area"). You can add the file's content to the playbook yourself.
-- **A file on the Sources card says "No longer available":** the file was removed after the draft. The card keeps its name so you know where the playbook came from.
+- **A file on the Sources card says "No longer available":** the file was removed after the draft, or it is waiting for a check for client information. The card keeps its name so you know where the playbook came from.
 - **"DELA could not suggest an area just now. Choose one from the list.":** choose the area in the **Area** box, or try **Ask DELA to suggest an area** again later.
+- **"DELA has suggested an area as many times as it can today. Choose the area from the list.":** there is a daily most for **Ask DELA to suggest an area** when DELA runs on Lawfecta's AI. Choose the area in the **Area** box. With your own AI key there is no daily most.
+- **"Someone changed this a moment ago" when you choose an area:** someone else changed the playbook while you were choosing. DELA's own area answer never causes this message. The saved area is shown again; choose yours again if you still want it.
 - **"Type at least 2 letters to search.":** add another letter.
 - **"More results: add a word to narrow the search.":** there were more matches than the page shows. Add a word.
 

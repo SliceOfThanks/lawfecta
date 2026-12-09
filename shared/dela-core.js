@@ -454,6 +454,7 @@
       needs_area: "Choose an area for this playbook before it is approved.",
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
       manual_kept: "The area a person chose stays. DELA does not replace it.",
+      area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
       sources_off: "Source files are not turned on.",
       search_off: "Search inside files is not turned on.",

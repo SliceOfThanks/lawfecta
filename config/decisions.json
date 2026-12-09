@@ -1972,6 +1972,24 @@
           "note": "More matches show \"More results: add a word to narrow the search\"."
         },
         {
+          "key": "library.area_suggest_daily",
+          "label": "Times one person may click \"Ask DELA to suggest an area\" in a day on Lawfecta's key",
+          "value": 20,
+          "unit": "suggestions",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review: the free suggestion needs a cap)",
+          "note": "Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap."
+        },
+        {
+          "key": "library.area_wait_seconds",
+          "label": "Longest wait for DELA's area answer",
+          "value": 20,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review)",
+          "note": "After this the draft is kept without an area and the member chooses one."
+        },
+        {
           "key": "ai.credits.area",
           "label": "DELA actions for one area suggestion",
           "value": 0,

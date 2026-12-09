@@ -28,10 +28,12 @@ declare
   f_pdf uuid; f_docx uuid; f_txt uuid; f_md uuid; f_pct uuid; f_held uuid; f_trash uuid; f_del uuid; f_bill uuid; f_notext uuid; f_old uuid; f_new uuid;
   f_job uuid; f_chk uuid; f_other uuid; f_risk uuid; f_x uuid;
   pb uuid; pb2 uuid; pa uuid; pa2 uuid; pc uuid; pm uuid; pap uuid; s1 uuid; s2 uuid; s3 uuid; s4 uuid; s5 uuid; t timestamptz; ok boolean;
+  v_hiring text; ag uuid; org3 uuid; f_ag uuid; pr uuid; t0 timestamptz;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
   select state into v_areas from feature_switches where key = 'library_areas';
   select state into v_src from feature_switches where key = 'library_sources';
+  select state into v_hiring from feature_switches where key = 'agency_hiring';
   select value into v_page from settings where key = 'library.source_page';
   perform t_ok(v_src = 'off', 'the switch library_sources starts off');
   perform t_ok((select (value #>> '{}')::int from settings where key = 'library.source_max') = 3 and (select (value #>> '{}')::int from settings where key = 'library.source_suggestions') = 3
@@ -167,6 +169,19 @@ begin
   r := dela_pb_sources(own, pb);
   perform t_ok(not (r->'sources'->0->>'available')::boolean and r->'sources'->0->>'name' = 'Visa matter intake checklist.pdf' and r->'sources'->0->>'id' is null, 'a gone file keeps its name');
   update files set status = 'ready' where id = f_pdf;
+  update files set status = 'held', check_state = 'flagged' where id = f_pdf;
+  r := dela_pb_sources(own, pb);
+  perform t_ok(not (r->'sources'->0->>'available')::boolean and r->'sources'->0->>'id' is null and r->'sources'->0->>'name' = 'Visa matter intake checklist.pdf', 'a held file is not available: ' || r::text);
+  update files set status = 'deleted', check_state = 'clear' where id = f_pdf;
+  perform t_ok(not (dela_pb_sources(own, pb)->'sources'->0->>'available')::boolean, 'a deleted file is not available');
+  update files set status = 'ready', check_state = 'clear' where id = f_pdf;
+  perform t_ok((dela_pb_sources(own, pb)->'sources'->0->>'available')::boolean, 'and available again once ready');
+  -- Files access: the picker's and the search's own-firm rule. The editor is a member of this firm's organisation, but
+  -- their own files organisation is their own firm, so the card names the files and links none.
+  r := dela_pb_sources(ed, pb);
+  perform t_ok((r->>'ok')::boolean and not (r->>'files_access')::boolean and r->'sources'->0->>'id' is null and not (r->'sources'->0->>'available')::boolean
+    and r->'sources'->0->>'name' = 'Visa matter intake checklist.pdf', 'an editor from another files organisation gets names only: ' || r::text);
+  perform t_ok((dela_pb_sources(own, pb)->>'files_access')::boolean, 'the firm''s own member has files access');
   -- The purge of a never-saved draft takes its records with it
   insert into playbooks (org_id, title, request_id, created_by, area_key, area_method) values (org, 'Throwaway', 'ls-pb2', own, 'matter_management', 'manual') returning id into pb2;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pb2, 1, '{"title":"Throwaway"}', own);
@@ -203,6 +218,67 @@ begin
   insert into playbooks (org_id, title, request_id, created_by, status, approved_version, area_key, area_method) values (org, 'Approved AI', 'ls-ap', own, 'approved', 1, 'billing', 'ai') returning id into pap;
   r := dela_pb_area_suggest(ed, 'attorney', pap, null, 'unsure', array['client_intake']);
   perform t_ok(r->>'area_key' = 'billing', 'an approved playbook keeps its area when DELA is unsure');
+
+  -- ---------- A person's change right after DELA's answer ----------
+  -- The page loaded (t0), DELA answered, then the person chose: the person's choice is saved, not refused as stale
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 1', 'ls-r1', own) returning id into pr;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 1"}', own);
+  select updated_at into t0 from playbooks where id = pr;
+  perform t_ok((dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null)->>'ok')::boolean, 'DELA answers');
+  r := dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0);
+  perform t_ok((r->>'ok')::boolean and r->>'area_key' = 'client_intake' and r->>'area_method' = 'manual', 'a manual choice after DELA''s answer is saved: ' || r::text);
+  perform t_ok(dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'late', null)->>'reason' = 'manual_kept', 'and DELA never replaces it');
+  -- Two DELA answers in a row (the draft's, then the member's ask) since the page loaded
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 2', 'ls-r2', own) returning id into pr;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 2"}', own);
+  select updated_at into t0 from playbooks where id = pr;
+  perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
+  perform dela_pb_area_suggest(ed, 'attorney', pr, 'client_intake', 'r2', null);
+  perform t_ok((dela_pb_area_set(ed, 'attorney', pr, 'matter_management', t0)->>'ok')::boolean, 'after two DELA answers in a row');
+  -- Another change before DELA's answer: still stale
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 3', 'ls-r3', own) returning id into pr;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 3"}', own);
+  select updated_at into t0 from playbooks where id = pr;
+  update playbooks set title = 'Race 3 renamed', updated_at = clock_timestamp() where id = pr;
+  perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
+  r := dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0);
+  perform t_ok(r->>'reason' = 'stale' and r->>'area_key' = 'billing', 'a change by someone else before DELA''s answer keeps the stale check: ' || r::text);
+  -- Another change after DELA's answer: still stale
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 4', 'ls-r4', own) returning id into pr;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 4"}', own);
+  select updated_at into t0 from playbooks where id = pr;
+  perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
+  update playbooks set title = 'Race 4 renamed', updated_at = clock_timestamp() where id = pr;
+  perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0)->>'reason' = 'stale', 'a change after DELA''s answer keeps the stale check');
+  perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', null)->>'reason' = 'stale', 'a manual change without the page''s time is stale');
+  -- A person's own earlier choice, then DELA cannot answer, then a second person's change from an old page: stale
+  insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 5', 'ls-r5', own) returning id into pr;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 5"}', own);
+  select updated_at into t0 from playbooks where id = pr;
+  perform dela_pb_area_set(own, 'attorney', pr, 'billing', t0);
+  perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0)->>'reason' = 'stale', 'two people: the second is still told it changed');
+
+  -- ---------- An agency's files (freelancer side) ----------
+  -- Rolled back at its end (the exception block), so no agency is left for other suites
+  begin
+    update feature_switches set state = 'everyone' where key = 'agency_hiring';
+    insert into people (bd_member_id, display_name) values (1091005, 'Ada Agency') returning id into ag;
+    perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
+    perform dela_ensure_side(ag, 'attorney', 'att_pro', 'staff_grant');
+    org3 := dela_side_org(ag, 'freelancer');
+    update organizations set kind = 'agency', name = 'Ada Agency LLC' where id = org3;
+    f_ag := t_lsfile(org3, ag, 'Agency visa guide.docx', 'docx', 'ready', 'clear', 'matter_management', 'Agency text.');
+    perform t_ok(dela_pb_file_texts(ag, array[f_ag]) is null, 'the old reading (attorney rule only) refuses an agency''s own file');
+    perform t_ok(jsonb_array_length(dela_pb_file_texts_side(ag, 'freelancer', array[f_ag])) = 1, 'the agency owner reads it on the freelancer side');
+    perform t_ok(dela_pb_file_texts_side(ag, 'attorney', array[f_ag]) is null, 'not on the attorney side');
+    perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_pdf]) is not null and dela_pb_file_texts_side(own, 'freelancer', array[f_pdf]) is null, 'an attorney''s file: attorney side only');
+    perform t_ok(dela_pb_file_texts_side(other, 'attorney', array[f_pdf]) is null, 'another firm''s member reads nothing');
+    perform t_ok(dela_lib_source_ok(ag, 'freelancer', org3, f_ag, 'matter_management'), 'the agency''s file may be a source on the freelancer side');
+    raise exception using errcode = 'LS001', message = 'roll back the agency block';
+  exception when sqlstate 'LS001' then null;
+  end;
+  perform t_ok(not exists (select 1 from organizations where name = 'Ada Agency LLC') and not exists (select 1 from people where bd_member_id = 1091005), 'the agency block left nothing behind');
+  perform t_ok((select state from feature_switches where key = 'agency_hiring') = v_hiring, 'agency_hiring as found');
 
   -- ---------- One Library search ----------
   insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version, area_key, area_method, doc_id, doc_type)

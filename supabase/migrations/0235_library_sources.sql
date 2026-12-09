@@ -21,17 +21,24 @@ insert into settings (key, value, label, section, unit, status, source, note) va
   ('library.search_max', '50', 'Results in each group (Playbooks, Files) of one Library search', 'Library', 'results', 'R', 'Claude 2026-12-09 (step 109b brief, acceleration mode)',
    'More matches show "More results: add a word to narrow the search".'),
   ('ai.credits.area', '0', 'DELA actions for one area suggestion', 'Library', 'credits', 'R', 'Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for)',
-   'Lawfecta''s key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member''s own key.')
+   'Lawfecta''s key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member''s own key.'),
+  ('library.area_suggest_daily', '20', 'Times one person may click "Ask DELA to suggest an area" in a day on Lawfecta''s key', 'Library', 'suggestions', 'R', 'Claude 2026-12-09 (step 109b review: the free suggestion needs a cap)',
+   'Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap.'),
+  ('library.area_wait_seconds', '20', 'Longest wait for DELA''s area answer', 'Library', 'seconds', 'R', 'Claude 2026-12-09 (step 109b review)',
+   'After this the draft is kept without an area and the member chooses one.')
 on conflict (key) do nothing;
 
--- DELA's area suggestion is logged in ai_usage as its own task
+-- DELA's area suggestion is logged in ai_usage as its own task: 'area' with a new draft, 'area_ask' when the member asks
 alter table ai_usage drop constraint if exists ai_usage_task_check;
-alter table ai_usage add constraint ai_usage_task_check check (task in ('chat', 'file', 'voice', 'key_test', 'client_check', 'conduct_review', 'milestone_check', 'review_check', 'dispute_draft', 'guide', 'area'));
+alter table ai_usage add constraint ai_usage_task_check check (task in ('chat', 'file', 'voice', 'key_test', 'client_check', 'conduct_review', 'milestone_check', 'review_check', 'dispute_draft', 'guide', 'area', 'area_ask'));
 
 -- ---------- Columns and table ----------
 
 alter table playbooks add column if not exists area_reason text;
 alter table playbooks add column if not exists area_options text[] not null default '{}';
+-- The playbook's change time just before DELA's own area answer (the first of several in a row). A person's area change
+-- made from a page that loaded before DELA answered is not refused as stale when DELA's answer is the only change since.
+alter table playbooks add column if not exists area_ai_before timestamptz;
 
 -- The files a draft was actually made from: one row per playbook version and file (all versions of a file are one group).
 -- The name and the area at that moment are kept, so the record still reads after the file is renamed, moved or deleted.
@@ -155,6 +162,17 @@ create or replace function dela_lib_source_name(p_person uuid, p_side text, p_or
     and dela_side_org(p_person, p_side) = p_org and dela_file_member(p_person, p_side, p_org)), '')
 $$;
 
+-- Text of files the AI may read for a draft, for the side the member is signed in on: dela_pb_file_texts (0015) with the
+-- side's own files rule (dela_file_member), so an agency that hires (freelancer side) drafts from its agency's files. On
+-- the attorney side the rule is the old one exactly. null if any file is not usable.
+create or replace function dela_pb_file_texts_side(p_person uuid, p_side text, p_files uuid[]) returns jsonb language sql stable as $$
+  select case when p_side not in ('attorney', 'freelancer')
+              or count(*) filter (where not (f.status = 'ready' and f.check_state in ('clear', 'confirmed') and dela_file_member(p_person, p_side, f.org_id))) > 0
+              or count(*) < cardinality(p_files) then null
+         else coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'text', t.body)), '[]') end
+  from files f left join file_texts t on t.file_id = f.id where f.id = any(p_files)
+$$;
+
 -- A list of ids without empties and repeats, in the order given
 create or replace function dela_uuid_list(p uuid[]) returns uuid[] language sql immutable as $$
   select coalesce(array_agg(u order by o), '{}') from (select u, min(o) as o from unnest(coalesce(p, '{}')) with ordinality t(u, o) where u is not null group by u) z
@@ -266,26 +284,31 @@ begin
 end $$;
 
 -- The "Sources" card: the files each version was made from, for anyone who may read the playbook (dela_pb_get's rule).
--- Someone who may not open the firm's files gets the names only. A file gone since keeps its recorded name and is
--- marked not available. The area at the time shows to editors.
+-- Someone who may not open the firm's files gets the names only: the same own-firm rule as the source picker and the
+-- search (the Library's firm is the member's own files organisation on that side, and they are a member of it). A file
+-- gone since (trashed, deleted, refused) or held for its check keeps its recorded name and is marked not available.
+-- The area at the time shows to editors.
 create or replace function dela_pb_sources(p_person uuid, p_playbook uuid) returns jsonb language plpgsql stable as $$
-declare p playbooks; v_role text; v_files_ok boolean; v_editor boolean;
+declare p playbooks; v_role text; v_files_ok boolean; v_editor boolean; v_side text;
 begin
   if not dela_switch_on('library_sources', p_person) then return jsonb_build_object('ok', false, 'reason', 'sources_off'); end if;
   select * into p from playbooks where id = p_playbook;
   if p.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
   v_role := dela_pb_role(p_person, p.org_id);
   if v_role is null or p.status = 'deleted' or (p.status = 'trash' and dela_pb_rank(v_role) < 4) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
-  v_files_ok := dela_file_member(p_person, case when dela_is_agency(p.org_id) then 'freelancer' else 'attorney' end, p.org_id);
+  v_side := case when dela_is_agency(p.org_id) then 'freelancer' else 'attorney' end;
+  v_files_ok := dela_side_org(p_person, v_side) is not distinct from p.org_id and dela_file_member(p_person, v_side, p.org_id);
   v_editor := dela_pb_rank(v_role) >= 3;
   return jsonb_build_object('ok', true, 'files_access', v_files_ok, 'sources', (select coalesce(jsonb_agg(jsonb_build_object(
-      'id', case when v_files_ok then cur.id end,
+      'id', case when v_files_ok and cur.id is not null then cur.id end,
       'name', case when v_files_ok and cur.id is not null then cur.name else s.file_name end,
       'version', s.version, 'used_at', s.used_at,
       'area_at_use', case when v_editor then s.area_at_use end,
       'available', v_files_ok and cur.id is not null) order by s.used_at desc, s.version desc, lower(s.file_name)), '[]')
     from playbook_sources s
-    left join lateral (select g.id, g.name from files g where g.group_id = s.file_group and g.org_id = p.org_id and g.is_current and g.status in ('ready', 'held') limit 1) cur on true
+    -- The file's current version when it can be opened: never one in the trash, deleted, refused or held for its check
+    left join lateral (select g.id, g.name from files g where g.group_id = s.file_group and g.org_id = p.org_id and g.is_current
+      and g.status not in ('trash', 'deleted', 'refused', 'held', 'uploading') and g.check_state <> 'flagged' limit 1) cur on true
     where s.playbook_id = p.id));
 end $$;
 
@@ -309,7 +332,7 @@ end $$;
 -- with DELA's reason. An unsure answer (no key) stores up to two enabled areas to ask about and leaves the area empty
 -- (on a playbook that must keep an area, the area stays). Edit access, checked now.
 create or replace function dela_pb_area_suggest(p_person uuid, p_side text, p_playbook uuid, p_key text, p_reason text, p_options text[]) returns jsonb language plpgsql as $$
-declare x playbooks; v_role text; v_key text := nullif(btrim(lower(coalesce(p_key, ''))), ''); v_reason text; v_opts text[]; v_old text;
+declare x playbooks; v_role text; v_key text := nullif(btrim(lower(coalesce(p_key, ''))), ''); v_reason text; v_opts text[]; v_old text; v_now timestamptz := clock_timestamp();
 begin
   if not dela_switch_on('library_areas', p_person) then return jsonb_build_object('ok', false, 'reason', 'areas_off'); end if;
   if not dela_switch_on('library_sources', p_person) then return jsonb_build_object('ok', false, 'reason', 'sources_off'); end if;
@@ -334,8 +357,10 @@ begin
     where k is not null and exists (select 1 from library_area_catalog c where c.key = u.k) and dela_lib_area_enabled(x.org_id, u.k) group by k order by min(o) limit 2) z;
   v_old := x.area_key;
   if v_key is null and (x.approved_version is not null or x.status not in ('draft', 'in_review')) then v_key := x.area_key; end if;
+  -- One change time for the area and the playbook, and the change time before DELA's answers (see dela_pb_area_set)
   update playbooks set area_key = v_key, area_method = 'ai', area_reason = v_reason, area_options = case when v_key is null then v_opts else '{}' end,
-    area_set_at = clock_timestamp(), updated_at = clock_timestamp()
+    area_ai_before = case when x.area_method = 'ai' and x.area_set_at = x.updated_at and x.area_ai_before is not null then x.area_ai_before else x.updated_at end,
+    area_set_at = v_now, updated_at = v_now
   where id = x.id returning * into x;
   perform dela_pb_log(x.id, p_person, 'area_suggested', x.current_version, jsonb_build_object('from', v_old, 'to', v_key, 'method', 'ai'));
   perform dela_audit('member', p_person, 'playbook_area_suggested', 'playbook', x.id::text,
@@ -343,6 +368,90 @@ begin
   return jsonb_build_object('ok', true, 'changed', v_old is distinct from v_key, 'area_key', x.area_key, 'area_method', x.area_method, 'area_reason', x.area_reason,
     'area_options', to_jsonb(x.area_options), 'updated_at', x.updated_at);
 end $$;
+
+-- "Ask DELA to suggest an area" on Lawfecta's key: free (ai.credits.area), so it has its own cap. '' when the member may
+-- ask now; otherwise the reason. At most library.area_suggest_daily asks per person per day (UTC), counted from the
+-- 'area_ask' rows of ai_usage on Lawfecta's key (the suggestion made with a new draft is logged as 'area' and not
+-- counted). And none once the member's DELA actions are used up: the same test dela_quota_reserve makes, read only,
+-- so nothing is reserved. Members on their own or their firm's key are never asked here (app.ts).
+create or replace function dela_lib_area_ask_check(p_person uuid, p_side text) returns jsonb language plpgsql stable as $$
+declare v_max int := greatest(dela_int_setting('library.area_suggest_daily', 20), 0); v_n int; f features; v_who uuid; v_period date; v_ver bigint;
+  v_enabled boolean; v_limit int; v_used int;
+begin
+  select count(*) into v_n from ai_usage where person_id = p_person and task = 'area_ask' and source = 'lawfecta'
+    and at >= (date_trunc('day', now() at time zone 'utc') at time zone 'utc');
+  if v_n >= v_max then return jsonb_build_object('ok', false, 'reason', 'area_suggest_limit', 'limit', v_max); end if;
+  select * into f from features where key = 'ai.runs';
+  if f.key is null then return jsonb_build_object('ok', true); end if;
+  if dela_has_hold(p_person) then return jsonb_build_object('ok', false, 'reason', 'on_hold'); end if;
+  v_who := dela_quota_subject(p_person, p_side, 'ai.runs');
+  v_period := dela_period_start(f.period);
+  v_ver := dela_effective_version(v_who, p_side);
+  select pf.enabled, pf.quota_limit into v_enabled, v_limit from plan_features pf where pf.plan_version_id = v_ver and pf.feature_key = 'ai.runs';
+  if not coalesce(v_enabled, false) then return jsonb_build_object('ok', false, 'reason', 'not_in_plan'); end if;
+  if v_limit is null then return jsonb_build_object('ok', true); end if;
+  v_limit := v_limit + dela_quota_bonus(v_who, p_side, 'ai.runs', v_period);
+  select coalesce(sum(u.used + u.reserved), 0) into v_used from quota_usage u where u.person_id = v_who and u.side = p_side and u.feature_key = 'ai.runs' and u.period_start = v_period;
+  if v_used + 1 > v_limit then return jsonb_build_object('ok', false, 'reason', 'no_credits_left'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- A person's area change after DELA's answer (0233's dela_pb_area_set, one rule added) ----------
+-- Unchanged from 0233 except: a manual change is not refused as stale when the only change since the page loaded is
+-- DELA's own area answer (area_method 'ai', its change time the playbook's last, and the page's time not older than the
+-- playbook just before DELA answered). Every other case keeps the stale check. One change time for the area and the
+-- playbook, so that rule can tell DELA's write was the last one.
+create or replace function dela_pb_area_set(p_person uuid, p_side text, p_playbook uuid, p_key text, p_expected timestamptz, p_method text default 'manual')
+returns jsonb language plpgsql as $$
+declare x playbooks; v_role text; v_old text; v_key text := nullif(btrim(coalesce(p_key, '')), ''); v_method text := coalesce(nullif(p_method, ''), 'manual'); v_now timestamptz;
+  v_ai_only boolean;
+begin
+  if not dela_switch_on('library_areas', p_person) then return jsonb_build_object('ok', false, 'reason', 'areas_off'); end if;
+  if v_method not in ('manual', 'ai', 'carried') then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  select * into x from playbooks where id = p_playbook for update;
+  if x.id is null then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  v_role := dela_pb_role(p_person, x.org_id);
+  if v_role is null or not dela_lib_side_ok(p_side, x.org_id) or x.status = 'deleted' or (x.status = 'trash' and dela_pb_rank(v_role) < 4) then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if dela_pb_rank(v_role) < 3 then return jsonb_build_object('ok', false, 'reason', 'not_allowed'); end if;
+  if x.status = 'trash' then return jsonb_build_object('ok', false, 'reason', 'not_now'); end if;
+  if v_key is not null and not exists (select 1 from library_area_catalog where key = v_key) then return jsonb_build_object('ok', false, 'reason', 'bad_area'); end if;
+  -- A carried area (the one chosen on "New playbook") never replaces an area the playbook already has. Checked here, under
+  -- the row lock, so a choice made by hand in the same moment is kept.
+  if v_method = 'carried' and x.area_key is not null then
+    return jsonb_build_object('ok', true, 'changed', false, 'kept', true, 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);
+  end if;
+  -- Saved already (a double click, or the same choice again)
+  if x.area_key is not distinct from v_key and (v_method = 'ai' or x.area_method is not distinct from v_method) then
+    return jsonb_build_object('ok', true, 'changed', false, 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);
+  end if;
+  if v_method = 'ai' and x.area_method = 'manual' then
+    return jsonb_build_object('ok', false, 'reason', 'manual_kept', 'area_key', x.area_key, 'updated_at', x.updated_at);
+  end if;
+  -- Step 109b: a person's change is not stale when the only change since their page loaded is DELA's own area answer
+  -- (the area DELA set is the playbook's last change, and the page saw the playbook as it was before DELA answered)
+  v_ai_only := v_method = 'manual' and p_expected is not null and x.area_method = 'ai' and x.area_set_at = x.updated_at
+    and x.area_ai_before is not null and p_expected >= x.area_ai_before and p_expected < x.updated_at;
+  if not v_ai_only and ((p_expected is null and v_method = 'manual') or (p_expected is not null and p_expected is distinct from x.updated_at)) then
+    return jsonb_build_object('ok', false, 'reason', 'stale', 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);
+  end if;
+  if v_key is null then
+    if x.approved_version is not null or x.status not in ('draft', 'in_review') then return jsonb_build_object('ok', false, 'reason', 'needs_area', 'area_key', x.area_key); end if;
+  elsif not dela_lib_area_enabled(x.org_id, v_key) then
+    return jsonb_build_object('ok', false, 'reason', 'area_not_enabled', 'area_key', x.area_key);
+  end if;
+  v_old := x.area_key;
+  -- clock_timestamp: two changes in one transaction still get different change times
+  v_now := clock_timestamp();
+  update playbooks set area_key = v_key, area_method = v_method, area_set_at = v_now, updated_at = v_now,
+    area_ai_before = case when v_method <> 'ai' then null when x.area_method = 'ai' and x.area_set_at = x.updated_at and x.area_ai_before is not null then x.area_ai_before else x.updated_at end
+  where id = x.id returning * into x;
+  perform dela_pb_log(x.id, p_person, 'area_set', x.current_version, jsonb_build_object('from', v_old, 'to', v_key, 'method', v_method));
+  perform dela_audit('member', p_person, 'playbook_area_set', 'playbook', x.id::text, jsonb_build_object('from', v_old, 'to', v_key, 'method', v_method));
+  return jsonb_build_object('ok', true, 'changed', true, 'area_key', x.area_key, 'area_method', x.area_method, 'updated_at', x.updated_at);
+end $$;
+
 
 -- ---------- One Library search ----------
 
@@ -432,7 +541,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in ('dela_like_escape', 'dela_lib_task_words', 'dela_lib_file_kind', 'dela_lib_file_cue', 'dela_lib_body_text',
-             'dela_lib_plain', 'dela_lib_snippet', 'dela_lib_source_why', 'dela_lib_source_name', 'dela_uuid_list', 'dela_lib_sources_check', 'dela_lib_source_ok', 'dela_lib_sources', 'dela_pb_sources_add', 'dela_pb_sources',
+             'dela_lib_plain', 'dela_lib_snippet', 'dela_pb_file_texts_side', 'dela_lib_area_ask_check', 'dela_pb_area_set', 'dela_lib_source_why', 'dela_lib_source_name', 'dela_uuid_list', 'dela_lib_sources_check', 'dela_lib_source_ok', 'dela_lib_sources', 'dela_pb_sources_add', 'dela_pb_sources',
              'dela_pb_area_of', 'dela_pb_area_suggest', 'dela_lib_search', 'dela_pb_draft_purge') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);
