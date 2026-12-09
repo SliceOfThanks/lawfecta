@@ -22,7 +22,7 @@ Each item has:
 - **Required** or optional;
 - **Who does this**: Anyone, Attorney only, or one of your firm's roles (such as Paralegal).
 
-An item marked Attorney only can be ticked only by a verified attorney of your firm. An agency's Library does not offer Attorney only, because nobody on the freelancer side can tick it.
+An item marked Attorney only can be ticked only by a verified attorney who is an editor or administrator of your firm's Library (or who assigned the work), and the tick is recorded with their name. An agency's Library does not offer Attorney only, because nobody on the freelancer side can tick it.
 
 ## Why you would use it
 - Your team does the same steps the same way every time, and nothing is forgotten.

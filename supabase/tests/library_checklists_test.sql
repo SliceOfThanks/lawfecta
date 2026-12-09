@@ -26,7 +26,7 @@ declare
   ck uuid; ck2 uuid; sop uuid; sop2 uuid; ock uuid; a1 uuid; a2 uuid; a3 uuid; run1 uuid; run2 uuid; run3 uuid; jr uuid;
   g uuid; gm uuid; g3 uuid; pr uuid; prm uuid; agr uuid; agm uuid; m1 uuid; m2 uuid; p1 uuid; p2 uuid;
   a0 uuid; a4 uuid; g4 uuid; g5 uuid; g6 uuid; pr6 uuid; ag6 uuid; mon jsonb; v_rec text;
-  r jsonb; t timestamptz; n int; items jsonb;
+  r jsonb; t timestamptz; n int; items jsonb; sop3 uuid; nd uuid; v_max jsonb; v_req text;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
   select state into v_areas from feature_switches where key = 'library_areas';
@@ -129,6 +129,37 @@ begin
   perform t_ok((dela_pb_status(own, sop2, 'approve')->>'ok')::boolean, 'switch off: approval as before');
   update feature_switches set state = 'everyone' where key = 'library_checklists';
   perform t_ok((dela_ck_link_for(sop2, 1)).id is null, 'no approved version to pin, so nothing is recorded');
+  -- Review (security 2): a viewer never gets the titles of draft or in-review SOPs and checklists
+  r := dela_ck_link_get(vw, 'attorney', sop2);
+  perform t_ok((r->>'ok')::boolean and r->'link' = 'null'::jsonb and r->'approved' = 'null'::jsonb and position('Draft list' in r::text) = 0, 'a viewer does not get the draft checklist linked to an SOP: ' || r::text);
+  perform t_ok(dela_ck_link_get(ed, 'attorney', sop2)->'link'->>'title' = 'Draft list', 'an editor does');
+  perform t_ok(dela_ck_page(vw, 'attorney', ck2)->'sops' = '[]'::jsonb and dela_ck_page(ed, 'attorney', ck2)->'sops'->0->>'id' = sop2::text, 'a draft checklist''s page lists its SOPs for editors only');
+  sop3 := t_ckdoc(org, own, 'sop', 'Zeta draft SOP', '[]');
+  perform t_ok((dela_ck_link(ed, 'attorney', sop3, 'set', ck, false)->>'ok')::boolean, 'a draft SOP links the approved checklist');
+  perform t_ok(not exists (select 1 from jsonb_array_elements(dela_ck_page(vw, 'attorney', ck)->'sops') x where x->>'id' = sop3::text)
+    and exists (select 1 from jsonb_array_elements(dela_ck_page(ed, 'attorney', ck)->'sops') x where x->>'id' = sop3::text and x->>'title' = 'Zeta draft SOP'), 'the draft SOP shows to the editor, not to the viewer');
+  update playbooks set status = 'in_review' where id = sop3;
+  perform t_ok(position('Zeta draft SOP' in dela_ck_page(vw, 'attorney', ck)::text) = 0, 'nor while it waits for review');
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_ck_page(vw, 'attorney', ck)->'sops') x where x->>'id' = sop::text and (x->>'required')::boolean), 'the viewer still sees the approved SOP, with the link as approved');
+  update playbooks set status = 'draft' where id = sop3;
+  perform t_ok((dela_ck_link(ed, 'attorney', sop3, 'remove', null, null)->>'changed')::boolean, 'the draft SOP''s link removed again');
+  -- Review (tests 6, payments 4): the limits come from Settings in one place, and a broken setting is said plainly
+  v_max := dela_ck_limits();
+  perform t_ok(v_max = '{"ok": true, "max_items": 100, "item_max_chars": 200}'::jsonb, 'the limits as the settings hold them: ' || v_max::text);
+  select value into v_max from settings where key = 'library.checklist_max_items';
+  update settings set value = '7' where key = 'library.checklist_max_items';
+  perform t_ok((dela_ck_page(ed, 'attorney', ck)->>'max_items')::int = 7, 'the page limit follows the setting');
+  update settings set value = '"many"' where key = 'library.checklist_max_items';
+  r := dela_ck_page(ed, 'attorney', ck);
+  perform t_ok(r->>'reason' = 'checklist_settings_missing' and r->>'setting' = 'library.checklist_max_items', 'a broken setting is named, never replaced by a typed number: ' || r::text);
+  update settings set value = '0' where key = 'library.checklist_max_items';
+  perform t_ok(dela_ck_limits()->>'reason' = 'checklist_settings_missing', 'a limit of 0 items is refused too');
+  update settings set value = v_max where key = 'library.checklist_max_items';
+  -- Review (payments 3): a repeated create finds its first save; only for someone who may add to that Library
+  v_req := (select request_id from playbooks where id = ck);
+  perform t_ok(dela_ck_saved_request(ed, 'attorney', org, v_req) = ck, 'the editor''s repeat finds the saved checklist');
+  perform t_ok(dela_ck_saved_request(vw, 'attorney', org, v_req) is null and dela_ck_saved_request(other, 'attorney', org, v_req) is null
+    and dela_ck_saved_request(ed, 'freelancer', org, v_req) is null, 'a viewer, another firm and the wrong side learn nothing');
 
   -- ---------- Team work runs ----------
   insert into team_assignments (org_id, playbook_id, playbook_version, title, assigned_by, assignee, status) values (org, sop, 1, 'Open the Smith matter', own, vw, 'accepted') returning id into a1;
@@ -208,6 +239,17 @@ begin
   r := dela_ck_page(vw, 'attorney', ck);
   perform t_ok((r->>'may_start')::boolean and r->'sops'->0->>'id' = sop::text and jsonb_array_length(r->'runs') = 4, 'the checklist page: linked SOPs and runs: ' || r::text);
   perform t_ok(dela_ck_page(other, 'attorney', ck)->>'reason' = 'not_found', 'another firm does not see the page');
+  -- Review (tests 4): a member whose plan ended. The real rule: a plan that ends drops the side to its free plan, and
+  -- checklists are on every plan, so the member keeps exactly the Library role and the runs they had (a closed account
+  -- has no session at all: the api answers 401, tested in the api test). Nothing depends on the plan here.
+  update side_profiles set plan_code = 'att_free' where person_id in (vw, ed) and side = 'attorney';
+  perform t_ok(dela_side_tier(vw, 'attorney') = (select tier from plans where code = 'att_free'), 'the viewer''s plan ended (free plan now)');
+  perform t_ok(dela_ck_run_get(vw, 'attorney', run2)->'run'->>'access' = 'starter' and (dela_ck_page(vw, 'attorney', ck)->>'ok')::boolean, 'the run and the page still open for the free plan');
+  r := dela_ck_item_set(vw, 'attorney', run3, 'i1', 'done', 0);
+  perform t_ok((r->>'changed')::boolean, 'and the starter still ticks: ' || r::text);
+  perform t_ok(dela_ck_item_set(ed, 'attorney', run3, 'i2', 'done', 0)->>'reason' = 'not_allowed' and dela_ck_run_get(ed, 'attorney', run3)->'run'->>'access' = 'reader',
+    'the editor on the free plan keeps reading, and still cannot tick another member''s run');
+  update side_profiles set plan_code = 'att_pro' where person_id in (vw, ed) and side = 'attorney';
   -- Edits never change a run: version 2 of the checklist
   insert into playbook_versions (playbook_id, version, body, created_by) values (ck, 2, jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'New client intake',
     'items', '[{"id":"i1","text":"Create the matter record in Clio","required":true,"role":""},{"id":"i2","text":"Organize the received documents","required":true,"role":""},
@@ -277,6 +319,21 @@ begin
   perform t_ok(r->>'reason' = 'checklist_no_scope' and (r->'checklist'->>'freelancer_items')::int = 4, 'a posted gig refuses a change that leaves the freelancer nothing: ' || r::text);
   perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"firm"}]', t)->>'changed')::boolean, 'a change that leaves the freelancer items is saved');
   perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"freelancer","milestone":1}]', null)->'checklist'->>'freelancer_items')::int = 4, 'and back');
+  -- Review (payments 2, tests 5): one "Suggest milestones" at a time per gig, claimed before DELA runs
+  t := (dela_ck_gig_get(own, 'attorney', g)->'checklist'->>'updated_at')::timestamptz;
+  perform t_ok((dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-a', t)->>'ok')::boolean, 'the first request claims it');
+  perform t_ok(dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-b', t)->>'reason' = 'busy', 'a second request at the same time is busy');
+  perform t_ok((dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-a', t)->>'ok')::boolean, 'the same request again keeps its claim');
+  perform t_ok(dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-c', t - interval '1 second')->>'reason' = 'stale', 'an old copy of the page is stale first');
+  perform t_ok(dela_ck_gig_suggest_claim(other, 'attorney', g, 'sg-d', t)->>'reason' = 'not_found' and dela_ck_gig_suggest_claim(ed, 'attorney', g, 'sg-d', t)->>'reason' = 'not_found', 'only the gig''s manager claims');
+  perform t_ok((dela_ck_gig_get(own, 'attorney', g)->'checklist'->>'updated_at')::timestamptz = t, 'a claim never changes what the page compares');
+  perform dela_ck_gig_suggest_release(g, 'sg-b');
+  perform t_ok(dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-b', t)->>'reason' = 'busy', 'another request cannot end the claim');
+  perform dela_ck_gig_suggest_release(g, 'sg-a');
+  perform t_ok((dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-b', t)->>'ok')::boolean, 'once it ends, the next request claims it');
+  update gig_checklists set suggest_at = now() - interval '3 minutes' where gig_id = g;
+  perform t_ok((dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-e', t)->>'ok')::boolean, 'a claim left behind by a request that stopped no longer holds');
+  perform dela_ck_gig_suggest_release(g, 'sg-e');
   -- Review item 6, the gig from the Library: attached at version 2 (checked once version 3 is approved, below)
   insert into gigs (org_id, created_by, playbook_id, playbook_version, title, budget_min_cents, budget_max_cents, request_id, public)
   values (org, own, sop2, 1, 'Library list gig', 50000, 90000, 'ck-g5', '{"task":"Intake"}') returning id into g5;
@@ -343,6 +400,22 @@ begin
   perform t_ok(dela_ck_submission_warning(own, 'attorney', (select id from milestone_submissions where milestone_id = m1))->0->>'id' = 'i2', 'the attorney''s review shows the warning');
   perform t_ok(dela_ck_submission_warning(fl2, 'freelancer', (select id from milestone_submissions where milestone_id = m1)) = '[]'::jsonb, 'nobody else gets it');
   perform t_ok(jsonb_array_length(dela_ck_job(own, 'attorney', agr)->'warnings') = 2, 'the job card lists the warnings');
+  perform t_ok((dela_ck_job(own, 'attorney', agr)->>'freelancer_on')::boolean and dela_ck_job(fl, 'freelancer', agr)->'freelancer_on' = 'null'::jsonb, 'the client learns checklists are on for the freelancer');
+  -- Review (privacy 2): checklists on for the attorney but not for the freelancer on the job (the switch on the access
+  -- list, the freelancer not on it). Rolled back, so nothing is left behind.
+  begin
+    update feature_switches set state = 'list' where key = 'library_checklists';
+    insert into access_list (bd_member_id, channel) values (1091101, 'access');
+    perform t_ok(dela_ck_on(own) and not dela_ck_on(fl), 'on for the attorney only');
+    insert into milestone_submissions (milestone_id, n, statement, request_id, submitted_by) values (m1, 7, 'Sent again.', 'ck-s7', fl);
+    perform t_ok((select checklist_open from milestone_submissions where request_id = 'ck-s7') = '[]'::jsonb, 'nothing is stored about items the freelancer cannot see');
+    perform t_ok(dela_ck_submission_warning(own, 'attorney', (select id from milestone_submissions where request_id = 'ck-s7')) = '[]'::jsonb, 'the attorney''s review says nothing about open items for it');
+    r := dela_ck_job(own, 'attorney', agr);
+    perform t_ok(jsonb_array_length(r->'warnings') = 2 and not (r->>'freelancer_on')::boolean, 'the job card lists no warning for it, and says the freelancer has checklists off: ' || (r - 'run')::text);
+    raise exception using errcode = 'CK003', message = 'roll back the switch for one side';
+  exception when sqlstate 'CK003' then null;
+  end;
+  perform t_ok(not exists (select 1 from milestone_submissions where request_id = 'ck-s7') and not exists (select 1 from access_list where bd_member_id = 1091101), 'the one-side block left nothing behind');
   -- Review item 10: a canceled milestone never renumbers the others; its items are "Not under a milestone" (place null)
   perform t_ok((select string_agg(x->>'id' || ':' || coalesce(x->>'place', '-'), ',' order by x->>'id') from jsonb_array_elements(dela_ck_job(fl, 'freelancer', agr)->'run'->'items') x) = 'i1:0,i2:0,i3:1,i5:1', 'each item carries its place');
   update milestones set status = 'canceled' where id = m1;
@@ -437,6 +510,60 @@ begin
   exception when sqlstate 'CK001' then null;
   end;
   perform t_ok(not exists (select 1 from organizations where name = 'Gil Agency LLC'), 'the agency block left nothing behind');
+
+  -- ---------- Review (privacy 3): going back safely. The database refuses any change of type into or out of "checklist" ----------
+  begin
+    insert into playbook_versions (playbook_id, version, body, created_by) values (ck, 50, jsonb_build_object('schema', 2, 'type', 'sop', 'title', 'New client intake', 'steps', '[]'::jsonb), own);
+    raise exception 'a checklist got an SOP version';
+  exception when others then
+    perform t_ok(sqlerrm like 'checklist_type_fixed:%', 'a checklist never gets a version that is not a checklist (an older version''s save): ' || sqlerrm);
+  end;
+  begin
+    insert into playbook_versions (playbook_id, version, body, created_by) values (sop, 50, jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'Sneaky', 'items', '[]'::jsonb), own);
+    raise exception 'an SOP got a checklist version';
+  exception when others then
+    perform t_ok(sqlerrm like 'checklist_type_fixed:%', 'an SOP never gets a checklist version: ' || sqlerrm);
+  end;
+  begin
+    update playbooks set doc_type = 'sop' where id = ck;
+    raise exception 'a checklist became an SOP';
+  exception when others then
+    perform t_ok(sqlerrm like 'checklist_type_fixed:%', 'a checklist''s type never changes: ' || sqlerrm);
+  end;
+  begin
+    update playbooks set doc_type = 'checklist' where id = sop;
+    raise exception 'an SOP became a checklist';
+  exception when others then
+    perform t_ok(sqlerrm like 'checklist_type_fixed:%', 'an SOP never becomes a checklist: ' || sqlerrm);
+  end;
+  perform t_ok((select doc_type from playbooks where id = ck) = 'checklist' and (select doc_type from playbooks where id = sop) = 'sop', 'both kept their type');
+  -- The normal paths still work: a new record in two steps (version 1, then its type), and saves of each type
+  r := dela_pb_create(jsonb_build_object('person_id', own, 'org_id', org, 'request_id', 'ck-guard-1', 'title', 'Guarded list',
+    'body', jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'Guarded list', 'items', '[{"id":"g1","text":"One","required":true,"role":""}]'::jsonb)));
+  nd := (r->>'id')::uuid;
+  perform t_ok((r->>'ok')::boolean and (select doc_type from playbooks where id = nd) is null, 'a new checklist is made with no type yet: ' || r::text);
+  perform dela_doc_apply(nd, jsonb_build_object('doc_type', 'checklist', 'lifecycle', 'INT', 'person_id', own));
+  perform t_ok((select doc_type from playbooks where id = nd) = 'checklist', 'then it gets its type');
+  r := dela_pb_save(jsonb_build_object('person_id', own, 'id', nd, 'base_version', 1, 'title', 'Guarded list',
+    'body', jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'Guarded list', 'items', '[{"id":"g1","text":"One, changed","required":true,"role":""}]'::jsonb)));
+  perform t_ok((r->>'ok')::boolean and (r->>'version')::int = 2, 'a checklist saves a checklist version: ' || r::text);
+  r := dela_pb_save(jsonb_build_object('person_id', own, 'id', sop, 'base_version', (select current_version from playbooks where id = sop), 'title', 'Open a new client matter',
+    'body', jsonb_build_object('schema', 2, 'type', 'sop', 'title', 'Open a new client matter', 'steps', '[]'::jsonb)));
+  perform t_ok((r->>'ok')::boolean, 'an SOP saves an SOP version: ' || r::text);
+  perform dela_doc_apply(sop, jsonb_build_object('doc_type', 'sop', 'person_id', own));
+  perform t_ok((select doc_type from playbooks where id = sop) = 'sop', 'and keeps its type');
+  begin
+    r := dela_pb_create(jsonb_build_object('person_id', own, 'org_id', org, 'request_id', 'ck-guard-2', 'title', 'Typed wrong',
+      'body', jsonb_build_object('schema', 2, 'type', 'checklist', 'title', 'Typed wrong', 'items', '[]'::jsonb)));
+    perform dela_doc_apply((r->>'id')::uuid, jsonb_build_object('doc_type', 'sop', 'person_id', own));
+    raise exception 'a checklist body got the SOP type';
+  exception when others then
+    perform t_ok(sqlerrm like 'checklist_type_fixed:%', 'a new record''s type must match its checklist body: ' || sqlerrm);
+  end;
+  perform t_ok(not exists (select 1 from playbooks where request_id = 'ck-guard-2'), 'and nothing of it is left');
+  -- The purge of a never-saved draft checklist still works
+  perform dela_pb_draft_purge(nd);
+  perform t_ok(not exists (select 1 from playbooks where id = nd) and not exists (select 1 from playbook_versions where playbook_id = nd), 'a never-saved draft checklist is purged');
 
   -- Remove a link: a record stays
   perform t_ok((dela_ck_link(ed, 'attorney', sop, 'remove', null, null)->>'changed')::boolean and not (dela_ck_link(ed, 'attorney', sop, 'remove', null, null)->>'changed')::boolean, 'remove once');

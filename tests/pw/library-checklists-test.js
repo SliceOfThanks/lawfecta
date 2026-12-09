@@ -74,7 +74,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name), ful
 const ATT = 4700, ED = 4701, VW = 4702, FL = 4703;
 const SWITCHES = ["document_standard", "playbook_library", "profiles", "approved_view", "library_workspace", "file_uploads", "library_areas", "library_sources", "library_checklists",
   "ai_generation", "new_layout", "ask_dela_workspace", "dela_workspace_v2", "team_assignments", "flex_gigs", "engagements", "milestone_check", "hide_last_names", "live_payments"];
-const SETTINGS = ["library.checklist_max_items", "library.checklist_item_max_chars", "verify.freelancer_linkedin"];
+const SETTINGS = ["library.checklist_max_items", "library.checklist_item_max_chars", "verify.freelancer_linkedin", "access.mode"];
 const SOP_BODY = {
   schema: 2, type: "sop", title: "Open a new client matter", lifecycle: "INT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Open every new client matter the same way.",
   scope: "Every new client matter.", trigger: "A client signs.", before_you_start: ["Access to the matter system"], timing: "Same day.", quality_check: ["The matter is open"],
@@ -484,6 +484,7 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await $(p, bx(IID[4])).check();
     ok(await soon(async () => (await inner(p, "#eg-checklist")).includes("Your firm's items: 1 of 1 done")), "the attorney ticks the firm's own item");
     ok((await inner(p, "[id^=eg-ck-open-]")).includes(ITEMS[1]), "the submission shows the checklist items still open when it was sent");
+    ok(await count(p, "#eg-ck-fl-off") === 0, "the freelancer has checklists on: no line about it");
     await shot(p, "checklist-job-attorney.png");
     await s.ctx.close();
     // A canceled milestone: its items show under "Not under a milestone" on both sides, never vanish
@@ -497,6 +498,22 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
       await s.ctx.close();
     }
     await sql(`update milestones set status = '${m2.status}' where id = '${m2.id}'; select 1`);
+    // The freelancer does not have checklists on (the switch is on for a list that leaves them out): the attorney's card says so
+    await setting("access.mode", "everyone");
+    await sql(`update access_list set revoked_at = now() where bd_member_id = ${FL} and channel = 'access' and revoked_at is null; select 1`);
+    await sw(["library_checklists"], "list");
+    try {
+      s = await open(browser, "DELA-App", ATT, "&tab=projects&gig=" + gig + "&view=agreement"); p = s.page;
+      await waitSel(p, "#eg-ck-fl-off", 15000);
+      ok((await inner(p, "#eg-ck-fl-off")) === "The freelancer on this job does not have checklists turned on yet, so they cannot tick items here.", "the attorney's job card says the freelancer cannot tick items");
+      ok(await count(p, "#eg-checklist") === 1, "the firm still sees its checklist card");
+      await s.ctx.close();
+    } finally {
+      await sw(["library_checklists"], "everyone");
+      await sql(`update access_list set revoked_at = null where bd_member_id = ${FL} and channel = 'access'; select 1`);
+      const am = setBefore.find((r) => r.key === "access.mode");
+      if (am) await setting("access.mode", am.value);
+    }
 
     // ---------- 320px: the authoring page and a run ----------
     s = await open(browser, "DELA-App", ATT, "&tab=library", { viewport: { width: 320, height: 800 } }); p = s.page;

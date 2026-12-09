@@ -1090,7 +1090,8 @@ async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: C
   }
   if (route.source === "lawfecta") route.credits = credits;
   const attempt = Math.max(int(ctx.body.attempt) ?? 0, 0);
-  const k = await routeKey(ctx, s, route, "chat", `${idem}:${attempt}${lawfectaOnce ? ":once" : ""}`);
+  // A task whose cost setting is 0 DELA actions reserves and counts nothing on Lawfecta's key (0 is a real value)
+  const k = await routeKey(ctx, s, route, "chat", `${idem}:${attempt}${lawfectaOnce ? ":once" : ""}`, undefined, route.source === "lawfecta" && credits <= 0);
   if ("error" in k) return { ok: false, reason: k.error, source: route.source };
   const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
   try {

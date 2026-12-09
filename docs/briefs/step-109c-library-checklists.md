@@ -42,12 +42,18 @@ The SOP says how. The checklist records what was done, by whom and when. Attache
 - The checklist is edited or archived while a run is open: the run keeps its pinned version and items. An archived or trashed checklist cannot start new runs of its own, but work already assigned with it as a required checklist can still start and complete its run from the pinned version, so a required checklist never blocks work forever.
 - The SOP's link changes (another checklist, a newer version, Required turned on) after work was assigned: each Team work assignment and each gig keeps the link of the SOP approval it was created under (review fix). Only new work gets the new link.
 - A freelancer tries to tick an item that stays with the firm, or an attorney-only item: refused at the moment of the action. Only a verified attorney of the firm records an attorney-only item.
-- A freelancer not hired on the job, another firm, a removed team member, a member whose plan ended: not_found or not_allowed, checked on every read and action.
+- A freelancer not hired on the job, another firm, a removed team member: not_found or not_allowed, checked on every read and action.
+- A member whose plan ended: the plan drops to the free plan, and their place in the Library (viewer, editor, administrator) does not depend on the plan, so they still open, run and tick the checklists their role allows. A closed account cannot sign in at all (every route answers 401). Tested in the API tests (review fix round 2).
 - A freelancer sees the firm's internal items before hiring: before the agreement is signed, the gig shows only the checklist's title and the number of items in the freelancer's scope. Items that stay with the firm are never shown to the freelancer.
 - An attorney moves every item out of a milestone, or attaches a checklist with no freelancer items: the page says so and the gig cannot be posted with an empty freelancer scope while a checklist is attached.
 - Sensitive data typed into an item or a note: items go through the same sensitive-data check as other playbook text, and the notice shows where people type. Runs have no free-text notes in this step, so nothing sensitive can be typed into a run.
 - The checklist must never stand in the way of money: open items give a warning at "Submit for review" and show on the attorney's review. They never block submitting, accepting, paying, refunds or disputes.
 - DELA's milestone suggestion fails or the member has no DELA actions left: the attorney groups items by hand; nothing is lost.
+- "Suggest milestones" clicked twice at the same moment, or in two tabs: the first request claims the gig's checklist in one locked database step before DELA runs; the second answers "busy" without asking DELA, so it costs one DELA action (review fix round 2). A colleague changes the checklist while DELA works: the member still gets DELA's grouping, marked not saved, with the checklist as it is now, and "Use these milestones" saves it with one click. The DELA action is not given back in that case, because the answer was delivered.
+- The cost setting: ai.credits.milestones_from_checklist is a whole number, or "same_as_gig_draft" (ai.credits.chat as it is). 0 is a real value: DELA runs and nothing is counted. A missing or wrong setting is refused before DELA runs (the member sees "DELA's AI is still being set up. Please try again later.") and nothing is charged. On the member's own key nothing is counted, and Lawfecta's key is never used as a backup.
+- The checklist limits (library.checklist_max_items, library.checklist_item_max_chars) are read in one place. A missing setting is shown plainly (approval waits, the checklist page says so); no number is typed into the code as a backup.
+- The freelancer on a job does not have checklists turned on (the switch is on for a list that does not include them): they cannot see the items, so their submissions save no open items and the attorney's review shows no warning for them. The attorney's job card says "The freelancer on this job does not have checklists turned on yet, so they cannot tick items here."
+- A viewer of the Library (below editor) never sees the titles of draft or in-review checklists or SOPs on a checklist's page or an SOP's link card; the same rule as Library search.
 - Switch turned off with runs open: runs stay stored and read-only pages are hidden; turning it back on shows them again. Completion of an assignment is not gated while the switch is off.
 
 ## Help article
@@ -83,7 +89,7 @@ The SOP says how. The checklist records what was done, by whom and when. Attache
 17. Can the attorney take every item away from the freelancer after posting? Answer: no. A posted gig keeps at least one item for the freelancer. Removing the whole checklist stays possible until the agreement is signed.
 
 ## Going back
-Before going back past this version, turn the switch library_checklists off, and do not edit checklists under the older version: the older version does not know the checklist type and would save a checklist as an SOP.
+Before going back past this version, turn the switch library_checklists off. The older version does not know the checklist type. The database now refuses any save that would change a record's type into or out of a checklist (two guards in migration 0238: one on new versions, one on the record's type), so the older version cannot save a checklist as an SOP: such a save fails with "checklist_type_fixed" and the checklist stays as it was. Members should still leave checklists alone while the older version runs, because their edits there would not save.
 
 ## Success looks like
 Attorney (editor and approver):

@@ -75,7 +75,7 @@ Every tick is saved at once. When everything required is ticked, **Complete chec
 1. **In Team work:** open **Team work** and click the assignment. If its SOP has a linked checklist, the **Checklist** card sits beside **The steps** (under them on a narrow screen, with **Go to the checklist** at the top).
 2. **Start it:** the person the work is assigned to clicks **Start checklist**. Next time, the button reads **Resume checklist** and opens the same run.
 3. **Tick items:** tick the box next to each item as you finish it. The count, for example "2 of 5 done", changes at once. Each item shows who ticked it and when.
-4. **Attorney only items:** an item marked **Attorney only** is greyed out for anyone who is not a verified attorney of your firm. The attorney who assigned the work can tick it from the same card.
+4. **Attorney only items:** an item marked **Attorney only** is greyed out for anyone who is not a verified attorney. Any verified attorney who is an editor or administrator of your firm''s Library can tick it from the same card, and so can a verified attorney who assigned the work. The item shows the name of the attorney who ticked it and when.
 5. **Complete it:** click **Complete checklist**. If a required item is still open, DELA names it and moves you to its box. When the run is complete, it says **Completed on** and the date.
 6. **Submit the work:** click **Submit for review** as usual. If the checklist is required and not complete, DELA says "Complete the checklist before marking this work done." with a **Resume checklist** link to it.
 7. **On its own:** open an approved checklist in the **Library**. In the **Use this checklist** card, click **Start checklist**. Each click starts a new run. Earlier runs are listed under **Runs**; click **Resume** or **Open** to go back to one.
@@ -91,7 +91,7 @@ The run says **Completed on** with the date, every required item is ticked with 
 
 ## Rules and common mistakes
 - Only the person the work is assigned to ticks the items in Team work, and only the person who started a run ticks it on its own. Others with access can see it.
-- An **Attorney only** item can be ticked only by a verified attorney of your firm.
+- An **Attorney only** item can be ticked only by a verified attorney who is an editor or administrator of your firm''s Library (or who assigned the work). The person the work is assigned to cannot tick it unless they are such an attorney. Each tick is recorded with the attorney''s name.
 - A run uses the checklist version linked when the work was assigned. If the SOP''s link changes later and the SOP is approved again, work already assigned keeps its own checklist, and new work gets the new one.
 - If the checklist is archived or moved to the trash after the work was assigned, the assignee can still start and complete the run from the version the work was assigned with.
 - Never type sensitive data anywhere in DELA. See [What never goes in DELA](help:sensitive-data).
@@ -167,7 +167,7 @@ Each item has:
 - **Required** or optional;
 - **Who does this**: Anyone, Attorney only, or one of your firm''s roles (such as Paralegal).
 
-An item marked Attorney only can be ticked only by a verified attorney of your firm. An agency''s Library does not offer Attorney only, because nobody on the freelancer side can tick it.
+An item marked Attorney only can be ticked only by a verified attorney who is an editor or administrator of your firm''s Library (or who assigned the work), and the tick is recorded with their name. An agency''s Library does not offer Attorney only, because nobody on the freelancer side can tick it.
 
 ## Why you would use it
 - Your team does the same steps the same way every time, and nothing is forgotten.
