@@ -253,10 +253,8 @@ Things that bit the last chat:
 - A saved ChatGPT report must have its long dashes replaced before commit, or the rules check fails.
 
 ## 7. Test accounts and prepared data on the test site
-- Test freelancer: stacey+dela-freelancer@lawfecta.com (fl_business, runs "Roe Test Agency LLC").
-- Test attorney: stacey+dela-attorney@lawfecta.com (att_pro).
-- New attorney: hello@legalstacey.com (BD member 690, att_pro).
-- Owner: Stacey's own account (admin area).
+- The logins tests may use are listed in CLAUDE.md under "LOGINS FOR TESTS" (also docs/tests/AGENT-RULES.md and the database, test_accounts note "USE FOR TESTS"). Take them only from there.
+- Until 2026-12-09 this section named an older test freelancer, test attorney and "new attorney" login. Those website accounts no longer exist; their DELA rows (members 687, 688, 690) are hidden test people marked "DO NOT USE IN TESTS".
 - Passwords are never written in GitHub. Test prompts in GitHub say TEST_PASSWORD; the ready-to-paste copy sent to Stacey in chat has them filled in. Ask her if needed.
 - Prepared data: three jobs named "Test job: Dispute ... (prepared)" (their agreements have milestones only, so parties and fees show "-"; history is append-only, so they stay), and "Test job: Guide new gig (prepared)" (gig `e2552eed-94fd-48bf-adb6-fa33bd913d9d`, made-up firm BD 999013). A normally made agreement to open in tests: gig `64ed7250-64b3-4423-a4f1-e0e890da40dc`.
 

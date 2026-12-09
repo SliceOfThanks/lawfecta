@@ -12,13 +12,17 @@ export * from "./images.ts";
 import { cleanMarks, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks } from "./marks.ts";
 export { stripMarks } from "./marks.ts";
 
-export type DocType = "policy" | "workflow" | "sop" | "playbook";
-export const DOC_TYPES: DocType[] = ["policy", "workflow", "sop", "playbook"];
+export type DocType = "policy" | "workflow" | "sop" | "playbook" | "checklist";
+export const DOC_TYPES: DocType[] = ["policy", "workflow", "sop", "playbook", "checklist"];
+// The four process types. A Checklist (step 109c) is a Library type of its own: never a conversion target, never a gig's
+// document, never a type an older playbook or DELA's type check turns into.
+export const PROCESS_TYPES: DocType[] = ["policy", "workflow", "sop", "playbook"];
 export const TYPE_INFO: Record<DocType, { label: string; line: string; example: string }> = {
   policy: { label: "Policy", line: "The rules and boundaries. Says what must and must not happen.", example: "Trust accounting, confidentiality, AI use, file retention" },
   workflow: { label: "Workflow", line: "The map of how work moves through stages and between people.", example: "Intake to signed engagement; matter open to matter close" },
   sop: { label: "SOP", line: "Exact steps for one routine task. Same result every time.", example: "Running a conflict check, opening a matter, depositing a retainer" },
   playbook: { label: "Playbook", line: "Guidance for situations that need judgment: preferred approach, fallbacks, limits, escalation.", example: "Contract negotiation positions, an upset client, a fee dispute" },
+  checklist: { label: "Checklist", line: "Short items to tick off each time the work is done. Each use is its own run; the checklist itself never gets ticks.", example: "New matter set-up, an intake packet, month-end close" },
 };
 
 // Client lifecycle groups (Section 4) and their ID prefixes
@@ -59,6 +63,13 @@ export type Decision = { if: string; then: string; attorney_decides: boolean; es
 export type Kpi = { name: string; measures: string; kind: "leading" | "lagging" | ""; source: string; owner_role: string; baseline: string; target: string; rhythm: string };
 export type Link = { label: string; url: string };
 export type Escalation = { issue: string; decider_role: string; how_fast: string };
+// Step 109c: one checklist item. The id is stable across versions (runs, gig scopes and milestones refer to it). role: ""
+// (anyone), "attorney_only" (only a verified attorney of the firm records it), or a role name (shown, not enforced).
+export type ChecklistItem = { id: string; text: string; required: boolean; role: string };
+export const ATTORNEY_ONLY = "attorney_only";
+// Hard ceilings while reading a body; the settings library.checklist_max_items and library.checklist_item_max_chars are
+// the limits, applied by the self-check (blocking) and on create
+export const CHECKLIST_CEILING = { items: 500, chars: 2000 };
 export type DocBody = {
   schema: 2; type: DocType; title: string; lifecycle: string; high_risk: boolean; owner_role: string; process_owner_role: string;
   practice_area: string; jurisdiction: string; role_kinds: Record<string, RoleKind>;
@@ -69,6 +80,7 @@ export type DocBody = {
   rules_must: string[]; rules_must_not: string[]; exceptions: string; exceptions_role: string;
   section_images: Record<string, ImageRef[]>; // images on sections other than steps (IMAGE_SECTIONS); never on a Policy
   skipped: string[]; // the process questions the attorney skipped (shown as quality panel flags, never exported)
+  items: ChecklistItem[]; // step 109c: a Checklist's items (empty on every other type)
 };
 
 // The sections of each type, in order (labels as members and exports show them)
@@ -83,6 +95,7 @@ export const SECTIONS: Record<DocType, Array<{ key: string; label: string }>> = 
     { key: "examples", label: "Examples" }],
   policy: [{ key: "header", label: "Header" }, { key: "purpose", label: "Purpose" }, { key: "scope", label: "Scope" }, { key: "rules", label: "The rules" },
     { key: "exceptions", label: "Exceptions and who approves them" }, { key: "related_links", label: "Related links" }, { key: "change_log", label: "Change log" }],
+  checklist: [{ key: "header", label: "Header" }, { key: "items", label: "Items" }, { key: "change_log", label: "Change log" }],
 };
 
 // ---------- Cleaning ----------
@@ -104,6 +117,28 @@ function rule(v: unknown): Rule | null {
   if (!v || typeof v !== "object") return null;
   const r = { name: s((v as any).name, 200), link: url((v as any).link), verify_by: date((v as any).verify_by) };
   return r.name || r.link || r.verify_by ? r : null;
+}
+
+// Step 109c: a checklist's items. An item keeps its id while it has a usable one (letters, digits, _ and -; unique in the
+// list); a new item, or a copy with a repeated id, gets a new one. The text is plain (no formatting marks).
+const ITEM_ID = /^[A-Za-z0-9_-]{1,40}$/;
+export const newItemId = () => "i" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+export function readItems(v: unknown): ChecklistItem[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>();
+  const out: ChecklistItem[] = [];
+  for (const x of v.slice(0, CHECKLIST_CEILING.items)) {
+    const o = (typeof x === "string" ? { text: x } : x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const text = stripMarks(s(o.text, CHECKLIST_CEILING.chars)).replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    let id = typeof o.id === "string" && ITEM_ID.test(o.id) && !seen.has(o.id) ? o.id : "";
+    while (!id || seen.has(id)) id = newItemId();
+    seen.add(id);
+    const named = typeof o.role === "string" ? o.role.trim() : "";
+    const role = named === ATTORNEY_ONLY || o.attorney_only === true ? ATTORNEY_ONLY : s(named, 60);
+    out.push({ id, text, required: o.required !== false, role });
+  }
+  return out;
 }
 
 export function normalizeDoc(raw: unknown): DocBody {
@@ -145,6 +180,7 @@ export function normalizeDoc(raw: unknown): DocBody {
     scripts: list(b.scripts, 30, 2000), examples: list(b.examples, 20, 1500), rules_must: list(b.rules_must), rules_must_not: list(b.rules_must_not),
     exceptions: s(b.exceptions, 1500), exceptions_role: s(b.exceptions_role, 60), skipped: list(b.skipped, 10, 80),
     section_images: Object.fromEntries(IMAGE_SECTIONS[type].map((x) => [x.key, readRefs(b.section_images?.[x.key], (t) => s(t, 200))])),
+    items: type === "checklist" ? readItems(b.items) : [],
   };
 }
 
@@ -254,6 +290,7 @@ export function eachText(b: DocBody, fn: (t: string) => string): DocBody {
     situations: ml(b.situations), principles: ml(b.principles), preferred: m(b.preferred), fallbacks: ml(b.fallbacks), hard_limits: ml(b.hard_limits),
     escalation: b.escalation.map((e) => ({ ...e, issue: m(e.issue) })), scripts: ml(b.scripts), examples: ml(b.examples), rules_must: ml(b.rules_must), rules_must_not: ml(b.rules_must_not), exceptions: m(b.exceptions),
     section_images: Object.fromEntries(Object.entries(b.section_images ?? {}).map(([k, v]) => [k, v.map((im) => ({ ...im, caption: m(im.caption) }))])),
+    items: (b.items ?? []).map((it) => ({ ...it, text: m(it.text) })),
   });
 }
 export function docText(b: DocBody, opts: { header?: boolean } = {}): string {
@@ -281,7 +318,7 @@ export function namesToRoles(b: DocBody, people: Array<{ name: string; role: str
 export function bodyWords(b: DocBody): number {
   const parts: string[] = [b.purpose, b.scope, b.trigger, ...b.before_you_start, ...b.steps.map((x) => [x.text, x.menu_path, x.handoff].join(" ")), ...b.decisions.map((d) => d.if + " " + d.then),
     b.timing, ...b.quality_check, b.done_when, b.saved_in, ...b.related_links.map((l) => l.label), b.start_point, b.end_point, ...b.kpis.map((k) => [k.name, k.measures, k.source, k.baseline, k.target].join(" ")),
-    ...b.situations, ...b.principles, b.preferred, ...b.fallbacks, ...b.hard_limits, ...b.escalation.map((e) => e.issue), ...b.scripts, ...b.examples, ...b.rules_must, ...b.rules_must_not, b.exceptions];
+    ...b.situations, ...b.principles, b.preferred, ...b.fallbacks, ...b.hard_limits, ...b.escalation.map((e) => e.issue), ...b.scripts, ...b.examples, ...b.rules_must, ...b.rules_must_not, b.exceptions, ...(b.items ?? []).map((it) => it.text)];
   return parts.join(" ").split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
 }
 
@@ -356,7 +393,10 @@ export function noHelpHomePaths(b: DocBody): DocBody {
 
 export type CheckItem = { id: string; label: string; status: "pass" | "attention" | "blocking"; detail: string; fix: "code" | "ai" | "split" | "image" | ""; steps?: number[]; images?: string[] };
 export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: number; kpiMin: number; kpiMax: number; skipped: string[]; people?: Array<{ name: string; role: string }>;
-  images?: ImageFacts; imagesPerSlot?: number };
+  images?: ImageFacts; imagesPerSlot?: number;
+  // Step 109c: the checklist limits from Settings (the api reads them in one place); null or left out when a setting is
+  // missing, and a checklist then fails its size check with a plain note instead of a number typed in here
+  checklist?: { maxItems: number; itemMaxChars: number } | null };
 
 // The self-check (Sections 2, 3 and 5 of the guide, and the build prompt). Blocking items stop every export, approval and gig.
 export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; blocking: number; attention: number; words: number } {
@@ -376,13 +416,16 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     need("Process owner", !!b.process_owner_role); need("Start point", !!b.start_point); need("End point", !!b.end_point); need("Stages (at least 3)", b.steps.length >= 3);
     need("Handoffs", b.steps.some((x) => x.handoff)); need("Decision points", b.decisions.length > 0); need("Target time per stage", b.steps.length > 0 && b.steps.every((x) => x.target_time));
     need("Linked SOPs", b.steps.some((x) => x.linked_sop));
+  } else if (b.type === "checklist") {
+    need("Items (at least 1)", b.items.length > 0);
   } else if (b.type === "playbook") {
     need("Situations covered", b.situations.length > 0); need("Guiding principles", b.principles.length > 0); need("Preferred approach", !!b.preferred); need("Acceptable fallbacks", b.fallbacks.length > 0);
     need("Hard limits", b.hard_limits.length > 0); need("Escalation", b.escalation.length > 0); need("Scripts and templates", b.scripts.length > 0); need("Examples", b.examples.length > 0);
   } else {
     need("Purpose", !!b.purpose); need("Scope", !!b.scope); need("The rules", b.rules_must.length + b.rules_must_not.length > 0); need("Exceptions and who approves them", !!b.exceptions);
   }
-  need("Owner role (header)", !!b.owner_role);
+  // A checklist has no owner field (step 109c): its items say who does each one
+  if (b.type !== "checklist") need("Owner role (header)", !!b.owner_role);
   add("sections", "Every required section is filled in", missing.length > 0, "Missing: " + missing.join(", ") + ".", "ai");
   // Questions the attorney skipped
   const skipped = [...new Set([...c.skipped, ...b.skipped])];
@@ -478,6 +521,15 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     for (const x of placed) slots.set(x.where, (slots.get(x.where) ?? 0) + 1);
     const over = [...slots].filter(([, n]) => n > per).map(([w]) => w);
     add("image_count", "No more than " + per + " images on a step", over.length > 0, over.join(", ") + " " + (over.length === 1 ? "has" : "have") + " more than " + per + " images. Split the step to add more.", "");
+  }
+  // Step 109c: a checklist within the settings' limits (blocking: approval and exports wait until it fits)
+  if (b.type === "checklist" && !c.checklist) {
+    add("checklist_size", "The checklist limits are set", true, "The checklist limits (library.checklist_max_items and library.checklist_item_max_chars) are missing in Settings, so this checklist cannot be checked or approved yet. The Lawfecta Team has to set them.", "", "blocking");
+  } else if (b.type === "checklist" && c.checklist) {
+    const maxN = c.checklist.maxItems, maxC = c.checklist.itemMaxChars;
+    const long = b.items.map((it, i) => (it.text.length > maxC ? i + 1 : 0)).filter(Boolean);
+    add("checklist_size", "No more than " + maxN + " items, each " + maxC + " characters or less", b.items.length > maxN || long.length > 0,
+      [b.items.length > maxN ? "This checklist has " + b.items.length + " items." : "", long.length ? "Items " + long.join(", ") + " are longer than " + maxC + " characters. Keep each item short and observable." : ""].filter(Boolean).join(" "), "", "blocking");
   }
   const words = bodyWords(b);
   if (b.type === "sop") add("length", "SOP is " + c.maxWords + " words or less", words > c.maxWords, "This SOP has " + words + " words of body text. Split it into linked SOPs.", "split");
@@ -662,6 +714,8 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     out.push({ title: "Target time per stage", items: b.steps.map((x, i) => (x.stage || "Stage " + (i + 1)) + ": " + (x.target_time || "Not set")) });
     out.push({ title: "Linked SOPs", items: b.steps.filter((x) => x.linked_sop).map((x) => (x.stage || stripMarks(x.text).slice(0, 40)) + ": " + x.linked_sop) });
     out.push({ title: "KPIs", table: { head: ["KPI", "Measures", "Type", "Source", "Owner", "Baseline", "Target", "Review"], rows: b.kpis.map((k) => [k.name, k.measures, k.kind, k.source, k.owner_role, k.baseline, k.target, k.rhythm]) } });
+  } else if (b.type === "checklist") {
+    out.push({ title: "Items", items: b.items.map((it) => it.text + " (" + (it.required ? "Required" : "Optional") + (it.role === ATTORNEY_ONLY ? ", attorney only" : it.role ? ", " + it.role : "") + ")"), numbered: true });
   } else if (b.type === "playbook") {
     out.push({ title: "Situations covered", items: b.situations }, { title: "Guiding principles", items: b.principles }, { title: "Preferred approach", paras: [b.preferred] });
     out.push({ title: "Acceptable fallbacks", items: b.fallbacks }, { title: "Hard limits", items: b.hard_limits });
@@ -728,6 +782,10 @@ ${body}
 
 const csvCell = (t: string) => '"' + t.replaceAll('"', '""') + '"';
 export function docToCsv(b: DocBody): string {
+  if (b.type === "checklist") {
+    const cl = [["#", "Item", "Required", "Who"], ...b.items.map((it, i) => [String(i + 1), it.text, it.required ? "Yes" : "No", it.role === ATTORNEY_ONLY ? "Attorney only" : it.role || "Anyone"])];
+    return "\uFEFF" + cl.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
   const rows = [["#", b.type === "workflow" ? "Stage" : "Step", "What to do", "Role (R)", "Accountable (A)", "System", "Where", "Attorney decides", "Minutes", "Done"]];
   b.steps.forEach((st, i) => rows.push([String(i + 1), st.stage, stripMarks(st.text), lettersOf(st.raci, "R").join(", ") || st.role, lettersOf(st.raci, "A").join(", "), st.system, st.menu_path, st.attorney_decides ? "Yes" : "", st.minutes ? String(st.minutes) : "", ""]));
   return "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
