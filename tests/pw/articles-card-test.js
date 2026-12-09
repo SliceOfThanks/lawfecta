@@ -22,7 +22,7 @@ async function open(browser, uid, plan, query) {
     route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" });
   });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
-  await page.route("https://hirelegalhelp.com/**", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("https://www.lawfecta.co/**", (r) => r.fulfill({ status: 404, body: "" }));
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=${plan}` + (query ? "&" + query : ""));
   await text(page);
   return { ctx, page };

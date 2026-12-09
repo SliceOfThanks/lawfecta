@@ -116,6 +116,10 @@ function documentAnswer(system: string, user = ""): unknown {
   if (system.includes("Compare an agreement")) return { findings: [{ field: "excluded", problem: "The agreement does not say what is not included.", suggestion: "" }] };
   if (system.includes("observable deliverables")) return { milestones: [{ seq: 1, deliverables: "A call log for every new client, saved in Clio", why: "Both of you can see it is done." }] };
   if (system.includes("tasks of a monthly engagement")) return { findings: [{ row: 1, field: "turnaround", problem: "There is no turnaround.", suggestion: "1 business day" }] };
+  // Step 108: the proposal draft (with a price and a blank the code must take out) and the article draft
+  if (system.includes("write a proposal for one gig")) return { included: "Call each new client\nLog every call in Clio. All of this for $400 flat.", excluded: "Court filings are not included.", schedule: "Calls first, then the log.",
+    qualifications: "Five years of intake calls for family law firms.", message: "Happy to start by [date].", questions: ["When can you start?"] };
+  if (system.includes("draft a community article")) return { title: "How I keep a discovery calendar from slipping", body: "## Why the calendar slips\nDeadlines move when nobody owns the calendar. I check it every morning before anything else.\n\n## What I do each week\n- I compare the docket with the calendar.\n- I flag anything due in ten days.\n\n## A common mistake\nTeams enter the hearing date and forget the response date. I enter both, with a reminder before each one.\n\nA steady routine keeps the calendar right. It takes ten minutes a day.", questions: ["Which calendar tool do you use?"] };
   if (system.includes("freelancer's proposal before")) return { findings: [{ field: "excluded", problem: "Say what the price does not include.", suggestion: "Court filings are not included." }] };
   if (system.includes("Check the steps of a law firm procedure")) return { findings: [{ row: 1, field: "step", problem: "Not one clear action.", suggestion: "Call the new client within one business day." }] };
   if (system.includes("Improve the Purpose and Scope")) return { findings: [{ field: "purpose", problem: "The purpose is empty.", suggestion: "Bring every new client in the same way." }] };
@@ -234,6 +238,21 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
   }
   return null;
 }
+// Step 109b: DELA's area suggestion. library-sources-test.js sets the answer with POST /test/area: "clear:<key>",
+// "unsure:<key>,<key>", or "down", with an optional wait in milliseconds after a second colon ("clear:billing:3000").
+// Empty (the default): the request is answered as before, so no other suite changes.
+let areaMode = "";
+async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> {
+  if (!areaMode || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
+  const body = JSON.parse(opts.body);
+  if (!String(body?.messages?.[0]?.content ?? "").startsWith("You sort one law firm process into one of the firm's Library areas.")) return null;
+  const [mode, keys, wait] = areaMode.split(":");
+  if (Number(wait) > 0) await new Promise((r) => setTimeout(r, Number(wait)));
+  if (mode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+  const a = mode === "unsure" ? { area: "", confidence: "ambiguous", options: String(keys || "billing,client_intake").split(","), reason: "It could be either." }
+    : { area: keys, confidence: "clear", options: [], reason: "It opens and organises a matter." };
+  return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(a) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
+}
 // Webhook receiver stand-in (Step 7): hooks.example.com is a public address that records what it gets
 const webhookHits: Array<{ type: string; body: string; signature: string }> = [];
 // Step 96b-2: the public help sites DELA reads in tool-reading-test.js
@@ -348,6 +367,8 @@ const deps = {
     }
     const st = fakeStripe(u, url instanceof Request ? { method: url.method, body: opts.body } : opts);
     if (st) return st;
+    const area = await fakeArea(u, url instanceof Request ? { body: opts.body } : opts);
+    if (area) return area;
     const ai = fakeAi(u, url instanceof Request ? { headers: url.headers, body: opts.body } : opts);
     if (ai) return ai;
     if (u.endsWith("/dispatches")) { lastDispatch = JSON.parse(String(opts.body)); return new Response(null, { status: 204 }); }
@@ -378,6 +399,7 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     const r = await pool.query(sql);
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
+  if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

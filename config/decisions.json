@@ -593,7 +593,7 @@
           "unit": "BD plan ID to DELA plan",
           "status": "C",
           "source": "Stacey 2026-11-08",
-          "note": "Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the test site's (hirelegalhelp.com); lawfecta.com has its own numbers, set on Live before launch."
+          "note": "Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch."
         },
         {
           "key": "trial.summary_to",
@@ -656,7 +656,7 @@
           "unit": "BD \"active\" field value",
           "status": "C",
           "source": "Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08",
-          "note": "Stacey 2026-11-10: looked up on hirelegalhelp.com, Active is status value 2. Check the value on lawfecta.com before the trial check runs there."
+          "note": "Stacey 2026-11-10: looked up on www.lawfecta.co, Active is status value 2. Check the value on lawfecta.com before the trial check runs there."
         }
       ]
     },
@@ -1931,6 +1931,74 @@
           "note": "The rest go with the next read."
         }
       ]
+    },
+    {
+      "title": "Library",
+      "items": [
+        {
+          "key": "library.source_suggestions",
+          "label": "Source files DELA suggests once an area is chosen",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: at most three suggestions)",
+          "note": "The best matches in the chosen area, before the member searches. \"Find more in this area\" shows the rest."
+        },
+        {
+          "key": "library.source_max",
+          "label": "Source files a member can choose for one draft",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: up to three selected files for this release)",
+          "note": "A request with more is refused. The server checks each file again when DELA drafts."
+        },
+        {
+          "key": "library.source_page",
+          "label": "Files on one page of \"Find more in this area\"",
+          "value": 10,
+          "unit": "files",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "A short list with pages, as the handoff asks."
+        },
+        {
+          "key": "library.search_max",
+          "label": "Results in each group (Playbooks, Files) of one Library search",
+          "value": 50,
+          "unit": "results",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "More matches show \"More results: add a word to narrow the search\"."
+        },
+        {
+          "key": "library.area_suggest_daily",
+          "label": "Times one person may click \"Ask DELA to suggest an area\" in a day on Lawfecta's key",
+          "value": 20,
+          "unit": "suggestions",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review: the free suggestion needs a cap)",
+          "note": "Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap."
+        },
+        {
+          "key": "library.area_wait_seconds",
+          "label": "Longest wait for DELA's area answer",
+          "value": 20,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review)",
+          "note": "After this the draft is kept without an area and the member chooses one."
+        },
+        {
+          "key": "ai.credits.area",
+          "label": "DELA actions for one area suggestion",
+          "value": 0,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for)",
+          "note": "Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key."
+        }
+      ]
     }
   ],
   "switches": [
@@ -2068,6 +2136,16 @@
       "key": "client_details_allowed",
       "label": "The client information check follows the sensitive data rule (client details allowed where the rule allows them)",
       "gate": "Lawyer reviews the privacy policy and data handling"
+    },
+    {
+      "key": "library_areas",
+      "label": "The new Library: browse by area and status, one search, Library areas (step 109a)",
+      "gate": "Stacey reviews it on the test site (step 109a)"
+    },
+    {
+      "key": "library_sources",
+      "label": "Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109b)"
     },
     {
       "key": "library_workspace",

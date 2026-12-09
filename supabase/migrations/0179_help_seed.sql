@@ -38,7 +38,7 @@ insert into help_articles (slug, audience, kind, plans, switch_key, screen, titl
 How to ask, how to give DELA the right sources, how to talk instead of type, and how to keep what DELA writes.
 
 ## What it is
-**Ask DELA** is a chat with DELA''s AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers use it to plan work, draft checklists and tidy a process.
+**Ask DELA** is a chat with DELA''s AI. It knows your profile and, if you choose, up to 3 of your Library documents. Attorneys use it to plan delegation, write processes and draft gigs. Freelancers have no Ask DELA page: DELA helps them on the Profile, on a proposal, under "Your articles" and at the top of the Help Center. An agency that hires has the page.
 
 ## Why you would use it
 It turns a rough idea into a clear plan, checklist or document in minutes, using your own firm''s words and documents.
@@ -846,7 +846,7 @@ DELA is the workspace inside Lawfecta where law firm back-office work gets writt
 ## How to use it
 1. Sign in to Lawfecta and open DELA. You land on **Home**, which shows what needs you today.
 ![Home shows what needs you today](shot:what-is-dela/1.png)
-2. Use the menu on the left (or the bar at the bottom on a phone). Attorneys see Home, Projects, Ask DELA and Library first. Freelancers see Home, Work, Ask DELA and Earnings first.
+2. Use the menu on the left (or the bar at the bottom on a phone). Attorneys see Home, Projects, Ask DELA and Library first. Freelancers see Home, Work and Earnings first.
 ![The menu on the left](shot:what-is-dela/2.png)
 3. Follow the next step DELA suggests at the top of Home. It always picks the most useful thing to do next.
 4. Open **Help** at the bottom of the menu whenever you want a guide like this one.

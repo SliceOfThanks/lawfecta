@@ -18,7 +18,7 @@ When a member opens DELA, a chatbox on the Dashboard already has DELA's next sug
 Done looks like: a new attorney posts a first gig in one sitting, and a new freelancer becomes match-ready and sends a first proposal, without hunting through tabs.
 
 ## Where
-- The top of the Dashboard (Home) on the attorney and freelancer sides of https://www.hirelegalhelp.com/dela.
+- The top of the Dashboard (Home) on the attorney and freelancer sides of https://www.lawfecta.co/dela.
 - Its buttons open the existing screens: the Library (new document, the document), Automate or delegate, the gig page, the profile, Work.
 - Gig alert emails and notices link to the gig on the Work tab.
 - Admin: a "DELA guide" card on the Overview tab.

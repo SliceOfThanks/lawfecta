@@ -109,11 +109,11 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hour the daily trial check runs (Pacific). 2:00 AM Pacific. | 2 hour (0 to 23) | Confirmed | Developer notes 2026-11-06 | |
 | Areas of law a Free member shows. Areas past the first 3 are hidden at the downgrade, never deleted. | 3 areas | Confirmed | Developer notes 2026-11-06 | |
 | BD plan IDs the trial job uses. Only members on 7 or 8 with dela_trial_status active are ever changed. Never changed, even with trial data: attorney plans 5, 12, 13, 14 and the lifetime plans 10, 11 (answer 1). | {'pro': 8, 'free': 3, 'plus': 7, 'agency': 9, 'trial': [7, 8], 'never': [5, 10, 11, 12, 13, 14]} BD plan IDs | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
-| More BD plans that give a DELA plan (BD plan number to DELA plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the test site's (hirelegalhelp.com); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to DELA plan | Confirmed | Stacey 2026-11-08 | |
+| More BD plans that give a DELA plan (BD plan number to DELA plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to DELA plan | Confirmed | Stacey 2026-11-08 | |
 | Who gets the daily downgrade summary email. One email on a day with at least one downgrade, listing each member's name, user ID and trial end date. None on other days (answer 8). | stacey@lawfecta.com | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
 | What comes back when a downgraded member upgrades. Stacey 2026-11-10, from the BD plan settings: Plus (7) shows 10 areas of law and Community Articles; Promotions and Videos need Pro. Pro (8) and Agency Business (9) get everything back. What Plus does not allow stays saved and hidden, and comes back on Pro. The plan numbers are the test site's. | {'7': {'areas': 10, 'types': ['article']}, '8': {'areas': None, 'types': ['video', 'promotion', 'article']}, '9': {'areas': None, 'types': ['video', 'promotion', 'article']}} per BD plan: areas shown (null = all) and post types | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Suggested by Claude 2026-11-08 | |
 | Post types hidden when a trial member moves to Free. Videos, Promotions and Community Articles are unpublished at the downgrade, never deleted (AI review 0.10.0, payments 6: a setting, not code). | video, promotion, article | Confirmed | Developer notes 2026-11-06 | |
-| BD member status value for Active (the trial check sets it after a downgrade). Stacey 2026-11-10: looked up on hirelegalhelp.com, Active is status value 2. Check the value on lawfecta.com before the trial check runs there. | 2 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08 | |
+| BD member status value for Active (the trial check sets it after a downgrade). Stacey 2026-11-10: looked up on www.lawfecta.co, Active is status value 2. Check the value on lawfecta.com before the trial check runs there. | 2 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude 2026-11-08 | |
 
 ## 5. Flex Gigs and proposals
 
@@ -312,7 +312,19 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Longest DELA waits for Google to send the Tech catalog sheet | 20 seconds | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 | Most suggested tools DELA sends to the sheet in one go. The rest go with the next read. | 50 suggestions | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 
-## 16. On and off switches
+## 16. Library
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Source files DELA suggests once an area is chosen. The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: at most three suggestions) | |
+| Source files a member can choose for one draft. A request with more is refused. The server checks each file again when DELA drafts. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: up to three selected files for this release) | |
+| Files on one page of "Find more in this area". A short list with pages, as the handoff asks. | 10 files | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
+| Results in each group (Playbooks, Files) of one Library search. More matches show "More results: add a word to narrow the search". | 50 results | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
+| Times one person may click "Ask DELA to suggest an area" in a day on Lawfecta's key. Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap. | 20 suggestions | Suggested | Claude 2026-12-09 (step 109b review: the free suggestion needs a cap) | |
+| Longest wait for DELA's area answer. After this the draft is kept without an area and the member chooses one. | 20 seconds | Suggested | Claude 2026-12-09 (step 109b review) | |
+| DELA actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
+
+## 17. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -345,6 +357,8 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Phase 4 AI helpers (checks before a commitment and writing helpers) | Phase 4 part B tested |
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
+| The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
+| Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |

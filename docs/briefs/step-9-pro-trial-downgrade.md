@@ -4,7 +4,7 @@ Step: 9 (BD plans)   Spec references: developer notes from Stacey 2026-11-06; tr
 Status: answered by Stacey 2026-11-07. Built 2026-11-08 with a stand-in for BD (below). Next: the read-only BD API check, then Claude connects the real BD endpoints.
 
 ## Who
-New freelancers on hirelegalhelp.com (the test site), later lawfecta.com. Plans in BD (website ID 24325): Free (3), Plus (7), Pro (8), Agency Business (9), Pro Founding Member (10), Agency Business Lifetime (11). The Lawfecta Team (owner) watches the runs.
+New freelancers on www.lawfecta.co (the live Lawfecta site), later lawfecta.com. Plans in BD (website ID 24325): Free (3), Plus (7), Pro (8), Agency Business (9), Pro Founding Member (10), Agency Business Lifetime (11). The Lawfecta Team (owner) watches the runs.
 
 ## What
 - Every freelancer signs up on Pro (8) with BD's 7-day no-card trial.
@@ -60,7 +60,7 @@ Members see every paid feature before deciding to pay. Nobody skips the trial by
 3. Yes: a read-only check of BD's API before any build, for users_meta, invoices, subscriptions and posts. Claude sends the list of endpoints and permissions; Stacey allows them on the key. No changes during the check.
 4. Yes: the two emails ("Your Pro trial ends in 2 days" and "Your Pro trial has ended") go through DELA's emails, out through BD's email outbox from the same sender, with the subject, wording and button exactly as in the original notes.
 5. Yes: the BD plan is the only source of truth. Turn off DELA's own "trials" switch and remove it from the plan logic. DELA allowances follow the BD plan only.
-6. Yes: dry run on hirelegalhelp.com for 3 days. Each run lists every member it would downgrade or mark converted, the condition that matched, the plan, the trial end date and the invoice status, shown in the DELA admin area. After 3 clean days, switch to real changes with the admin setting "Trial downgrade mode" (Dry run or Live).
+6. Yes: dry run on www.lawfecta.co for 3 days. Each run lists every member it would downgrade or mark converted, the condition that matched, the plan, the trial end date and the invoice status, shown in the DELA admin area. After 3 clean days, switch to real changes with the admin setting "Trial downgrade mode" (Dry run or Live).
 7. A member counts as converted only when a paid invoice exists for the plan they are on. A trial member who moved to Plus (7) with the Plus invoice still unpaid at the end of day 7 goes to Free (3) too, and the unpaid Plus subscription and invoice are canceled the same way as Pro.
 8. Every run is logged in the DELA admin area. On a day with at least one downgrade, one summary email goes to stacey@lawfecta.com listing each downgraded member's name, user ID and trial end date. No email on days without downgrades, and never one email per member.
 

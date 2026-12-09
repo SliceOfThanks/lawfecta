@@ -1,0 +1,376 @@
+PRODUCT AND ENGINEERING  /  DECEMBER 8, 2026
+Lawfecta DELA LibraryBuild Handoff
+Navigation and operating workflows
+Build a browse-first Library where an attorney can find the firm’s approved procedure, create a draft from relevant source files, and hand off the approved work with an interactive checklist. Keep the browse and handoff design from the Library prototype, with the area and checklist behavior specified here.
+Firm areas. Lawfecta provides the starting categories. A firm enables the subset it uses. DELA can place a new draft in an enabled area, and an editor can change it in the playbook header.
+Source files. The selected area controls which files appear during drafting. Start with a short set of relevant options and let each author proceed without files.
+Linked checklists. An SOP can reference a reusable checklist. The reader can keep the procedure visible and check off work in a separate run for that assignment or occurrence.
+The current Lawfecta screens show Documents and Files, category chips and document status filters. The attorney guide describes approval, team assignment, and gig drafts. The following sections specify the proposed release behavior.
+Contents
+Library navigation2
+Finding playbooks and files3
+Browse by area4
+Authoring and AI categorization5
+Source file use cases6
+Conditional source picker7
+Linking a checklist to an SOP8
+Running a linked checklist9
+Permissions and revision rules10
+Build model and service rules11
+Interface design and brand12
+Accessibility requirements13
+Release and migration14
+Acceptance tests15
+Library navigation
+Open Library on Playbooks with Ready to use selected. Readers can find the current version immediately. Authors can switch to drafts, and reviewers can go directly to the items assigned to them.
+
+Library desktop concept. Area and status filter the rows. Type and tool sit beside the title.
+Destination
+ | When to use it
+ | What the landing view should do
+ | Home
+ | Resume a draft or deal with a review.
+ | Deep-link to the exact Library item or review queue.
+ | Library
+ | Find, create, manage, or use firm knowledge.
+ | Open Playbooks first. Keep Files one tab away.
+ | Ask DELA
+ | Ask about a process or turn a chat into a draft.
+ | Show selected context. Open the saved draft in Library.
+ | Projects
+ | Track assignments, engagements, and recurring work.
+ | Open the run for the assigned occurrence when a playbook includes a checklist.
+ | Keep location and action visible
+Use Library as the page title for both tabs. Keep New playbook in the header and one search box visible in either tab. On detail views, show Library, the area, and the record title in the breadcrumb. Returning from a detail view restores the previous tab, area, status, search, and focus.
+Keep the existing app shell, brand mark, and primary links. Route Get set up and the Home first-draft entry to the same authoring flow. Place What am I missing? in Ask DELA as a library-gap prompt. Use Library settings for administration.
+Finding playbooks and files
+Playbooks
+Replace the large cards with a compact list. Each row opens the record and shows its title, type, area when it adds context, tool when relevant, and status. Use a short, editable action title such as “Open a new visa matter.” Put the original task brief in Purpose. The row’s status determines the actions available after opening.
+View
+ | What appears
+ | Primary action
+ | Ready to use
+ | Approved revisions the reader can access.
+ | Open playbook. On the detail view, show Delegate where permitted.
+ | Drafts
+ | Editable drafts, including proposed updates to approved playbooks.
+ | Continue draft. Show the working version to eligible editors.
+ | Needs your review
+ | Pending items assigned to the signed-in reviewer.
+ | Review playbook. Show the proposed changes and decision controls.
+ | Counts match the user’s access and selected area. A playbook with an approved version and an open draft can appear in both corresponding views. If a new firm only has a draft, show Continue your first draft. Offer Change area when a filtered view has matches elsewhere.
+Files
+Lead with the folders and file list. Preserve the area selection when users switch tabs. All areas includes untagged files. Show name, type, area if assigned, and status when processing or action is needed. Use Processing, Held for review, and Failed with a next step. Give Add files primary emphasis on this tab and put storage and Trash in secondary controls. Show the existing sensitive-data notice, confirmation, and screening at upload.
+Add files keeps the original as a reference. Import a guide opens editable playbook content. Keep Record a process in New playbook and offer access to saved recordings from Files. On an eligible file’s detail view, Use in a draft opens the editor with its area and source already selected.
+One Library search
+A search runs across permitted Playbooks and Files regardless of the open tab. Group results under Playbooks and Files and show area and status so users can recognize the authoritative version. Match title, ID, area, and searchable content where available. Return one row per record by default, prefer the approved revision in search, and let authorized users include drafts or archived items.
+Show the path to each result and preserve the query when a user returns. Provide Clear search and a direct empty-state message. Apply permissions before results, counts, snippets, or suggestions are returned. Category browsing applies to the list view. The source picker has its own area-limited search.
+Browse by area
+Lawfecta seeds the preset catalog. On first use, show the four areas from the approved navigation concept. The Library administrator can enable the optional areas in Library settings → Areas. Start with the listed order, and give every area a stable ID so names and links remain reliable.
+Area and key
+ | Starting state
+ | Processes that belong here
+ | Client intakeclient_intake
+ | Enabled
+ | Inquiry follow-up, initial intake, conflict-screening workflow, consultation scheduling.
+ | Matter managementmatter_management
+ | Enabled
+ | Open a matter, organize documents, route deadlines for review, close a matter.
+ | Billingbilling
+ | Enabled
+ | Time-entry cleanup, invoice preparation, billing review, collections follow-up.
+ | Firm operationsfirm_operations
+ | Enabled
+ | Shared inbox, vendors, purchasing, administrative routines and recurring office work.
+ | People and trainingpeople_training
+ | Optional
+ | Staff onboarding, training plans, role handoffs and offboarding.
+ | Technology and securitytechnology_security
+ | Optional
+ | Tool setup, access requests, device onboarding and incident routing.
+ | Marketing and business developmentmarketing
+ | Optional
+ | Content review, referral follow-up, newsletter production and event preparation.
+ | Risk and compliancerisk_compliance
+ | Optional
+ | Internal policy checks, escalation paths and periodic verification routines.
+ | Where the area lives
+Each playbook has one primary area. Type, practice area, and tool are independent metadata. For example, an Immigration SOP using Blue.cc can belong to Matter management. Files can have an optional area and keep their original folder. Changing an area affects browsing and suggestions. Existing record permissions govern access.
+All areas is a browse view. Needs an area is an editor-only exception for unmapped records and uncertain drafts. Show enabled empty areas to editors as places they can start work. Limit reader counts to accessible records. An area retired for future use stays visible where accessible records still use it, until an administrator recategorizes them. Keep at least one area enabled and preserve stable record links.
+Authoring and AI categorization
+Use the same Title, Area, and Type fields in every draft entry point. Put Area directly under the title in the draft header and in Edit details on an existing playbook. An editor should be able to change it from that field without leaving the document.
+Entry point
+ | What the author does
+ | How Area is set
+ | Draft with DELA
+ | Describe the task, answer useful questions, and optionally add source files.
+ | Use the author’s selected area or prefill the best enabled match.
+ | Ask DELA
+ | Discuss the process, then choose Create a draft from this chat.
+ | Suggest an area from the chat’s task and plan. Show it before saving the draft.
+ | Import a guide or record
+ | Convert the existing guide or saved recording into editable steps.
+ | Carry in its explicit area where available. Otherwise suggest from the process.
+ | Start in an area or from a file
+ | Create in an area, or use an eligible file from Files.
+ | Prefill the current area or the file’s area. Show it in the editor for change.
+ | How DELA chooses
+Use the enabled options only. Supply their stable IDs, definitions, and examples with the task title, purpose, and planned steps. Use the primary outcome as the deciding signal. A matter-opening process belongs in Matter management even if Blue.cc is the named tool.
+Save clear matches as draft metadata. Show “Suggested by DELA” next to the Area field. Respect an explicit selection and any earlier manual edit. Later edits or delayed AI responses preserve that choice unless the user deliberately requests a new suggestion.
+Give uncertain drafts a simple next step. Allow them to save without an area and show Needs an area. Ask one targeted question when two enabled areas are plausible. Offer the area picker if the answer is still unclear or AI is unavailable.
+Save and approval
+Validate the selected key against the firm’s enabled area list on save. Save a manual change visibly in Edit details and return focus to the Area input if the server rejects it. Require an enabled area before first approval or approval of a new revision. An authorized metadata edit can move an already approved playbook between areas without republishing its steps.
+Keep the existing quality check and human approval. Draft with DELA, chat-to-draft, imports, and recording conversions all produce editable drafts. On request for changes, return the draft with reviewer feedback. Approval adds the new revision to Ready to use.
+Source file use cases
+Show Source files (optional) beneath Area in the drafting flow. Once the author opens it, suggest only usable files from the selected area. The files help DELA draft the process and remain visible as provenance. A link under Related files gives readers access to a reference asset.
+
+Expanded source picker concept. Choosing Billing changes the choices immediately. The intake questionnaire belongs in Client intake.
+Use case
+ | What to offer
+ | Where the author starts
+ | Write or update an SOP
+ | A blank form, approved reference, existing guide, or usable recording tied to the process.
+ | Draft with DELA or edit a draft.
+ | Turn an existing guide into steps
+ | Use the selected guide as the input and record it in Sources. Offer additional files only if the author asks.
+ | Import a guide.
+ | Turn a walkthrough into steps
+ | Use the chosen recording when its approved transcript or supported content is ready.
+ | Record a process or pick a saved recording.
+ | Attach a form for people to use
+ | Link the original under Related files with its file type and permission checks.
+ | Playbook editor → Related files.
+ | “Visa matter intake checklist” in the example is a blank PDF form. The interactive “New visa matter checklist” is a Library checklist with its own items, approval, and version.
+Conditional source picker
+Help the author find files that will inform this specific process. Only suggest files in the current area, and offer at most three suggestions. The author chooses which to attach. The existing Ask DELA document-source control can still serve questions about previously published playbooks.
+Condition
+ | What the author sees and what the system does
+ | Area is unset
+ | Show “Choose an area to see relevant files.” Keep draft creation available without files.
+ | Area is selected
+ | Show Add source files. On open, show up to three relevant, unselected suggestions with title, file type, and a short use cue.
+ | More matches exist
+ | Offer Find more in this area. Search the same area with the same permissions and eligibility rules. Use a short result list with pagination.
+ | No eligible file
+ | Show “No source files available in this area.” Offer Continue without files, or Add files if the user can upload.
+ | Area changes
+ | Refresh eligible choices. Show any prior selections as needing replacement or removal, with Restore previous area available in the same session. Exclude out-of-area picks from the next AI request.
+ | File becomes unavailable
+ | Show the affected selection and allow removal or replacement. Preserve the rest of the draft. Keep its past use recorded where the user can view provenance.
+ | Start from Files
+ | Use in a draft selects the file’s area and preselects that file. On untagged files, show Set area to eligible editors or ask the user to contact a Library administrator.
+ | Eligibility and order
+Filter by firm, file access, selected area, processing status, and approved-for-use screening result. Include only files the active drafting path can read. A recording needs a usable transcript or supported extracted content. An image or scan without supported extractable content remains a reference file. A held, deleted, or inaccessible file stays outside suggestions and search.
+Rank eligible files by how closely the file name and description match the task, then by relevant file type and recency. Use a stable final sort by title and ID. If the prompt is too broad for a useful shortlist, show Find more in this area. Allow up to three selected files for this release. Users can see and remove each selection before generation.
+Request results by area and ignore stale results from the prior selection. Recheck every selected file on the server at generation time. Save provenance for files the draft actually used. Preserve earlier provenance across area changes, with the old area visible to editors.
+Linking a checklist to an SOP
+An SOP tells someone how to do the work. A checklist gives them an interactive record of what they did. Keep Checklist as a Library type alongside SOP. A single published checklist can support several SOPs, with each SOP revision choosing the checklist version it uses.
+Set up the link in the SOP editor
+1. Open Linked checklist. Place this section beneath the SOP steps and surface its summary near the top. Choose Add checklist. An author can link an existing checklist or create one without leaving the authoring flow.
+2. Pick or create. Show authorized checklists with title, area, approval state, and version. The picker can search authorized checklists across areas, with the SOP’s area suggested first. Create checklist carries the area into a new checklist draft and returns to the SOP after save.
+3. Set the dependency. Show a Require checklist for completion toggle. Start with the toggle off. When enabled, the linked checklist’s completed run is required for the associated SOP work completion in DELA. When optional, the assignee can still open and use the checklist.
+4. Review and approve. Show the linked title, version, and required or optional status in the approval summary. Save an approved version on the link. If a new checklist is still a draft, show “Approve the checklist before approving this SOP,” with links to review the checklist or remove the pending attachment.
+Editor action
+ | Result
+ | Change checklist
+ | Select another approved checklist. Save the change to the SOP draft and route it through approval.
+ | Use newer version
+ | Show the available version and allow an authorized editor to select it and reapprove the SOP revision.
+ | Remove link
+ | Remove it from the working SOP draft. Published SOPs and existing runs keep their recorded link and version.
+ | Open the checklist directly
+ | Show its items, approval state, and linked SOPs the user can access. Allow a standalone run from an approved checklist.
+ | What belongs in a checklist
+Use short, observable work items with a required or optional state and an assigned role when relevant. An attorney-only checkpoint identifies the person who can complete it. Store the link as an explicit relationship between content records. For this release, support one primary checklist per SOP revision.
+Running a linked checklist
+Open the approved SOP to read its steps. Show the linked checklist beside them on a wide screen, with a clear jump to the checklist below the steps on narrower screens. Show the checklist title and version even before a run starts.
+
+SOP run concept. The assignee can read every step while seeing which work is complete and which item needs the attorney.
+Start and resume
+From an assignment or recurring occurrence, Start checklist uses that occurrence and the approved versions pinned to it. Resume checklist returns to the same run. For unassigned work, Start new checklist asks for a new run and leaves earlier progress attached to earlier runs. Store an assignee or team assignment reference, timestamps, and progress for each run.
+Check items and finish
+Use native checkboxes for editable items. Save each change and show a text progress count for required items. Permit toggling or undo while the run is open. Show an attorney-only item as awaiting attorney verification to other roles, with the same visible label and status. Only an authorized attorney can record that checkpoint. A team run shows the saved state to the team.
+Complete run checks that the required items are saved. If items remain, focus a message that names the next item and how to reach it. Once completed, show a dated, read-only result. The recurring assignment starts with a fresh checklist on its next occurrence. The checklist requirement applies to the SOP work’s completion signal. Gig milestones, hiring, signing, and payment use their existing flows.
+Example handoff. The assignee creates the record and attaches the blank form. The attorney verifies the deadline. The run records the confirmation. The authoritative matter data stays in the firm’s system.
+Permissions and revision rules
+Use existing Lawfecta permissions as the authority for every read and action. Areas organize content. Project or engagement access controls whether an assignee can open the approved scope and linked checklist.
+Capability
+ | Who can use it
+ | Expected behavior
+ | Manage preset areas
+ | Library administrator
+ | Enable areas and review affected records before retiring an area for new assignments.
+ | Create or edit
+ | Member with edit access to the record
+ | Edit draft content, change area, select eligible sources, and propose checklist links.
+ | Approve or publish
+ | Existing authorized approver
+ | Approve the exact revision, including the checklist relationship and version.
+ | Run a checklist
+ | Assigned participant with scoped access
+ | See approved instructions and update permitted items within their run.
+ | Record an attorney checkpoint
+ | Authorized attorney on the work
+ | Record the check with actor and time. Other participants see its status.
+ | Delegate approved work
+ | Authorized member in the existing workflow
+ | Choose team assignment or a gig draft. Apply existing verification and posting rules.
+ | Keep approved work dependable
+Published and working versions. Serve the approved SOP to readers while a revision is in progress. Pin the approved checklist revision on that SOP. A new checklist version is available for adoption by an editor, then approval on the SOP.
+In progress and completed runs. Pin the SOP and checklist revisions at assignment or start. Changes to either document have effect on future approved versions. A run keeps its original instructions, items, and history.
+Retirement or loss of access. A retired checklist is unavailable for new runs until an editor activates a replacement. Existing runs may continue on the pinned revision while access remains valid. If authorization is removed, the service restricts the affected content and shows a generic message.
+Confidential scope. Use only the authorized assignment scope for external participants and public gig material. Keep attorney-only items outside delegate or automate proposals. Enforce existing source-file restrictions and sensitive-data screening at upload, selection, and use.
+Build model and service rules
+Map these concepts to existing DELA storage before adding fields or tables. Reuse the existing playbook ID, revision system, review workflow, and file records where they support the behavior below.
+Concept
+ | Minimum data
+ | Invariant
+ | Area catalog and firm settings
+ | Stable key, display label, order, enabled flag for each firm.
+ | Only enabled keys are offered for new assignments.
+ | Playbook and revision
+ | Firm ID, type, primary area, approval state, current approved revision, area assignment method.
+ | Type and area are separate. An area edit preserves content version and permissions.
+ | File and draft source
+ | Firm ID, optional area, eligibility, file reference, draft revision, used-at time, area at use.
+ | A reference records the source that was actually used. Authorization is checked on every use.
+ | SOP checklist link
+ | SOP revision, checklist ID, checklist revision, required flag.
+ | One current link on an SOP revision. Target is a same-firm Checklist. Approval requires an eligible approved target.
+ | Checklist item and run
+ | Stable item IDs, role, required flag. Run ID, occurrence or standalone key, pinned revisions, run state.
+ | Start and resume resolve the same run for the same occurrence. Standalone runs each have a unique key.
+ | Item completion
+ | Run and item ID, state, actor, timestamp, change revision.
+ | Unique current state per run and item. Permissions and completion rules also apply to direct requests.
+ | Validate on the server
+Resolve tenant and permissions from the session on browse, search, edit, link, draft generation, and run actions. Use the same filters for visible records, counts, and picker suggestions. The classifier returns an enabled area key or an empty value, a brief rationale, and a clear or ambiguous result. Validate before accepting a clear match. Treat imported material as reference content. Enforce the target revision at approval and required checklist items at completion.
+Handle retries and stale state
+Guard area edits and approvals against concurrent revision changes. Create or resume a run with an occurrence-scoped idempotency key. On item updates, send the desired checked state and expected revision so a retry cannot double-toggle. On a conflict, show the saved value and let the user reapply the change. Use a single transaction for terminal run completion.
+Record an audit event for manual area changes, AI assignments, source use, linked-version changes, approvals, and checklist completion. Keep event payloads to object IDs, actor, state changes, and time. Use the existing permission model for audit visibility.
+Interface design and brand
+Use the existing Lawfecta mark and preserve the app shell. The values below define the Library feature’s proposed palette, based on the accepted prototype. Use the app’s existing design tokens when they provide these roles and meet the contrast targets.
+Token
+ | Light
+ | Dark
+ | Where to use it
+ | Canvas
+ | #F9F7F8
+ | #19171C
+ | Library background
+ | Surface
+ | #FFFFFF
+ | #211E24
+ | Lists, editors, and dialog surfaces
+ | Ink
+ | #1D1823
+ | #F8F3F7
+ | Titles, body text, labels
+ | Secondary text
+ | #5E5563
+ | #C3B7C2
+ | Metadata and supporting descriptions
+ | Primary button
+ | #861C46
+ | #9E2C59
+ | Button fill with white text
+ | Action and focus
+ | #801A43
+ | #FFAAD0
+ | Links, active emphasis, focus ring
+ | Selection tint
+ | #FAEDF3
+ | #432635
+ | Selected area or status
+ | Divider
+ | #E8E0E5
+ | #423640
+ | Decorative separators
+ | Control border
+ | #8A7D86
+ | #897A85
+ | Input and checkbox boundaries
+ | Ready to use
+ | #225839 / #E7F4EB
+ | #A9E1BA / #203C2F
+ | Status text / fill
+ | Needs review
+ | #79411B / #FFF1DB
+ | #FFCD90 / #493221
+ | Status text / fill
+ | Error
+ | #A12339 / #FDEDF0
+ | #FFB0BB / #492631
+ | Error text / fill
+ | Type, components, and responsive layout
+Use Inter with the existing system fallback stack. Set the Library title at 30 px, section titles at 18 px, body and controls at 14 px, and secondary metadata at 12 px minimum. Use sentence case, text labels with familiar outline icons, and one primary action in each action group.
+Start with 24 px desktop content padding, 16 px on narrow screens, 8–12 px control corners, and a 174 px area rail. At 650 px or less of available Library width, put areas above the list and use a labelled Area picker where the rail would wrap. At 960 px or more of usable SOP width, show the checklist beside the steps. Below that, stack it after the steps with a jump link from the header.
+Put status in words and allow wrapping. Give buttons and checklist targets a 44 by 44 px effective hit area. Use the control border where the shape identifies an input. Use the subtle divider token for decoration.
+Accessibility requirements
+Target WCAG 2.2 AA across browse, search, authoring, linked-checklist use, and error recovery. Test the actual production content in light and dark themes with keyboard, zoom, and a screen reader.
+Area
+ | Build requirement
+ | Navigation and structure
+ | Use landmarks, one page heading, ordered heading levels, and a skip link to main content. Give Library tabs and areas distinct accessible names. For routed views, use links with aria-current. If implementing real tabs, follow the keyboard tab pattern.
+ | Keyboard and focus
+ | Every action works by keyboard. Show a 2 px focus ring with clear offset and keep it visible around sticky headers and support surfaces. Restore focus to the triggering control on closing a dialog and the source row on returning from detail.
+ | Dialogs and pickers
+ | Use native form fields or an accessible modal dialog. Give the dialog a name, set initial focus, keep focus inside until it closes, support Escape, and restore focus. Provide buttons for area order changes if drag order is offered.
+ | Checklist and progress
+ | Use a native labelled checkbox for editable items. Space toggles it. Group related items by heading or fieldset. Announce progress and save failures in text without moving focus from each item.
+ | Contrast and indicators
+ | Meet 4.5:1 for regular text and 3:1 for large text and required non-text UI indicators. Pair status colors with text. Verify default, hover, active, focus, pending, and error states. Keep accent styling distinguishable in forced-colors mode.
+ | Resize and reflow
+ | Keep browse, form, and run controls usable at 320 CSS px and 200% text size. Wrap long labels and file names. Keep the visible label meaningful and touch targets at 44 by 44 px.
+ | Async changes and errors
+ | Announce “Sources updated for Billing” or “No source files available” in a polite status region. Attach inline errors to the field and focus the first unresolved error after a failed submission. Use visible labels as well as screen-reader text.
+ | Palette checks
+Calculated WCAG contrast for the proposed pairs is 9.26:1 and 7.10:1 for white button text in light and dark themes. Selected-area text is 8.61:1 and 7.60:1. The input border against its surface is at least 3.6:1 in the specified pairs. Verify rendered states again when integrating the app’s own components.
+W3C Web Content Accessibility Guidelines 2.2
+W3C accessible checkbox pattern
+W3C accessible modal dialog pattern
+Release and migration
+Build in three steps
+1. Navigation and areas. Ship the browse-first Library, compact status views, New playbook routes, and administrator area settings. Connect the shared area editor and query rules. Preserve existing routes and record IDs.
+2. AI assignment and source reuse. Use the enabled area list in chat and draft creation. Add the conditional source picker and file-to-draft entry. Index authorized content for shared Library search and provide a clear way back to the previous list.
+3. Checklists and handoff. Ship checklist authoring and approved version links, then checklist runs for team assignments and recurring work. Use the same handoff rules for eligible gig drafts. Add firm SOP templates after these flows are in use.
+Migration and integration checks
+Verify how the current DELA environment stores category labels, how Library settings governs them, and where files are indexed. Map exact category matches first and preserve original labels for the administrator’s review. Bring existing unmapped material into All areas and the authorized Needs an area view. Keep previously approved content available during migration. Apply the new area requirement at the next approval. Preserve unrelated folder, status, and permission data.
+Check the existing supported file parsers and recording transcript readiness. Check role and assignment permission mappings, the review path for checklist versions, and available brand tokens in the app shell. Use the fixture examples in this handoff to test data migrations and run resumption.
+What to measure
+In usability testing, ask an attorney to find the approved visa SOP, draft from a Billing worksheet, and resume a checklist from a Project. Track time to the correct action, wrong-tab visits, and whether the user can change the area without help. For the pilot, track corrected AI areas, source-picker empty states, and resumed versus restarted checklist runs.
+Design references
+Lawfecta attorney guide dated December 6, 2026. Lawfecta Documents and Files screens. Approved Library navigation prototype and its area and source picker screenshots.
+Waybook’s approach to organizing documents and steps
+Waybook’s template and internal template entry points
+Acceptance tests
+Use sample firm content and accounts with different permissions. A release is ready when the expected behavior below holds through the interface and direct service requests where applicable.
+Flow to exercise
+ | Expected behavior
+ | First Library visit
+ | Ready to use opens by default. A new firm with only a draft sees Continue your first draft.
+ | Browse and search
+ | Area and status counts are scoped. Search for “visa” finds the SOP and eligible blank form under distinct result headings. Back restores context and focus.
+ | Preset areas
+ | An administrator enables People and training. It appears as a new option without changing any record access.
+ | AI assignment and edit
+ | A clear visa setup task becomes Matter management. The attorney can move it to another enabled area. A late response keeps the manual selection.
+ | AI fallback
+ | An ambiguous request saves a draft and displays Needs an area. A first approval asks the editor to choose an enabled area.
+ | Conditional source choices
+ | Matter management offers the visa form and eligible walkthrough. Switching to Billing shows the invoice worksheet and excludes the prior-area selections from generation.
+ | Source permission and state
+ | A held, deleted, unreadable, or restricted source is excluded. A revoked selection gets a recoverable message. A draft with zero files saves.
+ | Use in a draft
+ | An eligible file opens a draft with its area and source preselected. Saved provenance records the file actually used.
+ | Link and approve
+ | An SOP can link an approved checklist. A pending link to a checklist draft prompts the reviewer to approve the checklist or remove the link.
+ | Start and resume
+ | Refresh or reopen a Project to resume the same checklist run. The next recurring occurrence begins fresh.
+ | Required and attorney checks
+ | A required run with open items cannot complete. A non-attorney participant cannot record the attorney checkpoint. Optional items can remain open.
+ | Revisions and access
+ | A new checklist revision leaves in-progress runs pinned. An unauthorized user cannot see titles, sources, or counts for a restricted link.
+ | Keyboard and responsive
+ | Complete browse, source selection, and a checklist with keyboard only, a screen reader, and at narrow width. Focus stays visible and status is announced clearly.
+ | 

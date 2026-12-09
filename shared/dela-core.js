@@ -448,6 +448,26 @@
       not_your_own: "Someone else on the Lawfecta Team has to check your own profile.",
       not_verified_yet: "That license is not verified yet.",
       directory_unreachable: "Your Lawfecta listing could not be reached just now. Try again in a minute, or fill in the form yourself.",
+      bad_area: "That area is not one of the Library areas. Choose an area from the list.",
+      last_area: "Keep at least one area turned on. Turn on another area first.",
+      area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
+      needs_area: "Choose an area for this playbook before it is approved.",
+      stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
+      manual_kept: "The area a person chose stays. DELA does not replace it.",
+      area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
+      areas_off: "Library areas are not turned on.",
+      sources_off: "Source files are not turned on.",
+      source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
+      search_off: "Search inside files is not turned on.",
+      no_area: "Choose an area to see relevant files.",
+      too_many_sources: "Choose fewer source files.",
+      source_gone: "This file is no longer available. Remove it or choose another.",
+      source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
+      source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
+      source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
+      source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
+      bad_version: "That version of the playbook is not there. Reload the page and try again.",
     };
     return map[code] || "That did not work (" + code + ").";
   };
@@ -1015,6 +1035,11 @@ D.openTab = function (getUrl, onFail, opts) {
     ".nl-item[aria-current=page]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--pink-ink)}" +
     ".nl-item .cnt{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}" +
     ".nl-sep{height:1px;background:var(--line);margin:8px 6px;flex:none}.nl-grow{flex:1 1 auto}" +
+    // Step 109: the month's DELA actions as a percentage (sidebar and the phone More menu); a ring when the sidebar is folded
+    ".dela .nl-usage{flex-direction:column;align-items:stretch;justify-content:center;gap:0;height:auto;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);flex:none;margin:6px 0 0}.dela .nl-usage[hidden]{display:none}" +
+    ".nl-usage .u-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.nl-usage .u-pct{font-variant-numeric:tabular-nums;white-space:nowrap}.nl-usage .bar{display:block;height:6px;margin:8px 0 6px}.nl-usage .bar span{background:var(--brand)}" +
+    ".nl-usage .u-sub{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}.nl-usage .usage-ring{display:none;width:40px;height:40px;margin:0}.nl-usage .usage-mid b{font-size:11px;font-weight:700}.nl-usage .usage-mid span{display:none}" +
+    ".nl-sheet .nl-usage{margin:0 0 4px}.nl-sheet .nl-usage .u-top{font-size:15px}.nl-sheet .nl-usage .u-sub{font-size:13px}" +
     ".nl-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}.nl-brand img{width:32px;height:32px;border-radius:50%}.nl-brand b{font-size:15px;letter-spacing:.14em}" +
     // Phones: five labeled items at the bottom; the fifth opens the More sheet
     ".nl-bar{position:fixed;left:0;right:0;bottom:var(--lift,0px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}" +
@@ -1157,10 +1182,86 @@ D.openTab = function (getUrl, onFail, opts) {
     "@media (min-width:900px){.nl-side{display:flex;flex-direction:column;gap:2px;width:232px;flex:none;position:sticky;top:var(--dela-top,0px);align-self:flex-start;height:calc(100vh - var(--dela-top,0px));overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:12px 10px;box-sizing:border-box}" +
     ".nl-side .nl-item{min-height:40px}.nl-side.mini{width:64px;align-items:center;overflow:visible}.nl-side.mini .nl-item{width:44px;padding:0;justify-content:center}.nl-side.mini .lbl,.nl-side.mini .cnt,.nl-side.mini .nl-brand b,.nl-side.mini .nl-brand .badge{display:none}.nl-side.mini .nl-brand{padding:4px 0 14px}" +
     ".nl-side.mini .nl-item:hover::after,.nl-side.mini .nl-item:focus-visible::after{content:attr(data-tip);position:absolute;left:54px;top:50%;transform:translateY(-50%);background:var(--ink);color:var(--card);font-size:13px;font-weight:600;padding:6px 10px;border-radius:6px;white-space:nowrap;z-index:20}" +
+    ".dela .nl-side.mini .nl-usage{width:44px;height:44px;padding:0;border:0;align-items:center;background:transparent}.nl-side.mini .nl-usage .u-top,.nl-side.mini .nl-usage .bar,.nl-side.mini .nl-usage .u-sub{display:none}.nl-side.mini .nl-usage .usage-ring{display:block}" +
     ".nl-side.mini .nl-fold{border:1px solid var(--line)}.nl-bar{display:none}.nl-main{padding-bottom:40px}.dela.nl .top{min-height:56px;padding:0 24px;gap:10px}.dela.nl .top .where{display:block}.dela.nl .top .brand{display:none}" +
     ".dela.nl .top .bell{border-color:var(--line);height:38px}.dela.nl .top .bell .lbl{display:inline}.dela.nl .top .bell.icon{border-color:transparent}.dela.nl .top .bell b{top:-6px;right:-6px}.dela.nl .top .bell.icon b{top:2px;right:2px}" +
     ".dela.nl .wrap{padding:22px 28px}.dela.nl h1{font-size:24px;margin:2px 0 14px}.dela.nl .card{padding:18px 20px;margin:16px 0}.hcols{grid-template-columns:minmax(0,1fr) 320px;gap:20px}.hcols.capped{grid-template-columns:minmax(0,760px) 320px}.hstack{gap:20px}" +
     ".hneed .hrow:nth-child(-n+3){display:flex}.dela.nl .top .nl-seg{display:inline-flex}.hstats{grid-template-columns:repeat(4,minmax(0,1fr))}.hacts .blue{flex:none}.hask input{font-size:15px;height:36px}.hask .send{width:36px;height:36px}}",
+    // Step 109a: the new Library (switch library_areas; docs/briefs/step-109a-library-areas.md). Colours use the app's own
+    // tokens where the handoff's roles match (--bg, --card, --ink, --muted, --brand, --pink, --pink-ink, --line); the
+    // control border and the status colours are the handoff's own, light and dark.
+    ".lib2{container-type:inline-size;--l2-ctl:#8a7d86;--l2-ok:#225839;--l2-okbg:#e7f4eb;--l2-rev:#79411b;--l2-revbg:#fff1db;--l2-err:#a12339;--l2-errbg:#fdedf0}" +
+    D.darkCss(".lib2{--l2-ctl:#897a85;--l2-ok:#a9e1ba;--l2-okbg:#203c2f;--l2-rev:#ffcd90;--l2-revbg:#493221;--l2-err:#ffb0bb;--l2-errbg:#492631}") +
+    ".lib2-crumb,.lib2-arealine{container-type:normal}.lib2-shell{padding:24px;font-size:14px;line-height:1.5;color:var(--ink)}" +
+    ".lib2 .lib2-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}" +
+    ".lib2-head{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-start;justify-content:space-between}.lib2-titles{flex:1 1 220px;min-width:0}" +
+    ".dela .lib2 h1.lib2-h1{font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.01em;margin:0}.lib2-sub{margin:4px 0 0;color:var(--muted);font-size:14px}" +
+    ".dela .lib2 h2.lib2-h2{font-size:18px;line-height:1.3;font-weight:800;margin:0 0 4px;overflow-wrap:anywhere}.dela .lib2 h2.lib2-page{font-size:22px;margin:4px 0 12px}.dela .lib2 h2.lib2-page:focus{outline:none}" +
+    ".dela .lib2 h3.lib2-h3{font-size:16px;font-weight:700;margin:20px 0 8px}" +
+    ".lib2 svg.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
+    ".dela .lib2 .lib2-primary{display:inline-flex;gap:8px;align-items:center;justify-content:center;background:var(--brand);border:1.5px solid var(--brand);color:var(--brand-ink);border-radius:10px;min-height:44px;padding:10px 18px;font-size:14px;font-weight:700;line-height:1.2}" +
+    ".dela .lib2 .lib2-btn{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--l2-ctl);color:var(--ink);border-radius:10px;min-height:44px;padding:10px 16px;font-size:14px;font-weight:700;line-height:1.2}" +
+    ".dela .lib2 .lib2-primary:hover{filter:brightness(1.08)}.dela .lib2 .lib2-btn:hover{border-color:var(--pink-ink)}" +
+    ".dela .lib2 .lib2-link{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-radius:6px;color:var(--pink-ink);font-weight:700;font-size:14px;padding:6px 2px;min-height:44px;min-width:44px;text-decoration:underline;text-underline-offset:3px;line-height:1.3;text-align:left}" +
+    ".lib2-bar{display:flex;flex-wrap:wrap-reverse;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin:18px 0 0;border-bottom:1px solid var(--line)}" +
+    ".lib2-tabs{display:flex;gap:4px}.dela .lib2 .lib2-tab{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;color:var(--ink);font-weight:700;font-size:16px;padding:10px 16px;min-height:44px}" +
+    ".dela .lib2 .lib2-tab:hover{background:var(--soft)}.dela .lib2 .lib2-tab[aria-current=page]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}" +
+    ".lib2-search{position:relative;flex:0 1 380px;min-width:0;margin:0 0 10px}.lib2-search svg.ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}" +
+    ".dela .lib2 .lib2-q{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px 10px 40px;border:1px solid var(--l2-ctl);border-radius:10px;background:var(--card);color:var(--ink);font-size:14px}.lib2 .lib2-q::placeholder{color:var(--muted);opacity:1}" +
+    ".lib2-main{margin-top:20px}.lib2-body{display:grid;grid-template-columns:174px minmax(0,1fr);gap:24px;align-items:start}.lib2-col{min-width:0}" +
+    ".lib2-rail{border-right:1px solid var(--line);padding:0 14px 8px 0;margin-right:-10px}.dela .lib2 h2.lib2-railh{font-size:12px;font-weight:700;color:var(--muted);margin:2px 0 8px;padding:0 10px;letter-spacing:.02em}" +
+    ".lib2-areas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}" +
+    ".dela .lib2 .lib2-area{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;color:var(--ink);font-weight:500;font-size:14px;padding:9px 10px;min-height:44px;line-height:1.3}" +
+    ".dela .lib2 .lib2-area:hover{background:var(--soft)}.dela .lib2 .lib2-area[aria-current=true]{background:var(--pink);color:var(--pink-ink);font-weight:700}.lib2-al{min-width:0;overflow-wrap:anywhere}.lib2-off{display:block;font-size:12px;font-weight:500;color:var(--muted)}" +
+    ".lib2-areapick{display:none;margin:0 0 14px}.lib2-areapick label,.lib2-libpick label{display:block;font-weight:700;margin:0 0 4px}" +
+    ".dela .lib2 .lib2-sel{min-height:44px;border:1px solid var(--l2-ctl);border-radius:10px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink);max-width:100%;box-sizing:border-box}.lib2-areapick .lib2-sel{width:100%}" +
+    ".lib2-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}" +
+    ".dela .lib2 .lib2-chip{display:inline-flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;min-height:44px;padding:8px 14px;font-weight:700;font-size:14px;line-height:1.2}" +
+    ".dela .lib2 .lib2-chip:hover{border-color:var(--pink-ink)}.dela .lib2 .lib2-chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);border-color:var(--pink-ink)}.lib2-n{font-variant-numeric:tabular-nums}" +
+    ".lib2-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}" +
+    ".dela .lib2 .lib2-row{display:flex;gap:14px;align-items:center;width:100%;box-sizing:border-box;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-height:44px;color:var(--ink);font-weight:400;font-size:14px;line-height:1.4}" +
+    ".dela .lib2 .lib2-row:hover{border-color:var(--pink-ink)}" +
+    ".lib2-ico{flex:none;width:40px;height:40px;border-radius:10px;background:var(--pink);color:var(--pink-ink);display:inline-flex;align-items:center;justify-content:center}" +
+    ".lib2-rt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-title{font-weight:700;font-size:15px;overflow-wrap:anywhere}.lib2 .lib2-meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere;margin:0}" +
+    ".lib2 .lib2-badge{flex:none;display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--soft);color:var(--ink);text-align:center;max-width:100%;white-space:normal}" +
+    ".lib2 .lib2-badge.ready{background:var(--l2-okbg);color:var(--l2-ok)}.lib2 .lib2-badge.review{background:var(--l2-revbg);color:var(--l2-rev)}.lib2 .lib2-badge.bad{background:var(--l2-errbg);color:var(--l2-err)}" +
+    ".lib2-chev{flex:none;color:var(--muted);display:inline-flex}" +
+    ".lib2-empty{background:var(--card);border:1px dashed var(--l2-ctl);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}.lib2-empty p{margin:0}" +
+    ".lib2-sechead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin:0 0 14px}" +
+    ".lib2-foot{margin-top:22px;border-top:1px solid var(--line);padding-top:8px}.lib2-links{display:flex;flex-wrap:wrap;gap:0 18px}.lib2-foot>.card{margin:10px 0}.lib2-libpick{margin:12px 0}" +
+    ".lib2-back{margin:0 0 6px}" +
+    ".lib2-choices{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.lib2-choices>li+li{border-top:1px solid var(--line)}" +
+    ".dela .lib2 .lib2-choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:0;padding:16px;min-height:44px;color:var(--ink);font-weight:400;font-size:14px;line-height:1.4}" +
+    ".dela .lib2 .lib2-choice:hover{background:var(--soft)}.dela .lib2 .lib2-choice:focus-visible{outline-offset:-4px}" +
+    ".lib2-crumb ol{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:10px 0 0;padding:0;font-size:14px;color:var(--muted)}.lib2-crumb li{display:inline-flex;align-items:center;min-width:0;overflow-wrap:anywhere}.lib2-crumb li+li::before{content:'/';margin:0 8px 0 4px;color:var(--muted)}.lib2-crumb [aria-current]{color:var(--ink);font-weight:600}" +
+    ".lib2-arealine{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0 10px;font-size:14px}.lib2 .lib2-k{font-weight:700}.lib2-areatext{margin:0}" +
+    ".lib2 .lib2-err{color:var(--l2-err);background:var(--l2-errbg);border-radius:8px;padding:6px 10px;margin:6px 0 0;font-size:14px;flex-basis:100%}.lib2 .lib2-err[hidden]{display:none}.lib2.lib2-approve-err{display:block}" +
+    ".lib2-arealist{list-style:none;margin:8px 0 0;padding:0}.lib2-arearow{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.lib2-arearow:first-child{border-top:0}" +
+    ".lib2-arearow-t{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}.lib2 .lib2-on{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}.lib2 .lib2-on input{width:20px;height:20px;accent-color:var(--brand)}.lib2-use{flex-basis:100%;margin:0}.lib2-use:empty{display:none}" +
+    // Step 109b (switch library_sources): the New playbook form and its source picker, "Suggested by DELA" and DELA's
+    // question on a playbook, the Sources card, and the server search's lines
+    ".lib2-srccard,.lib2-srcdone,.lib2-refused{container-type:normal}.lib2-np{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}" +
+    ".lib2-field label{display:block;font-weight:700;margin:0 0 4px}.lib2-field .lib2-meta{margin:4px 0 0}.lib2-np .lib2-sel{width:100%}" +
+    ".dela .lib2 .lib2-in{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--l2-ctl);border-radius:10px;padding:8px 12px;font-size:14px;background:var(--card);color:var(--ink)}.lib2 .lib2-in::placeholder{color:var(--muted);opacity:1}" +
+    ".lib2-src{border:1px solid var(--line);border-radius:12px;padding:12px 16px 14px;margin:0;background:var(--card);min-width:0}.lib2-src legend{font-weight:700;padding:0 6px}.lib2-src>.lib2-meta{margin:0 0 6px}" +
+    ".lib2-pick{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:8px}" +
+    ".lib2-pickrow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.lib2-pickrow.gone{border-color:var(--l2-err)}" +
+    ".lib2 .lib2-pickrow input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--brand)}.lib2 .lib2-pickrow input:disabled{cursor:not-allowed}" +
+    ".lib2-pickl{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;font-weight:400}.lib2-pickrow .lib2-err{margin:2px 0 0 32px}" +
+    ".lib2-limit{margin:4px 0 6px}.lib2-limit[hidden]{display:none}.lib2-more{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.lib2-more .lib2-k{margin:0 0 6px}" +
+    ".lib2-pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.dela .lib2 .lib2-btn:disabled{cursor:not-allowed;border-color:var(--line);color:var(--muted)}" +
+    ".lib2-note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lib2-note p{margin:0}.lib2-note ul{margin:0;padding-left:20px}" +
+    ".lib2 .lib2-badge.lib2-ai{background:var(--pink);color:var(--pink-ink)}.lib2-why{flex-basis:100%}.lib2-why summary{cursor:pointer;color:var(--pink-ink);font-weight:700;padding:4px 0;min-height:24px}.lib2-why p{margin:4px 0 0}" +
+    ".lib2-ask{flex-basis:100%;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:4px 0 0}.lib2-ask p{margin:0 0 6px}.lib2-askbtns{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}" +
+    ".lib2-check{display:flex;gap:10px;align-items:center;margin:0 0 12px;min-height:44px}.lib2 .lib2-check input{width:20px;height:20px;accent-color:var(--brand)}.lib2-check label{font-weight:600}" +
+    ".lib2 .lib2-where{display:block}.lib2-srccard{margin:22px 0;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:12px}" +
+    ".lib2-srclist{list-style:none;margin:8px 0 0;padding:0}.lib2-srcrow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib2-srcrow:first-child{border-top:0}" +
+    ".dela .lib2 summary:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    ".dela .lib2 button:focus-visible,.dela .lib2 select:focus-visible,.dela .lib2 input:focus-visible,.dela .lib2 a:focus-visible{outline:2px solid var(--pink-ink);outline-offset:2px}" +
+    "@container (max-width:650px){.lib2-shell{padding:16px 0}.lib2-body{grid-template-columns:minmax(0,1fr);gap:0}.lib2-rail{display:none}.lib2-areapick{display:block}.lib2-search{flex:1 1 100%}" +
+    ".dela .lib2 .lib2-row{flex-wrap:wrap;gap:8px 12px;padding:12px}.lib2-ico,.lib2-chev{display:none}.lib2-rt{flex:1 1 160px}.lib2-tabs{flex:1 1 100%}.lib2-head .lib2-primary{flex:1 1 auto}}" +
+    "@media (forced-colors:active){.dela .lib2 .lib2-area[aria-current=true],.dela .lib2 .lib2-chip[aria-pressed=true]{border:2px solid Highlight}.dela .lib2 .lib2-tab[aria-current=page]{border-bottom-color:Highlight}.lib2 .lib2-badge{border:1px solid CanvasText}" +
+    ".lib2-pickrow,.lib2-note,.lib2-ask,.lib2-srccard,.lib2-src{border:1px solid CanvasText}.lib2-pickrow.gone{border:2px solid Mark}.dela .lib2 .lib2-btn:disabled{color:GrayText;border-color:GrayText}}",
   ].join("");
 
   // Inter for DELA. Fonts must load at the page level to reach inside the shadow root.
@@ -1274,6 +1375,11 @@ D.openTab = function (getUrl, onFail, opts) {
     target: [["circle", 12, 12, 8], ["circle", 12, 12, 3.5], ["path", "M12 12l8-8M17 4h3v3"]],
     wand: [["path", "M4 20L15 9"], ["path", "M13.5 7.5l3 3"], ["path", "M18 3v4M16 5h4"], ["path", "M8 3v2.5M6.75 4.25h2.5"], ["path", "M20 12v2.5M18.75 13.25h2.5"]],
     lock: [["path", "M6 11h12v9H6z"], ["path", "M9 11V8a3 3 0 0 1 6 0v3"]],
+    // Step 109a: the new Library (areas, upload, record)
+    folder: [["path", "M3 6.5h6l2 2h10V19H3z"]],
+    layers: [["path", "M12 3l9 5-9 5-9-5z"], ["path", "M3 13l9 5 9-5"]],
+    upload: [["path", "M12 15V4"], ["path", "M7 9l5-5 5 5"], ["path", "M4 15v5h16v-5"]],
+    video: [["path", "M3 7h12v10H3z"], ["path", "M15 11l6-4v10l-6-4"]],
     grip: [["circle", 9, 6, 1], ["circle", 15, 6, 1], ["circle", 9, 12, 1], ["circle", 15, 12, 1], ["circle", 9, 18, 1], ["circle", 15, 18, 1]],
   };
   var SVG_NS = "http://www.w3.org/2000/svg"; // rules-ok: the SVG namespace name, not a web address DELA calls

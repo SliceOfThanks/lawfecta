@@ -1123,6 +1123,7 @@
   function teamActivityCard() {
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };
     var now = new Date(), today = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    var first = true;
     var dayIn = h("input", { type: "date", id: "act-day", value: today, max: today, "aria-label": "Day" });
     var list = h("div", { id: "act-list" }, h("p", { class: "muted small", text: "Loading..." }));
     var card = h("div", { class: "card", id: "pipe-activity" }, titled("h2", "Team activity", "pipeline_activity"),
@@ -1141,7 +1142,11 @@
     var draw = function () {
       list.style.minHeight = list.offsetHeight ? list.offsetHeight + "px" : "";
       D.clear(list).appendChild(h("p", { class: "muted small", text: "Loading..." }));
-      api.get("/admin/team-activity?day=" + encodeURIComponent(dayIn.value || today)).then(check).then(function (r) {
+      // Fix (2026-12-09): the first read asks for no day, so the server answers with its own today (the site's time zone),
+      // and the Day box takes that day. The browser's date is a day ahead for part of every evening.
+      api.get("/admin/team-activity" + (first ? "" : "?day=" + encodeURIComponent(dayIn.value || today))).then(check).then(function (r) {
+        if (first && r.day) { first = false; today = String(r.day); dayIn.max = today; dayIn.value = today; }
+        first = false;
         D.clear(list);
         list.style.minHeight = "";
         var rows = r.rows || [];

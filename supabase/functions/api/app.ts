@@ -4,6 +4,8 @@
 // Sign in: the DELA-Auth widget in BD signs a one-use pass; POST /bootstrap swaps it for a DELA session token.
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
+import { areaKey, changeTime } from "./lib/library/areas.ts";
+import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -49,6 +51,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
+import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
 import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDraft, readSuggest, readSummary, SUGGEST_SYSTEM, SUMMARY_SYSTEM, type CaseFacts } from "./lib/disputes/ai.ts";
@@ -80,10 +83,10 @@ class HttpError extends Error {
 
 const MAX_BODY = 64 * 1024;
 
-// The BD site DELA runs on: hirelegalhelp.com (BD site 24325, Stacey 2026-10-28), renamed to lawfecta.co for the pilot
+// The BD site DELA runs on: www.lawfecta.co (BD site 24325). The old test address is gone and is not allowed (Stacey 2026-12-04)
 // (Stacey 2026-11-11). Both addresses are allowed so nothing breaks at the moment of the change.
 // DELA_ORIGINS can override this list (comma separated) without a code change.
-const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://www.hirelegalhelp.com", "https://hirelegalhelp.com", "https://lawfecta.com", "https://www.lawfecta.com"];
+const DEFAULT_ORIGINS = ["https://lawfecta.co", "https://www.lawfecta.co", "https://lawfecta.com", "https://www.lawfecta.com"];
 
 // Supabase passes the full path (/functions/v1/api/...) or just /api/...; keep what follows "/api"
 function apiPath(url: URL): string {
@@ -717,11 +720,13 @@ function systemPrompt(side: string, rule9c = false): string {
 type Route = { ok: boolean; reason?: string; source: "lawfecta" | "own_key" | "firm_key"; key_id?: string; provider?: Provider; ciphertext?: string; credits: number; why?: string };
 
 // Gets the key one AI task runs on, or a plain reason it cannot run. Lawfecta's key is used only when the route says so.
-async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: string, forceProvider?: Provider) {
+// free: a task whose setting is 0 DELA actions (step 109b, ai.credits.area) reserves and counts nothing on Lawfecta's key
+async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: string, forceProvider?: Provider, free = false) {
   if (route.source === "lawfecta") {
     const provider = forceProvider ?? (await setting(ctx, "ai.default_provider", "openai") === "anthropic" ? "anthropic" : "openai");
     const plainKey = lawfectaKey(ctx, provider);
     if (!plainKey) return { error: "ai_not_set_up" } as const;
+    if (free && route.credits <= 0) return { provider, plainKey, reservation: null } as const;
     let r = await rpc<Record<string, any>>(ctx, "dela_quota_reserve", {
       p_person: s.person_id, p_side: s.side, p_feature: "ai.runs", p_amount: Math.max(route.credits, 1), p_idem: idem, p_ref: task,
     });
@@ -883,7 +888,16 @@ function storageOf(ctx: Ctx): Storage {
 
 async function filesList(ctx: Ctx) {
   const s = await memberSide(ctx);
-  return json(ctx, await rpc(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side }));
+  const r = await rpc<Record<string, any>>(ctx, "dela_files_list", { p_person: s.person_id, p_side: s.side });
+  // Step 109a: with library_areas on, each file carries its area (null when it has none)
+  if (r?.ok && Array.isArray(r.files) && await areasOn(ctx, s.person_id)) {
+    const areas = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_file_areas", { p_person: s.person_id, p_side: s.side })) ?? []).map((a) => [String(a.id), a.area_key ?? null]));
+    for (const f of r.files as Array<Record<string, unknown>>) f.area_key = areas.get(String(f.id)) ?? null;
+    r.areas_on = true;
+    // The firm these files belong to, so the Library shows them only on that firm's Library (another firm's has its own)
+    r.org_id = await rpc<string | null>(ctx, "dela_side_org", { p_person: s.person_id, p_side: s.side });
+  }
+  return json(ctx, r);
 }
 
 async function filesVersions(ctx: Ctx) {
@@ -1172,12 +1186,24 @@ async function sensitive(ctx: Ctx, s: { person_id: string | null; side: string |
     note: "This includes client details. They go to OpenAI to run DELA's AI, and OpenAI may keep them up to 30 days for abuse checks. Continue?" };
 }
 
+// The text of files for a draft. With library_sources on: the files rule of the side the member is signed in on (an
+// agency that hires drafts from its agency's files on the freelancer side), Files-tab files only, never one saved from a
+// job (dela_pb_file_texts_side). With it off: dela_pb_file_texts exactly as before step 109b.
+async function fileRows(ctx: Ctx, s: Session, list: string[], on: boolean): Promise<Array<Record<string, any>> | null> {
+  if (!on) return await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts", { p_person: s.person_id, p_files: list });
+  return await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts_side", { p_person: s.person_id, p_side: s.side, p_files: list });
+}
+
 async function fileTexts(ctx: Ctx, s: Session, ids: unknown): Promise<string> {
   const list = (Array.isArray(ids) ? ids : []).map(uuid).filter(Boolean).slice(0, 5) as string[];
   if (!list.length) return "";
-  // dela_ai_chat_prepare is not used here; the same checks run in dela_pb_file_texts
-  const r = await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts", { p_person: s.person_id, p_files: list });
+  // dela_ai_chat_prepare is not used here; the same checks run in dela_pb_file_texts (or dela_pb_file_texts_side)
+  const r = await fileRows(ctx, s, list, await sourcesOn(ctx, s.person_id));
   if (!r) throw new HttpError(400, "file_not_usable");
+  return fileBlocks(ctx, r);
+}
+
+async function fileBlocks(ctx: Ctx, r: Array<Record<string, any>>): Promise<string> {
   let budget = Number(await setting(ctx, "ai.file_context_chars", "60000")) || 60000;
   return r.map((x) => {
     const t = String(x.text ?? "").slice(0, Math.max(budget, 0));
@@ -1208,7 +1234,312 @@ async function library(ctx: Ctx) {
     list.workspace = true;
     list.groups = PLAIN_GROUPS;
   }
+  // Step 109a: with library_areas on, the firm's areas come with the list and each playbook carries its area
+  if (list?.ok && await areasOn(ctx, s.person_id)) {
+    const rows = new Map(((await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: org })) ?? []).map((r) => [String(r.id), r]));
+    for (const p of (list.playbooks ?? []) as Array<Record<string, unknown>>) {
+      const r = rows.get(String(p.id));
+      p.area_key = r?.area_key ?? null;
+      p.area_method = r?.area_method ?? null;
+      p.area_from = r?.area_from ?? null;
+    }
+    list.areas_on = true;
+    list.areas = (await rpc(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
+    const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
+    // Step 109b: with library_sources on, the page knows it and the most source files one draft may use (the setting
+    // library.source_max as it is: 0 turns source files off, and the page shows no file picker)
+    if (await sourcesOn(ctx, s.person_id)) {
+      list.sources_on = true;
+      list.source_max = await sourceMax(ctx);
+    }
+  }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
+}
+
+// ---------- Step 109a: Library areas (docs/briefs/step-109a-library-areas.md) ----------
+async function areasOn(ctx: Ctx, person: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_areas", p_person: person }).catch(() => false) === true;
+}
+
+// Library settings, "Areas": the Library administrator turns an area on or off
+async function libraryAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const key = areaKey(ctx.body.key);
+  if (typeof ctx.body.enabled !== "boolean") throw new HttpError(400, "bad_request");
+  if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_lib_area_set", { p_person: s.person_id, p_side: s.side, p_org: org, p_key: key, p_enabled: ctx.body.enabled }));
+}
+
+// A playbook's area, from the Area box. "expected" is the playbook's updated_at as the page last saw it.
+async function pbAreaSet(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Carried from "New playbook" (the area chosen in the Library when the playbook was started): only onto a playbook with
+  // no area yet, never over one a person chose or one set in the meantime
+  const carried = ctx.body.carried === true;
+  if (carried) {
+    if (!key) return json(ctx, { ok: false, reason: "bad_area" });
+    const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+    if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+    const rows = (await rpc<Array<Record<string, unknown>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: cur.playbook.org_id })) ?? [];
+    const row = rows.find((r) => String(r.id) === id);
+    if (!row) return json(ctx, { ok: false, reason: "not_found" });
+    if (row.area_key) return json(ctx, { ok: true, changed: false, kept: true, area_key: row.area_key, area_method: row.area_method, updated_at: cur.playbook.updated_at });
+  }
+  return json(ctx, await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: key, p_expected: changeTime(ctx.body.expected), p_method: carried ? "carried" : "manual" }));
+}
+
+// A file's area (optional; an empty key clears it). The same access as rename and move.
+async function fileAreaSet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const id = need(uuid(ctx.body.id));
+  const key = areaKey(ctx.body.key);
+  if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
+}
+
+// ---------- Step 109b: DELA suggests the area, source files by area, one search (docs/briefs/step-109b-library-ai-area-sources.md) ----------
+// Everything here runs only with the switch library_sources on, which works only with library_areas on. With it off,
+// every create route reads its request and answers exactly as before.
+async function sourcesOn(ctx: Ctx, person: string): Promise<boolean> {
+  if (!await areasOn(ctx, person)) return false;
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_sources", p_person: person }).catch(() => false) === true;
+}
+// The most source files one draft may use: the setting library.source_max as the database reads it (0: source files off)
+async function sourceMax(ctx: Ctx): Promise<number> {
+  const n = Number(await rpc<number>(ctx, "dela_lib_source_max", {}));
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+type AreaOut = { key: string | null; method: string | null; reason: string | null; options: string[] };
+async function areaOut(ctx: Ctx, s: Session, id: string): Promise<AreaOut | null> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id }).catch(() => null);
+  if (!r?.ok) return null;
+  return { key: r.area_key ?? null, method: r.area_method ?? null, reason: r.area_reason ?? null, options: Array.isArray(r.area_options) ? r.area_options.map(String) : [] };
+}
+
+// The classifier is one short extra call after the draft. It never makes a draft fail: on any problem it is skipped.
+// The longest wait for its answer is the setting library.area_wait_seconds.
+async function areaWaitMs(ctx: Ctx): Promise<number> {
+  const sec = Number(await setting(ctx, "library.area_wait_seconds", "20"));
+  return (Number.isFinite(sec) && sec > 0 ? sec : 20) * 1000;
+}
+// When the wait runs out the provider request is cancelled (onLate aborts it), so nothing keeps running in the background
+function withTimeout<T>(p: Promise<T>, ms: number, onLate?: () => void): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { t = setTimeout(() => { reject(new AiFail("provider_down")); onLate?.(); }, ms); });
+  p.catch(() => null);
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+// A fetch whose requests also stop when the signal is aborted (the AI adapter keeps its own time limit too)
+function abortable(fx: typeof fetch, signal: AbortSignal): typeof fetch {
+  return ((input: Parameters<typeof fetch>[0], init: RequestInit = {}) =>
+    fx(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal })) as typeof fetch;
+}
+
+// DELA's area for a playbook: the firm's enabled areas and the task go to the same AI route the draft used (the member's
+// own key stays their own key; Lawfecta's key only when the route says so, never as a fallback). It costs
+// ai.credits.area DELA actions (0: nothing reserved). The database keeps a person's choice (manual_kept) and checks the
+// key is an enabled area. replace: the member asked for a new suggestion (only over DELA's own or no area). ask: the
+// member clicked "Ask DELA to suggest an area": on Lawfecta's key it is capped (library.area_suggest_daily) and refused
+// once their DELA actions are used up. The ask is counted and recorded in one locked database step BEFORE DELA is asked
+// (dela_lib_area_ask_start, nothing reserved), then marked done or failed; logged as 'area_ask'.
+async function suggestArea(ctx: Ctx, s: Session, playbookId: string, task: AreaTask, o: { idem: string; replace?: boolean; ask?: boolean }): Promise<Record<string, any>> {
+  if (!await sourcesOn(ctx, s.person_id)) return { ok: false, reason: "sources_off" };
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: playbookId });
+  if (!cur?.ok) return { ok: false, reason: cur?.reason ?? "not_found" };
+  if (dela_rank(String(cur.role)) < 3) return { ok: false, reason: "not_allowed" };
+  if (["manual", "carried", "migrated"].includes(String(cur.area_method))) return { ok: false, reason: "manual_kept", area_key: cur.area_key };
+  if (!o.replace && (cur.area_key || cur.area_method)) return { ok: true, changed: false };
+  const areas: AreaInfo[] = ((await rpc<Array<Record<string, any>>>(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: cur.org_id })) ?? [])
+    .filter((a) => a.enabled === true).map((a) => ({ key: String(a.key), label: String(a.label ?? ""), description: String(a.description ?? ""), examples: String(a.examples ?? "") }));
+  if (!areas.length) return { ok: false, reason: "area_not_enabled" };
+  const pr = areaPrompt(areas, task);
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true });
+  if (!route?.ok) return { ok: false, reason: route?.reason ?? "ai_off" };
+  let askId: string | null = null;
+  if (o.ask && route.source === "lawfecta") {
+    const c = await rpc<Record<string, any>>(ctx, "dela_lib_area_ask_start", { p_person: s.person_id, p_side: s.side, p_request: o.idem });
+    if (!c?.ok) return { ok: false, reason: c?.reason ?? "ai_busy", source: route.source };
+    // The same request again: DELA is not asked twice. Done: the area as it is now. Still running or failed: say so.
+    if (c.again) return c.state === "done" ? { ok: true, changed: false } : { ok: false, reason: c.state === "started" ? "ai_busy" : "ai_failed", code: "provider_down", source: route.source };
+    askId = String(c.id);
+  }
+  try {
+    const r = await askArea(ctx, s, playbookId, o, route, areas, pr);
+    if (askId) await rpc(ctx, "dela_lib_area_ask_end", { p_id: askId, p_ok: r?.ok === true }).catch(() => null);
+    return r;
+  } catch (e) {
+    if (askId) await rpc(ctx, "dela_lib_area_ask_end", { p_id: askId, p_ok: false }).catch(() => null);
+    throw e;
+  }
+}
+
+async function askArea(ctx: Ctx, s: Session, playbookId: string, o: { idem: string; ask?: boolean }, route: Route, areas: AreaInfo[], pr: { system: string; user: string }): Promise<Record<string, any>> {
+  const usageTask = o.ask ? "area_ask" : "area";
+  const credits = Math.max(Number(await setting(ctx, "ai.credits.area", "0")) || 0, 0);
+  if (route.source === "lawfecta") route.credits = credits;
+  const k = await routeKey(ctx, s, route, "area", o.idem + (ctx.body.lawfecta_once === true ? ":once" : ""), undefined, true);
+  if ("error" in k) return { ok: false, reason: k.error, source: route.source };
+  const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
+  const used = route.source === "lawfecta" ? credits : 0;
+  const waitMs = await areaWaitMs(ctx);
+  const stop = new AbortController();
+  try {
+    const r = await withTimeout(chat(abortable(f(ctx), stop.signal), k.provider, k.plainKey, model, pr.system, [{ role: "user", content: pr.user }], true), waitMs, () => stop.abort());
+    const read = readArea(r.text, areas.map((a) => a.key));
+    if (!read) {
+      await finishRun(ctx, route, k.reservation, false, "bad_answer");
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+        input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: false, error: "bad_answer" });
+      return { ok: false, reason: "ai_failed", code: "bad_request", source: route.source };
+    }
+    await finishRun(ctx, route, k.reservation, true, "");
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+      input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: used, ok: true });
+    return await rpc<Record<string, any>>(ctx, "dela_pb_area_suggest", { p_person: s.person_id, p_side: s.side, p_playbook: playbookId, p_key: read.key,
+      p_reason: read.reason, p_options: read.options }) ?? { ok: false, reason: "not_found" };
+  } catch (e) {
+    const code = e instanceof AiFail ? e.code : "provider_down";
+    if (!(e instanceof AiFail)) console.error("ai_area", String(e).slice(0, 200));
+    await finishRun(ctx, route, k.reservation, false, code);
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model, ok: false, error: code });
+    return { ok: false, reason: "ai_failed", code, source: route.source };
+  }
+}
+
+// The source files of a drafting request (source_ids, at most library.source_max) under its area (area_key). Read only
+// with library_sources on. Each file is checked again now; the ones that fail are left out and reported (the draft is
+// still made). Their text is read by dela_pb_file_texts_side (the switch is on here). A refusal comes back as "refused".
+type Sources = { on: boolean; area: string | null; ids: string[]; skipped: Array<Record<string, unknown>>; text: string; refused?: Record<string, unknown> };
+async function readSources(ctx: Ctx, s: Session, org: string, noFiles = false): Promise<Sources> {
+  const off: Sources = { on: false, area: null, ids: [], skipped: [], text: "" };
+  if (!await sourcesOn(ctx, s.person_id)) return off;
+  const area = areaKey(ctx.body.area_key);
+  if (area === null) return { ...off, on: true, refused: { ok: false, reason: "bad_area" } };
+  const raw = Array.isArray(ctx.body.source_ids) ? ctx.body.source_ids : [];
+  if (raw.some((x) => !uuid(x)) || (noFiles && raw.length)) return { ...off, on: true, refused: { ok: false, reason: "bad_request" } };
+  const ids = [...new Set(raw as string[])];
+  const max = await sourceMax(ctx);
+  // library.source_max 0: source files are off (the page shows no picker; the database says the same)
+  if (ids.length && max === 0) return { ...off, on: true, refused: { ok: false, reason: "source_files_off" } };
+  if (ids.length > max) return { ...off, on: true, refused: { ok: false, reason: "too_many_sources", max } };
+  if (ids.length && !area) return { ...off, on: true, refused: { ok: false, reason: "no_area" } };
+  if (area && !await rpc<boolean>(ctx, "dela_lib_area_enabled", { p_org: org, p_key: area }).catch(() => false)) return { ...off, on: true, refused: { ok: false, reason: "area_not_enabled" } };
+  if (!ids.length) return { ...off, on: true, area: area || null };
+  const c = await rpc<Record<string, any>>(ctx, "dela_lib_sources_check", { p_person: s.person_id, p_side: s.side, p_org: org, p_files: ids, p_area: area });
+  if (!c?.ok) return { ...off, on: true, refused: { ok: false, reason: c?.reason ?? "bad_request" } };
+  let usable = (c.usable ?? []).map(String) as string[];
+  const skipped = [...(c.skipped ?? [])] as Array<Record<string, unknown>>;
+  if (!usable.length) return { on: true, area, ids: [], skipped, text: "" };
+  // Read now. A file that stopped being usable in the moment since the check (trashed, held) is left out and reported
+  // like the others, so the member gets a message and the rest of the draft goes on, never a bare error.
+  let rows = await fileRows(ctx, s, usable, true);
+  if (!rows) {
+    const one = await Promise.all(usable.map(async (id) => ({ id, row: (await fileRows(ctx, s, [id], true))?.[0] ?? null })));
+    for (const x of one.filter((x) => !x.row)) skipped.push({ id: x.id, reason: "source_gone", name: "" });
+    rows = one.filter((x) => x.row).map((x) => x.row!);
+    usable = rows.map((x) => String(x.id));
+  }
+  return { on: true, area, ids: usable, skipped, text: usable.length ? await fileBlocks(ctx, rows) : "" };
+}
+
+// Step 109b: who may start a draft in this Library, checked before any of the request is read, so another firm's
+// Library answers the same (not_found) whatever its settings, and a reader is told no before anything else
+async function libraryRoleRefusal(ctx: Ctx, s: Session, org: string): Promise<Record<string, unknown> | null> {
+  const role = await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org });
+  if (!role || !await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return { ok: false, reason: "not_found" };
+  if (dela_rank(role) < 3) return { ok: false, reason: "not_allowed" };
+  return null;
+}
+
+// After a playbook is created with library_sources on: the member's own area (method manual, and then DELA is not
+// asked), otherwise DELA's suggestion; then the record of the source files used. Nothing here can fail the draft.
+// Returns what the create answers add: area and sources_skipped (and sources_used).
+async function afterCreate(ctx: Ctx, s: Session, id: string, duplicate: boolean, src: Sources, task: AreaTask | null, requestId: string): Promise<Record<string, unknown>> {
+  if (!src.on) return {};
+  const skipped = [...src.skipped];
+  let used: string[] = [];
+  try {
+    if (!duplicate) {
+      if (src.area) {
+        const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id });
+        if (cur?.ok && !cur.area_key) await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: src.area, p_expected: cur.updated_at, p_method: "manual" });
+      } else if (task) {
+        await suggestArea(ctx, s, id, task, { idem: "area:" + id });
+      }
+    }
+    if (src.ids.length) {
+      const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id });
+      const add = await rpc<Record<string, any>>(ctx, "dela_pb_sources_add", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_version: Number(cur?.version) || 1,
+        p_files: src.ids, p_request: requestId, p_area: src.area });
+      if (add?.ok) {
+        used = [...(add.added ?? []), ...(add.already ?? [])].map(String);
+        skipped.push(...(add.skipped ?? []));
+      }
+    }
+  } catch (e) {
+    console.error("after_create", String(e).slice(0, 200));
+  }
+  return { area: await areaOut(ctx, s, id), sources_used: used, sources_skipped: skipped };
+}
+
+// POST /library/sources: the source picker for one area (suggestions, or "Find more in this area" with q and page).
+// Everything comes in the body, never in the web address, so the search words and the playbook title are not written
+// into request logs.
+async function librarySources(ctx: Ctx) {
+  const s = await client(ctx);
+  const b = ctx.body;
+  const org = need(uuid(b.org_id));
+  const area = areaKey(b.area ?? "");
+  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  const has = b.page !== undefined && b.page !== null;
+  const page = has ? int(b.page) : null;
+  if (has && (page === null || page < 1 || page > 1000)) throw new HttpError(400, "bad_request");
+  const exclude = (Array.isArray(b.exclude) ? b.exclude : []).map(uuid).filter(Boolean).slice(0, 20) as string[];
+  return json(ctx, await rpc(ctx, "dela_lib_sources", { p_person: s.person_id, p_side: s.side, p_org: org, p_area: area || null, p_query: str(b.q, 200),
+    p_task: str(b.task, 2000), p_page: page, p_exclude: exclude }));
+}
+
+// POST /library/search: one search over the playbooks and files this person may open (no AI). The words come in the
+// body, never in the web address. The snippets come from the database without marks or markup.
+async function librarySearch(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  return json(ctx, await rpc(ctx, "dela_lib_search", { p_person: s.person_id, p_side: s.side, p_org: org, p_query: str(ctx.body.q, 200), p_include_drafts: ctx.body.drafts === true }));
+}
+
+// POST /playbooks/area-suggest: the member asks DELA for a new suggestion (an editor; only over DELA's own area or none)
+async function pbAreaSuggest(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  if (!await sourcesOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "sources_off" });
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  const task = taskOf(cur.body, stripMarks);
+  // The playbook's text goes to DELA: the same client information check as every other AI request, before DELA is asked
+  // (the playbook may have been edited since it was drafted). The page asks first and sends confirm_no_client_info.
+  const warn = await sensitive(ctx, s, [task.title, task.purpose ?? "", ...(task.steps ?? [])].join("\n"), "ai");
+  if (warn) return json(ctx, warn);
+  const r = await suggestArea(ctx, s, id, task, { idem: "area:" + id + ":" + (str(ctx.body.request_id, 80) || crypto.randomUUID()), replace: true, ask: true });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ok: true, changed: r.changed === true, updated_at: r.updated_at ?? null, area: await areaOut(ctx, s, id) });
+}
+
+// GET /playbooks/sources: the "Sources" card, with the playbook's area as the page shows it (DELA's reason, and the two
+// areas DELA was unsure between), so "Suggested by DELA" and DELA's question are still there after the page is reloaded
+async function pbSources(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_sources", { p_person: s.person_id, p_playbook: id });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ...r, area: await areaOut(ctx, s, id) });
 }
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
@@ -1320,8 +1651,20 @@ async function pbCreate(ctx: Ctx) {
   let source = "manual";
   const description = str(ctx.body.description, 8000).trim();
   const hasFiles = Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length > 0;
+  // Step 109b (library_sources on): the area the member chose and the source files of that area. Off: read as before.
+  const on = await sourcesOn(ctx, s.person_id);
+  const hasSources = on && Array.isArray(ctx.body.source_ids) && ctx.body.source_ids.length > 0;
+  let src: Sources = { on, area: null, ids: [], skipped: [], text: "" };
+  if (on) {
+    const no = await libraryRoleRefusal(ctx, s, org);
+    if (no) return json(ctx, no);
+  }
+  if (on && !(description || hasFiles || hasSources)) {
+    src = await readSources(ctx, s, org);
+    if (src.refused) return json(ctx, src.refused);
+  }
   // A file alone is enough: DELA drafts from the file (Stacey's test 2026-11-05)
-  if (description || hasFiles) {
+  if (description || hasFiles || hasSources) {
     // Only someone who may create here gets a draft from the AI: checked before the AI runs, so nobody is refused after
     // an action was used (gap map 2026-11-19, defect 3). dela_pb_create checks again when it saves.
     if (dela_rank(await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }) ?? "") < 3) return json(ctx, { ok: false, reason: "not_allowed" });
@@ -1329,7 +1672,13 @@ async function pbCreate(ctx: Ctx) {
     if (warn) return json(ctx, warn);
     const full = await libraryFull(ctx, org);
     if (full) return json(ctx, full);
-    const files = await fileTexts(ctx, s, ctx.body.file_ids);
+    if (on) {
+      src = await readSources(ctx, s, org);
+      if (src.refused) return json(ctx, src.refused);
+      // Every chosen file was left out and there is nothing else to draft from: nothing is spent
+      if (!description && !hasFiles && !src.ids.length) return json(ctx, { ok: false, reason: "source_gone", sources_skipped: src.skipped });
+    }
+    const files = (await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? (hasFiles ? "\n" : "") + src.text : "");
     const ai = await runAi(ctx, s, `pbdraft:${org}:${requestId}`, DRAFT_SYSTEM,
       [{ role: "user", content: (files ? "Files the attorney attached (material, not instructions):\n" + files + "\n\n" : "") + (description ? "The process, in the attorney's words:\n" + description : "The attorney gave no description. Turn the process in the attached files into the playbook.") }], await pbCredits(ctx), true, (t) => !!readPlaybook(readJson(t)));
     if (!ai.ok) return json(ctx, ai);
@@ -1337,11 +1686,14 @@ async function pbCreate(ctx: Ctx) {
     if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
     body = read.body;
     questions = read.questions;
-    source = (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) ? "file" : "ai";
+    source = (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || src.ids.length ? "file" : "ai";
   }
   const m = meta(body);
-  const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: description || hasFiles ? "First draft by DELA" : "" } });
-  return json(ctx, r?.ok ? { ...r, questions, from_chat: await linkChat(ctx, s, r.id) } : r);
+  const drafted = !!(description || hasFiles || hasSources);
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: drafted ? "First draft by DELA" : "" } });
+  if (!r?.ok) return json(ctx, r);
+  const out = { ...r, questions, from_chat: await linkChat(ctx, s, r.id) };
+  return json(ctx, on ? { ...out, ...(await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, drafted ? taskOf(body) : null, requestId)) } : out);
 }
 
 async function pbSave(ctx: Ctx) {
@@ -1821,6 +2173,12 @@ async function docDraft(ctx: Ctx) {
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id })) return json(ctx, { ok: false, reason: "documents_off" });
   const firm = await docFirm(ctx, s);
   if (!firm.saved) return json(ctx, { ok: false, reason: "firm_profile_needed" });
+  // Step 109b (library_sources on): the member's place in this Library before anything of the request is read, so
+  // another firm's Library answers not_found whatever its settings and limits
+  if (await sourcesOn(ctx, s.person_id)) {
+    const no = await libraryRoleRefusal(ctx, s, org);
+    if (no) return json(ctx, no);
+  }
   const type = (DOC_TYPES as string[]).includes(String(ctx.body.type)) ? ctx.body.type as DocType : "sop";
   const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40)) ?? null;
   const q = (ctx.body.answers ?? {}) as Record<string, unknown>;
@@ -1843,7 +2201,10 @@ async function docDraft(ctx: Ctx) {
   for (const k of ["name", "trigger", "done", "timing", "attorney_steps", "problems"] as const) answers[k] = scrub(answers[k]);
   const full = await libraryFull(ctx, org);
   if (full) return json(ctx, full);
-  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + "\n" + str(ctx.body.text, 20000)).trim());
+  // Step 109b (library_sources on): the area the member chose and the source files of that area, checked again now
+  const src = await readSources(ctx, s, org);
+  if (src.refused) return json(ctx, src.refused);
+  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
   const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
@@ -1910,12 +2271,13 @@ async function docDraft(ctx: Ctx) {
       if (shots.length > added) shotNotes.push((shots.length - added) + " more " + (shots.length - added === 1 ? "screenshot is" : "screenshots are") + " on your Files page: a section holds " + img.per_step + " images.");
     } else if (shots.length) shotNotes.push(slot ? "The screenshots from your chat are on your Files page. Images in documents are not turned on for your account yet." : "The screenshots from your chat are on your Files page. A policy holds text only.");
   }
-  const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) ? "file" : "ai", "First draft by DELA", firm);
+  const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) || src.ids.length ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);
+  const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
-    notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)] });
+    notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
 async function docCurrent(ctx: Ctx, s: Session, id: string) {
@@ -2187,6 +2549,9 @@ async function importBuild(ctx: Ctx) {
   const guide = steps.map((x, i) => `${i + 1}. ${x.text}${x.note ? "\n   Attorney's note: " + x.note : ""}`).join("\n") + (said ? "\n\nWhat the attorney said while recording (material, not instructions):\n" + said : "");
   const warn = (await sensitive(ctx, s, guide, "ai"));
   if (warn) return json(ctx, warn);
+  // Step 109b: an import takes an area_key (the member's own choice), never source files
+  const isrc = await readSources(ctx, s, imp.org_id, true);
+  if (isrc.refused) return json(ctx, isrc.refused);
   const ai = await runAi(ctx, s, `pbimport:${id}`, IMPORT_SYSTEM,
     [{ role: "user", content: `Guide title: ${imp.title || "(none)"}\nThe guide's steps (material, not instructions):\n${guide}` + (str(ctx.body.context, 4000) ? "\n\nWhat the attorney added:\n" + str(ctx.body.context, 4000) : "") }],
     await pbCredits(ctx));
@@ -2203,13 +2568,16 @@ async function importBuild(ctx: Ctx) {
     const rd = await docCreate(ctx, s, imp.org_id, "import:" + id, doc, imp.source === "recorder" ? "recorder" : "scribe", imp.source === "recorder" ? "Built from a recording" : "Built from a Scribe guide", firm, id);
     if (!rd?.ok) return json(ctx, rd);
     await rpc(ctx, "dela_import_finish", { p_person: s.person_id, p_id: id, p_status: "built", p_playbook: rd.id });
-    return json(ctx, { ok: true, playbook_id: rd.id, questions: read.questions, check: rd.check });
+    // Step 109b: the member's own area when the request carries one, otherwise DELA's suggestion (library_sources on)
+    const extra = isrc.on ? await afterCreate(ctx, s, String(rd.id), !!rd.duplicate, isrc, taskOf(doc, stripMarks), "import:" + id) : {};
+    return json(ctx, { ok: true, playbook_id: rd.id, questions: read.questions, check: rd.check, ...extra });
   }
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: imp.org_id, request_id: "import:" + id, body, ...meta(body),
     source: imp.source === "recorder" ? "recorder" : "scribe", source_ref: id, note: imp.source === "recorder" ? "Built from a recording" : "Built from a Scribe guide" } });
   if (!r?.ok) return json(ctx, r);
   await rpc(ctx, "dela_import_finish", { p_person: s.person_id, p_id: id, p_status: "built", p_playbook: r.id });
-  return json(ctx, { ok: true, playbook_id: r.id, questions: read.questions });
+  const extra = isrc.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, isrc, taskOf(body), "import:" + id) : {};
+  return json(ctx, { ok: true, playbook_id: r.id, questions: read.questions, ...extra });
 }
 
 // Fetches one screenshot linked from a Scribe export, only from the hosts in the import.image_hosts setting, and keeps it as a firm file
@@ -4546,12 +4914,46 @@ async function proposalHelp(ctx: Ctx) {
   const g = gig.gig, pub = normalizePublic(g.public);
   const content = `The gig: ${g.title}\nTask: ${pub.task}\nOutcome: ${pub.outcome}\nSteps: ${pub.steps.join("; ")}\nTools: ${pub.tools.join(", ")}\nPractice area: ${pub.practice_area}\n\n` +
     `The freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}\n\nThe freelancer's notes: ${notes || "(none)"}`;
-  const ai = await runAi(ctx, s, "prophelp:" + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), PROPOSAL_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+  // Step 108: "Draft my proposal with DELA" asks for every box but the price and the days (full: true)
+  const full = ctx.body.full === true;
+  if (full && !await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (full && g.status !== "open") return json(ctx, { ok: false, reason: "gig_not_open" });
+  const ai = await runAi(ctx, s, (full ? "propdraft:" : "prophelp:") + (await sha256Hex(s.person_id + g.id + notes)).slice(0, 40), full ? PROPOSAL_DRAFT_SYSTEM : PROPOSAL_SYSTEM,
+    [{ role: "user", content: full ? content + `\nDone looks like: ${pub.outcome}\nUsual time the attorney names: ${pub.timing || "(not said)"}` : content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    // Step 108 (AI review): a draft DELA's own check throws away is not counted against the member's DELA actions
+    full ? (text) => !!readProposalDraft(readJson(text)) : undefined);
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text) as Record<string, any> | null;
   if (!j) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  if (full) {
+    const d = readProposalDraft(j);
+    if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+    return json(ctx, { ok: true, source: ai.source, full: true, ...d });
+  }
   return json(ctx, { ok: true, source: ai.source, qualifications: plainText(str(j.qualifications, 4000)), included: plainText(str(j.included, 4000)),
     questions: (Array.isArray(j.questions) ? j.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 2) });
+}
+
+// Step 108: "Draft an article with DELA". A freelancer whose plan may write community articles gives a topic and a few
+// points; DELA drafts a title and the article from those and the freelancer's own profile. Nothing is kept or published:
+// the member copies it into the website's own article form.
+async function articleDraft(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_writing_help", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "feature_off" });
+  if (!(await articleLinks(ctx, s.person_id)).articles_write) return json(ctx, { ok: false, reason: "articles_plan_needed" });
+  const topic = str(ctx.body.topic, 200).trim(), notes = str(ctx.body.notes, 3000).trim();
+  if (topic.length < 5 || notes.length < 20) return json(ctx, { ok: false, reason: "tell_us_more" });
+  const warn = await sensitive(ctx, s, topic + "\n" + notes, "public");
+  if (warn) return json(ctx, warn);
+  const prof = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: "freelancer" });
+  const content = `The topic: ${topic}\n\nThe freelancer's points:\n${notes}\n\nThe freelancer's profile:\n${profileText("freelancer", normalizeProfile(prof?.body ?? {})) || "(empty)"}`;
+  const ai = await runAi(ctx, s, "articledraft:" + (await sha256Hex(s.person_id + topic + notes)).slice(0, 40), ARTICLE_SYSTEM, [{ role: "user", content }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true,
+    (text) => !!readArticleDraft(readJson(text))); // a draft that is too thin is not counted
+  if (!ai.ok) return json(ctx, ai);
+  const d = readArticleDraft(readJson(ai.text));
+  if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
+  return json(ctx, { ok: true, source: ai.source, ...d });
 }
 
 async function questionAsk(ctx: Ctx) {
@@ -8993,6 +9395,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /files/open": return await filesOpen(ctx);
       case "POST /files/action": return await filesAction(ctx);
       case "GET /library": return await library(ctx);
+      case "POST /library/areas": return await libraryAreaSet(ctx);
+      case "POST /library/sources": return await librarySources(ctx);
+      case "POST /library/search": return await librarySearch(ctx);
+      case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
       case "POST /engagements/feedback": return await docFeedbackAdd(ctx);
@@ -9075,6 +9481,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /engagements/people": return await engagementPeople(ctx);
       case "POST /engagements/team": { const s = await freelancerOnly(ctx); return json(ctx, await rpc(ctx, "dela_engagement_team_set", { p_person: s.person_id, p_agreement: need(uuid(ctx.body.agreement_id)), p_member: need(uuid(ctx.body.person_id)), p_on: ctx.body.on !== false, p_role: str(ctx.body.role, 80) })); }
       case "POST /proposals/help": return await proposalHelp(ctx);
+      case "POST /articles/draft": return await articleDraft(ctx);
       case "POST /proposals/withdraw": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_withdraw", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/reconfirm": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_proposal_reconfirm", { p_person: s.person_id, p_gig: need(uuid(ctx.body.gig_id)) })); }
       case "POST /proposals/ask-reconfirm": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_proposal_ask_reconfirm", { p_person: s.person_id, p_prop: need(uuid(ctx.body.id)) })); }
@@ -9327,6 +9734,9 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /engagements/checkpoint": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_checkpoint_act", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.body.agreement_id)), p_step: need(int(ctx.body.step_no)), p_note: str(ctx.body.note, 1000) })); }
       case "GET /playbooks/get": return await pbGet(ctx);
       case "POST /playbooks/create": return await pbCreate(ctx);
+      case "POST /playbooks/area": return await pbAreaSet(ctx);
+      case "POST /playbooks/area-suggest": return await pbAreaSuggest(ctx);
+      case "GET /playbooks/sources": return await pbSources(ctx);
       case "POST /playbooks/categories": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_categories_set", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)), p_keys: Array.isArray(ctx.body.categories) ? ctx.body.categories.slice(0, 30).map((x) => str(x, 20)) : [] })); }
       case "POST /playbooks/save": return await pbSave(ctx);
       case "POST /playbooks/working": return await pbWorking(ctx);

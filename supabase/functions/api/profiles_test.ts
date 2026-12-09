@@ -143,7 +143,7 @@ Deno.test("fill from the listing: only the mapped fields leave BD; a refused key
   assertEquals(r.fields.state, "TX");
   assertEquals(r.fields.website, "https://lancerlegal.com");
   assertEquals(r.fields.software, ["Clio", "Word"]);
-  assertEquals(r.fields.photo_url, "https://hirelegalhelp.com/pictures/profile/fran.jpg");
+  assertEquals(r.fields.photo_url, "https://www.lawfecta.co/pictures/profile/fran.jpg");
   const all = JSON.stringify(r);
   assert(!all.includes("4111") && !all.includes("private@login.invalid") && !all.includes("revenue"), "nothing outside the map is returned");
   assert(bdCalls.at(-1)!.url.endsWith("/api/v2/user/get/" + fl.bd));
