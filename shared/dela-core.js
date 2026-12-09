@@ -455,6 +455,17 @@
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
       manual_kept: "The area a person chose stays. DELA does not replace it.",
       areas_off: "Library areas are not turned on.",
+      sources_off: "Source files are not turned on.",
+      search_off: "Search inside files is not turned on.",
+      no_area: "Choose an area to see relevant files.",
+      too_many_sources: "Choose fewer source files.",
+      source_gone: "This file is no longer available. Remove it or choose another.",
+      source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
+      source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
+      source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
+      source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
+      bad_version: "That version of the playbook is not there. Reload the page and try again.",
     };
     return map[code] || "That did not work (" + code + ").";
   };

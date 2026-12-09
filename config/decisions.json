@@ -1931,6 +1931,56 @@
           "note": "The rest go with the next read."
         }
       ]
+    },
+    {
+      "title": "Library",
+      "items": [
+        {
+          "key": "library.source_suggestions",
+          "label": "Source files DELA suggests once an area is chosen",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: at most three suggestions)",
+          "note": "The best matches in the chosen area, before the member searches. \"Find more in this area\" shows the rest."
+        },
+        {
+          "key": "library.source_max",
+          "label": "Source files a member can choose for one draft",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: up to three selected files for this release)",
+          "note": "A request with more is refused. The server checks each file again when DELA drafts."
+        },
+        {
+          "key": "library.source_page",
+          "label": "Files on one page of \"Find more in this area\"",
+          "value": 10,
+          "unit": "files",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "A short list with pages, as the handoff asks."
+        },
+        {
+          "key": "library.search_max",
+          "label": "Results in each group (Playbooks, Files) of one Library search",
+          "value": 50,
+          "unit": "results",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "More matches show \"More results: add a word to narrow the search\"."
+        },
+        {
+          "key": "ai.credits.area",
+          "label": "DELA actions for one area suggestion",
+          "value": 0,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for)",
+          "note": "Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key."
+        }
+      ]
     }
   ],
   "switches": [
@@ -2073,6 +2123,11 @@
       "key": "library_areas",
       "label": "The new Library: browse by area and status, one search, Library areas (step 109a)",
       "gate": "Stacey reviews it on the test site (step 109a)"
+    },
+    {
+      "key": "library_sources",
+      "label": "Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109b)"
     },
     {
       "key": "library_workspace",
