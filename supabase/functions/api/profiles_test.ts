@@ -501,6 +501,12 @@ Deno.test("step 107: the website listing photo is the DELA photo by itself, and 
     sitePictures.set(SITE + "/pictures/profile/pimage-2384-238-photo.webp", webp);
     r = (await call("GET", "/profile", lia.token)).body;
     assert(r.body.photo_file.endsWith(".webp"), "a WEBP listing photo given by file name comes in: " + r.body.photo_file);
+    // The website's real answer (connector report 2026-12-09): image_main_file holds the whole address on the site
+    const byName = r.body.photo_file;
+    BD_RECORD.image_main_file = SITE + "/pictures/profile/pimage-2384-238-photo.webp";
+    r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.includes("/listing-") && r.body.photo_file.endsWith(".webp"), "a whole address on the website is read too: " + r.body.photo_file);
+    assertEquals(r.body.photo_file, byName, "the same picture is the same copy, however the address is written");
     // A picture on another website is never fetched
     BD_RECORD.image_main_file = "https://evil.example/x.jpg";
     const m = pictureCalls.length;
