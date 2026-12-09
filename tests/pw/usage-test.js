@@ -237,8 +237,73 @@ const ATT = 4200, TEAM = 4201;
     await meterHas("None left this month");
     m6 = await meter(p);
     ok(m6.text === "DELA actions 100% used None left this month", "at the limit the freelancer meter says none left: " + m6.text);
-    // Collapsed: the ring
     await flSet(12);
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("12 of " + flLimit + " this month");
+    // AI review of step 110: the box moves after an ordinary request, with no switch of side and no reload. The count
+    // changes behind the page's back; the page's own copy still says 12 until the request has gone out.
+    await p.waitForTimeout(1600);
+    await flSet(30);
+    let usageReads = 0;
+    const countReads = (req) => { if (/\/usage(\?|$)/.test(req.url()) && req.method() === "GET") usageReads++; };
+    p.on("request", countReads);
+    await dela(p).locator("button.bell").first().click();
+    await dela(p).getByRole("button", { name: "Mark all read", exact: true }).click();
+    await meterHas("30 of " + flLimit + " this month");
+    m6 = await meter(p);
+    ok(m6.text === flSays(30) && !(await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))), "after \"Mark all read\" the freelancer meter reads the count again, with no switch of side and no reload: " + m6.text);
+    await p.waitForTimeout(1500);
+    ok(usageReads === 1, "one request made one read of the count (" + usageReads + ")");
+    p.off("request", countReads);
+    // A slow freelancer count that arrives after the switch to Attorney never shows on the attorney side
+    await flSet(7);
+    let held = 0;
+    await p.route("**/api/usage*", async (r) => { held++; await new Promise((res) => setTimeout(res, 2500)); await r.continue(); });
+    await dela(p).locator("button.bell").first().click();
+    await dela(p).getByRole("button", { name: "Mark all read", exact: true }).click();
+    await p.waitForFunction(() => true, null, { timeout: 1000 });
+    await p.waitForTimeout(1500);
+    await side("Attorney");
+    const seen = [];
+    for (let i = 0; i < 16; i++) { const mm = await meter(p); if (!mm.hidden) seen.push(mm.text); await p.waitForTimeout(300); }
+    await p.unroute("**/api/usage*");
+    ok(held > 0 && seen.length > 0 && seen.every((x) => x === "DELA actions 80% used 40 of 50 this month"), "a late freelancer count never shows on the attorney side (" + held + " held, saw: " + [...new Set(seen)].join(" | ") + ")");
+    await side("Freelancer");
+    await meterHas("7 of " + flLimit + " this month");
+    await flSet(12);
+    await side("Attorney"); await side("Freelancer");
+    await meterHas("12 of " + flLimit + " this month");
+    // Folded: the ring, as on the attorney side
+    await click(p, "Collapse sidebar");
+    await shown(p, ".nl-side.mini .nl-usage:not([hidden])");
+    m6 = await meter(p);
+    ok(m6.ringShown && !m6.barShown && m6.ringText === Math.round(1200 / flLimit) + "%" && m6.w === 44 && m6.tip === "DELA actions: 12 of " + flLimit + " this month (" + Math.round(1200 / flLimit) + "% used)", "folded, the freelancer meter is a 44-pixel ring that says " + m6.ringText);
+    await dela(p).getByRole("button", { name: "Expand sidebar", exact: true }).click();
+    await shown(p, ".nl-side:not(.mini) .nl-usage:not([hidden])");
+    // A phone: first item of the More menu
+    await p.setViewportSize({ width: 390, height: 844 });
+    await dela(p).locator(".nl-bar").getByRole("button", { name: "More", exact: true }).click();
+    await shown(p, ".nl-sheet .nl-usage:not([hidden])");
+    m6 = await meter(p, ".nl-sheet");
+    ok(m6.text === flSays(12) && await inShadow(p, (root) => root.querySelectorAll(".nl-sheet button")[1].classList.contains("nl-usage")), "on a phone the freelancer meter is the first item of the More menu: " + m6.text);
+    await dela(p).locator(".nl-sheet .nl-usage").click();
+    await waitFor(p, "DELA actions this month");
+    await p.setViewportSize({ width: 1200, height: 900 });
+    // The count cannot be read: the box stays hidden. The switch off: the box is gone.
+    await p.route("**/api/usage*", (r) => r.abort());
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+    await shown(p, ".nl-side"); await text(p);
+    if (await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))) await side("Freelancer");
+    await p.waitForTimeout(1500);
+    ok((await meter(p)).hidden, "when the freelancer count cannot be read the box stays hidden");
+    await p.unroute("**/api/usage*");
+    await sql("update feature_switches set state = 'off' where key = 'usage_sidebar_fl'; select 1");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
+    await shown(p, ".nl-side"); await text(p);
+    if (await inShadow(p, (root) => root.querySelector(".nl-side").innerText.includes("Talent"))) await side("Freelancer");
+    await p.waitForTimeout(800);
+    ok(await inShadow(p, (root) => !root.querySelector(".nl-usage")), "with the freelancer switch off again the box is gone");
+    await sql("update feature_switches set state = 'everyone' where key = 'usage_sidebar_fl'; select 1");
     // Each side has its own switch: attorney off and freelancer on
     await sql("update feature_switches set state = 'off' where key = 'usage_sidebar'; select 1");
     await openFl();
@@ -251,6 +316,7 @@ const ATT = 4200, TEAM = 4201;
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
     await shown(p, ".nl-side .nl-usage:not([hidden])");
     for (const k of Object.keys(nlWas)) await sql(`update feature_switches set state = '${nlWas[k]}' where key = '${k}'; select 1`);
+    await sql(`delete from quota_usage where person_id = '${ids.att}' and side = 'freelancer' and feature_key = 'ai.runs'; select 1`);
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library`);
     t = await waitFor(p, "DELA actions: 40 of 50 this month");
     ok(await inShadow(p, (root) => !root.querySelector(".nl-usage") && root.querySelectorAll(".usage-meter").length === 1), "the old layout has no sidebar and keeps the line at the bottom of the page");

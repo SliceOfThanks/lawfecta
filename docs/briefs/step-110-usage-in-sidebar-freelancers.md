@@ -60,3 +60,7 @@ Attorney:
 
 Owner (both sides):
 - Switching between "Attorney" and "Freelancer" changes the box to that side's own count.
+
+## AI review (issue 29, 2026-12-09)
+No Must fix. Security, payments and limits, and data and privacy found nothing. The Tests reviewer listed gaps; done in tests/pw/usage-test.js: the box moves after an ordinary request with no switch of side; one request makes one read of the count; a late freelancer count never shows on the attorney side; the ring and the phone "More" menu on the freelancer side; a failed read keeps the box hidden; the switch off removes it; the test removes its own count. Pilot check 110-4 added.
+Not done, with the reason: a freelancer-only test person and an agency team member. The server reads the count per person and per side and did not change in this step; Stacey's check uses the test freelancer, who owns an agency. Step 18 of the check file compares the owner's two plan limits: they are 50 (Attorney Free) and 200 (Freelancer Plus) today, so the step holds.
