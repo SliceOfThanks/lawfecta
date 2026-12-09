@@ -40,3 +40,5 @@ Read them from the code at 393a743 (app/dela-app.js, admin/dela-admin.js) or fro
 Step 110 (2026-12-09): freelancers and agencies get the same box, behind the switch usage_sidebar_fl. When both switches are on "Everyone", the sentence in "DELA actions and your usage" can speak to everyone: the box is in the left menu above "Settings" on both sides, and each side has its own count.
 
 Now on for everyone (Stacey 2026-12-09: "all users should have the ai sidebar counter"): both switches are on "Everyone". The guide "DELA actions and your usage" can get its sentence now: the count of DELA actions is in the left menu, just above "Settings", as a percentage with "X of Y this month"; on a phone it is the first item under "More"; clicking it opens Settings, Subscription, "Usage & Limits"; attorneys no longer have the line at the bottom of the page.
+
+Done 2026-12-09 by the meter chat, at Stacey's request: the guide "DELA actions and your usage" has the box (migration 0240, guide version 2). Nothing left for the Help Center chat here, except to keep the wording if the guide is rewritten.

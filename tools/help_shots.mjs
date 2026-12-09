@@ -23,7 +23,8 @@ export const SHOTS = [
   { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask DELA", "Library"], menu: true },
   { id: "switching-sides/1", as: BOTH, tab: "home", boxes: ["Attorney", "Freelancer"], within: ".nl-seg" },
   { id: "plans-and-limits/1", as: ATT, tab: "subscription", boxes: ["My Subscription", "Usage & Limits", "Compare Plans"] },
-  { id: "dela-actions-and-usage/1", as: ATT, tab: "usage", boxes: ["DELA actions"] },
+  // Steps 109 and 110: the count is the box in the left menu; the page behind it is Settings, Subscription, Usage & Limits
+  { id: "dela-actions-and-usage/1", as: ATT, tab: "subscription", click: ["Usage & Limits"], boxes: ["DELA actions"], within: ".nl-side" },
   { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI DELA uses"] },
   { id: "ask-dela/1", as: ATT, tab: "delegate", boxes: ["Talk", "Send"] },
   { id: "teach-dela/1", as: ATT, tab: "ai", boxes: ["What DELA knows about you"] },
@@ -173,6 +174,10 @@ async function main() {
     DOCS[k] = row.id;
   }
   await sql(`select dela_ensure_side(${person(BOTH)}, 'freelancer', 'fl_plus', 'staff_grant')`);
+  // The DELA actions box in the left menu (steps 109 and 110), with some use this month so the bar shows
+  await sql(`update feature_switches set state = 'everyone' where key in ('usage_sidebar', 'usage_sidebar_fl'); select 1`);
+  await sql(`insert into quota_usage (person_id, side, feature_key, period_start, used) select ${person(ATT)}, 'attorney', 'ai.runs', dela_period_start('month'), greatest(1, round(coalesce((dela_usage(${person(ATT)}, 'attorney')->'actions'->>'limit')::numeric, 50) * 0.24))
+    on conflict (person_id, side, feature_key, period_start) do update set used = excluded.used; select 1`);
   const browser = await chromium.launch();
   const problems = [];
   try {
