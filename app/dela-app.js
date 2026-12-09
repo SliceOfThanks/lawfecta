@@ -4742,7 +4742,8 @@
 
   var prof = { data: null, body: null, dirty: false, live: false, preview: false, tab: "", sec: "" };
   var tpSelf = false;
-  function openLiveProfile() { prof.live = true; prof.preview = false; talentTab = "overview"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); }
+  // ChatGPT check 2026-12-09: "Preview profile" opens the page as an attorney sees it; "Edit profile" is one click away
+  function openLiveProfile() { prof.live = true; prof.preview = true; talentTab = "overview"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); }
   var profEl = null;
   var READY_WORDS = {
     attorney: { incomplete: "A few profile items are still needed.", verification_pending: "Your profile is complete. Your license check is next.", match_ready: "You are verified. You can post work and hire on DELA.", restricted: "Some actions are paused on your account. Contact the Lawfecta Team." },
@@ -13397,7 +13398,7 @@
         var mode = function (pv) { return function () { if (!!prof.preview === pv) return; prof.preview = pv; draw(); }; };
         el.insertBefore(h("div", { class: "tp-ownbar", id: "tp-self-note" },
           h("div", { class: "grow" }, h("h2", { class: "tp-own-h" }, icon(prof.preview ? "eye" : "pencil"), " " + (prof.preview ? "Previewing as an attorney" : "Editing your profile")),
-            h("p", { class: "small muted", style: "margin:2px 0 0", text: (x.readiness === "match_ready" ? "Attorneys can find this profile in Talent search now." : "Attorneys cannot find this profile in Talent search yet. Finish the steps on the profile form first.")
+            h("p", { class: "small muted", style: "margin:2px 0 0", text: (x.readiness === "match_ready" ? "Attorneys can find this profile in Talent search now." : x.verification === "pending" && (x.readiness === "verification_pending" || x.readiness === "incomplete") ? "Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed." + (x.readiness === "incomplete" ? " Finish the steps on the profile form too." : "") : x.readiness === "verification_pending" ? "Attorneys cannot find this profile in Talent search yet. Ask for the LinkedIn check on the profile form." : "Attorneys cannot find this profile in Talent search yet. Finish the steps on the profile form first.")
               + (prof.preview ? " Empty parts and edit buttons are left out, as for an attorney." : prof.dirty ? " You have changes on the profile form that are not saved. This page shows what is saved, and editing here is off until you save or leave those changes." : "") })),
           h("button", { class: "ghost small tp-own-b", type: "button", id: "tp-mode-edit", "aria-pressed": String(!prof.preview), onclick: mode(false) }, icon("pencil"), " Edit profile"),
           h("button", { class: "blue small tp-own-b", type: "button", id: "tp-mode-preview", "aria-pressed": String(!!prof.preview), onclick: mode(true) }, icon("eye"), " Preview as attorney")), el.children[1] || null);

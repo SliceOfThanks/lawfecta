@@ -222,10 +222,14 @@ async function waitFor(page, words, ms) {
 
     // Step 49: the freelancer opens the live profile, as attorneys see it, and changes the headline and the education right there
     await dela(p).locator("#prof-live").click();
+    // ChatGPT check 2026-12-09: "Preview profile" opens the page exactly as an attorney sees it
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(await dela(p).locator(".tp-edit").count() === 0, "\"Preview profile\" opens as an attorney sees it, with no edit buttons");
+    await dela(p).locator("#tp-mode-edit").click();
     t = await waitFor(p, "Editing your profile");
     ok(t.includes("I support solo attorneys with e-filing and discovery in Texas courts.") && t.includes("At a glance") && t.includes("Back to the profile form") && t.includes("Preview as attorney"), "the live profile shows the saved summary on the page attorneys see");
     ok(!t.includes("Invite to gig") && !t.includes("Send message") && !t.includes("Book a call"), "the member's own live profile has no invite, message or call button");
-    ok(t.includes("Attorneys cannot find this profile in Talent search yet") || t.includes("Attorneys can find this profile in Talent search now"), "the page says whether attorneys can find the profile");
+    ok(t.includes("Attorneys cannot find this profile in Talent search yet") || t.includes("Attorneys can find this profile in Talent search now") || t.includes("Attorneys find you in Talent once it has passed"), "the page says whether attorneys can find the profile");
     await dela(p).locator("#tp-edit-headline").click();
     await dela(p).locator("#tp-box-headline").fill("Litigation support for solo attorneys in Texas");
     await dela(p).locator("#tp-save-headline").click();
@@ -666,6 +670,28 @@ async function waitFor(page, words, ms) {
     let off = null;
     for (let i = 0; i < 30 && !(off && off.off === "true"); i++) { await p.waitForTimeout(200); off = (await sql("select body->>'photo_listing_off' off, coalesce(body->>'photo_file', '') f from member_profiles where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'"))[0]; }
     ok(off && off.off === "true" && off.f === "", "the profile keeps no photo and marks the listing photo as turned down, so it is not copied back: " + JSON.stringify(off));
+    await s.ctx.close();
+    // ChatGPT check 2026-12-09: while the LinkedIn check is with the Team, an available freelancer is not shown as "Not taking new work"
+    await sql(`update member_profiles set availability = 'available' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer';
+      insert into linkedin_checks (person_id, url, status) values ((select id from people where bd_member_id = 2509), 'https://www.linkedin.com/in/pat-picture-2509', 'pending');
+      update side_profiles set verification_state = 'pending', readiness_state = 'verification_pending' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(t.includes("LinkedIn check in progress") && !t.includes("LinkedIn check not completed") && !t.includes("Not taking new work right now"), "a pending check reads \"in progress\", and an available member is not shown as not taking work: ");
+    ok(t.includes("Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed."), "the owner's bar says the check is with the Team");
+    await s.ctx.close();
+    // Review: with no check asked for, the bar never says the check is with the Team
+    // (a profile finished with "Finish without the check for now": every part done, no check asked for; set after the page
+    // has opened, as opening the page works the state out again)
+    await sql(`delete from linkedin_checks where person_id = (select id from people where bd_member_id = 2509); select 1`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    await sql(`update side_profiles set verification_state = 'not_started', readiness_state = 'verification_pending' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(!t.includes("with the Lawfecta Team") && !t.includes("LinkedIn check in progress") && t.includes("Attorneys cannot find this profile in Talent search yet"), "with no check asked for, nothing says the check is with the Team");
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

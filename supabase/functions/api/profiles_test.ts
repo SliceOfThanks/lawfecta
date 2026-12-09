@@ -7,7 +7,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { cleanTimezone, normalize, toBd } from "./lib/profiles/model.ts";
-import { readStart, toolsOutOfExperience } from "./lib/profiles/start.ts";
+import { readStart, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { richImages, richPlain } from "./lib/profiles/rich.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
@@ -197,6 +197,11 @@ Deno.test("Write with DELA: one box at a time, from facts or what the box says, 
   const r = (await call("POST", "/profile/draft", fl.token, { field: "experience", notes: "Senior paralegal at a family law firm since 2019", body: {} })).body;
   // Step 50: the longer boxes keep DELA's light formatting; the headline is plain words
   assertEquals([r.ok, r.field, r.text], [true, "experience", "**Senior paralegal**, family law firm, 2019 to now."], JSON.stringify(r));
+  // ChatGPT check 2026-12-09: the rewrite left out "I use Clio and Microsoft 365." and Microsoft 365 was lost with it
+  const rw = (await call("POST", "/profile/draft", fl.token, { field: "experience", notes: "", body: { experience: "Senior paralegal at a family law firm since 2019\nI use Clio and Microsoft 365.", software: ["Clio"] } })).body;
+  assertEquals(rw.ok, true, JSON.stringify(rw));
+  assert(!/Microsoft 365/.test(rw.text), "the rewritten experience names no tool: " + rw.text);
+  assertEquals(rw.software, ["Clio", "Microsoft 365"], "a tool the rewrite left out of the experience goes to the tools");
   const hl = (await call("POST", "/profile/draft", fl.token, { field: "headline", notes: "Senior paralegal at a family law firm since 2019", body: {} })).body;
   assertEquals([hl.ok, hl.text], [true, "Senior paralegal, family law firm, 2019 to now."], JSON.stringify(hl));
   assertEquals(r.questions, ["Which courts do you file in?"]);
@@ -501,6 +506,12 @@ Deno.test("step 107: the website listing photo is the DELA photo by itself, and 
     sitePictures.set(SITE + "/pictures/profile/pimage-2384-238-photo.webp", webp);
     r = (await call("GET", "/profile", lia.token)).body;
     assert(r.body.photo_file.endsWith(".webp"), "a WEBP listing photo given by file name comes in: " + r.body.photo_file);
+    // The website's real answer (connector report 2026-12-09): image_main_file holds the whole address on the site
+    const byName = r.body.photo_file;
+    BD_RECORD.image_main_file = SITE + "/pictures/profile/pimage-2384-238-photo.webp";
+    r = (await call("GET", "/profile", lia.token)).body;
+    assert(r.body.photo_file.includes("/listing-") && r.body.photo_file.endsWith(".webp"), "a whole address on the website is read too: " + r.body.photo_file);
+    assertEquals(r.body.photo_file, byName, "the same picture is the same copy, however the address is written");
     // A picture on another website is never fetched
     BD_RECORD.image_main_file = "https://evil.example/x.jpg";
     const m = pictureCalls.length;
@@ -619,6 +630,14 @@ Deno.test("step 107: a time zone outside the US is kept with its name; tools nev
   assertEquals(cleanTimezone("Outside the US: <script>"), "Outside the US", "a made-up zone keeps only the choice");
   assertEquals(cleanTimezone("Mars"), "");
   assertEquals(normalize({ timezone: "Outside the US: Europe/London" }).timezone, "Outside the US: Europe/London");
+  // ChatGPT check 2026-12-09: Experience came back empty from "Draft my profile"
+  const svc = [{ title: "Draft discovery responses" }, { title: "Organize case files" }];
+  assertEquals(readStart({ headline: "Paralegal", summary: "x", experience: ["6 years as a litigation paralegal", "Trial binders"], services: svc })!.experience, "6 years as a litigation paralegal\nTrial binders", "experience given as a list is kept, one line each");
+  assertEquals(readStart({ headline: "Paralegal", summary: "x", experience: "", services: svc, skills: ["Trial binders"] })!.experience, "Draft discovery responses\nOrganize case files\nTrial binders", "empty experience is filled from the work the member named");
+  assertEquals(readStart({ headline: "Paralegal", summary: "x", experience: "I use Clio, Smokeball and Filevine.", software: ["Clio"], services: svc })!.experience, "Draft discovery responses\nOrganize case files", "an experience of only tools is moved to tools and filled from the work");
+  assertEquals(readStart({ headline: "P", summary: "x", experience: "", services: [] })!.experience, "", "with no work named, nothing is invented");
+  assertEquals(toolsDropped("Organized files in Clio\nUsed Excel daily", "Organized case files", ["Word"]), ["Word", "Clio"], "a listed tool named before and gone after is kept as a tool; other words are not taken for tools");
+  assertEquals(toolsDropped("Drafted pleadings", "Drafted pleadings", []), [], "nothing is added when no tool was named");
   assertEquals(toolsOutOfExperience("Uses " + Array.from({ length: 40 }, (_, i) => "Tool" + i).join(", "), Array.from({ length: 40 }, (_, i) => "Tool" + i)).software.length <= FORM_LIMITS.software_max, true, "never more tools than a profile keeps");
   const id = "0f0e0d0c-0b0a-4909-8807-060504030201";
   assertEquals(normalize({ photo_file: `profiles/${id}/listing-0123456789abcdef.jpg` }).photo_file, `profiles/${id}/listing-0123456789abcdef.jpg`, "a listing copy is a photo");

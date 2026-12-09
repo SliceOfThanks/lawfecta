@@ -23,3 +23,11 @@ Report back, in this order:
 2. Service areas: what you changed, and whether a place outside the US and an empty section are now accepted.
 3. The photo fields for member 2384, with their exact values.
 4. The sign-up page wording: what you changed, or why you could not.
+
+---
+
+Report from the website connector, 2026-12-09 (kept here for the record; not part of the prompt above)
+1. Last name: the sign-up form (signup_free, field 181) and plan 3's Contact Details form (member_contact_details) both use users_data.last_name. Nothing changed. Member 2384 has last_name "Matandac". Why the box was empty in her test is not known; the sign-up field was revised on 2026-12-04, after her account was made.
+2. Service areas: not changed. The website's location picker takes country, state, county, city and ZIP; it cannot hold a "Remote" choice. Its box is not marked required, but its geocoder may limit results to the site's country. An empty section and "Makati, Metro Manila, Philippines" are checked in the step 107 ChatGPT test, step 1.
+3. Photo fields for 2384: image_main_file = https://www.lawfecta.co/pictures/profile/pimage-2384-238-photo.webp; photos_schema[0].file = pimage-2384-238-photo.webp, type photo, photo_id 394. No profile_photo. DELA reads image_main_file first and accepts the whole address, so nothing changes in DELA.
+4. Sign-up wording: "CHECK YOUR EMAIL NOW" was not found in editable content, so it is unchanged. The consent boxes already use aria-labelledby; no change.
