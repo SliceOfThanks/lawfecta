@@ -375,4 +375,5 @@ How to read the "State" column:
 | 110-2 | The freelancer box moves after a real proposal draft from DELA, without a page reload | The grey line goes up a few seconds after "DELA drafted:" | Not yet | Claude's browser test changes the count in the database; a real draft has not been seen. Since 2026-12-09 the check file runs it on the owner's Freelancer workspace. |
 | 110-3 | A person with both sides sees each side's own count when switching "Attorney" and "Freelancer" | Stacey (owner account) switches and reads two different counts | Not yet | Covered in Claude's browser test with one test person. |
 | 110-4 | On a real phone a freelancer's box is the first item under "More" | A freelancer or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
-
+| 111-1 | A real member's Talent and recommendations never show a test account or a test gig | A real attorney's Talent and a real freelancer's Work, after the four test accounts are active | Not yet | Database test only; on the site the old test gigs leave Work for real freelancers |
+| 111-2 | The four test accounts made by the website connector sign in, land in DELA with the right plan, and see each other in Talent | The first check file that uses them | Not yet | Waits on Stacey's website connector run |

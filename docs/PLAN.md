@@ -3,7 +3,10 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
-## Newest (2026-12-09): step 110, the DELA actions meter in the sidebar for freelancers and agencies, RELEASED (a1797b0, migration 0236; switch usage_sidebar_fl on "Access list")
+## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
+Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Waiting on Stacey: the website connector prompt that makes the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com) on a hidden plan, then "Forgot password" for each. Then Claude checks each signed in with the right plan, and the check files may name them.
+
+## Earlier (2026-12-09): step 110, the DELA actions meter in the sidebar for freelancers and agencies, RELEASED (a1797b0, migration 0236; switch usage_sidebar_fl on "Access list")
 Brief docs/briefs/step-110-usage-in-sidebar-freelancers.md. Freelancers and agencies get the same box as attorneys, with their own count, and the box now updates a moment after any request on both sides. Waiting on Stacey: the ChatGPT check docs/tests/step-110-usage-in-sidebar-both-sides-chatgpt-prompt.md (both sides, the owner login only since 2026-12-09; the old test logins are not used, see STATUS "Test accounts"); docs/tests/step-108-freelancer-ai-chatgpt-prompt.md is also on the owner login alone, then both switches to "Everyone". After that: one sentence in the Help Center guide "DELA actions and your usage" (handed to the Help Center chat). Not built, and only if Stacey asks: the yellow "near the limit" banner for freelancers.
 
 ## Newest (2026-12-09): step 109, DELA actions as a percentage meter in the sidebar, RELEASED (b16519c, migration 0232; switch on "Access list")
