@@ -87,3 +87,13 @@ Attorney login:
 - "Ask DELA" is in the menu and works as before. The Help Center has the question box.
 Agency that hires: "Ask DELA" is in the menu.
 Owner: Switches shows the two new switches; turning "Ask DELA page for freelancers" on brings the page back for a freelancer.
+
+## Step 108b, 2026-12-09: fixes after the check on the site
+Stacey's ChatGPT check passed ten items and was blocked on two. Both came from the login used: the whole check ran on the owner account's Freelancer workspace, whose profile is not finished or verified. Stacey 2026-12-09: no more tests from her; Claude debugs, tests and releases end to end.
+- Claude ran the blocked steps on the site itself with the two test accounts (a short test session made in the database, ended afterwards): the proposal draft with the real AI filled all five parts with no price, no days and no contact details; a Social Security number in the notes was refused; the Help question box answered and counted one free answer; the article draft was refused for a plan that may not write and for an attorney.
+- Fixed: a proposal draft no longer tells the attorney what the freelancer lacks (seen in the real draft); gaps go to DELA's questions for the freelancer.
+- Fixed: a freelancer whose profile is not ready, opening a gig link, reads "You cannot open gigs yet ..." with "Finish my profile", in place of "This gig is not available to you."
+- Fixed: a member with two workspaces sees the Attorney / Freelancer switch in the top bar from 600px wide (it showed only from 900px; on a phone it stays under More).
+- Fixed: when the guide's answer in the Help Center says "use the button below", the button is there.
+- Still not seen with the real AI: the article draft, because no test account has a website plan that may write articles (PILOT_CHECKS 108-2).
+

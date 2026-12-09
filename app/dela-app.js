@@ -4475,6 +4475,9 @@
           send.disabled = false; send.textContent = "Ask";
           if (!x.ok) { answer.appendChild(h("p", { class: "notice bad small", style: "margin:8px 0 0", text: x.message || GUIDE_ERR[x.reason] || failText(x) })); if (x.reason === "guide_cap") left.textContent = GUIDE_ERR.guide_cap; return; }
           answer.appendChild(h("div", { class: "hanswer", style: "margin-top:8px" }, h("p", { style: "margin:0;white-space:pre-line", text: x.text })));
+          // The guide may name one place to go ("use the button below"): show that button, only for a page inside DELA
+          var ch = x.choice || {};
+          if (ch.label && typeof ch.link === "string" && ch.link.indexOf("/dela") === 0) answer.appendChild(h("p", { style: "margin:8px 0 0" }, h("a", { class: "btn small ghost", id: "hc-ask-go", href: ch.link }, String(ch.label))));
           left.textContent = leftText(x.replies_left);
           if (!(x.replies_left > 0)) { q.disabled = true; send.disabled = true; }
         }).catch(function () { send.disabled = false; send.textContent = "Ask"; answer.appendChild(h("p", { class: "notice bad small", style: "margin:8px 0 0", text: GUIDE_ERR.ai_failed })); });
@@ -12871,7 +12874,15 @@
     api.get("/gigs/get?id=" + gigs.id).then(function (r) {
       D.clear(el);
       el.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", onclick: function () { gigs.id = null; draw(); } }, "← Work")));
-      if (!r.ok) { el.appendChild(h("p", { class: "notice", text: "This gig is not available to you." })); return; }
+      if (!r.ok) {
+        // Step 108b: say why. Open gigs show to freelancers whose profile is complete and verified; anyone else is told
+        // what to finish, with the way there. (The same words whether or not the gig exists, so nothing leaks.)
+        if (me.side === "freelancer" && r.profile_ready === false) {
+          el.appendChild(h("div", { class: "notice", id: "gig-not-ready" }, h("p", { style: "margin:0 0 8px", text: "You cannot open gigs yet. Gigs open to you once your profile is complete, your LinkedIn check is done and your availability is confirmed." }),
+            h("button", { class: "blue small", type: "button", onclick: function () { goProfile(null); } }, "Finish my profile")));
+        } else el.appendChild(h("p", { class: "notice", id: "gig-not-open", text: "This gig is not available to you. It may have closed, or it was shared with invited freelancers only." }));
+        return;
+      }
       var g = r.gig, mine = r.my_proposal;
       el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] })));
       if (g.firm) el.appendChild(h("p", { class: "muted", text: "Posted by " + g.firm + (g.client_kind === "agency" ? " (agency)" : "") + "." }));
