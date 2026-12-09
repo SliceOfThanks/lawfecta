@@ -62,25 +62,34 @@ NEW FREELANCER (create the account once; you stay logged in as this account unti
    Expect: the "Experience" box is NOT empty. It holds kinds of work (for example discovery, case files, trial binders). No line in it only lists tools. "Tools you use" shows Clio, Smokeball and Filevine as tags.
    Write down: the whole text of the "Experience" box, and the tags under "Tools you use".
 10. Do: click at the very end of the text in the "Experience" box, press Enter, and type: I use Clio and Microsoft 365.
-    Then click "Rewrite with DELA", the underlined dark red words right under the "Experience" box. Wait up to 60 seconds; the words change to "DELA is rewriting..." and back.
+    Then click "Rewrite with DELA" that belongs to Experience: the underlined dark red words on the same line as the "Experience" label, at its right end, just above the box. Do not use the "Rewrite with DELA" next to "Summary" higher up. Wait up to 60 seconds; the words change to "DELA is rewriting..." and back.
     Expect: the line "I use Clio and Microsoft 365." is gone from "Experience", and "Tools you use" now also shows "Microsoft 365" as a tag. You did not add it yourself.
     Write down: the whole new text of the "Experience" box, and the tags under "Tools you use".
-11. Do: click "Continue", the dark red button at the bottom right, three times, waiting for each screen: "Step 3 of 5" ("Your services and prices"), "Step 4 of 5" ("When you can work"), then "Step 5 of 5" ("Get verified, and you are ready").
-    If a screen stops you with a message: on "When you can work", choose "Outside the US" in "Time zone", then "Manila (Asia/Manila)" in "Your time zone", and click "20" under "Hours a week you can take on". Then click "Continue" again.
+11. Do: click "Continue", the dark red button at the bottom right.
+    Expect: "Step 3 of 5" and the heading "Your services and prices". Change nothing here.
+    Do: click "Continue" at the bottom right.
+    Expect: "Step 4 of 5" and the heading "When you can work".
+    Do: under "Hours a week you can take on" at the top of the screen, click "20 hours".
+    Do: in the box "Time zone" (lower half of the screen), choose "Outside the US". In the box "Your time zone" that appears next to it, choose "Manila (Asia/Manila), UTC+8".
+    Do: click "Continue" at the bottom right.
+    Expect: "Step 5 of 5" and the heading "Get verified, and you are ready".
 12. Find: on "Get verified, and you are ready", the box "LinkedIn profile address" at the top of the card.
-    Do: type https://www.linkedin.com/in/marisol-tavera-107b in that box. Under it, under the heading "The agreement", tick the box that starts "I agree to keep attorneys' work confidential". Click "Finish" at the bottom right. Wait up to 30 seconds.
-    Expect: the last screen, with a line saying the LinkedIn check is with the Lawfecta Team.
-    Write down: the heading of that screen.
+    Do: type https://www.linkedin.com/in/marisol-tavera-107b in that box. Under it, under the heading "The agreement", tick the box that starts "I agree to keep attorneys' work confidential".
+    Do: click the dark red "Finish" button at the far bottom right. Do not click the underlined "Finish without the check for now". Wait up to 30 seconds.
+    Expect: the last screen, with the heading "Your profile is done" (or "You are ready. Attorneys can find you." or "Almost there"), and under the LinkedIn check a line that starts "With the Lawfecta Team, usually within".
+    Write down: the heading of that screen, and every line under it that starts "Still missing", if there is one.
 13. Go to: https://www.lawfecta.co/dela?tab=profile
-    Find: the page "Your profile"; the card "About you" near the top.
+    Find: the page "Your profile". Scroll down past the cards at the top to the large form card, open on "Public profile". Its first part has the heading "Basics", and the round photo sits there, just above the heading "About you".
     Expect: the same round photo as in step 6. You did not click "Fill from my Lawfecta listing" at any time.
 14. Find: at the top right of the "Your profile" page, the outlined button "Preview profile".
     Do: click "Preview profile" once.
     Expect: the bar at the top of the view says "Previewing as an attorney" straight away. You do not need to click "Preview as attorney".
-    Expect: under it, the line "Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed."
+    Expect: the grey line under it starts with "Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed."
     Expect: the profile shows the same round photo, the name Marisol Tavera, and "LinkedIn check in progress". It does NOT show "Not taking new work right now" and does NOT show "LinkedIn check not completed".
-    Expect: under "Experience" there is no line that only lists tools, and "Microsoft 365" is among the tools.
     Write down: every line near the name at the top of the profile, word for word.
+    Do: click the tab "Experience" in the row of tabs under the top of the profile.
+    Expect: under the heading "Professional experience" there is text about the work, and no line that only lists tools. In the row labelled "Software", "Microsoft 365" is listed with Clio.
+    Write down: the text under "Professional experience" and the names in the "Software" row.
 15. Do: click "Edit profile", the outlined button in the bar at the top of the view.
     Expect: the bar says "Editing your profile".
     Do: click "← Back to the profile form", the outlined button at the top left of this view.

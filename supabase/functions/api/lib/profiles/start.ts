@@ -86,6 +86,8 @@ export function experienceFromNotes(notes: string, software: string[]): string {
   for (const raw of notes.split(/\n+|(?<=[.!?])\s+/)) {
     const line = raw.trim().slice(0, 300);
     if (line.length < 15 || !toolsOutOfExperience(line, software).experience) continue;
+    // Never a price, contact details, a link or a street address: only the kinds of work
+    if (/[$@]|https?:|www\.|\b(?:dollars?|usd|rate|per hour|an hour|phone|email|street|st\.|ave|avenue|road|suite)\b|\d{3,}/i.test(line)) continue;
     out.push(line);
     if (out.length === 4) break;
   }

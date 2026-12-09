@@ -136,7 +136,8 @@ Deno.test("an answer that is not a profile is refused, and an outage says so", a
 // ChatGPT check 2026-12-09: "Draft my profile" left Experience empty. With no experience, no services and no skills
 // from the AI, the member's own sentences about their work fill it; a sentence that only lists tools stays out.
 Deno.test("a draft never leaves Experience empty when the member described their work", async () => {
-  assertEquals(experienceFromNotes(NOTES, ["Clio"]), "I have been a litigation paralegal for eight years at small firms in Texas.\nI draft discovery and prepare e-filings.\nI charge 45 to 60 dollars an hour.");
+  assertEquals(experienceFromNotes(NOTES, ["Clio"]), "I have been a litigation paralegal for eight years at small firms in Texas.\nI draft discovery and prepare e-filings.", "a price is left out");
+  assertEquals(experienceFromNotes("Paralegal at a firm on 1200 Main Street. Email me at a@b.co please. Visit www.example.org today. I organize trial binders for litigators.", []), "I organize trial binders for litigators.", "an address, contact details and a link are left out");
   assertEquals(experienceFromNotes("I use Clio and Smokeball.", []), "");
   answer = { headline: "Litigation paralegal", summary: "I support small firms.", experience: "", software: ["Clio"], skills: [], services: [] };
   const fl5 = await member(5, "fl_free");

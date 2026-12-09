@@ -682,6 +682,17 @@ async function waitFor(page, words, ms) {
     ok(t.includes("LinkedIn check in progress") && !t.includes("LinkedIn check not completed") && !t.includes("Not taking new work right now"), "a pending check reads \"in progress\", and an available member is not shown as not taking work: ");
     ok(t.includes("Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed."), "the owner's bar says the check is with the Team");
     await s.ctx.close();
+    // Review: with no check asked for, the bar never says the check is with the Team
+    // (a profile finished with "Finish without the check for now": every part done, no check asked for; set after the page
+    // has opened, as opening the page works the state out again)
+    await sql(`delete from linkedin_checks where person_id = (select id from people where bd_member_id = 2509); select 1`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    await sql(`update side_profiles set verification_state = 'not_started', readiness_state = 'verification_pending' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(!t.includes("with the Lawfecta Team") && !t.includes("LinkedIn check in progress") && t.includes("Attorneys cannot find this profile in Talent search yet"), "with no check asked for, nothing says the check is with the Team");
+    await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");
   } finally {
