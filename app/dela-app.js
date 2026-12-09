@@ -6592,7 +6592,7 @@
     if (lib.ar.np) lib.ar.np = null;
   }
   // A drafting request refused for its area or source files: say why, mark the files, and offer the way back
-  var L2_SRC_REFUSALS = ["too_many_sources", "no_area", "area_not_enabled", "bad_area", "source_gone"];
+  var L2_SRC_REFUSALS = ["too_many_sources", "no_area", "area_not_enabled", "bad_area", "source_gone", "source_files_off"];
   function lib2SrcRefused(r, host) {
     var d = lib.ar.draft;
     if (!r || !d || !lib2SrcOn() || L2_SRC_REFUSALS.indexOf(r.reason) < 0) return false;
@@ -6629,7 +6629,8 @@
     wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-title", text: "Playbook title" }), title,
       h("p", { class: "lib2-meta", id: "lib2-np-title-help", text: "Optional. DELA uses it to suggest files, and you can change it on the next page." })));
     wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-area", text: "Area" }), sel));
-    wrap.appendChild(h("fieldset", { class: "lib2-src", id: "lib2-src", "aria-describedby": "lib2-src-help" }, h("legend", { text: "Source files (optional)" }),
+    // library.source_max 0 turns source files off: no file picker (the area and the title stay)
+    if (max > 0) wrap.appendChild(h("fieldset", { class: "lib2-src", id: "lib2-src", "aria-describedby": "lib2-src-help" }, h("legend", { text: "Source files (optional)" }),
       h("p", { class: "lib2-meta", id: "lib2-src-help", text: "For Draft with DELA: choose up to " + max + " files from this area for DELA to draft from. You can also draft without files." }),
       aiNotice(), say, body));
 
@@ -6735,7 +6736,7 @@
       if (!m) return;
       var my = ++m.seq;
       m.loading = true;
-      api.get("/library/sources?org=" + lib.org + "&area=" + encodeURIComponent(np.area) + "&page=" + m.page + (m.q.trim() ? "&q=" + encodeURIComponent(m.q.trim()) : "")).then(function (r) {
+      api.post("/library/sources", { org_id: lib.org, area: np.area, page: m.page, q: m.q.trim() }).then(function (r) {
         if (np.more !== m || my !== m.seq) return;
         m.loading = false;
         if (!r || !r.ok) { m.err = D.errorText((r && r.reason) || "server_error"); m.data = null; }
@@ -6752,10 +6753,11 @@
     function load() {
       var my = ++np.seq;
       np.err = null;
-      if (!np.area) { np.sugg = null; np.loading = false; paint(); return; }
+      if (!np.area || max <= 0) { np.sugg = null; np.loading = false; paint(); return; }
       np.loading = true; paint();
-      var ex = np.picks.map(function (p) { return p.id; }).join(","), area = np.area;
-      api.get("/library/sources?org=" + lib.org + "&area=" + encodeURIComponent(area) + (np.title.trim() ? "&task=" + encodeURIComponent(np.title.trim()) : "") + (ex ? "&exclude=" + ex : "")).then(function (r) {
+      var ex = np.picks.map(function (p) { return p.id; }), area = np.area;
+      // The title and the search words go in the request body, never in the web address
+      api.post("/library/sources", { org_id: lib.org, area: area, task: np.title.trim(), exclude: ex }).then(function (r) {
         if (my !== np.seq || ar.np !== np) return;
         np.loading = false;
         if (!r || !r.ok) { np.sugg = null; np.err = D.errorText((r && r.reason) || "server_error"); }
@@ -6849,7 +6851,8 @@
       var words = ar.q.trim(), drafts = !!ar.srDrafts && editors, org = lib.org, my = ++ar.srSeq;
       ar.srTimer = null;
       if (words.length < 2) return;
-      api.get("/library/search?org=" + org + "&q=" + encodeURIComponent(words) + (drafts ? "&drafts=1" : "")).then(function (r) {
+      // The search words go in the request body, never in the web address
+      api.post("/library/search", { org_id: org, q: words, drafts: drafts }).then(function (r) {
         if (my !== ar.srSeq) return;
         // Search inside files is off for this person: the 109a search on the page, with nothing broken
         if (r && r.ok === false && (r.reason === "search_off" || r.reason === "areas_off")) { ar.srOff = true; if (ar.q.trim() && !fileState.data) lib2LoadFiles(); }
@@ -7164,7 +7167,7 @@
         var use = h("div", { class: "lib2-usedraft", id: "lib2-use" });
         function paintUse() {
           D.clear(use);
-          if (!lib2SrcOn() || !editors) return;
+          if (!lib2SrcOn() || !editors || lib2SrcMax() <= 0) return;
           var why = lib2FileWhy(f);
           if (why) { use.appendChild(h("p", { class: "lib2-meta", id: "lib2-use-why", text: why })); return; }
           use.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-use-draft", onclick: function () {
@@ -7290,12 +7293,26 @@
         // No area and no question (DELA was not asked, could not answer, or the member asks again): ask DELA now. Not
         // when a person cleared the area by hand: DELA never replaces a person's choice, so the button could only say no.
         var ask = h("button", { type: "button", class: "lib2-link", id: "lib2-ask-dela" }, "Ask DELA to suggest an area");
-        ask.addEventListener("click", function () {
+        var askCi = h("div", { id: "lib2-ask-ci" });
+        // Each answer handled (shown, or dropped because a person chose meanwhile) is counted on the Library, so a check
+        // can wait for it
+        var handled = function () { libEl.setAttribute("data-area-answers", String(Number(libEl.getAttribute("data-area-answers") || 0) + 1)); };
+        var askDela = function (confirmed) {
           var gen = ar.areaGen, pid = P.id;
+          D.clear(askCi);
           ask.disabled = true; ask.textContent = "DELA is looking at the playbook...";
-          api.post("/playbooks/area-suggest", { id: pid, request_id: newId() }).then(function (r) {
+          api.post("/playbooks/area-suggest", { id: pid, request_id: newId(), confirm_no_client_info: confirmed === true }).then(function (r) {
+            handled();
             // A person chose an area while DELA was working: their choice stays and the late answer is not shown
             if (ar.areaGen !== gen || !lib.pb || !lib.pb.playbook || lib.pb.playbook.id !== pid) return;
+            // The playbook's text may hold client information: ask first, as every other request to DELA does
+            if (r && r.reason === "looks_like_client_info") {
+              ask.disabled = false; ask.textContent = "Ask DELA to suggest an area";
+              askCi.appendChild(h("div", { class: "problem", id: "lib2-ask-ci-note", role: "alert" }, h("p", { text: ciNote(r, "This playbook may include " + kindsText(r.kinds) + ". Use placeholders such as [Client Name] instead.") }),
+                h("button", { type: "button", class: "ghost small", id: "lib2-ask-anyway", onclick: function () { askDela(true); } }, "Ask anyway, it has no client information")));
+              var any = askCi.querySelector("#lib2-ask-anyway"); if (any) any.focus();
+              return;
+            }
             if (r && r.ok && r.area) {
               row.area_key = r.area.key; row.area_method = r.area.method || "ai";
               if (r.updated_at) { P.updated_at = r.updated_at; row.updated_at = r.updated_at; }
@@ -7305,10 +7322,12 @@
             }
             var no = (r && r.reason) || "server_error";
             if (no === "manual_kept") { lib2Fetch(P.org_id, function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === pid) lib2Decorate({ say: D.errorText(no), focus: true }); }).catch(function () {}); return; }
-            lib2Decorate({ err: no === "ai_failed" ? "DELA could not suggest an area just now. Choose one from the list." : D.errorText(no), focus: true });
-          }).catch(function (e) { if (ar.areaGen === gen) lib2Decorate({ err: D.errorText(e.message), focus: true }); });
-        });
+            lib2Decorate({ err: no === "ai_failed" ? "DELA could not suggest an area just now. Choose one from the list." : no === "sensitive_data" && r.message ? r.message : D.errorText(no), focus: true });
+          }).catch(function (e) { handled(); if (ar.areaGen === gen) lib2Decorate({ err: D.errorText(e.message), focus: true }); });
+        };
+        ask.addEventListener("click", function () { askDela(false); });
         line.appendChild(ask);
+        line.appendChild(askCi);
       }
       if (o.err) { err.hidden = false; err.textContent = o.err; sel.setAttribute("aria-invalid", "true"); sel.setAttribute("aria-describedby", "lib2-area-err" + (badge ? " lib2-area-ai" : "")); }
       if (o.say) setTimeout(function () { say.textContent = o.say; }, 80);

@@ -417,6 +417,85 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await areaSays("");
     await s.ctx.close();
 
+    // ---------- A late SUCCESSFUL answer after the person chose: only the page's own guard (areaGen) can stop it ----------
+    // The answer is held in the browser and then given as a success, so the server's manual_kept never plays a part
+    const lateOk = await pb("Late answer guard", { status: "draft" }, DOC("Late answer guard"));
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, '.lib2-area[data-area="none"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${lateOk}"]`).click();
+    await waitSel(p, "#lib2-ask-dela", 10000);
+    const answers = () => p.evaluate(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("[data-area-answers]"); return e ? Number(e.getAttribute("data-area-answers")) : 0; });
+    const answered = await answers();
+    let release = null, held = 0;
+    const gate = new Promise((r) => { release = r; });
+    await p.route("**/playbooks/area-suggest", async (r) => {
+      held++;
+      await gate;
+      await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, changed: true, updated_at: new Date().toISOString(), area: { key: "billing", method: "ai", reason: "A late answer.", options: [] } }) });
+    });
+    await $(p, "#lib2-ask-dela").click();
+    await until(async () => held === 1, 5000, "the ask is on its way and held");
+    await $(p, "#lib2-area").selectOption("client_intake");
+    await until(async () => (await say(p, "lib2-area-say")) === "Area saved");
+    release();
+    await until(async () => (await answers()) === answered + 1, 5000, "the page handled the late answer");
+    ok(await $(p, "#lib2-area").inputValue() === "client_intake" && await count(p, "#lib2-area-ai") === 0 && await count(p, "#lib2-area-why") === 0 && (await say(p, "lib2-area-say")) === "Area saved",
+      "a late successful DELA answer is dropped by the page: the Area box keeps the person's choice, no Suggested by DELA");
+    ok(JSON.stringify((await sql(`select area_key, area_method from playbooks where id = '${lateOk}'`))[0]) === JSON.stringify({ area_key: "client_intake", area_method: "manual" }), "and the saved area is the person's");
+    await p.unroute("**/playbooks/area-suggest");
+    await s.ctx.close();
+
+    // ---------- Ask DELA on a playbook that may hold client information: the page asks first ----------
+    const ciPb = await pb("Client info area", { status: "draft" }, DOC("Client info area", { steps: [{ text: "Call the client named Maria Lopez about the visa." }] }));
+    await areaSays("clear:billing");
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitFor(p, "Browse by area", 15000);
+    await $(p, '.lib2-area[data-area="none"]').click();
+    await $(p, "#lib2-st-draft").click();
+    await $(p, `.lib2-row[data-id="${ciPb}"]`).click();
+    await waitSel(p, "#lib2-ask-dela", 10000);
+    const ciAsks = [];
+    p.on("request", (r) => { if (r.url().includes("/playbooks/area-suggest")) ciAsks.push(r.postDataJSON() || {}); });
+    const areaCallsBefore = Number((await sql(`select count(*)::int n from ai_usage where person_id = '${ids.att}' and task = 'area_ask'`))[0].n);
+    await $(p, "#lib2-ask-dela").click();
+    await waitSel(p, "#lib2-ask-anyway", 10000);
+    ok((await $(p, "#lib2-ask-ci-note").innerText()).includes("client") && (await active(p)).id === "lib2-ask-anyway" && await $(p, "#lib2-area").inputValue() === "",
+      "a playbook that may hold client information: the page asks first, with Ask anyway, it has no client information");
+    ok(Number((await sql(`select count(*)::int n from ai_usage where person_id = '${ids.att}' and task = 'area_ask'`))[0].n) === areaCallsBefore && ciAsks.length === 1 && ciAsks[0].confirm_no_client_info === false,
+      "nothing went to DELA before the member answered");
+    await click(p, "Ask anyway, it has no client information");
+    await until(async () => (await $(p, "#lib2-area").inputValue()) === "billing", 10000, "DELA's area after Ask anyway");
+    ok(ciAsks.length === 2 && ciAsks[1].confirm_no_client_info === true && await count(p, "#lib2-area-ai") === 1, "Ask anyway sends the ask with the member's answer, and DELA's area shows");
+    await areaSays("");
+    await s.ctx.close();
+
+    // ---------- library.source_max 0: source files are off, the page shows no file picker and no Use in a draft ----------
+    await sql(`update settings set value = '0' where key = 'library.source_max'; select 1`);
+    try {
+      s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+      await waitFor(p, "Browse by area", 15000);
+      const sourceCalls = [];
+      p.on("request", (r) => { if (r.url().includes("/library/sources")) sourceCalls.push(r.url()); });
+      await $(p, "#lib2-new").click();
+      await waitSel(p, "#lib2-np-area");
+      await dela(p).getByLabel("Area", { exact: true }).selectOption("matter_management");
+      await waitSel(p, "#lib2-draft");
+      ok(await count(p, "#lib2-src") === 0 && !(await text(p)).includes("Source files (optional)") && await $(p, "#lib2-np-area").inputValue() === "matter_management",
+        "source_max 0: New playbook keeps the Area box and shows no Source files picker");
+      ok(sourceCalls.length === 0, "and asks the server for no source files");
+      await click(p, "Back to Library");
+      await $(p, "#lib2-tab-files").click();
+      await waitFor(p, "Visa intake form.pdf");
+      await $(p, `.lib2-row[data-id="${fForm}"]`).click();
+      await waitSel(p, "#lib2-page-h");
+      ok(await count(p, "#lib2-use-draft") === 0 && await count(p, "#lib2-use-why") === 0, "source_max 0: a file's page has no Use in a draft");
+      await s.ctx.close();
+    } finally {
+      await sql(`update settings set value = '${MAX}' where key = 'library.source_max'; select 1`);
+    }
+
     // ---------- An editor cleared the area by hand: no "Ask DELA to suggest an area" (DELA would only say no) ----------
     await sql(`update playbooks set area_key = null, area_method = 'manual' where id = '${pid}'; select 1`);
     const noArea = await pb("Ask DELA shows here", { status: "draft" }, DOC("Ask DELA shows here"));
@@ -465,7 +544,8 @@ const SETTINGS = ["library.source_page", "library.source_max"];
 
     // ---------- Search on the server ----------
     const searches = [];
-    p.on("request", (r) => { if (r.url().includes("/library/search")) searches.push(new URL(r.url()).searchParams.get("q")); });
+    // The words go in the request body, never in the web address (the server's request logs keep addresses)
+    p.on("request", (r) => { if (r.url().includes("/library/search")) searches.push({ q: (r.postDataJSON() || {}).q, url: r.url(), method: r.method() }); });
     await $(p, "#lib2-tab-playbooks").click();
     const box = dela(p).getByLabel("Search playbooks and files", { exact: true });
     await box.fill("z");
@@ -477,7 +557,8 @@ const SETTINGS = ["library.source_page", "library.source_max"];
     await waitSel(p, `#lib2-main .lib2-row[data-id="${visaPb}"]`);
     t = await text(p);
     ok(t.includes("Found in the text: ") && t.includes("zephyrcode"), "a word inside a playbook finds it, with where it matched and the snippet");
-    ok(searches.filter((x) => x === "zephyrcode").length === 1, "typing sends one search after a short wait (" + searches.join(", ") + ")");
+    ok(searches.filter((x) => x.q === "zephyrcode").length === 1, "typing sends one search after a short wait (" + searches.map((x) => x.q).join(", ") + ")");
+    ok(searches.every((x) => x.method === "POST" && !x.url.includes("?") && !x.url.includes("zephyrcode")), "the search words are sent in the body, never in the web address");
     await box.fill("quasarword");
     await waitSel(p, `#lib2-main .lib2-row[data-id="${fGuide}"]`);
     t = await text(p);

@@ -14,6 +14,14 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
 let areaMode: "clear" | "ambiguous" | "down" | "junk" | "intake" = "clear";
+// How long the area stand-in waits before it answers (0: at once). A wait stops when the request is cancelled.
+let areaDelayMs = 0;
+let areaAborts = 0;
+const wait = (ms: number, signal?: AbortSignal | null) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) { areaAborts++; return reject(new DOMException("aborted", "AbortError")); }
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); areaAborts++; reject(new DOMException("aborted", "AbortError")); }, { once: true });
+});
 const DOC = {
   document: {
     type: "sop", title: "Open a visa matter", lifecycle: "MAT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Open every visa matter the same way.", scope: "Every new visa matter.",
@@ -32,6 +40,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
   sent.push({ system, user });
   if (system.startsWith(AREA_SYSTEM_MARK)) {
+    if (areaDelayMs > 0) await wait(areaDelayMs, init.signal);
     if (areaMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
     if (areaMode === "junk") return answer("I think it is about matters.");
     if (areaMode === "ambiguous") return answer("```json\n{\"area\": \"\", \"confidence\": \"ambiguous\", \"options\": [\"billing\", \"client_intake\"], \"reason\": \"Could be either.\"}\n```");
@@ -135,12 +144,81 @@ Deno.test("switch off: create answers and routes are exactly as before", async (
   assertEquals(Object.keys(fo).sort(), ["duplicate", "from_chat", "id", "ok", "questions"]);
   assert(sent.at(-1)!.user.includes("FORM-TEXT"), "file_ids work as before");
   assertEquals((await pool.query("select area_key, source from playbooks where id = $1", [fo.id])).rows[0], { area_key: null, source: "file" });
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=matter_management`, own.token)).body.reason, "sources_off");
-  assertEquals((await call("GET", `/library/search?org=${org}&q=visa`, own.token)).body.reason, "search_off");
+  assertEquals((await call("POST", "/library/sources", own.token, { org_id: org, area: "matter_management" })).body.reason, "sources_off");
+  assertEquals((await call("POST", "/library/search", own.token, { org_id: org, q: "visa" })).body.reason, "search_off");
   assertEquals((await call("GET", `/playbooks/sources?id=${r.id}`, own.token)).body.reason, "sources_off");
   assertEquals((await call("POST", "/playbooks/area-suggest", own.token, { id: r.id })).body.reason, "sources_off");
   const lo = (await call("GET", `/library?org=${org}`, own.token)).body.list;
   assert(lo.areas_on === true && lo.sources_on === undefined && lo.source_max === undefined, "the Library list says nothing about sources with the switch off");
+});
+
+Deno.test("switch off: /documents/draft and /imports/build with area_key and source_ids answer as before and read no file text", async () => {
+  await setSwitch("scribe_import", "everyone");
+  await setSwitch("document_standard", "everyone");
+  const firm = (await call("POST", "/documents/firm", own.token, { size: "2-5", practice_areas: ["Immigration"], jurisdictions: "Texas", systems: { practice_management: ["Clio"] },
+    roles: [{ name: "Attorney", kind: "attorney", person_id: own.id }, { name: "Paralegal", kind: "staff", email: "para@firm.example" }] })).body;
+  assert(firm.ok, JSON.stringify(firm));
+  const docPrompt = () => sent.filter((x) => x.system.includes("document assistant inside Lawfecta, writing one")).at(-1)!.user;
+  const n = areaCalls();
+  const plain = (await call("POST", "/documents/draft", own.token, { org_id: org, type: "sop", request_id: "off-doc-plain", answers: { name: "Open a visa matter" } })).body;
+  const withSrc = (await call("POST", "/documents/draft", own.token, { org_id: org, type: "sop", request_id: "off-doc-src", answers: { name: "Open a visa matter" },
+    area_key: "matter_management", source_ids: [fForm, fGuide] })).body;
+  assert(plain.ok && withSrc.ok, JSON.stringify(withSrc));
+  assertEquals(Object.keys(withSrc).sort(), Object.keys(plain).sort(), "the same answer as without them");
+  assert(!("area" in withSrc) && !("sources_used" in withSrc) && !("sources_skipped" in withSrc));
+  assert(!docPrompt().includes("FORM-TEXT") && !docPrompt().includes("GUIDE-TEXT"), "no source file text is read");
+  const docId = String(withSrc.id ?? withSrc.playbook_id);
+  assertEquals((await pool.query("select area_key, area_method from playbooks where id = $1", [docId])).rows[0], { area_key: null, area_method: null });
+  assertEquals((await pool.query("select count(*)::int n from playbook_sources where playbook_id = $1", [docId])).rows[0].n, 0);
+  // An import: area_key and source_ids are not read with the switch off (with it on, source files are refused there)
+  const steps = [{ text: "Click New matter" }, { text: "Fill in the visa type" }];
+  const i1 = (await call("POST", "/imports/save", own.token, { org_id: org, request_id: "off-imp1", title: "Open a visa matter", steps })).body;
+  const i2 = (await call("POST", "/imports/save", own.token, { org_id: org, request_id: "off-imp2", title: "Open a visa matter", steps })).body;
+  const b1 = (await call("POST", "/imports/build", own.token, { id: i1.id })).body;
+  const b2 = (await call("POST", "/imports/build", own.token, { id: i2.id, area_key: "billing", source_ids: [fForm] })).body;
+  assert(b1.ok && b2.ok, JSON.stringify(b2));
+  assertEquals(Object.keys(b2).sort(), Object.keys(b1).sort(), "the same answer as without them");
+  assert(!("area" in b2) && !sent.at(-1)!.user.includes("FORM-TEXT"));
+  assertEquals((await pool.query("select area_key from playbooks where id = $1", [b2.playbook_id])).rows[0].area_key, null);
+  assertEquals(areaCalls(), n, "DELA is not asked for an area with the switch off");
+  await setSwitch("scribe_import", saved["scribe_import"]);
+  await setSwitch("document_standard", saved["document_standard"]);
+});
+
+Deno.test("attached files (file_ids): the old reading with the switch off, the side-aware one with it on, the same answer on the attorney side; a job file only before 109b's switch", async () => {
+  const fJob = await file(org, own.id, "From a job visa.pdf", "pdf", "matter_management", "JOB-TEXT: a client's job file.");
+  await pool.query("update files set from_job = true where id = $1", [fJob]);
+  // owner, editor (a member of the firm with their own firm's Library), team member (a reader of this Library, drafting
+  // in their own), another firm: each drafts in their own Library with this firm's file attached
+  const people = { owner: own, editor: ed, team: vw, other };
+  const oldRead = async (id: string, f: string) => (await pool.query("select dela_pb_file_texts($1, $2::uuid[]) r", [id, [f]])).rows[0].r;
+  const newRead = async (id: string, f: string) => (await pool.query("select dela_pb_file_texts_side($1, 'attorney', $2::uuid[]) r", [id, [f]])).rows[0].r;
+  try {
+    for (const state of ["off", "everyone"]) {
+      await setSwitch("library_sources", state);
+      for (const [who, m] of Object.entries(people)) {
+        const lib = (await pool.query("select dela_side_org($1, 'attorney') o", [m.id])).rows[0].o;
+        const before = await oldRead(m.id, fForm);
+        if (state === "everyone") assertEquals(await newRead(m.id, fForm), before, who + ": the old and new functions agree on the attorney side");
+        const r = await call("POST", "/playbooks/create", m.token, { org_id: lib, request_id: `fid-${state}-${who}`, file_ids: [fForm] });
+        if (before === null) assertEquals([r.status, r.body.error], [400, "file_not_usable"], who + " " + state);
+        else {
+          assertEquals([r.status, r.body.ok], [200, true], who + " " + state + " " + JSON.stringify(r.body));
+          assert(sent.filter((x) => x.system.includes("write down one repeatable process")).at(-1)!.user.includes("FORM-TEXT"), who + ": the file is read");
+        }
+      }
+      assert(await oldRead(own.id, fForm) !== null && await oldRead(other.id, fForm) === null, "the cases above include a reader and a refusal");
+      // A job file: before 109b's switch it was read (unchanged with the switch off); with it on it is refused
+      const j = await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: `fid-${state}-job`, file_ids: [fJob] });
+      if (state === "off") assertEquals([j.status, j.body.ok], [200, true], "switch off: exactly as before 109b");
+      else assertEquals([j.status, j.body.error], [400, "file_not_usable"], "switch on: a file saved from a job is never read");
+    }
+    assertEquals(await newRead(own.id, fJob), null);
+    assertEquals((await pool.query("select dela_pb_file_texts_side($1, 'freelancer', $2::uuid[]) r", [own.id, [fJob]])).rows[0].r, null);
+  } finally {
+    await setSwitch("library_sources", "off");
+    await pool.query("update files set status = 'deleted' where id = $1", [fJob]);
+  }
 });
 
 Deno.test("switch on: the member's own area is kept and DELA is not asked", async () => {
@@ -209,51 +287,134 @@ Deno.test("switch on: unsure, failed and unreadable answers leave no area and th
   assertEquals((await call("POST", "/playbooks/area-suggest", ed.token, {})).status, 400);
 });
 
+// A person of their own, in their own firm, with no asks today: nothing here depends on earlier tests or on the day
+async function capPerson(n: number) {
+  const m = await member(n);
+  const lib = (await pool.query("select dela_side_org($1, 'attorney') o", [m.id])).rows[0].o;
+  return { ...m, lib };
+}
+async function setCap(v: string) { await pool.query("update settings set value = $1 where key = 'library.area_suggest_daily'", [v]); }
+
 Deno.test("Ask DELA to suggest an area: capped per day on Lawfecta's key, not on the member's own key, none with no DELA actions left", async () => {
   areaMode = "clear";
   const was = (await pool.query("select value from settings where key = 'library.area_suggest_daily'")).rows[0].value;
-  await pool.query("update settings set value = '2' where key = 'library.area_suggest_daily'");
+  await setCap("2");
+  const cp = await capPerson(5);
   try {
-    const pb = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "cap-1", title: "Capped" })).body;
+    // Two new drafts: DELA's suggestion made with each is not an ask and is not counted
+    for (const k of [1, 2]) assertEquals((await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "capauto-" + k, description: "Open a visa matter" })).body.area.key, "matter_management");
+    assertEquals((await pool.query("select count(*)::int n from ai_usage where person_id = $1 and task = 'area'", [cp.id])).rows[0].n, 2, "two suggestions with new drafts");
+    const pb = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "cap-1", title: "Capped" })).body;
     assertEquals([pb.ok, pb.area.key], [true, null]);
-    const auto = (await pool.query("select count(*)::int n from ai_usage where person_id = $1 and task = 'area'", [own.id])).rows[0].n;
-    assert(auto >= 2, "the suggestions made with new drafts today are more than the cap, and do not count");
-    for (const n of [1, 2]) assertEquals((await call("POST", "/playbooks/area-suggest", own.token, { id: pb.id, request_id: "cap-ask-" + n })).body.ok, true);
+    for (const n of [1, 2]) assertEquals((await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-ask-" + n })).body.ok, true);
     const calls = areaCalls();
-    const third = (await call("POST", "/playbooks/area-suggest", own.token, { id: pb.id, request_id: "cap-ask-3" })).body;
+    const third = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-ask-3" })).body;
     assertEquals([third.ok, third.reason], [false, "area_suggest_limit"]);
     assertEquals(areaCalls(), calls, "refused before DELA is asked");
-    assertEquals((await pool.query("select count(*)::int n from ai_usage where person_id = $1 and task = 'area_ask' and source = 'lawfecta'", [own.id])).rows[0].n, 2);
+    // The same request again is not a new ask: DELA is not asked twice and nothing more is counted
+    const again = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-ask-2" })).body;
+    assertEquals([again.ok, again.area.key], [true, "matter_management"]);
+    assertEquals(areaCalls(), calls);
+    assertEquals((await pool.query("select count(*)::int n from ai_usage where person_id = $1 and task = 'area_ask' and source = 'lawfecta'", [cp.id])).rows[0].n, 2);
+    assertEquals((await pool.query("select state, count(*)::int n from area_asks where person_id = $1 group by state", [cp.id])).rows, [{ state: "done", n: 2 }]);
     // A new draft still gets DELA's suggestion: the cap is only for the button
-    assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "cap-2", description: "Open a visa matter" })).body.area.key, "matter_management");
+    assertEquals((await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "cap-2", description: "Open a visa matter" })).body.area.key, "matter_management");
     // The member's own key: no cap
     await setSwitch("byok", "everyone");
     const kid = crypto.randomUUID();
     const sk = "sk-proj-sources" + "k".repeat(40); // rules-ok: a made-up test key
-    assertEquals((await rpc("dela_ai_key_save", { p: { id: kid, person_id: own.id, side: "attorney", scope: "person", provider: "openai", ciphertext: await sealKey(ENC, kid, sk), last4: sk.slice(-4), use_for: "all" } }) as Record<string, unknown>).ok, true);
-    await pool.query("insert into ai_prefs (person_id, side, mode) values ($1, 'attorney', 'own_key') on conflict (person_id, side) do update set mode = 'own_key'", [own.id]);
+    assertEquals((await rpc("dela_ai_key_save", { p: { id: kid, person_id: cp.id, side: "attorney", scope: "person", provider: "openai", ciphertext: await sealKey(ENC, kid, sk), last4: sk.slice(-4), use_for: "all" } }) as Record<string, unknown>).ok, true);
+    await pool.query("insert into ai_prefs (person_id, side, mode) values ($1, 'attorney', 'own_key') on conflict (person_id, side) do update set mode = 'own_key'", [cp.id]);
     try {
-      const mine = (await call("POST", "/playbooks/area-suggest", own.token, { id: pb.id, request_id: "cap-own" })).body;
+      const mine = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-own" })).body;
       assertEquals([mine.ok, mine.area.key], [true, "matter_management"]);
-      assertEquals((await pool.query("select source from ai_usage where person_id = $1 and task = 'area_ask' order by id desc limit 1", [own.id])).rows[0].source, "own_key");
+      assertEquals((await pool.query("select source from ai_usage where person_id = $1 and task = 'area_ask' order by id desc limit 1", [cp.id])).rows[0].source, "own_key");
     } finally {
-      await pool.query("update ai_prefs set mode = 'lawfecta' where person_id = $1 and side = 'attorney'", [own.id]);
+      await pool.query("update ai_prefs set mode = 'lawfecta' where person_id = $1 and side = 'attorney'", [cp.id]);
     }
-    // No DELA actions left on Lawfecta's key: refused, nothing reserved (the daily cap is raised so it is not the reason)
-    await pool.query("update settings set value = '1000' where key = 'library.area_suggest_daily'");
+    // No DELA actions left on Lawfecta's key: refused, nothing reserved, nothing counted (the cap is raised so it is not the reason)
+    await setCap("1000");
     const period = (await pool.query("select dela_period_start('month') p")).rows[0].p;
-    await pool.query("insert into quota_usage (person_id, side, feature_key, period_start) values ($1, 'attorney', 'ai.runs', $2) on conflict do nothing", [ed.id, period]);
-    const before = (await pool.query("select used, reserved from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [ed.id, period])).rows[0];
-    await pool.query("update quota_usage set used = 100000 where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [ed.id, period]);
+    await pool.query("insert into quota_usage (person_id, side, feature_key, period_start) values ($1, 'attorney', 'ai.runs', $2) on conflict do nothing", [cp.id, period]);
+    const before = (await pool.query("select used, reserved from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [cp.id, period])).rows[0];
+    await pool.query("update quota_usage set used = 100000 where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [cp.id, period]);
     try {
-      const none = (await call("POST", "/playbooks/area-suggest", ed.token, { id: pb.id, request_id: "cap-none" })).body;
+      const none = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-none" })).body;
       assertEquals([none.ok, none.reason], [false, "no_credits_left"]);
-      assertEquals((await pool.query("select reserved from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [ed.id, period])).rows[0].reserved, before.reserved);
+      assertEquals((await pool.query("select reserved from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [cp.id, period])).rows[0].reserved, before.reserved);
+      assertEquals((await pool.query("select count(*)::int n from area_asks where person_id = $1 and request_id like '%cap-none'", [cp.id])).rows[0].n, 0, "a refused ask is not recorded");
     } finally {
-      await pool.query("update quota_usage set used = $3 where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [ed.id, period, before.used]);
+      await pool.query("update quota_usage set used = $3 where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [cp.id, period, before.used]);
     }
   } finally {
-    await pool.query("update settings set value = $1 where key = 'library.area_suggest_daily'", [JSON.stringify(was)]);
+    await setCap(JSON.stringify(was));
+  }
+});
+
+Deno.test("Ask DELA to suggest an area: six asks at the same moment with the cap at 2, exactly 2 go through", async () => {
+  areaMode = "clear";
+  const was = (await pool.query("select value from settings where key = 'library.area_suggest_daily'")).rows[0].value;
+  await setCap("2");
+  // DELA answers slowly, so every ask is in flight before the first one is answered
+  areaDelayMs = 300;
+  const cp = await capPerson(6);
+  try {
+    const pb = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "race-1", title: "Raced" })).body;
+    assert(pb.ok, JSON.stringify(pb));
+    const calls = areaCalls();
+    const all = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "race-ask-" + n })));
+    const oks = all.filter((r) => r.body.ok === true).length;
+    const capped = all.filter((r) => r.body.reason === "area_suggest_limit").length;
+    assertEquals([oks, capped], [2, 4], JSON.stringify(all.map((r) => r.body)));
+    assertEquals(areaCalls() - calls, 2, "DELA was asked exactly twice");
+    assertEquals((await pool.query("select count(*)::int n from area_asks where person_id = $1", [cp.id])).rows[0].n, 2);
+  } finally {
+    areaDelayMs = 0;
+    await setCap(JSON.stringify(was));
+  }
+});
+
+Deno.test("Ask DELA to suggest an area: a playbook that may hold client information is asked about first, and nothing goes to DELA", async () => {
+  areaMode = "clear";
+  const cp = await capPerson(7);
+  const pb = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "ci-1", title: "Client call" })).body;
+  assert(pb.ok, JSON.stringify(pb));
+  // The playbook was edited after it was drafted: a step now names a client
+  // (versions are append-only: a new version with the edited steps becomes the current one)
+  await pool.query(`insert into playbook_versions (playbook_id, version, body, created_by)
+    select playbook_id, version + 1, jsonb_set(body, '{steps}', '[{"text": "Call the client named Maria Lopez about the visa."}]'::jsonb), created_by
+    from playbook_versions where playbook_id = $1 order by version desc limit 1`, [pb.id]);
+  await pool.query("update playbooks set current_version = current_version + 1 where id = $1", [pb.id]);
+  const n = sent.length;
+  const r = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "ci-ask-1" })).body;
+  assertEquals([r.ok, r.reason], [false, "looks_like_client_info"]);
+  assert(Array.isArray(r.kinds) && r.kinds.includes("client_name"), JSON.stringify(r));
+  assertEquals(sent.length, n, "nothing was sent to DELA");
+  assertEquals((await pool.query("select count(*)::int n from area_asks where person_id = $1", [cp.id])).rows[0].n, 0, "and nothing counted");
+  // The member says it has no client information: DELA is asked
+  const r2 = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "ci-ask-2", confirm_no_client_info: true })).body;
+  assertEquals([r2.ok, r2.area.key], [true, "matter_management"]);
+});
+
+Deno.test("DELA takes too long: the draft comes back with no area, the request is cancelled and a provider_down line is written", async () => {
+  areaMode = "clear";
+  const was = (await pool.query("select value from settings where key = 'library.area_wait_seconds'")).rows[0].value;
+  await pool.query("update settings set value = '1' where key = 'library.area_wait_seconds'");
+  areaDelayMs = 3000;
+  const aborts = areaAborts;
+  const cp = await capPerson(9);
+  try {
+    const t0 = Date.now();
+    const r = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "slow-1", description: "Open a visa matter" })).body;
+    const took = Date.now() - t0;
+    assertEquals([r.ok, r.area], [true, { key: null, method: null, reason: null, options: [] }]);
+    assert(took < 2900, "the answer did not wait for DELA (" + took + " ms)");
+    assertEquals(areaAborts, aborts + 1, "the provider request was cancelled when the wait ran out");
+    assertEquals((await pool.query("select ok, error from ai_usage where person_id = $1 and task = 'area' order by id desc limit 1", [cp.id])).rows[0], { ok: false, error: "provider_down" });
+    assertEquals((await pool.query("select area_key, area_method from playbooks where id = $1", [r.id])).rows[0], { area_key: null, area_method: null });
+  } finally {
+    areaDelayMs = 0;
+    await pool.query("update settings set value = $1 where key = 'library.area_wait_seconds'", [JSON.stringify(was)]);
   }
 });
 
@@ -307,32 +468,66 @@ Deno.test("switch on: source files are checked, read, recorded and reported", as
   assertEquals([alone.ok, alone.sources_used], [true, [fForm]]);
 });
 
-Deno.test("GET /library/sources and GET /library/search", async () => {
-  const s = (await call("GET", `/library/sources?org=${org}&area=matter_management&task=${encodeURIComponent("open a visa matter")}`, own.token)).body;
+Deno.test("POST /library/sources and POST /library/search (the words in the body, never in the web address)", async () => {
+  const src = (b: Record<string, unknown>, token = own.token) => call("POST", "/library/sources", token, { org_id: org, ...b });
+  const s = (await src({ area: "matter_management", task: "open a visa matter" })).body;
   assertEquals([s.ok, s.mode, s.total], [true, "suggestions", 2]);
   assertEquals(s.files.map((f: Record<string, string>) => [f.name, f.cue]), [["Visa matter opening guide.docx", "Word guide"], ["Visa intake form.pdf", "PDF form"]]);
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=matter_management&exclude=${fGuide}`, own.token)).body.files.length, 1);
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=matter_management&q=intake&page=1`, own.token)).body.files.map((f: Record<string, string>) => f.id), [fForm]);
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=`, own.token)).body.reason, "no_area");
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=bad!`, own.token)).body.reason, "bad_area");
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=billing&page=0`, own.token)).status, 400);
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=billing`, vw.token)).body.reason, "not_allowed");
-  assertEquals((await call("GET", `/library/sources?org=${org}&area=billing`, other.token)).body.reason, "not_found");
-  const q = (await call("GET", `/library/search?org=${org}&q=${encodeURIComponent("folder")}`, own.token)).body;
+  assertEquals((await src({ area: "matter_management", exclude: [fGuide] })).body.files.length, 1);
+  assertEquals((await src({ area: "matter_management", q: "intake", page: 1 })).body.files.map((f: Record<string, string>) => f.id), [fForm]);
+  assertEquals((await src({ area: "" })).body.reason, "no_area");
+  assertEquals((await src({ area: "bad!" })).body.reason, "bad_area");
+  assertEquals((await src({ area: "billing", page: 0 })).status, 400);
+  assertEquals((await src({ area: "billing" }, vw.token)).body.reason, "not_allowed");
+  assertEquals((await src({ area: "billing" }, other.token)).body.reason, "not_found");
+  // The old addresses with words in them are gone
+  assertEquals((await call("GET", `/library/search?org=${org}&q=visa`, own.token)).status, 404);
+  assertEquals((await call("GET", `/library/sources?org=${org}&area=matter_management&task=visa`, own.token)).status, 404);
+  const search = (b: Record<string, unknown>, token = own.token) => call("POST", "/library/search", token, { org_id: org, ...b });
+  const q = (await search({ q: "folder" })).body;
   assertEquals(q.files.map((f: Record<string, string>) => [f.id, f.where]), [[fGuide, "content"]]);
   assert(String(q.files[0].snippet).includes("folder"));
-  assertEquals((await call("GET", `/library/search?org=${org}&q=secret`, own.token)).body.files, [], "a held file is never found");
+  assertEquals((await search({ q: "secret" })).body.files, [], "a held file is never found");
   // One approved playbook among the drafts about visas, so a reader's search can be told from an editor's
   const ap = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "srch-ap", description: "Open a visa matter", area_key: "matter_management" })).body;
   await pool.query("update playbooks set status = 'approved', approved_version = current_version where id = $1", [ap.id]);
   const drafts = (await pool.query("select count(*)::int n from playbooks where org_id = $1 and approved_version is null and title ilike '%visa%'", [org])).rows[0].n;
   assert(drafts > 0, "the firm has drafts that match");
-  const rd = (await call("GET", `/library/search?org=${org}&q=visa&drafts=1`, vw.token)).body;
+  const rd = (await search({ q: "visa", drafts: true }, vw.token)).body;
   assertEquals([rd.ok, rd.drafts, rd.files_shown], [true, false, false]);
   assertEquals(rd.playbooks.map((x: Record<string, string>) => x.id), [ap.id], "a reader gets the approved playbook and no drafts");
-  const ed1 = (await call("GET", `/library/search?org=${org}&q=visa&drafts=1`, ed.token)).body;
+  const ed1 = (await search({ q: "visa", drafts: true }, ed.token)).body;
   assert(ed1.playbooks.length > 1 && ed1.playbooks.some((x: Record<string, string>) => x.id === ap.id), "an editor may include drafts");
-  assertEquals((await call("GET", `/library/search?org=${org}&q=visa`, other.token)).body.reason, "not_found");
+  assertEquals((await search({ q: "visa" }, other.token)).body.reason, "not_found");
+});
+
+Deno.test("library.source_max 0 turns source files off everywhere; library.source_suggestions 0 shows no suggestions", async () => {
+  const get = async (k: string) => (await pool.query("select value from settings where key = $1", [k])).rows[0].value;
+  const max = await get("library.source_max"), sugg = await get("library.source_suggestions");
+  try {
+    await pool.query("update settings set value = '0' where key = 'library.source_max'");
+    const lo = (await call("GET", `/library?org=${org}`, own.token)).body.list;
+    assertEquals([lo.sources_on, lo.source_max], [true, 0], "the page is told 0 and shows no picker");
+    assertEquals((await call("POST", "/library/sources", own.token, { org_id: org, area: "matter_management" })).body.reason, "source_files_off");
+    const n = sent.length;
+    assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "max0-1", description: "Open a visa matter", area_key: "matter_management", source_ids: [fGuide] })).body,
+      { ok: false, reason: "source_files_off" });
+    assertEquals(sent.length, n, "nothing went to DELA");
+    // Without files a draft is still made
+    const r = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "max0-2", description: "Open a visa matter", area_key: "matter_management" })).body;
+    assertEquals([r.ok, r.sources_used, r.sources_skipped], [true, [], []]);
+    // The database says the same
+    assertEquals((await pool.query("select dela_lib_sources_check($1, 'attorney', $2, $3::uuid[], 'matter_management') r", [own.id, org, [fGuide]])).rows[0].r.reason, "source_files_off");
+    assertEquals((await pool.query("select dela_pb_sources_add($1, 'attorney', $2, 1, $3::uuid[], 'max0') r", [own.id, r.id, [fGuide]])).rows[0].r.reason, "source_files_off");
+    await pool.query("update settings set value = $1 where key = 'library.source_max'", [JSON.stringify(max)]);
+    await pool.query("update settings set value = '0' where key = 'library.source_suggestions'");
+    const s0 = (await call("POST", "/library/sources", own.token, { org_id: org, area: "matter_management" })).body;
+    assertEquals([s0.ok, s0.mode, s0.files, s0.total > 0, s0.more], [true, "suggestions", [], true, true], JSON.stringify(s0));
+    assertEquals((await call("POST", "/library/sources", own.token, { org_id: org, area: "matter_management", page: 1 })).body.files.length, s0.total, "Find more in this area still lists them");
+  } finally {
+    await pool.query("update settings set value = $1 where key = 'library.source_max'", [JSON.stringify(max)]);
+    await pool.query("update settings set value = $1 where key = 'library.source_suggestions'", [JSON.stringify(sugg)]);
+  }
 });
 
 Deno.test("imports and standard documents: the member's area or DELA's suggestion, and sources", async () => {
@@ -378,7 +573,7 @@ Deno.test("an agency that hires drafts from its agency's files on the freelancer
     const fid = await file(agency, id, "Agency visa guide.docx", "docx", "matter_management", "AGENCY-TEXT: open the matter.");
     await pool.query("update files set side = 'freelancer' where id = $1", [fid]);
     // The picker offers it
-    const pick = (await call("GET", `/library/sources?org=${agency}&area=matter_management`, fl)).body;
+    const pick = (await call("POST", "/library/sources", fl, { org_id: agency, area: "matter_management" })).body;
     assertEquals([pick.ok, pick.files.map((f: Record<string, string>) => f.id)], [true, [fid]]);
     // A source file: DELA reads it and the draft records it
     const r = await call("POST", "/playbooks/create", fl, { org_id: agency, request_id: "ag-src", description: "Open a visa matter", area_key: "matter_management", source_ids: [fid] });
@@ -387,6 +582,19 @@ Deno.test("an agency that hires drafts from its agency's files on the freelancer
     // A file attached the older way (file_ids) works too
     const a2 = await call("POST", "/playbooks/create", fl, { org_id: agency, request_id: "ag-file", file_ids: [fid] });
     assertEquals([a2.status, a2.body.ok], [200, true], JSON.stringify(a2.body));
+    // With the switch off the freelancer side is refused exactly as before 109b (the old reading: attorney rule only)
+    await setSwitch("library_sources", "off");
+    try {
+      const a3 = await call("POST", "/playbooks/create", fl, { org_id: agency, request_id: "ag-file-off", file_ids: [fid] });
+      assertEquals([a3.status, a3.body.error], [400, "file_not_usable"], JSON.stringify(a3.body));
+    } finally {
+      await setSwitch("library_sources", "everyone");
+    }
+    // A file the agency saved from a job is never read, on either side
+    const jid = await file(agency, id, "Agency job file.pdf", "pdf", "matter_management", "AGENCY-JOB-TEXT");
+    await pool.query("update files set side = 'freelancer', from_job = true where id = $1", [jid]);
+    assertEquals((await call("POST", "/playbooks/create", fl, { org_id: agency, request_id: "ag-job", file_ids: [jid] })).status, 400);
+    assertEquals((await pool.query("select dela_pb_file_texts_side($1, 'freelancer', $2::uuid[]) r", [id, [jid]])).rows[0].r, null);
     // The attorney side of the same person reaches neither the agency's Library nor its files
     assertEquals((await call("POST", "/playbooks/create", att, { org_id: agency, request_id: "ag-att", description: "x", area_key: "matter_management", source_ids: [fid] })).body.reason, "not_found");
     const attOrg = (await pool.query("select dela_side_org($1, 'attorney') o", [id])).rows[0].o;

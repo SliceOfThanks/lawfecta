@@ -457,6 +457,7 @@
       area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
       sources_off: "Source files are not turned on.",
+      source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
       search_off: "Search inside files is not turned on.",
       no_area: "Choose an area to see relevant files.",
       too_many_sources: "Choose fewer source files.",

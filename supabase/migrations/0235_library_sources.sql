@@ -13,9 +13,9 @@ on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
   ('library.source_suggestions', '3', 'Source files DELA suggests once an area is chosen', 'Library', 'files', 'C', 'Stacey 2026-12-08 (Library handoff: at most three suggestions)',
-   'The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest.'),
+   'The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest. 0: no suggestions; "Find more in this area" still works.'),
   ('library.source_max', '3', 'Source files a member can choose for one draft', 'Library', 'files', 'C', 'Stacey 2026-12-08 (Library handoff: up to three selected files for this release)',
-   'A request with more is refused. The server checks each file again when DELA drafts.'),
+   'A request with more is refused. The server checks each file again when DELA drafts. 0 turns source files off: the page shows no file picker and a request with files is refused.'),
   ('library.source_page', '10', 'Files on one page of "Find more in this area"', 'Library', 'files', 'R', 'Claude 2026-12-09 (step 109b brief, acceleration mode)',
    'A short list with pages, as the handoff asks.'),
   ('library.search_max', '50', 'Results in each group (Playbooks, Files) of one Library search', 'Library', 'results', 'R', 'Claude 2026-12-09 (step 109b brief, acceleration mode)',
@@ -163,11 +163,14 @@ create or replace function dela_lib_source_name(p_person uuid, p_side text, p_or
 $$;
 
 -- Text of files the AI may read for a draft, for the side the member is signed in on: dela_pb_file_texts (0015) with the
--- side's own files rule (dela_file_member), so an agency that hires (freelancer side) drafts from its agency's files. On
--- the attorney side the rule is the old one exactly. null if any file is not usable.
+-- side's own files rule (dela_file_member), so an agency that hires (freelancer side) drafts from its agency's files.
+-- Only a Files-tab file (purpose 'member'), its current version, never one saved from a job (DELA's AI never reads those).
+-- Used only with library_sources on (app.ts); with it off the old dela_pb_file_texts runs exactly as before. On the
+-- attorney side it answers as the old one does for every Files-tab file. null if any file is not usable.
 create or replace function dela_pb_file_texts_side(p_person uuid, p_side text, p_files uuid[]) returns jsonb language sql stable as $$
   select case when p_side not in ('attorney', 'freelancer')
-              or count(*) filter (where not (f.status = 'ready' and f.check_state in ('clear', 'confirmed') and dela_file_member(p_person, p_side, f.org_id))) > 0
+              or count(*) filter (where not (f.status = 'ready' and f.check_state in ('clear', 'confirmed') and not f.from_job and f.purpose = 'member' and f.is_current
+                and dela_file_member(p_person, p_side, f.org_id))) > 0
               or count(*) < cardinality(p_files) then null
          else coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'text', t.body)), '[]') end
   from files f left join file_texts t on t.file_id = f.id where f.id = any(p_files)
@@ -178,11 +181,17 @@ create or replace function dela_uuid_list(p uuid[]) returns uuid[] language sql 
   select coalesce(array_agg(u order by o), '{}') from (select u, min(o) as o from unnest(coalesce(p, '{}')) with ordinality t(u, o) where u is not null group by u) z
 $$;
 
+-- Source files are off while library.source_max is 0 (the picker, the check and the record all say source_files_off)
+create or replace function dela_lib_source_max() returns int language sql stable as $$
+  select greatest(dela_int_setting('library.source_max', 3), 0)
+$$;
+
 -- The files of a drafting request, checked now: the ones that may be used, and the others with the reason
 create or replace function dela_lib_sources_check(p_person uuid, p_side text, p_org uuid, p_files uuid[], p_area text) returns jsonb language plpgsql stable as $$
 declare fid uuid; v_why text; v_ok jsonb := '[]'; v_skipped jsonb := '[]';
 begin
   if not dela_switch_on('library_sources', p_person) then return jsonb_build_object('ok', false, 'reason', 'sources_off'); end if;
+  if cardinality(dela_uuid_list(p_files)) > 0 and dela_lib_source_max() = 0 then return jsonb_build_object('ok', false, 'reason', 'source_files_off'); end if;
   foreach fid in array dela_uuid_list(p_files) loop
     v_why := dela_lib_source_why(p_person, p_side, p_org, fid, p_area);
     if v_why = '' then v_ok := v_ok || to_jsonb(fid);
@@ -193,7 +202,8 @@ begin
 end $$;
 
 -- The source picker: usable files of one area, for someone who may draft in this Library. With no search and no page,
--- the first library.source_suggestions files; otherwise pages of library.source_page, filtered by name.
+-- the first library.source_suggestions files (0: none, "Find more in this area" still lists them); otherwise pages of
+-- library.source_page, filtered by name. Nothing while library.source_max is 0 (source files off).
 -- Order (handoff): how many words of the task are in the file name, Word then PDF before other kinds, newest, name, id.
 -- The same rules as dela_lib_source_why, written for the whole set.
 create or replace function dela_lib_sources(p_person uuid, p_side text, p_org uuid, p_area text, p_query text, p_task text, p_page int, p_exclude uuid[] default '{}')
@@ -210,8 +220,9 @@ begin
   if v_area is null then return jsonb_build_object('ok', false, 'reason', 'no_area'); end if;
   if not exists (select 1 from library_area_catalog where key = v_area) then return jsonb_build_object('ok', false, 'reason', 'bad_area'); end if;
   if not dela_lib_area_enabled(p_org, v_area) then return jsonb_build_object('ok', false, 'reason', 'area_not_enabled'); end if;
+  if dela_lib_source_max() = 0 then return jsonb_build_object('ok', false, 'reason', 'source_files_off'); end if;
   v_suggest := v_q = '' and p_page is null;
-  v_size := greatest(case when v_suggest then dela_int_setting('library.source_suggestions', 3) else dela_int_setting('library.source_page', 10) end, 1);
+  v_size := case when v_suggest then greatest(dela_int_setting('library.source_suggestions', 3), 0) else greatest(dela_int_setting('library.source_page', 10), 1) end;
   v_page := case when v_suggest then 1 else greatest(coalesce(p_page, 1), 1) end;
   -- Files come only from the member's own files organisation (another firm's Library has its own)
   if dela_side_org(p_person, p_side) is distinct from p_org or not dela_file_member(p_person, p_side, p_org) then
@@ -232,7 +243,7 @@ begin
       'area_key', v_area, 'updated_at', updated_at, 'match', score) order by rn) filter (where rn > (v_page - 1) * v_size and rn <= v_page * v_size), '[]')
   into v_total, v_files from r;
   return jsonb_build_object('ok', true, 'area', v_area, 'mode', case when v_suggest then 'suggestions' else 'page' end, 'total', v_total, 'page', v_page,
-    'pages', ceil(v_total::numeric / v_size)::int, 'more', v_total > v_page * v_size, 'files', v_files);
+    'pages', case when v_size > 0 then ceil(v_total::numeric / v_size)::int else 0 end, 'more', v_total > v_page * v_size, 'files', v_files);
 end $$;
 
 -- ---------- What a draft was made from ----------
@@ -243,7 +254,7 @@ end $$;
 create or replace function dela_pb_sources_add(p_person uuid, p_side text, p_playbook uuid, p_version int, p_files uuid[], p_request text, p_area text default null)
 returns jsonb language plpgsql as $$
 declare
-  x playbooks; v_role text; v_area text; fid uuid; f files; v_why text; n int; v_max int := dela_int_setting('library.source_max', 3);
+  x playbooks; v_role text; v_area text; fid uuid; f files; v_why text; n int; v_max int := dela_lib_source_max();
   v_ids uuid[]; v_added jsonb := '[]'; v_kept jsonb := '[]'; v_skipped jsonb := '[]';
 begin
   if not dela_switch_on('library_sources', p_person) then return jsonb_build_object('ok', false, 'reason', 'sources_off'); end if;
@@ -260,6 +271,7 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'bad_version');
   end if;
   v_ids := dela_uuid_list(p_files);
+  if cardinality(v_ids) > 0 and v_max = 0 then return jsonb_build_object('ok', false, 'reason', 'source_files_off'); end if;
   if cardinality(v_ids) > v_max then return jsonb_build_object('ok', false, 'reason', 'too_many_sources', 'max', v_max); end if;
   v_area := coalesce(nullif(btrim(lower(coalesce(p_area, ''))), ''), x.area_key);
   foreach fid in array v_ids loop
@@ -369,17 +381,46 @@ begin
     'area_options', to_jsonb(x.area_options), 'updated_at', x.updated_at);
 end $$;
 
--- "Ask DELA to suggest an area" on Lawfecta's key: free (ai.credits.area), so it has its own cap. '' when the member may
--- ask now; otherwise the reason. At most library.area_suggest_daily asks per person per day (UTC), counted from the
--- 'area_ask' rows of ai_usage on Lawfecta's key (the suggestion made with a new draft is logged as 'area' and not
--- counted). And none once the member's DELA actions are used up: the same test dela_quota_reserve makes, read only,
+-- "Ask DELA to suggest an area" on Lawfecta's key: free (ai.credits.area), so it has its own cap. Each ask is recorded
+-- here BEFORE DELA is asked (state 'started'), counted and recorded in one locked step (dela_lib_area_ask_start), then
+-- marked 'done' or 'failed' (dela_lib_area_ask_end). So asks sent at the same moment cannot pass the cap together. One
+-- row per person and request_id (a retry of the same request is never counted twice). Rows are never deleted.
+create table if not exists area_asks (
+  id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references people(id),
+  side text not null check (side in ('attorney', 'freelancer')),
+  day date not null,
+  request_id text not null check (length(request_id) between 1 and 200),
+  state text not null default 'started' check (state in ('started', 'done', 'failed')),
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  unique (person_id, request_id)
+);
+create index if not exists area_asks_day on area_asks (person_id, day);
+alter table area_asks enable row level security;
+revoke all on area_asks from anon, authenticated;
+-- Never deleted; the only change is a started ask becoming done or failed
+create or replace function dela_area_asks_guard() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then raise exception 'area_asks rows are never deleted'; end if;
+  if old.state <> 'started' or new.state = 'started' or new.id <> old.id or new.person_id <> old.person_id or new.side <> old.side
+     or new.day <> old.day or new.request_id <> old.request_id or new.started_at <> old.started_at then
+    raise exception 'an area ask only goes from started to done or failed';
+  end if;
+  return new;
+end $$;
+drop trigger if exists area_asks_guard on area_asks;
+create trigger area_asks_guard before update or delete on area_asks for each row execute function dela_area_asks_guard();
+
+-- '' when the member may ask now; otherwise the reason. At most library.area_suggest_daily asks per person per day (UTC),
+-- counted from area_asks (every ask on Lawfecta's key, started, done or failed; the suggestion made with a new draft is
+-- not an ask). And none once the member's DELA actions are used up: the same test dela_quota_reserve makes, read only,
 -- so nothing is reserved. Members on their own or their firm's key are never asked here (app.ts).
 create or replace function dela_lib_area_ask_check(p_person uuid, p_side text) returns jsonb language plpgsql stable as $$
 declare v_max int := greatest(dela_int_setting('library.area_suggest_daily', 20), 0); v_n int; f features; v_who uuid; v_period date; v_ver bigint;
   v_enabled boolean; v_limit int; v_used int;
 begin
-  select count(*) into v_n from ai_usage where person_id = p_person and task = 'area_ask' and source = 'lawfecta'
-    and at >= (date_trunc('day', now() at time zone 'utc') at time zone 'utc');
+  select count(*) into v_n from area_asks where person_id = p_person and day = (now() at time zone 'utc')::date;
   if v_n >= v_max then return jsonb_build_object('ok', false, 'reason', 'area_suggest_limit', 'limit', v_max); end if;
   select * into f from features where key = 'ai.runs';
   if f.key is null then return jsonb_build_object('ok', true); end if;
@@ -394,6 +435,31 @@ begin
   select coalesce(sum(u.used + u.reserved), 0) into v_used from quota_usage u where u.person_id = v_who and u.side = p_side and u.feature_key = 'ai.runs' and u.period_start = v_period;
   if v_used + 1 > v_limit then return jsonb_build_object('ok', false, 'reason', 'no_credits_left'); end if;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- One locked step: the same request again returns its row (again: true, nothing counted); otherwise the cap and the
+-- DELA actions are checked (dela_lib_area_ask_check) and a 'started' row is recorded. The lock is per person and day,
+-- so a second ask waits until the first is recorded and then sees it in the count.
+create or replace function dela_lib_area_ask_start(p_person uuid, p_side text, p_request text) returns jsonb language plpgsql as $$
+declare v_day date := (now() at time zone 'utc')::date; v_req text := left(btrim(coalesce(p_request, '')), 200); a area_asks; c jsonb;
+begin
+  if p_person is null or p_side not in ('attorney', 'freelancer') or v_req = '' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('dela_area_ask:' || p_person::text || ':' || v_day::text, 0));
+  select * into a from area_asks where person_id = p_person and request_id = v_req;
+  if a.id is not null then return jsonb_build_object('ok', true, 'again', true, 'id', a.id, 'state', a.state); end if;
+  c := dela_lib_area_ask_check(p_person, p_side);
+  if not coalesce((c->>'ok')::boolean, false) then return c; end if;
+  insert into area_asks (person_id, side, day, request_id) values (p_person, p_side, v_day, v_req) returning * into a;
+  return jsonb_build_object('ok', true, 'again', false, 'id', a.id, 'state', a.state);
+end $$;
+
+-- A started ask is done (DELA answered) or failed (any problem, a late answer included). Once only.
+create or replace function dela_lib_area_ask_end(p_id uuid, p_ok boolean) returns jsonb language plpgsql as $$
+declare n int;
+begin
+  update area_asks set state = case when p_ok then 'done' else 'failed' end, finished_at = now() where id = p_id and state = 'started';
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', n > 0);
 end $$;
 
 -- ---------- A person's area change after DELA's answer (0233's dela_pb_area_set, one rule added) ----------
@@ -456,15 +522,18 @@ end $$;
 -- ---------- One Library search ----------
 
 -- Plain word matching (no AI) over the playbooks this person may see in this Library and, in their own firm, its files.
--- Permissions first: the playbooks are the rows dela_pb_list returns to this person. Readers (and anyone without "drafts")
--- search only the approved version of playbooks that have one; an editor who asks for drafts also gets drafts and
--- archived ones (the trash only for the Library administrator). Files: the member's own files organisation, current
--- files that finished their checks (never held, in the trash or deleted). Every word must appear somewhere in the
--- record. One row per record; at most library.search_max per group.
+-- Permissions first: the playbooks searched are only the ids dela_pb_list returns to this person (the Library list's own
+-- rule, read from it, so a change to that rule reaches the search too; today it is the firm, never deleted, the trash
+-- only for the Library administrator, the same rule as dela_pb_get). Then readers (and anyone without "drafts") search
+-- only the approved version of playbooks that have one, never archived or in the trash; an editor who asks for drafts
+-- also gets drafts and archived ones. Files: the member's own files organisation, current Files-tab files that finished
+-- their checks (ready with the check clear or confirmed, never flagged, pending, held, in the trash or deleted) and never
+-- one saved from a job: the source picker's rule (dela_lib_source_why). Every word must appear somewhere in the record.
+-- One row per record; at most library.search_max per group.
 create or replace function dela_lib_search(p_person uuid, p_side text, p_org uuid, p_query text, p_include_drafts boolean) returns jsonb language plpgsql stable as $$
 declare
   v_role text; v_drafts boolean; v_max int := greatest(dela_int_setting('library.search_max', 50), 1); v_q text := left(btrim(coalesce(p_query, '')), 200);
-  v_words text[]; v_pats text[]; v_pb jsonb; v_files jsonb; v_pb_n int; v_f_n int; v_files_ok boolean;
+  v_words text[]; v_pats text[]; v_pb jsonb; v_files jsonb; v_pb_n int; v_f_n int; v_files_ok boolean; v_list jsonb; v_seen uuid[];
 begin
   if not dela_switch_on('library_sources', p_person) then return jsonb_build_object('ok', false, 'reason', 'search_off'); end if;
   if not dela_switch_on('library_areas', p_person) then return jsonb_build_object('ok', false, 'reason', 'areas_off'); end if;
@@ -474,6 +543,9 @@ begin
   select coalesce(array_agg(w order by o), '{}') into v_words from (select w, min(o) as o from regexp_split_to_table(v_q, '\s+') with ordinality t(w, o) where w <> '' group by w order by min(o) limit 8) z;
   select coalesce(array_agg('%' || dela_like_escape(w) || '%'), '{}') into v_pats from unnest(v_words) w;
   v_drafts := coalesce(p_include_drafts, false) and dela_pb_rank(v_role) >= 3;
+  v_list := dela_pb_list(p_person, p_org);
+  if not coalesce((v_list->>'ok')::boolean, false) then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  select coalesce(array_agg((e->>'id')::uuid), '{}') into v_seen from jsonb_array_elements(coalesce(v_list->'playbooks', '[]'::jsonb)) e;
 
   with p0 as (
     select p.id, p.title, p.doc_id, p.doc_type, p.area_key, p.status, p.approved_version, p.current_version,
@@ -484,7 +556,7 @@ begin
     left join library_area_catalog c on c.key = p.area_key
     left join playbook_versions av on av.playbook_id = p.id and av.version = p.approved_version
     left join playbook_versions cv on v_drafts and cv.playbook_id = p.id and cv.version = p.current_version and p.current_version is distinct from p.approved_version
-    where p.org_id = p_org and p.status <> 'deleted' and (p.status <> 'trash' or dela_pb_rank(v_role) >= 4)
+    where p.org_id = p_org and p.id = any (v_seen)
       and (v_drafts or (p.approved_version is not null and p.status not in ('archived', 'trash')))),
   p1 as (
     select p0.*, case
@@ -509,7 +581,7 @@ begin
     with f0 as (
       select f.id, f.name, f.group_id, f.status, f.ext, regexp_replace(coalesce(t.body, ''), '\s+', ' ', 'g') as body
       from files f left join file_texts t on t.file_id = f.id
-      where f.org_id = p_org and f.purpose = 'member' and f.is_current and f.status = 'ready'),
+      where f.org_id = p_org and f.purpose = 'member' and f.is_current and f.status = 'ready' and f.check_state in ('clear', 'confirmed') and not f.from_job),
     f1 as (
       select f0.*, exists (select 1 from unnest(v_pats) x where f0.name ilike x escape '\') as by_name
       from f0 where not exists (select 1 from unnest(v_pats) x where not ((f0.name || ' ' || f0.body) ilike x escape '\'))),
@@ -541,7 +613,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in ('dela_like_escape', 'dela_lib_task_words', 'dela_lib_file_kind', 'dela_lib_file_cue', 'dela_lib_body_text',
-             'dela_lib_plain', 'dela_lib_snippet', 'dela_pb_file_texts_side', 'dela_lib_area_ask_check', 'dela_pb_area_set', 'dela_lib_source_why', 'dela_lib_source_name', 'dela_uuid_list', 'dela_lib_sources_check', 'dela_lib_source_ok', 'dela_lib_sources', 'dela_pb_sources_add', 'dela_pb_sources',
+             'dela_lib_plain', 'dela_lib_snippet', 'dela_pb_file_texts_side', 'dela_lib_source_max', 'dela_lib_area_ask_start', 'dela_lib_area_ask_end', 'dela_area_asks_guard', 'dela_lib_area_ask_check', 'dela_pb_area_set', 'dela_lib_source_why', 'dela_lib_source_name', 'dela_uuid_list', 'dela_lib_sources_check', 'dela_lib_source_ok', 'dela_lib_sources', 'dela_pb_sources_add', 'dela_pb_sources',
              'dela_pb_area_of', 'dela_pb_area_suggest', 'dela_lib_search', 'dela_pb_draft_purge') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);

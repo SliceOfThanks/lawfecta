@@ -26,7 +26,8 @@ declare
   v_lib text; v_areas text; v_src text; v_page jsonb;
   own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; ids text;
   f_pdf uuid; f_docx uuid; f_txt uuid; f_md uuid; f_pct uuid; f_held uuid; f_trash uuid; f_del uuid; f_bill uuid; f_notext uuid; f_old uuid; f_new uuid;
-  f_job uuid; f_chk uuid; f_other uuid; f_risk uuid; f_x uuid;
+  f_job uuid; f_chk uuid; f_other uuid; f_risk uuid; f_x uuid; f_flag uuid; f_pend uuid; f_jobw uuid; f_okw uuid; q1 uuid; q2 uuid; q3 uuid; q4 uuid; q5 uuid; q6 uuid;
+  v_who uuid; v_list text; v_found text; v_max jsonb; v_sugg jsonb; v_cap jsonb; a1 jsonb; a2 jsonb;
   pb uuid; pb2 uuid; pa uuid; pa2 uuid; pc uuid; pm uuid; pap uuid; s1 uuid; s2 uuid; s3 uuid; s4 uuid; s5 uuid; t timestamptz; ok boolean;
   v_hiring text; ag uuid; org3 uuid; f_ag uuid; pr uuid; t0 timestamptz;
 begin
@@ -274,10 +275,27 @@ begin
     perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_pdf]) is not null and dela_pb_file_texts_side(own, 'freelancer', array[f_pdf]) is null, 'an attorney''s file: attorney side only');
     perform t_ok(dela_pb_file_texts_side(other, 'attorney', array[f_pdf]) is null, 'another firm''s member reads nothing');
     perform t_ok(dela_lib_source_ok(ag, 'freelancer', org3, f_ag, 'matter_management'), 'the agency''s file may be a source on the freelancer side');
+    -- A file the agency saved from a job is never read by DELA's AI, on either side
+    f_flag := t_lsfile(org3, ag, 'Agency job file.pdf', 'pdf', 'ready', 'clear', 'matter_management', 'Agency job text.', true, true);
+    perform t_ok(dela_pb_file_texts_side(ag, 'freelancer', array[f_flag]) is null and dela_pb_file_texts_side(ag, 'attorney', array[f_flag]) is null, 'an agency''s job file: refused on both sides');
     raise exception using errcode = 'LS001', message = 'roll back the agency block';
   exception when sqlstate 'LS001' then null;
   end;
   perform t_ok(not exists (select 1 from organizations where name = 'Ada Agency LLC') and not exists (select 1 from people where bd_member_id = 1091005), 'the agency block left nothing behind');
+
+  -- ---------- The side-aware reading: only Files-tab files, current, never saved from a job ----------
+  perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_job]) is null and dela_pb_file_texts_side(own, 'freelancer', array[f_job]) is null, 'a job file: refused on both sides');
+  perform t_ok(dela_pb_file_texts(own, array[f_job]) is not null, '(the old reading, used only with the switch off, read it before 109b and still does)');
+  perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_pdf, f_job]) is null, 'one job file among others refuses the request');
+  perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_old]) is null, 'an older version of a file: refused');
+  -- On the attorney side the new reading answers as the old one for every Files-tab file and every person: the owner, an
+  -- editor and a reader who are members of the firm, and another firm's member
+  foreach v_who in array array[own, ed, vw, other] loop
+    perform t_ok(dela_pb_file_texts_side(v_who, 'attorney', x.fs) is not distinct from dela_pb_file_texts(v_who, x.fs), 'old and new agree for ' || v_who || ' on ' || array_to_string(x.fs, ','))
+      from (values (array[f_pdf]), (array[f_docx]), (array[f_pdf, f_docx]), (array[f_held]), (array[f_chk]), (array[f_trash]), (array[f_other]), (array[f_pdf, f_other]), (array[f_notext])) x(fs);
+  end loop;
+  perform t_ok(dela_pb_file_texts(own, array[f_pdf]) is not null and dela_pb_file_texts(vw, array[f_pdf]) is not null and dela_pb_file_texts(other, array[f_pdf]) is null,
+    'the comparison includes files that are read and files that are refused');
   perform t_ok((select state from feature_switches where key = 'agency_hiring') = v_hiring, 'agency_hiring as found');
 
   -- ---------- One Library search ----------
@@ -327,6 +345,94 @@ begin
   perform t_ok(r->'files' = '[]'::jsonb and not (r->>'files_shown')::boolean, 'an editor from another files organisation gets no files');
   r := dela_lib_search(other, 'attorney', org2, 'zebra', false);
   perform t_ok(jsonb_array_length(r->'files') = 1 and r->'files'->0->>'id' = f_other::text, 'the other firm finds only its own file');
+  -- Files that are ready but whose check is flagged or still pending, and a file saved from a job, are never found (the
+  -- source picker's rule). The control file with the same word is.
+  f_flag := t_lsfile(org, own, 'Flagged yakword.pdf', 'pdf', 'ready', 'flagged', null, 'yakword flagged text');
+  f_pend := t_lsfile(org, own, 'Pending yakword.pdf', 'pdf', 'ready', 'pending', null, 'yakword pending text');
+  f_jobw := t_lsfile(org, own, 'Job yakword.pdf', 'pdf', 'ready', 'clear', null, 'yakword job text', true, true);
+  f_okw := t_lsfile(org, own, 'Plain yakword.pdf', 'pdf', 'ready', 'clear', null, 'yakword plain text');
+  r := dela_lib_search(own, 'attorney', org, 'yakword', false);
+  perform t_ok((select string_agg(e->>'id', ',') from jsonb_array_elements(r->'files') e) = f_okw::text, 'ready but flagged, ready but pending, and a job file are never found: ' || r::text);
+  perform t_ok(dela_lib_search(own, 'attorney', org, 'flagged', false)->'files' = '[]'::jsonb and dela_lib_search(own, 'attorney', org, 'pending', false)->'files' = '[]'::jsonb
+    and dela_lib_search(own, 'attorney', org, 'job text', false)->'files' = '[]'::jsonb, 'not by their text either');
+  update files set status = 'deleted' where id in (f_flag, f_pend, f_jobw, f_okw);
+
+  -- The playbooks searched are exactly the ones the Library list gives this person: for each person, every playbook with
+  -- the word in its title, in every status, compared with the list's ids (search with drafts for editors; a reader also
+  -- searches only approved, current ones)
+  insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version) values (org, 'quokka approved', 'ls-q1', own, 'approved', 1, 1) returning id into q1;
+  insert into playbooks (org_id, title, request_id, created_by, status, current_version) values (org, 'quokka draft', 'ls-q2', own, 'draft', 1) returning id into q2;
+  insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version) values (org, 'quokka archived', 'ls-q3', own, 'archived', 1, 1) returning id into q3;
+  insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version) values (org, 'quokka binned', 'ls-q4', own, 'trash', 1, 1) returning id into q4;
+  insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version) values (org, 'quokka deleted', 'ls-q5', own, 'deleted', 1, 1) returning id into q5;
+  insert into playbooks (org_id, title, request_id, created_by, status, approved_version, current_version) values (org, 'quokka in review', 'ls-q6', own, 'in_review', 1, 2) returning id into q6;
+  insert into playbook_versions (playbook_id, version, body, created_by) select q, 1, '{"title":"quokka"}', own from unnest(array[q1, q2, q3, q4, q5, q6]) q;
+  insert into playbook_versions (playbook_id, version, body, created_by) values (q6, 2, '{"title":"quokka v2"}', own);
+  foreach v_who in array array[own, ed, vw] loop
+    select string_agg(e->>'id', ',' order by e->>'id') into v_list from jsonb_array_elements(dela_pb_list(v_who, org)->'playbooks') e where e->>'title' like 'quokka%'
+      and (dela_pb_rank(dela_pb_role(v_who, org)) >= 3 or (e->>'approved_version' is not null and e->>'status' not in ('archived', 'trash')));
+    select string_agg(e->>'id', ',' order by e->>'id') into v_found from jsonb_array_elements(dela_lib_search(v_who, 'attorney', org, 'quokka', true)->'playbooks') e;
+    perform t_ok(v_list is not distinct from v_found, 'search = the Library list for ' || dela_pb_role(v_who, org) || ': ' || coalesce(v_list, '-') || ' / ' || coalesce(v_found, '-'));
+  end loop;
+  perform t_ok(dela_pb_list(other, org)->>'reason' = 'not_found' and dela_lib_search(other, 'attorney', org, 'quokka', true)->>'reason' = 'not_found', 'a non-member: neither');
+  -- The reader's list hides the trash and deleted playbooks: search never returns them
+  r := dela_lib_search(vw, 'attorney', org, 'quokka', true);
+  perform t_ok(not exists (select 1 from jsonb_array_elements(r->'playbooks') e where (e->>'id')::uuid in (q4, q5))
+    and not exists (select 1 from jsonb_array_elements(dela_pb_list(vw, org)->'playbooks') e where (e->>'id')::uuid in (q4, q5)), 'a playbook the reader''s list hides is never found: ' || r::text);
+  perform t_ok((select count(*) from jsonb_array_elements(dela_lib_search(own, 'attorney', org, 'quokka', true)->'playbooks') e where (e->>'id')::uuid = q4) = 1, 'the administrator finds the trash');
+  -- The search reads the list itself: a playbook the list stops showing is gone from the search too (the list's rule is
+  -- changed for a moment, inside a block that is rolled back)
+  begin
+    execute replace(pg_get_functiondef('dela_pb_list(uuid,uuid)'::regprocedure), 'p.status <> ''deleted''', 'p.status <> ''deleted'' and p.title <> ''quokka approved''');
+    perform t_ok(not exists (select 1 from jsonb_array_elements(dela_pb_list(vw, org)->'playbooks') e where (e->>'id')::uuid = q1), '(the changed list hides it)');
+    perform t_ok(not exists (select 1 from jsonb_array_elements(dela_lib_search(vw, 'attorney', org, 'quokka', true)->'playbooks') e where (e->>'id')::uuid = q1)
+      and not exists (select 1 from jsonb_array_elements(dela_lib_search(own, 'attorney', org, 'quokka', true)->'playbooks') e where (e->>'id')::uuid = q1),
+      'a playbook the Library list hides is never found by the search');
+    raise exception using errcode = 'LS002', message = 'roll back the changed list';
+  exception when sqlstate 'LS002' then null;
+  end;
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_search(vw, 'attorney', org, 'quokka', true)->'playbooks') e where (e->>'id')::uuid = q1), 'and the list is as it was');
+
+  -- ---------- library.source_max 0: source files off in every function; library.source_suggestions 0 ----------
+  select value into v_max from settings where key = 'library.source_max';
+  select value into v_sugg from settings where key = 'library.source_suggestions';
+  update settings set value = '0' where key = 'library.source_max';
+  perform t_ok(dela_lib_source_max() = 0, 'read as it is');
+  perform t_ok(dela_lib_sources(own, 'attorney', org, 'matter_management', '', '', null)->>'reason' = 'source_files_off', 'the picker says source files are off');
+  perform t_ok(dela_lib_sources_check(own, 'attorney', org, array[f_docx], 'matter_management')->>'reason' = 'source_files_off', 'the check says the same');
+  perform t_ok((dela_lib_sources_check(own, 'attorney', org, '{}', 'matter_management')->>'ok')::boolean, 'a request without files is fine');
+  perform t_ok(dela_pb_sources_add(own, 'attorney', pb, 1, array[f_docx], 'req0')->>'reason' = 'source_files_off', 'nothing is recorded');
+  update settings set value = v_max where key = 'library.source_max';
+  update settings set value = '0' where key = 'library.source_suggestions';
+  r := dela_lib_sources(own, 'attorney', org, 'matter_management', '', 'visa', null);
+  perform t_ok((r->>'ok')::boolean and r->'files' = '[]'::jsonb and (r->>'total')::int >= 1 and (r->>'more')::boolean and (r->>'pages')::int = 0, 'no suggestions: ' || r::text);
+  perform t_ok(jsonb_array_length(dela_lib_sources(own, 'attorney', org, 'matter_management', '', '', 1)->'files') = least((r->>'total')::int, dela_int_setting('library.source_page', 10)), '"Find more in this area" still lists them');
+  update settings set value = v_sugg where key = 'library.source_suggestions';
+
+  -- ---------- "Ask DELA to suggest an area": counted and recorded in one locked step ----------
+  select value into v_cap from settings where key = 'library.area_suggest_daily';
+  update settings set value = '2' where key = 'library.area_suggest_daily';
+  a1 := dela_lib_area_ask_start(ed, 'attorney', 'ask-1');
+  perform t_ok((a1->>'ok')::boolean and not (a1->>'again')::boolean and a1->>'state' = 'started', 'the first ask is recorded as started: ' || a1::text);
+  a2 := dela_lib_area_ask_start(ed, 'attorney', 'ask-1');
+  perform t_ok((a2->>'again')::boolean and a2->>'id' = a1->>'id', 'the same request again is the same ask');
+  perform t_ok((dela_lib_area_ask_start(ed, 'attorney', 'ask-2')->>'ok')::boolean, 'a second ask');
+  perform t_ok(dela_lib_area_ask_start(ed, 'attorney', 'ask-3')->>'reason' = 'area_suggest_limit', 'a started ask counts: the third is refused before DELA is asked');
+  perform t_ok((select count(*) from area_asks where person_id = ed) = 2, 'two rows');
+  -- The end call and the state check are separate statements: a statement does not see its own function's update.
+  a2 := dela_lib_area_ask_end((a1->>'id')::uuid, true);
+  perform t_ok((a2->>'ok')::boolean and (select state from area_asks where id = (a1->>'id')::uuid) = 'done', 'marked done');
+  a2 := dela_lib_area_ask_end((a1->>'id')::uuid, false);
+  perform t_ok(not (a2->>'ok')::boolean and (select state from area_asks where id = (a1->>'id')::uuid) = 'done', 'once only');
+  perform t_ok(dela_lib_area_ask_start(ed, 'attorney', 'ask-1')->>'state' = 'done', 'the same request after it is done');
+  perform t_ok(dela_lib_area_ask_start(ed, 'attorney', '')->>'reason' = 'bad_request', 'a request needs its id');
+  ok := false;
+  begin delete from area_asks where id = (a1->>'id')::uuid; exception when others then ok := true; end;
+  perform t_ok(ok, 'asks are never deleted');
+  ok := false;
+  begin update area_asks set state = 'started' where id = (a1->>'id')::uuid; exception when others then ok := true; end;
+  perform t_ok(ok, 'a finished ask never changes');
+  update settings set value = v_cap where key = 'library.area_suggest_daily';
 
   -- These test playbooks are not older-format playbooks for the conversion job other tests run (documents_test.ts
   -- looks for its own playbook among the 30 most recently converted)
