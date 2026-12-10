@@ -1364,11 +1364,20 @@ function approvedCur(cur: Record<string, any>, av: number): Record<string, any> 
 
 async function approvedView(ctx: Ctx, s: Session, cur: Record<string, any>) {
   const a = await approvedVersion(ctx, s, cur);
-  if (!a) return null;
-  const ch = ((cur.changes ?? []) as Array<Record<string, any>>).filter((c) => c.kind === "approval" && Number(c.version) === a.version).pop();
-  const act = ((cur.activity ?? []) as Array<Record<string, any>>).find((x) => x.action === "approved" && Number(x.version) === a.version);
+  const av = Number(cur.playbook.approved_version);
+  const ch = ((cur.changes ?? []) as Array<Record<string, any>>).filter((c) => c.kind === "approval" && Number(c.version) === av).pop();
+  const act = ((cur.activity ?? []) as Array<Record<string, any>>).find((x) => x.action === "approved" && Number(x.version) === av);
+  const who = { approved_at: ch?.at ?? act?.at ?? null, approved_by: ch?.by ?? act?.by ?? "" };
+  if (!a) {
+    // Fix (Stacey 2026-12-10): an approved version saved before the document standard, with a newer draft in the current
+    // format, is still the version in use. It goes out as it was approved, word for word, in its older layout ("older").
+    if (!av || av === Number(cur.playbook.version)) return null;
+    const v = await rpc<Record<string, any> | null>(ctx, "dela_pb_version", { p_person: s.person_id, p_id: cur.playbook.id, p_version: av });
+    if (!v || !v.body || isDoc(v.body)) return null;
+    return { version: av, current: false, ...who, older: true, body: v.body };
+  }
   const m = docMetaFor(approvedCur(cur, a.version), await today(ctx));
-  return { version: a.version, current: a.version === Number(cur.playbook.version), approved_at: ch?.at ?? act?.at ?? null, approved_by: ch?.by ?? act?.by ?? "",
+  return { version: a.version, current: a.version === Number(cur.playbook.version), ...who,
     blocks: docBlocks(a.body, m).filter((b) => b.title !== "Header") };
 }
 

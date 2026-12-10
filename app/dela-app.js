@@ -6498,7 +6498,9 @@
   function lib2Open(id, fn) { lib2Forget(); lib.ar.focusId = id; lib.ar.scroll = window.pageYOffset || 0; fn(); }
   function lib2PbGo(p, k, L) {
     var c = cardState(p, L);
-    if (k === "ready") return function () { openPlaybook(p.id); };
+    // Fix (Stacey 2026-12-10): "Ready to use" always asks for the approved version, also for the playbook opened last
+    // (the document page goes to the draft itself when there is no approved version to show)
+    if (k === "ready") return function () { openPlaybook(p.id, "approved"); };
     if (k === "draft" && p.approved_version && c.k === "ready") return function () { openPlaybook(p.id, "read"); };
     return c.go;
   }
@@ -7461,6 +7463,13 @@
       }))));
   }
 
+  // A version in DELA's older format, laid out to read only: no Comment or edit buttons
+  function olderRead(into, b) {
+    var saveCan = can;
+    can = function () { return false; };
+    try { readView(into, b || {}); } finally { can = saveCan; }
+  }
+
   function versionsView(area) {
     area.appendChild(h("div", { class: "card" }, h("ul", { class: "list" }, lib.pb.versions.map(function (v) {
       return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: "Version " + v.version + (v.version === lib.pb.playbook.version ? " (current)" : "") + (v.approved ? " (approved)" : "") }),
@@ -7481,10 +7490,7 @@
         if (r.blocks) docBlocksInto(inner, r.blocks);
         else {
           if (lib.pb.body && lib.pb.body.schema === 2) inner.appendChild(h("p", { class: "notice", role: "note", id: "ver-older", text: "This version is in DELA's older format. If you restore it, DELA moves its words to the current format and saves them as a new version." }));
-          var saveCan = can;
-          can = function () { return false; };
-          readView(inner, r.version.body);
-          can = saveCan;
+          olderRead(inner, r.version.body);
         }
         showDrawer(drawer);
       }).catch(pbFail);
@@ -17166,6 +17172,7 @@
     var inUse = !!(AV && AV.current && lib.editDraft !== P.id);
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !locked && !inUse;
     if (lib.view === "edit" || lib.view === "export" || (lib.view === "approved" && (inUse || !AV))) lib.view = "read";
+    var onAV = lib.view === "approved";
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
@@ -17173,8 +17180,10 @@
     var leave = function (go) { return function () { if (dpDirty()) dpCommit("").then(go).catch(pbFail); else go(); }; };
     libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" },
       h("button", { class: "ghost small", type: "button", onclick: leave(function () { lib.doc = null; lib.dp = null; loadLibrary(); }) }, "← Library"),
-      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }), h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), text: PB_STATUS[P.status] }),
-      h("span", { class: "small muted", id: "dp-id", text: (P.doc_id ? P.doc_id + " · " : "") + "Version " + P.version }),
+      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }),
+      // On the approved version the top line names that version, not the draft next to it
+      onAV ? h("span", { class: "badge ready", id: "dp-state", text: PB_STATUS.approved }) : h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), id: "dp-state", text: PB_STATUS[P.status] }),
+      h("span", { class: "small muted", id: "dp-id", text: (P.doc_id ? P.doc_id + " · " : "") + "Version " + (onAV ? AV.version : P.version) }),
       h("span", { class: "dp-status", id: "dp-status", role: "status", "aria-live": "polite", text: s.say || "" }),
       h("span", { class: "grow" }),
       edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
@@ -17189,7 +17198,9 @@
       h("button", { class: "linkish", type: "button", onclick: function () { api.post("/playbooks/working/discard", { id: P.id }).then(function () { lib.doc = null; lib.dp = null; openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Drop them")));
     if (inUse) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "dp-inuse" }, h("b", { text: "Approved version " + P.approved_version + ", in use. " }), h("span", { text: "To change it, start a new draft. The approved version stays in use until the draft is approved. " }),
       can(3) && !locked ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit a new draft") : null));
-    else if (P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") })));
+    else if (lib.view === "approved") { /* the approved page says which version is in use */ }
+    else if (P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
+      AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first change makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "DELA thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; dpThen(function () { changeType(t); }); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
@@ -17299,7 +17310,9 @@
     lockNotice(P.id);
     libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", onclick: function () { lib.doc = null; loadLibrary(); } }, "← Library")));
     libEl.appendChild(h("div", { class: "row", style: "margin:8px 0 4px" }, h("h1", { class: "grow", style: "margin:0", text: (P.doc_id ? P.doc_id + " " : "") + P.title }),
-      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }), h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), text: PB_STATUS[P.status] })));
+      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }),
+      // On the approved version the title line names that version, not the draft next to it
+      lib.view === "approved" ? h("span", { class: "badge ready", text: PB_STATUS.approved }) : h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), text: PB_STATUS[P.status] })));
     if ((me.switches || {}).ask_dela_workspace) { var fromHost = h("div"); libEl.appendChild(fromHost);
       api.get("/playbooks/from-chat?id=" + P.id).then(function (x) { var cch = x && x.chat; if (!cch || !fromHost.isConnected) return;
         fromHost.appendChild(h("p", { class: "small", id: "doc-chat-link", style: "margin:0 0 6px" }, "Started from your chat \"" + cch.title + "\". ",
@@ -17426,13 +17439,15 @@
     } else if (edit) acts.appendChild(h("button", { class: "blue small", type: "button", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit a new draft"));
     if (!draftOpen && P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig"));
     if (acts.children.length) card.appendChild(acts);
-    card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px" }, h("span", { class: "small", text: "Export the approved version: " }),
+    // An approved version in the older format has no export of its own (the export would be the draft), so none is offered
+    if (!AV.older) card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px" }, h("span", { class: "small", text: "Export the approved version: " }),
       [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].map(function (f) { return h("button", { class: "ghost small", type: "button", onclick: function () { doExport(f[0], "approved"); } }, f[1]); })));
-    var exLeftA = exportsLeftLine(); if (exLeftA) card.appendChild(exLeftA);
+    var exLeftA = AV.older ? null : exportsLeftLine(); if (exLeftA) card.appendChild(exLeftA);
     area.appendChild(card);
     // The quality check's notes on the approved version, read-only (step 8b, retest R04 follow-up: the Library's
     // "N quality notes" link opens here for an approved document). Acting on them means a new draft.
-    var notes = ((ck || {}).items || []).filter(function (it) { return it.status !== "pass"; });
+    // The quality check reads the current format only, so an approved version in the older format has no notes of its own
+    var notes = AV.older ? [] : ((ck || {}).items || []).filter(function (it) { return it.status !== "pass"; });
     if (notes.length) {
       var qn = h("div", { class: "card", id: "quality-check" }, h("h2", { text: "Quality notes (" + notes.length + ")" }),
         h("p", { class: "small muted", text: "What the quality check suggests for this version. They do not block anything, and they do not confirm the document is legally correct. To act on them, start a new draft; the approved version stays in use until the new one is approved." }));
@@ -17446,6 +17461,14 @@
     var nc0 = newcomerCard(lib.pb.playbook, can(3)); if (nc0) area.appendChild(nc0);
     var fb0 = feedbackCard(lib.pb.playbook); if (fb0) area.appendChild(fb0);
     // The document itself, laid out as the export (no boxes, no Save buttons)
+    if (AV.older) {
+      // Fix (Stacey 2026-12-10): an approved version saved in the older format shows word for word, in its older layout
+      area.appendChild(h("p", { class: "notice", role: "note", id: "approved-older", text: "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version." }));
+      var old = h("div", { id: "approved-body" });
+      olderRead(old, AV.body);
+      area.appendChild(old);
+      return;
+    }
     var doc = h("div", { class: "card", id: "approved-body" });
     docBlocksInto(doc, AV.blocks);
     area.appendChild(doc);

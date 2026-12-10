@@ -172,6 +172,16 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await p.waitForTimeout(150);
     ok((await active(p)).data === letter, "back: the focus is on the row that was opened");
 
+    // ---------- Fix (Stacey 2026-12-10): "Ready to use" opens the approved version, never the draft ----------
+    // The engagement letter was just opened from Drafts. Opened again from Ready to use, it showed the draft once more.
+    await $(p, "#lib2-st-ready").click();
+    await $(p, `.lib2-row[data-id="${letter}"]`).click();
+    t = await waitFor(p, "Approved version 1");
+    ok(t.includes("A draft (version 2) is in progress") && t.includes("Open the draft") && !t.includes("Draft, not approved"), "Ready to use opens the approved version, also right after its draft was open");
+    await $(p, "#lib2-crumb-lib").click();
+    await waitSel(p, "#lib2-main");
+    await $(p, "#lib2-st-draft").click();
+
     // ---------- Search ----------
     await dela(p).getByLabel("Search playbooks and files", { exact: true }).fill("visa");
     t = await waitFor(p, "Visa matter intake checklist.pdf");
@@ -472,6 +482,28 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await $(p, `.lib2-row[data-id="${greet}"]`).click();
     await waitSel(p, "#lib2-arealine");
     ok(await dela(p).locator("#lib2-crumb-area").count() === 0 && !(await $(p, "nav.lib2-crumb").innerText()).includes("Needs an area"), "a reader's breadcrumb for a playbook with no area has no area part");
+    await s.ctx.close();
+
+    // ---------- Fix (Stacey 2026-12-10): an approved version in the older format still opens from Ready to use ----------
+    // Its draft was the copy moved to the current format. No approved version came at all, so the row under Ready to use
+    // opened on "Draft, not approved" with no way to the version in use.
+    const welcome = (await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle, blocking, area_key, area_method, next_review_at)
+      values ('${ids.org}', 'Welcome a new client', 'draft', 2, 1, 100, 'Welcome a new client', '${ids.att}', 'sop', 'INT', 0, 'client_intake', 'manual', '2099-01-01') returning id`))[0].id;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${welcome}', 1, '${OLD("Welcome a new client")}', '${ids.att}'), ('${welcome}', 2, '${DOC("Welcome a new client")}', '${ids.att}'); select 1`);
+    s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+    await waitSel(p, `.lib2-row[data-id="${welcome}"]`);
+    ok((await $(p, `.lib2-row[data-id="${welcome}"] .lib2-badge`).innerText()) === "Ready to use", "the playbook is listed under Ready to use");
+    await $(p, `.lib2-row[data-id="${welcome}"]`).click();
+    t = await waitFor(p, "Approved version 1");
+    ok(t.includes("This approved version is in DELA's older format.") && t.includes("Open the file.") && !t.includes("Open the database."), "an older-format approved version shows its own words, not the draft's");
+    ok(!t.includes("Draft, not approved") && !t.includes("Export the approved version:"), "the approved page is not marked as a draft and offers no export of the older format");
+    ok(!t.includes("Quality notes (") && (await dela(p).locator(".badge.ready", { hasText: "Approved" }).count()) >= 1, "it is marked Approved, without the draft's quality notes");
+    await p.screenshot({ path: path.join(SHOTS, "library-areas-approved-older.png"), fullPage: true });
+    await dela(p).getByRole("button", { name: "Open the draft", exact: true }).click();
+    t = await waitFor(p, "Draft, not approved");
+    ok(t.includes("The approved version 1 stays in use until this one is approved.") && t.includes("View the approved version"), "the draft names the version in use and links to it");
+    await dela(p).getByRole("button", { name: "View the approved version", exact: true }).click();
+    await waitFor(p, "This approved version is in DELA's older format.");
     await s.ctx.close();
 
     console.log(`\n${passed} checks passed`);

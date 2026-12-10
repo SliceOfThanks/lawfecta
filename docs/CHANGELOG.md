@@ -23,6 +23,27 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-10 · Version step 112 (fix) · A playbook under "Ready to use" opens on its approved version
+For: attorneys
+Where: Live (www.lawfecta.co)
+
+Summary: A playbook listed under "Ready to use" in the Library now always opens on the version your firm approved. Before this fix, some playbooks opened on a newer draft and showed "Draft, not approved", with no clear way to the approved version. This affected playbooks whose approved version was saved before DELA's current document format, and any playbook you had just opened as a draft.
+
+What is new:
+- "Ready to use" opens the approved version: in the Library (https://www.lawfecta.co/dela?tab=library), click a playbook under "Ready to use". It opens on the "Approved version" page, which shows the version number, who approved it and when, and the approved words. The line at the top says "Approved" and the approved version number. This is the version to work from.
+- Approved versions in DELA's older format are shown: when the approved version was saved before the current document format, DELA shows it word for word as it was approved, with the note "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version."
+- The draft is one click away: on the approved version, click "Open the draft" to work on the draft. A notice names the draft's version number.
+- A way back from the draft: the "Draft, not approved" notice at the top of a draft now has the button "View the approved version". Click it to see the version in use. The tab "Approved version" next to "Document" does the same.
+- It works the same every time: opening a playbook from "Drafts" and then from "Ready to use" now opens the approved version the second time. Before, it opened the draft again.
+
+Things to know:
+- A playbook with an approved version and a draft still shows under both "Ready to use" and "Drafts". Open it from "Drafts" to go straight to the draft.
+- An approved version in the older format has no "Export the approved version" buttons and no quality notes of its own. Approve the draft to get both. Until then you can export the draft from the draft page; it is marked DRAFT on every page.
+- Nothing was changed in any playbook. No version was edited, approved or removed.
+- This works on every attorney plan: Free, Plus, Pro and Business.
+
+Help Center: "Find your way around the Library" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title). The article already says that "Ready to use" takes you to the approved version, so its words did not change.
+
 ## 2026-12-09 · Version step 111 (database update 0240) · Talent and recommendations show only real members
 For: both (attorneys and freelancers)
 Where: Live (www.lawfecta.co)
