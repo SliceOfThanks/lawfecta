@@ -9,6 +9,17 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
+
+## Step 112, 2026-12-10: fix, a playbook under "Ready to use" opens on its approved version (branch claude/zealous-goldberg-j794d0; no migration; page code and server function)
+- Stacey 2026-12-10: "New Family Law Client Intake After Signature" (ENG-03) shows as ready to use in the Library and opens as a draft.
+- Cause 1: approved version 3 was saved before the document standard; version 4 is the "Converted to the document standard" draft. approvedView (supabase/functions/api/app.ts) sent an approved version only in the current format, so the page had none and opened the draft, with no "Approved version" tab. On the site 3 playbooks are in this state: ENG-03 and DOC-01 (the owner's firm) and INT-01 "Test SOP: Agency intake".
+- Cause 2: openPlaybook kept the last view for the playbook opened last, so Drafts then "Ready to use" opened the draft again.
+- Fix: approvedView sends an older-format approved version as { older: true, body } (word for word, no conversion); approvedPage shows it in the older layout (olderRead, shared with the Versions drawer) with a note, without export buttons and without the draft's quality notes; "Ready to use" rows call openPlaybook(id, "approved"); the "Draft, not approved" notice in the new editor has "View the approved version"; on the approved version the top line says "Approved" and that version's number.
+- Not changed: approvedVersion (gigs and exports). An export while a draft is open still uses the draft when the approved version is in the older format.
+- Tests: supabase/functions/api/approved_view_test.ts (older-format case), tests/pw/library-areas-test.js (both causes). Both fail without the fix.
+- This branch holds the version on the site (2428a68, branch claude/bold-feynman-okx3ps) by merge, so the release keeps that work. GitHub Tests on the merge push stopped at the rules check on that branch's commit 951bed9 (a "Fix" commit whose tests are in its earlier commits); the release commit is a later push.
+- Check file: docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md (owner login only, 11 steps, looks and clicks, changes nothing). Pilot checks 112-1 and 112-2.
+
 ## Fix, 2026-12-09: support chat off the phone menu (branch claude/funny-bohr-on70gr, no migration, api function unchanged)
 - Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
 - On the DELA page below 900 px the bubble and its pop-up are hidden (app/dela-app.js hcHide, hcMark: only boxes that hold nothing but the chat, never the box with DELA or a website box with other content). "Chat with support" is one line in More (Stacey: no reminder there) and the first row under "More help" on the Help page (with the sensitive data reminder). Closing the chat hides the bubble again (HelpCrunch onChatClose, or the window shrinking back). A reply from the Team: a dot on More and "New reply". A slow chat that arrives after "could not open" is shown within the minute after the tap. Wide screens keep the bubble.

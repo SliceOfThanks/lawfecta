@@ -4,6 +4,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
+
+## Newest (2026-12-10): step 112, a fix: a playbook under "Ready to use" opens on its approved version (page code and server function, no migration)
+Stacey 2026-12-10: ENG-03 showed "Ready to use" in the Library and opened as "Draft, Version 4". Cause: approved version 3 is in the older format and the draft is the copy moved to the current format, so no approved version reached the page (3 playbooks on the site). Also fixed: a playbook just opened from "Drafts" opened on the draft again from "Ready to use". Testing: docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md (owner login, looks only). Waiting on Stacey: run that check. Needs work: an approved version in the older format has no export of its own (the draft must be approved first).
+
 ## Newest (2026-12-09): fix, the support chat off the phone menu (no migration). Testing: Stacey's ChatGPT check docs/tests/support-chat-chatgpt-prompt.md and her phone check (PILOT_CHECKS SC-1 to SC-7). Needs work: none known. Next: the HelpCrunch greeting line (Stacey, SC-7).
 
 ## Newest (2026-12-04): step 107, fixes from Michelle's freelancer sign-up test, RELEASED (migrations 0226, 0227)
