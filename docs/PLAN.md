@@ -2,6 +2,7 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 

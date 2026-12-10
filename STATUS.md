@@ -7,6 +7,16 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Meetings: the transcript tick is required to join, 2026-12-10, RELEASED (browser code only, no migration; on Stacey's word without waiting for GitHub Tests), branch claude/great-shannon-td7p01
+- Stacey 2026-12-10: "the transcript and recording is REQUIRED, they don't get to opt out"; "the checkbox should only show before they start the meeting and they need to click the checkbox in order for the button to start the meeting. it needs to say required to start the meeting".
+- app/dela-app.js: the tick box is gone from the meeting card. On "Before you join" (openMeetingRoom) the box is required, the line "Required to start the meeting." sits under it, and "Continue to the camera and microphone check" is greyed out until it is ticked. "Stop transcript" is never shown in the room. Transcript only: no video or audio is kept, as before.
+- NOT DONE: the server still lets a person join without consent (GET /meetings/join does not check it; the gate is in the browser). The help article "Meetings and calls" still says "If you both tick the consent box" (needs a revised wave and its seed migration). docs/tests/meetings-calls-chatgpt-prompt.md still describes the old screen. "Before you join" shows only when meeting.transcript_on is true. The join screen is not covered by a browser test (it needs the VideoSDK key).
+
+## Meetings card wording, 2026-12-10: shorter transcript tick box, RELEASED (code_version 7f726c0, browser code only; on Stacey's word before GitHub Tests run 48470601517 finished), branch claude/great-shannon-td7p01
+- Stacey 2026-12-10: remove "and to check for payment talk outside Lawfecta. Nothing is transcribed unless both of you tick this." from the tick box on a scheduled meeting card. The card now reads "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps." One line in app/dela-app.js; the "Before you join" screen is unchanged. Test: tests/pw/meetings-test.js (the card has the short wording).
+- Built on the version the site ran (2428a68, branch claude/bold-feynman-okx3ps, merged into this branch). Browser code only, no migration, no server function.
+- GitHub Tests run 48470385405 on 64ec2ca stopped at the rules step: it read the 68 merged commits as new and flagged 951bed9 (another chat's fix, already on the site). The release is the next commit, whose run covers only itself.
+- OPEN, waiting on Stacey (2026-12-10): "the transcript and recording is REQUIRED, they don't get to opt out". Not built. Two questions asked: is a video and audio recording kept or the transcript only, and what happens to someone who will not agree. It changes the rule "Recording only with consent from both people" in CLAUDE.md.
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 

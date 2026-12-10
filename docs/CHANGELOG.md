@@ -23,6 +23,24 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
+For: both (attorneys and freelancers)
+Where: Live (www.lawfecta.co)
+
+Summary: Every Lawfecta meeting is now transcribed, so each meeting ends with a written summary and next steps. You agree with one tick on the "Before you join" screen, and the tick is required to start the meeting. The tick box is no longer on the meeting card.
+
+What is new:
+- The tick box moved (attorneys and freelancers): on the Meetings page, https://www.lawfecta.co/dela?tab=meetings, the meeting cards under "Scheduled" no longer have a transcript tick box. The card keeps "Add to my calendar (.ics)", "Change the time", "Cancel" and "Join the meeting".
+- Agree before you join: press "Join the meeting" on the card. The "Before you join" screen opens with one tick box, "Transcribe this meeting (no video or audio is kept)", and under it the words "Required to start the meeting." Tick the box, then press "Continue to the camera and microphone check". The button stays greyed out until the box is ticked.
+- Every meeting has a summary: because both people agree before joining, each meeting is transcribed, and DELA's AI writes the summary and next steps from the transcript.
+
+Things to know:
+- No video or audio is kept. Only the text transcript is kept, and it is deleted 90 days after the meeting. The summary and next steps stay with the meeting.
+- A person who does not tick the box cannot join the meeting.
+- The "Stop transcript" button is no longer in the meeting room.
+- This works the same on every plan.
+
+Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (the article still says a transcript is made when both people tick the box; it will be updated to say the tick is required)
 ## 2026-12-10 · Version step 112 (fix) · A playbook under "Ready to use" opens on its approved version
 For: attorneys
 Where: Live (www.lawfecta.co)
