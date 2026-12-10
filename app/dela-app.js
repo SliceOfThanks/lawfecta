@@ -13424,7 +13424,7 @@
       else c.appendChild(h("p", { class: "small muted", text: "The room opens at " + timeLabel(m.join_opens_at) + " on " + dayLabel(m.join_opens_at) + "." }));
       var consent = h("input", { type: "checkbox", checked: m.my_consent });
       consent.addEventListener("change", function () { api.post("/meetings/consent", { id: m.id, consent: consent.checked }).then(gigOk).then(function () { D.toast(app, consent.checked ? "Saved. Nothing is recorded unless you both agree." : "Saved"); }).catch(talkFail); });
-      c.appendChild(h("label", { style: "display:flex;gap:8px;font-weight:400;margin-top:8px" }, consent, h("span", { text: TRANSCRIBE_LABEL + ". " + TRANSCRIBE_AI + " Nothing is transcribed unless both of you tick this." + (m.both_consent ? " You both agreed." : "") })));
+      c.appendChild(h("label", { style: "display:flex;gap:8px;font-weight:400;margin-top:8px" }, consent, h("span", { text: TRANSCRIBE_LABEL + ". DELA's AI reads the transcript to write a summary and next steps." + (m.both_consent ? " You both agreed." : "") })));
       c.appendChild(h("div", { class: "row", style: "margin-top:8px;flex-wrap:wrap" },
         h("button", { class: "ghost small", type: "button", onclick: function () {
           api.get("/meetings/ics?id=" + m.id).then(gigOk).then(function (x) {
