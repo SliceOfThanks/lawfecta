@@ -83,6 +83,144 @@
   function cornerSoon() { if (cornerTimer) clearTimeout(cornerTimer); cornerTimer = setTimeout(function () { cornerTimer = null; cornerRoom(); }, 150); }
   window.addEventListener("resize", cornerSoon);
   [1500, 4000, 9000].forEach(function (ms) { setTimeout(cornerRoom, ms); });
+  // Stacey 2026-12-09: on a phone the website's HelpCrunch chat bubble and its "What's your question?" pop-up sat on
+  // DELA's bottom menu. On a screen narrower than 900 pixels DELA now hides them on its own page (the rest of the website
+  // is not touched). "Chat with support" in the More menu and on the Help page opens the chat; when the chat is closed
+  // the bubble hides again. A wide screen keeps the bubble as before. HelpCrunch's own commands are used when they are
+  // there; if they are not, the page itself hides the bubble and shows it while the chat is open.
+  var HC_PHONE = "(max-width:899px)";
+  var HC_SEL = 'body > [class*="helpcrunch"]:not(script):not(style), body > [id*="helpcrunch"]:not(script):not(style), .helpcrunch-iframe-wrapper, iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [data-dela-hc]';
+  var HC_INNER = 'iframe[src*="helpcrunch"], iframe[class*="helpcrunch"], iframe[id*="helpcrunch"], [class*="helpcrunch"], [id*="helpcrunch"]';
+  // A HelpCrunch frame inside a box with no HelpCrunch name: the box is marked too, so an empty box left on the page
+  // cannot catch taps meant for the bottom menu. Only boxes that hold nothing but the chat: a website box with other
+  // content in it (a footer, say) is never hidden, and neither is the box that holds DELA.
+  var HC_SKIP = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+  function hcAlone(box, child) {
+    for (var n = box.firstChild; n; n = n.nextSibling) {
+      if (n === child) continue;
+      if (n.nodeType === 3 && n.nodeValue.trim()) return false;
+      if (n.nodeType === 1 && !HC_SKIP[n.tagName]) return false;
+    }
+    return true;
+  }
+  function hcMark() {
+    try {
+      var list = document.body ? document.body.querySelectorAll(HC_INNER) : [];
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (HC_SKIP[el.tagName]) continue;
+        while (el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement && hcAlone(el.parentElement, el)) el = el.parentElement;
+        if (!HC_SKIP[el.tagName] && !el.hasAttribute("data-dela-hc") && !el.contains(root)) el.setAttribute("data-dela-hc", "1");
+      }
+    } catch (e) { /* the chat must never stop DELA */ }
+  }
+  var hcChat = { open: false, max: 0, seen: false, since: 0, timer: null, hooked: false, unread: 0, helpWithout: false, failed: 0, looks: 0 };
+  // A browser test reads how often DELA has looked at the chat, so it waits for that instead of guessing a time
+  if (window.__delaHcTest) window.__delaHcState = hcChat;
+  // The commands used are HelpCrunch's own: openChat, onChatOpen, onChatClose, onNewUnreadChat
+  function hcCall() { try { if (typeof window.HelpCrunch === "function") { window.HelpCrunch.apply(window, arguments); return true; } } catch (e) { /* the chat must never stop DELA */ } return false; }
+  // The chat is on this page when the site code (or the website) loaded HelpCrunch
+  function hcHere() { return typeof window.HelpCrunch === "function" || !!document.querySelector(HC_SEL); }
+  // Listens to the chat once HelpCrunch is on the page. The website's own code may load it after DELA, so this is
+  // tried again on a slow clock until it works.
+  function hcHook() {
+    if (hcChat.hooked || typeof window.HelpCrunch !== "function") return;
+    hcChat.hooked = true;
+    // The Help page was drawn before the chat arrived: draw it again so "Chat with support" shows
+    if (hcChat.helpWithout && tab === "help") { hcChat.helpWithout = false; try { draw(); } catch (e) { /* the next page draw shows it */ } }
+    hcCall("onChatClose", function () { if (hcChat.open) hcShut(); });
+    hcCall("onChatOpen", function () { hcLate(true); hcChat.seen = true; });
+    // An answer from the Team while the bubble is hidden on a phone: a dot on More and "New reply" in the menu. One that
+    // arrives while the chat is open is read there, so it leaves no dot.
+    hcCall("onNewUnreadChat", function (e) { var n = hcCount(e); hcChat.unread = n > 0 && !hcChat.open ? n : 0; hcDot(); });
+  }
+  // HelpCrunch gives the count of unread chats as { unreadChats: n }, inside "detail", or as a plain number
+  function hcCount(e) {
+    var n = typeof e === "number" || typeof e === "string" ? e : e && (e.unreadChats != null ? e.unreadChats : e.detail && (typeof e.detail === "object" ? e.detail.unreadChats : e.detail));
+    n = Number(n);
+    return n > 0 ? Math.floor(n) : 0;
+  }
+  function hcDot() {
+    try {
+      var b = moreButton(), on = hcChat.unread > 0 && !hcChat.open;
+      if (b) { b.classList.toggle("hc-new", on); b.setAttribute("aria-label", on ? "More, new reply from support" : "More"); }
+      // A reply that comes while More is open shows in the open menu too
+      var old = moreOpen && moreOpen.sheet.querySelector("[data-hc-item]");
+      if (old) { var fresh = hcItem(); old.parentNode.replaceChild(fresh, old); }
+    } catch (e) { /* the chat must never stop DELA */ }
+  }
+  // "Chat with support" in the More menu: one line like the other items (Stacey 2026-12-09: the reminder under it was
+  // wasted space; it stays on the Help page row)
+  function hcItem() {
+    var on = hcChat.unread > 0 && !hcChat.open;
+    return h("button", { class: "nl-item", type: "button", "data-hc-item": "1", "aria-label": on ? "Chat with support, new reply" : null, onclick: function () { closeMore(); supportChat(); } }, icon("chat"),
+      h("span", { class: "lbl", text: "Chat with support" }), on ? h("span", { class: "badge hc-badge", "aria-hidden": "true", text: "New reply" }) : null);
+  }
+  function hcHide() {
+    if (!document.getElementById("dela-hc-hide")) document.head.appendChild(h("style", { id: "dela-hc-hide", text: "@media " + HC_PHONE + "{html.dela-hc-off " + HC_SEL.split(", ").join(", html.dela-hc-off ") + "{display:none !important}}" }));
+    document.documentElement.classList.add("dela-hc-off");
+    hcMark();
+    hcHook();
+  }
+  function hcShut() {
+    hcChat.open = false; hcChat.max = 0; hcChat.seen = false; hcChat.failed = 0;
+    if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
+    document.documentElement.classList.add("dela-hc-off");
+    hcDot();
+  }
+  // The biggest HelpCrunch box on the page: a closed chat is a small bubble, an open one is large
+  function hcSize() {
+    var list = document.querySelectorAll(HC_SEL), most = 0;
+    for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (r.width && r.height) most = Math.max(most, r.height); }
+    return most;
+  }
+  function supportChat() {
+    hcHook();
+    hcChat.unread = 0;
+    // A second tap while the chat is open only asks HelpCrunch to open it again; what DELA has seen is kept
+    if (hcChat.open) { hcCall("openChat"); hcDot(); return; }
+    hcShow();
+    hcCall("openChat");
+  }
+  // The chat came after DELA said it could not open (a slow phone connection): HelpCrunch opens the chat it was asked
+  // for, so DELA shows it instead of leaving an open chat that cannot be seen. Only within the minute after the tap, so
+  // HelpCrunch's own pop-ups never bring the bubble back over the menu.
+  function hcLate(opened) {
+    if (!hcChat.failed || hcChat.open) return;
+    if (Date.now() - hcChat.failed > HC_WAIT) { hcChat.failed = 0; return; }
+    if (opened || document.querySelector(HC_SEL)) { hcChat.failed = 0; hcShow(); if (opened) hcChat.seen = true; }
+  }
+  function hcShow() {
+    hcChat.open = true; hcChat.max = 0; hcChat.seen = false; hcChat.since = Date.now(); hcChat.failed = 0; hcDot();
+    document.documentElement.classList.remove("dela-hc-off");
+    if (hcChat.timer) clearInterval(hcChat.timer);
+    // HelpCrunch says when the chat closes (onChatClose). As a second way, the page sees the window shrink: an open chat
+    // is taller than 300 pixels, and a closed one (bubble and pop-up) is well under that. If the chat never opened (the
+    // bubble was left alone for a minute), the bubble hides again so it does not sit on the menu.
+    hcChat.timer = setInterval(function () {
+      if (!hcChat.open) return;
+      hcChat.looks++;
+      var s = hcSize();
+      if (s > hcChat.max) hcChat.max = s;
+      if (hcChat.max > 300) hcChat.seen = true;
+      // Nothing of the chat came to the page (HelpCrunch is down or blocked): say so and point to the contact form
+      if (!hcChat.seen && !s && Date.now() - hcChat.since > HC_NONE) { var none = !document.querySelector(HC_SEL); hcShut(); if (none) hcChat.failed = Date.now(); D.toast(app, "The chat could not open just now. Open Help, then \"Contact the Lawfecta Team\".", true); return; }
+      // Closed: the window is back to bubble size. An open chat made shorter by the keyboard stays well above that.
+      // On every width, so a chat closed without HelpCrunch saying so still lets a reply put the dot on More.
+      if (hcChat.max > 300 && s <= 300 && s < hcChat.max * 0.6) hcShut();
+      else if (!hcChat.seen && Date.now() - hcChat.since > HC_WAIT) hcShut();
+    }, 700);
+  }
+  // One minute; a browser test may set a shorter wait
+  var HC_WAIT = Number(window.__delaHcWait) || 60000;
+  // Six seconds for HelpCrunch to put anything on the page after "Chat with support"
+  var HC_NONE = Number(window.__delaHcNone) || 6000;
+  var HC_REMIND = "Never type ID numbers, account numbers, health or biometric details, or logins or passwords.";
+  hcHide();
+  [300, 1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { hcMark(); hcHook(); }, ms); });
+  // The chat may build its boxes later than that: they are marked as they arrive
+  // and DELA connects to the chat then, however late it comes
+  try { if (window.MutationObserver && document.body) new MutationObserver(function () { hcMark(); hcHook(); hcLate(); }).observe(document.body, { childList: true }); } catch (e) { /* the timers above still mark them */ }
   var drawer = null;
   var menu = null;
   var tab = "home";
@@ -440,6 +578,8 @@
     if (SU()) sheet.appendChild(sideUsage());
     var lists = [g.second, g.account, g.foot].filter(function (l) { return l.length; });
     lists.forEach(function (l, i) { if (i) sheet.appendChild(h("div", { class: "nl-sep" })); l.forEach(function (t) { sheet.appendChild(navItem(t)); }); });
+    // Stacey 2026-12-09: on a phone the chat bubble is hidden, so the chat opens from here
+    if (hcHere()) sheet.appendChild(hcItem());
     var other = (me.sides || []).filter(function (x) { return x.side !== me.side; })[0];
     if (other) {
       sheet.appendChild(h("div", { class: "nl-sep" }));
@@ -473,7 +613,8 @@
       n.appendChild(h("button", { type: "button", "aria-current": t[0] === tab ? "page" : null, onclick: function () { goTab(t[0]); } }, icon(ICON_FOR[t[0]] || "chev"), h("span", { text: t[1] })));
     });
     var inMore = g.second.concat(g.account, g.foot).some(function (t) { return t[0] === tab; });
-    n.appendChild(h("button", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-current": inMore ? "page" : null, onclick: function () { openMore(g); } }, icon("more"), h("span", { text: "More" })));
+    var hcOn = hcChat.unread > 0 && !hcChat.open;
+    n.appendChild(h("button", { type: "button", class: hcOn ? "hc-new" : null, "aria-label": hcOn ? "More, new reply from support" : null, "aria-haspopup": "dialog", "aria-expanded": "false", "aria-current": inMore ? "page" : null, onclick: function () { openMore(g); } }, icon("more"), h("span", { text: "More" })));
     return n;
   }
   function headerNew(g) {
@@ -4475,6 +4616,9 @@
           send.disabled = false; send.textContent = "Ask";
           if (!x.ok) { answer.appendChild(h("p", { class: "notice bad small", style: "margin:8px 0 0", text: x.message || GUIDE_ERR[x.reason] || failText(x) })); if (x.reason === "guide_cap") left.textContent = GUIDE_ERR.guide_cap; return; }
           answer.appendChild(h("div", { class: "hanswer", style: "margin-top:8px" }, h("p", { style: "margin:0;white-space:pre-line", text: x.text })));
+          // The guide may name one place to go ("use the button below"): show that button, only for a page inside DELA
+          var ch = x.choice || {};
+          if (ch.label && typeof ch.link === "string" && ch.link.indexOf("/dela") === 0) answer.appendChild(h("p", { style: "margin:8px 0 0" }, h("a", { class: "btn small ghost", id: "hc-ask-go", href: ch.link }, String(ch.label))));
           left.textContent = leftText(x.replies_left);
           if (!(x.replies_left > 0)) { q.disabled = true; send.disabled = true; }
         }).catch(function () { send.disabled = false; send.textContent = "Ask"; answer.appendChild(h("p", { class: "notice bad small", style: "margin:8px 0 0", text: GUIDE_ERR.ai_failed })); });
@@ -4539,6 +4683,8 @@
     if (askPageOn()) list.appendChild(hrow({ title: "Ask DELA", sub: "Ask how something in DELA works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
     if (att && sw.guided_setup) list.appendChild(hrow({ title: "See all setup steps", sub: "The six steps of getting set up, with what is done and what is left.", go: function () { goTab("setup"); } }));
     if (sw.profiles) list.appendChild(hrow({ title: "Your profile", sub: att ? "Firm details, license verification and your profile." : "Your profile, the LinkedIn check and your availability.", go: function () { goProfile(null); } }));
+    hcChat.helpWithout = !hcHere();
+    if (hcHere()) list.appendChild(hrow({ title: "Chat with support", sub: "Opens a chat with the Lawfecta Team. " + HC_REMIND, go: supportChat }));
     list.appendChild(h("a", { class: "hrow", href: "/security#contact", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "Contact the Lawfecta Team" }), h("span", { class: "sub", text: "Opens the contact form on the Security page." })), icon("chev")));
     list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How DELA keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
     if (helpOn()) el.appendChild(h("h2", { class: "hc-h", text: "More help" }));
@@ -4739,7 +4885,8 @@
 
   var prof = { data: null, body: null, dirty: false, live: false, preview: false, tab: "", sec: "" };
   var tpSelf = false;
-  function openLiveProfile() { prof.live = true; prof.preview = false; talentTab = "overview"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); }
+  // ChatGPT check 2026-12-09: "Preview profile" opens the page as an attorney sees it; "Edit profile" is one click away
+  function openLiveProfile() { prof.live = true; prof.preview = true; talentTab = "overview"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); }
   var profEl = null;
   var READY_WORDS = {
     attorney: { incomplete: "A few profile items are still needed.", verification_pending: "Your profile is complete. Your license check is next.", match_ready: "You are verified. You can post work and hire on DELA.", restricted: "Some actions are paused on your account. Contact the Lawfecta Team." },
@@ -6426,7 +6573,10 @@
   // "Drafts" and "Needs your review" over a compact list. Counts come from the same rows the list shows (the server has
   // already applied the person's access). Coming back from a playbook or a file restores the tab, area, status, search,
   // scroll and keyboard focus on the row that was opened. With the switch off none of this runs.
-  lib.ar = { tab: "playbooks", area: "all", st: "ready", q: "", focusId: null, scroll: null, page: "list", fileId: null, more: null, upload: false, newArea: null, known: null, startedAt: 0, fetchFor: null, repaint: null, needArea: null, filesErr: null, seq: 0, due: null };
+  lib.ar = { tab: "playbooks", area: "all", st: "ready", q: "", focusId: null, scroll: null, page: "list", fileId: null, more: null, upload: false, newArea: null, known: null, startedAt: 0, fetchFor: null, repaint: null, needArea: null, filesErr: null, seq: 0, due: null,
+    // Step 109b (library_sources): the New playbook page's choices, what a started draft carries, what the last draft used,
+    // a playbook's Sources answer, a count that grows with every area change (a late DELA answer never replaces it), the search
+    np: null, draft: null, srcDone: null, pbSrc: null, pbSrcFor: null, areaGen: 0, sr: null, srSeq: 0, srTimer: null, srOff: false, srDrafts: false };
   var L2_STATES = [["ready", "Ready to use"], ["draft", "Drafts"], ["review", "Needs your review"]];
   var L2_BADGE = { ready: "Ready to use", draft: "Draft", review: "Needs your review" };
   var L2_FILE_TYPE = { pdf: "PDF", docx: "Word", doc: "Word", txt: "Text", md: "Markdown", png: "Image", jpg: "Image", jpeg: "Image" };
@@ -6477,7 +6627,7 @@
     });
   }
   // A flow started from "New playbook" is over: nothing is carried any more
-  function lib2Forget() { lib.ar.newArea = null; lib.ar.known = null; lib.ar.startedAt = 0; }
+  function lib2Forget() { lib.ar.newArea = null; lib.ar.known = null; lib.ar.startedAt = 0; lib.ar.draft = null; }
   // Approval refused on a page with no Area box (the Delegate pages): open the playbook in the Library on its Area box
   function lib2ChooseArea(id) { lib2Forget(); lib.ar.needArea = id; lib.ar.fetchFor = null; openDocFromChat(id); window.scrollTo(0, 0); }
   function lib2AreaButton(id) { return h("button", { class: "ghost small", type: "button", id: "lib2-choose-area", style: "margin-left:8px", onclick: function () { lib2ChooseArea(id); } }, "Choose the area"); }
@@ -6511,11 +6661,13 @@
   }
   // The first load of the files for the Library; refreshes are the Files page's own loop (loadFiles)
   function lib2LoadFiles() { if (!fileState.loading && lib2Filed()) loadFiles(); }
-  function lib2Start(fn) {
-    var ar = lib.ar, a = lib2Area(ar.area);
+  function lib2Start(fn, withFiles) {
+    var ar = lib.ar, a = lib2Area(ar.area), np = lib2SrcOn() ? ar.np : null, na = np && lib2Area(np.area);
     ar.page = "list";
     // A playbook started while an area is chosen goes in that area (set after it is created, if it has none)
-    ar.newArea = a && a.enabled ? a.key : null;
+    ar.newArea = np ? (na && na.enabled ? na.key : null) : a && a.enabled ? a.key : null;
+    // Step 109b: the area chosen on the page goes with the request itself; Draft with DELA also takes the chosen files
+    ar.draft = np ? { area: ar.newArea, picks: withFiles ? np.picks.slice() : [], title: np.title.trim() } : null;
     ar.startedAt = Date.now();
     ar.known = {};
     ((lib.data.list || {}).playbooks || []).forEach(function (p) { ar.known[p.id] = true; });
@@ -6544,17 +6696,281 @@
     }).catch(function () { /* the area can still be chosen on the playbook */ });
   }
 
+  // ---------- Step 109b: DELA suggests the area, source files by area, one search (switch library_sources; docs/briefs/step-109b-library-ai-area-sources.md) ----------
+  // Only with library_areas and library_sources both on for the member (and the Library list saying so). With either off
+  // nothing here runs and the 109a Library looks and works as before. Limits come from the server: the most files one
+  // draft may use is the Library list's source_max (the setting library.source_max); the suggestion count, the page size
+  // and the search limit are applied by the server itself.
+  function lib2SrcOn() { return lib2On() && !!(me.switches || {}).library_sources && !!(lib.data && lib.data.list && lib.data.list.sources_on); }
+  function lib2SrcMax() { return Math.max(Number((lib.data && lib.data.list && lib.data.list.source_max) || 0), 0); }
+  // The "New playbook" page's choices: title, area, the chosen source files, the area and files before the last change of
+  // area ("Restore previous area"), and the files the server said cannot be used (by reason)
+  function lib2NpFresh(area, picks) { return { title: "", area: area || "", picks: picks || [], prev: null, gone: {}, sugg: null, err: null, loading: false, more: null, seq: 0, timer: null }; }
+  function lib2NpStart() {
+    var a = lib2Area(lib.ar.area);
+    lib.ar.np = lib2SrcOn() ? lib2NpFresh(a && a.enabled ? a.key : "") : null;
+  }
+  // Why a file was left out of a draft, in plain words for the line after the draft is made
+  var L2_SKIP = { source_gone: "no longer available", source_held: "waiting for a check for client information", source_not_ready: "still being checked",
+    source_other_area: "not in the chosen area", source_unreadable: "DELA could not read any text in it", source_not_usable: "saved from a job, and DELA does not use those" };
+  // Where a search matched, in words
+  var L2_WHERE = { title: "Found in the title", id: "Found in the ID", area: "Found in the area", purpose: "Found in the purpose", content: "Found in the text", name: "Found in the file name" };
+  // What a drafting request adds with the switch on: the area chosen on "New playbook" and, for Draft with DELA, its files
+  function lib2DraftFields(withFiles) {
+    var d = lib.ar.draft, o = {};
+    if (!d || !lib2SrcOn()) return o;
+    if (d.area) o.area_key = d.area;
+    if (withFiles && d.picks.length) o.source_ids = d.picks.map(function (p) { return p.id; });
+    return o;
+  }
+  function lib2DraftPicks() { var d = lib.ar.draft; return d && lib2SrcOn() ? d.picks : []; }
+  // A line in the drafting forms naming the files DELA drafts from (chosen on "New playbook")
+  function lib2DraftLine() {
+    var picks = lib2DraftPicks();
+    if (!picks.length) return null;
+    return h("p", { class: "small lib2-draftsrc", id: "lib2-draft-src", text: "Source files for this draft (" + lib2Label(lib.ar.draft.area) + "): " + picks.map(function (p) { return p.name; }).join(", ") + "." });
+  }
+  // The draft was made: remember which files DELA used and which it left out, for the playbook page
+  function lib2SrcDone(r, id) {
+    var d = lib.ar.draft;
+    if (!d || !lib2SrcOn() || !d.picks.length || !r) return;
+    var names = {};
+    d.picks.forEach(function (p) { names[p.id] = p.name; });
+    lib.ar.srcDone = { id: id, used: (r.sources_used || []).map(function (x) { return names[x] || "A file"; }),
+      skipped: (r.sources_skipped || []).map(function (x) { return { name: names[x.id] || x.name || "A file", reason: x.reason }; }) };
+    if (lib.ar.np) lib.ar.np = null;
+  }
+  // A drafting request refused for its area or source files: say why, mark the files, and offer the way back
+  var L2_SRC_REFUSALS = ["too_many_sources", "no_area", "area_not_enabled", "bad_area", "source_gone", "source_files_off"];
+  function lib2SrcRefused(r, host) {
+    var d = lib.ar.draft;
+    if (!r || !d || !lib2SrcOn() || L2_SRC_REFUSALS.indexOf(r.reason) < 0) return false;
+    var np = lib.ar.np, names = {};
+    d.picks.forEach(function (p) { names[p.id] = p.name; });
+    if (np) (r.sources_skipped || []).forEach(function (x) { np.gone[x.id] = x.reason; });
+    var msg = r.reason === "too_many_sources" ? "Choose fewer source files. One draft can use up to " + (r.max || lib2SrcMax()) + "."
+      : r.reason === "source_gone" ? "DELA cannot use any of the source files you chose, and there is nothing else to draft from. Nothing was used from your DELA actions."
+      : D.errorText(r.reason);
+    D.clear(host);
+    host.appendChild(h("div", { class: "lib2 lib2-note lib2-refused", id: "lib2-src-refused", role: "alert" }, h("p", { text: msg }),
+      (r.sources_skipped || []).length ? h("ul", null, r.sources_skipped.map(function (x) { return h("li", { text: (names[x.id] || x.name || "A file") + ": " + D.errorText(x.reason) }); })) : null,
+      h("button", { type: "button", class: "lib2-btn", id: "lib2-src-back", onclick: function () {
+        if (!np) lib2NpStart();
+        lib.ar.tab = "playbooks"; lib.ar.page = "new"; lib.pb = null; DOC.flow = null; lib2Redraw("#lib2-page-h");
+      } }, "Back to New playbook")));
+    var b = host.querySelector("#lib2-src-back"); if (b) b.focus();
+    return true;
+  }
+
+  // "Source files (optional)" on the New playbook page: the area's suggested files, "Find more in this area", the limit,
+  // the area changed after files were chosen ("Restore previous area"), and files the server said cannot be used
+  function lib2SourcesForm() {
+    var ar = lib.ar, np = ar.np, L = lib.data.list, max = lib2SrcMax();
+    var areas = (L.areas || []).filter(function (a) { return a.enabled; });
+    if (np.area && !areas.some(function (a) { return a.key === np.area; })) np.area = "";
+    var wrap = h("div", { class: "lib2-np", id: "lib2-np" });
+    var title = h("input", { type: "text", id: "lib2-np-title", class: "lib2-in", autocomplete: "off", maxlength: "200", placeholder: "Example: Prepare a new matter", value: np.title, "aria-describedby": "lib2-np-title-help" });
+    var sel = h("select", { id: "lib2-np-area", class: "lib2-sel" }, h("option", { value: "", text: "Choose an area", selected: !np.area }),
+      areas.map(function (a) { return h("option", { value: a.key, selected: a.key === np.area, text: a.label }); }));
+    var say = h("p", { class: "lib2-sr", id: "lib2-src-say", role: "status", "aria-live": "polite" });
+    var notes = h("div"), listHost = h("div"), limit = h("p", { class: "lib2-meta lib2-limit", id: "lib2-src-limit" }), moreHost = h("div");
+    var body = h("div", { id: "lib2-src-body" }, notes, listHost, limit, moreHost);
+    wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-title", text: "Playbook title" }), title,
+      h("p", { class: "lib2-meta", id: "lib2-np-title-help", text: "Optional. DELA uses it to suggest files, and you can change it on the next page." })));
+    wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-area", text: "Area" }), sel));
+    // library.source_max 0 turns source files off: no file picker (the area and the title stay)
+    if (max > 0) wrap.appendChild(h("fieldset", { class: "lib2-src", id: "lib2-src", "aria-describedby": "lib2-src-help" }, h("legend", { text: "Source files (optional)" }),
+      h("p", { class: "lib2-meta", id: "lib2-src-help", text: "For Draft with DELA: choose up to " + max + " files from this area for DELA to draft from. You can also draft without files." }),
+      aiNotice(), say, body));
+
+    function announce(t) { say.textContent = ""; setTimeout(function () { say.textContent = t; }, 60); }
+    function picked(id) { return np.picks.some(function (p) { return p.id === id; }); }
+    function names(list) { return list.map(function (p) { return p.name; }).join(", "); }
+    function slim(f) { return { id: f.id, name: f.name, ext: f.ext, kind: f.kind, cue: f.cue }; }
+    // One file with its box. Unticked boxes are turned off (not hidden) while the limit is reached.
+    function item(f, prefix) {
+      var id = prefix + f.id, on = picked(f.id), gone = on && np.gone[f.id];
+      var cb = h("input", { type: "checkbox", id: id, "data-id": f.id, checked: on, "aria-describedby": gone ? "lib2-gone-" + prefix + f.id : "lib2-src-limit" });
+      cb.addEventListener("change", function () { toggle(f, cb); });
+      return h("li", { class: "lib2-pickrow" + (gone ? " gone" : "") }, cb,
+        h("label", { for: id, class: "lib2-pickl" }, h("span", { class: "lib2-title", text: f.name }),
+          h("span", { class: "lib2-meta", text: [f.kind || lib2FileType(f), f.cue].filter(Boolean).join(" · ") })),
+        gone ? h("p", { class: "lib2-err", id: "lib2-gone-" + prefix + f.id, text: D.errorText(gone) }) : null);
+    }
+    function toggle(f, cb) {
+      if (cb.checked) {
+        if (np.picks.length >= max) { cb.checked = false; announce("You already chose " + max + " files."); sync(); return; }
+        if (!picked(f.id)) np.picks.push(slim(f));
+      } else {
+        np.picks = np.picks.filter(function (p) { return p.id !== f.id; });
+        var wasGone = !!np.gone[f.id];
+        delete np.gone[f.id];
+        if (wasGone && np.sugg && np.sugg.files) np.sugg.files = np.sugg.files.filter(function (x) { return x.id !== f.id; });
+      }
+      // A box ticked in "Find more" joins the list above; the list does not move under a box ticked there. A file the
+      // server refused leaves the list once unticked (the focus stays on the box with the same name when there is one).
+      if (cb.id.indexOf("lib2-more-") === 0) paintList();
+      else if (wasGone) { paintList(); var back = listHost.querySelector("#" + cb.id) || listHost.querySelector("input"); if (back) back.focus(); }
+      sync();
+      announce(cb.checked ? f.name + " chosen. " + np.picks.length + " of " + max + "." : f.name + " removed. " + np.picks.length + " of " + max + ".");
+    }
+    function sync() {
+      var full = np.picks.length >= max;
+      [].forEach.call(body.querySelectorAll("input[type=checkbox][data-id]"), function (c) { c.checked = picked(c.getAttribute("data-id")); c.disabled = !c.checked && full; });
+      limit.hidden = !np.area;
+      limit.textContent = full ? "You chose " + max + " of " + max + " files, the most for one draft. Untick one to choose another."
+        : np.picks.length ? "You chose " + np.picks.length + " of " + max + " files." : "No files chosen.";
+    }
+    function paintNotes() {
+      D.clear(notes);
+      if (np.prev) notes.appendChild(h("div", { class: "lib2-note", id: "lib2-src-moved" },
+        h("p", { text: "You changed the area to " + (np.area ? lib2Label(np.area) : "no area") + ". The files you chose in " + lib2Label(np.prev.area) + " are left out of the draft: " + names(np.prev.picks) + "." }),
+        h("button", { type: "button", class: "lib2-btn", id: "lib2-src-restore", onclick: restore }, "Restore previous area")));
+    }
+    function paintList() {
+      D.clear(listHost);
+      if (!np.area) { listHost.appendChild(h("p", { class: "lib2-meta", id: "lib2-src-noarea", text: "Choose an area to see its files." })); return; }
+      var sugg = ((np.sugg && np.sugg.files) || []).filter(function (f) { return !picked(f.id); });
+      var rows = np.picks.map(function (p) { return item(p, "lib2-src-"); }).concat(sugg.map(function (f) { return item(f, "lib2-src-"); }));
+      if (rows.length) listHost.appendChild(h("ul", { class: "lib2-pick", id: "lib2-src-list", "aria-label": "Files in " + lib2Label(np.area) }, rows));
+      if (np.loading) listHost.appendChild(h("p", { class: "lib2-meta", text: "Loading files..." }));
+      else if (np.err) listHost.appendChild(h("p", { class: "lib2-err", id: "lib2-src-err", text: np.err }));
+      else if (np.sugg && !rows.length) {
+        listHost.appendChild(h("div", { class: "lib2-empty", id: "lib2-src-none" }, h("p", { text: "No source files available in this area. You can draft without files." }),
+          lib2Filed() ? h("button", { type: "button", class: "lib2-btn", id: "lib2-src-add", onclick: function () {
+            ar.tab = "files"; ar.area = np.area; ar.page = "list"; ar.upload = true; lib2Redraw("#lib2-tab-files");
+          } }, "Add files") : null));
+      }
+      if (np.sugg && np.sugg.total > (np.sugg.files || []).length) {
+        listHost.appendChild(h("button", { type: "button", class: "lib2-link", id: "lib2-src-more", "aria-expanded": String(!!np.more), "aria-controls": "lib2-more", onclick: function () {
+          if (np.more) { np.more = null; paintMore(); paintList(); sync(); focusOn("#lib2-src-more"); return; }
+          np.more = { q: "", page: 1, data: null, loading: true, err: null, seq: 0, timer: null };
+          paintList(); paintMore(); sync(); loadMore(); focusOn("#lib2-more-q");
+        } }, np.more ? "Hide more files" : "Find more in this area"));
+      }
+    }
+    function paintMore() {
+      D.clear(moreHost);
+      var m = np.more;
+      if (!m || !np.area) return;
+      var q = h("input", { type: "search", id: "lib2-more-q", class: "lib2-in", autocomplete: "off", value: m.q });
+      q.addEventListener("input", function () {
+        m.q = q.value; m.page = 1;
+        clearTimeout(m.timer); m.timer = setTimeout(loadMore, 300);
+      });
+      var res = h("div", { id: "lib2-more-res" });
+      moreHost.appendChild(h("div", { class: "lib2-more", id: "lib2-more", role: "group", "aria-labelledby": "lib2-more-h" },
+        h("p", { class: "lib2-k", id: "lib2-more-h", text: "More files in " + lib2Label(np.area) }),
+        h("div", { class: "lib2-field" }, h("label", { for: "lib2-more-q", text: "Search files in this area" }), q), res));
+      paintMoreRes();
+    }
+    function paintMoreRes() {
+      var m = np.more, res = moreHost.querySelector("#lib2-more-res");
+      if (!m || !res) return;
+      D.clear(res);
+      if (m.loading && !m.data) { res.appendChild(h("p", { class: "lib2-meta", text: "Loading files..." })); return; }
+      if (m.err) { res.appendChild(h("p", { class: "lib2-err", text: m.err })); return; }
+      var files = (m.data && m.data.files) || [];
+      if (!files.length) { res.appendChild(h("p", { class: "lib2-meta", id: "lib2-more-none", text: m.q.trim() ? "No files in this area match \"" + m.q.trim() + "\"." : "No other files in this area." })); return; }
+      res.appendChild(h("ul", { class: "lib2-pick", id: "lib2-more-list", "aria-label": "Search results in " + lib2Label(np.area) }, files.map(function (f) { return item(f, "lib2-more-"); })));
+      var pages = m.data.pages || 1;
+      if (pages > 1) res.appendChild(h("div", { class: "lib2-pager" },
+        h("button", { type: "button", class: "lib2-btn", id: "lib2-more-prev", disabled: m.page <= 1, onclick: function () { m.page--; loadMore("#lib2-more-prev"); } }, "Previous page"),
+        h("span", { class: "lib2-meta", text: "Page " + m.page + " of " + pages }),
+        h("button", { type: "button", class: "lib2-btn", id: "lib2-more-next", disabled: !m.data.more, onclick: function () { m.page++; loadMore("#lib2-more-next"); } }, "Next page")));
+      sync();
+    }
+    function loadMore(focusSel) {
+      var m = np.more;
+      if (!m) return;
+      var my = ++m.seq;
+      m.loading = true;
+      api.post("/library/sources", { org_id: lib.org, area: np.area, page: m.page, q: m.q.trim() }).then(function (r) {
+        if (np.more !== m || my !== m.seq) return;
+        m.loading = false;
+        if (!r || !r.ok) { m.err = D.errorText((r && r.reason) || "server_error"); m.data = null; }
+        else { m.err = null; m.data = r; }
+        paintMoreRes();
+        if (r && r.ok) announce(r.total === 1 ? "1 file found" : r.total + " files found");
+        // A page button that is turned off on the last or first page gives the focus to the other one
+        if (focusSel) { var el = moreHost.querySelector(focusSel); if (!el || el.disabled) el = moreHost.querySelector("#lib2-more-prev:not([disabled]),#lib2-more-next:not([disabled])") || moreHost.querySelector("#lib2-more-q"); if (el) el.focus(); }
+      }).catch(function (e) { if (np.more !== m || my !== m.seq) return; m.loading = false; m.err = D.errorText(e.message); paintMoreRes(); });
+    }
+    function focusOn(sel) { var el = wrap.querySelector(sel); if (el) el.focus(); }
+    function paint() { paintNotes(); paintList(); paintMore(); sync(); }
+    // The suggestions for the chosen area (an answer for an area no longer chosen is ignored)
+    function load() {
+      var my = ++np.seq;
+      np.err = null;
+      if (!np.area || max <= 0) { np.sugg = null; np.loading = false; paint(); return; }
+      np.loading = true; paint();
+      var ex = np.picks.map(function (p) { return p.id; }), area = np.area;
+      // The title and the search words go in the request body, never in the web address
+      api.post("/library/sources", { org_id: lib.org, area: area, task: np.title.trim(), exclude: ex }).then(function (r) {
+        if (my !== np.seq || ar.np !== np) return;
+        np.loading = false;
+        if (!r || !r.ok) { np.sugg = null; np.err = D.errorText((r && r.reason) || "server_error"); }
+        else np.sugg = r;
+        if (!wrap.isConnected) return;
+        paintList(); sync();
+        if (r && r.ok) announce(((r.files || []).length || np.picks.length) ? "Sources updated for " + lib2Label(area) : "No source files available in " + lib2Label(area));
+      }).catch(function (e) {
+        if (my !== np.seq || ar.np !== np) return;
+        np.loading = false; np.err = D.errorText(e.message);
+        if (wrap.isConnected) { paintList(); sync(); }
+      });
+    }
+    function restore() {
+      var p = np.prev;
+      if (!p) return;
+      np.prev = null; np.area = p.area; np.picks = p.picks; np.gone = p.gone || {}; np.more = null;
+      sel.value = np.area;
+      load();
+      sel.focus();
+      announce("Area and files restored: " + lib2Label(np.area));
+    }
+    sel.addEventListener("change", function () {
+      var was = np.area;
+      // Files chosen under the old area are left out of the request; "Restore previous area" brings both back
+      if (np.picks.length) { np.prev = { area: was, picks: np.picks, gone: np.gone }; np.picks = []; np.gone = {}; }
+      np.area = sel.value; np.more = null; np.sugg = null;
+      if (np.prev && np.prev.area === np.area) { restore(); return; }
+      load();
+    });
+    title.addEventListener("input", function () {
+      np.title = title.value;
+      clearTimeout(np.timer);
+      if (np.area) np.timer = setTimeout(load, 500);
+    });
+    paint();
+    // Coming back to the page: the answer is there already, or it is asked for now
+    if (np.area && !np.sugg) load();
+    return wrap;
+  }
+
+  // Why a file on its page cannot be used in a draft ("" when it can). The server checks again when DELA drafts.
+  function lib2FileWhy(f) {
+    var a = f.area_key ? lib2Area(f.area_key) : null;
+    if (f.status === "held" || f.check_state === "flagged") return "This file is waiting for a check for client information, so DELA cannot draft from it yet.";
+    if (f.status === "checking" || f.status === "uploading") return "This file is still being checked. Try again in a minute.";
+    if (f.status !== "ready") return "This file cannot be used in a draft.";
+    if (!f.has_text) return "DELA could not read any text in this file, so it cannot draft from it.";
+    if (!f.area_key) return "To use this file in a draft, choose its area first.";
+    if (!a || !a.enabled) return "This file's area is turned off, so it cannot be used in a draft. Choose another area for it, or ask your Library administrator to turn the area on.";
+    return "";
+  }
+
   function drawLibraryAreas() {
     D.clear(libEl);
     var d = lib.data, L = d.list, ar = lib.ar, editors = can(3);
-    lib2Forget(); ar.fetchFor = null;
+    lib2Forget(); ar.fetchFor = null; ar.srcDone = null; ar.pbSrc = null; ar.pbSrcFor = null;
     if (ar.tab === "files" && !lib2Filed()) ar.tab = "playbooks";
     if (!fileState.data && lib2Filed() && (ar.tab === "files" || ar.q.trim())) lib2LoadFiles();
     var shell = h("div", { class: "lib2-shell" });
     libEl.appendChild(h("div", { class: "lib2", id: "lib2" }, shell));
     shell.appendChild(h("div", { class: "lib2-head" },
       h("div", { class: "lib2-titles" }, h("h1", { class: "lib2-h1", text: "Library" }), h("p", { class: "lib2-sub", text: "Firm playbooks and their supporting files" })),
-      editors ? h("button", { class: "lib2-primary", type: "button", id: "lib2-new", onclick: function () { ar.page = "new"; lib2Redraw("#lib2-page-h"); } }, icon("plus"), "New playbook") : null));
+      editors ? h("button", { class: "lib2-primary", type: "button", id: "lib2-new", onclick: function () { ar.page = "new"; lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, icon("plus"), "New playbook") : null));
     var tabs = [["playbooks", "Playbooks"]].concat(lib2Filed() ? [["files", "Files"]] : []);
     var q = h("input", { type: "search", id: "lib2-q", class: "lib2-q", placeholder: "Search playbooks and files", value: ar.q, autocomplete: "off" });
     shell.appendChild(h("div", { class: "lib2-bar" },
@@ -6571,17 +6987,45 @@
     q.addEventListener("input", function () {
       var was = !!ar.q.trim();
       ar.q = q.value; ar.page = "list";
-      if (ar.q.trim() && !fileState.data) lib2LoadFiles();
+      // Step 109b: the server searches (a short wait after the last key); otherwise the 109a search on the page
+      if (lib2SrcOn() && !ar.srOff) { clearTimeout(ar.srTimer); ar.srTimer = ar.q.trim().length >= 2 ? setTimeout(search, 300) : null; }
+      else if (ar.q.trim() && !fileState.data) lib2LoadFiles();
       content();
       if (was !== !!ar.q.trim() && !ar.q.trim()) lib2Say("Search cleared");
     });
     ar.repaint = function () { if (main.isConnected && tab === "library" && !lib.pb) content(); };
+    // Step 109b: one search on the server, over the playbooks and files this person may open (titles, IDs, areas,
+    // purposes and the text inside playbooks and files). A late answer for an older query is never shown.
+    function search() {
+      var words = ar.q.trim(), drafts = !!ar.srDrafts && editors, org = lib.org, my = ++ar.srSeq;
+      ar.srTimer = null;
+      if (words.length < 2) return;
+      // The search words go in the request body, never in the web address
+      api.post("/library/search", { org_id: org, q: words, drafts: drafts }).then(function (r) {
+        if (my !== ar.srSeq) return;
+        // Search inside files is off for this person: the 109a search on the page, with nothing broken
+        if (r && r.ok === false && (r.reason === "search_off" || r.reason === "areas_off")) { ar.srOff = true; if (ar.q.trim() && !fileState.data) lib2LoadFiles(); }
+        else ar.sr = { q: words, drafts: drafts, org: org, data: r && r.ok ? r : null, err: r && r.ok ? null : D.errorText((r && r.reason) || "server_error") };
+        repaintResults();
+      }).catch(function (e) {
+        if (my !== ar.srSeq) return;
+        ar.sr = { q: words, drafts: drafts, org: org, data: null, err: D.errorText(e.message) };
+        repaintResults();
+      });
+    }
+    function repaintResults() {
+      if (!main.isConnected || tab !== "library" || lib.pb || ar.page !== "list" || !ar.q.trim()) return;
+      var a = libEl.getRootNode && libEl.getRootNode().activeElement, keep = a && a.id === "lib2-drafts";
+      content();
+      if (keep) { var c = main.querySelector("#lib2-drafts"); if (c) c.focus(); }
+    }
     content();
 
     function content() {
       D.clear(main);
       if (ar.page === "new" && editors) return newPage();
       if (ar.page === "import" && editors) return importPage();
+      if (ar.page === "checklist" && editors && ckLibOn()) return ckNewPage(main, backTo, ar, L);
       if (ar.page === "file" && ar.tab === "files") return filePage();
       ar.page = "list";
       if (ar.q.trim()) return results();
@@ -6648,7 +7092,7 @@
           box.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-change-area", onclick: function () { pickArea("all", '.lib2-area[data-area="all"]'); } }, "Change area"));
         } else if (!live.length && !rows.length) {
           box.appendChild(h("p", { text: "No playbooks yet." }));
-          if (editors) box.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.page = "new"; lib2Redraw("#lib2-page-h"); } }, "New playbook"));
+          if (editors) box.appendChild(h("button", { type: "button", class: "lib2-btn", onclick: function () { ar.page = "new"; lib2NpStart(); lib2Redraw("#lib2-page-h"); } }, "New playbook"));
         } else box.appendChild(h("p", { text: ar.st === "ready" ? "Nothing here is ready to use yet." : ar.st === "draft" ? "No drafts here." : "Nothing here needs your review." }));
         return box;
       }
@@ -6728,8 +7172,64 @@
           h("span", { class: "lib2-badge", text: lib2FileType(f) }), h("span", { class: "lib2-chev" }, icon("chev"))));
       }
 
+      function results2() {
+        var words = ar.q.trim(), drafts = !!ar.srDrafts && editors, sr = ar.sr;
+        var clear = h("button", { type: "button", class: "lib2-btn", id: "lib2-clear", onclick: function () {
+          ar.q = ""; ar.sr = null; ++ar.srSeq; clearTimeout(ar.srTimer); var box = libEl.querySelector("#lib2-q"); if (box) box.value = ""; content(); if (box) box.focus(); lib2Say("Search cleared");
+        } }, "Clear search");
+        main.appendChild(h("div", { class: "lib2-sechead" }, h("h2", { class: "lib2-h2", id: "lib2-list-h", text: "Search results" }), clear));
+        if (editors) {
+          var dcb = h("input", { type: "checkbox", id: "lib2-drafts", checked: drafts });
+          dcb.addEventListener("change", function () { ar.srDrafts = dcb.checked; ar.sr = null; clearTimeout(ar.srTimer); ar.srTimer = null; repaintResults(); });
+          main.appendChild(h("p", { class: "lib2-check" }, dcb, h("label", { for: "lib2-drafts", text: "Include drafts and archived" })));
+        }
+        if (words.length < 2) { main.appendChild(h("p", { class: "lib2-meta", id: "lib2-short", text: "Type at least 2 letters to search." })); return; }
+        if (!sr || sr.q !== words || sr.drafts !== drafts || sr.org !== lib.org) {
+          main.appendChild(h("p", { class: "lib2-meta", id: "lib2-searching", text: "Searching..." }));
+          if (!ar.srTimer) search();
+          return;
+        }
+        if (sr.err) { main.appendChild(h("p", { class: "lib2-err", id: "lib2-search-err", role: "alert", text: sr.err })); return; }
+        var r = sr.data, pbs = r.playbooks || [], fs = r.files_shown ? r.files || [] : [];
+        if (!pbs.length && !fs.length) {
+          main.appendChild(h("div", { class: "lib2-empty", id: "lib2-empty" }, h("p", { text: "Nothing matches \"" + words + "\"." }),
+            r.files_shown ? null : h("p", { class: "lib2-meta", id: "lib2-files-own", text: "Files are searched only in your own firm's Library." })));
+          lib2Say("Nothing matches " + words);
+          return;
+        }
+        main.appendChild(h("h3", { class: "lib2-h3", id: "lib2-res-pb", text: "Playbooks" }));
+        if (pbs.length) main.appendChild(h("ul", { class: "lib2-list", "aria-labelledby": "lib2-res-pb" }, pbs.map(function (p) {
+          var row = lib2Live(L).filter(function (x) { return x.id === p.id; })[0];
+          var k = row ? lib2Main(row, L) : p.status === "approved" ? "ready" : "draft";
+          var badge = p.status === "archived" ? "Archived" : p.status === "trash" ? "In the trash" : L2_BADGE[k];
+          var go = row ? lib2PbGo(row, k, L) : function () { openPlaybook(p.id, "read"); };
+          var meta = [p.area_key ? lib2Label(p.area_key) : editors ? "Needs an area" : null, DOC_TYPE_WORDS[p.doc_type] || "Playbook", p.doc_id || null].filter(Boolean).join(" · ");
+          return h("li", null, h("button", { type: "button", class: "lib2-row", "data-id": p.id, onclick: function () { lib2Open(p.id, go); } },
+            h("span", { class: "lib2-ico" }, icon("book")),
+            h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: p.title }), h("span", { class: "lib2-meta", text: meta }),
+              h("span", { class: "lib2-meta lib2-where", text: (L2_WHERE[p.where] || "Found") + (p.snippet ? ": " : "") }, p.snippet ? h("span", { class: "lib2-snip", text: p.snippet }) : null)),
+            h("span", { class: "lib2-badge " + (p.status === "archived" || p.status === "trash" ? "" : k), text: badge }), h("span", { class: "lib2-chev" }, icon("chev"))));
+        })));
+        else main.appendChild(h("p", { class: "lib2-meta", text: "No playbooks match." }));
+        main.appendChild(h("h3", { class: "lib2-h3", id: "lib2-res-files", text: "Files" }));
+        if (!r.files_shown) main.appendChild(h("p", { class: "lib2-meta", id: "lib2-files-own", text: "Files are searched only in your own firm's Library." }));
+        else if (fs.length) main.appendChild(h("ul", { class: "lib2-list", "aria-labelledby": "lib2-res-files" }, fs.map(function (f) {
+          var where = f.where === "content" ? "Found in the file's text" : L2_WHERE[f.where] || "Found";
+          return h("li", null, h("button", { type: "button", class: "lib2-row", "data-id": f.id, onclick: function () {
+            lib2Open(f.id, function () { ar.tab = "files"; ar.page = "file"; ar.fileId = f.id; lib2Redraw("#lib2-page-h"); });
+          } }, h("span", { class: "lib2-ico" }, icon("doc")),
+            h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: f.name }), h("span", { class: "lib2-meta", text: [f.area_key ? lib2Label(f.area_key) : null, f.kind || lib2FileType(f)].filter(Boolean).join(" · ") }),
+              h("span", { class: "lib2-meta lib2-where", text: where + (f.snippet ? ": " : "") }, f.snippet ? h("span", { class: "lib2-snip", text: f.snippet }) : null)),
+            h("span", { class: "lib2-badge", text: lib2FileType(f) }), h("span", { class: "lib2-chev" }, icon("chev"))));
+        })));
+        else main.appendChild(h("p", { class: "lib2-meta", text: "No files match." }));
+        if (r.more) main.appendChild(h("p", { class: "lib2-meta", id: "lib2-more-results", text: "More results: add a word to narrow the search." }));
+        lib2Say(pbs.length + (pbs.length === 1 ? " playbook" : " playbooks") + (r.files_shown ? " and " + fs.length + (fs.length === 1 ? " file" : " files") : "") + " match");
+      }
+
       // One search over playbooks and files, whatever tab is open (title, ID, area, type and purpose; file name and area)
       function results() {
+        if (lib2SrcOn() && !ar.srOff) return results2();
         var words = ar.q.trim().toLowerCase();
         var pbs = lib2Live(L).filter(function (p) { return [p.title, p.doc_id || "", p.area_key ? lib2Label(p.area_key) : "", lib2Type(p), p.purpose || ""].join(" ").toLowerCase().indexOf(words) >= 0; })
           .sort(function (a, b) { return a.title.localeCompare(b.title); });
@@ -6770,11 +7270,15 @@
         var a = lib2Area(ar.area);
         main.appendChild(backTo("Back to Library", function () { ar.page = "list"; lib2Redraw("#lib2-new"); }));
         main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: "New playbook" }));
-        if (a && a.enabled) main.appendChild(h("p", { class: "lib2-sub", text: "It goes in " + a.label + ". You can change the area on the playbook." }));
+        // Step 109b: Area first, then "Source files (optional)" for Draft with DELA. With no area chosen DELA suggests one.
+        if (lib2SrcOn()) { if (!ar.np) lib2NpStart(); main.appendChild(lib2SourcesForm()); }
+        else if (a && a.enabled) main.appendChild(h("p", { class: "lib2-sub", text: "It goes in " + a.label + ". You can change the area on the playbook." }));
         main.appendChild(h("ul", { class: "lib2-choices" },
-          choice("lib2-draft", "sparkles", "Draft with DELA", "Describe the process and add source files.", function () { lib2Start(function () { if (L.standard) newDocument(); else newPlaybook(); }); }),
+          choice("lib2-draft", "sparkles", "Draft with DELA", "Describe the process and add source files.", function () { lib2Start(function () { if (L.standard) newDocument(); else newPlaybook(); }, true); }),
           choice("lib2-import", "upload", "Import a guide", "Start with an existing document or Scribe guide.", function () { ar.page = "import"; lib2Redraw("#lib2-page-h"); }),
-          choice("lib2-record", "video", "Record a process", "Walk through the task on screen.", function () { lib2Start(recordView); })));
+          choice("lib2-record", "video", "Record a process", "Walk through the task on screen.", function () { lib2Start(recordView); }),
+          // Step 109c: a checklist written by hand (switch library_checklists)
+          ckLibOn() ? choice("lib2-checklist", "check", "Checklist", "Short items to tick off each time the work is done.", function () { ar.ckNew = ckFresh(ar.area && ar.area !== "all" && ar.area !== "none" ? ar.area : ""); ar.page = "checklist"; lib2Redraw("#lib2-page-h"); }) : null));
       }
       function importPage() {
         main.appendChild(backTo("Other ways to start", function () { ar.page = "new"; lib2Redraw("#lib2-import"); }));
@@ -6801,6 +7305,7 @@
             api.post("/files/area", { id: f.id, key: key }).then(function (r) {
               if (!r || !r.ok) throw new Error((r && r.reason) || "server_error");
               fileState.data.files.forEach(function (x) { if (x.id === f.id) x.area_key = r.area_key || null; });
+              f.area_key = r.area_key || null; paintUse();
               ferr.hidden = true; sel.removeAttribute("aria-invalid"); sel.removeAttribute("aria-describedby");
               fsay.textContent = ""; setTimeout(function () { fsay.textContent = "Area saved"; }, 60);
             }).catch(function (e) {
@@ -6810,6 +7315,22 @@
           });
           main.appendChild(h("div", { class: "lib2-arealine" }, h("label", { for: "lib2-file-area", class: "lib2-k", text: "Area" }), sel, fsay, ferr));
         }
+        // Step 109b: "Use in a draft" opens New playbook with this file's area chosen and the file ticked, or says why not
+        var use = h("div", { class: "lib2-usedraft", id: "lib2-use" });
+        function paintUse() {
+          D.clear(use);
+          if (!lib2SrcOn() || !editors || lib2SrcMax() <= 0) return;
+          var why = lib2FileWhy(f);
+          if (why) { use.appendChild(h("p", { class: "lib2-meta", id: "lib2-use-why", text: why })); return; }
+          use.appendChild(h("button", { type: "button", class: "lib2-btn", id: "lib2-use-draft", onclick: function () {
+            ar.np = lib2NpFresh(f.area_key, [{ id: f.id, name: f.name, ext: f.ext, kind: lib2FileType(f), cue: "" }]);
+            ar.tab = "playbooks"; ar.page = "new"; ar.upload = false;
+            lib2Redraw("#lib2-page-h");
+            lib2Say(f.name + " is chosen for Draft with DELA, in " + lib2Label(f.area_key) + ".");
+          } }, "Use in a draft"));
+        }
+        paintUse();
+        main.appendChild(use);
         main.appendChild(h("div", { class: "card scroll lib2-fcard" }, h("table", { class: "stack", style: "width:100%" },
           h("thead", null, h("tr", null, ["Name", "Status", "Size", "Added", ""].map(function (x) { return h("th", { text: x }); }))), h("tbody", null, fileRow(f)))));
       }
@@ -6836,7 +7357,9 @@
     o = o || {};
     if (!lib2On() || tab !== "library" || !libEl || !lib.pb || !lib.pb.playbook || !lib.pb.role) return;
     var P = lib.pb.playbook, ar = lib.ar;
-    [].forEach.call(libEl.querySelectorAll(".lib2-crumb,.lib2-arealine"), function (n) { n.remove(); });
+    // Keyboard focus inside the area line survives a redraw of it (the Sources answer arrives after the page is drawn)
+    var was = libEl.getRootNode && libEl.getRootNode().activeElement, wasId = was && was.closest && was.closest(".lib2-arealine") ? was.id : "";
+    [].forEach.call(libEl.querySelectorAll(".lib2-crumb,.lib2-arealine,.lib2-srccard,.lib2-srcdone"), function (n) { n.remove(); });
     [].forEach.call(libEl.querySelectorAll("button"), function (b) { if (b.textContent === "← Library") b.style.display = "none"; });
     var row = lib2Row(P.id);
     if ((!row || lib.org !== P.org_id) && ar.fetchFor !== P.id) {
@@ -6855,19 +7378,38 @@
       row && (row.area_key || can(3)) ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = "playbooks"; ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
       h("li", null, h("span", { "aria-current": "page", text: P.title }))));
     libEl.insertBefore(crumb, libEl.firstChild);
+    // Step 109c: an SOP's "Linked checklist"
+    ckSopDecorate();
     if (!row) return;
-    var L = lib.data.list, edit = can(3) && P.status !== "trash";
+    var L = lib.data.list, edit = can(3) && P.status !== "trash", src = lib2SrcOn();
+    // Step 109b: the Sources answer, with DELA's reason and question for the area, read once for this playbook
+    if (src && (!ar.pbSrc || ar.pbSrc.id !== P.id) && ar.pbSrcFor !== P.id) {
+      ar.pbSrcFor = P.id;
+      api.get("/playbooks/sources?id=" + P.id).then(function (r) {
+        if (ar.pbSrcFor !== P.id) return;
+        ar.pbSrc = { id: P.id, data: r || {} };
+        if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id) lib2Decorate();
+      }).catch(function () { if (ar.pbSrcFor === P.id) ar.pbSrc = { id: P.id, data: {} }; });
+    }
+    var info = src && ar.pbSrc && ar.pbSrc.id === P.id ? ar.pbSrc.data || {} : {}, dela = info.area || {};
+    // "Suggested by DELA" while the area is the one DELA set; a person's choice (any later change) removes it
+    var byDela = src && !!row.area_key && row.area_method === "ai";
+    var why = byDela && dela.key === row.area_key ? dela.reason : "";
+    // DELA was unsure: the areas it hesitated between (only enabled ones), asked as one question
+    var unsure = src && !row.area_key && row.area_method === "ai" && dela.method === "ai" && !dela.key ? (dela.options || []).filter(function (k) { var x = lib2Area(k); return x && x.enabled; }) : [];
     var line = h("div", { class: "lib2 lib2-arealine", id: "lib2-arealine" });
-    if (!edit) line.appendChild(h("p", { class: "lib2-areatext" }, h("span", { class: "lib2-k", text: "Area: " }), h("span", { text: row.area_key ? lib2Label(row.area_key) : "Not chosen yet" })));
+    var badge = byDela ? h("span", { class: "lib2-badge lib2-ai", id: "lib2-area-ai", text: "Suggested by DELA" }) : null;
+    var whyBox = byDela && why ? h("details", { class: "lib2-why", id: "lib2-area-why" }, h("summary", { text: "Why DELA suggested it" }), h("p", { text: why })) : null;
+    if (!edit) line.appendChild(h("p", { class: "lib2-areatext" }, h("span", { class: "lib2-k", text: "Area: " }), h("span", { text: row.area_key ? lib2Label(row.area_key) : "Not chosen yet" }), badge ? " " : null, badge));
     else {
       var opts = (L.areas || []).filter(function (a) { return a.enabled || a.key === row.area_key; });
       var sel = h("select", { id: "lib2-area", class: "lib2-sel" }, row.area_key ? null : h("option", { value: "", text: "Choose an area", selected: true }),
         opts.map(function (a) { return h("option", { value: a.key, selected: a.key === row.area_key, text: a.label + (a.enabled ? "" : " (turned off)") }); }));
       var say = h("span", { class: "lib2-sr", id: "lib2-area-say", role: "status", "aria-live": "polite" });
       var err = h("p", { class: "lib2-err", id: "lib2-area-err", hidden: true });
-      sel.addEventListener("change", function () {
-        var key = sel.value;
-        if (!key || key === row.area_key) return;
+      // A person's choice. It always wins: the count goes up first, so a DELA answer still on its way is not shown.
+      var save = function (key) {
+        ar.areaGen++;
         api.post("/playbooks/area", { id: P.id, key: key, expected: P.updated_at }).then(function (r) {
           if (r && r.ok) {
             P.updated_at = r.updated_at; row.area_key = r.area_key; row.area_method = r.area_method; row.updated_at = r.updated_at;
@@ -6880,18 +7422,99 @@
           if (reason === "stale" && r.updated_at) { P.updated_at = r.updated_at; row.updated_at = r.updated_at; row.area_key = r.area_key || null; row.area_method = r.area_method || row.area_method; }
           lib2Decorate({ err: D.errorText(reason), focus: true });
         }).catch(function (e) { lib2Decorate({ err: D.errorText(e.message), focus: true }); });
+      };
+      sel.addEventListener("change", function () {
+        var key = sel.value;
+        if (!key || key === row.area_key) return;
+        save(key);
       });
       line.appendChild(h("label", { for: "lib2-area", class: "lib2-k", text: "Area" }));
       line.appendChild(sel);
+      if (badge) { line.appendChild(badge); sel.setAttribute("aria-describedby", "lib2-area-ai"); }
+      if (whyBox) line.appendChild(whyBox);
       line.appendChild(say);
       line.appendChild(err);
-      if (o.err) { err.hidden = false; err.textContent = o.err; sel.setAttribute("aria-invalid", "true"); sel.setAttribute("aria-describedby", "lib2-area-err"); }
+      if (unsure.length) {
+        line.appendChild(h("div", { class: "lib2-ask", id: "lib2-ask", role: "group", "aria-labelledby": "lib2-ask-h" },
+          h("p", { class: "lib2-k", id: "lib2-ask-h", text: "Which area fits this playbook?" }),
+          h("p", { class: "lib2-meta", text: "DELA is not sure where this belongs: " + unsure.map(lib2Label).join(" or ") + "." }),
+          h("div", { class: "lib2-askbtns" }, unsure.map(function (k) {
+            return h("button", { type: "button", class: "lib2-btn", id: "lib2-ask-" + k, onclick: function () { save(k); } }, lib2Label(k));
+          }), h("button", { type: "button", class: "lib2-link", id: "lib2-ask-other", onclick: function () {
+            sel.focus(); say.textContent = ""; setTimeout(function () { say.textContent = "Choose an area from the Area list."; }, 60);
+          } }, "Choose another area"))));
+      } else if (src && !row.area_key && ["manual", "carried", "migrated"].indexOf(row.area_method) < 0) {
+        // No area and no question (DELA was not asked, could not answer, or the member asks again): ask DELA now. Not
+        // when a person cleared the area by hand: DELA never replaces a person's choice, so the button could only say no.
+        var ask = h("button", { type: "button", class: "lib2-link", id: "lib2-ask-dela" }, "Ask DELA to suggest an area");
+        var askCi = h("div", { id: "lib2-ask-ci" });
+        // Each answer handled (shown, or dropped because a person chose meanwhile) is counted on the Library, so a check
+        // can wait for it
+        var handled = function () { libEl.setAttribute("data-area-answers", String(Number(libEl.getAttribute("data-area-answers") || 0) + 1)); };
+        var askDela = function (confirmed) {
+          var gen = ar.areaGen, pid = P.id;
+          D.clear(askCi);
+          ask.disabled = true; ask.textContent = "DELA is looking at the playbook...";
+          api.post("/playbooks/area-suggest", { id: pid, request_id: newId(), confirm_no_client_info: confirmed === true }).then(function (r) {
+            handled();
+            // A person chose an area while DELA was working: their choice stays and the late answer is not shown
+            if (ar.areaGen !== gen || !lib.pb || !lib.pb.playbook || lib.pb.playbook.id !== pid) return;
+            // The playbook's text may hold client information: ask first, as every other request to DELA does
+            if (r && r.reason === "looks_like_client_info") {
+              ask.disabled = false; ask.textContent = "Ask DELA to suggest an area";
+              askCi.appendChild(h("div", { class: "problem", id: "lib2-ask-ci-note", role: "alert" }, h("p", { text: ciNote(r, "This playbook may include " + kindsText(r.kinds) + ". Use placeholders such as [Client Name] instead.") }),
+                h("button", { type: "button", class: "ghost small", id: "lib2-ask-anyway", onclick: function () { askDela(true); } }, "Ask anyway, it has no client information")));
+              var any = askCi.querySelector("#lib2-ask-anyway"); if (any) any.focus();
+              return;
+            }
+            if (r && r.ok && r.area) {
+              row.area_key = r.area.key; row.area_method = r.area.method || "ai";
+              if (r.updated_at) { P.updated_at = r.updated_at; row.updated_at = r.updated_at; }
+              ar.pbSrc = { id: pid, data: Object.assign({}, info, { area: r.area }) };
+              lib2Decorate({ say: r.area.key ? "DELA suggested " + lib2Label(r.area.key) : "DELA is not sure where this belongs. Choose an area.", focus: true });
+              return;
+            }
+            var no = (r && r.reason) || "server_error";
+            if (no === "manual_kept") { lib2Fetch(P.org_id, function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === pid) lib2Decorate({ say: D.errorText(no), focus: true }); }).catch(function () {}); return; }
+            lib2Decorate({ err: no === "ai_failed" ? "DELA could not suggest an area just now. Choose one from the list." : no === "sensitive_data" && r.message ? r.message : D.errorText(no), focus: true });
+          }).catch(function (e) { handled(); if (ar.areaGen === gen) lib2Decorate({ err: D.errorText(e.message), focus: true }); });
+        };
+        ask.addEventListener("click", function () { askDela(false); });
+        line.appendChild(ask);
+        line.appendChild(askCi);
+      }
+      if (o.err) { err.hidden = false; err.textContent = o.err; sel.setAttribute("aria-invalid", "true"); sel.setAttribute("aria-describedby", "lib2-area-err" + (badge ? " lib2-area-ai" : "")); }
       if (o.say) setTimeout(function () { say.textContent = o.say; }, 80);
     }
+    if (!edit && whyBox) line.appendChild(whyBox);
     var h1 = libEl.querySelector("h1"), top = libEl.querySelector(".dp-top");
     var after = h1 && !h1.closest(".dp-page") ? (h1.parentNode === libEl ? h1 : h1.parentNode) : top || crumb;
     after.parentNode.insertBefore(line, after.nextSibling);
+    // Step 109b: what the draft just made used and left out, under the area
+    var sd = src && ar.srcDone && ar.srcDone.id === P.id ? ar.srcDone : null;
+    if (sd) line.parentNode.insertBefore(h("div", { class: "lib2 lib2-note lib2-srcdone", id: "lib2-srcdone" },
+      h("p", { text: sd.used.length ? "DELA drafted from " + sd.used.join(", ") + "." : "DELA did not use any of the files you chose." }),
+      sd.skipped.length ? h("p", { class: "lib2-k", text: "Left out:" }) : null,
+      sd.skipped.length ? h("ul", null, sd.skipped.map(function (x) { return h("li", { text: x.name + " (" + (L2_SKIP[x.reason] || D.errorText(x.reason)) + ")" }); })) : null), line.nextSibling);
+    // Step 109b: the "Sources" card, at the end of the page, on the reading views
+    if (src && info.ok && (info.sources || []).length && (lib.view === "read" || lib.view === "approved")) libEl.appendChild(lib2SourcesCard(info));
     if (o.focus && sel) { try { sel.focus({ preventScroll: true }); } catch (e) { sel.focus(); } }
+    else if (wasId) { var back = libEl.querySelector("#" + wasId); if (back) { try { back.focus({ preventScroll: true }); } catch (e) { back.focus(); } } }
+  }
+  // The files a playbook was drafted from: name, version, when; a file gone since shows its recorded name. A link to the
+  // file only when the answer carries its id (the person may open the firm's files and it is still there).
+  function lib2SourcesCard(info) {
+    var ar = lib.ar;
+    return h("section", { class: "lib2 lib2-srccard", id: "lib2-sources", "aria-labelledby": "lib2-sources-h" },
+      h("h2", { class: "lib2-h2", id: "lib2-sources-h", text: "Sources" }),
+      h("p", { class: "lib2-meta", text: "The files DELA drafted this playbook from." }),
+      h("ul", { class: "lib2-srclist" }, info.sources.map(function (x) {
+        var name = x.id && x.available && lib2Filed() ? h("button", { type: "button", class: "lib2-link", "data-file": x.id, onclick: function () {
+          ar.tab = "files"; ar.page = "file"; ar.fileId = x.id; ar.focusId = null; lib2Back();
+        } }, x.name) : h("span", { class: "lib2-title", text: x.name });
+        var meta = ["Version " + x.version, "Used " + D.date(x.used_at), x.area_at_use ? "Chosen in " + lib2Label(x.area_at_use) : null].filter(Boolean).join(" · ");
+        return h("li", { class: "lib2-srcrow" }, name, h("span", { class: "lib2-meta", text: meta }), x.available ? null : h("span", { class: "lib2-badge review", text: "No longer available" }));
+      })));
   }
   // Approval refused because the playbook has no area: the message at the approve button, and the focus on Area
   function lib2NeedsArea() {
@@ -6961,6 +7584,8 @@
     var ai = chat.ai || {};
     // Step 45: started from "Create a draft from this chat": the chat is the description
     if (DOC.chat) ta.value = DOC.chat.text;
+    // Step 109b: the title typed on "New playbook"
+    if (lib2SrcOn() && lib.ar.draft && lib.ar.draft.title && !title.value) title.value = lib.ar.draft.title;
     var micOk = ai.voice_on && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder;
     var auto = h("input", { type: "checkbox" });
     var mic = micOk ? h("button", { class: "mic small", type: "button", onclick: function () { toggleMic(mic, ta, status, auto); } }, "● Talk") : null;
@@ -6973,11 +7598,12 @@
       D.clear(problem);
       go.disabled = true;
       status.textContent = "DELA is drafting your document...";
-      api.post("/playbooks/create", { org_id: lib.org, request_id: req, title: title.value, description: ta.value, file_ids: files, attempt: attempt, from_chat: DOC.chat ? DOC.chat.id : undefined,
-        lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: extra.confirm === true }).then(function (r) {
+      api.post("/playbooks/create", Object.assign({ org_id: lib.org, request_id: req, title: title.value, description: ta.value, file_ids: files, attempt: attempt, from_chat: DOC.chat ? DOC.chat.id : undefined,
+        lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: extra.confirm === true }, lib2DraftFields(true))).then(function (r) {
         go.disabled = false;
         status.textContent = "";
         if (!r.ok) {
+          if (lib2SrcRefused(r, problem)) return;
           if (r.reason === "looks_like_client_info") {
             problem.appendChild(h("div", { class: "problem" }, h("p", { text: ciNote(r, "This may include " + kindsText(r.kinds) + ". Use placeholders such as [Client Name] instead.") }),
               h("button", { class: "ghost small", onclick: function () { send({ confirm: true }); } }, "Send anyway, it has no client information")));
@@ -6990,12 +7616,16 @@
         }
         DOC.chat = null;
         lib.questions = r.questions || [];
+        lib2SrcDone(r, r.id);
         openPlaybook(r.id, "read");
       }).catch(function (e) { go.disabled = false; status.textContent = ""; pbFail(e); });
     }
-    go.addEventListener("click", function () { if (!ta.value.trim() && !files.length) { D.toast(app, "Describe the task or choose a file first, or click Start blank.", true); return; } send(); });
+    go.addEventListener("click", function () { if (!ta.value.trim() && !files.length && !lib2DraftPicks().length) { D.toast(app, "Describe the task or choose a file first, or click Start blank.", true); return; } send(); });
     blank.addEventListener("click", function () {
-      api.post("/playbooks/create", { org_id: lib.org, request_id: req, title: title.value || "Untitled document" }).then(okOr).then(function (r) { openPlaybook(r.id, "edit"); }).catch(pbFail);
+      api.post("/playbooks/create", Object.assign({ org_id: lib.org, request_id: req, title: title.value || "Untitled document" }, lib2DraftFields(false))).then(function (r) {
+        if (r && !r.ok && lib2SrcRefused(r, problem)) return;
+        return okOr(r);
+      }).then(function (r) { if (r) openPlaybook(r.id, "edit"); }).catch(pbFail);
     });
     var fileBtn = (me.switches || {}).file_uploads ? h("button", { class: "ghost small", type: "button", onclick: function () {
       api.get("/files").then(function (r) {
@@ -7044,6 +7674,8 @@
     box.appendChild(h("div", { class: "row", style: "margin-top:8px" }, mic, fileBtn, upBtn, h("span", { class: "grow" }), status));
     box.appendChild(pickWrap);
     box.appendChild(upWrap);
+    var srcLine = lib2DraftLine();
+    if (srcLine) box.appendChild(srcLine);
     box.appendChild(problem);
     box.appendChild(h("div", { class: "row", style: "margin-top:8px" }, go, blank, h("button", { class: "ghost", onclick: drawLibrary }, "Cancel")));
     D.clear(libEl);
@@ -7089,6 +7721,782 @@
     }
   }
 
+  // ---------- Step 109c: Library checklists (switch library_checklists; docs/briefs/step-109c-library-checklists.md) ----------
+  // A checklist is a Library record of its own (doc_type "checklist"): short items, each Required or Optional, done by
+  // anyone, an attorney only, or one of the firm's roles. The Library checklist never gets ticks: each use is a run of its
+  // own (started from the checklist, from Team work, or a job's copy made when both sign). With the switch off nothing
+  // here shows: every hook checks ckOn() first, and the server answers checklists_off. Limits come from the server
+  // (the settings library.checklist_max_items and library.checklist_item_max_chars).
+  var CKS = { sop: null, page: null, gigSugg: null, gigFlash: null, twOpen: null };
+  function ckOn() { return lib2On() && !!(me.switches || {}).library_checklists; }
+  function ckLibOn() { return ckOn() && !!(lib.data && lib.data.list && lib.data.list.checklists_on); }
+  function ckIsDoc() { return !!(lib.pb && lib.pb.body && lib.pb.body.schema === 2 && lib.pb.body.type === "checklist"); }
+  function ckLimits(extra) {
+    var L = (lib.data && lib.data.list) || {}, x = extra || {};
+    var max = Number(x.max_items || L.checklist_max_items) || 0, chars = Number(x.item_max_chars || L.checklist_item_max_chars) || 0;
+    return { max: max > 0 ? max : 0, chars: chars > 0 ? chars : 0 };
+  }
+  // An agency's Library is on the freelancer side: nobody there can tick an "Attorney only" item, so it is not offered
+  function ckAgency(pg) { return !!((pg && pg.agency) || (lib.data && lib.data.list && lib.data.list.agency)); }
+  // A run's tick box: the run's id is part of it, so a label in "Earlier months" never ticks this month's box
+  function ckBoxId(runId, itemId) { return "ck-i-" + runId + "-" + itemId; }
+  function ckRoleWord(role) { return role === "attorney_only" ? "Attorney only" : role || "Anyone"; }
+  function ckSay(el, text) { if (!el) return; el.textContent = ""; setTimeout(function () { el.textContent = text; }, 60); }
+  function ckFocus(el) {
+    if (!el) return;
+    if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(el.tagName) && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+    try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); }
+  }
+  function ckErr(e) { return D.errorText((e && (e.reason || e.message)) || "server_error"); }
+  function ckOk(r) { if (!r || r.ok === false) throw r || { reason: "server_error" }; return r; }
+  function ckErrBox(id) { return h("p", { class: "ck-err", id: id, role: "alert", hidden: true }); }
+  function ckShow(box, text) { box.textContent = text; box.hidden = !text; }
+  function ckNames(f) {
+    var firm = (f && f.firm) || {}, list = firm.roles && firm.roles.length ? firm.roles : (f && f.default_roles) || [];
+    return list.map(function (r) { return String(r.name || r); }).filter(Boolean);
+  }
+  function ckFresh(area, linkTo) { return { title: "", area: area || "", items: [{ text: "", required: true, role: "" }], req: newId(), linkTo: linkTo || null, roles: null }; }
+
+  // The checklist editor: its title and its items. o: { state: {title, items}, roles, max, chars }. Item ids go back as the
+  // server gave them; a new item has none and the server gives it one.
+  function ckEditor(o) {
+    var st = o.state, max = o.max, chars = o.chars, roles = (o.roles || []).slice(), agency = !!o.agency;
+    var title = h("input", { id: "ck-title", class: "ck-in", maxlength: "200", value: st.title || "", autocomplete: "off", "aria-describedby": "ck-title-err" });
+    var terr = ckErrBox("ck-title-err");
+    title.addEventListener("input", function () { st.title = title.value; terr.hidden = true; title.removeAttribute("aria-invalid"); });
+    var count = h("p", { class: "ck-meta", id: "ck-count" });
+    var list = h("ol", { class: "ck-list", id: "ck-items", "aria-labelledby": "ck-items-h" });
+    var add = h("button", { class: "ghost small", type: "button", id: "ck-add" }, "Add item");
+    var err = ckErrBox("ck-err");
+    var say = h("span", { class: "ck-sr", role: "status", "aria-live": "polite" });
+    function roleOpts(cur) {
+      var names = roles.slice();
+      if (cur && cur !== "attorney_only" && names.indexOf(cur) < 0) names.push(cur);
+      // An agency's Library has no "Attorney only" (shown only on an item that already has it, so it can be changed)
+      return [["", "Anyone"]].concat(!agency || cur === "attorney_only" ? [["attorney_only", "Attorney only"]] : []).concat(names.map(function (n) { return [n, n]; }));
+    }
+    function paintCount() {
+      count.textContent = (max ? st.items.length + " of " + max + " items" + (st.items.length >= max ? ". That is the most a checklist can have." : ".") : plural(st.items.length, "item") + ".") + (chars ? " Each item can be up to " + chars + " characters." : "");
+      add.disabled = !!max && st.items.length >= max;
+    }
+    function draw(focusSel) {
+      D.clear(list);
+      st.items.forEach(function (it, i) {
+        var n = i + 1, p = "ck-r" + n, last = i === st.items.length - 1;
+        var t = h("input", { id: p + "-text", class: "ck-in", value: it.text || "", maxlength: chars ? String(chars) : null, autocomplete: "off", "aria-describedby": p + "-len" });
+        var len = h("span", { class: "ck-meta", id: p + "-len" });
+        var paintLen = function () { len.textContent = chars ? t.value.length + " of " + chars + " characters" : ""; };
+        t.addEventListener("input", function () { it.text = t.value; paintLen(); err.hidden = true; t.removeAttribute("aria-invalid"); });
+        paintLen();
+        var req = h("input", { type: "checkbox", id: p + "-req", checked: it.required !== false });
+        req.addEventListener("change", function () { it.required = req.checked; });
+        var role = h("select", { id: p + "-role", class: "ck-sel" }, roleOpts(it.role).map(function (x) { return h("option", { value: x[0], text: x[1], selected: (it.role || "") === x[0] }); }));
+        role.addEventListener("change", function () { it.role = role.value; });
+        var move = function (d) {
+          var j = i + d;
+          if (j < 0 || j >= st.items.length) return;
+          st.items.splice(j, 0, st.items.splice(i, 1)[0]);
+          draw("#ck-r" + (j + 1) + (d < 0 ? "-up" : "-down"));
+          ckSay(say, "Item moved to position " + (j + 1) + " of " + st.items.length);
+        };
+        list.appendChild(h("li", { class: "ck-row", role: "group", "aria-labelledby": p + "-h" },
+          h("label", { for: p + "-text", id: p + "-h", class: "ck-k", text: "Item " + n }), t, len,
+          h("div", { class: "ck-rowacts" },
+            h("label", { for: p + "-req" }, req, h("span", { text: "Required" })),
+            h("span", { class: "ck-pick" }, h("label", { for: p + "-role", text: "Who does this" }), role),
+            h("button", { class: "ghost small", type: "button", id: p + "-up", disabled: i === 0, "aria-label": "Move up: item " + n, onclick: function () { move(-1); } }, "Move up"),
+            h("button", { class: "ghost small", type: "button", id: p + "-down", disabled: last, "aria-label": "Move down: item " + n, onclick: function () { move(1); } }, "Move down"),
+            h("button", { class: "ghost small", type: "button", id: p + "-rm", "aria-label": "Remove: item " + n, onclick: function () {
+              st.items.splice(i, 1);
+              draw(st.items.length ? "#ck-r" + Math.min(n, st.items.length) + "-text" : "#ck-add");
+              ckSay(say, "Item " + n + " removed. " + plural(st.items.length, "item") + " left.");
+            } }, "Remove"))));
+      });
+      paintCount();
+      if (focusSel) {
+        var f = list.querySelector(focusSel) || (focusSel === "#ck-add" ? add : null);
+        if (f && f.disabled) f = f.id.slice(-3) === "-up" ? list.querySelector(focusSel.replace("-up", "-down")) : list.querySelector(focusSel.replace("-down", "-up"));
+        if (f && !f.disabled) ckFocus(f);
+      }
+    }
+    add.addEventListener("click", function () {
+      if (max && st.items.length >= max) { ckShow(err, "A checklist can have up to " + max + " items."); return; }
+      st.items.push({ text: "", required: true, role: "" });
+      draw("#ck-r" + st.items.length + "-text");
+      ckSay(say, "Item " + st.items.length + " added");
+    });
+    draw();
+    function read() {
+      terr.hidden = true; err.hidden = true;
+      var t = String(st.title || "").trim();
+      if (!t) { ckShow(terr, "Enter a checklist title."); title.setAttribute("aria-invalid", "true"); ckFocus(title); return null; }
+      st.items = st.items.filter(function (x) { return String(x.text || "").trim(); });
+      if (!st.items.length) { st.items.push({ text: "", required: true, role: "" }); draw(); ckShow(err, "Add at least one item."); ckFocus(list.querySelector("#ck-r1-text")); return null; }
+      draw();
+      if (max && st.items.length > max) { ckShow(err, "A checklist can have up to " + max + " items. Remove " + (st.items.length - max) + " first."); return null; }
+      for (var i = 0; i < st.items.length; i++) {
+        if (chars && String(st.items[i].text).trim().length > chars) {
+          var bad = list.querySelector("#ck-r" + (i + 1) + "-text");
+          ckShow(err, "Item " + (i + 1) + " is longer than " + chars + " characters. Keep each item short and easy to check.");
+          if (bad) { bad.setAttribute("aria-invalid", "true"); ckFocus(bad); }
+          return null;
+        }
+      }
+      return { title: t, items: st.items.map(function (x) { var o2 = { text: String(x.text).trim(), required: x.required !== false, role: x.role || "" }; if (x.id) o2.id = x.id; return o2; }) };
+    }
+    var el = h("div", { class: "ck ck-editor" },
+      h("div", { class: "ck-field" }, h("label", { for: "ck-title", class: "ck-k", text: "Checklist title" }), title, terr),
+      o.extra || null,
+      h("h3", { class: "ck-h3", id: "ck-items-h", text: "Items" }), aiNotice(), count, list, h("div", { class: "row" }, add), err, say);
+    return { el: el, read: read, roles: function (names) { roles = names.slice(); draw(); } };
+  }
+
+  // "New playbook", then "Checklist": the checklist written by hand, saved as a draft. From an SOP's "Create a
+  // checklist" it is linked to that SOP when saved, and the page goes back to the SOP.
+  function ckNewPage(main, backTo, ar, L) {
+    var np = ar.ckNew || (ar.ckNew = ckFresh(ar.area && ar.area !== "all" && ar.area !== "none" ? ar.area : ""));
+    var lim = ckLimits(), linkTo = np.linkTo;
+    main.appendChild(backTo(linkTo ? "Back to the SOP" : "Other ways to start", function () {
+      ar.ckNew = null;
+      if (linkTo) { ar.page = "list"; openPlaybook(linkTo.id); return; }
+      ar.page = "new"; lib2Redraw("#lib2-checklist");
+    }));
+    main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: "New checklist" }));
+    main.appendChild(h("p", { class: "lib2-sub", text: linkTo ? "It is linked to the SOP \"" + linkTo.title + "\" when you save it. Approve the checklist before you approve the SOP." :
+      "Short items to tick off each time the work is done. Each time someone uses it, they get their own copy to tick; this checklist itself never gets ticks." }));
+    var areas = (L.areas || []).filter(function (a) { return a.enabled || a.key === np.area; });
+    var area = h("select", { id: "ck-area", class: "lib2-sel" }, h("option", { value: "", text: "No area yet", selected: !np.area }),
+      areas.map(function (a) { return h("option", { value: a.key, text: a.label, selected: a.key === np.area }); }));
+    area.addEventListener("change", function () { np.area = area.value; });
+    var ed = ckEditor({ state: np, roles: np.roles || [], max: lim.max, chars: lim.chars, agency: ckAgency(),
+      extra: h("div", { class: "ck-field" }, h("label", { for: "ck-area", class: "ck-k", text: "Area" }), area) });
+    if (!np.roles) (DOC.firm ? Promise.resolve(DOC.firm) : docFirm()).then(function (f) { np.roles = ckNames(f); if (ed.el.isConnected) ed.roles(np.roles); }).catch(function () { np.roles = []; });
+    var save = h("button", { class: "blue", type: "button", id: "ck-save" }, "Save draft");
+    var err = ckErrBox("ck-save-err");
+    save.addEventListener("click", function () {
+      var v = ed.read();
+      if (!v) return;
+      err.hidden = true; save.disabled = true; save.textContent = "Saving...";
+      api.post("/checklists/create", { org_id: lib.org, request_id: np.req, title: v.title, area_key: np.area || "", items: v.items }).then(ckOk).then(function (r) {
+        var done = function (notice, openId) { ar.ckNew = null; ar.page = "list"; lib.docNotices = [notice]; openPlaybook(openId); window.scrollTo(0, 0); };
+        if (!linkTo) { done("Checklist saved as a draft. Send it for review or approve it, then link it to an SOP or attach it to a gig.", r.id); return; }
+        return api.post("/checklists/link", { sop_id: linkTo.id, action: "set", checklist_id: r.id, required: !!linkTo.required }).then(function (x) {
+          done(x && x.ok ? "The checklist \"" + v.title + "\" is saved as a draft and linked to this SOP. Approve the checklist before you approve the SOP." :
+            "The checklist \"" + v.title + "\" is saved as a draft, but it could not be linked: " + ckErr(x) + " Choose it under \"Linked checklist\" once it is approved.", linkTo.id);
+        });
+      }).catch(function (e) {
+        save.disabled = false; save.textContent = "Save draft";
+        if (e && e.reason === "playbook_limit") { pbFail(e); return; }
+        ckShow(err, ckErr(e)); ckFocus(save);
+      });
+    });
+    main.appendChild(h("div", { class: "card ck-card" }, ed.el, h("div", { class: "row", style: "margin-top:12px" }, save), err));
+  }
+
+  // The checklist's own page: the draft (edited in place) or the approved version as a numbered list, its quality notes,
+  // Send for review and Approve like any playbook, and the runs ("Start checklist", earlier runs).
+  function drawChecklistDoc() {
+    var P = lib.pb.playbook, b = lib.pb.body || {}, AV = lib.pb.approved || null, qc = lib.pb.check || { items: [], blocking: 0 };
+    // With library_checklists off the record stays readable, and nothing of the step shows: no editor, no runs, no review
+    if (!ckOn()) {
+      D.clear(libEl);
+      var subOff = app.querySelector("#nl-sub"); if (subOff) subOff.style.display = "none";
+      libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" },
+        h("button", { class: "ghost small", type: "button", onclick: function () { lib.doc = null; lib.dp = null; loadLibrary(); } }, "← Library")));
+      libEl.appendChild(h("h1", { class: "ck-h1", id: "ck-doc-h", text: P.title }));
+      libEl.appendChild(h("p", { class: "notice", role: "note", id: "ck-off", text: "Checklists are turned off for your account, so this checklist can only be read here." }));
+      libEl.appendChild(h("section", { class: "card", id: "ck-items-card", "aria-labelledby": "ck-items-h" }, h("h2", { id: "ck-items-h", text: "Items" }),
+        (b.items || []).length ? h("ol", { class: "ck-read", id: "ck-read" }, b.items.map(function (it) { return h("li", { text: it.text }); })) : h("p", { class: "muted", text: "No items." })));
+      return;
+    }
+    var locked = docLocked(P.id), inUse = !!(AV && AV.current && lib.editDraft !== P.id);
+    var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !locked && !inUse && (P.status === "draft" || lib.editDraft === P.id || !P.approved_version);
+    if (["read", "approved", "activity", "versions"].indexOf(lib.view) < 0) lib.view = "read";
+    if (lib.view === "approved" && (!AV || inUse)) lib.view = "read";
+    var pg = CKS.page && CKS.page.id === P.id ? CKS.page.data : null;
+    if (ckOn() && (!CKS.page || CKS.page.id !== P.id || CKS.page.v !== P.version + ":" + P.status)) {
+      CKS.page = { id: P.id, v: P.version + ":" + P.status, data: null };
+      api.get("/checklists/page?id=" + P.id).then(function (x) {
+        if (!CKS.page || CKS.page.id !== P.id) return;
+        CKS.page.data = x || {};
+        if (tab !== "library" || !lib.pb || !lib.pb.playbook || lib.pb.playbook.id !== P.id) return;
+        // The editor waited for the limits: draw the page again. Otherwise only the "Use this checklist" card is added.
+        if (libEl.querySelector("#ck-edit-wait")) { drawChecklistDoc(); return; }
+        var uh = libEl.querySelector("#ck-use-host");
+        if (uh && x && x.ok) { D.clear(uh); uh.appendChild(ckUseCard(P, x)); }
+      }).catch(function () { if (CKS.page && CKS.page.id === P.id) { CKS.page.data = {}; if (tab === "library" && libEl.querySelector("#ck-edit-wait")) drawChecklistDoc(); } });
+    }
+    D.clear(libEl);
+    var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
+    lockNotice(P.id);
+    libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" },
+      h("button", { class: "ghost small", type: "button", onclick: function () { lib.doc = null; lib.dp = null; loadLibrary(); } }, "← Library"),
+      h("span", { class: "badge", text: "Checklist" }), h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), text: PB_STATUS[P.status] }),
+      h("span", { class: "small muted", id: "ck-doc-id", text: (P.doc_id ? P.doc_id + " · " : "") + "Version " + P.version })));
+    libEl.appendChild(h("h1", { class: "ck-h1", id: "ck-doc-h", text: P.title }));
+    if (inUse) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "ck-inuse" }, h("b", { text: "Approved version " + P.approved_version + ", in use. " }),
+      h("span", { text: "To change it, start a new draft. The approved version stays in use until the draft is approved. Gigs and jobs that already use it keep their own copy. " }),
+      can(3) && !locked ? h("button", { class: "blue small", type: "button", id: "ck-new-draft", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawChecklistDoc(); } }, "Edit a new draft") : null));
+    else if (P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "ck-draft-note" }, h("b", { text: "Draft, not approved. " }),
+      h("span", { text: "Nobody can start this checklist, link it to an SOP version or attach it to a gig until it is approved." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") })));
+    else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Saving makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
+    (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", role: "status", text: n })); });
+    // The editor waits for the checklist's limits and the page is drawn again then: the notice ("Checklist saved...") stays for that draw
+    if (!(edit && !pg)) lib.docNotices = [];
+    var views = [["read", inUse || !AV ? "Checklist" : "Draft"]];
+    if (AV && !inUse) views.push(["approved", "Approved version"]);
+    views.push(["activity", "Activity"], ["versions", "Versions"]);
+    libEl.appendChild(h("div", { class: "tabs dp-tabs", role: "tablist" }, views.map(function (v) {
+      return h("button", { role: "tab", "aria-selected": String(lib.view === v[0]), onclick: function () { if (lib.view === v[0]) return; lib.view = v[0]; drawChecklistDoc(); } }, v[1]);
+    })));
+    var area = h("div", { class: "ck" });
+    libEl.appendChild(area);
+    if (lib.view === "activity" || lib.view === "versions") { (lib.view === "activity" ? activityView : versionsView)(area, b); lib2Decorate(); return; }
+    if (lib.view === "approved") {
+      var blk = ((AV.blocks || []).filter(function (x) { return x.title === "Items"; })[0] || {}).items || [];
+      area.appendChild(h("section", { class: "card", id: "ck-approved", "aria-labelledby": "ck-approved-h" }, h("h2", { id: "ck-approved-h", text: "Approved version " + AV.version }),
+        h("p", { class: "ck-meta", text: AV.approved_at ? "Approved " + D.date(AV.approved_at) + (AV.approved_by ? " by " + AV.approved_by : "") : "" }),
+        h("ol", { class: "ck-read" }, blk.map(function (t) { return h("li", { text: t }); }))));
+      lib2Decorate();
+      return;
+    }
+    var lim = ckLimits(pg || {});
+    if (edit && pg) {
+      var key = P.id + ":" + P.version;
+      if (!CKS.draft || CKS.draft.key !== key) CKS.draft = { key: key, title: b.title || P.title, items: (b.items || []).map(function (x) { return { id: x.id, text: x.text, required: x.required !== false, role: x.role || "" }; }) };
+      if (!CKS.draft.items.length) CKS.draft.items.push({ text: "", required: true, role: "" });
+      var ed = ckEditor({ state: CKS.draft, roles: (lib.pb.firm_roles || []).map(function (r) { return r.name; }), max: lim.max, chars: lim.chars, agency: ckAgency(pg) });
+      var saveBtn = h("button", { class: "blue", type: "button", id: "ck-save" }, "Save draft");
+      var serr = ckErrBox("ck-save-err");
+      saveBtn.addEventListener("click", function () {
+        var v = ed.read();
+        if (!v) return;
+        serr.hidden = true; saveBtn.disabled = true; saveBtn.textContent = "Saving...";
+        var nb = JSON.parse(JSON.stringify(b)); nb.title = v.title; nb.items = v.items;
+        api.post("/playbooks/save", { id: P.id, base_version: P.version, body: nb, note: "" }).then(ckOk).then(function (r) {
+          CKS.draft = null; lib.doc = null; lib.docNotices = (r.notices || []).concat(["Saved as version " + (r.version || P.version + 1) + ", a draft."]);
+          openPlaybook(P.id, "read");
+        }).catch(function (e) { saveBtn.disabled = false; saveBtn.textContent = "Save draft"; if (e && e.reason === "playbook_limit") { pbFail(e); return; } ckShow(serr, e && e.reason ? failText(e) : ckErr(e)); ckFocus(saveBtn); });
+      });
+      area.appendChild(h("section", { class: "card ck-card", id: "ck-edit", "aria-label": "Edit the checklist" }, ed.el, h("div", { class: "row", style: "margin-top:12px" }, saveBtn), serr));
+    } else if (edit) area.appendChild(h("p", { class: "muted", id: "ck-edit-wait", text: "Loading..." }));
+    else area.appendChild(h("section", { class: "card", id: "ck-items-card", "aria-labelledby": "ck-items-h" }, h("h2", { id: "ck-items-h", text: "Items" }),
+      (b.items || []).length ? h("ol", { class: "ck-read", id: "ck-read" }, b.items.map(function (it) {
+        return h("li", null, h("span", { text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.required !== false ? "Required" : "Optional") + " · " + ckRoleWord(it.role) }));
+      })) : h("p", { class: "muted", text: "No items yet." })));
+    // Quality notes, then Send for review and Approve (the same path as every playbook)
+    var notes = (qc.items || []).filter(function (x) { return x.status !== "pass"; });
+    var acts = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" });
+    if (can(3) && P.status === "draft" && !locked) acts.appendChild(h("button", { class: "ghost small", type: "button", id: "ck-submit", onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"));
+    if (canApprove() && (P.status === "draft" || P.status === "in_review")) acts.appendChild(h("span", { title: qc.blocking ? "Fix the required quality notes first" : "" },
+      h("button", { class: "blue small", type: "button", id: "ck-approve", disabled: qc.blocking > 0, onclick: function () { status("approve", "Approved"); } }, "Approve")));
+    area.appendChild(h("section", { class: "card", id: "quality-check", "aria-labelledby": "ck-q-h" }, h("h2", { id: "ck-q-h", text: "Quality check" }),
+      notes.length ? h("ul", { class: "ck-notes" }, notes.map(function (x) {
+        return h("li", null, h("b", { text: x.label + (x.status === "blocking" ? " (required before approval)" : "") + ": " }), x.detail || "");
+      })) : h("p", { class: "ck-meta", text: "Every check passed." }), acts.childNodes.length ? acts : null));
+    area.appendChild(h("div", { id: "ck-use-host" }, ckOn() && pg && pg.ok ? ckUseCard(P, pg) : null));
+    if (can(4)) {
+      area.appendChild(h("div", { class: "row", style: "margin-top:18px;flex-wrap:wrap" },
+        P.status === "archived" ? h("button", { class: "ghost small", type: "button", onclick: function () { status("unarchive", "Back in the library"); } }, "Bring back from the archive")
+          : P.status !== "trash" ? h("button", { class: "ghost small", type: "button", onclick: function () { status("archive", "Archived"); } }, "Archive") : null,
+        P.status === "draft" && !P.approved_version ? h("button", { class: "danger small", type: "button", onclick: function () {
+          if (!confirm("Delete this draft for good? It was never approved, so it is removed at once with its versions and comments. This cannot be undone.")) return;
+          api.post("/playbooks/delete-draft", { id: P.id }).then(okOr).then(function () { D.toast(app, "Draft deleted"); lib.pb = null; loadLibrary(); }).catch(pbFail);
+        } }, "Delete draft") :
+        P.status === "trash" ? h("button", { class: "ghost small", type: "button", onclick: function () { status("restore", "Restored"); } }, "Restore from the trash")
+          : h("button", { class: "danger small", type: "button", onclick: function () { if (confirm("Move this checklist to the trash? You can restore it for 30 days.")) status("trash", "Moved to the trash"); } }, "Delete")));
+    }
+    lib2Decorate();
+  }
+
+  // On an approved checklist: "Start checklist" (a run of its own), the SOPs that link to it, and the runs so far
+  function ckUseCard(P, pg) {
+    var host = h("div", { id: "ck-run-host" }), err = ckErrBox("ck-start-err");
+    var card = h("section", { class: "card", id: "ck-use", "aria-labelledby": "ck-use-h" }, h("h2", { id: "ck-use-h", text: "Use this checklist" }));
+    if (pg.may_start) {
+      var req = CKS.startReq && CKS.startReq.id === P.id ? CKS.startReq.req : newId();
+      CKS.startReq = { id: P.id, req: req };
+      var start = h("button", { class: "blue small", type: "button", id: "ck-start" }, "Start checklist");
+      start.addEventListener("click", function () {
+        start.disabled = true; err.hidden = true;
+        api.post("/checklists/runs/start", { kind: "standalone", checklist_id: P.id, request_id: req }).then(ckOk).then(function (r) {
+          CKS.startReq = null; start.disabled = false;
+          ckRunView(host, r.run, { heading: true, focus: true, after: function () { CKS.page = null; } });
+        }).catch(function (e) { start.disabled = false; ckShow(err, ckErr(e)); ckFocus(start); });
+      });
+      card.appendChild(h("p", { class: "ck-meta", text: "Each start makes a new copy of the approved version for you to tick. The checklist itself never changes." }));
+      card.appendChild(h("div", { class: "row" }, start));
+    } else card.appendChild(h("p", { class: "ck-meta", id: "ck-start-why", text: P.approved_version ? "This checklist is archived, so nobody can start it." : "Approve this checklist first. Then you can start it, link it to an SOP and attach it to a gig." }));
+    card.appendChild(err);
+    if ((pg.sops || []).length) card.appendChild(h("div", { id: "ck-sops" }, h("h3", { class: "ck-h3", text: "Linked to these SOPs" }), h("ul", { class: "ck-plain" }, pg.sops.map(function (s) {
+      return h("li", null, h("button", { class: "linkish", type: "button", onclick: function () { openPlaybook(s.id); } }, s.title), h("span", { class: "ck-meta", text: " · " + (s.required ? "Required before the work is marked done" : "Optional") }));
+    }))));
+    if ((pg.runs || []).length) card.appendChild(h("div", { id: "ck-runs" }, h("h3", { class: "ck-h3", text: "Runs" }), h("ul", { class: "ck-plain" }, pg.runs.map(function (x) {
+      return h("li", null, h("span", { text: (x.assignment_title ? "Team work: " + x.assignment_title : "Started by " + (x.started_by || "someone")) + ", " + D.date(x.started_at) + " · " + (x.state === "completed" ? "Completed on " + D.date(x.completed_at) : x.done + " of " + x.total + " done") + " " }),
+        h("button", { class: "ghost small", type: "button", "aria-label": "Open the run from " + D.date(x.started_at), onclick: function () {
+          api.get("/checklists/runs/get?id=" + x.id).then(ckOk).then(function (r) { ckRunView(host, r.run, { heading: true, focus: true }); }).catch(function (e) { ckShow(err, ckErr(e)); });
+        } }, x.state === "completed" ? "Open" : "Resume"));
+    }))));
+    card.appendChild(host);
+    return card;
+  }
+
+  // One run: native checkboxes, "3 of 5 done", who ticked each item and when, and "Complete checklist". A job's run is
+  // grouped by milestone. Every change is one item at a time with the revision the page saw; another person's change
+  // first ("stale") reloads the run and says so.
+  function ckRunView(host, run, o) {
+    o = o || {};
+    D.clear(host);
+    var box = h("div", { class: "ck ck-run", id: "ck-run", "data-run": run.id });
+    host.appendChild(box);
+    var say = h("p", { class: "ck-sr", id: "ck-run-say", role: "status", "aria-live": "polite" });
+    var err = ckErrBox("ck-run-err");
+    function paint(focusId, msg) {
+      D.clear(box);
+      var done = run.items.filter(function (x) { return x.state === "done"; }).length, total = run.items.length;
+      if (o.heading) box.appendChild(h("h3", { class: "ck-h3", id: "ck-run-h", tabindex: "-1", text: run.title + (run.kind === "job" ? "" : run.state === "completed" ? " (completed)" : "") }));
+      var mine = run.items.filter(function (x) { return o.job && run.access === "client" ? x.scope === "freelancer" : true; });
+      var mDone = mine.filter(function (x) { return x.state === "done"; }).length;
+      box.appendChild(h("p", { class: "ck-prog", id: "ck-run-prog" }, h("b", { text: (o.job && run.access === "client" ? "The freelancer's items: " : "") + mDone + " of " + mine.length + " done" }),
+        run.firm ? h("span", { class: "ck-meta", text: " · Your firm's items: " + run.firm.done + " of " + run.firm.total + " done" }) : null));
+      box.appendChild(h("div", { class: "ck-bar", "aria-hidden": "true" }, h("span", { style: "width:" + (mine.length ? Math.round(mDone * 100 / mine.length) : 0) + "%" })));
+      if (run.state === "completed") box.appendChild(h("p", { class: "ck-okline", id: "ck-run-done", text: "Completed on " + D.date(run.completed_at) + (run.completed_by ? " by " + run.completed_by : "") + ". This is a dated record and cannot change." }));
+      else if (o.job && run.access === "client") box.appendChild(h("p", { class: "ck-meta", text: "The freelancer ticks their own items. You tick your firm's items below." }));
+      box.appendChild(err); box.appendChild(say);
+      if (o.job && run.progress) {
+        // Each item's place comes from the server (its own milestone, counted among all the job's milestones); an item
+        // whose milestone was canceled or is gone shows under "Not under a milestone", on both sides
+        var placed = {};
+        run.progress.forEach(function (p) {
+          var its = run.items.filter(function (x) { return x.scope === "freelancer" && x.place === p.index; });
+          its.forEach(function (x) { placed[x.id] = true; });
+          box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-" + p.seq, "aria-labelledby": "ck-ms-h-" + p.seq },
+            h("h4", { id: "ck-ms-h-" + p.seq, text: "Milestone " + p.seq + ": " + p.title }), h("p", { class: "ck-meta", id: "ck-ms-prog-" + p.seq, text: p.done + " of " + p.total + " done" }), itemsList(its)));
+        });
+        var rest = run.items.filter(function (x) { return x.scope === "freelancer" && !placed[x.id]; });
+        if (rest.length) box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-none", "aria-labelledby": "ck-ms-h-none" }, h("h4", { id: "ck-ms-h-none", text: "Not under a milestone" }),
+          h("p", { class: "ck-meta", text: "These items are not under any of the job's milestones now (their milestone was canceled, or none was chosen)." }), itemsList(rest)));
+        var firm = run.items.filter(function (x) { return x.scope === "firm"; });
+        if (firm.length) box.appendChild(h("section", { class: "ck-ms", id: "ck-ms-firm", "aria-labelledby": "ck-ms-h-firm" }, h("h4", { id: "ck-ms-h-firm", text: "Your firm's items" }),
+          h("p", { class: "ck-meta", text: "The freelancer never sees these." }), itemsList(firm)));
+      } else box.appendChild(itemsList(run.items));
+      if (run.may_complete) {
+        var c = h("button", { class: "blue small", type: "button", id: "ck-complete" }, "Complete checklist");
+        c.addEventListener("click", complete);
+        box.appendChild(h("div", { class: "row", style: "margin-top:10px" }, c));
+      }
+      if (focusId) ckFocus(box.querySelector("#" + focusId));
+      if (msg) ckSay(say, msg);
+    }
+    function itemsList(its) {
+      return h("ul", { class: "ck-items" }, its.map(function (it) {
+        var cid = ckBoxId(run.id, it.id), cb = h("input", { type: "checkbox", id: cid, checked: it.state === "done", disabled: !it.may_tick, "aria-describedby": cid + "-m" });
+        cb.addEventListener("change", function () { tick(it, cb); });
+        var why = !it.may_tick && run.state === "open" ? (it.role === "attorney_only" ? "" : o.job && run.access === "client" && it.scope === "freelancer" ? "The freelancer ticks this." : "") : "";
+        var who = it.by && it.at ? (it.state === "done" ? "Ticked by " : "Unticked by ") + it.by + ", " + D.dateTime(it.at) : "";
+        return h("li", { class: "ck-item" + (it.state === "done" ? " done" : "") }, cb,
+          h("div", { class: "ck-itxt" }, h("label", { for: cid }, it.text, it.role === "attorney_only" ? h("span", { class: "ck-tag", text: "Attorney only" }) : null),
+            h("div", { class: "ck-meta", id: cid + "-m", text: [it.required !== false ? "Required" : "Optional", it.role && it.role !== "attorney_only" ? it.role : "", who, why].filter(Boolean).join(" · ") })));
+      }));
+    }
+    function reload(msg, focusId) {
+      return api.get("/checklists/runs/get?id=" + run.id).then(ckOk).then(function (r) { run = r.run; paint(focusId, msg); if (o.after) o.after(run); });
+    }
+    function tick(it, cb) {
+      var want = cb.checked ? "done" : "open";
+      cb.disabled = true; err.hidden = true;
+      api.post("/checklists/runs/item", { run_id: run.id, item_id: it.id, state: want, revision: it.revision || 0 }).then(function (r) {
+        if (r && r.ok) {
+          it.state = r.item.state; it.revision = r.item.revision; it.by = r.item.by; it.at = r.item.at;
+          run.done = run.items.filter(function (x) { return x.state === "done"; }).length;
+          var all = run.items.filter(function (x) { return o.job && run.access === "client" ? x.scope === "freelancer" : true; });
+          if (run.firm && it.scope === "firm") run.firm.done = run.items.filter(function (x) { return x.scope === "firm" && x.state === "done"; }).length;
+          if (run.progress) return reload((want === "done" ? "Ticked: " : "Unticked: ") + it.text, ckBoxId(run.id, it.id));
+          paint(ckBoxId(run.id, it.id), (want === "done" ? "Ticked. " : "Unticked. ") + all.filter(function (x) { return x.state === "done"; }).length + " of " + all.length + " done.");
+          if (o.after) o.after(run);
+          return;
+        }
+        var why = (r && r.reason) || "server_error";
+        if (why === "stale" || why === "run_completed" || why === "job_closed") {
+          return reload(why === "stale" ? "Someone else changed this checklist a moment ago. It is shown again as saved. Tick the item again if you still need to." : D.errorText(why), ckBoxId(run.id, it.id)).then(function () {
+            if (why !== "stale") ckShow(box.querySelector("#ck-run-err"), D.errorText(why));
+            else ckShow(box.querySelector("#ck-run-err"), "Someone else changed this checklist a moment ago. It is shown again as saved.");
+          });
+        }
+        cb.checked = !cb.checked; cb.disabled = false; ckShow(err, D.errorText(why)); ckFocus(cb);
+      }).catch(function (e) { cb.checked = !cb.checked; cb.disabled = false; ckShow(err, ckErr(e)); ckFocus(cb); });
+    }
+    function complete() {
+      var c = box.querySelector("#ck-complete");
+      if (c) c.disabled = true;
+      err.hidden = true;
+      api.post("/checklists/runs/complete", { run_id: run.id }).then(function (r) {
+        if (r && r.ok) { run = r.run || run; paint("ck-run-done", "Checklist completed"); if (o.after) o.after(run); return; }
+        if (c) c.disabled = false;
+        if (r && r.reason === "required_open" && r.item) { ckShow(err, "\"" + r.item.text + "\" is required and still open. Tick it before you complete the checklist."); ckFocus(box.querySelector("#" + ckBoxId(run.id, r.item.id))); return; }
+        ckShow(err, D.errorText((r && r.reason) || "server_error")); if (c) ckFocus(c);
+      }).catch(function (e) { if (c) c.disabled = false; ckShow(err, ckErr(e)); });
+    }
+    paint(o.focus ? (o.heading ? "ck-run-h" : null) : null);
+  }
+
+  // An SOP's page: the "Linked checklist" section (beside the steps on wide screens, with a jump link above the
+  // document on narrow ones). Editors choose, create, require, update or remove the link; readers see its title.
+  function ckSopDecorate() {
+    var P = lib.pb && lib.pb.playbook, bd = lib.pb && lib.pb.body;
+    [].forEach.call(libEl.querySelectorAll("#ck-sop,#ck-sop-jump"), function (n) { n.remove(); });
+    if (!ckOn() || !P || !bd || bd.schema !== 2 || bd.type !== "sop" || (lib.view !== "read" && lib.view !== "approved")) return;
+    var tl = libEl.querySelector("[role=tablist]");
+    if (tl && !tl.getAttribute("data-ck")) {
+      tl.setAttribute("data-ck", "1");
+      var my = P.id + ":" + Date.now();
+      CKS.sop = { id: P.id, my: my, data: CKS.sop && CKS.sop.id === P.id ? CKS.sop.data : null, choices: CKS.sop && CKS.sop.id === P.id ? CKS.sop.choices : null };
+      api.get("/checklists/link?sop=" + P.id).then(function (x) {
+        if (!CKS.sop || CKS.sop.my !== my) return;
+        CKS.sop.data = x || {};
+        var row = lib2Row(P.id);
+        if (x && x.ok && x.may_edit) return api.get("/checklists/choices?org=" + P.org_id + (row && row.area_key ? "&area=" + row.area_key : "")).then(function (c) { if (CKS.sop && CKS.sop.my === my) CKS.sop.choices = (c && c.checklists) || []; });
+      }).then(function () { if (CKS.sop && CKS.sop.my === my && lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id) ckSopDecorate(); }).catch(function () {});
+    }
+    var st = CKS.sop && CKS.sop.id === P.id ? CKS.sop : null, x = st && st.data;
+    if (!x || !x.ok) return;
+    var link = x.link, ap = x.approved, edit = !!x.may_edit;
+    if (!edit && !ap && !link) return;
+    var sec = h("section", { class: "card ck", id: "ck-sop", "aria-labelledby": "ck-sop-h" }, h("h2", { id: "ck-sop-h", tabindex: "-1", text: "Linked checklist" }));
+    var err = ckErrBox("ck-sop-err"), say = h("p", { class: "ck-sr", id: "ck-sop-say", role: "status", "aria-live": "polite" });
+    var open = function (id) { return function () { dpThen(function () { lib.doc = null; lib.dp = null; openPlaybook(id); window.scrollTo(0, 0); }); }; };
+    if (!edit) {
+      var show = ap || link;
+      sec.appendChild(h("p", null, h("button", { class: "linkish", type: "button", id: "ck-sop-open", onclick: open(show.checklist_id) }, show.title)));
+      sec.appendChild(h("p", { class: "ck-meta", text: (show.required ? "Required before the work is marked done" : "Optional") + (ap && ap.checklist_version ? " · version " + ap.checklist_version : "") }));
+    } else {
+      var act = function (body, said) {
+        err.hidden = true;
+        [].forEach.call(sec.querySelectorAll("button,input,select"), function (b) { b.disabled = true; });
+        return api.post("/checklists/link", Object.assign({ sop_id: P.id }, body)).then(ckOk).then(function (r) {
+          x.link = r.link || null;
+          if (r.changed && r.status && r.status !== P.status) {
+            CKS.sop = null;
+            lib.docNotices = [said + " The SOP went back to draft, so approve it again to use the change."];
+            dpThen(function () { lib.doc = null; lib.dp = null; openPlaybook(P.id); });
+            return;
+          }
+          ckSopDecorate();
+          var s2 = libEl.querySelector("#ck-sop-say"); ckSay(s2, r.changed ? said : "Nothing changed.");
+          var f = libEl.querySelector(body.action === "required" ? "#ck-required" : "#ck-sop-h"); ckFocus(f);
+        }).catch(function (e) {
+          ckSopDecorate();
+          var e2 = libEl.querySelector("#ck-sop-err"); if (e2) { ckShow(e2, ckErr(e)); ckFocus(libEl.querySelector("#ck-sop-h")); }
+        });
+      };
+      if (link) {
+        sec.appendChild(h("p", null, h("b", { text: "Checklist: " }), h("button", { class: "linkish", type: "button", id: "ck-sop-open", onclick: open(link.checklist_id) }, link.title)));
+        sec.appendChild(h("p", { class: "ck-meta", id: "ck-sop-ver", text: link.pending ? "Not approved yet" : "Version " + link.checklist_version + " · " + plural(link.items, "item") }));
+        if (link.pending || link.checklist_status === "archived" || link.checklist_status === "trash") sec.appendChild(h("p", { class: "ck-warn", id: "ck-sop-pending", text: link.pending ? "This checklist is not approved yet. Approve it before you approve this SOP." : D.errorText("checklist_archived") }));
+        if (link.newer) sec.appendChild(h("p", { class: "ck-meta" }, "Version " + link.latest_approved + " of this checklist is approved. ",
+          h("button", { class: "ghost small", type: "button", id: "ck-newer", onclick: function () { act({ action: "newer" }, "The SOP now uses version " + link.latest_approved + " of the checklist."); } }, "Use the newer version")));
+      } else sec.appendChild(h("p", { class: "ck-meta", id: "ck-sop-none", text: "No checklist is linked. Link one that people tick off each time they follow this SOP." }));
+      var reqBox = h("input", { type: "checkbox", id: "ck-required", checked: !!(link && link.required) });
+      reqBox.addEventListener("change", function () {
+        if (!x.link) { ckSay(say, reqBox.checked ? "The checklist you link will be required." : "The checklist you link will be optional."); return; }
+        act({ action: "required", required: reqBox.checked }, reqBox.checked ? "The checklist is now required before the work is marked done." : "The checklist is now optional.");
+      });
+      sec.appendChild(h("label", { class: "ck-tick", for: "ck-required" }, reqBox, h("span", { text: "Required before the work is marked done" })));
+      var choices = (st.choices || []).filter(function (c) { return !link || c.id !== link.checklist_id; });
+      if (choices.length) {
+        var pick = h("select", { id: "ck-choose", class: "ck-sel" }, h("option", { value: "", text: "Choose..." }), choices.map(function (c) {
+          return h("option", { value: c.id, text: c.title + " (" + plural(c.items, "item") + (c.area_key ? ", " + lib2Label(c.area_key) : "") + ")" });
+        }));
+        var go = h("button", { class: "ghost small", type: "button", id: "ck-link-go" }, link ? "Change checklist" : "Link checklist");
+        go.addEventListener("click", function () {
+          if (!pick.value) { ckShow(err, "Choose a checklist first."); ckFocus(pick); return; }
+          var t = pick.options[pick.selectedIndex].text;
+          act({ action: "set", checklist_id: pick.value, required: reqBox.checked }, "Linked: " + t.split(" (")[0] + ".");
+        });
+        sec.appendChild(h("div", { class: "ck-field" }, h("label", { for: "ck-choose", class: "ck-k", text: "Choose a checklist" }), h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, pick, go)));
+      } else if (st.choices) sec.appendChild(h("p", { class: "ck-meta", id: "ck-no-choices", text: link ? "No other approved checklist to choose." : "Your Library has no approved checklist yet. Create one here." }));
+      var row = lib2Row(P.id);
+      sec.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin-top:8px" },
+        h("button", { class: "ghost small", type: "button", id: "ck-create", onclick: function () {
+          dpThen(function () {
+            lib.ar.ckNew = ckFresh(row && row.area_key ? row.area_key : "", { id: P.id, title: P.title, required: reqBox.checked });
+            lib.ar.page = "checklist"; lib.ar.tab = "playbooks"; lib.ar.q = "";
+            lib.doc = null; lib.dp = null; CKS.sop = null; loadLibrary(); window.scrollTo(0, 0);
+          });
+        } }, "Create a checklist"),
+        link ? h("button", { class: "ghost small", type: "button", id: "ck-remove", onclick: function () { act({ action: "remove" }, "The checklist is no longer linked."); } }, "Remove link") : null));
+      if (P.approved_version) sec.appendChild(h("p", { class: "ck-meta", text: "A change here sends an approved SOP back to draft. People keep the approved version until you approve again." }));
+    }
+    sec.appendChild(err); sec.appendChild(say);
+    // Wide: in the column beside the document. Narrow: that column comes after the document, so a jump link goes on top.
+    var side = libEl.querySelector(".dp-side"), right = libEl.querySelector(".doc-right"), apv = libEl.querySelector("#approved-version");
+    if (side) {
+      side.insertBefore(sec, side.firstChild);
+      var mainCol = libEl.querySelector(".dp-main");
+      if (mainCol) mainCol.insertBefore(h("p", { class: "ck ck-jump", id: "ck-sop-jump" }, h("button", { class: "linkish", type: "button", onclick: function () { ckFocus(libEl.querySelector("#ck-sop-h")); } }, "Go to the linked checklist")), mainCol.firstChild);
+    } else if (right) right.insertBefore(sec, right.firstChild);
+    else if (apv) apv.parentNode.insertBefore(sec, apv.nextSibling);
+    else { var tabs2 = libEl.querySelector("[role=tablist]"); if (tabs2 && tabs2.nextSibling) tabs2.parentNode.insertBefore(sec, tabs2.nextSibling.nextSibling); else libEl.appendChild(sec); }
+  }
+
+  // Approval of an SOP refused because its linked checklist is not approved: said at the Approve button, with a way there
+  function ckNotApproved(id) {
+    var old = libEl.querySelector("#ck-approve-err"); if (old) old.remove();
+    var ap = [].filter.call(libEl.querySelectorAll("button"), function (b) { return b.textContent === "Approve"; })[0];
+    var msg = h("p", { class: "ck ck-err", id: "ck-approve-err", role: "alert" }, h("span", { text: D.errorText("checklist_not_approved") + " " }),
+      id ? h("button", { class: "linkish", type: "button", id: "ck-approve-open", onclick: function () { dpThen(function () { lib.doc = null; lib.dp = null; openPlaybook(id); window.scrollTo(0, 0); }); } }, "Open the checklist") : null);
+    if (ap) { var at = ap.parentNode && ap.parentNode.tagName === "SPAN" ? ap.parentNode : ap; at.parentNode.insertBefore(msg, at.nextSibling); ckFocus(msg.querySelector("button") || ap); }
+    else D.toast(app, D.errorText("checklist_not_approved"), true);
+  }
+
+  // Team work: the SOP version's checklist, beside the steps
+  function ckTeamCard(r, a, mine) {
+    var c = r.checklist, card = h("section", { class: "card ck", id: "tw-checklist", "aria-labelledby": "tw-ck-h" }, h("h2", { id: "tw-ck-h", tabindex: "-1", style: "margin-top:0", text: "Checklist" }));
+    var host = h("div", { id: "tw-ck-run" }), err = ckErrBox("tw-ck-err"), run = c.run;
+    card.appendChild(h("p", null, h("b", { text: c.title }), h("span", { class: "ck-meta", text: " · " + (c.required ? "Required before the work is marked done" : "Optional") })));
+    if (run) card.appendChild(h("p", { class: "ck-meta", id: "tw-ck-state", text: run.state === "completed" ? "Completed on " + D.date(run.completed_at) : run.done + " of " + run.total + " done" }));
+    // A finished run clears the "Complete the checklist first" message next to Submit for review
+    var after = function (rr) {
+      var s = card.querySelector("#tw-ck-state"); if (s) s.textContent = rr.state === "completed" ? "Completed on " + D.date(rr.completed_at) + ". You can mark the work done now." : rr.done + " of " + rr.total + " done";
+      var gate = app.querySelector("#tw-ck-gate"); if (gate && rr.state === "completed") gate.remove();
+    };
+    var openRun = function (id, quiet) {
+      err.hidden = true;
+      return api.get("/checklists/runs/get?id=" + id).then(ckOk).then(function (x) { CKS.twOpen = id; ckRunView(host, x.run, { heading: true, focus: !quiet, after: after }); })
+        .catch(function (e) { ckShow(err, ckErr(e)); });
+    };
+    var btns = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" });
+    if (!run && c.may_start) {
+      var s = h("button", { class: "blue small", type: "button", id: "tw-ck-start" }, "Start checklist");
+      s.addEventListener("click", function () {
+        s.disabled = true; err.hidden = true;
+        api.post("/checklists/runs/start", { kind: "assignment", assignment_id: a.id }).then(ckOk).then(function (x) {
+          CKS.twOpen = x.run.id; s.remove();
+          ckRunView(host, x.run, { heading: true, focus: true, after: after });
+        }).catch(function (e) { s.disabled = false; ckShow(err, ckErr(e)); ckFocus(s); });
+      });
+      btns.appendChild(s);
+    } else if (run) btns.appendChild(h("button", { class: run.state === "completed" ? "ghost small" : "blue small", type: "button", id: run.state === "completed" ? "tw-ck-open" : "tw-ck-resume", onclick: function () { openRun(run.id); } }, run.state === "completed" ? "Open checklist" : "Resume checklist"));
+    else card.appendChild(h("p", { class: "ck-meta", text: mine ? "This checklist cannot be started now." : "Not started yet. " + a.assignee.name + " starts it when they do the work." }));
+    card.appendChild(btns); card.appendChild(err); card.appendChild(host);
+    if (run && CKS.twOpen === run.id) openRun(run.id, true);
+    return card;
+  }
+  // "Submit for review" or "Accept the work" refused while a required checklist is open: said in place, with the way back
+  function ckTeamGate(next, x, mine) {
+    var old = next.querySelector("#tw-ck-gate"); if (old) old.remove();
+    var go = function () { var r2 = app.querySelector("#tw-ck-resume") || app.querySelector("#tw-ck-start"); if (r2) r2.click(); else ckFocus(app.querySelector("#tw-ck-h")); };
+    var p = h("p", { class: "ck ck-err", id: "tw-ck-gate", role: "alert" }, h("span", { text: D.errorText("checklist_open") + (x.item && x.item.text ? " Still open: \"" + x.item.text + "\". " : " ") }),
+      x.run_id || mine ? h("button", { class: "linkish", type: "button", id: "tw-ck-gate-go", onclick: go }, x.run_id ? "Resume checklist" : "Start checklist") : null);
+    next.appendChild(p);
+    ckFocus(p.querySelector("button") || p);
+  }
+
+  // The gig draft: "Checklist for this gig". Attach one from the Library or the one linked to the gig's SOP, choose who
+  // does each item, let DELA group the freelancer's items into milestones, move items, and use them. Fixed once signed.
+  function ckGigCard(r, g, f) {
+    var card = h("section", { class: "card ck", id: "ck-gig", "aria-labelledby": "ck-gig-h" });
+    var say = h("p", { class: "ck-sr", id: "ck-gig-say", role: "status", "aria-live": "polite" });
+    var err = ckErrBox("ck-gig-err");
+    function data() { return r.checklist; }
+    function cl() { return data().checklist; }
+    function busy(on) { [].forEach.call(card.querySelectorAll("button,input,select"), function (b) { if (on) { b.setAttribute("data-was", b.disabled ? "1" : ""); b.disabled = true; } else if (b.hasAttribute("data-was")) { b.disabled = b.getAttribute("data-was") === "1"; b.removeAttribute("data-was"); } }); }
+    function fail(e, focusSel) {
+      busy(false);
+      if (e && e.reason === "stale" && e.checklist) { data().checklist = e.checklist; paint(); ckShow(card.querySelector("#ck-gig-err"), D.errorText("stale")); ckFocus(card.querySelector(focusSel || "#ck-gig-h")); return; }
+      if (e && e.reason === "gig_signed") { data().signed = true; paint(); }
+      // A posted gig keeps one item for the freelancer: the card goes back to what is saved
+      if (e && e.reason === "checklist_no_scope" && e.checklist) { data().checklist = e.checklist; paint(); }
+      ckShow(card.querySelector("#ck-gig-err"), e && e.reason === "ai_failed" ? failText(e) : ckErr(e));
+      ckFocus(card.querySelector(focusSel || "#ck-gig-h"));
+    }
+    function attach(body, said) {
+      err.hidden = true; busy(true);
+      return api.post("/gigs/checklist/attach", Object.assign({ gig_id: g.id }, body)).then(ckOk).then(function (x) {
+        data().checklist = x.checklist; CKS.gigSugg = null; paint("#ck-gig-h", x.changed === false ? "This checklist is already attached." : said);
+      }).catch(function (e) { fail(e); });
+    }
+    function update(items, said, focusSel) {
+      err.hidden = true; busy(true);
+      return api.post("/gigs/checklist/update", { gig_id: g.id, items: items, expected: cl().updated_at }).then(ckOk).then(function (x) {
+        data().checklist = x.checklist; paint(focusSel, said);
+        // The refusal under "Post the gig" goes once an item is the freelancer's again
+        var pm = x.checklist && x.checklist.freelancer_items ? dwRoot().querySelector && dwRoot().querySelector("#gs-post-msg") : null;
+        if (pm) pm.hidden = true;
+      }).catch(function (e) { fail(e, focusSel); });
+    }
+    function msTitles() { return lines(f.miles.value); }
+    function paint(focusSel, msg) {
+      D.clear(card);
+      var d = data(), c = cl(), editable = !d.signed;
+      card.appendChild(h("h2", { id: "ck-gig-h", tabindex: "-1", text: "Checklist for this gig" }));
+      if (d.signed) {
+        card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-saved", text: "Saved with the job. The agreed checklist is fixed; changes in the Library apply to your next gigs." }));
+        if (c) card.appendChild(h("p", null, h("b", { text: c.title }), h("span", { class: "ck-meta", text: " · version " + c.checklist_version })));
+        if (c) card.appendChild(h("ol", { class: "ck-read" }, c.items.map(function (it) { return h("li", null, h("span", { text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.scope === "freelancer" ? "Freelancer does this" : "Stays with the firm") })); })));
+        card.appendChild(say);
+        return;
+      }
+      card.appendChild(h("p", { class: "ck-meta", text: "Attach a checklist from your Library and choose which items the freelancer does. The freelancer sees only their items, and only after you hire them. When you both sign, this checklist is saved with the job; later edits in the Library apply to your next gigs." }));
+      if (!c) {
+        var row = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" });
+        if (d.linked_available) row.appendChild(h("button", { class: "blue small", type: "button", id: "ck-gig-linked", onclick: function () { attach({ from_sop: true }, "The checklist linked to this playbook is attached."); } }, "Use the checklist linked to this playbook"));
+        var chooseBtn = h("button", { class: "ghost small", type: "button", id: "ck-gig-choose", "aria-expanded": "false" }, "Choose a checklist from the Library");
+        var picker = h("div", { id: "ck-gig-picker", hidden: true });
+        chooseBtn.addEventListener("click", function () {
+          var openNow = picker.hidden; picker.hidden = !openNow; chooseBtn.setAttribute("aria-expanded", String(openNow));
+          if (!openNow) return;
+          D.clear(picker); picker.appendChild(h("p", { class: "ck-meta", text: "Loading..." }));
+          // The gig's payload has no firm id: the firm's Library is the member's own (the one the Library tab opens)
+          (lib.org ? Promise.resolve(lib.org) : api.get("/library").then(function (L) { return L && L.org_id; })).then(function (org) {
+            if (!org) throw { reason: "not_found" };
+            return api.get("/checklists/choices?org=" + org);
+          }).then(ckOk).then(function (x) {
+            D.clear(picker);
+            if (!(x.checklists || []).length) { picker.appendChild(h("p", { class: "ck-meta", id: "ck-gig-none", text: "Your Library has no approved checklist yet. Write one in the Library (New playbook, then Checklist) and approve it." })); return; }
+            var sel = h("select", { id: "ck-gig-pick", class: "ck-sel" }, x.checklists.map(function (o2) { return h("option", { value: o2.id, text: o2.title + " (" + plural(o2.items, "item") + ")" }); }));
+            var go = h("button", { class: "blue small", type: "button", id: "ck-gig-attach" }, "Attach checklist");
+            go.addEventListener("click", function () { attach({ checklist_id: sel.value }, "Attached: " + sel.options[sel.selectedIndex].text.split(" (")[0] + "."); });
+            picker.appendChild(h("div", { class: "ck-field" }, h("label", { for: "ck-gig-pick", class: "ck-k", text: "Checklist" }), h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, sel, go)));
+            ckFocus(sel);
+          }).catch(function (e) { D.clear(picker); picker.appendChild(h("p", { class: "ck-err", role: "alert", text: ckErr(e) })); });
+        });
+        row.appendChild(chooseBtn);
+        card.appendChild(row); card.appendChild(picker);
+      } else {
+        card.appendChild(h("p", null, h("b", { id: "ck-gig-title", text: c.title }), h("span", { class: "ck-meta", text: " · version " + c.checklist_version + (c.from_sop ? " · linked to this playbook" : "") })));
+        card.appendChild(h("p", { class: "ck-prog", id: "ck-gig-count", text: c.freelancer_items + " of " + c.items.length + " items for the freelancer" }));
+        if (c.newer) card.appendChild(h("p", { class: "ck-meta" }, "A newer approved version of this checklist exists. Using it starts the choices below again. ",
+          h("button", { class: "ghost small", type: "button", id: "ck-gig-newer", onclick: function () { attach({ checklist_id: c.checklist_id }, "The newer version is attached. Check who does each item again."); } }, "Use the newer version")));
+        if (!c.freelancer_items) card.appendChild(h("p", { class: "ck-warn", id: "ck-gig-noscope", text: "No item is for the freelancer yet. Choose at least one, or remove the checklist, before you post the gig." }));
+        var titles = msTitles();
+        card.appendChild(h("ol", { class: "ck-gitems", id: "ck-gig-items" }, c.items.map(function (it, i) {
+          var n = i + 1, fixed = it.role === "attorney_only", nm = "ck-sc-" + it.id;
+          var radio = function (val, label) {
+            var rb = h("input", { type: "radio", name: nm, id: nm + "-" + val, value: val, checked: it.scope === val, disabled: fixed || !editable });
+            rb.addEventListener("change", function () { if (rb.checked) update([{ id: it.id, scope: val }], "Item " + n + ": " + label + ".", "#" + nm + "-" + val); });
+            return h("label", { for: nm + "-" + val }, rb, h("span", { text: label }));
+          };
+          var ms = it.scope === "freelancer" && it.milestone !== null && it.milestone !== undefined ? (titles[it.milestone] ? "Milestone " + (it.milestone + 1) + ": " + titles[it.milestone] : titles.length ? "Milestone " + titles.length + ": " + titles[titles.length - 1] : "") : "";
+          return h("li", { class: "ck-gitem" }, h("span", { id: nm + "-t", text: it.text }), h("span", { class: "ck-meta", text: " · " + (it.required !== false ? "Required" : "Optional") + (it.role && !fixed ? " · " + it.role : "") }),
+            h("fieldset", { class: "ck-scope", "aria-labelledby": nm + "-t" }, h("legend", { class: "ck-sr", text: "Who does item " + n }), radio("freelancer", "Freelancer does this"), radio("firm", "Stays with the firm")),
+            fixed ? h("p", { class: "ck-meta", text: "Attorney only: an attorney of your firm does this, so it stays with the firm." }) : null,
+            ms ? h("p", { class: "ck-meta", text: "Under " + ms }) : null);
+        })));
+        var acts = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;align-items:center" });
+        if (!f.miles.disabled) {
+          var sg = h("button", { class: "ghost small ai-btn", type: "button", id: "ck-gig-suggest" }, "✦ Suggest milestones from the checklist");
+          sg.addEventListener("click", function () {
+            err.hidden = true; busy(true); sg.textContent = "DELA is grouping the items...";
+            api.post("/gigs/checklist/suggest-milestones", { gig_id: g.id, request_id: newId(), expected: c.updated_at }).then(ckOk).then(function (x) {
+              data().checklist = x.checklist;
+              CKS.gigSugg = { gig: g.id, ms: x.milestones.map(function (m) { return { title: m.title, deliverables: m.deliverables || "", ids: m.item_ids.slice() }; }) };
+              // Someone changed the checklist while DELA worked: the grouping came back but is not saved yet; the panel's
+              // "Use these milestones" saves it against the checklist as it is now
+              if (x.saved === false) CKS.gigSugg.unsaved = true;
+              paint("#ck-sugg-h", "DELA suggested " + plural(x.milestones.length, "milestone") + "." + (x.saved === false ? " Someone changed this checklist while DELA was working, so the grouping is not saved yet." : ""));
+            }).catch(function (e) { fail(e, "#ck-gig-suggest"); });
+          });
+          acts.appendChild(sg);
+          acts.appendChild(h("span", { class: "ck-meta", text: "Uses DELA actions on Lawfecta's AI, the same as DELA's gig draft (none on your own AI key). Only the freelancer's items are sent." }));
+        }
+        acts.appendChild(h("button", { class: "ghost small", type: "button", id: "ck-gig-remove", onclick: function () {
+          if (!confirm("Remove the checklist from this gig? The checklist stays in your Library.")) return;
+          err.hidden = true; busy(true);
+          api.post("/gigs/checklist/remove", { gig_id: g.id }).then(ckOk).then(function () { data().checklist = null; CKS.gigSugg = null; paint("#ck-gig-h", "The checklist is removed from this gig."); }).catch(function (e) { fail(e); });
+        } }, "Remove checklist"));
+        card.appendChild(acts);
+        if (!f.miles.disabled) card.appendChild(aiNotice());
+        if (CKS.gigSugg && CKS.gigSugg.gig === g.id) card.appendChild(suggPanel(c));
+      }
+      card.appendChild(err); card.appendChild(say);
+      if (focusSel) ckFocus(card.querySelector(focusSel));
+      if (msg) ckSay(say, msg);
+    }
+    function suggPanel(c) {
+      var S = CKS.gigSugg, byId = {};
+      c.items.forEach(function (it) { byId[it.id] = it; });
+      var p = h("div", { class: "ck-sugg soft", id: "ck-gig-sugg", role: "group", "aria-labelledby": "ck-sugg-h" },
+        h("div", { class: "row", style: "align-items:center" }, D.aiLabel(), h("span", { class: "grow" })),
+        h("h3", { class: "ck-h3", id: "ck-sugg-h", tabindex: "-1", text: "Suggested milestones" }),
+        h("p", { class: "ck-meta", text: "DELA grouped the freelancer's items around a deliverable or a handoff. Move any item, then click \"Use these milestones\". Nothing changes in the gig's milestones until you do." }),
+        S.unsaved ? h("p", { class: "ck-warn", id: "ck-sugg-unsaved", text: "Someone changed this checklist while DELA was working, so DELA's grouping is not saved yet. The checklist above is the saved one. Check the grouping below, then click \"Use these milestones\" to save it." }) : null);
+      S.ms.forEach(function (m, i) {
+        p.appendChild(h("section", { class: "ck-ms", id: "ck-sugg-" + (i + 1), "aria-labelledby": "ck-sugg-h-" + (i + 1) }, h("h4", { id: "ck-sugg-h-" + (i + 1), text: "Milestone " + (i + 1) + ": " + m.title }),
+          m.deliverables ? h("p", { class: "ck-meta", text: m.deliverables }) : null,
+          m.ids.length ? h("ul", { class: "ck-plain" }, m.ids.map(function (id) {
+            var it = byId[id] || { text: id }, sid = "ck-move-" + id;
+            var sel = h("select", { id: sid, class: "ck-sel" }, S.ms.map(function (m2, j) { return h("option", { value: String(j), selected: j === i, text: "Milestone " + (j + 1) + ": " + m2.title }); }));
+            sel.addEventListener("change", function () {
+              var to = Number(sel.value);
+              if (to === i) return;
+              m.ids.splice(m.ids.indexOf(id), 1); S.ms[to].ids.push(id);
+              var c2 = card.querySelector("#ck-gig-sugg"); if (c2) c2.replaceWith(suggPanel(c));
+              ckFocus(card.querySelector("#" + sid));
+              ckSay(card.querySelector("#ck-gig-say"), "Moved \"" + it.text + "\" to milestone " + (to + 1) + ".");
+            });
+            return h("li", { class: "ck-moverow" }, h("span", { text: it.text }), h("span", { class: "ck-pick" }, h("label", { for: sid, text: "Move to" }), sel));
+          })) : h("p", { class: "ck-meta", text: "No items. This milestone is left out when you use these milestones." })));
+      });
+      var use = h("button", { class: "blue small", type: "button", id: "ck-sugg-use" }, "Use these milestones");
+      use.addEventListener("click", function () {
+        // Titles only: no price share is set here (the proposal and the agreement set the amounts, as before)
+        var kept = S.ms.filter(function (m) { return m.ids.length; });
+        var items = [];
+        kept.forEach(function (m, i) { m.ids.forEach(function (id) { items.push({ id: id, milestone: i }); }); });
+        f.miles.value = kept.map(function (m) { return m.title; }).join("\n");
+        f.miles.dispatchEvent(new Event("input"));
+        err.hidden = true; busy(true);
+        api.post("/gigs/checklist/update", { gig_id: g.id, items: items, expected: cl().updated_at }).then(ckOk).then(function (x) {
+          data().checklist = x.checklist; CKS.gigSugg = null;
+          CKS.gigFlash = { gig: g.id, text: "DELA's milestones are in the gig's milestone list, and each checklist item is under its milestone. The gig is saved." };
+          busy(false); paint();
+          f.save();
+        }).catch(function (e) { fail(e, "#ck-sugg-use"); });
+      });
+      p.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin-top:8px" }, use,
+        h("button", { class: "ghost small", type: "button", id: "ck-sugg-dismiss", onclick: function () { CKS.gigSugg = null; paint("#ck-gig-suggest", "Suggestion dismissed. Nothing changed."); } }, "Dismiss")));
+      return p;
+    }
+    var flash = CKS.gigFlash && CKS.gigFlash.gig === g.id ? CKS.gigFlash.text : "";
+    CKS.gigFlash = null;
+    if (CKS.gigSugg && CKS.gigSugg.gig !== g.id) CKS.gigSugg = null;
+    paint();
+    if (flash) { card.appendChild(h("p", { class: "ck-okline", id: "ck-gig-flash", role: "status", text: flash })); }
+    return { el: card, refuseNoScope: function () { paint(); var w = card.querySelector("#ck-gig-noscope"); ckFocus(w ? (card.querySelector("input[type=radio]:not([disabled])") || card.querySelector("#ck-gig-h")) : card.querySelector("#ck-gig-h")); } };
+  }
+
+  // The job's "Checklist" card: the freelancer ticks their items, grouped by milestone; the attorney sees the same with
+  // progress and ticks the firm's own items. A monthly engagement shows this month's run and lists the earlier months.
+  function ckJobCard(r) {
+    var c = r.checklist, run = c.run, fl = c.role === "freelancer";
+    var card = h("section", { class: "card ck", id: "eg-checklist", "aria-labelledby": "eg-ck-h" }, h("h2", { id: "eg-ck-h", tabindex: "-1", text: "Checklist" }));
+    card.appendChild(h("p", { class: "ck-meta", text: fl ? "Tick each item as you finish it. Every tick is saved at once, so you can pick up where you left off. When a milestone's work is done, submit it for review as usual." :
+      "The freelancer ticks their items as they work; you see their progress by milestone here. You tick your firm's own items." }));
+    card.appendChild(h("p", null, h("b", { text: run.title }), h("span", { class: "ck-meta", text: " · version " + run.checklist_version + (run.period_n ? " · Month " + run.period_n : "") })));
+    // The freelancer cannot see or tick their items while checklists are not on for them
+    if (!fl && c.freelancer_on === false) card.appendChild(h("p", { class: "ck-warn", id: "eg-ck-fl-off", text: "The freelancer on this job does not have checklists turned on yet, so they cannot tick items here." }));
+    var host = h("div", { id: "eg-ck-run" });
+    card.appendChild(host);
+    ckRunView(host, run, { job: true });
+    var earlier = (c.runs || []).filter(function (x) { return x.id !== run.id; });
+    if (earlier.length) {
+      var eh = h("div", { id: "eg-ck-earlier-run" });
+      card.appendChild(h("details", { class: "ck-earlier", id: "eg-ck-earlier" }, h("summary", { text: "Earlier months (" + earlier.length + ")" }), h("ul", { class: "ck-plain" }, earlier.map(function (x) {
+        return h("li", null, h("span", { text: (x.period_n ? "Month " + x.period_n : D.date(x.started_at)) + ": " + x.done + " of " + x.total + " done " }),
+          h("button", { class: "ghost small", type: "button", onclick: function () { api.get("/checklists/runs/get?id=" + x.id).then(ckOk).then(function (y) { ckRunView(eh, y.run, { job: true, heading: true, focus: true }); }).catch(engFail); } }, "Open"));
+      })), eh));
+    }
+    return card;
+  }
+  // The freelancer's required items still open on a milestone (the warning before "Submit for DELA's check")
+  function ckOpenFor(r, m) {
+    var c = ckOn() && r.checklist && r.checklist.run, p = c && (c.progress || []).filter(function (x) { return x.milestone_id === m.id; })[0];
+    if (!p || r.role !== "freelancer") return [];
+    // The same place the server stores the warning with: the item's own milestone
+    return c.items.filter(function (x) { return x.scope === "freelancer" && x.required !== false && x.state !== "done" && x.place === p.index; });
+  }
+
   // ---------- One playbook ----------
 
   // The Library's Review column (step 8b, retest R04): the quality check's notes are "quality notes", never
@@ -7128,6 +8536,8 @@
   }
 
   function drawPlaybook() {
+    // Step 109c: a checklist has its own page
+    if (ckIsDoc()) return drawChecklistDoc();
     if (lib.pb.body && lib.pb.body.schema === 2) return drawDocument();
     var P = lib.pb.playbook, b = body();
     D.clear(libEl);
@@ -7209,7 +8619,7 @@
   function status(action, done) {
     dpThen(function () {
       api.post("/playbooks/status", { id: lib.pb.playbook.id, action: action }).then(okOr).then(function () { D.toast(app, done); lib.doc = dpOn() ? null : lib.doc; if (dpOn()) lib.dp = null; openPlaybook(lib.pb.playbook.id); })
-        .catch(function (e) { if (action === "approve" && e && e.reason === "needs_area" && lib2On()) lib2NeedsArea(); else pbFail(e); });
+        .catch(function (e) { if (action === "approve" && e && e.reason === "needs_area" && lib2On()) lib2NeedsArea(); else if (action === "approve" && e && e.reason === "checklist_not_approved" && ckOn()) ckNotApproved(e.checklist_id); else pbFail(e); });
     });
   }
 
@@ -7894,7 +9304,9 @@
     function build(extra) {
       btn.disabled = true;
       btn.textContent = "Building...";
-      api.post("/imports/build", { id: imp.id, context: ctx.value, attempt: attempt, lawfecta_once: extra.once === true, confirm_no_client_info: extra.confirm === true }).then(function (r) {
+      // Step 109b: an area chosen on "New playbook" goes with the request (otherwise DELA suggests one)
+      api.post("/imports/build", Object.assign({ id: imp.id, context: ctx.value, attempt: attempt, lawfecta_once: extra.once === true, confirm_no_client_info: extra.confirm === true },
+        lib2SrcOn() && lib.ar.newArea ? { area_key: lib.ar.newArea } : {})).then(function (r) {
         btn.disabled = false;
         btn.textContent = "Build my document";
         if (!r.ok) {
@@ -9536,6 +10948,9 @@
     step3.appendChild(h("div", { class: "card" }, h("h2", { text: "Budget, deadline and milestones" }),
       h("div", { class: "row" }, field("Budget from ($)", f.bmin), field("Budget to ($)", f.bmax), field("Deadline", f.deadline)),
       field("Milestones (private)", f.miles, "For example: First version, then Final version. Freelancers see milestones only after you hire them; DELA sets the final milestones with the agreement.")));
+    // Step 109c: the gig's checklist, next to its milestones (switch library_checklists)
+    var ckCard = r.checklist && r.checklist.full && ckOn() ? ckGigCard(r, g, { miles: f.miles, save: function () { save(); } }) : null;
+    if (ckCard) step3.appendChild(ckCard.el);
     if (g.status === "draft") step2.appendChild(helperButton("check_scope", "✦ Check the scope", function () {
       var p = payload(); return { gig_id: g.id, draft: { title: p.public.title, task: p.public.task, outcome: p.public.outcome, steps: p.public.steps, timing: p.public.timing, budget_min: p.budget_min, budget_max: p.budget_max, deadline: p.deadline, milestones: lines(f.miles.value) } };
     }, { field: function (x) { return { title: f.title, task: f.task, outcome: f.outcome, steps: f.steps, timing: f.timing, milestones: f.miles }[x.field] || null; } }));
@@ -9594,6 +11009,8 @@
           if (e && e.reason === "not_verified" && e.readiness === "verification_pending" && attPath()) { gigLicenseFlow(g, function () { draw(); }); return; }
           // Step 96c: on the agency path the business and client details are asked here, and the gig can wait
           if (e && e.reason === "agency_not_ready" && agPath()) { agencyGigFlow(g, function () { draw(); }); return; }
+          // Step 109c: a checklist with nothing for the freelancer: said under the button and on the checklist
+          if (e && e.reason === "checklist_no_scope" && ckCard) { postRefused(D.errorText(e.reason)); ckCard.refuseNoScope(); return; }
           gigFail(e);
         }); });
     }
@@ -10304,7 +11721,11 @@
   function teamOne(el) {
     api.get("/team-work/one?id=" + team.id).then(teamOk).then(function (r) {
       var a = r.assignment, mine = r.role === "assignee", st = a.status, done = r.done || [];
-      var act = function (body, msg) { return api.post("/team-work/act", Object.assign({ id: a.id }, body)).then(teamOk).then(function () { draw(); if (msg) D.toast(app, msg); }).catch(teamFail); };
+      var act = function (body, msg) { return api.post("/team-work/act", Object.assign({ id: a.id }, body)).then(function (x) {
+        // Step 109c: a required checklist still open stops "Submit for review" and "Accept the work": said in place
+        if (x && x.ok === false && x.reason === "checklist_open" && ckOn()) { ckTeamGate(next, x, mine); return; }
+        teamOk(x); draw(); if (msg) D.toast(app, msg);
+      }).catch(teamFail); };
       D.clear(el);
       el.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", id: "tw-back", onclick: function () { team.id = null; draw(); } }, "← Team work")));
       el.appendChild(h("div", { class: "row", style: "margin:8px 0 4px;flex-wrap:wrap;gap:8px" }, h("h1", { class: "grow", style: "margin:0", text: a.title }), teamTag(a)));
@@ -10364,7 +11785,11 @@
             s.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney before you go on." }) : null)));
       });
       if (r.doc && r.doc.done_when) steps.appendChild(h("p", { style: "margin:10px 0 0" }, h("b", { text: "Done when: " }), r.doc.done_when));
-      el.appendChild(steps);
+      // Step 109c: the SOP version's checklist beside the steps (wide screens), or under them with a jump link (narrow)
+      if (ckOn() && r.checklist && r.checklist.ok && r.checklist.has_checklist) {
+        el.appendChild(h("div", { class: "ck-pair" }, h("p", { class: "ck ck-jump", id: "tw-ck-jump" }, h("button", { class: "linkish", type: "button", onclick: function () { ckFocus(app.querySelector("#tw-ck-h")); } }, "Go to the checklist")),
+          h("div", { class: "ck-pairin" }, steps, ckTeamCard(r, a, mine))));
+      } else el.appendChild(steps);
       el.appendChild(h("div", { class: "card", id: "tw-events" }, h("h2", { style: "margin-top:0", text: "What happened" }), h("ul", { style: "margin:0;padding-left:18px" }, (r.events || []).map(function (e) {
         return h("li", { class: "small", style: "margin:4px 0" }, h("b", { text: (TEAM_EVENT[e.action] || e.action) + ": " }), (e.mine ? "you" : e.by) + ", " + D.dateTime(e.at) + (e.note ? ". \"" + e.note + "\"" : ""));
       }))));
@@ -12122,7 +13547,7 @@
         var mode = function (pv) { return function () { if (!!prof.preview === pv) return; prof.preview = pv; draw(); }; };
         el.insertBefore(h("div", { class: "tp-ownbar", id: "tp-self-note" },
           h("div", { class: "grow" }, h("h2", { class: "tp-own-h" }, icon(prof.preview ? "eye" : "pencil"), " " + (prof.preview ? "Previewing as an attorney" : "Editing your profile")),
-            h("p", { class: "small muted", style: "margin:2px 0 0", text: (x.readiness === "match_ready" ? "Attorneys can find this profile in Talent search now." : "Attorneys cannot find this profile in Talent search yet. Finish the steps on the profile form first.")
+            h("p", { class: "small muted", style: "margin:2px 0 0", text: (x.readiness === "match_ready" ? "Attorneys can find this profile in Talent search now." : x.verification === "pending" && (x.readiness === "verification_pending" || x.readiness === "incomplete") ? "Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed." + (x.readiness === "incomplete" ? " Finish the steps on the profile form too." : "") : x.readiness === "verification_pending" ? "Attorneys cannot find this profile in Talent search yet. Ask for the LinkedIn check on the profile form." : "Attorneys cannot find this profile in Talent search yet. Finish the steps on the profile form first.")
               + (prof.preview ? " Empty parts and edit buttons are left out, as for an attorney." : prof.dirty ? " You have changes on the profile form that are not saved. This page shows what is saved, and editing here is off until you save or leave those changes." : "") })),
           h("button", { class: "ghost small tp-own-b", type: "button", id: "tp-mode-edit", "aria-pressed": String(!prof.preview), onclick: mode(false) }, icon("pencil"), " Edit profile"),
           h("button", { class: "blue small tp-own-b", type: "button", id: "tp-mode-preview", "aria-pressed": String(!!prof.preview), onclick: mode(true) }, icon("eye"), " Preview as attorney")), el.children[1] || null);
@@ -12394,7 +13819,15 @@
     api.get("/gigs/get?id=" + gigs.id).then(function (r) {
       D.clear(el);
       el.appendChild(h("div", { class: "row" }, h("button", { class: "ghost small", onclick: function () { gigs.id = null; draw(); } }, "← Work")));
-      if (!r.ok) { el.appendChild(h("p", { class: "notice", text: "This gig is not available to you." })); return; }
+      if (!r.ok) {
+        // Step 108b: say why. Open gigs show to freelancers whose profile is complete and verified; anyone else is told
+        // what to finish, with the way there. (The same words whether or not the gig exists, so nothing leaks.)
+        if (me.side === "freelancer" && r.profile_ready === false) {
+          el.appendChild(h("div", { class: "notice", id: "gig-not-ready" }, h("p", { style: "margin:0 0 8px", text: "You cannot open gigs yet. Gigs open to you once your profile is complete, your LinkedIn check is done and your availability is confirmed." }),
+            h("button", { class: "blue small", type: "button", onclick: function () { goProfile(null); } }, "Finish my profile")));
+        } else el.appendChild(h("p", { class: "notice", id: "gig-not-open", text: "This gig is not available to you. It may have closed, or it was shared with invited freelancers only." }));
+        return;
+      }
       var g = r.gig, mine = r.my_proposal;
       el.appendChild(h("div", { class: "row" }, h("h1", { class: "grow", text: g.title }), h("span", { class: "badge " + gigTone(g.status), text: GIG_STATUS[g.status] })));
       if (g.firm) el.appendChild(h("p", { class: "muted", text: "Posted by " + g.firm + (g.client_kind === "agency" ? " (agency)" : "") + "." }));
@@ -12403,6 +13836,10 @@
         h("button", { class: "ghost small", type: "button", onclick: function () { if (!confirm("Decline this invitation?")) return; api.post("/gigs/decline", { gig_id: g.id }).then(gigOk).then(function () { gigs.id = null; draw(); D.toast(app, "Declined"); }).catch(gigFail); } }, "Decline")));
       if (((mine && mine.status === "selected") || r.access === "hired") && (me.switches || {}).engagements) { var engBox = h("div", { id: "engagement" }); el.appendChild(engBox); engagementPanel(engBox, g.id); }
       el.appendChild(h("div", { class: "card" }, publicBlock(g)));
+      // Step 109c: before hiring, only the checklist's title and how many items are the freelancer's
+      var ckp = ckOn() && r.access !== "hired" && !(mine && mine.status === "selected") && r.checklist && !r.checklist.full && r.checklist.checklist;
+      if (ckp) el.appendChild(h("p", { class: "card ck", id: "ck-gig-line" }, h("b", { text: "Checklist: " }), ckp.title + ", " + ckp.freelancer_items + (ckp.freelancer_items === 1 ? " item" : " items") + " for you",
+        h("span", { class: "ck-meta", text: ". You see the items on the job once you are hired." })));
       var cc = clientCard(r.client, r.access === "hired" ? "Who you are working with" : "Who posted this gig"); if (cc) el.appendChild(cc);
       if ((r.access === "invited" || r.access === "applicant" || r.access === "hired") && ((me.switches || {}).gig_chat || (me.switches || {}).meetings)) {
         el.appendChild(h("div", { class: "row" },
@@ -14037,6 +15474,8 @@
     if (r.monthly && pre) main.appendChild(monthlyTermsCard(r));
     if (r.monthly && !pre) main.appendChild(monthlyCard(r));
     if ((r.milestones || []).length) main.appendChild(milestonesCard(r));
+    // Step 109c: the job's checklist (made when both signed), right after the milestones
+    if (ckOn() && r.checklist && r.checklist.has_checklist && r.checklist.run) main.appendChild(ckJobCard(r));
     if (a.status === "completed") {
       main.appendChild(closeoutCard(r)); reviewPanel(main, r);
       // Make this monthly (Step 7c answer 1): a completed one-off engagement, the same freelancer, both sign first
@@ -14770,7 +16209,7 @@
         if (m.status === "funded") body.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
           api.post("/milestones/start", { id: m.id }).then(engOk).then(function () { engReload("Started. Submit it here when it is done."); }).catch(engFail);
         } }, "Start this milestone"));
-        if (m.status === "in_progress" || m.status === "changes_requested") body.appendChild(submitForm(m));
+        if (m.status === "in_progress" || m.status === "changes_requested") body.appendChild(submitForm(m, r));
       }
       var btn = h("button", { class: "ghost small eg-ms-b", type: "button", "aria-expanded": String(open), "aria-controls": "eg-msb-" + m.seq, "aria-label": (open ? "Hide" : "View") + " milestone " + m.seq + ": " + m.title }, open ? "Hide" : "View");
       btn.addEventListener("click", function () {
@@ -14815,6 +16254,10 @@
       d.appendChild(h("p", { class: "small muted", text: "DELA checks the submission against the agreed rubric. It does not decide whether legal work is correct; the attorney does." }));
       b.appendChild(d);
     }
+    // Step 109c: the checklist items still open when this was submitted (a warning; it never blocked the submission)
+    var ckw = ckOn() && r.checklist ? (r.checklist.warnings || []).filter(function (w) { return w.submission_id === s.id; })[0] : null;
+    if (ckw && (ckw.open || []).length) b.appendChild(h("div", { class: "ck ck-warn", id: "eg-ck-open-" + s.id }, h("p", { style: "margin:0 0 4px", text: "Checklist items still open when this was submitted:" }),
+      h("ul", { style: "margin:0" }, ckw.open.map(function (x) { return h("li", { text: x.text }); }))));
     if (s.human_note) b.appendChild(h("p", { class: "small", text: "Lawfecta reviewer: " + s.human_note }));
     if (s.decision_note) b.appendChild(h("p", { class: "small", text: "Attorney: " + s.decision_note }));
     if (r.role === "freelancer" && s.status === "failed") b.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
@@ -14858,7 +16301,7 @@
     return b;
   }
 
-  function submitForm(m) {
+  function submitForm(m, r) {
     var files = [], list = h("div", { class: "small" });
     var st = h("textarea", { rows: 4, style: "width:100%", "aria-label": "Completion statement", placeholder: "What you did, where it is, and anything still open" });
     var pick = h("input", { type: "file", multiple: true, "aria-label": "Deliverable files" });
@@ -14883,17 +16326,37 @@
       pick.value = "";
     });
     var go = h("button", { class: "blue small", type: "button" }, "Submit for DELA's check");
-    go.addEventListener("click", function () {
+    // Step 109c: required checklist items of this milestone still open: a warning first, never a block
+    var warn = h("div", { class: "ck ck-warn", id: "eg-ck-warn-" + m.seq, role: "alert", hidden: true });
+    function send() {
       go.disabled = true; go.textContent = "DELA is checking it...";
       api.post("/milestones/submit", { milestone_id: m.id, statement: st.value, files: files, request_id: req }).then(engOk).then(function (x) {
-        engReload(x.status === "with_attorney" ? "It passed DELA's check and is with the attorney." : x.status === "failed" ? "It did not pass DELA's check yet. See each point below." : "Sent to a Lawfecta reviewer, because DELA could not check it.");
+        var ckw = ckOn() && (x.checklist_warning || []).length ? " The attorney also sees the checklist items you left open." : "";
+        engReload((x.status === "with_attorney" ? "It passed DELA's check and is with the attorney." : x.status === "failed" ? "It did not pass DELA's check yet. See each point below." : "Sent to a Lawfecta reviewer, because DELA could not check it.") + ckw);
       }).catch(function (e) { go.disabled = false; go.textContent = "Submit for DELA's check"; engFail(e); });
+    }
+    go.addEventListener("click", function () {
+      var open = r ? ckOpenFor(r, m) : [];
+      if (!open.length || !warn.hidden) { warn.hidden = true; send(); return; }
+      D.clear(warn);
+      warn.appendChild(h("p", { style: "margin:0 0 6px", text: (open.length === 1 ? "This required checklist item is" : "These required checklist items are") + " still open for this milestone:" }));
+      warn.appendChild(h("ul", { style: "margin:0 0 6px" }, open.map(function (x) { return h("li", { text: x.text }); })));
+      warn.appendChild(h("p", { style: "margin:0 0 6px", text: "You can still submit. The attorney sees which items were open." }));
+      warn.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" },
+        h("button", { class: "blue small", type: "button", id: "eg-ck-warn-go-" + m.seq, onclick: function () { warn.hidden = true; send(); } }, "Submit anyway"),
+        h("button", { class: "ghost small", type: "button", id: "eg-ck-warn-back-" + m.seq, onclick: function () {
+          warn.hidden = true;
+          var cb = r.checklist && r.checklist.run ? app.querySelector("#" + ckBoxId(r.checklist.run.id, open[0].id)) : null;
+          if (cb) ckFocus(cb); else ckFocus(app.querySelector("#eg-ck-h"));
+        } }, "Go back to the checklist")));
+      warn.hidden = false;
+      ckFocus(warn.querySelector("#eg-ck-warn-go-" + m.seq));
     });
     return h("div", { style: "border-top:1px solid var(--line);margin-top:8px;padding-top:8px" }, h("h3", { text: "Submit this milestone" }),
       field("Completion statement", st, "Say what you did and anything still open. The attorney and DELA read this."),
       h("label", { style: "display:flex;gap:8px;font-weight:400;margin:6px 0" }, tick, h("span", { text: "These files contain no medical records, ID documents, account numbers, logins or biometric data." })),
       h("p", { class: "small muted", style: "margin:0 0 6px", text: "DELA's check reads your notes and checklist, never the files; the attorney reviews the files. Files uploaded on a job are deleted after a set time unless the attorney saves them to the firm's library." }),
-      field("Files (optional)", pick), list, h("div", { class: "row" }, go));
+      field("Files (optional)", pick), list, h("div", { class: "row" }, go), warn);
   }
 
   // Step 14: on an agreement whose fee is charged with each milestone payment, every payment reads as three amounts
@@ -15627,7 +17090,7 @@
 
   // ---------- The document standard (Policy, Workflow, SOP, Playbook): docs/briefs/step-2d-document-standard.md ----------
   var DOC = { starters: null, firm: null, flow: null };
-  var DOC_TYPE_WORDS = { policy: "Policy", workflow: "Workflow", sop: "SOP", playbook: "Playbook" };
+  var DOC_TYPE_WORDS = { policy: "Policy", workflow: "Workflow", sop: "SOP", playbook: "Playbook", checklist: "Checklist" };
   var DOC_ERR = {
     checks_failing: "This is blocked until every step has exactly one Accountable (A) and every judgment step is flagged \"Attorney decides\". See the quality panel.",
     firm_profile_needed: "Fill in your firm profile first. DELA asks it once.", documents_off: "The document standard is not open for your account yet.", name_needed: "Give the process a name.",
@@ -15729,7 +17192,7 @@
   // words (worked out in code, no DELA actions); the person can pick another type before the questions start.
   function wsWhat(host, st) {
     var flow = DOC.flow || {};
-    var ta = h("textarea", { rows: 3, style: "width:100%", "aria-label": "What would you like to document?", placeholder: "For example: how we check for conflicts before accepting a new client", value: flow.what || "" });
+    var ta = h("textarea", { rows: 3, style: "width:100%", "aria-label": "What would you like to document?", placeholder: "For example: how we check for conflicts before accepting a new client", value: flow.what || (lib2SrcOn() && lib.ar.draft && lib.ar.draft.title) || "" });
     var out = h("div", { "aria-live": "polite" });
     var next = h("button", { class: "blue", type: "button" }, "Next");
     function use(type, starter, sg) { DOC.flow = { type: type, starter: starter || null, describe: ta.value.trim(), lifecycle: sg ? sg.lifecycle : "", agreed: !!(sg && sg.type === type) }; newDocument(); }
@@ -15790,7 +17253,7 @@
     var roleNames = (firm.roles || []).map(function (r) { return r.name; });
     var sysNames = [];
     Object.keys(firm.systems || {}).forEach(function (k) { (firm.systems[k] || []).forEach(function (x) { if (sysNames.indexOf(x) < 0) sysNames.push(x); }); });
-    var name = h("input", { "aria-label": "Process name", style: "width:100%", value: s0.title || "" });
+    var name = h("input", { "aria-label": "Process name", style: "width:100%", value: s0.title || (lib2SrcOn() && lib.ar.draft && lib.ar.draft.title) || "" });
     var trig = h("input", { "aria-label": "What starts it", style: "width:100%", value: s0.trigger || "" });
     var done = h("input", { "aria-label": "What done looks like", style: "width:100%", value: s0.done || "" });
     var checks = function (list, label) { return h("div", { class: "row", style: "flex-wrap:wrap" }, list.map(function (x) { var cb = h("input", { type: "checkbox", value: x, "aria-label": label + ": " + x }); return h("label", { style: "display:flex;gap:6px;font-weight:400;margin-right:10px" }, cb, h("span", { text: x })); })); };
@@ -15816,20 +17279,23 @@
     } }, "Use a file from your Files");
     var go = h("button", { class: "blue", type: "button" }, "Draft it with DELA");
     var status = h("span", { class: "small muted", role: "status" });
+    var srcProb = h("div");
     var req = newId();
     var picked = function (box) { return [].slice.call(box.querySelectorAll("input:checked")).map(function (x) { return x.value; }); };
     go.addEventListener("click", function () {
       if (!name.value.trim()) { D.toast(app, DOC_ERR.name_needed, true); return; }
       go.disabled = true; status.textContent = "DELA is drafting to your firm's standard and checking its own work. This takes about a minute.";
-      api.post("/documents/draft", { org_id: lib.org, type: flow.type, type_agreed: !!flow.agreed, starter_id: s0.id || "", lifecycle: s0.lifecycle || flow.lifecycle || "", request_id: req, file_ids: files, text: paste.value, from_chat: DOC.chat ? DOC.chat.id : undefined,
-        answers: { name: name.value, trigger: trig.value, done: done.value, roles: picked(rolesBox), systems: picked(sysBox), timing: timing.value, attorney_steps: att.value, problems: wrong.value } }).then(function (r) {
+      api.post("/documents/draft", Object.assign({ org_id: lib.org, type: flow.type, type_agreed: !!flow.agreed, starter_id: s0.id || "", lifecycle: s0.lifecycle || flow.lifecycle || "", request_id: req, file_ids: files, text: paste.value, from_chat: DOC.chat ? DOC.chat.id : undefined,
+        answers: { name: name.value, trigger: trig.value, done: done.value, roles: picked(rolesBox), systems: picked(sysBox), timing: timing.value, attorney_steps: att.value, problems: wrong.value } }, lib2DraftFields(true))).then(function (r) {
         go.disabled = false; status.textContent = "";
         if (!r.ok && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
+        if (!r.ok && lib2SrcRefused(r, srcProb)) return;
         if (!r.ok) { D.toast(app, DOC_ERR[r.reason] || failText(r), true); return; }
         DOC.flow = null; DOC.chat = null;
         lib.questions = r.questions || [];
         lib.docNotices = r.notices || [];
         lib.suggested = r.suggested_type || null;
+        lib2SrcDone(r, r.id);
         openPlaybook(r.id, "read");
       }).catch(function (e) { go.disabled = false; status.textContent = ""; pbFail(e); });
     });
@@ -15839,6 +17305,7 @@
       field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, DELA adds a field for the rule's link and a date to verify it."),
       field("Steps you must personally decide or approve", att), field("What goes wrong today (optional)", wrong),
       h("details", { open: !!(flow.describe || DOC.chat) }, h("summary", { text: flow.describe || DOC.chat ? "What you described, and anything you already have (optional)" : "Rewrite something you already have (optional)" }), paste, h("div", { class: "row" }, pickFiles), fileWrap),
+      lib2DraftLine(), srcProb,
       h("div", { class: "row", style: "margin-top:10px" }, go, status)));
   }
 

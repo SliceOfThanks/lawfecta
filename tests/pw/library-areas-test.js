@@ -449,6 +449,74 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await s.ctx.close();
     await sql(`update feature_switches set state = 'off' where key in ${NLKEYS}; select 1`);
 
+    // ---------- 109a AI review item 4: "Choose the area" from the two other places that approve a guide ----------
+    // A guide DELA drafts for part of a playbook has no area. Approving it (delegate panel on a document, and the handoff
+    // page "Partial Delegation & Dependencies") is refused with needs_area and offers "Choose the area", which opens the
+    // guide in the Library with the focus on the Area box.
+    const AUKEYS = "('automate_delegate', 'ai_generation', 'handoff_kit', 'flex_gigs')";
+    const auBefore = await sql(`select key, state from feature_switches where key in ${AUKEYS}`);
+    try {
+      await sql(`update feature_switches set state = 'everyone' where key in ${AUKEYS}; select 1`);
+      // Approving a guide for a freelancer needs a member who may post gigs: a profile and a checked bar license
+      await sql(`insert into member_profiles (person_id, side, body, missing, score) values ('${ids.att}', 'attorney', '{"firm_name":"Areas Legal","practice_areas":["Immigration"]}', '{}', 100) on conflict do nothing;
+        insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) select '${ids.att}', 'la-lic', 'TX', 'LA${ATT}', 'LA${ATT}', 'A', 'video', 'verified'
+          where not exists (select 1 from licenses where person_id = '${ids.att}' and request_id = 'la-lic');
+        select dela_profile_refresh('${ids.att}', 'attorney'); select 1`);
+      const ASTEP = (x, o) => Object.assign({ text: x, role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" } }, o || {});
+      const AUDOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle: "INT", owner_role: "Attorney", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" },
+        purpose: "Bring a new client in the same way every time.", scope: "Every new client.", trigger: "The engagement letter is signed.", before_you_start: ["Access to Clio"],
+        steps: [ASTEP("Send the intake questionnaire."), ASTEP("Send a reminder if it is not back in 2 days."), ASTEP("Log the returned form in the matter."),
+          ASTEP("Decide whether the matter needs a second attorney.", { attorney_decides: true, role: "Attorney", raci: { Attorney: "R,A" } })],
+        quality_check: ["The form is logged"], done_when: "The form is in the matter.", kpis: [{ name: "Days to intake", target: "2" }] }).replace(/'/g, "''");
+      // The delegate panel on a document (the workspace switches off)
+      const intake = await pb("Take in a new client", { status: "approved", approved: 1, area: "client_intake" }, AUDOC("Take in a new client"));
+      s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${intake}`); p = s.page;
+      await waitFor(p, "DELA can find steps in this document to automate or hand to a freelancer.", 15000);
+      await click(p, "✦ Find what to automate or delegate");
+      await waitFor(p, "Delegate these steps", 15000);
+      await click(p, "Delegate these steps");
+      await waitFor(p, "Draft the SOP for these steps", 10000);
+      await click(p, "Draft the SOP for these steps");
+      await waitFor(p, "DELA drafted the SOP for just these steps.", 20000);
+      const guide1 = (await sql(`select id, area_key from playbooks where source_ref = '${intake}' order by created_at desc limit 1`))[0];
+      ok(guide1.area_key === null, "the guide DELA drafted for part of a playbook has no area yet");
+      await click(p, "Approve the SOP");
+      await waitSel(p, "#lib2-choose-area", 10000);
+      ok((await text(p)).includes("Choose an area for this playbook before it is approved.") && (await $(p, "#lib2-choose-area").innerText()) === "Choose the area" && (await sql(`select status from playbooks where id = '${guide1.id}'`))[0].status !== "approved", "the delegate panel: approval refused with needs_area offers Choose the area, and nothing is approved");
+      await $(p, "#lib2-choose-area").click();
+      await waitSel(p, "#lib2-area", 15000);
+      await p.waitForTimeout(200);
+      ok((await active(p)).id === "lib2-area" && (await $(p, "#lib2-area-err").innerText()).includes("Choose an area for this playbook"), "Choose the area from the delegate panel opens the guide in the Library with the focus on Area");
+      await s.ctx.close();
+      // The handoff page, Partial Delegation & Dependencies (the workspace switches on)
+      await sql(`update feature_switches set state = 'everyone' where key in ${NLKEYS}; select 1`);
+      const intake2 = await pb("Welcome a new client", { status: "approved", approved: 1, area: "client_intake" }, AUDOC("Welcome a new client"));
+      s = await open(browser, "DELA-App", ATT, `&tab=delegate&ws=opportunities&doc=${intake2}`); p = s.page;
+      await p.setViewportSize({ width: 1500, height: 950 });
+      await waitSel(p, "#dw-opp-find", 15000);
+      await $(p, "#dw-opp-find").click();
+      await dela(p).getByLabel("Select the task: Collect and log intake forms").waitFor({ timeout: 15000 });
+      await dela(p).getByLabel("Select the task: Collect and log intake forms").check();
+      await dela(p).locator(".dw-task.on").waitFor({ timeout: 8000 });
+      await $(p, "#dw-review-deps").click();
+      await waitFor(p, "Handoff summary", 15000);
+      await $(p, "#dw-sop-draft").click();
+      await waitFor(p, "DELA drafted the guide for just these steps.", 20000);
+      const guide2 = (await sql(`select sop_id from delegations where playbook_id = '${intake2}' order by created_at desc limit 1`))[0].sop_id;
+      await $(p, "#dw-sop-approve").click();
+      await $(p, "#dw-sop-approve-yes").click();
+      await waitSel(p, "#lib2-choose-area", 10000);
+      ok((await $(p, "#dw-hand-say").innerText()).includes("Choose an area for this playbook before it is approved.") && (await $(p, "#lib2-choose-area").innerText()) === "Choose the area" && (await sql(`select status from playbooks where id = '${guide2}'`))[0].status !== "approved", "the handoff page: approval refused with needs_area offers Choose the area, and nothing is approved");
+      await $(p, "#lib2-choose-area").click();
+      await waitSel(p, "#lib2-area", 15000);
+      await p.waitForTimeout(200);
+      ok((await active(p)).id === "lib2-area" && (await $(p, "#lib2-area-err").innerText()).includes("Choose an area for this playbook"), "Choose the area from the handoff page opens the guide in the Library with the focus on Area");
+      await s.ctx.close();
+      await sql(`update feature_switches set state = 'off' where key in ${NLKEYS}; select 1`);
+    } finally {
+      for (const r of auBefore) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
+    }
+
     // ---------- An editor: Needs an area and New playbook ----------
     s = await open(browser, "DELA-App", ED, "&tab=library"); p = s.page;
     await waitFor(p, "Browse by area", 15000);

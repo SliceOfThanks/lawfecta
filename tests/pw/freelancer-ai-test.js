@@ -90,6 +90,9 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     await p.waitForTimeout(600);
     const leftAfter = parseInt(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-left").textContent), 10);
     ok(leftAfter === leftBefore - 1, "DELA answers in the Help Center, and Enter twice uses one free answer (" + leftBefore + " to " + leftAfter + ")");
+    // Step 108b: when the guide points at a place to go, its button is under the answer and stays inside DELA
+    const goBtn = await p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.querySelector("#hc-ask-go"); return a ? { href: a.getAttribute("href"), label: a.textContent.trim() } : null; });
+    ok(goBtn && goBtn.href.indexOf("/dela") === 0 && goBtn.label.length > 1, "the guide's button shows under the answer: " + JSON.stringify(goBtn));
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "freelancer-ai-help.png") });
     await s.ctx.close();
 
@@ -138,6 +141,27 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "freelancer-ai-article.png"), fullPage: true });
     await s.ctx.close();
 
+    // ---------- Step 108b: a freelancer whose profile is not ready is told why a gig does not open ----------
+    await sql(`insert into people (bd_member_id, display_name, email) values (2714, 'Nell New', 'nell@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2714), 'freelancer', 'fl_free', 'staff_grant');
+      select dela_ensure_side((select id from people where bd_member_id = 2714), 'attorney', 'att_free', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (2714, 'access') on conflict do nothing; select 1`);
+    s = await open(browser, 2714, "3", "tab=work&gig=" + gig);
+    p = s.page;
+    // A member with both workspaces who is on the other one is offered the switch on the page itself
+    if ((await text(p)).includes("Switch to the freelancer workspace")) await dela(p).getByRole("button", { name: "Switch to the freelancer workspace" }).click();
+    t = await waitFor(p, "You cannot open gigs yet");
+    ok(t.includes("Finish my profile") && !t.includes("Draft my proposal with DELA"), "a freelancer with an unfinished profile is told what to finish, with the button");
+    // A member with two workspaces sees the switch in the top bar on a tablet-width window
+    await p.setViewportSize({ width: 800, height: 900 });
+    await p.waitForTimeout(300);
+    const segShown = await p.evaluate(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector(".top .nl-seg"); return !!e && getComputedStyle(e).display !== "none" && document.documentElement.scrollWidth <= 801; });
+    ok(segShown, "at 800px wide the Attorney / Freelancer switch is in the top bar and the page still fits");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(300);
+    ok(await p.evaluate(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector(".top .nl-seg"); return !e || getComputedStyle(e).display === "none"; }), "on a phone the switch stays under More");
+    await s.ctx.close();
+
     // ---------- A plan that may not write articles: no draft button ----------
     s = await open(browser, 2712, "3", "tab=profile");
     p = s.page;
@@ -168,8 +192,25 @@ const byLabel = (page, label) => page.evaluate((l) => { const e = document.query
     ok(!(await text(p)).includes("Help Center"), "and the page opens");
     await s.ctx.close();
 
+    // ---------- Step 108c: one guide to every freelancer helper ----------
+    s = await open(browser, 2711, "", "tab=help");
+    p = s.page;
+    t = await waitFor(p, "For freelancers");
+    ok(t.includes("DELA's AI helpers for freelancers"), "the Help Center lists the guide to every freelancer helper");
+    await s.ctx.close();
+    s = await open(browser, 2711, "", "tab=help&article=dela-helpers-for-freelancers");
+    p = s.page;
+    t = await waitFor(p, "Why you would use it");
+    ok(["Write with DELA", "Draft my proposal with DELA", "Check my proposal", "AI tools", "Check this for me", "Help me write a review", "Draft an article with DELA", "Ask DELA how something works"].every((w) => t.includes(w)), "the guide names every helper");
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT, fullPage: true });
+    await s.ctx.close();
+
     // ---------- Writing help off: no buttons ----------
     await sql("update feature_switches set state = 'off' where key in ('fl_ask_page', 'fl_writing_help')");
+    s = await open(browser, 2711, "", "tab=help");
+    t = await waitFor(s.page, "For freelancers");
+    ok(!t.includes("DELA's AI helpers for freelancers"), "with writing help off, the guide to the helpers is not listed");
+    await s.ctx.close();
     s = await open(browser, 2711, "", "tab=work&gig=" + gig);
     p = s.page;
     t = await waitFor(p, "Your proposal");
