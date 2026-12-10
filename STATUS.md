@@ -7,6 +7,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+- 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
+
 ## Fix, 2026-12-09: support chat off the phone menu (branch claude/funny-bohr-on70gr, no migration, api function unchanged)
 - Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
 - On the DELA page below 900 px the bubble and its pop-up are hidden (app/dela-app.js hcHide, hcMark: only boxes that hold nothing but the chat, never the box with DELA or a website box with other content). "Chat with support" is one line in More (Stacey: no reminder there) and the first row under "More help" on the Help page (with the sensitive data reminder). Closing the chat hides the bubble again (HelpCrunch onChatClose, or the window shrinking back). A reply from the Team: a dot on More and "New reply". A slow chat that arrives after "could not open" is shown within the minute after the tap. Wide screens keep the bubble.

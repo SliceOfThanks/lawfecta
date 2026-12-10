@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+- 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
+
 ## Newest (2026-12-09): fix, the support chat off the phone menu (no migration). Testing: Stacey's ChatGPT check docs/tests/support-chat-chatgpt-prompt.md and her phone check (PILOT_CHECKS SC-1 to SC-7). Needs work: none known. Next: the HelpCrunch greeting line (Stacey, SC-7).
 
 ## Newest (2026-12-04): step 107, fixes from Michelle's freelancer sign-up test, RELEASED (migrations 0226, 0227)
