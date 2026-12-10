@@ -556,8 +556,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     // Its draft was the copy moved to the current format. No approved version came at all, so the row under Ready to use
     // opened on "Draft, not approved" with no way to the version in use.
     const welcome = (await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, request_id, created_by, doc_type, lifecycle, blocking, area_key, area_method, next_review_at)
-      values ('${ids.org}', 'Welcome a new client', 'draft', 2, 1, 100, 'Welcome a new client', '${ids.att}', 'sop', 'INT', 0, 'client_intake', 'manual', '2099-01-01') returning id`))[0].id;
-    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${welcome}', 1, '${OLD("Welcome a new client")}', '${ids.att}'), ('${welcome}', 2, '${DOC("Welcome a new client")}', '${ids.att}'); select 1`);
+      values ('${ids.org}', 'Greet a returning client', 'draft', 2, 1, 100, 'Greet a returning client', '${ids.att}', 'sop', 'INT', 0, 'client_intake', 'manual', '2099-01-01') returning id`))[0].id;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${welcome}', 1, '${OLD("Greet a returning client")}', '${ids.att}'), ('${welcome}', 2, '${DOC("Greet a returning client")}', '${ids.att}'); select 1`);
     s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
     await waitSel(p, `.lib2-row[data-id="${welcome}"]`);
     ok((await $(p, `.lib2-row[data-id="${welcome}"] .lib2-badge`).innerText()) === "Ready to use", "the playbook is listed under Ready to use");
