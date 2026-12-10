@@ -3,7 +3,7 @@ slug: find-your-way-around-the-library
 title: Find your way around the Library
 audience: attorney
 wave: 8
-revised: 9
+revised: 9, 12
 kind: article
 switch: library_areas
 screen: library
@@ -18,19 +18,19 @@ The **Library** holds your firm's playbooks and the files that support them. Und
 - Two tabs sit under the title on the left: **Playbooks** and **Files**.
 - The search box **Search playbooks and files** sits on the right, level with the tabs. It searches both tabs at once.
 - The button **New playbook** sits at the top right.
-- On the left, under **Browse by area**, is the list of your firm's areas. **All areas** is at the top. A firm starts with four areas: Client intake, Matter management, Billing and Firm operations. A Library administrator can turn on more.
+- On the left, under **Browse by area**, is the list of your firm's areas. **All areas** is at the top. A firm starts with twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
 - Above the list of playbooks are three status buttons, each with a count: **Ready to use**, **Drafts** and **Needs your review**.
 
 Every playbook belongs to one area. A file can have an area too, but it does not need one.
 
 ## Why you would use it
 - You reach the firm's current approved version at once, without reading through drafts.
-- Playbooks are grouped by what the firm does, so a new team member finds the intake steps under Client intake.
+- Playbooks are grouped by what the firm does, so a new team member finds the intake steps under Client intake & engagement.
 - One search finds the playbook and the form it uses, even when they sit on different tabs.
 
 ## How to use it
 1. **Open the Library:** click **Library** in the menu. It opens on the **Playbooks** tab with **Ready to use** selected, so you see the playbooks your firm has approved.
-2. **Browse by area:** in the list on the left under **Browse by area**, click an area, for example "Client intake". Click **All areas** to see every area again. The counts on the status buttons change to match the area you chose.
+2. **Browse by area:** in the list on the left under **Browse by area**, click an area, for example "Client intake & engagement". Click **All areas** to see every area again. The counts on the status buttons change to match the area you chose.
 3. **Pick a status:** above the list, click **Ready to use** for approved playbooks, **Drafts** for playbooks still being written, or **Needs your review** for playbooks waiting for your decision.
 4. **Open a playbook:** click its row. At the top of the playbook is a line of links, for example "Library / Matter management / Open a new visa matter". Click **Library** in that line to return. You come back to the same tab, area, status and search, with the row you opened still in view.
 5. **Search:** click in **Search playbooks and files** at the top right and type a word, for example "visa". The page shows **Search results** with two groups, **Playbooks** and **Files**. Each row shows its area and status. Click **Clear search** on the right to go back to the list.

@@ -103,14 +103,17 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 
     // ---------- Switch on: the owner (Library administrator) ----------
     await sql("update feature_switches set state = 'everyone' where key = 'library_areas'");
+    // Step 113: every area starts on. The cases below were written for a firm with four areas on, so this firm turns
+    // the other eight off itself; the twelve are checked near the end, once the firm's own choices are removed.
+    await sql(`insert into library_org_areas (org_id, area_key, enabled, retired_at) select '${ids.org}', key, false, now() from library_area_catalog where key not in ('client_intake', 'matter_management', 'billing', 'firm_operations') on conflict (org_id, area_key) do update set enabled = false; select 1`);
     s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
     t = await waitFor(p, "Browse by area", 15000);
     ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelectorAll("h1").length) === 1 && (await $(p, "h1").innerText()) === "Library", "one h1, Library");
     ok(await $(p, "#lib2-tab-playbooks").getAttribute("aria-current") === "page" && await dela(p).locator("#lib2-tab-files").count() === 1, "tabs Playbooks (current) and Files");
     ok(await dela(p).getByLabel("Search playbooks and files", { exact: true }).count() === 1, "one search box, labelled Search playbooks and files");
     ok(await $(p, "#lib2-new").isVisible(), "New playbook for the administrator");
-    for (const a of ["All areas", "Client intake", "Matter management", "Billing", "Firm operations", "Needs an area"]) ok(t.includes(a), "the area list has " + a);
-    ok(!t.includes("People and training"), "an area turned off and unused is not in the list");
+    for (const a of ["All areas", "Client intake & engagement", "Matter management", "Billing & finance", "Firm operations", "Needs an area"]) ok(t.includes(a), "the area list has " + a);
+    ok(!t.includes("HR & training") && !t.includes("Discovery & litigation"), "an area turned off and unused is not in the list");
     ok(await $(p, '.lib2-area[data-area="all"]').getAttribute("aria-current") === "true", "All areas is the current area");
     ok(await $(p, "#lib2-st-ready").getAttribute("aria-pressed") === "true" && await $(p, "#lib2-st-draft").getAttribute("aria-pressed") === "false", "Ready to use is pressed by default");
     let rows = await rowTitles(p);
@@ -118,7 +121,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok(await chipN(p, "ready") === rows.length, "the Ready to use count matches the rows");
     ok(!t.includes("Old archived memo"), "archived playbooks are not in the list");
     const meta = await $(p, `.lib2-row[data-id="${conflict}"] .lib2-meta`).innerText();
-    ok(meta === "Client intake · SOP" || meta.startsWith("Client intake · "), "a row shows Area · Type: " + meta);
+    ok(meta === "Client intake & engagement · SOP" || meta.startsWith("Client intake & engagement · "), "a row shows Area · Type: " + meta);
     ok((await $(p, `.lib2-row[data-id="${conflict}"] .lib2-badge`).innerText()) === "Ready to use", "a row shows its status");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-list.png"), fullPage: true });
 
@@ -207,7 +210,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await $(p, '.lib2-area[data-area="billing"]').click();
     await $(p, "#lib2-new").click();
     t = await waitFor(p, "Draft with DELA");
-    ok(t.includes("New playbook") && t.includes("Import a guide") && t.includes("Record a process") && t.includes("It goes in Billing."), "New playbook offers three ways and names the area it goes in");
+    ok(t.includes("New playbook") && t.includes("Import a guide") && t.includes("Record a process") && t.includes("It goes in Billing & finance."), "New playbook offers three ways and names the area it goes in");
     ok((await active(p)).id === "lib2-page-h", "the focus moves to the page heading");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-new.png"), fullPage: true });
     await $(p, "#lib2-import").click();
@@ -323,7 +326,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       await p.screenshot({ path: path.join(SHOTS, "library-areas-" + w + ".png"), fullPage: true });
     }
     await $(p, "#lib2-area-pick").selectOption("billing");
-    ok(await $(p, "#lib2-area-pick").inputValue() === "billing" && (await $(p, "#lib2-list-h").innerText()) === "Billing", "the narrow choice changes the area");
+    ok(await $(p, "#lib2-area-pick").inputValue() === "billing" && (await $(p, "#lib2-list-h").innerText()) === "Billing & finance", "the narrow choice changes the area");
     await p.setViewportSize({ width: 1200, height: 900 });
     await $(p, '.lib2-area[data-area="all"]').click();
 
@@ -348,7 +351,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await waitSel(p, "#lib2-areas-card");
     t = await $(p, "#lib2-areas-card").innerText();
     ok(t.includes("Client intake") && t.includes("Billing") && t.includes("Used by"), "Library settings has Areas with how much uses each");
-    ok(t.includes("People and training") && t.includes("Risk and compliance") && !(await $(p, "#lib2-on-people_training").isChecked()), "the Areas card lists the whole catalog, with the optional areas off");
+    ok(t.includes("HR & training") && t.includes("Risk & compliance") && t.includes("Transactions & closings") && !(await $(p, "#lib2-on-people_training").isChecked()), "the Areas card lists the whole catalog, with the areas this firm turned off unticked");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-settings.png"), fullPage: true });
     await $(p, "#lib2-on-billing").uncheck();
     await p.waitForFunction(() => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-areas-card"); return c && c.innerText.includes("still use this area"); });
@@ -365,6 +368,17 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     t = await waitFor(p, "Browse by area");
     ok(t.includes("Billing") && t.includes("Turned off"), "an area turned off that playbooks or files use stays in the list, marked Turned off");
     await sql(`delete from library_org_areas where org_id = '${ids.org}'; select 1`);
+    // ---------- Step 113: a firm with nothing saved has the twelve areas, in order, everywhere ----------
+    const TWELVE = ["Client intake & engagement", "Matter management", "Legal research & drafting", "Billing & finance", "Firm operations", "HR & training", "Marketing & business development", "IT & systems", "Discovery & litigation", "Filings & deadlines", "Transactions & closings", "Risk & compliance"];
+    await p.reload();
+    await text(p);
+    await waitFor(p, "Browse by area");
+    const rail = await p.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll(".lib2-area[data-area]"), (b) => b.getAttribute("data-area")));
+    ok(JSON.stringify(rail.filter((k) => k !== "all" && k !== "none" && k !== "")) === JSON.stringify(["client_intake", "matter_management", "legal_research_drafting", "billing", "firm_operations", "people_training", "marketing", "technology_security", "discovery_litigation", "filings_deadlines", "transactions_closings", "risk_compliance"]), "Browse by area lists the twelve areas in order: " + rail.join(","));
+    t = await text(p);
+    for (const a of TWELVE) ok(t.includes(a), "the area list has " + a);
+    ok(!t.includes("&amp;"), "the & in a name is shown as written");
+    await p.screenshot({ path: path.join(SHOTS, "library-twelve-areas.png"), fullPage: true });
     await s.ctx.close();
 
     // ---------- Dark ----------

@@ -5,6 +5,10 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
+## Newest (2026-12-10): step 113, twelve Library areas, all on from the start (migrations 0245 and 0246, database only)
+Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same list for DELA's suggestion and the source files, existing IDs kept. Brief docs/briefs/step-113-twelve-library-areas.md. Built and tested on branch claude/festive-ritchie-677dzl. Release state: see STATUS.md.
+2027 roadmap (Stacey 2026-12-10): revisit the area list after we see how firms use it; let attorneys create their own areas. Turning single areas on or off already exists for the Library administrator (Library settings, "Areas").
+
 ## Newest (2026-12-10): step 112, a fix: a playbook under "Ready to use" opens on its approved version (page code and server function, no migration)
 Stacey 2026-12-10: ENG-03 showed "Ready to use" in the Library and opened as "Draft, Version 4". Cause: approved version 3 is in the older format and the draft is the copy moved to the current format, so no approved version reached the page (3 playbooks on the site). Also fixed: a playbook just opened from "Drafts" opened on the draft again from "Ready to use". Testing: docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md (owner login, looks only). Waiting on Stacey: run that check. Needs work: an approved version in the older format has no export of its own (the draft must be approved first).
 

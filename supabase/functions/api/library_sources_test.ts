@@ -94,6 +94,8 @@ Deno.test("setup", async () => {
   await setSwitch("library_sources", "off");
   [own, ed, vw, other] = [await member(1), await member(2), await member(3), await member(4)];
   org = (await pool.query("select dela_side_org($1, 'attorney') o", [own.id])).rows[0].o;
+  // Step 113: every area starts on, so this firm turns Risk & compliance off itself
+  await pool.query("insert into library_org_areas (org_id, area_key, enabled, retired_at) values ($1, 'risk_compliance', false, now()) on conflict (org_id, area_key) do update set enabled = false", [org]);
   await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member') on conflict do nothing", [org, ed.id, vw.id]);
   await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, 'editor', $4), ($1, $3, 'viewer', $4)", [org, ed.id, vw.id, own.id]);
   fGuide = await file(org, own.id, "Visa matter opening guide.docx", "docx", "matter_management", "GUIDE-TEXT: create the matter, then the folder.");
@@ -247,6 +249,9 @@ Deno.test("switch on: a clear suggestion, free and logged", async () => {
   const ask = sent.filter((x) => x.system.startsWith(AREA_SYSTEM_MARK)).at(-1)!;
   assert(ask.user.includes("Title: Open a visa matter") && ask.user.includes("1. Create the matter in the system"), "the task and its steps go to DELA");
   assert(ask.system.includes("matter_management") && !ask.system.includes("risk_compliance"), "only enabled areas");
+  // Step 113: DELA is given the same twelve areas as the Area box, less any the firm turned off
+  for (const k of ["client_intake", "matter_management", "legal_research_drafting", "billing", "firm_operations", "people_training", "marketing", "technology_security", "discovery_litigation", "filings_deadlines", "transactions_closings"]) assert(ask.system.includes("- " + k + ": "), "DELA is offered " + k);
+  assert(ask.system.includes("Legal research & drafting") && ask.system.includes("HR & training") && ask.system.includes("IT & systems"), "with the names the screens show");
   const u = (await pool.query("select credits, ok, source from ai_usage where person_id = $1 and task = 'area' order by id desc limit 1", [own.id])).rows[0];
   assertEquals(u, { credits: 0, ok: true, source: "lawfecta" });
   // A double click makes one playbook and asks DELA once
