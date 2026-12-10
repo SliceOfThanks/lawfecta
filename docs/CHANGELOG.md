@@ -23,6 +23,23 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-10 · Version meetings card wording · Shorter wording on the transcript tick box
+For: both (attorneys and freelancers)
+Where: Live (www.lawfecta.co)
+
+Summary: The tick box on a scheduled meeting is now one short sentence, so the meeting card is easier to read. Nothing about how meetings or transcripts work has changed.
+
+What is new:
+- Meetings page (attorneys and freelancers): open Meetings at https://www.lawfecta.co/dela?tab=meetings. Under "Scheduled", each meeting card has a tick box above the "Add to my calendar (.ics)" button. It now reads: "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps." The longer wording that followed it was removed from the card.
+
+Things to know:
+- The tick box is optional. The meeting starts whether or not it is ticked.
+- A meeting is transcribed only when both people tick the box. No video or audio is kept.
+- The "Before you join" screen, which opens when you press "Join the meeting", still shows the full details about the transcript.
+- This works the same on every plan.
+
+Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (no change to the article)
+
 ## 2026-12-09 · Version step 111 (database update 0240) · Talent and recommendations show only real members
 For: both (attorneys and freelancers)
 Where: Live (www.lawfecta.co)

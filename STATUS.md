@@ -7,6 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Meetings card wording, 2026-12-10: shorter transcript tick box, IN RELEASE, branch claude/great-shannon-td7p01
+- Stacey 2026-12-10: remove "and to check for payment talk outside Lawfecta. Nothing is transcribed unless both of you tick this." from the tick box on a scheduled meeting card. The card now reads "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps." One line in app/dela-app.js; the "Before you join" screen is unchanged. Test: tests/pw/meetings-test.js (the card has the short wording).
+- Built on the version the site ran (2428a68, branch claude/bold-feynman-okx3ps, merged into this branch). Browser code only, no migration, no server function.
+- GitHub Tests run 48470385405 on 64ec2ca stopped at the rules step: it read the 68 merged commits as new and flagged 951bed9 (another chat's fix, already on the site). The release is the next commit, whose run covers only itself.
+- OPEN, waiting on Stacey (2026-12-10): "the transcript and recording is REQUIRED, they don't get to opt out". Not built. Two questions asked: is a video and audio recording kept or the transcript only, and what happens to someone who will not agree. It changes the rule "Recording only with consent from both people" in CLAUDE.md.
+
 ## Fix, 2026-12-09: support chat off the phone menu (branch claude/funny-bohr-on70gr, no migration, api function unchanged)
 - Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
 - On the DELA page below 900 px the bubble and its pop-up are hidden (app/dela-app.js hcHide, hcMark: only boxes that hold nothing but the chat, never the box with DELA or a website box with other content). "Chat with support" is one line in More (Stacey: no reminder there) and the first row under "More help" on the Help page (with the sensitive data reminder). Closing the chat hides the bubble again (HelpCrunch onChatClose, or the window shrinking back). A reply from the Team: a dot on More and "New reply". A slow chat that arrives after "could not open" is shown within the minute after the tap. Wide screens keep the bubble.

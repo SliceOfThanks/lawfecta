@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.
+
 ## Newest (2026-12-09): fix, the support chat off the phone menu (no migration). Testing: Stacey's ChatGPT check docs/tests/support-chat-chatgpt-prompt.md and her phone check (PILOT_CHECKS SC-1 to SC-7). Needs work: none known. Next: the HelpCrunch greeting line (Stacey, SC-7).
 
 ## Newest (2026-12-04): step 107, fixes from Michelle's freelancer sign-up test, RELEASED (migrations 0226, 0227)
