@@ -1,9 +1,7 @@
 You are checking DELA on the Lawfecta site, www.lawfecta.co. This is steps 109 and 110 together: the count of DELA actions for the month is now a box with a percentage in the menu on the left, above "Settings". Attorneys got it in step 109 and freelancers get the same box in step 110. Each side has its own count. Use only the made-up words in the steps.
 
-Logins (I log in for you each time; ask me when a step says so):
-- test freelancer: stacey+dela-freelancer@lawfecta.com (on the Freelancer Business plan, owns an agency)
-- test attorney: stacey+dela-attorney@lawfecta.com (on the Attorney Pro plan)
-- owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace)
+Login (I log in for you once; ask me when step 1 says so):
+- owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace; the whole test uses this one account)
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -27,9 +25,9 @@ HOW TO WORK (read this first; it saves time and credits)
 
 THE TEST
 
-Group 1. Log in as the test freelancer.
+Group 1. Log in as the owner. This is the only login in this test.
 
-1. Go to: https://www.lawfecta.co/login and ask me to log in as the test freelancer.
+1. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 
 2. The box for a freelancer. Go to: https://www.lawfecta.co/dela?tab=home
    Find: the menu down the left side of the page, near its bottom, just above the line "Settings". If the top bar shows two small buttons "Attorney" and "Freelancer", click "Freelancer" first.
@@ -57,53 +55,34 @@ Group 1. Log in as the test freelancer.
 8. One draft from DELA. Go to: https://www.lawfecta.co/dela?tab=work&gig=b50ef630-2342-4093-a8dc-fd8cfc8faedc
    Find: the title "Answer new client inquiries (test 96b)" at the top. Scroll down to the card titled "Your proposal", the last card on the page. Near the top of that card is a light blue box with a text box and an outlined button "✦ Draft my proposal with DELA".
    Do: click in the text box inside the blue box and type: I can start Monday.  Then click "✦ Draft my proposal with DELA". The words "DELA is writing..." show. Wait up to 60 seconds.
-   Expect: a message in the blue box that starts "DELA drafted:". Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 2 (for example "1 of 1,500 this month" after "0 of 1,500 this month"). The percentage may stay the same because the plan's limit is large.
+   Expect: a message in the blue box that starts "DELA drafted:". Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 2 (for example "1 of 200 this month" after "0 of 200 this month").
    Write down the new grey line word for word.
    Do NOT click "Save draft" and do NOT click the dark red "Send proposal" button.
 
-9. Sign out (round button with your initials at the top right, then "Sign out").
+9. The attorney box. Do: in the top bar, on its right side, click the small button "Attorney". Wait 5 seconds. Then go to: https://www.lawfecta.co/dela?tab=library
+   Find: the menu down the left side of the page, near its bottom, just above the line "Settings".
+   Expect: the left menu is the attorney menu ("Home", "Projects", "Ask DELA", "Library" and so on). The same kind of white box is above "Settings": "DELA actions" in bold, a percentage followed by "used", a thin bar, and one grey line that ends with "this month" (for example "0 of 1,000 this month"). The second number in the grey line is different from the one you wrote down in step 2, because each workspace has its own count.
+   Write down the percentage and the grey line word for word.
 
-Group 2. Log in as the test attorney.
+10. The old line is gone. On the same page, scroll to the very bottom of the page.
+   Expect: there is NO small underlined line that starts with "DELA actions:" at the bottom of the page.
 
-10. Go to: https://www.lawfecta.co/login and ask me to log in as the test attorney.
+11. Click the box. Do: click anywhere on the "DELA actions" box in the left menu.
+    Expect: the page changes to "Subscription". Near the top is a row of four names: "My Subscription", "Usage & Limits", "Compare Plans", "Billing & History", and "Usage & Limits" is the chosen one. Under it is the heading "Your plan usage", and under that "DELA actions this month" with a count that ends "this month". The two numbers in that count are the same as in the grey line you wrote down in step 9.
 
-11. The box for an attorney. Go to: https://www.lawfecta.co/dela?tab=library
-    Find: the menu down the left side of the page, near its bottom, just above the line "Settings".
-    Expect: the same kind of white box: "DELA actions" in bold, a percentage followed by "used", a thin bar, and one grey line that ends with "this month" (for example "0 of 1,000 this month").
-    Write down the percentage and the grey line word for word.
-
-12. The old line is gone. On the same page, scroll to the very bottom of the page.
-    Expect: there is NO small underlined line that starts with "DELA actions:" at the bottom of the page.
-
-13. Click the box. Do: click anywhere on the "DELA actions" box in the left menu.
-    Expect: the page changes to "Subscription". Near the top is a row of four names: "My Subscription", "Usage & Limits", "Compare Plans", "Billing & History", and "Usage & Limits" is the chosen one. Under it is the heading "Your plan usage", and under that "DELA actions this month" with a count that ends "this month". The two numbers in that count are the same as in the grey line you wrote down in step 11.
-
-14. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
+12. One question to DELA. Go to: https://www.lawfecta.co/dela?tab=delegate
     Find: the heading "What would you like to get off your plate?" and the large text box under it.
     Do: click in the text box, type: How do I hand off calendar reminders to an assistant?  Then click the dark red button "Send". Wait up to 60 seconds for DELA's answer.
-    Expect: DELA answers in the chat. Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 11.
+    Expect: DELA answers in the chat. Then look at the "DELA actions" box in the left menu, without reloading the page, and wait 5 seconds: the first number in its grey line is higher than the one you wrote down in step 9.
     Write down the new grey line word for word.
 
-15. Sign out (round button with your initials at the top right, then "Sign out").
+13. Each side keeps its own count. Do: in the top bar, click "Freelancer". Wait 5 seconds.
+    Expect: the left menu changes to the freelancer menu ("Home", "Work", "Earnings" and so on). The "DELA actions" box is still above "Settings", and its grey line is the same as the one you wrote down in step 8. The question in step 12 did not change it.
 
-Group 3. Log in as the owner.
-
-16. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
-
-17. The owner's attorney box. Go to: https://www.lawfecta.co/dela?tab=home
-    Find: the top bar, on its right side, the two small buttons "Attorney" and "Freelancer". Do: click "Attorney".
-    Find: the menu down the left side of the page, just above the line "Settings".
-    Expect: the "DELA actions" box, with a percentage and a grey line that ends "this month". Write down the percentage and the grey line.
-
-18. Each side has its own count. Do: in the top bar, click "Freelancer". Wait 5 seconds.
-    Expect: the left menu changes to the freelancer menu ("Home", "Work", "Earnings" and so on). The "DELA actions" box is still above "Settings", and its grey line now shows the freelancer workspace's own count. The second number is different from the one in step 17 (for example "0 of 200 this month"). Write down the percentage and the grey line.
-    Then do: in the top bar, click "Attorney". Wait 5 seconds.
-    Expect: the box shows the grey line from step 17 again.
-
-19. The two switches. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
+14. The two switches. Go to: https://www.lawfecta.co/dela-admin?tab=switches (this is "Switches" in the left menu, under the heading "PLANS AND SETTINGS").
     Find: press Ctrl+F (Cmd+F on a Mac) and type: percentage meter
     Expect: two lines. One reads "DELA actions as a percentage meter in the sidebar (attorneys)" and the other reads "DELA actions as a percentage meter in the sidebar (freelancers and agencies)". The setting of each is "Access list". Do NOT change them.
 
-20. Sign out (button with the owner's name at the top right, then "Sign out").
+15. Sign out (button with the owner's name at the top right, then "Sign out").
 
-At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from steps 2, 8, 11, 14, 17 and 18, the label from step 5, and anything about the box that was hard to read or confusing.
+At the end, give me the report as described in step 10 of HOW TO WORK, with: the percentage and grey line from steps 2, 8, 9, 12 and 13, the label from step 5, and anything about the box that was hard to read or confusing.

@@ -14,9 +14,9 @@ On the site today (counts from 2026-11-11): 7 accounts, all made up except Stace
 | Account | BD member | What it is |
 |---|---|---|
 | Stacey Lake | 686 | The owner. Kept. |
-| DELA Test Attorney | 687 | Test login |
-| DELA Test Freelancer | 688 | Test login, runs "Roe Test Agency LLC" |
-| (no name) | 690 | hello@legalstacey.com, Stacey's second test login |
+| DELA Test Attorney | 687 | Old test person; the website account is gone (2026-12-09). Not a login. |
+| DELA Test Freelancer | 688 | Old test person; the website account is gone (2026-12-09). Not a login. |
+| (no name) | 690 | Old test person; the website account is gone (2026-12-09). Not a login. |
 | Demo Account | 685 | Has no DELA side |
 | Guide Test Firm (made up) | 999013 | Made by Claude for a test |
 | Sample Freelancer (prepared) | 999000001 | Made by Claude for a test |

@@ -226,6 +226,15 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         (title78 ? `\nTASK: DELEGATE | ${title78} | 1 | Run the conflict search | Search the firm's records and report every hit.\nTASK: KEEP | ${title78} | 2 | Approve the engagement | Decide whether the firm takes the matter.\nTASK: DELEGATE | ${title78} | 77 | A step that is not there | Nothing.\nTASK: DELEGATE | Someone else's manual | 1 | Not attached | Nothing.` : "") } }], usage: { prompt_tokens: 100, completion_tokens: 40 } });
     }
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
+    // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
+    // example: the first two items are "Matter set up", the rest "Intake packet ready for review"
+    if (system.startsWith("You are DELA, helping an attorney turn the freelancer's part of a checklist")) {
+      if (ckMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+      const ids = [...String(body.messages.at(-1).content).matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
+      const groups = [{ name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },
+        { name: "Intake packet ready for review", deliverable: "The intake packet for attorney review.", item_ids: ids.slice(2) }].filter((g) => g.item_ids.length);
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ milestones: groups }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
@@ -242,6 +251,8 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
 // "unsure:<key>,<key>", or "down", with an optional wait in milliseconds after a second colon ("clear:billing:3000").
 // Empty (the default): the request is answered as before, so no other suite changes.
 let areaMode = "";
+// Step 109c: library-checklists-test.js sets "down" with POST /test/ckmode to make the milestone suggestion fail ("" again after)
+let ckMode = "";
 async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> {
   if (!areaMode || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
   const body = JSON.parse(opts.body);
@@ -399,6 +410,7 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     const r = await pool.query(sql);
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
+  if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);

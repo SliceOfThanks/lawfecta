@@ -27,6 +27,8 @@ const SHAPES: Record<DocType, string> = {
   policy: `{"type": "policy", "title": "", "lifecycle": "INT|ENG|MAT|DOC|BIL|CLS|ADM", "high_risk": false, "owner_role": "", "practice_area": "", "jurisdiction": "", "roles": ["role names only"],
  "purpose": "", "scope": "who and what it covers", "rules_must": ["what must happen"], "rules_must_not": ["what must not happen"],
  "exceptions": "when an exception is allowed", "exceptions_role": "the role that approves exceptions", "related_links": [{"label": "", "url": ""}]}`,
+  checklist: `{"type": "checklist", "title": "", "lifecycle": "INT|ENG|MAT|DOC|BIL|CLS|ADM", "high_risk": false, "owner_role": "", "practice_area": "", "jurisdiction": "", "roles": ["role names only"],
+ "items": [{"text": "one short, observable item, starting with a verb", "required": true, "role": "empty for anyone, \"attorney_only\" for a check only an attorney records, or a role name"}]}`,
 };
 
 export const RULES = `Rules you must follow (the firm's document standard):
