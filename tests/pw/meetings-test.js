@@ -205,7 +205,8 @@ async function makeMember(bd, side, plan) {
     s = await open(browser, "DELA-App", 2700, "&tab=meetings"); p = s.page;
     await dela(p).getByRole("button", { name: "Join the meeting", exact: true }).waitFor({ timeout: 20000 });
     ok(await dela(p).getByRole("button", { name: "Join the meeting", exact: true }).count() === 1 && await dela(p).locator('a[href^="dela:"]').count() === 0, "before the start time, Join the meeting is a button that opens the room in the page, not a link");
-    ok((await text(p)).includes("Transcribe this meeting (no video or audio is kept)"), "the meeting card asks about the transcript in the new words");
+    // Stacey 2026-12-10: the transcript tick box is not on the card; it is on "Before you join", required to start the meeting
+    ok(!(await text(p)).includes("Transcribe this meeting"), "the meeting card has no transcript tick box");
     await sql(`update meetings set provider = 'vectera', room_status = 'waiting_for_provider', room_ref = '', room_url_attorney = '', room_url_freelancer = '', start_at = '${was.start_at}', end_at = '${was.end_at}' where id = '${was.id}'; select 1`);
     await s.ctx.close();
 

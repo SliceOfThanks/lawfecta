@@ -3394,7 +3394,7 @@ Menu facts (outside range, lines 21 to 46): attorneys always have "Talent" in th
 - Interactive elements:
   - "← All meetings".
   - "Join the meeting" (blue): opens the meeting room over the page (older rooms open a link in a new tab). While opening: "Opening the room...".
-  - Consent checkbox: "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps, and to check for payment talk outside Lawfecta. Nothing is transcribed unless both of you tick this." plus " You both agreed." Saves on change; toasts "Saved. Nothing is recorded unless you both agree." / "Saved".
+  - Consent checkbox: "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps." plus " You both agreed." Saves on change; toasts "Saved. Nothing is recorded unless you both agree." / "Saved".
   - "Add to my calendar (.ics)": downloads a calendar file.
   - "Change the time": opens the booking panel as "Choose a new time".
   - "Cancel" (red): POP-UP text prompt "Why are you canceling? Both of you are told. Less than N hours before counts as a late cancel."; toasts "Canceled" / "Canceled (late)".
