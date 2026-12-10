@@ -4976,6 +4976,7 @@
     if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
     if (!att && r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
     if (!att && r.articles_on) panels["public"].appendChild(section(articlesEditCard(r), "sec-articles"));
+    if (!att && r.promotions_on) panels["public"].appendChild(section(promotionsEditCard(r), "sec-promotions"));
     // ----- Matching and verification (freelancer), firm and verification (attorney) -----
     var m = panels.match;
     m.appendChild(statusCard(st));
@@ -5630,6 +5631,28 @@
       if (r.articles_min_plan) card.appendChild(h("p", { class: "small", id: "pf-articles-plan", text: "Writing community articles on the Lawfecta website comes with the " + r.articles_min_plan + " membership or higher on the website." }));
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
         r.articles_min_plan ? h("a", { class: "btn small blue", id: "pf-articles-upgrade", href: r.articles_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website") : null, see));
+    }
+    return card;
+  }
+  // Step 112 (Stacey 2026-12-10): "Your promotions" on the profile editor. A promotion is a post on the Lawfecta website
+  // (DELA links to the website's own pages, as for articles); it shows on the profile under Promotions. Same plan rule
+  // on the server (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  function promotionsEditCard(r) {
+    var card = h("div", { class: "card" }, h("h2", { text: "Your promotions" }),
+      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Current promotions show on your profile under Promotions, usually within the hour, and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
+    var see = h("button", { class: "ghost small", type: "button", id: "pf-promotions-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "promotions"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my promotions on my profile");
+    if (r.promotions_write || r.promotions_manage) {
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+        r.promotions_write ? h("a", { class: "btn small blue", id: "pf-promotions-write", href: r.promotions_write, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
+        r.promotions_manage ? h("a", { class: "btn small ghost", id: "pf-promotions-manage", href: r.promotions_manage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null, see));
+      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
+    } else if (r.promotions_min_plan) {
+      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions on the Lawfecta website comes with the " + r.promotions_min_plan + " membership or higher on the website." }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+        h("a", { class: "btn small blue", id: "pf-promotions-upgrade", href: r.promotions_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website"), see));
+    } else {
+      card.appendChild(h("p", { class: "small muted", id: "pf-promotions-soon", text: "Adding a promotion from here is being set up. Your current promotions already show on your profile." }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
     }
     return card;
   }
@@ -12124,6 +12147,7 @@
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
+        promotionsOwn: !!x.promotions_own, promotionsWrite: x.promotions_write, promotionsManage: x.promotions_manage, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };

@@ -1445,8 +1445,13 @@ D.openTab = function (getUrl, onFail, opts) {
     var promos = x.promotions || [];
     var arts = x.articles || null;
     var tab = o.tab || "overview";
-    var TABS = [["overview", "Overview"], ["services", "Services"], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
+    // Step 112 (Stacey 2026-12-10): a Promotions tab. Shown when the member has a current promotion, and always to the
+    // member while editing their own page (o.promotionsOwn), so they can add one; attorneys and the attorney preview
+    // never see an empty one.
+    var promoSelf = self && !!o.promotionsOwn;
+    var TABS = [["overview", "Overview"], ["services", "Services"], ["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
       .filter(function (tb) { return tb[0] !== "portfolio" || self || o.claim || !x.samples_allowed || (x.samples || []).length > 0; })
+      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf || (self && x.promotions_ok === false); })
       .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
     if (!TABS.some(function (tb) { return tb[0] === tab; })) tab = "overview";
     var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
@@ -1532,7 +1537,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (promos.length) {
           var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
           promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.example ? " " : null, exMark(pr.example), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-          pc.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { pick(1, true); } }, "See promotions"));
+          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf("promotions"); if (i >= 0) pick(i, true); } }, "See promotions"));
         }
       },
       services: function () {
@@ -1545,7 +1550,6 @@ D.openTab = function (getUrl, onFail, opts) {
           c.appendChild(svcRow(sv, true, eb));
         });
         if (self && !dirty && o.editPart) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { o.editPart("services", c, add); }); c.appendChild(add); }
-        SECTIONS.promotions();
       },
       experience: function () {
         var left = h("div"), right = h("div");
@@ -1612,8 +1616,16 @@ D.openTab = function (getUrl, onFail, opts) {
         o.loadReviews(box, rv.average);
       },
       promotions: function () {
-        if (!promos.length) return;
         var c = card("Promotions");
+        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
+        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
+          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
+          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
+        if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
+        if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),

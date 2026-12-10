@@ -17,7 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARTICLES = ROOT / "docs" / "help" / "articles"
 # Each wave of articles gets its own seed migration, so a released migration never changes
-SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql"}
+SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql", "13": ROOT / "supabase" / "migrations" / "0251_help_promotions.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

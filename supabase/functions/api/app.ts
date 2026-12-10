@@ -2654,7 +2654,10 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  // Step 112: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
+  const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
+  const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
+  return json(ctx, { ...r, ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
@@ -4287,7 +4290,11 @@ async function freelancerProfile(ctx: Ctx) {
     promo.list = promo.list.map((x) => ({ ...x, title: stripContact(x.title).text, text: stripContact(x.text).text }));
   }
   delete r.bd_member_id;
+  // Step 112: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
+  const isOwn = String(r.person_id) === s.person_id;
+  const promoOwn = isOwn && s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok,
+    ...(promoOwn ? { promotions_own: true, ...(await promotionLinks(ctx, s.person_id)) } : {}),
     ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
 }
 // The author's own links to write and manage articles on the website, only when their plan may write one there
@@ -4298,6 +4305,16 @@ async function articleLinks(ctx: Ctx, person: string) {
   const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: person }).catch(() => null);
   if (!l) return none;
   return { articles_write: String(l.write || ""), articles_manage: String(l.manage || ""), articles_min_plan: l.can_write ? "" : String(l.min_plan || ""), articles_upgrade: l.can_write ? "" : String(l.upgrade || "") };
+}
+
+// Step 112: the member's own links to add and manage promotions on the website, only when their plan may add one
+// (settings bd.promotions_plans, bd.promotions_no_bd_plans, bd.promotions_write_path, bd.promotions_manage_path).
+async function promotionLinks(ctx: Ctx, person: string) {
+  const none = { promotions_write: "", promotions_manage: "", promotions_min_plan: "", promotions_upgrade: "" };
+  if (!person) return none;
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_promotion_links", { p_person: person }).catch(() => null);
+  if (!l) return none;
+  return { promotions_write: String(l.write || ""), promotions_manage: String(l.manage || ""), promotions_min_plan: l.can_write ? "" : String(l.min_plan || ""), promotions_upgrade: l.can_write ? "" : String(l.upgrade || "") };
 }
 
 // ---------- Step 73: team work, with no gig ----------
