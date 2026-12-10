@@ -28,7 +28,7 @@ NUMBERS = ROOT / "docs" / "help" / "helpcrunch" / "numbers.json"
 IMAGES = ROOT / "docs" / "images" / "help"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments"}
+HELD_SWITCHES = {"library_areas", "library_sources", "library_checklists", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments"}
 
 # Category > Section > guides, in the order a reader needs them
 SECTIONS = [
