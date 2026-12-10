@@ -30,19 +30,19 @@ Log in as the owner.
 1. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 
 2. Go to: https://www.lawfecta.co/dela?tab=library
-Find: the list titled "Browse by area", at the left of the page under the "Playbooks" and "Files" tabs.
+Find: the list titled "Browse by area", at the left of the page, under the two words "Playbooks" and "Files" near the top of the page.
 Do: click "Client intake" in that list.
 Expect: the heading "Client intake" at the top of the middle of the page. Under it are three buttons in a row: "Ready to use", "Drafts" and "Needs your review", each with a number. "Ready to use" is the one outlined in dark red.
 
 3. The playbook that opened as a draft before the fix.
 Find: the row "New Family Law Client Intake After Signature" in the list under those three buttons. The word "Workflow" is under its title and a green "Ready to use" label is at its right.
 Do: click that row.
-Expect: a page with a card titled "Approved version 3" near the top. Above the card, the line with small labels says "Workflow", "Approved" and "ENG-03 · Version 3". The row of tabs has "Approved version" outlined in pink, next to "Document". In the card is the notice "A draft (version 4) is in progress. This approved version stays in use until the draft is approved." and a button "Open the draft". Under the card is the notice "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version." and under that the playbook's own words in cards, starting with "Title and outcome". The words "Draft, not approved." are not on the page.
+Expect: a page with a card titled "Approved version 3" near the top. Above the card, the line with small labels says "Workflow", "Approved" and "ENG-03 · Version 3". Just above the card is a row of buttons on the page that starts "Document", "Approved version", "Chat"; "Approved version" is the pink one. In the card is the notice "A draft (version 4) is in progress. This approved version stays in use until the draft is approved." and a button "Open the draft". Under the card is the notice "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version." and under that the playbook's own words in cards, starting with "Title and outcome". The words "Draft, not approved." are not on the page.
 
 4. From the approved version to the draft.
 Find: the card titled "Approved version 3" near the top of the same page.
 Do: click the button "Open the draft" in that card.
-Expect: the line of small labels now says "Workflow", "Draft" and "ENG-03 · Version 4". Under it is a notice that starts "Draft, not approved." and ends with a button "View the approved version". The tab "Document" is outlined in pink.
+Expect: the line of small labels now says "Workflow", "Draft" and "ENG-03 · Version 4". Under it is a notice that starts "Draft, not approved." and ends with a button "View the approved version". In the row of buttons on the page that starts "Document", "Approved version", "Chat", the pink one is now "Document".
 
 5. From the draft back to the approved version.
 Find: the notice that starts "Draft, not approved." near the top of the same page.
