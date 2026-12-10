@@ -23,22 +23,24 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-10 · Version meetings card wording · Shorter wording on the transcript tick box
+## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
 For: both (attorneys and freelancers)
 Where: Live (www.lawfecta.co)
 
-Summary: The tick box on a scheduled meeting is now one short sentence, so the meeting card is easier to read. Nothing about how meetings or transcripts work has changed.
+Summary: Every Lawfecta meeting is now transcribed, so each meeting ends with a written summary and next steps. You agree with one tick on the "Before you join" screen, and the tick is required to start the meeting. The tick box is no longer on the meeting card.
 
 What is new:
-- Meetings page (attorneys and freelancers): open Meetings at https://www.lawfecta.co/dela?tab=meetings. Under "Scheduled", each meeting card has a tick box above the "Add to my calendar (.ics)" button. It now reads: "Transcribe this meeting (no video or audio is kept). DELA's AI reads the transcript to write a summary and next steps." The longer wording that followed it was removed from the card.
+- The tick box moved (attorneys and freelancers): on the Meetings page, https://www.lawfecta.co/dela?tab=meetings, the meeting cards under "Scheduled" no longer have a transcript tick box. The card keeps "Add to my calendar (.ics)", "Change the time", "Cancel" and "Join the meeting".
+- Agree before you join: press "Join the meeting" on the card. The "Before you join" screen opens with one tick box, "Transcribe this meeting (no video or audio is kept)", and under it the words "Required to start the meeting." Tick the box, then press "Continue to the camera and microphone check". The button stays greyed out until the box is ticked.
+- Every meeting has a summary: because both people agree before joining, each meeting is transcribed, and DELA's AI writes the summary and next steps from the transcript.
 
 Things to know:
-- The tick box is optional. The meeting starts whether or not it is ticked.
-- A meeting is transcribed only when both people tick the box. No video or audio is kept.
-- The "Before you join" screen, which opens when you press "Join the meeting", still shows the full details about the transcript.
+- No video or audio is kept. Only the text transcript is kept, and it is deleted 90 days after the meeting. The summary and next steps stay with the meeting.
+- A person who does not tick the box cannot join the meeting.
+- The "Stop transcript" button is no longer in the meeting room.
 - This works the same on every plan.
 
-Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (no change to the article)
+Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (the article still says a transcript is made when both people tick the box; it will be updated to say the tick is required)
 
 ## 2026-12-09 · Version step 111 (database update 0240) · Talent and recommendations show only real members
 For: both (attorneys and freelancers)

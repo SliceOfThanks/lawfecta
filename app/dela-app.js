@@ -14730,7 +14730,7 @@
         var on = x.transcript === "running" || x.transcript === "starting";
         trState.textContent = on ? "This meeting is being transcribed" : "This meeting is not being transcribed";
         trState.style.background = on ? "#21613d" : "#2a3350";
-        stopBtn.hidden = !on;
+        stopBtn.hidden = true;
       }
       paint(st);
       var poll = function () { api.get("/meetings/room-state?id=" + m.id).then(function (x) { if (x.ok && meetingRoomOpen) paint(x); }).catch(function () {}); };
@@ -14772,18 +14772,24 @@
       panel.appendChild(mk("h2", "margin:0 0 8px;font:700 20px/1.3 " + FONT, "Before you join"));
       var lab = mk("label", "display:flex;gap:10px;align-items:flex-start;font-weight:700;cursor:pointer;margin:10px 0 6px");
       var box = document.createElement("input"); box.type = "checkbox"; box.id = "dela-transcribe-box"; box.checked = st.my_consent === true; box.style.cssText = "width:22px;height:22px;flex:0 0 auto;margin-top:1px";
+      box.required = true; box.setAttribute("aria-describedby", "dela-transcribe-required");
       lab.appendChild(box); lab.appendChild(mk("span", "", TRANSCRIBE_LABEL));
       panel.appendChild(lab);
+      var reqLine = mk("p", "margin:0 0 6px;font-weight:700;color:#8b2146", "Required to start the meeting."); reqLine.id = "dela-transcribe-required";
+      panel.appendChild(reqLine);
       panel.appendChild(mk("p", "margin:0 0 6px", TRANSCRIBE_AI));
-      panel.appendChild(mk("p", "margin:0 0 6px;color:#475569", "The meeting is transcribed only when both of you tick this box. If either of you leaves it unticked, nothing is transcribed. Either of you can press \"Stop transcript\" at any time. The transcript is deleted 90 days after the meeting; the summary and next steps stay with the meeting.".replace("90 days", (r.transcript_days || 90) + " days")));
+      panel.appendChild(mk("p", "margin:0 0 6px;color:#475569", "Every Lawfecta meeting is transcribed. Tick the box to agree and start the meeting. The transcript is deleted 90 days after the meeting; the summary and next steps stay with the meeting.".replace("90 days", (r.transcript_days || 90) + " days")));
       var go = mk("button", BTN + ";background:#8b2146;color:#fff;margin-top:8px", "Continue to the camera and microphone check"); go.type = "button";
       var say = mk("p", "margin:8px 0 0;color:#b53b39"); say.setAttribute("role", "alert");
+      var gate = function () { go.disabled = !box.checked; go.style.opacity = box.checked ? "1" : ".5"; go.style.cursor = box.checked ? "pointer" : "not-allowed"; };
+      box.addEventListener("change", gate); gate();
       go.addEventListener("click", function () {
+        if (!box.checked) { say.textContent = "Tick the box to start the meeting."; return; }
         go.disabled = true; say.textContent = "";
         api.post("/meetings/consent", { id: m.id, consent: box.checked }).then(function (x) {
-          if (x.ok === false) { go.disabled = false; say.textContent = "Your choice could not be saved. Try again."; return; }
+          if (x.ok === false) { gate(); say.textContent = "Your choice could not be saved. Try again."; return; }
           poll(); load();
-        }).catch(function () { go.disabled = false; say.textContent = "Your choice could not be saved. Check your connection and try again."; });
+        }).catch(function () { gate(); say.textContent = "Your choice could not be saved. Check your connection and try again."; });
       });
       panel.appendChild(go); panel.appendChild(say);
       room.appendChild(panel);
@@ -14859,9 +14865,7 @@
       else if (m.room_status === "failed") c.appendChild(h("p", { class: "small muted", id: "room-failed", text: "Your meeting room could not be set up yet. DELA keeps trying and the Lawfecta Team has been told. \"Join the meeting\" appears here once the room is ready." }));
       else if (m.room_status !== "ready") c.appendChild(h("p", { class: "small muted", text: "Meeting room not connected yet. The link appears here once Lawfecta's meeting service is connected, and you both get it before the meeting." }));
       else c.appendChild(h("p", { class: "small muted", text: "The room opens at " + timeLabel(m.join_opens_at) + " on " + dayLabel(m.join_opens_at) + "." }));
-      var consent = h("input", { type: "checkbox", checked: m.my_consent });
-      consent.addEventListener("change", function () { api.post("/meetings/consent", { id: m.id, consent: consent.checked }).then(gigOk).then(function () { D.toast(app, consent.checked ? "Saved. Nothing is recorded unless you both agree." : "Saved"); }).catch(talkFail); });
-      c.appendChild(h("label", { style: "display:flex;gap:8px;font-weight:400;margin-top:8px" }, consent, h("span", { text: TRANSCRIBE_LABEL + ". DELA's AI reads the transcript to write a summary and next steps." + (m.both_consent ? " You both agreed." : "") })));
+      // Stacey 2026-12-10: the transcript tick box is only on "Before you join", where it is required to start the meeting
       c.appendChild(h("div", { class: "row", style: "margin-top:8px;flex-wrap:wrap" },
         h("button", { class: "ghost small", type: "button", onclick: function () {
           api.get("/meetings/ics?id=" + m.id).then(gigOk).then(function (x) {
