@@ -1,8 +1,7 @@
 You are checking one fix in DELA on the Lawfecta site, www.lawfecta.co. DELA is the part of Lawfecta where attorneys hand work to freelance paralegals and agencies. The fix: on a phone, the round chat bubble from HelpCrunch (the Lawfecta Team's support chat) and its "What's your question?" pop-up used to cover DELA's bottom menu. On a phone DELA now hides them and offers "Chat with support" instead. You use a computer screen, so the bubble must still show for you, and the new "Chat with support" line on the Help page must open the chat, also when it is clicked twice, clicked while the chat is open, or after the page is reloaded. Do not type anything in the chat: a real person on the Lawfecta Team reads it.
 
-Logins (I log in for you each time; ask me when a step says so):
-- test freelancer: stacey+dela-freelancer@lawfecta.com
-- test attorney: stacey+dela-attorney@lawfecta.com
+Login (I log in for you; ask me when a step says so):
+- owner: stacey@lawfecta.com (it has an Attorney workspace and a Freelancer workspace; you switch between them with the "Attorney" and "Freelancer" buttons on the right of the top bar)
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -24,12 +23,14 @@ HOW TO WORK (read this first; it saves time and credits)
 9. Never type real client information. Use only the made-up details in the steps.
 10. Report one line per step: the step number, PASS or FAIL, and a few words. Add a screenshot only to FAIL lines. At the end, list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Then put the whole report (every step line, the FAIL list and the notes) in a plain text file named DELA-test-report.txt and give me a link to download it.
 
-Group 1. Log in as the test freelancer.
+One group. Log in as the owner.
 
 1. Go to: https://www.lawfecta.co/login
-   Do: stop and ask me to log in as the test freelancer. Wait until I say I'm logged in.
+   Do: stop and ask me to log in as the owner (stacey@lawfecta.com). Wait until I say I'm logged in.
 
 2. Go to: https://www.lawfecta.co/dela?tab=home
+   Find: the top bar, at its right: two buttons side by side, "Attorney" and "Freelancer".
+   Do: click "Freelancer". Wait until the menu on the left shows "Work" and "Earnings".
    Find: the bottom right corner of the browser window.
    Expect: a round chat bubble in the bottom right corner. It may have a small pop-up next to it that says "What's your question?". It does not cover the menu on the left. Write PASS if the bubble is there, and say its color in your report line.
 
@@ -63,23 +64,20 @@ Group 1. Log in as the test freelancer.
     Do: click "Chat with support".
     Expect: the chat window opens, as in step 4. Then close it with its own close or minimize button. Only the round bubble is left in the bottom right corner.
 
-11. Do: sign out (see rule 7 of "How to work").
+11. Go to: https://www.lawfecta.co/dela?tab=home
+    Find: the top bar, at its right: the "Attorney" and "Freelancer" buttons.
+    Do: click "Attorney". Wait until the menu on the left shows "Projects" and "Ask DELA".
 
-Group 2. Log in as the test attorney.
-
-12. Go to: https://www.lawfecta.co/login
-    Do: stop and ask me to log in as the test attorney. Wait until I say I'm logged in.
-
-13. Go to: https://www.lawfecta.co/dela?tab=help
+12. Go to: https://www.lawfecta.co/dela?tab=help
     Find: scroll down to the heading "More help", near the bottom of the page.
     Expect: the first line of the card under it is "Chat with support", with "Opens a chat with the Lawfecta Team. Never type ID numbers, account numbers, health or biometric details, or logins or passwords." under it.
 
-14. Do: click "Chat with support".
+13. Do: click "Chat with support".
     Expect: the HelpCrunch chat window opens. Do not type in it. Close it with its own close or minimize button.
     Expect: the round chat bubble stays in the bottom right corner.
 
-15. Go to: https://www.lawfecta.co/dela?tab=home
+14. Go to: https://www.lawfecta.co/dela?tab=home
     Find: the menu down the left side of the page, then the bottom right corner of the window.
     Expect: the bubble does not cover any line of the left menu, including "Collapse sidebar" at the bottom of the menu.
 
-16. Do: sign out (see rule 7 of "How to work").
+15. Do: sign out (see rule 7 of "How to work").
