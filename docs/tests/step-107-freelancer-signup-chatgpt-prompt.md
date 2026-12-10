@@ -9,7 +9,7 @@ The made-up person (type only these):
 - Freelancer: Lina Castellvi, litigation paralegal, Makati, Philippines. LinkedIn address: https://www.linkedin.com/in/lina-castellvi-107
 
 What was prepared before this test:
-- Before you start, I asked the Lawfecta website's own connector to fix two things in the website's listing form: the last name typed at sign-up now carries over, and "Service areas" accepts places outside the US, has a remote choice and may be left empty.
+- Before this test, the Lawfecta website's own connector checked the listing form. The sign-up and the listing form use the same last name field, so the last name should carry over; this test checks it again. "Service areas" was left as it is: it takes a country, state, city or ZIP, and has no remote choice. This test records what it accepts.
 - When you ask me to create the account, I also fill in the website listing myself: the last name, a profile photo I upload, the place, and this About text: "Litigation paralegal with 6 years of experience supporting US law firms remotely. I draft discovery responses, organize case files and prepare trial binders. I use Clio, Smokeball and Filevine." You cannot upload a photo, so I do it.
 - This new account is NOT a test account: its LinkedIn check waits for the Lawfecta Team, as a real member's does.
 
@@ -37,8 +37,8 @@ Steps
 
 NEW FREELANCER (create the account once; you stay logged in as this account until the last step)
 1. Go to: https://www.lawfecta.co/checkout/free
-   Do: stop and ask me to create the account hello+fl107-1204@legalstacey.com (HOW TO WORK, point 9), with the first name "Lina" and the last name "Castellvi". Also ask me to open the email the website sends, paste its link into this browser's address bar, and fill in the website listing: the photo, the place "Makati, Metro Manila, Philippines", and the About text from the top of this file. Wait until I say "done".
-   Write down: my answers to these three questions, which I give you when I say "done": (a) Was the last name "Castellvi" already in the listing form, or did I have to type it again? (b) Did "Service areas" let me save with a place outside the US, a remote choice, or nothing at all? (c) Did the page after sign-up say "Check your email" in normal letters or "CHECK YOUR EMAIL NOW" in capitals?
+   Do: stop and ask me to create the account hello+fl107-1204@legalstacey.com (HOW TO WORK, point 9), with the first name "Lina" and the last name "Castellvi". Also ask me to open the email the website sends, paste its link into this browser's address bar, and fill in the website listing: the photo, the About text from the top of this file, and under "Service areas" first try saving with it empty, then try the place "Makati, Metro Manila, Philippines". Wait until I say "done".
+   Write down: my answers to these three questions, which I give you when I say "done": (a) Was the last name "Castellvi" already in the listing form, or did I have to type it again? (b1) Did "Service areas" accept "Makati, Metro Manila, Philippines"? (b2) Did the listing save with "Service areas" left empty? (c) Did the page after sign-up say "Check your email" in normal letters or "CHECK YOUR EMAIL NOW" in capitals? (This one is only noted; it is not a failure.)
 2. Go to: https://www.lawfecta.co/dela
    Expect: the page "Get started", the words "Step 1 of 5" and a light blue band "Tell DELA about your work".
    If you see "DELA is not open for your account yet" instead: write the whole message, write FAIL and stop the whole test. Tell me.

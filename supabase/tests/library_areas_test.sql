@@ -204,6 +204,9 @@ begin
   perform t_ok(dela_lib_area_catalog(ed, 'attorney', org) = '[]'::jsonb and dela_lib_area_catalog(vw, 'attorney', org) = '[]'::jsonb, 'an editor and a reader get no catalog');
   perform t_ok(dela_lib_area_catalog(other, 'attorney', org) = '[]'::jsonb, 'another firm gets no catalog');
 
+  -- The documents suite lists only the newest conversions: leave no older-format playbook of this test for the worker
+  update playbooks set doc_type = 'sop' where org_id in (org, org2) and doc_type is null;
+
   -- Leave the switches as they were found
   update feature_switches set state = 'off' where key = 'library_areas';
   update feature_switches set state = v_lib where key = 'playbook_library';
