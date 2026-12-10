@@ -8,6 +8,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 ## Fix, 2026-12-09: support chat off the phone menu, RELEASED (code_version d506796, release record 13, health 200, GitHub Tests run 48424161412; branch claude/funny-bohr-on70gr, no migration, api function unchanged)
+- Stacey 2026-12-10: "it works well" (report on release record 13). No Help Center update for this fix, her choice. Chat closed.
 - THE SITE NOW RUNS d506796. It is 93008f8 (the other chat's version) plus this fix. The check file now uses the owner account only (the old test logins are gone).
 - Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
 - On the DELA page below 900 px the bubble and its pop-up are hidden (app/dela-app.js hcHide, hcMark: only boxes that hold nothing but the chat, never the box with DELA or a website box with other content). "Chat with support" is one line in More (Stacey: no reminder there) and the first row under "More help" on the Help page (with the sensitive data reminder). Closing the chat hides the bubble again (HelpCrunch onChatClose, or the window shrinking back). A reply from the Team: a dot on More and "New reply". A slow chat that arrives after "could not open" is shown within the minute after the tap. Wide screens keep the bubble.
