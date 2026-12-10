@@ -203,6 +203,14 @@ begin
   end;
   perform t_ok(not exists (select 1 from organizations where name = 'Gia Agency LLC'), 'the agency block left nothing behind');
 
+  -- Step 113 (AI review issue 43): a playbook and a file are saved into the new areas and read back
+  select updated_at into t from playbooks where id = pb2;
+  r := dela_pb_area_set(own, 'attorney', pb2, 'discovery_litigation', t);
+  perform t_ok((r->>'ok')::boolean and r->>'area_key' = 'discovery_litigation' and (select area_key from playbooks where id = pb2) = 'discovery_litigation', 'a playbook is filed under Discovery & litigation');
+  r := dela_file_area_set(own, 'attorney', f1, 'transactions_closings');
+  perform t_ok((r->>'changed')::boolean and (select area_key from files where id = f1) = 'transactions_closings', 'a file is filed under Transactions & closings: ' || r::text);
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'filings_deadlines' and (e->>'enabled')::boolean), 'a reader is offered the new areas');
+
   -- Library settings: the whole catalog for the administrator only
   perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 12, 'the administrator gets all twelve areas');
   perform t_ok(dela_lib_area_catalog(ed, 'attorney', org) = '[]'::jsonb and dela_lib_area_catalog(vw, 'attorney', org) = '[]'::jsonb, 'an editor and a reader get no catalog');

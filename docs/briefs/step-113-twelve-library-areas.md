@@ -24,7 +24,7 @@ The twelve, in this order (ID in brackets):
 12. Risk & compliance (risk_compliance, was "Risk and compliance", was off at the start)
 
 ## Where
-https://www.lawfecta.co/dela?tab=library: "Browse by area" on the left, the "Area" box under a playbook's title and on a file, the "Area" box and "Source files (optional)" on the New playbook page, "Suggested by DELA", and the "Areas" card in Library settings.
+https://www.lawfecta.co/dela?tab=library: "Browse by area" on the left (only areas in use), the "Area" box under a playbook's title and on a file, the "Area" box and "Source files (optional)" on the New playbook page, "Suggested by DELA", and the "Areas" card in Library settings.
 
 ## When
 From the release. Nothing for a member to do.
@@ -34,6 +34,9 @@ A firm finds a home for litigation, filing, transactional, research, HR, IT and 
 
 ## How it was built
 The list lives in one table, library_area_catalog. The Area box, "Browse by area", the settings card, DELA's suggestion (it is given the firm's enabled areas with their definitions and examples) and the source files (files of the chosen area) all read it. Migration 0245 adds four rows and updates the names, definitions, examples, order and "starts on" of all twelve. No page code and no server code changed. The source files on New playbook already reload when the area changes (step 109b).
+
+## Added the same day (Stacey 2026-12-10, on seeing the screen)
+"The categories should only show on this screen when there are entries allocated to them." "Browse by area" (and the single "Area" choice on a narrow screen) lists an area only when it holds something on that tab that the person can see: a playbook on "Playbooks", a file on "Files". The area the person is in stays listed, and so does an area turned off that is still in use. The "Area" boxes, New playbook and Library settings still offer every area the firm has on. This is page code (app/dela-app.js, the Library list), so the release also moves the page code.
 
 ## How it could go wrong
 - A firm already turned an area off by hand. Its choice is kept: the migration does not touch library_org_areas.
@@ -61,7 +64,8 @@ No new switch and no new setting. Rides on library_areas (the list) and library_
 Revisit the list after we see how firms use it. Let attorneys create their own areas. Turning single areas on or off for a firm's Library already exists for the Library administrator (Library settings, "Areas").
 
 ## Success looks like
-- A firm with nothing saved sees the twelve names, in order, under "Browse by area" and in the "Area" box.
+- A firm with nothing saved is offered the twelve names, in order, in the "Area" box and in Library settings, all on.
+- "Browse by area" lists only the areas that hold a playbook (on "Files", a file).
 - A playbook that was in "Client intake" shows "Client intake & engagement" and is otherwise unchanged.
 - DELA's suggestion is drawn from the same twelve, less any the firm turned off.
 - Changing the area on New playbook reloads the source files.

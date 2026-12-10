@@ -7,7 +7,7 @@ update help_articles a set title = 'Choose your firm''s Library areas', summary 
 For Library administrators: how to turn areas on and off, what happens to playbooks and files when an area is turned off, and how to clear the "Needs an area" list.
 
 ## What it is
-Areas are the groups on the left of the Library, under **Browse by area**. Each playbook belongs to one area. Files can have an area too.
+Areas are the groups on the left of the Library, under **Browse by area**. Each playbook belongs to one area. Files can have an area too. The list under **Browse by area** shows an area only when it holds a playbook (on the **Files** tab, a file), so empty areas stay out of the way. Every area that is turned on is offered in the **Area** box.
 
 Every firm starts with twelve areas, all turned on:
 - **Client intake & engagement:** inquiry follow-up, initial intake, conflict screening, consultation scheduling, engagement letters and welcoming a new client.
@@ -36,7 +36,7 @@ You choose the areas in **Library settings**, in the card **Areas**. Only Librar
 1. **Open Library settings:** click **Library** in the menu. Scroll to the bottom of the Library page. Under the list of playbooks is a row of links; click **Library settings**, beside **What am I missing?**. If you do not see it, you are not a Library administrator.
 2. **Find the Areas card:** scroll down to the card **Areas**. Each area has a tick box **On** beside its name.
 3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and DELA no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
-4. **Turn an area back on:** tick **On** beside the area. It appears in the list under **Browse by area** at once, and editors can choose it for new playbooks. No playbook changes.
+4. **Turn an area back on:** tick **On** beside the area. Editors can choose it in the **Area** box at once, and it appears under **Browse by area** when its first playbook is saved. No playbook changes.
 5. **Move playbooks out of an area you turned off:** in the Library, click the area under **Browse by area**, open each playbook and choose a new area in the **Area** box under the title.
 6. **Clear "Needs an area":** under **Browse by area**, click **Needs an area**. Open each playbook in the list and choose an area in the **Area** box under the title. When the list is empty, every playbook has a home.
 
@@ -71,6 +71,7 @@ A playbook with no old category has no area. It shows under **Needs an area**, w
 - **"On" ticks itself again:** it is the last area that is on. The card says "Keep at least one area turned on. Turn on another area first." Tick **On** beside another area, then untick this one.
 - **An area you turned off still shows under "Browse by area":** playbooks or files still use it. Move them to another area and it leaves the list.
 - **"Someone changed this a moment ago":** another person changed the same setting or playbook at the same moment. The saved value is shown again. Make your change again if you still want it.
+- **An area is turned on but not under "Browse by area":** nothing is in it yet. Open a playbook and choose the area in the **Area** box under the title; the area then shows in the list.
 - **An area is missing from the Area box on a playbook:** it is turned off. Turn it on in the card **Areas**, or choose another area.
 - **Your firm needs an area that is not on the list:** firms cannot add their own areas yet. Choose the closest area, and tell the Lawfecta Team which area you are missing.
 
@@ -88,7 +89,7 @@ select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a
 For Library administrators: how to turn areas on and off, what happens to playbooks and files when an area is turned off, and how to clear the "Needs an area" list.
 
 ## What it is
-Areas are the groups on the left of the Library, under **Browse by area**. Each playbook belongs to one area. Files can have an area too.
+Areas are the groups on the left of the Library, under **Browse by area**. Each playbook belongs to one area. Files can have an area too. The list under **Browse by area** shows an area only when it holds a playbook (on the **Files** tab, a file), so empty areas stay out of the way. Every area that is turned on is offered in the **Area** box.
 
 Every firm starts with twelve areas, all turned on:
 - **Client intake & engagement:** inquiry follow-up, initial intake, conflict screening, consultation scheduling, engagement letters and welcoming a new client.
@@ -117,7 +118,7 @@ You choose the areas in **Library settings**, in the card **Areas**. Only Librar
 1. **Open Library settings:** click **Library** in the menu. Scroll to the bottom of the Library page. Under the list of playbooks is a row of links; click **Library settings**, beside **What am I missing?**. If you do not see it, you are not a Library administrator.
 2. **Find the Areas card:** scroll down to the card **Areas**. Each area has a tick box **On** beside its name.
 3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and DELA no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
-4. **Turn an area back on:** tick **On** beside the area. It appears in the list under **Browse by area** at once, and editors can choose it for new playbooks. No playbook changes.
+4. **Turn an area back on:** tick **On** beside the area. Editors can choose it in the **Area** box at once, and it appears under **Browse by area** when its first playbook is saved. No playbook changes.
 5. **Move playbooks out of an area you turned off:** in the Library, click the area under **Browse by area**, open each playbook and choose a new area in the **Area** box under the title.
 6. **Clear "Needs an area":** under **Browse by area**, click **Needs an area**. Open each playbook in the list and choose an area in the **Area** box under the title. When the list is empty, every playbook has a home.
 
@@ -152,6 +153,7 @@ A playbook with no old category has no area. It shows under **Needs an area**, w
 - **"On" ticks itself again:** it is the last area that is on. The card says "Keep at least one area turned on. Turn on another area first." Tick **On** beside another area, then untick this one.
 - **An area you turned off still shows under "Browse by area":** playbooks or files still use it. Move them to another area and it leaves the list.
 - **"Someone changed this a moment ago":** another person changed the same setting or playbook at the same moment. The saved value is shown again. Make your change again if you still want it.
+- **An area is turned on but not under "Browse by area":** nothing is in it yet. Open a playbook and choose the area in the **Area** box under the title; the area then shows in the list.
 - **An area is missing from the Area box on a playbook:** it is turned off. Turn it on in the card **Areas**, or choose another area.
 - **Your firm needs an area that is not on the list:** firms cannot add their own areas yet. Choose the closest area, and tell the Lawfecta Team which area you are missing.
 
@@ -174,7 +176,7 @@ The **Library** holds your firm''s playbooks and the files that support them. Un
 - Two tabs sit under the title on the left: **Playbooks** and **Files**.
 - The search box **Search playbooks and files** sits on the right, level with the tabs. It searches both tabs at once.
 - The button **New playbook** sits at the top right.
-- On the left, under **Browse by area**, is the list of your firm''s areas. **All areas** is at the top. A firm starts with twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
+- On the left, under **Browse by area**, is the list of the areas your firm has playbooks in. **All areas** is at the top. An area shows in this list once it holds a playbook (on the **Files** tab, once it holds a file), so the list stays short. A firm starts with twelve areas to choose from: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
 - Above the list of playbooks are three status buttons, each with a count: **Ready to use**, **Drafts** and **Needs your review**.
 
 Every playbook belongs to one area. A file can have an area too, but it does not need one.
@@ -240,7 +242,7 @@ The **Library** holds your firm''s playbooks and the files that support them. Un
 - Two tabs sit under the title on the left: **Playbooks** and **Files**.
 - The search box **Search playbooks and files** sits on the right, level with the tabs. It searches both tabs at once.
 - The button **New playbook** sits at the top right.
-- On the left, under **Browse by area**, is the list of your firm''s areas. **All areas** is at the top. A firm starts with twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
+- On the left, under **Browse by area**, is the list of the areas your firm has playbooks in. **All areas** is at the top. An area shows in this list once it holds a playbook (on the **Files** tab, once it holds a file), so the list stays short. A firm starts with twelve areas to choose from: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
 - Above the list of playbooks are three status buttons, each with a count: **Ready to use**, **Drafts** and **Needs your review**.
 
 Every playbook belongs to one area. A file can have an area too, but it does not need one.

@@ -7033,6 +7033,12 @@
       // The area list: the firm's enabled areas in catalog order, then areas turned off that playbooks or files still use
       // (the server sends an area turned off only while something uses it)
       var areas = (L.areas || []).filter(function (a) { return a.enabled; }).concat((L.areas || []).filter(function (a) { return !a.enabled; }));
+      // Step 113 (Stacey 2026-12-10): an area is listed only when it holds something on this tab that this person can
+      // see: a playbook on Playbooks, a file on Files. An area turned off is sent only while something uses it, so it
+      // stays, and so does the area the person is in. The Area boxes and Library settings still offer every area the firm has on.
+      var used = {};
+      (ar.tab === "files" ? files : live).forEach(function (x) { if (x.area_key) used[x.area_key] = true; });
+      areas = areas.filter(function (a) { return used[a.key] || !a.enabled || a.key === ar.area; });
       var noArea = editors && live.some(function (p) { return !p.area_key; });
       if (ar.area === "none" ? !noArea : ar.area !== "all" && !areas.some(function (a) { return a.key === ar.area; })) ar.area = "all";
       var items = [["all", "All areas", false]].concat(areas.map(function (a) { return [a.key, a.label, !a.enabled]; })).concat(noArea ? [["none", "Needs an area", false]] : []);

@@ -13,7 +13,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
-let areaMode: "clear" | "ambiguous" | "down" | "junk" | "intake" = "clear";
+let areaMode: "clear" | "ambiguous" | "down" | "junk" | "intake" | "research" | "off" = "clear";
 // How long the area stand-in waits before it answers (0: at once). A wait stops when the request is cancelled.
 let areaDelayMs = 0;
 let areaAborts = 0;
@@ -44,6 +44,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (areaMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
     if (areaMode === "junk") return answer("I think it is about matters.");
     if (areaMode === "ambiguous") return answer("```json\n{\"area\": \"\", \"confidence\": \"ambiguous\", \"options\": [\"billing\", \"client_intake\"], \"reason\": \"Could be either.\"}\n```");
+    if (areaMode === "research") return answer("{\"area\": \"legal_research_drafting\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It is research for a memo.\"}");
+    if (areaMode === "off") return answer("{\"area\": \"risk_compliance\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"A policy check.\"}");
     if (areaMode === "intake") return answer("{\"area\": \"client_intake\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It starts with a new client.\"}");
     return answer("{\"area\": \"matter_management\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It opens a matter.\"}");
   }
@@ -258,6 +260,21 @@ Deno.test("switch on: a clear suggestion, free and logged", async () => {
   const again = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-clear", description: "Open a visa matter" })).body;
   assertEquals([again.duplicate, again.id, again.area.key], [true, r.id, "matter_management"]);
   assertEquals(areaCalls(), n + 1);
+  // Step 113 (AI review issue 43): DELA may answer one of the four new areas, and the playbook is saved there as DELA's
+  areaMode = "research";
+  const rs = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-research", description: "Write a research memo" })).body;
+  assertEquals([rs.area.key, rs.area.method], ["legal_research_drafting", "ai"]);
+  assertEquals((await pool.query("select area_key, area_method from playbooks where id = $1", [rs.id])).rows[0], { area_key: "legal_research_drafting", area_method: "ai" });
+  // A person files a playbook under another new area by hand; a file too
+  const rsNow = (await call("GET", "/playbooks/get?id=" + rs.id, own.token)).body;
+  const moved = (await call("POST", "/playbooks/area", own.token, { id: rs.id, key: "discovery_litigation", expected: rsNow.playbook.updated_at })).body;
+  assertEquals([moved.ok, moved.changed, moved.area_key], [true, true, "discovery_litigation"]);
+  // An area this firm turned off is never taken from DELA, even when DELA names it
+  areaMode = "off";
+  const ro = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-off", description: "Check the policy" })).body;
+  assert(ro.ok && (!ro.area || !ro.area.key), "an area the firm turned off is not used: " + JSON.stringify(ro.area));
+  assertEquals((await pool.query("select area_key from playbooks where id = $1", [ro.id])).rows[0].area_key, null);
+  areaMode = "clear";
   // A late suggestion after a manual choice is refused
   const cur = (await call("GET", "/playbooks/get?id=" + r.id, own.token)).body;
   assertEquals((await call("POST", "/playbooks/area", ed.token, { id: r.id, key: "billing", expected: cur.playbook.updated_at })).body.area_method, "manual");

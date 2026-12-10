@@ -18,7 +18,7 @@ The **Library** holds your firm's playbooks and the files that support them. Und
 - Two tabs sit under the title on the left: **Playbooks** and **Files**.
 - The search box **Search playbooks and files** sits on the right, level with the tabs. It searches both tabs at once.
 - The button **New playbook** sits at the top right.
-- On the left, under **Browse by area**, is the list of your firm's areas. **All areas** is at the top. A firm starts with twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
+- On the left, under **Browse by area**, is the list of the areas your firm has playbooks in. **All areas** is at the top. An area shows in this list once it holds a playbook (on the **Files** tab, once it holds a file), so the list stays short. A firm starts with twelve areas to choose from: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. A Library administrator can turn off the ones the firm does not use.
 - Above the list of playbooks are three status buttons, each with a count: **Ready to use**, **Drafts** and **Needs your review**.
 
 Every playbook belongs to one area. A file can have an area too, but it does not need one.

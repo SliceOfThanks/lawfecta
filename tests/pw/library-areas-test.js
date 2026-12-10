@@ -325,8 +325,11 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       ok(over <= 0, w + "px: no sideways scrolling (" + over + ")");
       await p.screenshot({ path: path.join(SHOTS, "library-areas-" + w + ".png"), fullPage: true });
     }
-    await $(p, "#lib2-area-pick").selectOption("billing");
-    ok(await $(p, "#lib2-area-pick").inputValue() === "billing" && (await $(p, "#lib2-list-h").innerText()) === "Billing & finance", "the narrow choice changes the area");
+    // Step 113: the narrow choice also offers only areas that hold something on this tab
+    await $(p, "#lib2-area-pick").selectOption("all");
+    ok(await p.evaluate(() => ![].some.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll("#lib2-area-pick option"), (o) => o.value === "discovery_litigation")), "the narrow choice leaves out an empty area");
+    await $(p, "#lib2-area-pick").selectOption("client_intake");
+    ok(await $(p, "#lib2-area-pick").inputValue() === "client_intake" && (await $(p, "#lib2-list-h").innerText()) === "Client intake & engagement", "the narrow choice changes the area");
     await p.setViewportSize({ width: 1200, height: 900 });
     await $(p, '.lib2-area[data-area="all"]').click();
 
@@ -373,11 +376,31 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await p.reload();
     await text(p);
     await waitFor(p, "Browse by area");
-    const rail = await p.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll(".lib2-area[data-area]"), (b) => b.getAttribute("data-area")));
-    ok(JSON.stringify(rail.filter((k) => k !== "all" && k !== "none" && k !== "")) === JSON.stringify(["client_intake", "matter_management", "legal_research_drafting", "billing", "firm_operations", "people_training", "marketing", "technology_security", "discovery_litigation", "filings_deadlines", "transactions_closings", "risk_compliance"]), "Browse by area lists the twelve areas in order: " + rail.join(","));
-    t = await text(p);
-    for (const a of TWELVE) ok(t.includes(a), "the area list has " + a);
-    ok(!t.includes("&amp;"), "the & in a name is shown as written");
+    const KEYS = ["client_intake", "matter_management", "legal_research_drafting", "billing", "firm_operations", "people_training", "marketing", "technology_security", "discovery_litigation", "filings_deadlines", "transactions_closings", "risk_compliance"];
+    const railKeys = () => p.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll(".lib2-area[data-area]"), (b) => b.getAttribute("data-area")).filter((k) => k !== "all" && k !== "none"));
+    const usedNow = (await sql(`select distinct area_key k from playbooks where org_id = '${ids.org}' and status not in ('trash', 'archived') and area_key is not null`)).map((r) => r.k);
+    let rail = await railKeys();
+    ok(rail.length > 0 && JSON.stringify(rail) === JSON.stringify(KEYS.filter((k) => usedNow.includes(k))), "Browse by area on the Playbooks tab lists only the areas that hold a playbook, in catalog order: " + rail.join(","));
+    t = await $(p, ".lib2-rail").innerText();
+    ok(!t.includes("Discovery & litigation") && !t.includes("HR & training"), "an area that is on but empty is not in the list");
+    ok(!(await text(p)).includes("&amp;"), "the & in a name is shown as written");
+    // Every area is still offered where an area is chosen: Library settings lists the twelve, all on
+    await $(p, "#lib2-settings").click();
+    await waitSel(p, "#lib2-areas-card");
+    t = await $(p, "#lib2-areas-card").innerText();
+    for (const a of TWELVE) ok(t.includes(a), "Library settings lists " + a);
+    ok((await p.evaluate((keys) => keys.every((k) => { const c = document.querySelector(".dela-host").shadowRoot.querySelector("#lib2-on-" + k); return c && c.checked; }), KEYS)), "all twelve are on for a firm with nothing saved");
+    // A playbook moved into an empty area brings that area into the list
+    await sql(`update playbooks set area_key = 'discovery_litigation' where id = (select id from playbooks where org_id = '${ids.org}' and status not in ('trash', 'archived') and area_key = 'client_intake' order by created_at limit 1); select 1`);
+    await p.reload();
+    await text(p);
+    await waitFor(p, "Browse by area");
+    rail = await railKeys();
+    ok(rail.includes("discovery_litigation") && (await $(p, ".lib2-rail").innerText()).includes("Discovery & litigation"), "an area appears in the list once a playbook is in it: " + rail.join(","));
+    await sql(`update playbooks set area_key = 'client_intake' where org_id = '${ids.org}' and area_key = 'discovery_litigation'; select 1`);
+    await p.reload();
+    await text(p);
+    await waitFor(p, "Browse by area");
     await p.screenshot({ path: path.join(SHOTS, "library-twelve-areas.png"), fullPage: true });
     await s.ctx.close();
 
@@ -413,7 +436,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     // ---------- Fix (review 2026-12-08): "New playbook" with an area chosen starts the playbook in that area ----------
     s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
     await waitFor(p, "Browse by area", 15000);
-    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, '.lib2-area[data-area="firm_operations"]').click();
     await $(p, "#lib2-new").click();
     await $(p, "#lib2-draft").click();
     await waitFor(p, "I know which type I want");
@@ -425,7 +448,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await click(p, "Draft it with DELA");
     let end2 = Date.now() + 20000, made = [];
     while (Date.now() < end2) { made = await sql("select area_key, area_method from playbooks where title = 'Send the monthly statements' and org_id = '" + ids.org + "'"); if (made.length && made[0].area_key) break; await p.waitForTimeout(400); }
-    ok(made.length === 1 && made[0].area_key === "billing" && made[0].area_method === "carried", "a playbook started with Billing chosen goes into Billing (" + JSON.stringify(made) + ")");
+    ok(made.length === 1 && made[0].area_key === "firm_operations" && made[0].area_method === "carried", "a playbook started with Firm operations chosen goes into Firm operations (" + JSON.stringify(made) + ")");
     await s.ctx.close();
 
     // ---------- The Ask DELA pages (new layout and workspace switches) ----------
@@ -433,7 +456,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     // Fix (review 2026-12-08): leaving the Library ends the "New playbook" flow; opening another playbook later does not get the area
     s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
     await waitFor(p, "Browse by area", 15000);
-    await $(p, '.lib2-area[data-area="billing"]').click();
+    await $(p, '.lib2-area[data-area="firm_operations"]').click();
     await $(p, "#lib2-new").click();
     await $(p, "#lib2-draft").click();
     await waitFor(p, "I know which type I want");

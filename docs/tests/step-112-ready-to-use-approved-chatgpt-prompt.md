@@ -31,8 +31,8 @@ Log in as the owner.
 
 2. Go to: https://www.lawfecta.co/dela?tab=library
 Find: the list titled "Browse by area", at the left of the page under the "Playbooks" and "Files" tabs.
-Do: click "Client intake" in that list.
-Expect: the heading "Client intake" at the top of the middle of the page. Under it are three buttons in a row: "Ready to use", "Drafts" and "Needs your review", each with a number. "Ready to use" is the one outlined in dark red.
+Do: click "Client intake & engagement" in that list.
+Expect: the heading "Client intake & engagement" at the top of the middle of the page. Under it are three buttons in a row: "Ready to use", "Drafts" and "Needs your review", each with a number. "Ready to use" is the one outlined in dark red.
 
 3. The playbook that opened as a draft before the fix.
 Find: the row "New Family Law Client Intake After Signature" in the list under those three buttons. The word "Workflow" is under its title and a green "Ready to use" label is at its right.
@@ -50,22 +50,22 @@ Do: click the button "View the approved version" at the end of that notice.
 Expect: the card titled "Approved version 3" again, and the small labels say "Approved" and "ENG-03 · Version 3".
 
 6. Open the draft from "Drafts", then the approved version from "Ready to use".
-Find: the line of links at the very top of the page: "Library / Client intake / New Family Law Client Intake After Signature".
-Do: click "Client intake" in that line. Then click the button "Drafts" under the heading "Client intake". Then click the row "New Family Law Client Intake After Signature".
+Find: the line of links at the very top of the page: "Library / Client intake & engagement / New Family Law Client Intake After Signature".
+Do: click "Client intake & engagement" in that line. Then click the button "Drafts" under the heading "Client intake & engagement". Then click the row "New Family Law Client Intake After Signature".
 Expect: the draft opens: the small labels say "Draft" and "ENG-03 · Version 4", and the notice starts "Draft, not approved."
 
 7. Find: the line of links at the very top of the page.
-Do: click "Client intake" in that line. Then click the button "Ready to use" under the heading "Client intake". Then click the row "New Family Law Client Intake After Signature".
+Do: click "Client intake & engagement" in that line. Then click the button "Ready to use" under the heading "Client intake & engagement". Then click the row "New Family Law Client Intake After Signature".
 Expect: the card titled "Approved version 3", and the small labels say "Approved" and "ENG-03 · Version 3". The words "Draft, not approved." are not on the page.
 
 8. A playbook whose approved version is in the current format and has a draft.
 Find: the line of links at the very top of the page.
-Do: click "Client intake" in that line. Then click the row "Build the document checklist from questionnaire answers" in the list under "Ready to use".
+Do: click "Client intake & engagement" in that line. Then click the row "Build the document checklist from questionnaire answers" in the list under "Ready to use".
 Expect: a card titled "Approved version 2", with the notice "A draft (version 3) is in progress. This approved version stays in use until the draft is approved.", a button "Open the draft" and a line that starts "Export the approved version:". The small labels say "Approved" and "INT-03 · Version 2". There is no notice about DELA's older format.
 
 9. A playbook that is approved and has no draft.
 Find: the line of links at the very top of the page.
-Do: click "Client intake" in that line. Then click the row "Run a Conflict Check" in the list under "Ready to use".
+Do: click "Client intake & engagement" in that line. Then click the row "Run a Conflict Check" in the list under "Ready to use".
 Expect: a green notice near the top that starts "Approved version 5, in use." The small labels say "Approved" and "INT-01 · Version 5". The words "Draft, not approved." are not on the page.
 
 10. The second playbook with an approved version in the older format.
