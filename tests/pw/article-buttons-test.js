@@ -47,6 +47,29 @@ async function render(page, own, x, o) {
   check(!r.write && !r.manage && !r.plan, "someone else's profile: neither the buttons nor the plan note");
   check(r.text.includes("How I build a chronology"), "their articles still show");
 
+  // Step 112 (Stacey 2026-12-10): with the article editor on, both buttons open DELA's own screens, never the website's
+  await page.setContent("<div id='host'></div>");
+  await page.addScriptTag({ content: core });
+  const ed = await page.evaluate(() => {
+    const host = document.getElementById("host"), calls = [];
+    window.DELA.profilePage(host, { name: "Pat Nurse", person_id: "p1", services: [], articles_ok: true, articles: [
+      { title: "My routine", text: "Why\nI check", at: "2026-12-01", body: "## Why\nI check **daily**.\n\n!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n\n![desk](art:11111111-2222-3333-4444-555555555555.png)",
+        images: { "art:11111111-2222-3333-4444-555555555555.png": "https://api.test/articles/picture?p=x&f=11111111-2222-3333-4444-555555555555.png" } }] },
+      { own: true, tab: "articles", articlesWrite: "/account/articles/add", articlesManage: "/account/articles/view", articleEditor: (id) => calls.push("write:" + id), articleManage: () => calls.push("manage") });
+    const w = host.querySelector("#tp-article-write"), m = host.querySelector("#tp-article-manage");
+    w.click(); m.click();
+    const links = [...host.querySelectorAll("a")].map((a) => a.getAttribute("href") || "");
+    return { wTag: w.tagName, wText: w.textContent, mText: m.textContent, calls, links, h3: host.querySelector(".tp-art-body h3") && host.querySelector(".tp-art-body h3").textContent,
+      strong: host.querySelector(".tp-art-body strong") && host.querySelector(".tp-art-body strong").textContent, frame: host.querySelector(".tp-art-body iframe") && host.querySelector(".tp-art-body iframe").getAttribute("src"),
+      img: host.querySelector(".tp-art-body img") && host.querySelector(".tp-art-body img").getAttribute("src") };
+  });
+  check(ed.wTag === "BUTTON" && ed.wText === "Write an article" && ed.mText === "Manage my articles", "editor on: two DELA buttons, no website link");
+  check(ed.calls.join(",") === "write:,manage", "they open DELA's editor and the list (" + ed.calls + ")");
+  check(!ed.links.some((x) => x.indexOf("/account") >= 0), "no link to the website's member area");
+  check(ed.h3 === "Why" && ed.strong === "daily", "an article written in DELA shows its heading and bold words");
+  check(ed.frame === "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "its video plays on the profile");
+  check(ed.img && ed.img.indexOf("https://api.test/articles/picture") === 0, "its picture shows");
+
   await browser.close();
   console.log(failed ? failed + " failed" : "all passed");
   process.exit(failed ? 1 : 0);

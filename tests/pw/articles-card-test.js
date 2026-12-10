@@ -44,7 +44,7 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
 (async () => {
   const browser = await chromium.launch();
   try {
-    await sql(`update feature_switches set state = 'everyone' where key in ('profiles', 'community');
+    await sql(`update feature_switches set state = 'everyone' where key in ('profiles', 'community'); update feature_switches set state = 'off' where key = 'article_editor';
       insert into people (bd_member_id, display_name, email) values (2601, 'Ada Articles', 'ada@login.invalid'), (2602, 'Fay Free', 'fay@login.invalid'), (2603, 'Abe Attorney', 'abe@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = 2601), 'freelancer', 'fl_plus', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = 2602), 'freelancer', 'fl_plus', 'staff_grant');
@@ -75,6 +75,66 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     ok(await attr(p, "#pf-articles-upgrade", "href") === "/account/upgrade" && await attr(p, "#pf-articles-write", "href") === null, "an upgrade button, no write button");
     ok(await attr(p, "#pf-articles-see", "id") === "pf-articles-see", "See my articles on my profile is still there");
     await s.ctx.close();
+
+    // ---------- Step 112 (Stacey 2026-12-10): the article editor in DELA, never the website's member area ----------
+    const before = (await sql("select state from feature_switches where key = 'article_editor'"))[0].state;
+    await sql(`update feature_switches set state = 'everyone' where key in ('article_editor');
+      insert into people (bd_member_id, display_name, email) values (2604, 'Eve Editor', 'eve@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = 2604), 'freelancer', 'fl_pro', 'staff_grant');
+      insert into access_list (bd_member_id, channel) values (2604, 'access') on conflict do nothing; select 1`);
+    s = await open(browser, 2604, "", "tab=profile");
+    p = s.page;
+    t = await waitFor(p, "My articles");
+    ok(t.includes("DELA publishes them on the Lawfecta website") && await attr(p, "#pf-articles-write", "href") === null && await attr(p, "#pf-articles-manage", "id") === null, "editor on: Write an article is a DELA button, no website link");
+    ok(t.includes("How I organize a family law file") && t.includes("Written on the website before DELA had its editor"), "an article written on the website before is in the list");
+    await dela(p).locator("#pf-articles-write").click();
+    t = await waitFor(p, "Write an article");
+    ok(p.url().includes("write=new"), "the address names the editor");
+    await dela(p).locator("#art-title").fill("How I keep the calendar right");
+    const rich = dela(p).locator("#art-rich");
+    await rich.click();
+    await p.keyboard.type("Why it matters");
+    await dela(p).locator("button[aria-label='Heading']").click();
+    await p.keyboard.press("End"); await p.keyboard.press("Enter");
+    await p.keyboard.type("I check the docket every morning before lunch.");
+    await dela(p).locator("button[aria-label='Add a video']").click();
+    await dela(p).locator("#md-vid-in").fill("https://example.com/not-a-video");
+    await dela(p).locator("#md-vid-add").click();
+    t = await waitFor(p, "Use a link to a YouTube, Vimeo or Loom video");
+    ok(true, "a link that is not a video is refused");
+    await dela(p).locator("#md-vid-in").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await dela(p).locator("#md-vid-add").click();
+    t = await waitFor(p, "YouTube video");
+    if (process.env.SHOTS) await (await p.evaluateHandle(() => document.querySelector(".dela-host").shadowRoot.querySelector("#art-ed"))).asElement().screenshot({ path: path.join(process.env.SHOTS, "article-editor.png") });
+    await dela(p).locator("#art-preview-btn").click();
+    ok(await p.evaluate(() => !!document.querySelector(".dela-host").shadowRoot.querySelector("#art-preview iframe")), "Preview shows the video player");
+    await dela(p).locator("#art-publish").click();
+    t = await waitFor(p, "My articles");
+    let row = (await sql("select a.status, a.body, a.bd_post_id from member_articles a join people x on x.id = a.person_id where x.bd_member_id = 2604 and a.title = 'How I keep the calendar right'"))[0];
+    ok(row && row.status === "published" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
+    ok(!p.url().includes("write="), "back on the profile, the address is the profile's");
+    await dela(p).locator("button[aria-label='Edit How I keep the calendar right']").click();
+    t = await waitFor(p, "Edit article");
+    ok(t.includes("This article is published") && await attr(p, "#art-draft", "id") === null, "a published article: Publish changes, no Save draft");
+    await dela(p).locator("#art-title").fill("How I keep the calendar right, every day");
+    await dela(p).locator("#art-publish").click();
+    t = await waitFor(p, "How I keep the calendar right, every day");
+    await dela(p).locator("button[aria-label='Take down How I keep the calendar right, every day']").click();
+    t = await waitFor(p, "Taken down");
+    await dela(p).locator("button[aria-label='Delete How I keep the calendar right, every day']").click();
+    t = await waitFor(p, "It comes off the website and off your list");
+    await dela(p).locator("button[aria-label='Yes, delete How I keep the calendar right, every day']").click();
+    await p.waitForTimeout(1500);
+    t = await waitFor(p, "My articles");
+    ok(!t.includes("How I keep the calendar right, every day"), "deleted: gone from the list");
+    await dela(p).locator("#pf-articles-see").click();
+    t = await waitFor(p, "Editing your profile");
+    ok(await attr(p, "#tp-article-write", "href") === null && t.includes("Manage my articles"), "the profile's Articles tab: DELA buttons");
+    await dela(p).locator("#tp-article-write").click();
+    t = await waitFor(p, "Write an article");
+    ok(await attr(p, "#art-title", "id") === "art-title", "Write an article on the Articles tab opens the editor");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = '${before}' where key = 'article_editor'; select 1`);
 
     // ---------- An attorney: no card ----------
     s = await open(browser, 2603, "", "tab=profile");

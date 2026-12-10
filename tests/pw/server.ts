@@ -17,6 +17,8 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
+// Step 112 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+const bdArts: Array<Record<string, string>> = [];
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server
 const objects = new Map<string, Uint8Array>();
@@ -286,7 +288,16 @@ const deps = {
       if (uu.pathname.endsWith("/create")) { const row: Record<string, string> = { id: String(900000 + bdFavs.length + 1) }; for (const k of ["userId", "ownerId", "postId", "dataType", "featureId", "checked"]) row[k] = form.get(k) ?? ""; bdFavs.push(row); return Response.json({ status: "success", message: row }); }
       if (uu.pathname.endsWith("/delete")) { const i = bdFavs.findIndex((x) => x.id === form.get("id")); if (i >= 0) bdFavs.splice(i, 1); return Response.json({ status: "success", message: "users_favorite record was deleted" }); }
     }
+    if (u.includes("/api/v2/data_posts/create") || u.includes("/api/v2/data_posts/update")) {
+      const form = Object.fromEntries(new URLSearchParams(String(opts.body ?? "")));
+      if (u.includes("/create")) { const row = { ...form, post_id: String(880000 + bdArts.length + 1) }; bdArts.push(row); return Response.json({ status: "success", message: row }); }
+      const row = bdArts.find((x) => x.post_id === form.post_id);
+      if (!row) return Response.json({ status: "error", message: "data_posts not found" }, { status: 404 });
+      Object.assign(row, form); return Response.json({ status: "success", message: row });
+    }
     // The website's posts of a member (step 18 part 2): one live promotion (post type 7) and one blog article
+    if (u.includes("/api/v2/data_posts/get") && new URL(u).searchParams.get("property") === "user_id" && bdArts.some((x) => x.user_id === new URL(u).searchParams.get("property_value")))
+      return Response.json({ status: "success", message: bdArts.filter((x) => x.user_id === new URL(u).searchParams.get("property_value")) });
     if (u.includes("/api/v2/data_posts/get")) { const uid = new URL(u).searchParams.get("property_value");
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
       // Step 84 (master-test.js): events of the Event post type, as the website sends its days and times

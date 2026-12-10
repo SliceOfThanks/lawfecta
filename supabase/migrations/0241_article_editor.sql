@@ -1,0 +1,231 @@
+-- Step 112 (docs/briefs/step-112-article-editor.md), Stacey 2026-12-10: members write and edit community articles in
+-- DELA, never in the website's member area. DELA keeps each article in its own marks and publishes it to the website as
+-- a Community Article through the website's API. Additive: one table, one switch, four settings, six functions.
+
+create table if not exists member_articles (
+  id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references people(id),
+  title text not null default '' check (length(title) <= 200),
+  body text not null default '',
+  topic text not null default '' check (length(topic) <= 80),
+  -- draft: kept in DELA only; published: on the website; taken_down: hidden on the website (post status Draft there);
+  -- deleted: taken off the website and gone from the member's list (the row stays, so nothing is lost)
+  status text not null default 'draft' check (status in ('draft', 'published', 'taken_down', 'deleted')),
+  bd_post_id bigint unique,
+  website_error text not null default '',
+  version int not null default 1,
+  request_id text,
+  imported boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  published_at timestamptz,
+  unique (person_id, request_id)
+);
+create index if not exists member_articles_person on member_articles (person_id, updated_at desc);
+alter table member_articles enable row level security;
+
+insert into feature_switches (key, label, gate) values
+  ('article_editor', 'Article editor in DELA (write, edit and publish community articles without the website''s member area)', 'Stacey 2026-12-10: articles are written on a DELA screen, never in the website''s back end')
+on conflict (key) do nothing;
+
+insert into settings (key, value, label, section, unit, status, source, note) values
+  ('articles.max_chars', '20000'::jsonb, 'Longest community article, in characters (with its marks)', 'Community', 'characters', 'R', 'Claude 2026-12-10, step 112', 'About 3,000 words.'),
+  ('articles.max_pictures', '10'::jsonb, 'Pictures in one community article', 'Community', 'pictures', 'R', 'Claude 2026-12-10, step 112', ''),
+  ('articles.max_videos', '5'::jsonb, 'Videos in one community article', 'Community', 'videos', 'R', 'Claude 2026-12-10, step 112', 'YouTube, Vimeo and Loom only.'),
+  ('articles.picture_max_kb', '5120'::jsonb, 'Largest picture in a community article', 'Community', 'KB', 'R', 'Claude 2026-12-10, step 112', 'PNG or JPG.')
+on conflict (key) do nothing;
+
+create or replace function dela_article_row(a member_articles) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', a.id, 'title', a.title, 'body', a.body, 'topic', a.topic, 'status', a.status, 'on_website', a.bd_post_id is not null,
+    'bd_post_id', a.bd_post_id, 'website_error', a.website_error, 'version', a.version, 'imported', a.imported,
+    'created_at', a.created_at, 'updated_at', a.updated_at, 'published_at', a.published_at)
+$$;
+
+-- The member's articles, newest change first (deleted ones are left out)
+create or replace function dela_article_list(p_person uuid) returns jsonb language sql stable as $$
+  select jsonb_build_object('ok', true, 'articles', coalesce((select jsonb_agg(dela_article_row(a) order by a.updated_at desc)
+    from member_articles a where a.person_id = p_person and a.status <> 'deleted'), '[]'::jsonb),
+    'known', coalesce((select jsonb_agg(a.bd_post_id) from member_articles a where a.person_id = p_person and a.bd_post_id is not null), '[]'::jsonb))
+$$;
+
+create or replace function dela_article_get(p_person uuid, p_id uuid) returns jsonb language sql stable as $$
+  select coalesce((select jsonb_build_object('ok', true, 'article', dela_article_row(a)) from member_articles a where a.id = p_id and a.person_id = p_person and a.status <> 'deleted'),
+    jsonb_build_object('ok', false, 'reason', 'not_found'))
+$$;
+
+-- Save the words. A new article is made once per request id (two clicks make one article); a change needs the version
+-- the member opened, so a change made in another tab is not overwritten.
+create or replace function dela_article_save(p_person uuid, p jsonb) returns jsonb language plpgsql as $$
+declare v_id uuid := nullif(p->>'id', '')::uuid; a member_articles; v_req text := nullif(left(coalesce(p->>'request_id', ''), 80), '');
+begin
+  if v_id is null then
+    if v_req is not null then
+      select * into a from member_articles where person_id = p_person and request_id = v_req;
+      if found then return jsonb_build_object('ok', true, 'duplicate', true, 'article', dela_article_row(a)); end if;
+    end if;
+    insert into member_articles (person_id, title, body, topic, request_id)
+    values (p_person, left(coalesce(p->>'title', ''), 200), coalesce(p->>'body', ''), left(coalesce(p->>'topic', ''), 80), v_req)
+    returning * into a;
+    return jsonb_build_object('ok', true, 'article', dela_article_row(a));
+  end if;
+  select * into a from member_articles where id = v_id and person_id = p_person and status <> 'deleted' for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  if coalesce((p->>'version')::int, -1) <> a.version then return jsonb_build_object('ok', false, 'reason', 'version_conflict'); end if;
+  update member_articles set title = left(coalesce(p->>'title', ''), 200), body = coalesce(p->>'body', ''), topic = left(coalesce(p->>'topic', ''), 80),
+    version = version + 1, updated_at = now()
+  where id = v_id returning * into a;
+  return jsonb_build_object('ok', true, 'article', dela_article_row(a));
+end $$;
+
+-- What the website answered: the post id, the new state, or the error kept for the member's list
+create or replace function dela_article_mark(p_person uuid, p_id uuid, p jsonb) returns jsonb language plpgsql as $$
+declare a member_articles;
+begin
+  select * into a from member_articles where id = p_id and person_id = p_person for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  update member_articles set
+    bd_post_id = coalesce(nullif(p->>'bd_post_id', '')::bigint, bd_post_id),
+    status = coalesce(nullif(p->>'status', ''), status),
+    website_error = coalesce(p->>'website_error', ''),
+    published_at = case when p->>'status' = 'published' then now() else published_at end,
+    updated_at = now()
+  where id = p_id returning * into a;
+  return jsonb_build_object('ok', true, 'article', dela_article_row(a));
+end $$;
+
+-- Articles written on the website before step 112, copied in once (a post DELA already holds is left alone)
+create or replace function dela_article_import(p_person uuid, p_items jsonb) returns int language plpgsql as $$
+declare x jsonb; n int := 0;
+begin
+  for x in select * from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) loop
+    insert into member_articles (person_id, title, body, topic, status, bd_post_id, imported, published_at, created_at, updated_at)
+    values (p_person, left(coalesce(x->>'title', ''), 200), coalesce(x->>'body', ''), left(coalesce(x->>'topic', ''), 80),
+      case when x->>'live' = 'true' then 'published' else 'taken_down' end, (x->>'bd_post_id')::bigint, true,
+      coalesce(nullif(x->>'at', '')::timestamptz, now()), coalesce(nullif(x->>'at', '')::timestamptz, now()), coalesce(nullif(x->>'at', '')::timestamptz, now()))
+    on conflict (bd_post_id) do nothing;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- For a profile page: the DELA copy of each of a member's website articles, so the page shows its headings, pictures
+-- and videos (only published ones)
+create or replace function dela_article_bodies(p_bd_posts bigint[]) returns jsonb language sql stable as $$
+  select coalesce(jsonb_object_agg(a.bd_post_id::text, jsonb_build_object('body', a.body, 'person', a.person_id)), '{}'::jsonb)
+  from member_articles a where a.bd_post_id = any(coalesce(p_bd_posts, '{}')) and a.status = 'published'
+$$;
+
+do $g$
+declare f text;
+begin
+  foreach f in array array['dela_article_row(member_articles)', 'dela_article_list(uuid)', 'dela_article_get(uuid, uuid)', 'dela_article_save(uuid, jsonb)',
+    'dela_article_mark(uuid, uuid, jsonb)', 'dela_article_import(uuid, jsonb)', 'dela_article_bodies(bigint[])'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+    execute format('alter function %s set search_path = public, extensions, pg_temp', f);
+  end loop;
+end $g$;
+
+-- The help article "Draft a community article with DELA" now says "Use this draft" (the seed file 0231 carries the same
+-- words for a new database). Changed only when the Team has not changed the article in the admin Help tab.
+do $help112$
+begin
+  if to_regclass('public.help_articles') is null then return; end if;
+  update help_articles set body = '## What this guide covers
+How to turn your own points into a community article, how to publish it, and what DELA will not write.
+
+## What it is
+**✦ Draft an article with DELA** sits in the **Your articles** card on your Profile page. You give a topic and a few points. DELA drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
+
+## Why you would use it
+- Published articles show on your profile under Articles, where attorneys see what you know.
+- Starting from your own points is faster than starting from a blank page.
+- The article stays yours: DELA adds no facts you did not give.
+
+## How to use it
+1. Open **Profile** and scroll down to the **Your articles** card.
+2. Click **✦ Draft an article with DELA**.
+3. Type a **Topic**, for example how you keep a discovery calendar from slipping.
+4. Under **Your points**, type two to five points in your own words.
+5. Click **Write the draft**. The title and the article show in two boxes.
+6. Change anything you like, then click **Use this draft**. The draft opens in the article editor, where you can format it, add pictures and videos, and click **Publish**.
+7. If you see **Copy title** and **Copy article** in place of **Use this draft**, copy both and click **Write an article on the Lawfecta website** to paste them into the form there.
+
+## The goal
+Your article is published on the Lawfecta website and shows on your profile under Articles.
+
+## Use it to full capacity
+- Write about what you do every week: a checklist, a tool you know well, a mistake you see often.
+- Give real points. DELA writes only from them, so three good points make a better article than a long topic.
+- Click **Write it again** after you change your points.
+- A line that starts with ## is a heading. The article editor shows it as a heading.
+
+## Rules and common mistakes
+- Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it.
+- No client names, client details or sensitive data, in your points or in the article.
+- An article is about how the work is done. It is not legal advice, and DELA will not write it as legal advice.
+- No contact details or offers to work or pay outside Lawfecta.
+- The draft uses your DELA actions on Lawfecta''s AI, and none on your own key.
+- DELA does not keep the draft until you click **Use this draft** and then **Save draft** or **Publish** in the editor.
+
+## If something goes wrong
+- **"Give DELA a topic and at least two points of your own first":** the points are too short. Add more of your own words.
+- **The button is not there:** your membership on the Lawfecta website does not include articles yet.
+- **You have used this month''s DELA actions:** write the article yourself, add your own AI key in Settings, or wait for the 1st of the month.
+
+## Related
+- [Write a community article in DELA](help:write-a-community-article)
+- [Your live profile](help:your-live-profile)
+- [DELA actions and your usage](help:dela-actions-and-usage)
+', summary = 'Give DELA a topic and a few points of your own. It drafts a title and an article you can change and publish.', version = version + 1
+  where slug = 'draft-an-article-with-dela' and body = '## What this guide covers
+How to turn your own points into a community article, how to copy it to the Lawfecta website, and what DELA will not write.
+
+## What it is
+**✦ Draft an article with DELA** sits in the **Your articles** card on your Profile page. You give a topic and a few points. DELA drafts a title and an article about how the work is done, from your points and your profile. You publish it yourself on the Lawfecta website.
+
+## Why you would use it
+- Published articles show on your profile under Articles, where attorneys see what you know.
+- Starting from your own points is faster than starting from a blank page.
+- The article stays yours: DELA adds no facts you did not give.
+
+## How to use it
+1. Open **Profile** and scroll down to the **Your articles** card.
+2. Click **✦ Draft an article with DELA**.
+3. Type a **Topic**, for example how you keep a discovery calendar from slipping.
+4. Under **Your points**, type two to five points in your own words.
+5. Click **Write the draft**. The title and the article show in two boxes.
+6. Change anything you like, then click **Copy title** and **Copy article**.
+7. Click **Write an article on the Lawfecta website** and paste both into the form there.
+
+## The goal
+Your article is published on the Lawfecta website and shows on your profile under Articles, usually within the hour.
+
+## Use it to full capacity
+- Write about what you do every week: a checklist, a tool you know well, a mistake you see often.
+- Give real points. DELA writes only from them, so three good points make a better article than a long topic.
+- Click **Write it again** after you change your points.
+- A line that starts with ## is a heading. Make it a heading in the website''s form.
+
+## Rules and common mistakes
+- Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it.
+- No client names, client details or sensitive data, in your points or in the article.
+- An article is about how the work is done. It is not legal advice, and DELA will not write it as legal advice.
+- No contact details or offers to work or pay outside Lawfecta.
+- The draft uses your DELA actions on Lawfecta''s AI, and none on your own key.
+- DELA does not keep the draft. Copy it before you leave the page.
+
+## If something goes wrong
+- **"Give DELA a topic and at least two points of your own first":** the points are too short. Add more of your own words.
+- **The button is not there:** your membership on the Lawfecta website does not include articles yet.
+- **You have used this month''s DELA actions:** write the article yourself, add your own AI key in Settings, or wait for the 1st of the month.
+
+## Related
+- [Your live profile](help:your-live-profile)
+- [DELA actions and your usage](help:dela-actions-and-usage)
+';
+  if found then
+    insert into help_article_versions (slug, version, snapshot, action)
+    select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'draft-an-article-with-dela' on conflict do nothing;
+  end if;
+end $help112$;

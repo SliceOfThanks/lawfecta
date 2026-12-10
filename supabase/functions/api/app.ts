@@ -47,6 +47,7 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
+import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText } from "./lib/articles/marks.ts";
 import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
@@ -4269,8 +4270,22 @@ async function bdArticles(ctx: Ctx, bdMemberId: number, got: { ok: boolean; rows
   const dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
   if (dataId === "0" || !bdMemberId) return { ok: true, list: [] };
   if (!got.ok) return { ok: false, list: [] };
-  const list = got.rows.filter((x) => String(x.data_id) === dataId).map((x) => ({ title: stripContact(htmlToText(x.post_title, 160)).text, text: stripContact(htmlToText(x.post_content, 6000)).text, at: bdPostDay(x) }))
+  const list: Array<Record<string, string>> = got.rows.filter((x) => String(x.data_id) === dataId).map((x) => ({ post: String(x.post_id ?? ""), title: stripContact(htmlToText(x.post_title, 160)).text, text: stripContact(htmlToText(x.post_content, 6000)).text, at: bdPostDay(x) }))
     .filter((x) => x.title).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 12);
+  // Step 112: an article written in DELA shows with its headings, pictures and videos (DELA's own copy, already cleaned)
+  const ids = list.map((x) => x.post).filter((x) => /^[0-9]{1,15}$/.test(x));
+  const dela = ids.length ? await rpc<Record<string, { body: string; person: string }>>(ctx, "dela_article_bodies", { p_bd_posts: ids }).catch(() => ({} as Record<string, { body: string; person: string }>)) ?? {} : {};
+  const site = await setting(ctx, "site.url", "");
+  for (const x of list) {
+    const d = dela[x.post];
+    if (d) {
+      x.body = d.body;
+      const pic = articlePic(ctx, d.person, site), imgs: Record<string, string> = {};
+      for (const ref of articleCheck(d.body).pictures) { const u = pic(ref); if (u) imgs[ref] = u; }
+      (x as Record<string, unknown>).images = imgs;
+    }
+    delete (x as Record<string, unknown>).post;
+  }
   return { ok: true, list };
 }
 async function freelancerProfile(ctx: Ctx) {
@@ -4651,6 +4666,149 @@ async function articleDraft(ctx: Ctx) {
   const d = readArticleDraft(readJson(ai.text));
   if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
   return json(ctx, { ok: true, source: ai.source, ...d });
+}
+
+// ---------- Step 112: community articles written in DELA (docs/briefs/step-112-article-editor.md) ----------
+// Stacey 2026-12-10: members never go to the website's member area to write. DELA keeps the article in its own marks
+// (lib/articles/marks.ts) and publishes it to the website as a Community Article through the website's API, so the
+// public article pages and the Blog keep working. Pictures are public (the article is public) and served by DELA.
+const ART_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg)$/;
+const artPath = (person: string, file: string) => `articles/${person}/${file}`;
+const artUrl = (ctx: Ctx, person: string, file: string) => `${publicBase(ctx.deps)}/articles/picture?p=${person}&f=${file}`;
+async function articleGate(ctx: Ctx): Promise<{ s: Session & { side: "attorney" | "freelancer" }; stop?: Record<string, unknown> }> {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "article_editor", p_person: s.person_id }).catch(() => false)) return { s, stop: { ok: false, reason: "feature_off" } };
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: s.person_id }).catch(() => null);
+  if (!l?.can_write) return { s, stop: { ok: false, reason: "articles_plan_needed", min_plan: String(l?.min_plan ?? ""), upgrade: String(l?.upgrade ?? "") } };
+  return { s };
+}
+async function articleLimits(ctx: Ctx) {
+  const n = async (k: string, d: number) => Math.max(1, Number(await setting(ctx, k, String(d))) || d);
+  return { max_chars: await n("articles.max_chars", 20000), max_pictures: await n("articles.max_pictures", 10), max_videos: await n("articles.max_videos", 5), picture_max_kb: await n("articles.picture_max_kb", 5120) };
+}
+function articlePic(ctx: Ctx, person: string, site: string) {
+  return (ref: string) => ART_REF.test(ref) ? artUrl(ctx, person, ref.slice(4)) : WEB_REF.test(ref) && site.startsWith("https://") ? site.replace(/\/+$/, "") + ref.slice(4) : "";
+}
+// The website's own record of the post type: its topic list and its data_type (needed to create a post)
+async function articleType(ctx: Ctx, dataId: string): Promise<{ topics: string[]; data_type: string }> {
+  const r = await bdCall<unknown>(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "GET", "/api/v2/data_categories/get/" + dataId);
+  const rec = r.ok ? (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined : undefined;
+  const topics = rec && typeof rec.feature_categories === "string" ? rec.feature_categories.split(/[,\n]/).map((x) => htmlToText(x, 80)).filter(Boolean).slice(0, 60) : [];
+  return { topics, data_type: rec && /^[0-9]{1,4}$/.test(String(rec.data_type ?? "")) ? String(rec.data_type) : "" };
+}
+async function articlesMine(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, site = await setting(ctx, "site.url", ""), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  let list = await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id });
+  let website_ok = true, topics: string[] = [];
+  // Articles written on the website before step 112 are copied in once, so they can be changed here
+  if (dataId !== "0" && s.bd_member_id) {
+    const r = await bdList(f(ctx), site, ctx.deps.env("BD_API_KEY"), "/api/v2/data_posts/get?property=user_id&property_value=" + Math.trunc(s.bd_member_id), 3);
+    if (!r.ok && r.status !== 404) { website_ok = false; console.error("articles_mine", r.error.slice(0, 120)); }
+    const known = new Set(((list?.known ?? []) as unknown[]).map(String));
+    const fresh = (r.ok ? r.data : []).filter((x) => String(x.data_id) === dataId && String(x.user_id) === String(Math.trunc(s.bd_member_id)) && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")) && !known.has(String(x.post_id)))
+      .slice(0, 50).map((x) => {
+        const day = bdPostDay(x);
+        return { bd_post_id: String(x.post_id), title: stripContact(htmlToText(x.post_title, 200)).text, body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), 100000).body,
+          topic: htmlToText(x.post_category, 80), live: String(x.post_status) === "1", at: day ? day + "T12:00:00Z" : "" };
+      }).filter((x) => x.title);
+    if (fresh.length) { await rpc(ctx, "dela_article_import", { p_person: s.person_id, p_items: fresh }); list = await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id }); }
+    topics = (await articleType(ctx, dataId)).topics;
+  }
+  const pic = articlePic(ctx, s.person_id, site), images: Record<string, string> = {};
+  for (const a of (list?.articles ?? []) as Array<Record<string, any>>) for (const ref of articleCheck(String(a.body)).pictures) { const u = pic(ref); if (u) images[ref] = u; }
+  return json(ctx, { ok: true, articles: list?.articles ?? [], images, topics, website_ok, limits: await articleLimits(ctx) });
+}
+// Sends the article to the website: a new post the first time, the same post after that
+async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Promise<Record<string, any>> {
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  const fail = async (why: string) => {
+    console.error("article_publish", why.slice(0, 160));
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { website_error: "publish_failed" } });
+    return { ok: false, reason: "website_failed", article: m?.article ?? a };
+  };
+  if (dataId === "0" || !s.bd_member_id) return await fail("no post type or no website member");
+  const form: Record<string, string> = { post_title: String(a.title), post_content: articleHtml(String(a.body), articlePic(ctx, s.person_id, site)), post_status: "1", post_category: String(a.topic || "") };
+  let postId = a.bd_post_id ? String(a.bd_post_id) : "";
+  if (postId) {
+    const r = await bdCall<unknown>(f(ctx), site, key, "PUT", "/api/v2/data_posts/update", { post_id: postId, ...form });
+    if (!r.ok) return await fail(r.error);
+  } else {
+    const t = await articleType(ctx, dataId);
+    const slug = String(a.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "article";
+    const r = await bdCall<unknown>(f(ctx), site, key, "POST", "/api/v2/data_posts/create", { user_id: String(Math.trunc(s.bd_member_id)), data_id: dataId, ...(t.data_type ? { data_type: t.data_type } : {}), post_filename: slug, ...form });
+    if (!r.ok) return await fail(r.error);
+    const rec = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined;
+    postId = /^[0-9]{1,15}$/.test(String(rec?.post_id ?? "")) ? String(rec!.post_id) : "";
+    if (!postId) return await fail("no post id in the answer");
+  }
+  const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId, status: "published", website_error: "" } });
+  return { ok: true, published: true, article: m?.article };
+}
+async function articleSave(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, lim = await articleLimits(ctx), publish = ctx.body.publish === true;
+  const raw = str(ctx.body.body, lim.max_chars + 1);
+  if (raw.length > lim.max_chars) return json(ctx, { ok: false, reason: "article_too_long", max: lim.max_chars });
+  const title = stripContact(str(ctx.body.title, 200).replace(/\s+/g, " ").trim()), body = articleClean(raw, lim.max_chars);
+  if (!title.text) return json(ctx, { ok: false, reason: "title_needed" });
+  if (publish && articleText(body.body).length < 40) return json(ctx, { ok: false, reason: "article_too_short" });
+  const chk = articleCheck(body.body);
+  if (chk.pictures.length > lim.max_pictures) return json(ctx, { ok: false, reason: "too_many_pictures", max: lim.max_pictures });
+  if (chk.videos > lim.max_videos) return json(ctx, { ok: false, reason: "too_many_videos", max: lim.max_videos });
+  const warn = await sensitive(ctx, s, title.text + "\n" + articleText(body.body), "public");
+  if (warn) return json(ctx, warn);
+  const r = await rpc<Record<string, any>>(ctx, "dela_article_save", { p_person: s.person_id, p: { id: uuid(ctx.body.id) ?? "", title: title.text, body: body.body, topic: htmlToText(str(ctx.body.topic, 80), 80),
+    version: int(ctx.body.version), request_id: str(ctx.body.request_id, 80) } });
+  if (!r?.ok) return json(ctx, r);
+  const kinds = [...new Set([...title.kinds, ...body.kinds])];
+  const removed = kinds.length ? { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } : undefined;
+  // A published article that is changed goes to the website at once; so does a draft the member publishes
+  const out = publish || r.article?.status === "published" ? await articlePublish(ctx, s, r.article) : { ok: true, published: false, article: r.article };
+  return json(ctx, { ...out, ...(removed ? { removed } : {}), duplicate: r.duplicate === true || undefined });
+}
+async function articleState(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, action = str(ctx.body.action, 20);
+  const cur = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)) });
+  if (!cur?.ok) return json(ctx, cur);
+  const a = cur.article;
+  if (action === "publish") return json(ctx, await articlePublish(ctx, s, a));
+  if (action !== "take_down" && action !== "delete") throw new HttpError(400, "bad_request");
+  if (a.bd_post_id && a.status === "published") {
+    const r = await bdCall<unknown>(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: String(a.bd_post_id), post_status: "0" });
+    if (!r.ok) { console.error("article_take_down", r.error.slice(0, 160)); return json(ctx, { ok: false, reason: "website_failed", article: a }); }
+  }
+  const status = action === "delete" ? "deleted" : a.bd_post_id ? "taken_down" : a.status;
+  return json(ctx, await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status, website_error: "" } }));
+}
+async function articleImage(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const max = (await articleLimits(ctx)).picture_max_kb * 1024;
+  const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  if (bytes.length > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: max / 1024 });
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!png && !jpg) return json(ctx, { ok: false, reason: "not_an_image" });
+  const file = `${crypto.randomUUID()}.${png ? "png" : "jpg"}`;
+  await storageOf(ctx).put(artPath(g.s.person_id, file), bytes, png ? "image/png" : "image/jpeg");
+  return json(ctx, { ok: true, ref: "art:" + file, url: artUrl(ctx, g.s.person_id, file) });
+}
+// A picture of an article, for anyone (the article is public on the website). Only files under articles/ are served.
+async function articlePicture(ctx: Ctx): Promise<Response> {
+  const p = uuid(ctx.url.searchParams.get("p")), file = String(ctx.url.searchParams.get("f") ?? "");
+  const head = { "x-content-type-options": "nosniff", "access-control-allow-origin": "*" };
+  if (!p || !ART_FILE.test(file)) return new Response("Not found", { status: 404, headers: head });
+  const bytes = await storageOf(ctx).read(artPath(p, file)).catch(() => null);
+  if (!bytes) return new Response("Not found", { status: 404, headers: head });
+  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": "public, max-age=604800, immutable",
+    "content-security-policy": "default-src 'none'; sandbox" } });
 }
 
 async function questionAsk(ctx: Ctx) {
@@ -8970,7 +9128,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -9534,6 +9692,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /profile/draft": return await profileDraft(ctx);
       case "POST /profile/photo": return await profilePhoto(ctx);
       case "POST /profile/image": return await profilePhoto(ctx, true);
+      case "GET /articles/mine": return await articlesMine(ctx);
+      case "POST /articles/save": return await articleSave(ctx);
+      case "POST /articles/state": return await articleState(ctx);
+      case "POST /articles/image": return await articleImage(ctx);
+      case "GET /articles/picture": return await articlePicture(ctx);
       case "POST /profile/availability": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_profile_availability", { p_person: s.person_id, p_state: str(ctx.body.state, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /profile/docs/start": return await profileDocStart(ctx);
       case "POST /profile/docs/action": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_profile_doc_action", { p_person: s.person_id, p_file: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) })); }
