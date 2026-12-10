@@ -384,3 +384,16 @@ How to read the "State" column:
 | 110-4 | On a real phone a freelancer's box is the first item under "More" | A freelancer or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
 | 111-1 | A real member's Talent and recommendations never show a test account or a test gig | A real attorney's Talent and a real freelancer's Work, after the four test accounts are active | Not yet | Database test only; on the site the old test gigs leave Work for real freelancers |
 | 111-2 | The four test accounts made by the website connector sign in, land in DELA with the right plan, and see each other in Talent | The first check file that uses them | Signed in with the right plans 2026-12-09; seeing each other in Talent not yet seen | Members 2396 to 2399 |
+
+
+## Fix: support chat off the phone menu (2026-12-09)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| SC-1 | On a real phone the HelpCrunch bubble and "What's your question?" do not show on the DELA page | Stacey opens https://www.lawfecta.co/dela on her phone | Not yet | Claude's browser test used a stand-in for HelpCrunch; the real widget's page names were not seen. |
+| SC-2 | More, "Chat with support" opens the real HelpCrunch chat, and closing it hides the bubble again | Stacey taps it on her phone, then closes the chat | Not yet | Uses HelpCrunch's "openChat" command; if it does not open, the bubble shows and can be tapped, and hides again after a minute. |
+| SC-3 | A reply from the Team puts a dot on "More" and "New reply" beside "Chat with support" on a phone | Someone on the Team answers a chat Stacey started on her phone, after she closed it | Not yet | Uses HelpCrunch's "onNewUnreadChat"; seen only with a stand-in. |
+| SC-4 | Typing in the chat on a real phone keeps it open while the keyboard is up | Stacey opens "Chat with support" on her phone and types a short test line (no sensitive data) | Not yet | DELA treats the chat as closed only when its window is back to bubble size; seen only with a stand-in. |
+| SC-5 | A reply the Team sent while the member was off the site shows as a dot on "More" when they next open DELA on a phone | The Team answers a chat Stacey started on her phone, after she closed the DELA tab; she opens https://www.lawfecta.co/dela on her phone again | Not yet | Works only if HelpCrunch announces a waiting reply when the page opens (seen with a stand-in). If it does not, the reply shows when she taps "Chat with support". |
+| SC-6 | Reloading https://www.lawfecta.co/dela on a phone while the chat is open leaves nothing over the menu, and "Chat with support" opens the chat again | Stacey opens the chat on her phone, reloads the page, then taps More, "Chat with support" | Not yet | DELA starts with the bubble hidden; never seen with the real HelpCrunch. |
+| SC-7 | The HelpCrunch greeting carries the sensitive data reminder on a computer | Stacey adds "Never type ID numbers, account numbers, health or biometric details, or logins or passwords." to the chat greeting in HelpCrunch, then opens the bubble on a computer | Not yet | AI review issue 39: on a computer the bubble opens the chat directly, without DELA's reminder. Set in HelpCrunch, not in DELA. |

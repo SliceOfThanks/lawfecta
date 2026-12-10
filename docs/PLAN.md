@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-09): fix, the support chat off the phone menu (no migration). Testing: Stacey's ChatGPT check docs/tests/support-chat-chatgpt-prompt.md and her phone check (PILOT_CHECKS SC-1 to SC-7). Needs work: none known. Next: the HelpCrunch greeting line (Stacey, SC-7).
+
 ## Newest (2026-12-04): step 107, fixes from Michelle's freelancer sign-up test, RELEASED (migrations 0226, 0227)
 Listing photo shows by itself, Get started fills from the listing, tools out of Experience, time zone outside the US, LinkedIn "Required to finish", Inbox button. Next: Stacey runs the website connector prompt (docs/handoff/bd-freelancer-listing-form-prompt.md), then the one ChatGPT test (docs/tests/step-107-freelancer-signup-chatgpt-prompt.md), then Michelle signs up again. Pilot checks 107-1 to 107-3. 2026-12-09: ChatGPT report handled (five fixes, no migration); next the short retest docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md, then Michelle.
 ## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas for the Lawfecta Team and test accounts (a4e3964, api 206, migrations 0233 and 0234). Step 109b (DELA suggests the area, source files, search inside files) built, in review, not released. Step 109c (checklists, runs, gig checklists and milestones from a checklist) next. One ChatGPT test for all three at the end.
