@@ -588,7 +588,7 @@ Deno.test("the website refuses or answers with nothing: the lists stay as they w
   assertEquals((await call("POST", "/admin/categories/refresh", team.token)).body.data.reason, "no_top_categories");
   assertEquals(((await call("GET", "/categories", att.token)).body.tops as unknown[]).length, 2, "still the last good copy");
   const adm = (await call("GET", "/admin/categories", team.token)).body.data;
-  assertEquals([adm.tops, adm.subs, adm.subsubs, adm.push], [2, 3, 3, true]);
+  assertEquals([adm.tops, adm.subs, adm.subsubs, adm.push], [2, 3, 3, false]);
   assertEquals([adm.syncs[0].ok, adm.syncs[0].error, adm.syncs[1].error], [false, "no_top_categories", "not_allowed"]);
   assertEquals((await call("GET", "/admin/categories", fNurse.token)).status, 403);
   assert(await one("select 1 x from audit_log where action = 'categories_refreshed' and actor_id = $1", [team.id]), "the team's refresh is in the audit log");
@@ -613,11 +613,10 @@ Deno.test("a category removed from the website stops counting; a stale copy queu
 });
 
 Deno.test("the website listing gets categories only when the setting is on", async () => {
-  // Step 117 (Stacey 2026-12-11): the setting is on from migration 0275
-  assertEquals(await rpc("dela_categories_bd", { p_keys: ["s327", "s275"] }), { on: true, profession_id: "40", services: "327,275" });
-  await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
-  assertEquals(((await rpc("dela_categories_bd", { p_keys: ["s275"] })) as Record<string, unknown>).on, false);
+  assertEquals(await rpc("dela_categories_bd", { p_keys: ["s327", "s275"] }), { on: false, profession_id: "40", services: "327,275" });
   await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
+  assertEquals(((await rpc("dela_categories_bd", { p_keys: ["s275"] })) as Record<string, unknown>).on, true);
+  await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
 });
 
 Deno.test("step 69: community. Discussions inside DELA by audience, articles on the profile, Recent activity on Home", async () => {

@@ -24,14 +24,17 @@ One profile. Attorneys search Talent by category and browse the directory by cat
 ## How it could go wrong
 - A member transferred from the old site has many categories on the public page and few in DELA, and a save replaces the long list: the first time, the page's categories are ADDED to the form's (neither place loses one). A save made before the form ever opened does not send categories over a page that holds other ones.
 - The public page has no categories (or the website answers without them): the form's categories are never emptied by that.
-- The website holds a category DELA does not know: it is left out of the form (dela_categories_clean), as in step 17.
+- The website holds a category DELA does not know: it is left out of the form (dela_categories_clean), as in step 17, and every save sends it back with the form's categories, so it stays on the page.
+- The page or DELA's category list cannot be read at the moment of a save: the categories are held back, the rest of the save goes out.
+- The two lists together are more than profile.categories_max: the form's own come first, then the page's up to that number, and the line at the top of the form says how many did not fit.
+- AI review issue 52 (fixed before release): unknown categories kept, a failed lookup holds, sending needs the two-way switch, the new setting name, the limit.
 - The website allows one top category; DELA allows picks under more than one: the public page gets the top of the first pick, every pick is still sent as a sub category.
 - The website does not accept the category values: nothing else on the save is lost, and DELA's read-back shows it (PILOT_CHECKS 117-1).
 - The same guards as step 116: nothing is read while a save is on its way or failed, or when the other workspace owns the listing.
 
 ## Settings and switches it uses
 - profile_two_way (on for everyone): the reading.
-- bd.push_categories: the sending. Off since step 17 "until Stacey says so". Turned on by migration 0275 on her words above.
+- bd.categories_match (new, on, migration 0275): the sending, on her words above. It works only while profile_two_way is on for the member. The step 17 setting bd.push_categories stays off: earlier versions read it and would send without the guards below, so going back a version stops the sending by itself.
 - profile.categories_max (existing): the most categories a profile holds.
 
 ## Questions, and how Claude answered them (acceleration mode)
