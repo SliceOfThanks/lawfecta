@@ -3,6 +3,9 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
+## Newest (2026-12-11): fix, freelancer listing photos in WEBP now show to attorneys, RELEASED (migration 0260, database only)
+- Done: the dela-files bucket takes image/webp, so the listing photo copy works. Testing: pilot check 0260-1 (Devita Massey, 725, opens her Profile page once, then "Preview as attorney" shows her photo). Next: nothing; if a member still shows an initial after opening their Profile page, read the function logs for "listing_photo".
+
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).
 

@@ -7,11 +7,12 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
-## Fix 2026-12-11: listing photos in WEBP did not show on the profile attorneys see (migration 0260_listing_photo_webp, database only, code_version unchanged), branch claude/vibrant-cray-lbzj6r
+## Fix 2026-12-11: listing photos in WEBP did not show on the profile attorneys see RELEASED (migration 0260_listing_photo_webp from commit 480fe87, hash checked, GitHub Tests run 48682378162 passed on its re-run; database only, code_version unchanged), branch claude/vibrant-cray-lbzj6r
 - Stacey 2026-12-10, with screenshots of Devita Massey (freelancer, website member 725): the photo shows in Profile, Basics, but "Preview as attorney" shows the initial "D".
 - Cause: the Basics form shows the website listing's photo address (body.photo_url), while Talent and the profile page show only DELA's own copy (body.photo_file, signed by withPhotos in app.ts). DELA makes that copy when the member opens the Profile page (listingPhotoFile), but the website keeps listing photos as WEBP and the dela-files bucket allowed only PNG and JPEG, so every copy failed (function log "listing_photo Error: storage_put_400", dozens on 2026-12-10). Five profiles had only a WEBP listing photo.
 - Fix: migration 0260 adds image/webp to the dela-files bucket (additive, safe to run twice). Test: storage_test.ts "bucket types" fails without it.
-- The copy is made the next time each of those members opens their Profile page; until then attorneys still see the initial.
+- On the site 2026-12-11: the dela-files bucket now lists image/webp. The copy is made the next time each of the five members opens their Profile page; until then attorneys still see the initial.
+- The first Tests run failed once in the browser suite (Events card, tests/pw/master-test.js), a check this fix does not touch; the re-run passed.
 
 ## Step 111, 2026-12-09: hidden test accounts, RELEASED (migration 0240_hidden_test_accounts from commit 049e26a, hash checked, GitHub Tests run 48353440068; database only, code_version unchanged), branch claude/gracious-wozniak-7lw03s
 - Stacey 2026-12-09: test accounts ChatGPT can use that are not shown to members, only to the admins (stacey, michelle, hello@teamlawfecta); "they only see each other in recommendations and the talent directory; they shouldn't be recommended." Brief docs/briefs/step-111-hidden-test-accounts.md (8 questions answered by Claude).

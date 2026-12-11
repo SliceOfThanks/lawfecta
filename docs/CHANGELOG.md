@@ -23,6 +23,23 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version fix 0260 (database update) · Freelancer listing photos now show to attorneys
+For: both (freelancers, and the attorneys who view them)
+Where: Live (www.lawfecta.co)
+
+Summary: Some freelancers saw their photo on their own Profile page while attorneys saw only their first initial. This happened when the photo on their Lawfecta directory listing was saved in the WEBP picture format. DELA now accepts that format, so the listing photo shows everywhere.
+
+What is new:
+- Profile photo from your listing (freelancers): when your Lawfecta directory listing has a photo, DELA copies it into your DELA profile when you open your Profile page at https://www.lawfecta.co/dela?tab=profile. That copy failed for WEBP photos, so attorneys saw your initial instead. It now works for WEBP, PNG and JPEG photos.
+- What attorneys see: the freelancer's photo now shows in the Talent directory (https://www.lawfecta.co/dela?tab=talent) and on the freelancer's profile page. Freelancers can check it with "Preview as attorney" at the top of their profile page.
+
+Things to know:
+- Freelancers whose photo did not show: open your Profile page once at https://www.lawfecta.co/dela?tab=profile. DELA copies your listing photo then, and attorneys see it right away.
+- A photo you upload yourself with "Change photo" in the Basics section still needs "Save my picture" next to it, as before. Uploads still take PNG and JPEG files.
+- Nothing else changed.
+
+Help Center: none. The screens and steps are the same, so no article was added or changed.
+
 ## 2026-12-09 · Version step 111 (database update 0240) · Talent and recommendations show only real members
 For: both (attorneys and freelancers)
 Where: Live (www.lawfecta.co)
