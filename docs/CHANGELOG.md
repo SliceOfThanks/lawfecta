@@ -6,6 +6,22 @@ The rule for when and how an entry is written is in CLAUDE.md ("Change log entry
 Each entry uses this layout:
 
 ```
+## 2026-12-11, version 8e0fe2c: Two fixes after testing the Library areas
+
+For: attorneys and freelancers (anyone with both workspaces, and every attorney filling in the firm profile)
+
+Summary: Two small fixes found while testing the twelve Library areas.
+
+Changes:
+- Your workspace stays put. If you have both an Attorney and a Freelancer workspace, DELA now remembers the one you chose last. Opening a DELA link in a new tab, using a bookmark or reloading the page keeps you there, so a Help link opened from Attorney DELA shows the attorney Help Center. To change workspace, use the "Attorney" and "Freelancer" switch at the top of the left menu, as before. A reminder email that is about your other workspace still shows a card that offers to switch.
+- Clearer firm profile. On "Your firm profile for documents" (shown the first time you start a new document, https://www.lawfecta.co/dela?tab=library), if "Save and continue" cannot save, the reason now stays in red under the button, for example "Choose your firm size." Before, the reason showed only briefly, so it looked as if the button did nothing.
+
+Things to know: The workspace is remembered in your browser, so a different browser or computer opens your website plan's workspace first.
+
+Help Center article: none changed.
+
+Where: Live (lawfecta.com).
+
 ## <date, for example 2026-12-08> · Version <number> · <short title>
 For: <attorneys, freelancers or both>
 Where: <the test site (hirelegalhelp.com) or Live (lawfecta.com)>
