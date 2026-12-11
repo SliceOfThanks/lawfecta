@@ -46,15 +46,19 @@ insert into feature_switches (key, label, gate) values
   ('article_editor', 'Article editor in DELA (write, edit and publish community articles without the website''s member area)', 'Stacey 2026-12-10: articles are written on a DELA screen, never in the website''s back end')
 on conflict (key) do nothing;
 
+-- The same labels, section and notes as config/decisions.json (the Decision Sheet); a decision log row for each
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('articles.max_chars', '20000'::jsonb, 'Longest community article, in characters (with its marks)', 'Community', 'characters', 'R', 'Claude 2026-12-10, step 114', 'About 3,000 words.'),
-  ('articles.max_pictures', '10'::jsonb, 'Pictures in one community article', 'Community', 'pictures', 'R', 'Claude 2026-12-10, step 114', ''),
-  ('articles.max_videos', '5'::jsonb, 'Videos in one community article', 'Community', 'videos', 'R', 'Claude 2026-12-10, step 114', 'YouTube, Vimeo and Loom only.'),
-  ('articles.picture_max_kb', '5120'::jsonb, 'Largest picture in a community article', 'Community', 'KB', 'R', 'Claude 2026-12-10, step 114', 'PNG or JPG.'),
-  ('articles.min_chars', '40'::jsonb, 'Shortest community article that can be published, in characters', 'Community', 'characters', 'R', 'Claude 2026-12-10, step 114', 'A draft can be shorter. Counted without the marks.'),
-  ('articles.uploads_daily', '30'::jsonb, 'Article pictures one member can upload in a day', 'Community', 'pictures', 'R', 'Claude 2026-12-10, step 114', 'Counted per member per day (UTC).'),
-  ('articles.unsaved_picture_hours', '24'::jsonb, 'Hours an uploaded picture shows before it is saved in an article', 'Community', 'hours', 'R', 'Claude 2026-12-10, step 114', 'After that a picture shows only while a saved article holds it.')
+  ('articles.max_chars', '20000'::jsonb, 'Longest community article, in characters (with its marks)', 'Community articles', 'characters', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'About 3,000 words.'),
+  ('articles.min_chars', '40'::jsonb, 'Shortest community article that can be published, in characters', 'Community articles', 'characters', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'A draft can be shorter. Counted without the marks.'),
+  ('articles.max_pictures', '10'::jsonb, 'Pictures in one community article', 'Community articles', 'pictures', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', ''),
+  ('articles.max_videos', '5'::jsonb, 'Videos in one community article', 'Community articles', 'videos', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'YouTube, Vimeo and Loom only.'),
+  ('articles.picture_max_kb', '5120'::jsonb, 'Largest picture in a community article', 'Community articles', 'KB', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'PNG or JPG.'),
+  ('articles.uploads_daily', '30'::jsonb, 'Article pictures one member can upload in a day', 'Community articles', 'pictures', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'Counted per member per day (UTC). Stops DELA being used as free picture hosting.'),
+  ('articles.unsaved_picture_hours', '24'::jsonb, 'Hours an uploaded picture shows before it is saved in an article', 'Community articles', 'hours', 'R', 'Claude 2026-12-10 (step 114 brief, acceleration mode)', 'After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed.')
 on conflict (key) do nothing;
+insert into decision_log (decision_id, status, version, value, note)
+select s.key, s.status, 'step-114', s.value, 'Starting value (step 114, the article editor)' from settings s
+where s.key like 'articles.%' and not exists (select 1 from decision_log d where d.decision_id = s.key);
 
 create or replace function dela_article_row(a member_articles) returns jsonb language sql stable as $$
   select jsonb_build_object('id', a.id, 'title', a.title, 'body', a.body, 'topic', a.topic, 'status', a.status, 'on_website', a.bd_post_id is not null,
@@ -66,7 +70,8 @@ $$;
 create or replace function dela_article_list(p_person uuid) returns jsonb language sql stable as $$
   select jsonb_build_object('ok', true, 'articles', coalesce((select jsonb_agg(dela_article_row(a) order by a.updated_at desc)
     from member_articles a where a.person_id = p_person and a.status <> 'deleted'), '[]'::jsonb),
-    'known', coalesce((select jsonb_agg(a.bd_post_id) from member_articles a where a.person_id = p_person and a.bd_post_id is not null), '[]'::jsonb))
+    'known', coalesce((select jsonb_agg(a.bd_post_id) from member_articles a where a.person_id = p_person and a.bd_post_id is not null), '[]'::jsonb),
+    'deleted_posts', coalesce((select jsonb_agg(a.bd_post_id) from member_articles a where a.person_id = p_person and a.bd_post_id is not null and a.status = 'deleted'), '[]'::jsonb))
 $$;
 
 create or replace function dela_article_get(p_person uuid, p_id uuid) returns jsonb language sql stable as $$
@@ -152,26 +157,29 @@ end $$;
 -- For a profile page: the DELA copy of each of a member's website articles, so the page shows its headings, pictures
 -- and videos (only published ones)
 create or replace function dela_article_bodies(p_bd_posts bigint[]) returns jsonb language sql stable as $$
-  select coalesce(jsonb_object_agg(a.bd_post_id::text, jsonb_build_object('body', a.body, 'person', a.person_id, 'sent_text', a.sent_text)), '{}'::jsonb)
-  from member_articles a where a.bd_post_id = any(coalesce(p_bd_posts, '{}')) and a.status = 'published' and a.website_error = ''
+  select coalesce(jsonb_object_agg(a.bd_post_id::text, case when a.status = 'deleted' then jsonb_build_object('deleted', true)
+    else jsonb_build_object('body', a.body, 'person', a.person_id, 'sent_text', a.sent_text) end), '{}'::jsonb)
+  from member_articles a where a.bd_post_id = any(coalesce(p_bd_posts, '{}')) and (a.status = 'deleted' or (a.status = 'published' and a.website_error = ''))
 $$;
 
 -- A picture upload, counted against the daily allowance
 create or replace function dela_article_image_add(p_person uuid, p_file text, p_max int) returns jsonb language plpgsql as $$
 begin
   perform pg_advisory_xact_lock(hashtext('article_images:' || p_person::text));
-  if (select count(*) from member_article_images where person_id = p_person and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') >= greatest(p_max, 1) then
+  if (select count(*) from member_article_images where person_id = p_person and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc') >= greatest(p_max, 0) then
     return jsonb_build_object('ok', false, 'reason', 'too_many_uploads', 'max', p_max);
   end if;
   insert into member_article_images (person_id, file) values (p_person, p_file) on conflict do nothing;
   return jsonb_build_object('ok', true);
 end $$;
 
--- Whether a picture may be shown: uploaded in the last few hours, or held by one of the member's articles
-create or replace function dela_article_picture_ok(p_person uuid, p_file text, p_hours int) returns boolean language sql stable as $$
+-- Whether a picture may be shown to anyone: held by one of the member's published articles, or uploaded in the last few
+-- hours (before the article is saved). With the author's signed address (p_own): any of their articles but a deleted one.
+create or replace function dela_article_picture_ok(p_person uuid, p_file text, p_hours int, p_own boolean default false) returns boolean language sql stable as $$
   select exists (select 1 from member_article_images i where i.person_id = p_person and i.file = p_file and i.removed_at is null
     and (i.created_at > now() - make_interval(hours => greatest(p_hours, 0))
-      or exists (select 1 from member_articles a where a.person_id = p_person and a.status <> 'deleted' and strpos(a.body, 'art:' || p_file) > 0)))
+      or exists (select 1 from member_articles a where a.person_id = p_person and strpos(a.body, 'art:' || p_file) > 0
+        and (a.status = 'published' or (p_own and a.status <> 'deleted')))))
 $$;
 
 -- After a delete: the pictures no other article of the member holds, marked removed (the server deletes the files)
@@ -190,7 +198,7 @@ declare f text;
 begin
   foreach f in array array['dela_article_row(member_articles)', 'dela_article_list(uuid)', 'dela_article_get(uuid, uuid)', 'dela_article_save(uuid, jsonb)',
     'dela_article_mark(uuid, uuid, jsonb)', 'dela_article_import(uuid, jsonb)', 'dela_article_bodies(bigint[])', 'dela_article_claim(uuid, uuid)',
-    'dela_article_image_add(uuid, text, int)', 'dela_article_picture_ok(uuid, text, int)', 'dela_article_pictures_free(uuid, text[])'] loop
+    'dela_article_image_add(uuid, text, int)', 'dela_article_picture_ok(uuid, text, int, boolean)', 'dela_article_pictures_free(uuid, text[])'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
     execute format('alter function %s set search_path = public, extensions, pg_temp', f);

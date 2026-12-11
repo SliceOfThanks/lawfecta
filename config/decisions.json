@@ -2091,7 +2091,7 @@
           "unit": "hours",
           "status": "R",
           "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
-          "note": "After that a picture shows only while a saved article holds it. Pictures of a deleted article are removed."
+          "note": "After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed."
         }
       ]
     }

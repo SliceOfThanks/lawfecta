@@ -5787,11 +5787,14 @@
     website_changed: "The Lawfecta Team changed this article on the website. DELA now shows their version: open it, check it, then publish your changes.",
     too_many_uploads: "You have uploaded the most pictures allowed today. Try again tomorrow.",
     version_conflict: "This article changed somewhere else. Go back to your profile and open it again.", not_found: "This article is not there any more." };
+  // A size limit as people read it: 5 MB, 2.5 MB, 500 KB
+  function kbText(kb) { kb = Number(kb) || 0; return kb >= 1024 ? (Math.round(kb / 102.4) / 10) + " MB" : Math.round(kb) + " KB"; }
   function artErr(x) {
     if (x.reason === "article_too_long") return "The article is too long: up to " + x.max + " characters.";
-    if (x.reason === "too_many_pictures") return "An article can have up to " + x.max + " pictures. Take one out.";
-    if (x.reason === "too_many_videos") return "An article can have up to " + x.max + " videos. Take one out.";
-    if (x.reason === "photo_too_big") return "That picture is too large: up to " + Math.round(x.max_kb / 1024) + " MB.";
+    if (x.reason === "too_many_pictures") return x.max === 0 ? "Pictures in articles are turned off right now. Take the picture out." : "An article can have up to " + x.max + " pictures. Take one out.";
+    if (x.reason === "too_many_videos") return x.max === 0 ? "Videos in articles are turned off right now. Take the video out." : "An article can have up to " + x.max + " videos. Take one out.";
+    if (x.reason === "photo_too_big") return "That picture is too large: up to " + kbText(x.max_kb) + ".";
+    if (x.reason === "too_many_uploads" && x.max === 0) return "Article picture uploads are paused right now. Try again later.";
     if (x.reason === "not_an_image") return "Choose a PNG or JPG picture.";
     if (x.reason === "article_too_short" && x.min) return "Write a little more before you publish: at least " + x.min + " characters.";
     if (x.reason === "too_many_uploads" && x.max) return "You can upload up to " + x.max + " article pictures a day. Try again tomorrow.";
@@ -13856,7 +13859,7 @@
       say("Uploading the picture...");
       api.raw(o.upload || "/profile/image", file.files[0], file.files[0].type || "image/jpeg").then(function (x) {
         file.value = "";
-        if (!x.ok) { say(x.reason === "photo_too_big" ? "That picture is too large: up to " + Math.round(x.max_kb / 1024) + " MB." : x.reason === "not_an_image" ? "Choose a PNG or JPG picture." : D.errorText(x.reason)); return; }
+        if (!x.ok) { say(x.reason === "photo_too_big" ? "That picture is too large: up to " + kbText(x.max_kb) + "." : x.reason === "not_an_image" ? "Choose a PNG or JPG picture." : x.reason === "too_many_uploads" ? artErr(x) : D.errorText(x.reason)); return; }
         images[x.ref] = x.url;
         if (onRich()) {
           rich.focus();

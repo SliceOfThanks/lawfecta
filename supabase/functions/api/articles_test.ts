@@ -9,6 +9,9 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { articleCheck, articleClean, articleFromHtml, articleHtml, articleText } from "./lib/articles/marks.ts";
+import { stripImage } from "./lib/articles/strip.ts";
+// A real 1 by 1 PNG
+const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 let siteDown = false, createNoId = false;
@@ -46,7 +49,7 @@ const storage: Storage = {
   size: () => Promise.resolve(1), read: (p) => files.has(p) ? Promise.resolve(files.get(p)!) : Promise.reject(new Error("missing")), remove: (ps) => { ps.forEach((x) => { removed.push(x); files.delete(x); }); return Promise.resolve(); },
   put: (p, b) => { files.set(p, b); return Promise.resolve(); },
 };
-const deps: Deps = { rpc, env: (k) => ({ BD_API_KEY: "bd-test-key", DELA_ORIGINS: "https://lawfecta.com", PUBLIC_API_URL: "https://api.test/functions/v1/api" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+const deps: Deps = { rpc, env: (k) => ({ AI_KEY_ENCRYPTION_SECRET: "article-test-secret-0123456789", BD_API_KEY: "bd-test-key", DELA_ORIGINS: "https://lawfecta.com", PUBLIC_API_URL: "https://api.test/functions/v1/api" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
@@ -192,7 +195,7 @@ Deno.test("the profile page shows the article with its formatting, picture links
 });
 
 Deno.test("pictures: PNG or JPG, public at a long address, only an article's own; too many is refused", async () => {
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const png = PNG1;
   const res = await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: png }), deps);
   const up = await res.json();
   assert(up.ok && /^art:[0-9a-f-]{36}\.png$/.test(up.ref) && up.url.startsWith("https://api.test/functions/v1/api/articles/picture?p=" + fl.id), JSON.stringify(up));
@@ -249,6 +252,51 @@ Deno.test("the website made the post but its answer was lost: Publish again uses
   assertEquals(sent.at(-1)?.path, "/api/v2/data_posts/update");
 });
 
+Deno.test("a picture keeps only the picture: hidden details such as a phone's GPS place are dropped", () => {
+  const seg = (m: number, data: number[]) => [0xff, m, (data.length + 2) >> 8, (data.length + 2) & 0xff, ...data];
+  const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 2, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode("GPS 40.7128N 74.0060W")];
+  const jpg = new Uint8Array([0xff, 0xd8, ...seg(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]), ...seg(0xe1, exif), ...seg(0xfe, [...new TextEncoder().encode("home office")]),
+    ...seg(0xdb, [0, ...Array(64).fill(1)]), ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]), 0x12, 0x34, 0x56, 0xff, 0xd9]);
+  const out = stripImage(jpg)!;
+  const txt = new TextDecoder("latin1").decode(out.bytes);
+  assert(out.type === "jpg" && !txt.includes("GPS") && !txt.includes("home office"), "the GPS place and the comment are gone");
+  assert(txt.includes("Exif") && out.bytes.includes(6), "the turn (orientation 6) stays, so the photo is upright");
+  assertEquals([...out.bytes.slice(-5)], [0x12, 0x34, 0x56, 0xff, 0xd9], "the picture data is kept as it was");
+  const withText = new Uint8Array([...PNG1.slice(0, 33), 0, 0, 0, 7, 0x74, 0x45, 0x58, 0x74, ...new TextEncoder().encode("Comment"), 0, 0, 0, 0, ...PNG1.slice(33)]);
+  assertEquals(stripImage(withText)!.bytes, PNG1, "a PNG's text is dropped");
+  assertEquals(stripImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])), null, "a broken file is refused");
+});
+
+Deno.test("Take down reads the website first: a post the Team already hid stays held", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Stale list", body: BODY, request_id: "stale", publish: true })).body;
+  posts.find((x) => x.post_id === String(r.article.bd_post_id))!.post_status = "0";
+  sent.length = 0;
+  const td = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "take_down" })).body;
+  assertEquals([td.ok, td.article.status, sent.length], [true, "held", 0], "held, and nothing sent");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "publish" })).body.reason, "held_by_team", "cannot be put back");
+});
+
+Deno.test("Delete after a lost first answer finds the post on the website and hides it", async () => {
+  sent.length = 0; createNoId = true;
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Lost then deleted", body: BODY, request_id: "lost2", publish: true })).body;
+  createNoId = false;
+  assertEquals(r.reason, "website_failed");
+  const made = sent.find((x) => x.path === "/api/v2/data_posts/create")!;
+  const live = posts.find((x) => x.post_title === made.form.post_title && x.user_id === String(fl.bd))!;
+  const d = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "delete" })).body;
+  assertEquals(d.article.status, "deleted");
+  assertEquals([sent.at(-1)?.path, sent.at(-1)?.form], ["/api/v2/data_posts/update", { post_id: live.post_id, post_status: "0" }], "the lost post is hidden");
+});
+
+Deno.test("a Team change on the website keeps the member's own pictures", async () => {
+  const png = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: PNG1 }), deps)).json();
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Team keeps pictures", body: BODY + "\n![my desk](" + png.ref + ")", request_id: "tk", publish: true })).body;
+  const post = posts.find((x) => x.post_id === String(r.article.bd_post_id))!;
+  post.post_content = post.post_content.replace("Deadlines move", "Deadlines often move");
+  const m = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === r.article.id);
+  assert(m.body.includes("Deadlines often move") && m.body.includes("![my desk](" + png.ref + ")"), m.body);
+});
+
 Deno.test("the Lawfecta Team changes or hides an article on the website: DELA follows and never puts it back", async () => {
   const r = (await call("POST", "/articles/save", fl.token, { title: "Team test", body: BODY, request_id: "team", publish: true })).body;
   const post = posts.find((x) => x.post_id === String(r.article.bd_post_id))!;
@@ -266,6 +314,13 @@ Deno.test("the Lawfecta Team changes or hides an article on the website: DELA fo
   assertEquals((await call("POST", "/articles/state", fl.token, { id: m.id, action: "publish" })).body.reason, "held_by_team");
   assertEquals((await call("POST", "/articles/state", fl.token, { id: m.id, action: "delete" })).body.article.status, "deleted", "the member can still delete it");
   assertEquals(sent.length, 0, "a held post is left as the Team set it");
+  // The Team later approves it on the website: the member's Delete stands
+  post.post_status = "1";
+  await call("GET", "/articles/mine", fl.token);
+  assertEquals([sent.at(-1)?.path, sent.at(-1)?.form], ["/api/v2/data_posts/update", { post_id: post.post_id, post_status: "0" }], "hidden again");
+  post.post_status = "1";
+  const pr = (await call("GET", "/freelancers/profile?person=" + fl.id, fl.token)).body;
+  assert(!(pr.articles ?? []).some((x: Record<string, string>) => x.title === "Team test"), "a deleted article never shows on the profile");
 });
 
 Deno.test("the website does not answer: the words are kept and the member is told", async () => {
@@ -320,7 +375,7 @@ Deno.test("a member whose plan or switch no longer allows writing can still take
 
 Deno.test("pictures: a daily allowance, shown only while an article holds them, removed with a deleted article", async () => {
   const keep = (await pool.query("select key, value from settings where key in ('articles.uploads_daily', 'articles.unsaved_picture_hours')")).rows;
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9]);
+  const png = PNG1;
   const up = async () => (await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": other.token, "content-type": "image/png" }, body: png }), deps)).json());
   const get = async (u: string) => { const r = await handle(new Request(u.replace("https://api.test", "http://localhost")), deps); await r.body?.cancel(); return r.status; };
   const a = await up(), b = await up();
@@ -331,13 +386,31 @@ Deno.test("pictures: a daily allowance, shown only while an article holds them, 
   assertEquals(await get(a.url), 200, "just uploaded: shows in the editor");
   await pool.query("update settings set value = '0'::jsonb where key = 'articles.unsaved_picture_hours'");
   assertEquals(await get(b.url), 404, "never saved in an article: not served");
-  const s = (await call("POST", "/articles/save", other.token, { title: "With a picture", body: BODY + "\n![my desk](" + a.ref + ")", request_id: "pic1", publish: true })).body;
+  const pub = a.url.split("&e=")[0];
+  assert(a.url.includes("&e=") && a.url.includes("&t="), "the author gets a signed address");
+  assertEquals(await get(pub), 404, "the upload window is over (0 hours) and no article holds it: not public");
+  const dr = (await call("POST", "/articles/save", other.token, { title: "With a picture", body: BODY + "\n![my desk](" + a.ref + ")", request_id: "pic1" })).body;
+  assertEquals(await get(pub), 404, "in a draft: not public");
+  assertEquals(await get(a.url), 200, "in a draft: the author sees it");
+  assertEquals(await get(a.url.replace(/t=[0-9a-f]+/, "t=" + "0".repeat(32))), 404, "a made-up signature");
+  const s = (await call("POST", "/articles/state", other.token, { id: dr.article.id, action: "publish" })).body;
   assert(s.ok, JSON.stringify(s).slice(0, 200));
-  assertEquals(await get(a.url), 200, "held by an article: served");
+  assertEquals(await get(pub), 200, "in a published article: public");
+  assertEquals((await call("POST", "/articles/state", other.token, { id: s.article.id, action: "take_down" })).body.article.status, "taken_down");
+  assertEquals(await get(pub), 404, "taken down: not public any more");
+  assertEquals(await get(a.url), 200, "taken down: the author still sees it");
   removed.length = 0;
   assertEquals((await call("POST", "/articles/state", other.token, { id: s.article.id, action: "delete" })).body.article.status, "deleted");
   assertEquals(removed, ["articles/" + other.id + "/" + a.ref.slice(4)], "the deleted article's picture is removed");
-  assertEquals(await get(a.url), 404, "and no longer served");
+  assertEquals(await get(a.url), 404, "and no longer served, even to the author");
+  // A limit of 0 is a real limit
+  await pool.query("update settings set value = '0'::jsonb where key = 'articles.uploads_daily'");
+  assertEquals((await up()).reason, "too_many_uploads", "uploads paused");
+  const vkeep = (await one("select value from settings where key = 'articles.max_videos'")).value;
+  await pool.query("update settings set value = '0'::jsonb where key = 'articles.max_videos'");
+  const v0 = (await call("POST", "/articles/save", other.token, { title: "One video", body: "!video(https://youtu.be/dQw4w9WgXcQ)", request_id: "v0" })).body;
+  assertEquals([v0.reason, v0.max], ["too_many_videos", 0], "no videos allowed");
+  await pool.query("update settings set value = $1 where key = 'articles.max_videos'", [JSON.stringify(vkeep)]);
   for (const k of keep) await pool.query("update settings set value = $2 where key = $1", [k.key, JSON.stringify(k.value)]);
 });
 

@@ -39,7 +39,7 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - Use a heading for each part, so attorneys can skim it.
 - A short screen recording on Loom or YouTube shows how you work better than a long paragraph.
 - Start from **✦ Draft an article with DELA** in the same card, then click **Use this draft** to open the draft in the editor.
-- **Take down** hides a published article from your profile and the website. **Publish again** brings it back.
+- **Take down** hides a published article and its pictures from your profile and the website. **Publish again** brings it back.
 
 ## Rules and common mistakes
 - Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it and an upgrade button.
@@ -47,7 +47,8 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Contact details are against the Terms of Service.
 - Links in the text are not offered. Videos come from YouTube, Vimeo or Loom only.
 - An article can have up to 10 pictures and 5 videos, and be up to 20,000 characters long. It needs at least 40 characters before you can publish it. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
-- Pictures you add to an article are public, because the article is public. The description you type for a picture is public too, so it follows the same rules as the text.
+- Pictures in a published article are public, because the article is public. While an article is a draft or taken down, only you see its pictures. DELA removes hidden details from each picture when you add it, such as the place where a phone photo was taken.
+- The description you type for a picture is public too, so it follows the same rules as the text.
 - **Delete** takes the article off the website and off your list, and removes its pictures. Lawfecta keeps a copy of the words, so the Lawfecta Team can bring it back if you deleted it by mistake. Ask the Lawfecta Team if you want the copy erased.
 - You can take down or delete your own article at any time, even if your membership no longer includes writing articles.
 - Articles you wrote on the website before the editor are in your list too, so you can change them here. One that was hidden or waiting for review on the website shows as **Held by the Lawfecta Team**.

@@ -50,6 +50,7 @@ import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHEC
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
+import { stripImage } from "./lib/articles/strip.ts";
 import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
@@ -4832,13 +4833,15 @@ async function bdArticles(ctx: Ctx, bdMemberId: number, got: { ok: boolean; rows
     .filter((x) => x.title).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 12);
   // Step 114: an article written in DELA shows with its headings, pictures and videos (DELA's own copy, already cleaned)
   const ids = list.map((x) => x.post).filter((x) => /^[0-9]{1,15}$/.test(x));
-  const dela = ids.length ? await rpc<Record<string, { body: string; person: string; sent_text: string }>>(ctx, "dela_article_bodies", { p_bd_posts: ids }).catch(() => ({} as Record<string, { body: string; person: string; sent_text: string }>)) ?? {} : {};
+  const dela = ids.length ? await rpc<Record<string, { body: string; person: string; sent_text: string; deleted?: boolean }>>(ctx, "dela_article_bodies", { p_bd_posts: ids }).catch(() => ({} as Record<string, { body: string; person: string; sent_text: string; deleted?: boolean }>)) ?? {} : {};
   const site = await setting(ctx, "site.url", "");
   const rowOf = new Map(got.rows.map((r) => [String(r.post_id ?? ""), r]));
+  // An article the member deleted in DELA never shows on their profile, even if the website shows it again
+  for (let i = list.length - 1; i >= 0; i--) if (dela[list[i].post]?.deleted) list.splice(i, 1);
   for (const x of list) {
     const d = dela[x.post], w = rowOf.get(x.post);
     // DELA's copy only while the website still shows what DELA sent (a change the Team made there wins)
-    if (d && w && (!d.sent_text || websiteWords(String(w.post_title ?? ""), String(w.post_content ?? ""), site) === d.sent_text)) {
+    if (d && !d.deleted && w && (!d.sent_text || websiteWords(String(w.post_title ?? ""), String(w.post_content ?? ""), site) === d.sent_text)) {
       x.body = d.body;
       const pic = articlePic(ctx, d.person, site), imgs: Record<string, string> = {};
       for (const ref of articleCheck(d.body).pictures) { const u = pic(ref); if (u) imgs[ref] = u; }
@@ -5237,6 +5240,17 @@ async function articleDraft(ctx: Ctx) {
 const ART_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg)$/;
 const artPath = (person: string, file: string) => `articles/${person}/${file}`;
 const artUrl = (ctx: Ctx, person: string, file: string) => `${publicBase(ctx.deps)}/articles/picture?p=${person}&f=${file}`;
+// The author's own view of a picture (a draft, a taken down article, the editor): a signed address that works for two
+// hours. The public address works only while a published article holds the picture.
+const ART_VIEW_SECONDS = 7200;
+async function artSign(ctx: Ctx, person: string, file: string, exp: number): Promise<string> {
+  const secret = ctx.deps.env("AI_KEY_ENCRYPTION_SECRET");
+  return secret ? (await hmacHex(secret, `dela-article-picture:${person}:${file}:${exp}`)).slice(0, 32) : "";
+}
+async function artOwnUrl(ctx: Ctx, person: string, file: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + ART_VIEW_SECONDS, t = await artSign(ctx, person, file, exp);
+  return t ? `${artUrl(ctx, person, file)}&e=${exp}&t=${t}` : artUrl(ctx, person, file);
+}
 async function articleGate(ctx: Ctx): Promise<{ s: Session & { side: "attorney" | "freelancer" }; stop?: Record<string, unknown> }> {
   const s = await memberSide(ctx);
   if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
@@ -5246,9 +5260,10 @@ async function articleGate(ctx: Ctx): Promise<{ s: Session & { side: "attorney" 
   return { s };
 }
 async function articleLimits(ctx: Ctx) {
-  const n = async (k: string, d: number) => Math.max(1, Number(await setting(ctx, k, String(d))) || d);
-  return { max_chars: await n("articles.max_chars", 20000), min_chars: await n("articles.min_chars", 40), max_pictures: await n("articles.max_pictures", 10), max_videos: await n("articles.max_videos", 5),
-    picture_max_kb: await n("articles.picture_max_kb", 5120), uploads_daily: await n("articles.uploads_daily", 30) };
+  // 0 is a real value (no videos, no pictures, uploads paused); only a missing or broken setting uses the default
+  const n = async (k: string, d: number, least: number) => { const v = Number(await setting(ctx, k, String(d))); return Number.isFinite(v) ? Math.max(least, Math.floor(v)) : d; };
+  return { max_chars: await n("articles.max_chars", 20000, 1), min_chars: await n("articles.min_chars", 40, 0), max_pictures: await n("articles.max_pictures", 10, 0), max_videos: await n("articles.max_videos", 5, 0),
+    picture_max_kb: await n("articles.picture_max_kb", 5120, 1), uploads_daily: await n("articles.uploads_daily", 30, 0) };
 }
 function articlePic(ctx: Ctx, person: string, site: string) {
   return (ref: string) => ART_REF.test(ref) ? artUrl(ctx, person, ref.slice(4)) : WEB_REF.test(ref) && site.startsWith("https://") ? site.replace(/\/+$/, "") + ref.slice(4) : "";
@@ -5278,7 +5293,7 @@ async function articleFollow(ctx: Ctx, s: Session, a: Record<string, any>, post:
   const words = websiteWords(String(post.post_title ?? ""), String(post.post_content ?? ""), site);
   if (a.sent_text && words !== a.sent_text) {
     const title = plainLine(stripContact(htmlToText(post.post_title, 200)).text, 200) || String(a.title);
-    const body = articleClean(articleFromHtml(String(post.post_content ?? ""), site), 100000, "all").body;
+    const body = articleClean(articleFromHtml(String(post.post_content ?? ""), site, artUrl(ctx, s.person_id, "")), (await articleLimits(ctx)).max_chars, "all").body;
     const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { title, body, sent_text: words, website_error: "" } });
     return { article: m?.article ?? a, why: "website_changed" };
   }
@@ -5293,19 +5308,28 @@ async function articlesMine(ctx: Ctx) {
   if (dataId !== "0" && s.bd_member_id) {
     const r = await articlePosts(ctx, s);
     website_ok = r.ok;
-    const mine = r.rows.filter((x) => String(x.data_id) === dataId && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")));
+    const mine = r.rows.filter((x) => String(x.data_id) === dataId && /^[0-9]{1,15}$/.test(String(x.post_id ?? ""))), maxChars = (await articleLimits(ctx)).max_chars;
     const known = new Set(((list?.known ?? []) as unknown[]).map(String));
     // Articles written on the website before step 114 are copied in once, so they can be changed here. One that is
     // hidden or waiting for the Team's review comes in as held: only the Team can put it up.
     const fresh = mine.filter((x) => !known.has(String(x.post_id))).slice(0, 50).map((x) => {
       const day = bdPostDay(x);
-      return { bd_post_id: String(x.post_id), title: plainLine(stripContact(htmlToText(x.post_title, 200)).text, 200), body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), 100000, "all").body,
+      return { bd_post_id: String(x.post_id), title: plainLine(stripContact(htmlToText(x.post_title, 200)).text, 200), body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), maxChars, "all").body,
         topic: plainLine(htmlToText(x.post_category, 80), 80), live: String(x.post_status) === "1", at: day ? day + "T12:00:00Z" : "",
         sent_text: websiteWords(String(x.post_title ?? ""), String(x.post_content ?? ""), site) };
     }).filter((x) => x.title);
     let changed = fresh.length > 0;
     if (r.ok) {
       const byId = new Map(mine.map((x) => [String(x.post_id), x]));
+      // An article the member deleted (a held one, or one the Team later approved) that is live on the website again
+      // is hidden again: the member's Delete stands
+      for (const id of ((list?.deleted_posts ?? []) as unknown[]).map(String)) {
+        const post = byId.get(id);
+        if (post && String(post.post_status) === "1") {
+          const u = await bdCall<unknown>(f(ctx), site, ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: id, post_status: "0" }).catch(() => ({ ok: false }));
+          if (!u.ok) console.error("article_deleted_live", id);
+        }
+      }
       for (const a of (list?.articles ?? []) as Array<Record<string, any>>) {
         if (a.status !== "published" || !a.bd_post_id) continue;
         const fol = await articleFollow(ctx, s, a, byId.get(String(a.bd_post_id)), site);
@@ -5317,7 +5341,10 @@ async function articlesMine(ctx: Ctx) {
     topics = (await articleType(ctx, dataId)).topics;
   }
   const pic = articlePic(ctx, s.person_id, site), images: Record<string, string> = {};
-  for (const a of (list?.articles ?? []) as Array<Record<string, any>>) for (const ref of articleCheck(String(a.body)).pictures) { const u = pic(ref); if (u) images[ref] = u; }
+  for (const a of (list?.articles ?? []) as Array<Record<string, any>>) for (const ref of articleCheck(String(a.body)).pictures) {
+    const u = ART_REF.test(ref) ? await artOwnUrl(ctx, s.person_id, ref.slice(4)) : pic(ref);
+    if (u) images[ref] = u;
+  }
   const articles = ((list?.articles ?? []) as Array<Record<string, any>>).map(({ sent_text: _x, ...a }) => a);
   return json(ctx, { ok: true, articles, images, topics, website_ok, limits: await articleLimits(ctx) });
 }
@@ -5435,17 +5462,33 @@ async function articleState(ctx: Ctx) {
   if (!cur?.ok) return json(ctx, cur);
   const a = cur.article;
   if (action === "publish") return json(ctx, await articlePublish(ctx, s, a));
-  if (a.bd_post_id && a.status === "published") {
+  const site = await setting(ctx, "site.url", ""), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  let postId = a.bd_post_id ? String(a.bd_post_id) : "", teamHid = false;
+  // A first Publish whose answer was lost may have made a post anyway: Delete finds it and hides it too
+  if (!postId && a.website_error && dataId !== "0" && s.bd_member_id) {
+    const posts = await articlePosts(ctx, s);
+    if (!posts.ok) return json(ctx, { ok: false, reason: "take_down_failed", article: a });
+    const known = new Set(((await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id }))?.known ?? []).map(String));
+    const lost = posts.rows.find((x) => String(x.data_id) === dataId && !known.has(String(x.post_id)) && plainLine(htmlToText(x.post_title, 200), 200) === plainLine(String(a.title), 200));
+    if (lost && /^[0-9]{1,15}$/.test(String(lost.post_id ?? ""))) { postId = String(lost.post_id); await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId } }); }
+  }
+  if (postId && (a.status === "published" || a.status === "draft")) {
     if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return json(ctx, { ok: false, reason: "publish_busy", article: a });
-    const r = await bdCall<unknown>(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: String(a.bd_post_id), post_status: "0" })
-      .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e), status: 0 }));
-    if (!r.ok) {
-      console.error("article_take_down", r.error.slice(0, 160));
-      await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} });
-      return json(ctx, { ok: false, reason: "take_down_failed", article: a });
+    // The website is read first: a post the Team already hid stays theirs (held), so it is never put back from DELA
+    const posts = await articlePosts(ctx, s);
+    const post = posts.rows.find((x) => String(x.post_id) === postId);
+    if (posts.ok && a.status === "published" && (!post || String(post.post_status) !== "1")) teamHid = true;
+    else {
+      const r = !posts.ok ? { ok: false as const, error: "the member's posts could not be read" } : await bdCall<unknown>(f(ctx), site, ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: postId, post_status: "0" })
+        .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e), status: 0 }));
+      if (!r.ok) {
+        console.error("article_take_down", r.error.slice(0, 160));
+        await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} });
+        return json(ctx, { ok: false, reason: "take_down_failed", article: a });
+      }
     }
   }
-  const status = action === "delete" ? "deleted" : a.bd_post_id && a.status !== "held" ? "taken_down" : a.status;
+  const status = action === "delete" ? "deleted" : teamHid ? "held" : postId && a.status !== "held" ? "taken_down" : a.status;
   const out = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status, website_error: "" } });
   // A deleted article's pictures are removed, unless another of the member's articles holds them
   if (action === "delete") {
@@ -5464,14 +5507,14 @@ async function articleImage(ctx: Ctx) {
   const bytes = new Uint8Array(await ctx.req.arrayBuffer());
   if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
   if (bytes.length > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb });
-  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  if (!png && !jpg) return json(ctx, { ok: false, reason: "not_an_image" });
-  const file = `${crypto.randomUUID()}.${png ? "png" : "jpg"}`;
+  // Only the picture is kept: hidden details such as the place a phone photo was taken are dropped (the article is public)
+  const clean = stripImage(bytes);
+  if (!clean) return json(ctx, { ok: false, reason: "not_an_image" });
+  const file = `${crypto.randomUUID()}.${clean.type}`, at = artPath(g.s.person_id, file);
+  await storageOf(ctx).put(at, clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg");
   const ok = await rpc<Record<string, any>>(ctx, "dela_article_image_add", { p_person: g.s.person_id, p_file: file, p_max: lim.uploads_daily });
-  if (!ok?.ok) return json(ctx, ok);
-  await storageOf(ctx).put(artPath(g.s.person_id, file), bytes, png ? "image/png" : "image/jpeg");
-  return json(ctx, { ok: true, ref: "art:" + file, url: artUrl(ctx, g.s.person_id, file) });
+  if (!ok?.ok) { await storageOf(ctx).remove([at]).catch(() => undefined); return json(ctx, ok); }
+  return json(ctx, { ok: true, ref: "art:" + file, url: await artOwnUrl(ctx, g.s.person_id, file) });
 }
 // A picture of an article, for anyone (the article is public on the website). Served only while one of the member's
 // articles holds it, or for a few hours after upload (before the article is saved). Only files under articles/.
@@ -5480,10 +5523,13 @@ async function articlePicture(ctx: Ctx): Promise<Response> {
   const head = { "x-content-type-options": "nosniff", "access-control-allow-origin": "*" };
   if (!p || !ART_FILE.test(file)) return new Response("Not found", { status: 404, headers: head });
   const hours = Math.max(0, Number(await setting(ctx, "articles.unsaved_picture_hours", "24")) || 0);
-  if (!await rpc<boolean>(ctx, "dela_article_picture_ok", { p_person: p, p_file: file, p_hours: hours }).catch(() => false)) return new Response("Not found", { status: 404, headers: head });
+  // The author's signed address (two hours) shows a picture of any of their articles that is not deleted
+  const exp = Number(ctx.url.searchParams.get("e") ?? 0), t = String(ctx.url.searchParams.get("t") ?? "");
+  const own = t.length === 32 && exp > Date.now() / 1000 && exp < Date.now() / 1000 + ART_VIEW_SECONDS + 60 && safeEqual(t, await artSign(ctx, p, file, exp));
+  if (!await rpc<boolean>(ctx, "dela_article_picture_ok", { p_person: p, p_file: file, p_hours: hours, p_own: own }).catch(() => false)) return new Response("Not found", { status: 404, headers: head });
   const bytes = await storageOf(ctx).read(artPath(p, file)).catch(() => null);
   if (!bytes) return new Response("Not found", { status: 404, headers: head });
-  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": "public, max-age=3600",
+  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": own ? "private, max-age=600" : "public, max-age=600",
     "content-security-policy": "default-src 'none'; sandbox" } });
 }
 

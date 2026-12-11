@@ -337,7 +337,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Videos in one community article. YouTube, Vimeo and Loom only. | 5 videos | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Largest picture in a community article. PNG or JPG. | 5120 KB | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Article pictures one member can upload in a day. Counted per member per day (UTC). Stops DELA being used as free picture hosting. | 30 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
-| Hours an uploaded picture shows before it is saved in an article. After that a picture shows only while a saved article holds it. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 
 ## 18. On and off switches
 

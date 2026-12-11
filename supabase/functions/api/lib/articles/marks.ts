@@ -125,12 +125,19 @@ export const plainLine = (s: string, max: number) => String(s ?? "").replace(/[<
 
 // An article written on the website before step 114, read into DELA's marks so it can be edited in DELA. Headings,
 // lists, bold, italic, the website's own pictures and videos from the three sites are kept; anything else gives its words.
-export function articleFromHtml(html: string, siteUrl: string): string {
+// ownPics: the start of the member's own DELA picture address ("<api>/articles/picture?p=<member>&f="); such a picture
+// comes back as the article's own picture (art:), so a change the Team made on the website keeps the member's pictures.
+export function articleFromHtml(html: string, siteUrl: string, ownPics = ""): string {
   let h = String(html ?? "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
   const host = (() => { try { return new URL(siteUrl).hostname.replace(/^www\./, ""); } catch { return ""; } })();
   h = h.replace(/<iframe[^>]*\ssrc=["']([^"']+)["'][^>]*>[\s\S]*?<\/iframe>/gi, (_m, src) => { const v = videoInfo(String(src).replace(/^\/\//, "https://")); return v ? "\n!video(" + v.embed.replace("youtube-nocookie.com/embed/", "youtube.com/embed/") + ")\n" : ""; });
   h = h.replace(/<img[^>]*>/gi, (tag) => {
     const src = (/\ssrc=["']([^"']+)["']/i.exec(tag) || [])[1] || "", alt = unent((/\salt=["']([^"']*)["']/i.exec(tag) || [])[1] || "").replace(/[\[\]\n]/g, " ").trim().slice(0, 160);
+    const own = ownPics ? unent(src) : "";
+    if (own && own.startsWith(ownPics)) {
+      const file = own.slice(ownPics.length).split("&")[0];
+      if (ART_REF.test("art:" + file)) return "\n![" + (alt || "Picture") + "](art:" + file + ")\n";
+    }
     let path = "";
     if (/^\/[A-Za-z0-9._~%\/-]{1,300}$/.test(src)) path = src;
     else { try { const u = new URL(src); if (u.protocol === "https:" && host && u.hostname.replace(/^www\./, "") === host) path = u.pathname; } catch { /* not an address */ } }
