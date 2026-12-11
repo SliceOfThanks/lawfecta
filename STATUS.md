@@ -30,10 +30,10 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
-## Step 114, 2026-12-11: the article editor (community articles written in DELA), HALF RELEASED, branch claude/adoring-sagan-66twih
+## Step 114, 2026-12-11: the article editor (community articles written in DELA), RELEASED (code_version 7c774c0, api function 215, release record 17, switch article_editor on "list"), branch claude/adoring-sagan-66twih
 - Stacey 2026-12-10: the Articles buttons sent members to www.lawfecta.co/account/articles; members must write in an on-screen editor like the profile's (headings, bold, pictures, videos). Brief: docs/briefs/step-114-article-editor.md.
 - Done on Live: migrations 0255_article_editor and 0256_help_article_editor (help wave 13) applied from the store, hashes checked; dela_code_release and dela_code_seal of 7c774c0 (includes step 113, 2e841c7, merged in). Health ok, code_version 7c774c0. Switch article_editor is "off".
-- NOT done: the server function `api` is not deployed at 7c774c0 (the session's safety check refused the deploy). Until it is, the article routes do not exist on Live; with the switch off members see the old Articles card. Then: health check, dela_release_record, set article_editor to "list".
+- Server function `api` deployed at 7c774c0 (version 215) on Stacey's word in chat. Health ok; /articles/mine answers signed_out without a session. Recorded as release 17. Switch article_editor set to "list" (test accounts and the Lawfecta Team). Next: Stacey's check, then "Everyone".
 - GitHub Tests run 48697298123 passed on 7c774c0. AI reviews: issues 44 to 47; round 4 fixes in 55bae8a. Left for later (docs/PLAN.md): clean-up of uploaded pictures never saved, a separate secret for picture links, Team review of new articles (PILOT_CHECKS 114-4).
 - Check file: docs/tests/step-114-article-editor-chatgpt-prompt.md. Hand-off: docs/handoff/release-step114-article-editor.md. Pilot checks 114-1 to 114-8.
 
