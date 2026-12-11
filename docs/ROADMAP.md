@@ -33,6 +33,18 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
 
+## 2027: one profile (Stacey 2026-12-11: "add to roadmap for 2027 a better experience with ensuring the info in the backend reflects in their profile")
+Goal: a member has one profile. Everything entered in DELA always shows on the public profile attorneys see, and what a member changes in the website's own profile editor (the WYSIWYG editor, which works today) comes back into DELA, so the two never differ.
+Done in 2026 (step 115, docs/briefs/step-115-one-profile.md): the button "Fill from my Lawfecta listing" is removed, the tick box and "Save to DELA only" are removed, every save and every finished sign-up screen updates the directory listing, and the profiles that had never reached their listing were sent once.
+Background, what the removed button did: it copied details from the member's Lawfecta directory listing (the public page on www.lawfecta.co) into any empty boxes on the DELA profile form. It never overwrote a box that already had something in it, and nothing was saved until the member clicked Save. It was built for members who already had a listing before DELA, so they did not have to type everything again. It did not send anything to the listing.
+Left for 2027:
+- Boxes DELA has that the listing has no place for (services and prices, task skills, hours, time zone, capacity, categories until bd.push_categories is on) and the profile photo changed in DELA (setting bd.photo_push is off): decide for each whether the listing shows it, and build it.
+- Clearing a box in DELA does not clear it on the listing today. Decide whether it should.
+- Changes made in the website's editor are not read back into DELA, except the photo and the first sign-up screen. Read them back, or make DELA the only place to edit.
+- A person with both workspaces has one listing; today only the workspace of their website plan updates it.
+- One preview that shows exactly what attorneys see on the website and in Talent.
+At the end of the step 115 chat Claude asks Stacey whether to start this now or keep it for 2027.
+
 ## 2027 launch: Refer and earn (Stacey 2026-12-01: "add the launch of this to 2027. Nobody except the administrator should be able to see this information or have this menu button or be able to use this until we evaluate and launch it on the roadmap in 2027")
 Refer and earn (step 103, brief docs/briefs/step-7b-partnero-referrals.md) is built, tested (checks 103 and 103b) and on the site, with the switch referrals at "staff". Today only the owner holds a Lawfecta Team role, so only Stacey sees the menu item "Refer and earn", its page, the Home card, the website dashboard card, the Help Center guide and the admin Referrals page. Every other member sees none of it, and the website card stores nothing about them. Invite links already shared say "This invite link is not active, but you can still join Lawfecta."
 - Until the launch: do not give anyone else a Lawfecta Team role without first deciding whether they may see Refer and earn (the "staff" setting lets every Team role in). Do not change the switch.

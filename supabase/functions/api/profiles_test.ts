@@ -368,11 +368,43 @@ Deno.test("the listing update: only mapped fields with a value, after the member
     await worker(1);
     const after = (await call("GET", "/profile", fl.token)).body;
     assertEquals([after.bd_state, after.bd_error, after.body.hours], ["failed", "not_allowed", "Weekdays"]);
-    // Unticked: no listing update
+    // Step 115 (Stacey 2026-12-11): one profile. A save always updates the listing: "directory: false" from an older
+    // copy of the page no longer keeps a change in DELA only, and the stored choice of the old tick box is not read.
+    bdMode = "ok";
+    await pool.query("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = $1)", [fl.bd]);
     bdCalls.length = 0;
-    await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version, directory: false });
+    const s113 = (await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version, directory: false })).body;
+    assertEquals([s113.ok, s113.bd_state], [true, "waiting"]);
+    await worker(1);
+    assertEquals(bdCalls.length, 1);
+    const sent113 = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([sent113.bd_state, sent113.directory, sent113.listing_here], ["done", true, true]);
+    // A save made while typing in the guided path (draft) stays in DELA: the website is not written every second
+    bdCalls.length = 0;
+    const d113 = (await call("POST", "/profile/save", fl.token, { body: { ...sent113.body, hours: "Weekday evenings" }, version: sent113.version, draft: true })).body;
+    assertEquals(d113.ok, true);
     await worker(1);
     assertEquals(bdCalls.length, 0);
+    // The attorney side works the same way
+    const a113 = (await call("GET", "/profile", att.token)).body;
+    bdCalls.length = 0;
+    const as113 = (await call("POST", "/profile/save", att.token, { body: { ...a113.body, firm_role: "Owner" }, version: a113.version, directory: false })).body;
+    assertEquals([as113.ok, as113.bd_state], [true, "waiting"]);
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 1);
+    // A person with both workspaces has one listing: only the workspace their website plan belongs to updates it
+    const both = (await pool.query("select id from people where bd_member_id = $1", [fl.bd])).rows[0].id;
+    await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [both]);
+    await pool.query("update side_profiles set plan_source = 'staff_grant' where person_id = $1 and side = 'freelancer'", [both]);
+    assertEquals((await pool.query("select dela_profile_listing_side($1, 'freelancer') s", [both])).rows[0].s, "attorney");
+    bdCalls.length = 0;
+    const now113 = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(now113.listing_here, false);
+    await call("POST", "/profile/save", fl.token, { body: { ...now113.body, hours: "Weekdays 8 to 4" }, version: now113.version, directory: true });
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 0);
+    await pool.query("update side_profiles set plan_source = case side when 'freelancer' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
+    assertEquals((await call("GET", "/profile", fl.token)).body.listing_here, true);
   } finally {
     bdMode = "ok";
     await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");

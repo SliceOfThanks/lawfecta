@@ -2398,7 +2398,7 @@ async function firmFactsToProfile(ctx: Ctx, s: Session, areas: string[], jurisdi
   const before = normalizeProfile(cur.body);
   if (JSON.stringify(before.practice_areas) === JSON.stringify(body.practice_areas) && JSON.stringify(before.jurisdictions) === JSON.stringify(body.jurisdictions)) return false;
   const rd = readiness(body, await requiredFor(ctx, "attorney"));
-  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: cur.directory !== false } });
+  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: await listingHere(ctx, s.person_id, "attorney") } });
   return r?.ok === true;
 }
 
@@ -3117,7 +3117,7 @@ async function recDaily(ctx: Ctx) {
 
 // ---------- Profiles and verification (Step 3, both sides) ----------
 // The Lawfecta directory listing (BD) is the public profile. DELA fills from it when the member asks, and writes back
-// after a save when the member keeps "Also update my Lawfecta listing" ticked (switch bd_profile_sync).
+// after every save (switch bd_profile_sync; Step 115: the member no longer chooses).
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 
@@ -3196,7 +3196,7 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  return json(ctx, { ...r, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
@@ -3291,6 +3291,15 @@ async function profileFromDirectory(ctx: Ctx) {
   return json(ctx, { ok: true, fields });
 }
 
+// Step 115 (Stacey 2026-12-11): one profile. Every save updates the member's directory listing; the member has no
+// choice to keep a change "in DELA only". A person with both workspaces has one listing: the database names the
+// workspace that updates it (the one their website plan belongs to). Only a save made while typing in the guided
+// path (draft) is kept from the listing, so the website is not written every second.
+async function listingHere(ctx: Ctx, person: string, side: string): Promise<boolean> {
+  const own = await rpc<string | null>(ctx, "dela_profile_listing_side", { p_person: person, p_side: side }).catch(() => null);
+  return !own || own === side;
+}
+
 async function profileSave(ctx: Ctx) {
   const s = await memberSide(ctx);
   let body = normalizeProfile(ctx.body.body);
@@ -3309,7 +3318,7 @@ async function profileSave(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
-    version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
+    version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && await listingHere(ctx, s.person_id, s.side) } });
   if (!r?.ok) return json(ctx, r);
   // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
   // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the

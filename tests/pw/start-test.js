@@ -93,7 +93,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // Michelle's sign-up test (2026-12-04): what the member typed on the website listing is not asked twice. The test
     // website's listing for this member is "Lia Listing", Dallas, with the About "From the directory."
     ok((await val(p, "#st-first")) === "Lia" && (await val(p, "#st-last")) === "Listing", "the first and last name come from the website listing, so the last name is never typed twice");
-    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Taken from your Lawfecta listing. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
+    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Your About text from your profile. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
     await dela(p).locator("#st-first").fill("Sam");
     await dela(p).locator("#st-last").fill("Start");
     await dela(p).locator("#st-notes").fill("");
@@ -324,7 +324,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     s = await open(browser, FL4, "&tab=start"); p = s.page;
     t = await waitFor(p, "Tell DELA about your work");
     await dela(p).locator("#st-photo").waitFor();
-    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("This photo comes from your Lawfecta listing."), "the photo on the listing is on the first screen with no click, and says where it comes from");
+    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("Your profile photo. Upload another photo") && !t.includes("Lawfecta listing"), "the photo on the listing is on the first screen with no click, and says where it comes from");
     ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into DELA");
     ok(await sr(p, "const d = r.querySelector('#st-avatars-more'); return !!d && !d.open"), "the ready-made pictures are folded away while there is a photo");
     ok((await val(p, "#st-first")) === "Pia" && (await val(p, "#st-last")) === "Photo", "the name comes from the listing too");

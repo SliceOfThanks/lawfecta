@@ -22,7 +22,7 @@ Clear services and prices bring matches and invitations that fit you.
 1. Open **Profile**, then **Services & skills** in **Profile sections**.
 2. Click **Add a service**. Fill in **Service**, **For whom** and the price range.
 3. Remove a service with **Remove**.
-4. Save. **Save and update my directory listing** also updates your Lawfecta listing.
+4. Click **Save and update my directory listing**. Every save updates the profile attorneys see.
 
 ## The goal
 Three to five clear services with honest price ranges.
