@@ -5117,10 +5117,8 @@
       vis.appendChild(h("p", { class: "small muted", style: "margin:0", text: "\"Preview profile\" shows what attorneys see. It does not publish anything." }));
     }
     rail.appendChild(vis);
-    var dirCard = h("div", { class: "card", id: "pf-dircard" }, h("h2", { text: "Directory updates" }));
-    if (form.pfSyncOn) { dirCard.appendChild(form.pfDir); dirCard.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Applies when you save. Your choice is remembered." })); }
-    else dirCard.appendChild(h("p", { class: "small muted", style: "margin:0", text: "Your Lawfecta directory listing is your public page on the website. Updating it from here is not turned on." }));
-    rail.appendChild(dirCard);
+    // Step 115 (Stacey 2026-12-11): one profile. There is no choice any more: every save updates the directory listing.
+    if (form.pfSyncOn) { var dirCard = h("div", { class: "card", id: "pf-dircard" }, h("h2", { text: "Directory listing" })); dirCard.appendChild(form.pfDir); rail.appendChild(dirCard); }
     panels["public"].appendChild(h("div", { class: "pf-grid" }, nav, form, rail));
     form.pfGo(prof.sec || form.pfSecs[0][0], false);
     if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
@@ -5462,8 +5460,10 @@
     var sec = function (k) { cur = secs[k]; };
     var card = { appendChild: function (n) { if (n) cur.appendChild(n); return n; } };
     sec("basics");
-    card.appendChild(h("p", { class: "notice", role: "note", text: "Profiles are seen by other members. Do not include confidential client information, client names or case details." }));
-    var fill = h("button", { class: "ghost small" }, "Fill from my Lawfecta listing");
+    card.appendChild(h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." }));
+    // Stacey 2026-12-11: "add back the Fill from my Lawfecta listing until I reinstruct to remove it" (removed in
+    // step 115 the same day). It fills only empty boxes from the listing; nothing is saved until the member saves.
+    var fill = h("button", { class: "ghost small", id: "pf-fill" }, "Fill from my Lawfecta listing");
     fill.addEventListener("click", function () {
       fill.disabled = true;
       api.get("/profile/from-directory").then(function (x) {
@@ -5480,10 +5480,13 @@
         });
         prof.dirty = true;
         drawProfile();
-        D.toast(app, n ? "Filled " + n + (n === 1 ? " item" : " items") + " from your listing. Check " + (n === 1 ? "it" : "them") + ", then Save." : "Your listing had nothing new to add: the boxes it fills are already filled here. Change anything below and click Save. With \"Also update my Lawfecta directory listing\" ticked at the bottom, your listing changes too.");
+        D.toast(app, n ? "Filled " + n + (n === 1 ? " item" : " items") + " from your listing. Check " + (n === 1 ? "it" : "them") + ", then save." : "Your listing had nothing new to add: the boxes it fills are already filled here.");
       }).catch(function (e) { fill.disabled = false; err(e); });
     });
-    card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you click Save. To change your listing from here, tick \"Also update my Lawfecta directory listing\" at the bottom before you save." })));
+    card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you save." })));
+    // Step 116: boxes that were changed on the public page since the form was last open
+    if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
+    if (r.two_way && r.listing_held) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-held", text: "A change on your public page was not copied into this form, because it looks like it holds sensitive or client information. Open your public page and take it out." }));
     // Change the photo right here (Stacey 2026-11-05)
     // Step 18 part 3: the picture is the member's own photo, else a ready-made picture they chose, else the listing's photo
     var av = r.avatars && r.avatars.base ? r.avatars : { base: "", files: [] };
@@ -5492,7 +5495,7 @@
     var pic = shownPhoto ? h("img", { src: shownPhoto, alt: "Your profile photo", class: "face", style: "width:64px;height:64px;border-radius:50%;object-fit:cover" }) : h("span", { class: "chip", style: "width:64px;height:64px;font-size:22px", "aria-hidden": "true", text: "?" });
     var photoIn = h("input", { type: "file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo" });
     var fromListing = !!b.photo_file && !prof.photoPreview && r.photo_source === "listing";
-    var photoMsg = h("span", { class: "small muted", role: "status", id: "photo-msg", text: fromListing ? "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." : b.photo_file ? "Your DELA profile photo." : avatarUrl ? "A ready-made picture. It is an illustration, not a photo of you." : b.photo_url ? "This photo comes from your Lawfecta listing." : "No photo yet. Members see your initial." });
+    var photoMsg = h("span", { class: "small muted", role: "status", id: "photo-msg", text: fromListing ? "Your profile photo. Upload another photo or pick a ready-made picture to change it." : b.photo_file ? "Your profile photo." : avatarUrl ? "A ready-made picture. It is an illustration, not a photo of you." : b.photo_url ? "Your profile photo." : "No photo yet. Members see your initial." });
     photoIn.addEventListener("change", function () {
       if (!photoIn.files.length) return;
       photoMsg.textContent = "Uploading...";
@@ -5596,27 +5599,24 @@
     // The foot of the card: the directory choice (shown in the column at the right on a wide screen) and the Save row
     var foot = h("div", { class: "pf-foot" }), dirBox = h("div", { class: "pf-dir" });
     wrap.appendChild(foot); foot.appendChild(dirBox); cur = dirBox;
-    var dir = h("input", { type: "checkbox", checked: r.directory !== false });
     var msg = h("p", { role: "status", class: "small" });
+    // Step 115 (Stacey 2026-12-11): no tick box and no "DELA only" save. Every save updates the directory listing.
+    // A person with both workspaces has one listing: the server says whether this workspace is the one that updates it.
+    var toListing = !!r.sync_on && r.listing_here !== false;
     if (r.sync_on) {
-      card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px;margin-top:12px" }, dir, h("span", { text: "Also update my Lawfecta directory listing" + ((me.sides || []).length > 1 ? " from this workspace (your listing is one page for both workspaces)" : "") })));
-      var bdw = { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "DELA is not allowed to change listings yet." : r.bd_error) + " Your DELA profile is saved." }[r.bd_state];
+      card.appendChild(h("p", { id: "pf-dir-line", style: "margin:0 0 6px", text: toListing ? "Every save updates your directory listing." : "Your directory listing is updated from your " + (side === "attorney" ? "Freelancer" : "Attorney") + " workspace." }));
+      var bdw = toListing ? { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "DELA is not allowed to change listings yet." : r.bd_error) + " Your profile is saved." }[r.bd_state] : "";
       if (bdw) card.appendChild(h("p", { class: "small muted", text: bdw }));
-      card.appendChild(h("p", { class: "small muted", text: "Clearing a box here does not clear it on your listing." }));
+      // Step 116 (Stacey 2026-12-11): with profile_two_way the form and the public page reflect one another
+      if (toListing) card.appendChild(h("p", { class: "small muted", id: "pf-two-way", text: r.two_way ? "This form and your public page always match: a change saved in either place shows in the other. After you clear a box and save, check your public page, and tell the Lawfecta Team in Help if it is still there." : "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
     }
     // The Save button says where the change goes (UX review R02)
-    var save = h("button", { class: "blue" }, "Save");
-    var dirList = h("p", { class: "small muted", id: "directory-fields" });
-    function saveLabel() {
-      var toListing = r.sync_on && dir.checked;
-      save.textContent = toListing ? "Save and update my directory listing" : r.sync_on ? "Save to DELA only" : "Save";
-      dirList.textContent = toListing && (r.directory_fields || []).length ? "These boxes also change on your directory listing: " + r.directory_fields.join(", ") + "." : "";
-    }
-    dir.addEventListener("change", saveLabel);
+    var save = h("button", { class: "blue" }, toListing ? "Save and update my directory listing" : "Save");
+    var dirList = h("p", { class: "small muted", id: "directory-fields", text: toListing && (r.directory_fields || []).length ? "These boxes also change on your directory listing: " + r.directory_fields.join(", ") + "." : "" });
     function doSave(confirmed) {
       save.disabled = true; msg.textContent = "Saving...";
       // Fix (check 96c): a changed LinkedIn address is sent for a new check when one for another address is still open
-      api.post("/profile/save", { body: prof.body, version: r.version, directory: dir.checked, confirm_no_client_info: confirmed === true, check_linkedin: true }).then(function (x) {
+      api.post("/profile/save", { body: prof.body, version: r.version, directory: true, confirm_no_client_info: confirmed === true, check_linkedin: true }).then(function (x) {
         save.disabled = false;
         if (x.reason === "looks_like_client_info") {
           msg.textContent = "";
@@ -5631,7 +5631,6 @@
       }).catch(function (e) { save.disabled = false; msg.textContent = D.errorText(e.message); });
     }
     save.addEventListener("click", function () { doSave(false); });
-    saveLabel();
     cur = foot;
     card.appendChild(dirList);
     var unsaved = h("span", { class: "small muted", id: "pf-unsaved", role: "status" }), nextBtn = h("button", { class: "linkish", type: "button", id: "pf-next" });
@@ -13703,7 +13702,7 @@
         function go(confirmed) {
           save.disabled = true; anyway.style.display = "none"; msg.textContent = "Saving...";
           if (plain) body[key] = kind === "list" ? box.value.split(",").map(function (v) { return v.trim(); }).filter(Boolean) : box.value;
-          api.post("/profile/save", { body: body, version: r.version, directory: r.directory !== false, confirm_no_client_info: confirmed === true }).then(function (x) {
+          api.post("/profile/save", { body: body, version: r.version, directory: true, confirm_no_client_info: confirmed === true }).then(function (x) {
             save.disabled = false;
             if (x.reason === "looks_like_client_info") { msg.textContent = ciNote(x, "This may include client information. Take it out and choose Save."); anyway.style.display = ""; return; }
             if (x.reason === "too_many_images") { msg.textContent = "A profile can show up to " + x.max + " pictures in its text. Take one out and choose Save."; return; }
@@ -13746,7 +13745,7 @@
             return api.get("/profile").then(function (r) {
               if (!r.ok) { fail(D.errorText(r.reason)); return; }
               var body = r.body || {}; body.photo_file = up.photo_file; body.avatar = "";
-              return api.post("/profile/save", { body: body, version: r.version, directory: r.directory !== false }).then(function (sv) {
+              return api.post("/profile/save", { body: body, version: r.version, directory: true }).then(function (sv) {
                 if (!sv.ok) { fail(D.errorText(sv.reason)); return; }
                 prof.dirty = false; prof.body = null; prof.photoPreview = ""; prof.photoPending = "";
                 draw();
@@ -20421,9 +20420,13 @@
     }
   }
   // Save the profile as it stands. Resolves true when it was saved.
-  function startSave(listing) {
+  // Step 115 (Stacey 2026-12-11): every save of the path updates the directory listing, so a member who stops partway
+  // is still on their public page. Only the saves made while typing (draft) stay in DELA, so the website is not written
+  // every second. "listing" marks the last screen's save (it also sends the LinkedIn address for its check).
+  function startSave(listing, draft) {
     if (start.timer) { clearTimeout(start.timer); start.timer = null; }
-    var payload = { body: start.body, version: start.version, directory: !!listing };
+    var payload = { body: start.body, version: start.version, directory: !draft };
+    if (draft) payload.draft = true;
     if (start.confirm) payload.confirm_no_client_info = true;
     // Fix (check 96c): the last screen's save sends a changed LinkedIn address for a new check (never the saves while typing)
     if (listing) payload.check_linkedin = true;
@@ -20433,7 +20436,7 @@
       if (r && r.ok === false && r.reason === "changed_elsewhere" && !payload.again) {
         start.version = Number(r.version) || start.version;
         payload.again = true;
-        return api.post("/profile/save", { body: start.body, version: start.version, directory: !!listing, confirm_no_client_info: start.confirm || undefined, check_linkedin: listing ? true : undefined });
+        return api.post("/profile/save", { body: start.body, version: start.version, directory: !draft, draft: draft ? true : undefined, confirm_no_client_info: start.confirm || undefined, check_linkedin: listing ? true : undefined });
       }
       return r;
     }).then(function (r) {
@@ -20470,7 +20473,7 @@
     start.saved = "Saving...";
     startStatus();
     if (start.timer) clearTimeout(start.timer);
-    start.timer = setTimeout(function () { start.timer = null; startSave(); }, 1200);
+    start.timer = setTimeout(function () { start.timer = null; startSave(false, true); }, 1200);
   }
   // how: "next" (Continue), "skip" (Skip for now), or a move back or to a named screen
   function startGo(n, how) {
@@ -20670,7 +20673,7 @@
     if (shown && !start.photoAsked && !listingPic) return null;
     start.photoAsked = true;
     var box = h("div", { class: "st-part", id: "st-photo" });
-    var msg = h("p", { class: "hsub", role: "status", id: "st-photo-msg", text: listingPic ? "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." : shown ? (avatarUrl && !start.photoPreview ? "A ready-made picture. It is an illustration, not a photo of you." : "Your photo.") + " It is saved with your profile." : "Attorneys see it on Talent and your profile. Optional." });
+    var msg = h("p", { class: "hsub", role: "status", id: "st-photo-msg", text: listingPic ? "Your profile photo. Upload another photo or pick a ready-made picture to change it." : shown ? (avatarUrl && !start.photoPreview ? "A ready-made picture. It is an illustration, not a photo of you." : "Your photo.") + " It is saved with your profile." : "Attorneys see it on Talent and your profile. Optional." });
     var file = h("input", { type: "file", accept: "image/png,image/jpeg,.png,.jpg,.jpeg", style: "display:none", "aria-label": "Choose a profile photo", id: "st-photo-file" });
     file.addEventListener("change", function () {
       if (!file.files.length) return;
@@ -20765,7 +20768,7 @@
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         startPhoto(),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
-          start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Taken from your Lawfecta listing. Edit it, or draft your profile from it." }) : null,
+          start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Your About text from your profile. Edit it, or draft your profile from it." }) : null,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: DELA takes contact details out of a profile." }),
           status,
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2); } }, "Skip this and fill in each screen myself")))),

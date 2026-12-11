@@ -2400,7 +2400,7 @@ async function firmFactsToProfile(ctx: Ctx, s: Session, areas: string[], jurisdi
   const before = normalizeProfile(cur.body);
   if (JSON.stringify(before.practice_areas) === JSON.stringify(body.practice_areas) && JSON.stringify(before.jurisdictions) === JSON.stringify(body.jurisdictions)) return false;
   const rd = readiness(body, await requiredFor(ctx, "attorney"));
-  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: cur.directory !== false } });
+  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: await listingHere(ctx, s.person_id, "attorney") } });
   return r?.ok === true;
 }
 
@@ -3119,7 +3119,7 @@ async function recDaily(ctx: Ctx) {
 
 // ---------- Profiles and verification (Step 3, both sides) ----------
 // The Lawfecta directory listing (BD) is the public profile. DELA fills from it when the member asks, and writes back
-// after a save when the member keeps "Also update my Lawfecta listing" ticked (switch bd_profile_sync).
+// after every save (switch bd_profile_sync; Step 115: the member no longer chooses).
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 
@@ -3157,6 +3157,84 @@ function labelState(st: Record<string, any> | null) {
   return { ...st, missing_labels: miss.map((k: string) => k === "everything" ? "Your profile" : LABELS[k] ?? k.split("_").join(" ")) };
 }
 
+// Step 116 (Stacey 2026-12-11): the profile form and the public page always match. What the public page holds now,
+// by DELA box name: every mapped box is present ("" or [] when the page has none), so a box cleared on the website
+// is seen. Never the photo (its own rules), never a freelancer's contact boxes (step 67). null: the website cannot be read.
+const TWO_WAY_LISTS = new Set(["software", "practice_areas", "jurisdictions", "skills"]);
+async function twoWayMap(ctx: Ctx, person: string, side: string, map: BdMap): Promise<BdMap> {
+  const out: BdMap = {};
+  const noContact = side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_contact_rule", p_person: person }).catch(() => true);
+  for (const [k, bd] of Object.entries(map && typeof map === "object" ? map : {})) {
+    if (!bd || k === "photo_url" || (noContact && ["phone", "website", "linkedin", "booking_link"].includes(k))) continue;
+    out[k] = bd;
+  }
+  return out;
+}
+async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap): Promise<Record<string, unknown> | null> {
+  if (!bdMemberId) return null;
+  const site = await setting(ctx, "site.url", "");
+  const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bdMemberId);
+  if (!m.ok) return null;
+  // The website's own editor writes formatted text (HTML). Only its words come into DELA: tags and scripts are
+  // taken out here, before anything is compared or stored (AI review issue 49).
+  const rec: Record<string, unknown> = {};
+  for (const bd of Object.values(map)) { const v = (m.data as Record<string, unknown>)[bd]; rec[bd] = typeof v === "string" ? htmlToText(v, 3000) : v; }
+  const got = fromBd(rec, map, site) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(map)) out[k] = got[k] ?? (TWO_WAY_LISTS.has(k) ? [] : "");
+  return out;
+}
+// Two values of one box, compared as the public page would show them (plain words, spaces collapsed)
+function sameWords(a: unknown, b: unknown): boolean {
+  const t = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "").replace(/\s+/g, " ").trim();
+  return t(a) === t(b);
+}
+// The profile's boxes as plain words, the way they are sent to the public page
+function asListing(body: Record<string, unknown>, k: string): unknown {
+  const v = body[k];
+  return typeof v === "string" && (k === "summary" || k === "experience" || k === "education") ? richPlain(v) : v;
+}
+// When the form opens: take what was edited on the public page. Returns the boxes it changed (their form names).
+async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, r: Record<string, any>, body: ReturnType<typeof normalizeProfile>): Promise<{ body: ReturnType<typeof normalizeProfile>; pulled: string[]; held?: boolean }> {
+  const same = { body, pulled: [] as string[] };
+  if (!r.exists || !s.bd_member_id || !await listingHere(ctx, s.person_id, s.side)) return same;
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "bd_profile_sync", p_person: s.person_id }).catch(() => false)) return same;
+  const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: s.person_id, p_side: s.side });
+  // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
+  if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
+  const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});
+  const now = await listingNow(ctx, s.bd_member_id, map);
+  if (!now) return same;
+  const snap = st.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
+  const cur = body as unknown as Record<string, unknown>;
+  const changes: Record<string, unknown> = {};
+  for (const k of Object.keys(map)) {
+    const mine = asListing(cur, k);
+    if (sameWords(now[k], mine)) continue;
+    // Never matched before: only an empty box is filled. Matched before: a box the website changed since is taken.
+    if (snap ? !sameWords(now[k], snap[k]) : sameWords(mine, "")) changes[k] = now[k];
+  }
+  if (!Object.keys(changes).length && snap && Object.keys(map).every((k) => sameWords(now[k], snap[k]))) return same;
+  // Words typed on the website never passed DELA's notice: text that looks like sensitive or client information is
+  // not copied in (the same check a save gets); the member is told, and the form stays as saved
+  const typed = Object.values(changes).map((v) => Array.isArray(v) ? v.join(", ") : String(v ?? "")).join("\n");
+  if (typed.trim() && messageLooksSensitive(typed).length) return { ...same, held: true };
+  const next = normalizeProfile({ ...cur, ...changes });
+  const picked: Record<string, unknown> = {};
+  for (const k of Object.keys(changes)) picked[k] = (next as unknown as Record<string, unknown>)[k];
+  const rd = readiness(next, await requiredFor(ctx, s.side));
+  const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_pull", { p_person: s.person_id, p_side: s.side, p_version: r.version, p_changes: picked, p_snapshot: now, p_missing: rd.missing, p_score: rd.score }).catch(() => null);
+  if (u && !u.ok && u.reason === "changed") {
+    // Opened twice at the same moment (two tabs): answer with what is saved now, so this page has the right version
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (again?.ok) { r.version = again.version; r.missing = again.missing; r.score = again.score; return { body: normalizeProfile(again.body), pulled: [] }; }
+  }
+  if (!u?.ok || !u.changed) return same;
+  r.version = u.version; r.missing = rd.missing; r.score = rd.score;
+  if (u.state) r.state = u.state;
+  return { body: next, pulled: Object.keys(picked).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
+}
+
 async function profileGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side });
@@ -3165,6 +3243,13 @@ async function profileGet(ctx: Ctx) {
     for (const l of r.licenses as Array<Record<string, any>>) if (l.method === "email" && !l.email_confirmed) l.email_delivery = await rpc(ctx, "dela_license_delivery", { p_license: l.id });
   }
   let body = normalizeProfile(r.body);
+  // Step 116: what was edited on the public page comes into the form (switch profile_two_way)
+  const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: s.person_id }).catch(() => false);
+  let pulled: string[] = [], pullHeld = false;
+  if (twoWay) {
+    const lp = await listingPull(ctx, s, r, body).catch((e) => { console.error("listing_pull", String(e).slice(0, 120)); return null; });
+    if (lp) { body = lp.body; pulled = lp.pulled; pullHeld = lp.held === true; }
+  }
   // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
   // unless the member uploaded one in DELA, chose a ready-made picture, or removed their photo (those are never replaced)
   if (!body.avatar && !body.photo_listing_off && (!body.photo_file || isListingPhoto(body.photo_file))) {
@@ -3198,7 +3283,7 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  return json(ctx, { ...r, ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
@@ -3293,6 +3378,19 @@ async function profileFromDirectory(ctx: Ctx) {
   return json(ctx, { ok: true, fields });
 }
 
+// Step 115 (Stacey 2026-12-11): one profile. Every save updates the member's directory listing; the member has no
+// choice to keep a change "in DELA only". A person with both workspaces has one listing: the database names the
+// workspace that updates it (the one their website plan belongs to). Kept from the listing: a save made while typing
+// in the guided path (draft), so the website is not written every second, and a save from a page opened before this
+// change that still says "Save to DELA only" (it sends directory false; the page told the member it stays in DELA,
+// AI review issue 48). The choice the old tick box stored is never read: the next save from today's page updates the listing.
+// When the database cannot say which workspace it is, nothing is sent (AI review, issue 48): one missed update is
+// safer than two workspaces writing over each other on one public page.
+async function listingHere(ctx: Ctx, person: string, side: string): Promise<boolean> {
+  const own = await rpc<string | null>(ctx, "dela_profile_listing_side", { p_person: person, p_side: side }).catch(() => "?");
+  return !own || own === side;
+}
+
 async function profileSave(ctx: Ctx) {
   const s = await memberSide(ctx);
   let body = normalizeProfile(ctx.body.body);
@@ -3311,7 +3409,7 @@ async function profileSave(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
-    version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
+    version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && ctx.body.directory !== false && await listingHere(ctx, s.person_id, s.side) } });
   if (!r?.ok) return json(ctx, r);
   // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
   // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the
@@ -4177,6 +4275,16 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   const fields = toBd(pb, (x.map ?? {}) as BdMap);
   // Step 67: a freelancer's phone, website, LinkedIn and booking link never go to the public listing from DELA
   if (side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_contact_rule", p_person: person }).catch(() => false)) for (const k of ["phone", "website", "linkedin", "booking_link"]) { const bdKey = ((x.map ?? {}) as Record<string, string>)[k]; if (bdKey) delete fields[bdKey]; }
+  // Step 116: a box cleared in DELA is cleared on the public page, when the page held it the last time the two matched
+  const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: person }).catch(() => false);
+  const twMap = twoWay ? await twoWayMap(ctx, person, side, (x.map ?? {}) as BdMap) : {};
+  if (twoWay) {
+    const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: person, p_side: side }).catch(() => null);
+    const snap = st?.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
+    if (snap) for (const [k, bdKey] of Object.entries(twMap)) {
+      if (!(bdKey in fields) && !sameWords(snap[k], "") && sameWords((pb as unknown as Record<string, unknown>)[k], "")) fields[bdKey] = "";
+    }
+  }
   // Step 17: the categories go to the listing only when the setting bd.push_categories is on
   if (side === "freelancer" && pb.categories.length) {
     const c = await rpc<Record<string, any>>(ctx, "dela_categories_bd", { p_keys: pb.categories });
@@ -4191,6 +4299,11 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   const r = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(x.bd_member_id), fields);
   if (!r.ok && (r.status >= 500 || r.status === 429 || r.status === 0)) return { ok: false, retry: true, error: r.error };
   await rpc(ctx, "dela_profile_bd_result", { p_person: person, p_side: side, p_version: version, p_ok: r.ok, p_error: r.ok ? "" : r.status === 403 ? "not_allowed" : r.error });
+  // Step 116: remember what the public page holds now, so a later edit on the website is seen
+  if (r.ok && twoWay) {
+    const now = await listingNow(ctx, Number(x.bd_member_id), twMap).catch(() => null);
+    if (now) await rpc(ctx, "dela_profile_snapshot_set", { p_person: person, p_side: side, p_version: version, p_snapshot: now }).catch(() => null);
+  }
   return { ok: true };
 }
 

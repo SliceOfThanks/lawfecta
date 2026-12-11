@@ -93,7 +93,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // Michelle's sign-up test (2026-12-04): what the member typed on the website listing is not asked twice. The test
     // website's listing for this member is "Lia Listing", Dallas, with the About "From the directory."
     ok((await val(p, "#st-first")) === "Lia" && (await val(p, "#st-last")) === "Listing", "the first and last name come from the website listing, so the last name is never typed twice");
-    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Taken from your Lawfecta listing. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
+    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Your About text from your profile. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
     await dela(p).locator("#st-first").fill("Sam");
     await dela(p).locator("#st-last").fill("Start");
     await dela(p).locator("#st-notes").fill("");
@@ -259,9 +259,26 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await dela(p).locator("#st-skip-draft").click();
     t = await waitFor(p, "Step 2 of 5");
     ok((await val(p, "#st-headline")) === "" && t.includes("None yet. Choose from the list below."), "without a draft every screen still works, with empty boxes");
+    // Step 115 (Stacey 2026-12-11, AI review issue 48): a save made while typing stays in DELA; finishing the screen
+    // updates the directory listing, so a member who stops partway is still on their public page
+    const push = async () => (await sql(`select count(*)::int c from jobs where kind = 'bd_profile_push' and payload->>'person_id' = ${person(FL2)}::text`))[0].c;
+    await p.waitForTimeout(2500); // let the save made by leaving screen 1 land before the switch goes on
+    await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
+    const pushBefore = await push();
+    await dela(p).locator("#st-headline").fill("Paralegal for small firms");
+    let typedSaved = false;
+    for (let i = 0; i < 40 && !typedSaved; i++) { // the typing save runs on a timer; a slow machine needs longer
+      await p.waitForTimeout(500);
+      const row = (await sql(`select body->>'headline' h from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0];
+      typedSaved = !!row && row.h === "Paralegal for small firms";
+    }
+    const pushTyped = await push();
+    ok(typedSaved && pushTyped === pushBefore, "typing saves the profile in DELA and does not write the directory listing: " + JSON.stringify({ typedSaved, pushBefore, pushTyped }));
     await dela(p).locator("#st-notools").check();
     await dela(p).locator("#st-next").click();
     await waitFor(p, "Step 3 of 5");
+    ok((await push()) > pushTyped && (await sql(`select directory d, bd_state b from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0].b === "waiting", "Continue sends the profile to the directory listing, before the sign-up is finished");
+    await sql("update feature_switches set state = 'off' where key = 'bd_profile_sync'; select 1");
     ok((await text(p)).includes("No services yet."), "Continue moves on with empty boxes");
     await dela(p).locator("#st-own").click();
     t = await waitFor(p, "Your profile");
@@ -324,7 +341,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     s = await open(browser, FL4, "&tab=start"); p = s.page;
     t = await waitFor(p, "Tell DELA about your work");
     await dela(p).locator("#st-photo").waitFor();
-    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("This photo comes from your Lawfecta listing."), "the photo on the listing is on the first screen with no click, and says where it comes from");
+    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("Your profile photo. Upload another photo") && !t.includes("Lawfecta listing"), "the photo on the listing is on the first screen with no click, and says where it comes from");
     ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into DELA");
     ok(await sr(p, "const d = r.querySelector('#st-avatars-more'); return !!d && !d.open"), "the ready-made pictures are folded away while there is a photo");
     ok((await val(p, "#st-first")) === "Pia" && (await val(p, "#st-last")) === "Photo", "the name comes from the listing too");
