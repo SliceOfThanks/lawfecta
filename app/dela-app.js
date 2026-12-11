@@ -17152,6 +17152,8 @@
       return h("div", null, g[1], sys[g[0]]);
     }));
     var go = h("button", { class: "blue", type: "button" }, saved ? "Save the firm profile" : "Save and continue");
+    // Step 113 fix (test 2026-12-11): a save that cannot go through says why next to the button, not only in a message that fades
+    var goMsg = h("p", { class: "notice", id: "firm-save-why", role: "alert", hidden: true });
     go.addEventListener("click", function () {
       var systems = {};
       Object.keys(sys).forEach(function (k) { systems[k] = commas(sys[k].value); });
@@ -17159,7 +17161,8 @@
       api.post("/documents/firm", { size: size.value, practice_areas: commas(areas.value), jurisdictions: juris.value, systems: systems,
         roles: roles.filter(function (r) { return r.on; }).map(function (r) { return { name: r.name, kind: r.kind, person_id: r.person_id, email: r.email }; }) }).then(function (x) {
         go.disabled = false;
-        if (!x.ok) { D.toast(app, DOC_ERR[x.reason] || failText(x), true); return; }
+        if (!x.ok) { var why = DOC_ERR[x.reason] || failText(x); goMsg.textContent = why; goMsg.hidden = false; D.toast(app, why, true); if (x.reason === "choose_firm_size") size.focus(); return; }
+        goMsg.textContent = ""; goMsg.hidden = true;
         // Step 102: the page redraws first, then the message shows (check 44: the redraw cleared "Saved")
         if (onSaved) onSaved();
         D.toast(app, (x.unassigned || []).length ? "Saved. No one holds: " + x.unassigned.join(", ") + ". Reminders for their documents go to the firm owner." : "Saved");
@@ -17176,7 +17179,7 @@
             return String(x.field).indexOf("sys:") === 0 ? sys[x.field.slice(4)] || null : null; } }));
       })(),
       field("Firm size", size), field("Practice areas", areas), field("Jurisdictions", juris), h("h3", { text: "Team roles" }), rolesBox, h("h3", { text: "Systems you use" }), sysBox,
-      f.can_edit === false ? null : h("div", { class: "row", style: "margin-top:10px" }, go)));
+      f.can_edit === false ? null : h("div", { class: "row", style: "margin-top:10px" }, go), f.can_edit === false ? null : goMsg));
   }
 
   // ---------- New document: firm profile (once), type cards, starter library, the questions ----------
@@ -22264,10 +22267,25 @@
           try { var u = new URL(location.href); u.searchParams.delete("tab"); history.replaceState(null, "", u.toString()); } catch (e) { /* older browsers keep the address */ }
           tab = "home"; draw(); } }, "Go to Home")));
   }
+  // Step 113 fix (test 2026-12-11): every page load signs in again, and a new sign-in opens the website plan's side.
+  // The browser remembers the workspace this account last chose (only the side word, kept per website member), so a
+  // link opened in a new page stays in it. A link may also name it: ?side=attorney or ?side=freelancer.
+  function sideMemo(v) {
+    var k = "dela.side." + (me && me.person && me.person.bd_member_id != null ? String(me.person.bd_member_id) : "");
+    try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) { return ""; }
+    return v;
+  }
+  function sideWanted() {
+    var want = "";
+    try { want = new URLSearchParams(location.search).get("side") || ""; } catch (e) { want = ""; }
+    if (want !== "attorney" && want !== "freelancer") want = sideMemo();
+    if (!want || want === me.side) return "";
+    return (me.sides || []).some(function (x) { return x.side === want; }) ? want : "";
+  }
   // "to" is the page to land on: the wrong-side page passes the page the link asked for, so the member arrives there
   function switchSide(side, to) {
     if (side === me.side) return;
-    api.post("/me/side", { side: side }).then(function (r) { me = r.me; tab = to || "home"; draw(); }).catch(function (e) { D.toast(app, D.errorText(e.message), true); });
+    api.post("/me/side", { side: side }).then(function (r) { me = r.me; sideMemo(me.side); tab = to || "home"; draw(); }).catch(function (e) { D.toast(app, D.errorText(e.message), true); });
   }
 
   // Sign out ends the DELA session, then logs out of Lawfecta too (BD's own log out page), so the next person or
@@ -22580,7 +22598,10 @@
   if (pastToken && /^[A-Za-z0-9_-]{10,200}$/.test(pastToken)) show(h("div", null, h("div", { class: "top" }, brand()), pastReviewPage(pastToken)));
   else if (conflict) show(frame("Two website logins in this browser", D.LOGIN_CONFLICT_TEXT.join(" ")));
   else if (boot.route === "here" && me) {
-    D.whoSeen(me); draw();
+    D.whoSeen(me);
+    var keepSide = sideWanted();
+    if (keepSide) api.post("/me/side", { side: keepSide }).then(function (r) { if (r && r.me) me = r.me; draw(); }).catch(function () { draw(); });
+    else draw();
     // Onboarding review 2026-11-30: three test runs shared one browser, and each tab took the others' logins for a data
     // mix-up. A page keeps working for the account it was opened for (its session lives only in this page), but the
     // person at the keyboard should know the browser has moved to another account. This page then stops and says so.
