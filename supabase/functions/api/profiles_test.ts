@@ -368,12 +368,12 @@ Deno.test("the listing update: only mapped fields with a value, after the member
     await worker(1);
     const after = (await call("GET", "/profile", fl.token)).body;
     assertEquals([after.bd_state, after.bd_error, after.body.hours], ["failed", "not_allowed", "Weekdays"]);
-    // Step 115 (Stacey 2026-12-11): one profile. A save always updates the listing: "directory: false" from an older
-    // copy of the page no longer keeps a change in DELA only, and the stored choice of the old tick box is not read.
+    // Step 115 (Stacey 2026-12-11): one profile. The choice the old tick box stored ("do not update my listing", as
+    // on a profile that stopped in sign-up) is not read any more: a save from today's page updates the listing.
     bdMode = "ok";
     await pool.query("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = $1)", [fl.bd]);
     bdCalls.length = 0;
-    const s113 = (await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version, directory: false })).body;
+    const s113 = (await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version })).body;
     assertEquals([s113.ok, s113.bd_state], [true, "waiting"]);
     await worker(1);
     assertEquals(bdCalls.length, 1);
@@ -388,10 +388,17 @@ Deno.test("the listing update: only mapped fields with a value, after the member
     // The attorney side works the same way
     const a113 = (await call("GET", "/profile", att.token)).body;
     bdCalls.length = 0;
-    const as113 = (await call("POST", "/profile/save", att.token, { body: { ...a113.body, firm_role: "Owner" }, version: a113.version, directory: false })).body;
+    await pool.query("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = $1)", [att.bd]);
+    const as113 = (await call("POST", "/profile/save", att.token, { body: { ...a113.body, firm_role: "Owner" }, version: a113.version, directory: true })).body;
     assertEquals([as113.ok, as113.bd_state], [true, "waiting"]);
     await worker(1);
     assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 1);
+    // A page opened before this change still says "Save to DELA only" and sends directory false: that save stays in DELA, as the page says
+    bdCalls.length = 0;
+    const old113 = (await call("GET", "/profile", att.token)).body;
+    await call("POST", "/profile/save", att.token, { body: { ...old113.body, firm_role: "Founder" }, version: old113.version, directory: false });
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 0);
     // A person with both workspaces has one listing: only the workspace their website plan belongs to updates it
     const both = (await pool.query("select id from people where bd_member_id = $1", [fl.bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [both]);

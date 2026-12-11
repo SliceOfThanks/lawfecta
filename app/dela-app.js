@@ -5457,7 +5457,7 @@
     var sec = function (k) { cur = secs[k]; };
     var card = { appendChild: function (n) { if (n) cur.appendChild(n); return n; } };
     sec("basics");
-    card.appendChild(h("p", { class: "notice", role: "note", text: "Profiles are seen by other members. Do not include confidential client information, client names or case details." }));
+    card.appendChild(h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." }));
     // Change the photo right here (Stacey 2026-11-05)
     // Step 18 part 3: the picture is the member's own photo, else a ready-made picture they chose, else the listing's photo
     var av = r.avatars && r.avatars.base ? r.avatars : { base: "", files: [] };
@@ -5578,7 +5578,7 @@
       card.appendChild(h("p", { id: "pf-dir-line", style: "margin:0 0 6px", text: toListing ? "Every save updates your directory listing." : "Your directory listing is updated from your " + (side === "attorney" ? "Freelancer" : "Attorney") + " workspace." }));
       var bdw = toListing ? { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "DELA is not allowed to change listings yet." : r.bd_error) + " Your profile is saved." }[r.bd_state] : "";
       if (bdw) card.appendChild(h("p", { class: "small muted", text: bdw }));
-      if (toListing) card.appendChild(h("p", { class: "small muted", text: "Clearing a box here does not clear it on your listing." }));
+      if (toListing) card.appendChild(h("p", { class: "small muted", text: "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
     }
     // The Save button says where the change goes (UX review R02)
     var save = h("button", { class: "blue" }, toListing ? "Save and update my directory listing" : "Save");

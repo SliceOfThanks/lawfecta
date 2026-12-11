@@ -5,11 +5,15 @@
 
 -- Which workspace updates a person's directory listing. A person has one listing on the website. With one workspace
 -- it is that one. With both, it is the workspace their website plan belongs to (plan_source 'bd'); when that does
--- not decide it, the workspace they had first.
+-- not decide it, the workspace whose profile is already on the listing, then the one with a saved profile, then
+-- the workspace they had first.
 create or replace function dela_profile_listing_side(p_person uuid, p_side text) returns text
 language sql stable set search_path = public, extensions, pg_temp as $$
   select coalesce((select sp.side from side_profiles sp where sp.person_id = p_person and sp.side in ('attorney', 'freelancer')
-    order by (sp.plan_source = 'bd') desc, sp.created_at, sp.side limit 1), p_side)
+    order by (coalesce(sp.plan_source, '') = 'bd') desc,
+      exists (select 1 from member_profiles mp where mp.person_id = sp.person_id and mp.side = sp.side and mp.bd_state = 'done') desc,
+      exists (select 1 from member_profiles mp where mp.person_id = sp.person_id and mp.side = sp.side) desc,
+      sp.created_at, sp.side limit 1), p_side)
 $$;
 revoke all on function dela_profile_listing_side(uuid, text) from public, anon, authenticated;
 grant execute on function dela_profile_listing_side(uuid, text) to service_role;
@@ -53,7 +57,7 @@ do $help115$
 declare v_changed boolean;
 begin
   v_changed := false;
-  update help_articles set body = replace(body, '4. Save. **Save and update my directory listing** also updates your Lawfecta listing.', '4. Click **Save and update my directory listing**. Every save updates the profile attorneys see.') where slug = 'services-and-prices' and position('4. Save. **Save and update my directory listing** also updates your Lawfecta listing.' in body) > 0;
+  update help_articles set body = replace(body, '4. Save. **Save and update my directory listing** also updates your Lawfecta listing.', '4. Click **Save and update my directory listing**. Every save updates your public profile.') where slug = 'services-and-prices' and position('4. Save. **Save and update my directory listing** also updates your Lawfecta listing.' in body) > 0;
   if found then v_changed := true; end if;
   if v_changed then
     update help_articles set version = version + 1, last_checked = current_date, updated_at = now() where slug = 'services-and-prices';

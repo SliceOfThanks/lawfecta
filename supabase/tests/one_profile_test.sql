@@ -37,6 +37,16 @@ begin
   perform t_ok(dela_profile_listing_side(fa, 'freelancer') = 'freelancer' and dela_profile_listing_side(aa, 'attorney') = 'attorney', 'one workspace updates its own listing');
   perform t_ok(dela_profile_listing_side(two, 'attorney') = 'freelancer' and dela_profile_listing_side(two, 'freelancer') = 'freelancer', 'with both workspaces, the one the website plan belongs to updates the listing');
   perform t_ok(dela_profile_listing_side(gen_random_uuid(), 'attorney') = 'attorney', 'a person with no workspace yet: the side asked about');
+  -- Both workspaces from the same source (the owner's case): the one whose profile is on the listing, else the one with a profile, else the first
+  update side_profiles set plan_source = 'staff_grant' where person_id = two;
+  delete from member_profiles where person_id = two and side = 'attorney';
+  perform t_ok(dela_profile_listing_side(two, 'attorney') = 'freelancer', 'same source: the workspace that has a saved profile updates the listing');
+  insert into member_profiles (person_id, side, body, directory, bd_state) values (two, 'attorney', '{"first_name":"Tom"}', true, 'done');
+  perform t_ok(dela_profile_listing_side(two, 'freelancer') = 'attorney', 'same source, both saved: the workspace whose profile is already on the listing keeps it');
+  update member_profiles set bd_state = 'none', directory = false where person_id = two;
+  perform t_ok(dela_profile_listing_side(two, 'freelancer') = 'attorney', 'same source, neither sent: the workspace the person had first');
+  update side_profiles set plan_source = 'bd' where person_id = two and side = 'freelancer';
+  perform t_ok(dela_profile_listing_side(two, 'attorney') = 'freelancer', 'the website plan decides before anything else');
 
   select count(*) into n from jobs where kind = 'bd_profile_push' and person_id in (fa, fb, aa, two, fake);
   perform t_ok(n = 0, 'no listing job before the run');

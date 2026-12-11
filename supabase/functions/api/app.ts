@@ -3293,10 +3293,14 @@ async function profileFromDirectory(ctx: Ctx) {
 
 // Step 115 (Stacey 2026-12-11): one profile. Every save updates the member's directory listing; the member has no
 // choice to keep a change "in DELA only". A person with both workspaces has one listing: the database names the
-// workspace that updates it (the one their website plan belongs to). Only a save made while typing in the guided
-// path (draft) is kept from the listing, so the website is not written every second.
+// workspace that updates it (the one their website plan belongs to). Kept from the listing: a save made while typing
+// in the guided path (draft), so the website is not written every second, and a save from a page opened before this
+// change that still says "Save to DELA only" (it sends directory false; the page told the member it stays in DELA,
+// AI review issue 48). The choice the old tick box stored is never read: the next save from today's page updates the listing.
+// When the database cannot say which workspace it is, nothing is sent (AI review, issue 48): one missed update is
+// safer than two workspaces writing over each other on one public page.
 async function listingHere(ctx: Ctx, person: string, side: string): Promise<boolean> {
-  const own = await rpc<string | null>(ctx, "dela_profile_listing_side", { p_person: person, p_side: side }).catch(() => null);
+  const own = await rpc<string | null>(ctx, "dela_profile_listing_side", { p_person: person, p_side: side }).catch(() => "?");
   return !own || own === side;
 }
 
@@ -3318,7 +3322,7 @@ async function profileSave(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
-    version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && await listingHere(ctx, s.person_id, s.side) } });
+    version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && ctx.body.directory !== false && await listingHere(ctx, s.person_id, s.side) } });
   if (!r?.ok) return json(ctx, r);
   // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
   // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the
