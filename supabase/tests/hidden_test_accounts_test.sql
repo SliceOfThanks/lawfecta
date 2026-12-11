@@ -48,7 +48,7 @@ begin
   perform t_ok((select bd_member_id from test_accounts where email = 'tara111@login.invalid' and removed_at is null) = 99113, 'the email entry belongs to the first website account from then on');
   perform t_ok(dela_test_member(ta) and dela_test_member(tf) and not dela_test_member(ra), 'a test account is a test member (no payments, checks passed), with no end date');
   perform t_ok(exists (select 1 from access_list where bd_member_id = 99113 and revoked_at is null), 'a test account is on the Access list');
-  -- A new account on the website's hidden plan, which DELA does not list: marked first, it gets its workspace at sign-in
+  -- A new account on the website's hidden plan, which Dela AI does not list: marked first, it gets its workspace at sign-in
   perform dela_test_account_add('nina111@login.invalid', null, 'fl_business', 'step 111 test');
   insert into people (bd_member_id, display_name, email) values (99117, 'Nina New', 'Nina111@login.invalid') returning id into p;
   perform t_ok((select plan_code from side_profiles where person_id = p and side = 'freelancer') = 'fl_business' and dela_may_open(p),

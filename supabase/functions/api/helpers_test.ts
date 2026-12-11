@@ -75,7 +75,7 @@ const run = async (who: M, body: Record<string, unknown>) => (await call("POST",
 Deno.test("the rules in code: known fields, at most 8, no ranking or legal-correctness sentences, the same fields for every proposal", () => {
   assertEquals(clean("Covers the work. Fran is the best choice. Ask about filings."), "Covers the work. Ask about filings.");
   assertEquals(clean("The agreement is legally sound."), "");
-  assertEquals(clean("Fix the A on step 2. The document is approved."), "Fix the A on step 2.", "DELA never says something is approved");
+  assertEquals(clean("Fix the A on step 2. The document is approved."), "Fix the A on step 2.", "Dela AI never says something is approved");
   // Fix (Stacey's checks report, 2026-11-07): an acceptance criterion said the report was "ready to rely on"; the attorney decides that
   assertEquals(clean("A conflict report for every party. It is ready to rely on."), "A conflict report for every party.");
   // Fix (Stacey's helpers report, 2026-11-07): step suggestions had unfilled placeholders like "[deadline or trigger]"
@@ -115,7 +115,7 @@ Deno.test("the switch off: no helpers, and nothing runs", async () => {
   assertEquals(aiCalls, 0);
   await pool.query("update feature_switches set state = 'everyone' where key = 'ai_helpers'");
   const h = (await call("GET", "/helpers", att.token)).body;
-  assertEquals([h.on, h.credits.check_scope, h.credits.compare_proposals, h.credits.agreement_check], [true, 1, 2, 2], "the DELA actions come from settings");
+  assertEquals([h.on, h.credits.check_scope, h.credits.compare_proposals, h.credits.agreement_check], [true, 1, 2, 2], "the Dela AI actions come from settings");
   assertEquals(h.own_key, false, "a member on Lawfecta's AI is not on their own key");
 });
 
@@ -132,7 +132,7 @@ Deno.test("Check the scope: only the gig's owner, code-checked findings, and the
   assertEquals(after, before, "nothing saved");
 });
 
-Deno.test("Fix: after a failed try, asking the same thing again works and is not called out of DELA actions", async () => {
+Deno.test("Fix: after a failed try, asking the same thing again works and is not called out of Dela AI actions", async () => {
   const body = { helper: "check_scope", gig_id: draftGig, draft: { title: "Retry", task: "File the weekly report", outcome: "Filed", steps: ["File"], budget_min: 300, budget_max: 600 } };
   const used = async () => Number((await one("select coalesce(sum(used), 0) u from quota_usage where feature_key = 'ai.runs' and person_id = $1", [att.id])).u);
   const before = await used();
@@ -140,10 +140,10 @@ Deno.test("Fix: after a failed try, asking the same thing again works and is not
   const bad = (await run(att, body)).body;
   aiDown = false;
   assertEquals([bad.ok, bad.reason], [false, "ai_failed"], JSON.stringify(bad));
-  assertEquals(await used(), before, "a failed try uses no DELA action");
+  assertEquals(await used(), before, "a failed try uses no Dela AI action");
   const again = (await run(att, body)).body;
   assertEquals(again.ok, true, "the same request works on the next try: " + JSON.stringify(again).slice(0, 200));
-  assertEquals(await used(), before + 1, "and uses one DELA action, once");
+  assertEquals(await used(), before + 1, "and uses one Dela AI action, once");
 });
 
 Deno.test("Compare these proposals: the same fields for every proposal, no ranking, names never sent to the AI", async () => {
@@ -153,7 +153,7 @@ Deno.test("Compare these proposals: the same fields for every proposal, no ranki
   assertEquals(r.proposals.map((x: any) => x.id).sort(), [p1, p2].sort());
   const second = r.proposals.find((x: any) => x.covers.startsWith("Covers calls"));
   assertEquals(second.covers, "Covers calls and checks.", "the ranking sentence is removed");
-  assert(r.proposals.some((x: any) => x.covers.startsWith("DELA could not summarize")), "a proposal the AI skipped still gets its row");
+  assert(r.proposals.some((x: any) => x.covers.startsWith("Dela AI could not summarize")), "a proposal the AI skipped still gets its row");
   assert(r.note.includes("does not rank them"));
   const sent = prompts.find((p) => p.includes("Compare proposals"))!;
   assert(!sent.includes("Fran Lance") && !sent.includes("Gus Gig"), "names stay out of the prompt");
@@ -181,7 +181,7 @@ Deno.test("Check monthly scope and Check my proposal", async () => {
   assertEquals([p.ok, p.findings[0].field, p.findings[0].suggestion], [true, "excluded", "Court filings are not included."]);
 });
 
-Deno.test("The other eight: documents, firm profile, Ask DELA, Talent, agenda and review, each code-checked", async () => {
+Deno.test("The other eight: documents, firm profile, Ask Dela AI, Talent, agenda and review, each code-checked", async () => {
   const DOC = { schema: 2, type: "sop", title: "Intake", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" }, owner_role: "Attorney", purpose: "", scope: "",
     steps: [{ text: "Call", role: "Paralegal", raci: { Attorney: "R" } }] };
   const dpb = (await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type) values ($1, 'Intake doc', 'draft', 1, 50, $2, $3, 'sop') returning id`, [org, "hp-doc" + RUN, att.id])).id;

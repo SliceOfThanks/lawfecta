@@ -51,7 +51,7 @@ const PAGES = [
   ["todo", "Waiting on the Team", ["Daily summary", "Save my choices"]],
   ["verify", "Freelancer LinkedIn checks", ["Freelancer LinkedIn checks", "Attorney licenses"]],
   ["agencies", "Agency benches and splits", ["Agency benches and splits", "Bench assignments"]],
-  ["catalog", "Add a help address", ["Help addresses DELA reads", "Add and confirm"]],
+  ["catalog", "Add a help address", ["Help addresses Dela AI reads", "Add and confirm"]],
   ["jobs", "Guided path for new attorneys", ["Job problems", "Guided path for new attorneys"]],
   ["control", "Version history", ["Version history", "Activity"]],
 ];

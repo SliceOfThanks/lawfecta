@@ -62,7 +62,7 @@
     app.appendChild(h("div", { class: "wrap" }, h("div", { class: "card", id: "who-check", style: "max-width:600px;margin:40px auto;text-align:center" },
       h("h1", { text: "Lawfecta Team only" }),
       h("p", { class: "muted", text: "This page is for the Lawfecta Team." }),
-      h("p", { class: "notice", style: "text-align:left", text: "This browser last used DELA as " + (before.name || "another member") + " (website member " + before.bd + "), who has not signed out of DELA. The website now says a Lawfecta Team account is logged in on this page. A browser can keep an older website login, so DELA does not open the admin area until you check." }),
+      h("p", { class: "notice", style: "text-align:left", text: "This browser last used Dela AI as " + (before.name || "another member") + " (website member " + before.bd + "), who has not signed out of Dela AI. The website now says a Lawfecta Team account is logged in on this page. A browser can keep an older website login, so Dela AI does not open the admin area until you check." }),
       h("p", { class: "small", style: "text-align:left", text: "If you are " + (before.name || "that member") + ", click \"Sign out\", then log in again with your own account. If this is your own Lawfecta Team account, click \"This is my Lawfecta Team account\"." }),
       h("div", { class: "row", style: "justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px" },
         h("button", { class: "blue", type: "button", id: "who-signout", onclick: function (e) {
@@ -98,7 +98,7 @@
           var out = function () { location.href = root.getAttribute("data-logout-url") || "/logout"; };
           api.signOut().then(out).catch(out);
         } }, "Sign out") : h("a", { class: "btn blue", id: "gate-login", href: root.getAttribute("data-login-url") || "/login" }, "Log in"),
-        me.person ? h("a", { class: "btn ghost", id: "gate-dela", href: "/dela" }, "Open DELA") : null))));
+        me.person ? h("a", { class: "btn ghost", id: "gate-dela", href: "/dela" }, "Open Dela AI") : null))));
     return;
   }
 
@@ -261,7 +261,7 @@
   function frame() {
     if (NLA) { frameNew(); return; }
     // "atop": the admin bar holds more buttons than the member bar, so on a narrow screen it wraps onto a second line
-    var top = h("div", { class: "top atop" }, h("span", { class: "brand" }, D.logo(root), h("span", { text: "DELA Admin" })));
+    var top = h("div", { class: "top atop" }, h("span", { class: "brand" }, D.logo(root), h("span", { text: "Dela AI Admin" })));
     top.appendChild(h("span", { class: "badge " + (me.environment === "live" ? "C" : "stage"), title: me.environment === "live" ? "Live: lawfecta.co, real members" : "Test mode on lawfecta.co: test data only", text: me.environment === "live" ? "Live" : "Test site" }));
     top.appendChild(h("span", { class: "grow" }));
     top.appendChild(h("span", { class: "small", style: "opacity:.85", text: me.person.name + " (" + me.staff.join(", ") + ")" }));
@@ -321,7 +321,7 @@
     if (s.payout_interval && s.payout_interval !== "manual") box.appendChild(h("p", { class: "notice bad", text: "Stripe sends Lawfecta's balance to the bank by itself, " + (words[s.payout_interval] || s.payout_interval) + ". Money held for milestones leaves Stripe before it is released, and a payout to a freelancer then fails. In Stripe, set the payout schedule to Manual, and move only Lawfecta's own fees to the bank." }));
     if (typeof s.available_cents === "number") {
       var short = s.available_cents < (t.held_now || 0);
-      box.appendChild(h("p", { class: short ? "notice bad" : "small muted", text: "Stripe balance available now: " + bal(s.available_cents) + ". Held for milestones in DELA: " + D.money(t.held_now || 0) + "." + (short ? " Stripe holds less than DELA owes. Payouts and releases can fail until the balance covers it." : "") }));
+      box.appendChild(h("p", { class: short ? "notice bad" : "small muted", text: "Stripe balance available now: " + bal(s.available_cents) + ". Held for milestones in Dela AI: " + D.money(t.held_now || 0) + "." + (short ? " Stripe holds less than Dela AI owes. Payouts and releases can fail until the balance covers it." : "") }));
     }
     return box;
   }
@@ -340,10 +340,10 @@
   // terms (name and meaning), two (side by side boxes).
   var GUIDE = [
     ["g_start", "Start here", "What this admin area is and how to read it", [
-      { p: "DELA is the part of Lawfecta where solo attorneys hand work to freelance paralegals. This admin area is where the Lawfecta Team runs it: who can use DELA, plans and prices, which features are on, and sending new versions to members." },
+      { p: "Dela AI is the part of Lawfecta where solo attorneys hand work to freelance paralegals. This admin area is where the Lawfecta Team runs it: who can use Dela AI, plans and prices, which features are on, and sending new versions to members." },
       { terms: [
-        ["One site for the pilot", "The pilot runs on one site, lawfecta.co. Claude puts each new version on it after every automatic test has passed, and you test it there. The badge at the top, next to DELA Admin, says whether the site is still in test mode or is Live for real members."],
-        ["Two copies, later", "DELA can also run as two copies: a test site where every new version goes first, and Live for real members, which gets a version only when you push it. The Releases tab was built for that. It is not needed while there is one site."],
+        ["One site for the pilot", "The pilot runs on one site, lawfecta.co. Claude puts each new version on it after every automatic test has passed, and you test it there. The badge at the top, next to Dela AI Admin, says whether the site is still in test mode or is Live for real members."],
+        ["Two copies, later", "Dela AI can also run as two copies: a test site where every new version goes first, and Live for real members, which gets a version only when you push it. The Releases tab was built for that. It is not needed while there is one site."],
         ["The ? buttons", "Click a ? next to a title or number to see what it means. Click it again to close it."],
         ["Show and Hide", "Long sections fold. Click Show to open one and Hide to close it. This browser remembers your choice."],
       ] },
@@ -383,12 +383,12 @@
         ["Confirm", "Enter your release password and the code. It takes a few minutes."],
       ] },
       { p: "Going back changes the code only. Members keep everything they saved. If a version had a change that cannot be undone, History says so and going back past it is blocked." },
-      { note: "During the 15 minute watch after a push, if Live becomes unhealthy, DELA goes back to the previous version by itself and alerts you." },
+      { note: "During the 15 minute watch after a push, if Live becomes unhealthy, Dela AI goes back to the previous version by itself and alerts you." },
     ]],
     ["g_wrong", "When something goes wrong", "Pause, alerts and where to look", [
       { terms: [
-        ["Emergency pause", "On the Live Overview page, pause all of DELA or one part (for example payments or AI help) in one click, with no push. Members see a short message. The Lawfecta Team keeps access. Turn it off the same way."],
-        ["Alerts", "You get an email (and a text, once texts are set up) when Live fails 3 health checks in a row, when a push fails, when DELA goes back by itself, and after 5 wrong release passwords."],
+        ["Emergency pause", "On the Live Overview page, pause all of Dela AI or one part (for example payments or AI help) in one click, with no push. Members see a short message. The Lawfecta Team keeps access. Turn it off the same way."],
+        ["Alerts", "You get an email (and a text, once texts are set up) when Live fails 3 health checks in a row, when a push fails, when Dela AI goes back by itself, and after 5 wrong release passwords."],
         ["Problems count", "Problems, last 24 hours on Release Control should be 0. If not, open the Jobs page to see what failed and tell Claude."],
       ] },
       { note: "When in doubt, pause first, then tell Claude. A pause is safe and quick to undo." },
@@ -398,16 +398,16 @@
         ["Release Control", "Where versions go from the test site to Live: both copies, the next version and its steps, Push to Live, history, activity and one-time setup."],
         ["Guide", "This page."],
         ["Overview", "A quick picture of this copy: people using it, who was turned away, open decisions, paused parts, the emergency pause and a test notice button."],
-        ["Access list", "Who may open DELA while it is not open to everyone, added by BD member ID. The second list holds test accounts that Live sends to the test site."],
-        ["People", "Everyone who has opened DELA, with their workspace (attorney or freelancer) and plan. Give someone a plan for testing, or place a hold."],
+        ["Access list", "Who may open Dela AI while it is not open to everyone, added by BD member ID. The second list holds test accounts that Live sends to the test site."],
+        ["People", "Everyone who has opened Dela AI, with their workspace (attorney or freelancer) and plan. Give someone a plan for testing, or place a hold."],
         ["Plans", "The eight plans, four per workspace, with price, fee and limits. Changes start as a draft and apply only when you approve them."],
         ["Settings", "Every business number (fees, minimums, deadlines, limits), grouped by topic. Each change keeps the old value, records why, and can be undone."],
         ["Switches", "Features stay off until you switch them on: Lawfecta Team only first, then Access list, then Everyone."],
-        ["Lawfecta Team", "The people who run DELA and their roles: owner, reviewer, support, finance, growth."],
+        ["Lawfecta Team", "The people who run Dela AI and their roles: owner, reviewer, support, finance, growth."],
         ["Pipeline", "Attorneys the team is reaching out to: the counts by stage, who is stuck, and the address of the Team connector for ChatGPT and Claude."],
         ["Holds", "Pause new actions for one person while you check something, then release with a note."],
         ["Audit log", "Every sign in, refusal and change, with who and when. Nobody can edit or delete it."],
-        ["Jobs", "Background work DELA does every minute, such as emails and reminders, and anything that failed and why."],
+        ["Jobs", "Background work Dela AI does every minute, such as emails and reminders, and anything that failed and why."],
       ] },
     ]],
     ["g_team", "Help on each page", "\"How this page works\" at the top of six pages, for the Lawfecta Team", [
@@ -416,45 +416,45 @@
         ["To do", "Every check that waits on the Team, how long it has waited against the target, \"Do it now\", and the \"Daily summary\" card with its two choices."],
         ["Verification", "Freelancer LinkedIn checks (the two ticks, \"Checked\", \"More needed\", \"Not verified\") and attorney license checks (email or video call), and what the member sees after."],
         ["Agencies", "The business check: \"Business details are right\" or \"Ask for a change\", and seat limits."],
-        ["Tech catalog", "The card \"Google Sheet\" (the sheet link, \"Read the sheet now\", a read that waits for you, \"Download the current catalog\"), \"Suggested by members\" with \"Copy as a row\", and the card \"Help addresses DELA reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
+        ["Tech catalog", "The card \"Google Sheet\" (the sheet link, \"Read the sheet now\", a read that waits for you, \"Download the current catalog\"), \"Suggested by members\" with \"Copy as a row\", and the card \"Help addresses Dela AI reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
         ["Jobs", "Background jobs, the \"Six-hour check\" and its lines (the email service too), and the guided path cards for freelancers, attorneys and agencies."],
         ["Release Control", "What a version is, how Claude makes releases, \"Version history\", \"Activity\" and the release password."],
       ] },
     ]],
-    ["g_who", "Who does what", "Claude, GitHub, you, and the services behind DELA", [
+    ["g_who", "Who does what", "Claude, GitHub, you, and the services behind Dela AI", [
       { terms: [
         ["Claude", "Builds and tests every change, puts it on the test site, writes the notes for each version and the ChatGPT test prompt. Never touches Live."],
         ["GitHub", "Stores the code, runs the automatic tests, and does the push to Live after you approve it."],
         ["You (owner)", "Test with ChatGPT, mark versions tested, push to Live, go back if needed, and make the business decisions on Live."],
-        ["Brilliant Directories", "The website, member accounts and logins. DELA sits inside BD pages and never sees BD passwords."],
-        ["Supabase", "Where DELA's data and server code live. The test site and Live are two separate Supabase projects."],
+        ["Brilliant Directories", "The website, member accounts and logins. Dela AI sits inside BD pages and never sees BD passwords."],
+        ["Supabase", "Where Dela AI's data and server code live. The test site and Live are two separate Supabase projects."],
       ] },
     ]],
     ["g_words", "Words you will see", "Short meanings for the terms on these pages", [
       { terms: [
-        ["Version", "A numbered release of DELA, such as 0.2.0."],
+        ["Version", "A numbered release of Dela AI, such as 0.2.0."],
         ["Commit", "The 7 character code GitHub gives saved code, such as 5c6f529. Each version points to one commit."],
-        ["Database change", "A new part added to the database, such as a new table. DELA only adds; it never removes what members saved."],
-        ["Worker", "DELA's background helper. It runs every minute to send emails, reminders and checks."],
+        ["Database change", "A new part added to the database, such as a new table. Dela AI only adds; it never removes what members saved."],
+        ["Worker", "Dela AI's background helper. It runs every minute to send emails, reminders and checks."],
         ["Release password", "Your private password for pushes and go backs. Keep it in your password manager. Never paste it in a chat."],
         ["Code", "The 6 digit number sent to you for each push. It works once, for a few minutes."],
         ["Watch", "The 15 minutes after a push when Live is checked every minute and sent back by itself if it fails."],
         ["Confirmed", "A business number you approved."],
         ["Suggested", "Claude's suggestion, waiting for your yes."],
-        ["Open", "Not decided yet. DELA uses a safe default."],
+        ["Open", "Not decided yet. Dela AI uses a safe default."],
       ] },
     ]],
     // Step 93b (Stacey 2026-11-27): when, where, how and why to get data back from a backup. The pictures were taken
     // in Supabase on 27 November 2026, up to the screen that shows the cost; no restore was run.
     ["g_backup", "Getting data back from a backup", "When you would need it, where it is done, how, why, and what it costs", [
-      { p: "Why: DELA's database holds every workspace, document, gig, agreement, message and money record. If it is damaged, by a mistake, a bad release or a problem at Supabase, a backup is the only way back. Supabase makes one backup of the database every day by itself and keeps the last seven." },
+      { p: "Why: Dela AI's database holds every workspace, document, gig, agreement, message and money record. If it is damaged, by a mistake, a bad release or a problem at Supabase, a backup is the only way back. Supabase makes one backup of the database every day by itself and keeps the last seven." },
       { note: "No restore has been tested yet. On 27 November 2026 Stacey decided not to pay for a test copy for now. Until one test has been done, treat a restore as unproven, and do the first one as a test copy (the first way below), never straight over the live site." },
       { terms: [
         ["What is in a backup", "The database: members' workspaces, documents and their versions, gigs, agreements, messages, the ledger, settings and switches."],
         ["What is not", "Files that members uploaded (they stay in Supabase Storage and a database restore does not touch them), the code (it is in GitHub), the secret keys for Stripe, the website, Brevo and the AI providers (a copy does not carry them), and members' logins and plans (they are on the website, which has its own backups)."],
         ["How much can be lost", "Everything written after the backup you choose. With one backup a day, that is up to 24 hours of work."],
         ["What it costs", "Restoring over the live site costs nothing. A separate copy is charged like any Supabase project while it exists: on 27 November 2026 the screen read 9.68 US dollars a month. Supabase charges by the hour, so a copy deleted the same day should come to a few cents (an estimate, not a quote)."],
-        ["Where", "In Supabase, not in DELA: the project \"Lawfecta AI\", left menu \"Database\", then \"Backups\". Only the owner's Supabase login can open it."],
+        ["Where", "In Supabase, not in Dela AI: the project \"Lawfecta AI\", left menu \"Database\", then \"Backups\". Only the owner's Supabase login can open it."],
       ] },
       { two: [
         ["A separate copy (safe)", "ok", ["To test that backups work, once every three months", "To look at how something was yesterday without changing today", "To take back one thing that was deleted by mistake: Claude reads it from the copy and puts it into the live site", "The live site is never touched, and nobody is offline"]],
@@ -464,7 +464,7 @@
       { steps: [
         ["Open the backups page.", "Sign in to Supabase and open the project \"Lawfecta AI\". In the left menu click \"Database\", then \"Backups\", then the tab \"Restore to new project\". You see one line for each of the last seven days, each marked \"COMPLETED\".", "1-backups-list.jpg", "https://supabase.com/dashboard/project/ojshgsxgsypbywtqhkch/database/backups/restore-to-new-project"],
         ["Choose the backup.", "Click \"Restore\" at the right end of the line you want: the top line for a test, or the last one from before the damage. A panel opens that lists what is copied and what is not. Click the green button \"Continue\".", "2-restore-panel.jpg"],
-        ["Name the copy and give it a password.", "In the box \"New Project Name\" type a name that cannot be taken for the live one, such as \"DELA restore drill\". Under \"Database password\" click the underlined words \"Generate a password\". You do not need to keep it for a test.", "3-name-and-password.jpg"],
+        ["Name the copy and give it a password.", "In the box \"New Project Name\" type a name that cannot be taken for the live one, such as \"Dela AI restore drill\". Under \"Database password\" click the underlined words \"Generate a password\". You do not need to keep it for a test.", "3-name-and-password.jpg"],
         ["Read the cost, then confirm.", "Scroll to the bottom of the panel. It shows what the copy costs each month, and a warning that its disk is larger than your Spend Cap allows (the restore still completes). If you agree, click the green button \"Restore to new project\". This spends money, so only the owner clicks it.", "4-cost-and-confirm.jpg"],
         ["Tell Claude, then delete the copy.", "The copy shows in your list of projects after a few minutes. Tell Claude \"the restore is done\". Claude counts the members, workspaces, documents, gigs, agreements and messages in the copy, compares them with the live site and writes the result down. Then open the copy, click \"Project Settings\" at the bottom of the left menu, then \"General\", and click \"Delete project\" at the bottom of that page. Before you click, check that the name at the top of the page is the copy's name and not \"Lawfecta AI\"."],
       ] },
@@ -512,7 +512,7 @@
       mainEl.querySelector("#" + id).scrollIntoView({ behavior: "smooth", block: "start" });
     };
     body(h("div", null, pageHead("Guide", "guide"),
-      h("p", { class: "muted", text: "How the DELA admin area works, for anyone new to it. Pick a topic, or open a section below." }),
+      h("p", { class: "muted", text: "How the Dela AI admin area works, for anyone new to it. Pick a topic, or open a section below." }),
       h("div", { class: "card" }, h("h2", { text: "On this page" }), h("ol", { class: "gd-toc" }, GUIDE.map(function (g) {
         return h("li", null, h("button", { class: "linkish", type: "button", onclick: function () { jump(g[0]); } }, g[1]), h("span", { class: "muted small", text: g[2] }));
       }))),
@@ -533,9 +533,9 @@
       var dec = d.decisions || {};
       body(h("div", null,
         pageHead("Overview", "ov"),
-        h("p", { class: "muted", text: d.access_mode === "everyone" ? "DELA is open to every member with a linked plan." : "DELA is open only to people on the access list and the Lawfecta Team." }),
+        h("p", { class: "muted", text: d.access_mode === "everyone" ? "Dela AI is open to every member with a linked plan." : "Dela AI is open only to people on the access list and the Lawfecta Team." }),
         h("div", { class: "grid" },
-          stat("People who opened DELA", d.people, d.signed_in_7d + " in the last 7 days", "ov_people"),
+          stat("People who opened Dela AI", d.people, d.signed_in_7d + " in the last 7 days", "ov_people"),
           stat("On the access list", d.access_list, null, "ov_access"),
           stat("Turned away (7 days)", d.denied_7d, "Not on the access list", "ov_denied"),
           stat("Decisions to make", (dec.O || 0) + (dec.R || 0), (dec.O || 0) + " open, " + (dec.R || 0) + " suggested, " + (dec.G || 0) + " need a gate", "ov_decisions"),
@@ -555,16 +555,16 @@
   }
 
   // ---------- The DELA guide (step 13): how many members it reaches and where they are ----------
-  var GUIDE_STEPS = { firm: "Tell DELA about the firm", agency_profile: "Agency profile", pick_task: "Pick a first task", approve_playbook: "Approve the playbook", delegate: "Hand off steps", continue_delegation: "Handing off",
+  var GUIDE_STEPS = { firm: "Tell Dela AI about the firm", agency_profile: "Agency profile", pick_task: "Pick a first task", approve_playbook: "Approve the playbook", delegate: "Hand off steps", continue_delegation: "Handing off",
     verify: "License check before posting", post_gig: "Post the gig", invite: "Invite freelancers", review_proposals: "Compare proposals", next_task: "Next task",
     profile: "Finish the profile", verify_linkedin: "LinkedIn check", verify_waiting: "Waiting on the LinkedIn check", availability: "Confirm availability",
-    invitations: "Answer invitations", new_gigs: "New gigs that fit", first_proposal: "First proposal", teach: "Teach DELA", restricted: "On hold" };
+    invitations: "Answer invitations", new_gigs: "New gigs that fit", first_proposal: "First proposal", teach: "Teach Dela AI", restricted: "On hold" };
   function guideCard() {
-    var box = h("div", { class: "card" }, h("h2", { text: "DELA guide" }), h("p", { class: "muted small", text: "Loading..." }));
+    var box = h("div", { class: "card" }, h("h2", { text: "Dela AI guide" }), h("p", { class: "muted small", text: "Loading..." }));
     api.get("/admin/guide").then(function (r) {
       var d = r.data || {};
       D.clear(box);
-      box.appendChild(h("h2", { text: "DELA guide" }));
+      box.appendChild(h("h2", { text: "Dela AI guide" }));
       box.appendChild(h("p", { class: "muted small", text: "The proactive chat on members' Home pages, in the last 30 days. Each member is counted once per step they reached." }));
       box.appendChild(h("div", { class: "grid" },
         h("div", { class: "tile col" }, h("div", { class: "muted small", text: "Members who saw it" }), h("div", { class: "stat", text: String(d.people || 0) })),
@@ -576,21 +576,21 @@
       box.appendChild(steps.length ? h("ul", { class: "list" }, steps.sort(function (a, b) { return d.steps[b] - d.steps[a]; }).map(function (k) {
         return h("li", { class: "small" }, h("strong", { text: GUIDE_STEPS[k] || k }), ": " + d.steps[k] + (d.steps[k] === 1 ? " member" : " members"));
       })) : h("p", { class: "muted small", text: "No member has seen the guide yet." }));
-    }).catch(function () { D.clear(box); box.appendChild(h("h2", { text: "DELA guide" })); box.appendChild(h("p", { class: "muted small", text: "Could not load the guide numbers." })); });
+    }).catch(function () { D.clear(box); box.appendChild(h("h2", { text: "Dela AI guide" })); box.appendChild(h("p", { class: "muted small", text: "Could not load the guide numbers." })); });
     return box;
   }
 
   // ---------- Emergency pause (no push needed; members see a short message, the team keeps working) ----------
 
-  var PAUSE_AREAS = [["all", "All of DELA"], ["ai", "AI help"], ["checkout", "New payments"], ["payouts", "Payouts"], ["renewals", "Monthly renewals"], ["external", "Outside connections"], ["email", "Emails"], ["connector", "ChatGPT and Claude connector"], ["confidential", "Confidential materials"]];
+  var PAUSE_AREAS = [["all", "All of Dela AI"], ["ai", "AI help"], ["checkout", "New payments"], ["payouts", "Payouts"], ["renewals", "Monthly renewals"], ["external", "Outside connections"], ["email", "Emails"], ["connector", "ChatGPT and Claude connector"], ["confidential", "Confidential materials"]];
   function emergencyCard() {
     var box = h("div", { class: "card" }, titled("h2", "Emergency pause", "ov_pause"), h("p", { class: "muted small", text: "Loading..." }));
     api.get("/admin/pause").then(function (r) {
       var p = r.data.pause || {};
       D.clear(box);
       titled("h2", "Emergency pause", "ov_pause").forEach(function (n) { if (n) box.appendChild(n); });
-      box.appendChild(h("p", { class: "muted small", text: "Stops all of DELA or one part at once, without a push. Members see: \"" + r.data.message + "\" The Lawfecta Team keeps working. You get an email each time." }));
-      if (p.all) box.appendChild(h("div", { class: "notice bad", text: "DELA is paused for members right now." }));
+      box.appendChild(h("p", { class: "muted small", text: "Stops all of Dela AI or one part at once, without a push. Members see: \"" + r.data.message + "\" The Lawfecta Team keeps working. You get an email each time." }));
+      if (p.all) box.appendChild(h("div", { class: "notice bad", text: "Dela AI is paused for members right now." }));
       box.appendChild(h("div", { class: "row" }, PAUSE_AREAS.map(function (a) {
         var on = !!p[a[0]];
         return h("button", { class: on ? "danger small" : "ghost small", disabled: !isOwner, onclick: function () {
@@ -613,9 +613,9 @@
         if (!mine.length) return h("p", { class: "muted", text: "Nobody yet." });
         return h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "BD member ID" }), h("th", { text: "Name" }), h("th", { text: "Note" }), h("th", { text: "Added" }), h("th", { text: "" }))),
           h("tbody", null, mine.map(function (a) {
-            return h("tr", null, h("td", { text: String(a.bd_member_id) }), h("td", { text: a.name || "Has not opened DELA yet" }), h("td", { text: a.note }), h("td", { text: D.date(a.granted_at) }),
+            return h("tr", null, h("td", { text: String(a.bd_member_id) }), h("td", { text: a.name || "Has not opened Dela AI yet" }), h("td", { text: a.note }), h("td", { text: D.date(a.granted_at) }),
               h("td", null, ownerOnly(h("button", { class: "ghost small", onclick: function () {
-                if (!confirm("Remove " + (a.name || a.bd_member_id) + "? They are signed out of DELA right away.")) return;
+                if (!confirm("Remove " + (a.name || a.bd_member_id) + "? They are signed out of Dela AI right away.")) return;
                 api.post("/admin/access/revoke", { id: a.id }).then(check).then(function () { ok("Removed"); access(); }).catch(fail);
               } }, "Remove"))));
           }))));
@@ -624,13 +624,13 @@
       var noteIn = h("input", { placeholder: "Note (for example: test attorney)", "aria-label": "Note" });
       body(h("div", null,
         pageHead("Access list", "acc"),
-        h("p", { class: "muted", text: "Find a member's ID in BD admin under Members. The Lawfecta Team can always open DELA." }),
+        h("p", { class: "muted", text: "Find a member's ID in BD admin under Members. The Lawfecta Team can always open Dela AI." }),
         ownerOnly(h("div", { class: "card" }, titled("h2", "Add someone", "acc_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, noteIn,
           h("button", { onclick: function () {
             api.post("/admin/access/grant", { bd_member_id: idIn.value, channel: "access", note: noteIn.value }).then(check).then(function (d) { ok(d.duplicate ? "Already on that list" : "Added"); access(); }).catch(fail);
           } }, "Add")))),
         // The "Test site account" list is gone: each site has its own members (AI review 0.9.0, security 5)
-        section("acc_list", "May open DELA", "acc_list", true, h("span", { class: "badge", text: String(rows.filter(function (a) { return a.channel === "access"; }).length) }), list("access"))));
+        section("acc_list", "May open Dela AI", "acc_list", true, h("span", { class: "badge", text: String(rows.filter(function (a) { return a.channel === "access"; }).length) }), list("access"))));
     }).catch(fail);
   }
 
@@ -803,12 +803,12 @@
         give.addEventListener("click", function () { if (!who.value.trim()) { who.focus(); return; } act("/admin/custom-plans/give", { bd_member_id: who.value.trim(), side: p.side, code: p.code }, "Given. Their new agreements use " + D.pct(p.fee_bps) + ".", give); });
         c.appendChild(h("p", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, who, give, h("span", { class: "small muted", text: "The member number is on the Members page. They keep their own plan and limits. The fee applies to their " + (p.side === "attorney" ? "attorney" : "freelancer") + " work only: a member with both workspaces sees it on the Subscription page of their " + (p.side === "attorney" ? "attorney" : "freelancer") + " workspace." })));
         var bd = h("input", { type: "number", min: "1", step: "1", value: p.bd_plan_id ? String(p.bd_plan_id) : "", placeholder: "Website plan number", "aria-label": "Website plan number for " + p.name, style: "max-width:190px" });
-        var base = h("select", { "aria-label": "The DELA plan that website plan gives" }, bases.map(function (b) { return h("option", { value: b.code, text: b.name }); }));
+        var base = h("select", { "aria-label": "The Dela AI plan that website plan gives" }, bases.map(function (b) { return h("option", { value: b.code, text: b.name }); }));
         if (p.base_code) base.value = p.base_code;
         var link = h("button", { class: "small", type: "button" }, p.bd_plan_id ? "Change the link" : "Link");
         link.addEventListener("click", function () { act("/admin/custom-plans/link", { code: p.code, bd_plan_id: bd.value.trim() === "" ? null : bd.value.trim(), base_code: base.value }, bd.value.trim() === "" ? "Link removed" : "Linked. Members on that website plan get it at their next sign-in.", link); });
         c.appendChild(h("details", null, h("summary", { text: "Link to a website plan" }),
-          h("p", { class: "small muted", text: "Everyone on that website plan gets this custom plan when they next sign in, on top of the DELA plan you choose here. Use a website plan that does not give a DELA plan yet. Empty the number and click the button to remove the link." }),
+          h("p", { class: "small muted", text: "Everyone on that website plan gets this custom plan when they next sign in, on top of the Dela AI plan you choose here. Use a website plan that does not give a Dela AI plan yet. Empty the number and click the button to remove the link." }),
           h("p", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, bd, base, link)));
         var ret = h("button", { class: "ghost small", type: "button" }, "Retire this plan");
         ret.addEventListener("click", function () { if (confirm("Retire \"" + p.name + "\"? Its " + people(mem.length) + (mem.length === 1 ? " is" : " are") + " charged the standard fee on new agreements from now on. Agreements already drafted keep their fee. This cannot be undone.")) act("/admin/custom-plans/retire", { code: p.code }, "Retired", ret); });
@@ -902,7 +902,7 @@
           return box;
         })()),
       h("div", { class: "card" }, titled("h2", "Link to a BD plan", "plan_link"),
-        h("p", { class: "muted small", text: "Members on this BD plan get this DELA plan. Find the plan ID in BD admin under Membership Plans." }),
+        h("p", { class: "muted small", text: "Members on this BD plan get this Dela AI plan. Find the plan ID in BD admin under Membership Plans." }),
         h("div", { class: "row" }, bd, h("button", { class: "small", onclick: function () {
           api.post("/admin/plans/map", { plan_code: p.code, bd_plan_id: bd.value.trim() === "" ? null : bd.value }).then(check).then(function () { ok("Linked"); }).catch(fail);
         } }, "Save link")))));
@@ -916,7 +916,7 @@
       r.data.forEach(function (s) { (groups[s.section || "Other"] = groups[s.section || "Other"] || []).push(s); });
       var order = Object.keys(groups).sort(function (a, b) { return (a === "System") - (b === "System") || a.localeCompare(b); });
       body(h("div", null, pageHead("Settings and decisions", "settings"),
-        h("p", { class: "muted", text: "Every business number DELA uses. Changing one saves the old value in its history and records your decision. Marking it Confirmed means you approved it." }),
+        h("p", { class: "muted", text: "Every business number Dela AI uses. Changing one saves the old value in its history and records your decision. Marking it Confirmed means you approved it." }),
         h("p", { class: "small" }, "What Confirmed, Suggested, Open and Needs a gate mean ", tipPair("settings_status")[0], tipPair("settings_status")[1]),
         order.map(function (g, i) {
           return section("set_" + g.toLowerCase().split(" ").join("_"), g, "settings_group", i === 0, h("span", { class: "badge", text: groups[g].length + " settings" }),
@@ -1001,7 +1001,7 @@
         h("button", { class: "small", onclick: function () {
           var val;
           try { val = parse(); } catch (e) { fail(e); return; }
-          if (s.key === "access.mode" && val === "everyone" && !confirm("Open DELA to every member with a linked plan?")) return;
+          if (s.key === "access.mode" && val === "everyone" && !confirm("Open Dela AI to every member with a linked plan?")) return;
           if (s.key === "payments.mode" && val === "live" && !confirm("This marks Stripe as live. Real money moves only when the live_payments switch is also on. Continue?")) return;
           api.post("/admin/settings", { key: s.key, value: val, status: status.value, reason: reason.value }).then(check).then(function () { ok("Saved"); settings(); }).catch(fail);
         } }, "Save"),
@@ -1035,15 +1035,15 @@
       ["profiles", "profile_documents", "attorney_verification", "freelancer_verification", "bd_profile_sync", "bd_trial_downgrade", "trials", "usage_limits_enforced", "member_webhooks"]],
     ["Agencies", "Freelancer agencies: their team, their bench of freelancers, their own gigs and handing work to subcontractors.",
       ["agency_team", "agency_bench", "agency_hiring", "agency_subcontracting", "agency_extra_seats"]],
-    ["DELA's AI", "What DELA's AI may do for members: answers and drafts, talking, their own AI key, the connection to ChatGPT and Claude, and suggestions on Home.",
+    ["Dela AI", "What Dela AI may do for members: answers and drafts, talking, their own AI key, the connection to ChatGPT and Claude, and suggestions on Home.",
       ["ai_generation", "ai_helpers", "ask_dela_workspace", "dela_workspace_v2", "byok", "voice_input", "mcp_connector", "member_insights", "tech_catalog", "onboarding_widget"]],
     ["Documents and files", "The attorney's Library and Files: document types, images, the recorder, imports, and client information rules.",
       ["playbook_library", "document_standard", "document_images", "document_conversion", "approved_view", "document_editor_v2", "library_workspace", "recorder", "scribe_import", "scribe_connect", "file_uploads", "automate_delegate", "handoff_kit", "team_assignments", "confidential_materials", "client_details_allowed"]],
     ["Gigs and hiring", "Posting work and finding people: gigs, proposals, Talent, gig alerts, the bench and reviews.",
       ["flex_gigs", "public_gigs", "talent_search", "gig_alerts", "bench", "bench_suggestions", "reviews", "past_client_reviews", "multiple_hires", "hide_last_names", "profile_contact_rule", "community", "gig_categories"]],
-    ["Layout and look", "How DELA looks: the menu layout, light and dark, and the Get set up page.",
+    ["Layout and look", "How Dela AI looks: the menu layout, light and dark, and the Get set up page.",
       ["new_layout", "appearance_choice", "guided_setup"]],
-    ["Messages and meetings", "Talking inside a gig: messages, DELA's help in a conversation, booking, recording and the check for plans to work outside Lawfecta.",
+    ["Messages and meetings", "Talking inside a gig: messages, Dela AI's help in a conversation, booking, recording and the check for plans to work outside Lawfecta.",
       ["gig_chat", "chat_assistant", "meetings", "meeting_recording", "calendar_sync", "transcript_training_use", "conduct_review"]],
     ["Payments and agreements", "Money and contracts: agreements, milestone payments and payouts through Stripe, fees, monthly work, disputes and exports. Change these with care.",
       ["live_payments", "milestone_funding", "engagements", "fee_per_milestone", "recurring_engagements", "auto_repeat_hiring", "admin_acceptance_timeout", "milestone_check", "dispute_center", "engagement_export", "consultation_export_grant"]]
@@ -1106,9 +1106,9 @@
   // The same numbers the Team connector gives to ChatGPT or Claude, for a person to look at: the counts by stage, who is
   // stuck, and every attorney with the day each stage was reached. Outreach is never sent from here; it is recorded.
   // Step 86 (check 34: "Playbook made" had no explanation): how each stage gets its date, shown beside the counts
-  var STAGE_HOW = { listing_built: "DELA, when the attorney is added and their website plan is a claim listing", playbook_made: "DELA, when the team's connector prepares a document for the attorney",
-    emailed: "You, with \"Record email\" below (or the team's connector)", claimed: "DELA, at the attorney's first login on a real plan", playbook_opened: "DELA, when the attorney first opens the prepared document",
-    gig_posted: "DELA, when the attorney posts a gig", proposals_received: "DELA, at the first proposal", hired: "DELA, when an agreement is signed" };
+  var STAGE_HOW = { listing_built: "Dela AI, when the attorney is added and their website plan is a claim listing", playbook_made: "Dela AI, when the team's connector prepares a document for the attorney",
+    emailed: "You, with \"Record email\" below (or the team's connector)", claimed: "Dela AI, at the attorney's first login on a real plan", playbook_opened: "Dela AI, when the attorney first opens the prepared document",
+    gig_posted: "Dela AI, when the attorney posts a gig", proposals_received: "Dela AI, at the first proposal", hired: "Dela AI, when an agreement is signed" };
   var STAGE_WORD = { added: "Added", listing_built: "Listing built", playbook_made: "Playbook made", emailed: "Emailed", claimed: "Claimed", playbook_opened: "Playbook opened", gig_posted: "Gig posted", proposals_received: "Proposals received", hired: "Hired" };
   var pipeSeq = 0;
   // Step 82c: batches of claim listings. The agent checks the rows; an owner's click here is what creates them.
@@ -1127,7 +1127,7 @@
     var dayIn = h("input", { type: "date", id: "act-day", value: today, max: today, "aria-label": "Day" });
     var list = h("div", { id: "act-list" }, h("p", { class: "muted small", text: "Loading..." }));
     var card = h("div", { class: "card", id: "pipe-activity" }, titled("h2", "Team activity", "pipeline_activity"),
-      h("p", { class: "small muted", text: "Everything the team and DELA did with claim listings and the pipeline on one day: the time, the website member number, what happened and who did it." }),
+      h("p", { class: "small muted", text: "Everything the team and Dela AI did with claim listings and the pipeline on one day: the time, the website member number, what happened and who did it." }),
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("label", { for: "act-day", style: "font-weight:700" }, "Day"), dayIn), list);
     var detailText = function (x) {
       var d = x.detail || {};
@@ -1204,7 +1204,7 @@
             if (b.status === "draft" && claimMay(r)) detail.appendChild((h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:10px" },
               h("button", { type: "button", id: "claims-approve", disabled: !c.ready, onclick: function () {
                 if (!confirm("Create " + c.ready + (c.ready === 1 ? " listing" : " listings") + " on the website now? Rows with problems and duplicates are left out. No email is sent to anyone.")) return;
-                api.post("/admin/claims/approve", { id: b.batch_id }).then(check).then(function () { ok("Approved. DELA is creating the listings; this takes a minute or two."); draw(b.batch_id); }).catch(fail);
+                api.post("/admin/claims/approve", { id: b.batch_id }).then(check).then(function () { ok("Approved. Dela AI is creating the listings; this takes a minute or two."); draw(b.batch_id); }).catch(fail);
               } }, "Create these listings" + (c.ready ? " (" + c.ready + ")" : "")),
               h("button", { class: "ghost", type: "button", id: "claims-cancel", onclick: function () {
                 if (!confirm("Cancel this batch? Nothing has been created from it.")) return;
@@ -1226,8 +1226,8 @@
     var draw = function () {
       api.get("/admin/claim-links").then(check).then(function (r) {
         while (card.children.length > 1) card.removeChild(card.lastChild);
-        if (r.on !== "everyone") card.appendChild(h("p", { class: "notice", text: r.on === "list" ? "The claim page is open only for listings on the access list (Switches, \"Claim a listing on the DELA claim page\")." : "The claim page is switched off. Links can be made now and work once it is turned on (Switches, \"Claim a listing on the DELA claim page\")." }));
-        card.appendChild(h("p", { class: "small muted", text: "Type the website member numbers of claim listings, one or more, separated by commas. Each gets a private link to the DELA claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one. Links are shown once, here: copy them into your outreach. Nothing is sent to anyone." }));
+        if (r.on !== "everyone") card.appendChild(h("p", { class: "notice", text: r.on === "list" ? "The claim page is open only for listings on the access list (Switches, \"Claim a listing on the Dela AI claim page\")." : "The claim page is switched off. Links can be made now and work once it is turned on (Switches, \"Claim a listing on the Dela AI claim page\")." }));
+        card.appendChild(h("p", { class: "small muted", text: "Type the website member numbers of claim listings, one or more, separated by commas. Each gets a private link to the Dela AI claim page, where the person claims with a code sent to the listing's email. A new link replaces the older one. Links are shown once, here: copy them into your outreach. Nothing is sent to anyone." }));
         var box = h("input", { id: "claim-links-ids", "aria-label": "Website member numbers", placeholder: "For example 709, 712" });
         var makeRow = h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, box, h("button", { type: "button", id: "claim-links-make", onclick: function () {
           if (!String(box.value || "").trim()) return;
@@ -1321,10 +1321,10 @@
       if (!/^[0-9]{1,12}$/.test(n) || !base.profile) return;
       var url = base.profile + n;
       oneOut.appendChild(h("p", { style: "margin:6px 0" }, h("a", { href: url, target: "_blank", rel: "noopener", text: url }), " ", copyBtn(url, "Copy the link for member " + n)));
-      oneOut.appendChild(h("p", { class: "muted", style: "margin:0", text: "This link shows the member's DELA page: the claim page for a claim listing, the Talent profile for a member who shows in Talent, or a short card." }));
+      oneOut.appendChild(h("p", { class: "muted", style: "margin:0", text: "This link shows the member's Dela AI page: the claim page for a claim listing, the Talent profile for a member who shows in Talent, or a short card." }));
     };
     one.addEventListener("input", showOne);
-    card.appendChild(h("p", { class: "small muted", text: "The website's profile pages now open these DELA pages, so the old website profile never shows. Share a claim listing's link with the person; they claim it with a code sent to the listing's email. For a private link that you can track, use \"Make claim links\" above." }));
+    card.appendChild(h("p", { class: "small muted", text: "The website's profile pages now open these Dela AI pages, so the old website profile never shows. Share a claim listing's link with the person; they claim it with a code sent to the listing's email. For a private link that you can track, use \"Make claim links\" above." }));
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("b", { text: "Any member:" }), one));
     card.appendChild(oneOut);
     var filter = h("input", { id: "pl-filter", "aria-label": "Search claim listings", placeholder: "Search by name, city or member number", style: "max-width:360px;margin-top:10px" });
@@ -1363,7 +1363,7 @@
       var r = all[0], run = all[1] || {}, exs = (all[2] || {}).examples || [];
       var st = r.state || {}, reading = st.status === "reading";
       var page = h("div", { id: "move-page" }, pageHead("Move members", "move"),
-        h("p", { class: "muted", text: "Members of the old website (" + (r.site || "not set") + ") are read into DELA, you choose which plan each old plan becomes, and a preview shows what a move would do. Only \"6. Move\" changes anything, and only on this website. The old website is never changed, and nobody is emailed." }));
+        h("p", { class: "muted", text: "Members of the old website (" + (r.site || "not set") + ") are read into Dela AI, you choose which plan each old plan becomes, and a preview shows what a move would do. Only \"6. Move\" changes anything, and only on this website. The old website is never changed, and nobody is emailed." }));
       if (!r.on) { page.appendChild(h("p", { class: "notice", id: "move-off", text: "The member move is switched off. Turn it on under Switches, \"Move members from the old website\"." })); body(page); return; }
 
       // 1. Read
@@ -1387,7 +1387,7 @@
           h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Old plan" }), h("th", { text: "Members" }), h("th", { text: "Price on the old site" }), h("th", { text: "Becomes on the new site" }))),
             h("tbody", null, plans.map(function (p) {
               var sel = h("select", { "aria-label": "New plan for " + (p.name || "plan " + p.plan_id) }, [h("option", { value: "", text: "Choose", selected: !p.skip && !p.new_plan }), h("option", { value: "skip", text: "Do not move", selected: !!p.skip })]
-                .concat((r.new_plans || []).map(function (n) { return h("option", { value: String(n.plan_id), selected: !p.skip && Number(p.new_plan) === Number(n.plan_id), text: n.name + (n.side ? " (" + n.side + " in DELA)" : " (no DELA plan)") }); })));
+                .concat((r.new_plans || []).map(function (n) { return h("option", { value: String(n.plan_id), selected: !p.skip && Number(p.new_plan) === Number(n.plan_id), text: n.name + (n.side ? " (" + n.side + " in Dela AI)" : " (no Dela AI plan)") }); })));
               sel.addEventListener("change", function () {
                 api.post("/admin/move/plan", { old_plan: p.plan_id, new_plan: sel.value && sel.value !== "skip" ? Number(sel.value) : null, skip: sel.value === "skip" }).then(check).then(function () { ok("Saved"); moveTab(); }).catch(fail);
               });
@@ -1465,7 +1465,7 @@
         // 6. The move (step 90b)
         var rs = run.run || {}, running = rs.status === "running", given = (exs || []).filter(function (e) { return e.given; })[0];
         var mvCard = h("div", { class: "card", id: "move-run" }, titled("h2", "6. Move", "move_run", h("span", { class: "badge " + (running ? "held" : rs.status === "done" ? "ready" : ""), id: "move-run-state", text: { idle: "Not started", running: rs.trying ? "Trying 3 members now" : "Moving now", paused: "Paused", done: "Finished" }[rs.status] || rs.status })),
-          h("p", { class: "small muted", text: "This makes members on this website. Each gets a password nobody knows, so they set their own; no email is sent by DELA or by the website. " + (given ? "Attorneys get the example \"" + given.title + "\"." : "No example is chosen, so attorneys get none.") }),
+          h("p", { class: "small muted", text: "This makes members on this website. Each gets a password nobody knows, so they set their own; no email is sent by Dela AI or by the website. " + (given ? "Attorneys get the example \"" + given.title + "\"." : "No example is chosen, so attorneys get none.") }),
           h("div", { class: "kv", id: "move-run-counts" }, [["Still to move", run.todo], ["Made on this site", run.created], ["Linked to an account already here", run.linked], ["Could not be moved", run.failed], ["Examples placed", run.examples_given], ["Logged in since", run.logged_in]].map(function (x) { return h("div", null, x[0], h("b", { text: String(x[1] || 0) })); })));
         var tryIn = h("input", { type: "text", id: "move-try-ids", "aria-label": "Old member numbers to try", placeholder: "Up to 3 old member numbers, with commas", style: "max-width:320px" });
         var tryBtn = h("button", { class: "ghost", type: "button", id: "move-try", disabled: running }, "Try with these members");
@@ -1513,7 +1513,7 @@
               app.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
             }).catch(fail);
           });
-          mvCard.appendChild(h("p", { class: "small muted", text: "Members made here have no password yet. The file lists each one with the login page, where \"Forgot password\" lets them set one. DELA sends nothing; you send the email from your own tool." }));
+          mvCard.appendChild(h("p", { class: "small muted", text: "Members made here have no password yet. The file lists each one with the login page, where \"Forgot password\" lets them set one. Dela AI sends nothing; you send the email from your own tool." }));
           mvCard.appendChild(h("div", { class: "row" }, pwBtn));
         }
         page.appendChild(mvCard);
@@ -1551,13 +1551,13 @@
       };
       var day = function (v) { return v ? D.date(v) : ""; };
       body(h("div", { id: "pipeline-page" }, pageHead("Pipeline", "pipeline"),
-        h("p", { class: "muted", text: "Attorneys the team is reaching out to, from a listing on the website to a first hire. DELA sends nothing from here: outreach goes out from your own tool and is recorded here. What an attorney does (claims, posts a gig, gets proposals, hires) is read from DELA and never typed in." }),
+        h("p", { class: "muted", text: "Attorneys the team is reaching out to, from a listing on the website to a first hire. Dela AI sends nothing from here: outreach goes out from your own tool and is recorded here. What an attorney does (claims, posts a gig, gets proposals, hires) is read from Dela AI and never typed in." }),
         teamActivityCard(),
         h("div", { class: "card", id: "pipe-counts" }, titled("h2", "This week by stage", "pipeline_counts", h("span", { class: "small muted", text: (c.from ? D.date(c.from) + " to " + D.date(c.to) : "") + " | " + (c.attorneys_in_pipeline || 0) + " in the pipeline" })),
           h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Stage" }), h("th", { text: "Reached this week" }), h("th", { text: "Reached ever" }), h("th", { text: "At this stage now" }), h("th", { text: "Who records it" }))),
             h("tbody", null, (c.stages || []).map(function (s) { return h("tr", null, h("td", { text: STAGE_WORD[s.stage] || s.stage }), h("td", { text: String(s.reached_in_period) }), h("td", { text: String(s.reached_ever) }), h("td", { text: String(s.at_this_stage_now) }), h("td", { class: "small muted", text: STAGE_HOW[s.stage] || "" })); }))))),
         h("div", { class: "card", id: "pipe-tool-card" }, h("label", { for: "pipe-tool", style: "font-weight:700" }, "Where your outreach is sent from"), h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;margin-top:6px" }, toolIn,
-          h("span", { class: "small muted", text: "Kept with each email or follow-up you record below. DELA sends nothing." }))),
+          h("span", { class: "small muted", text: "Kept with each email or follow-up you record below. Dela AI sends nothing." }))),
         h("div", { class: "card", id: "pipe-stalled" }, titled("h2", "Stuck (" + (r.stalled || []).length + ")", "pipeline_stalled"),
           (r.stalled || []).length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Attorney" }), h("th", { text: "Why" }), h("th", { text: "Waiting" }), h("th", { text: "Last reached out" }), h("th", { text: "" }))),
             h("tbody", null, r.stalled.map(function (s) {
@@ -1566,7 +1566,7 @@
             })))) : h("p", { class: "muted", text: "Nobody is stuck right now." }),
           h("p", { class: "small muted", text: "The rules: emailed and not claimed after " + (rules.emailed_not_claimed_days || 7) + " days; claimed and the prepared playbook not opened after " + (rules.claimed_playbook_unopened_days || 2) + " days; claimed and no gig after " + (rules.claimed_no_gig_days || 3) + " days; a gig with no proposals after " + (rules.gig_no_proposals_hours || 48) + " hours; proposals and nobody hired after " + (rules.proposals_no_hire_days || 5) + " days. Change them in Settings, under \"Pipeline\"." })),
         h("div", { class: "card", id: "pipe-add-card" }, titled("h2", "Add attorneys", "pipeline_add"), idsIn, h("div", { class: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" }, addBtn, addMsg),
-          h("p", { class: "small muted", text: "DELA reads each listing from the Lawfecta website: name, firm, city, state, website, category and plan. A listing on a claim plan counts as \"Listing built\". Adding sends nothing to anyone." })),
+          h("p", { class: "small muted", text: "Dela AI reads each listing from the Lawfecta website: name, firm, city, state, website, category and plan. A listing on a claim plan counts as \"Listing built\". Adding sends nothing to anyone." })),
         h("div", { class: "card", id: "pipe-list" }, titled("h2", "Attorneys (" + (r.attorneys || []).length + ")", "pipeline_list"),
           (r.attorneys || []).length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Attorney" }), h("th", { text: "Stage" }), h("th", { text: "Emailed" }), h("th", { text: "Claimed" }), h("th", { text: "Gig posted" }), h("th", { text: "Proposals" }), h("th", { text: "Hired" }), h("th", { text: "" }))),
             h("tbody", null, r.attorneys.map(function (a) {
@@ -1584,7 +1584,7 @@
         preparedCard(),
         profileLinksCard(),
         h("div", { class: "card", id: "pipe-connect" }, titled("h2", "Use it in ChatGPT or Claude", "pipeline_connect"),
-          r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to DELA to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
+          r.on ? [h("p", { text: "Add this address as a connector in ChatGPT or Claude. It brings you to Dela AI to approve, with your own login. Only the owner and people with the role \"growth\" can approve it." }),
             h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, url, h("button", { class: "ghost small", type: "button", onclick: function () { url.select(); try { navigator.clipboard.writeText(url.value); ok("Copied"); } catch (e) { ok("Select the address and copy it."); } } }, "Copy")),
             (r.connections || []).length ? h("ul", { class: "small" }, r.connections.map(function (x) { return h("li", { text: x.name + ", from " + x.client_name + ", last used " + D.dateTime(x.last_used_at) }); })) : h("p", { class: "small muted", text: "No one has connected yet." })]
             : h("p", { class: "notice", text: "The Team connector is switched off. An owner turns it on in Switches (\"The Lawfecta Team connector\"). This page works either way." }),
@@ -1599,9 +1599,9 @@
       var idIn = h("input", { type: "number", min: "1", placeholder: "BD member ID", "aria-label": "BD member ID" });
       var roleIn = h("select", { "aria-label": "Role" }, h("option", { value: "reviewer", text: "Reviewer (checks attorneys and milestones)" }), h("option", { value: "support", text: "Support (access list, holds, jobs)" }), h("option", { value: "finance", text: "Finance (payments and holds)" }), h("option", { value: "growth", text: "Growth (the pipeline, claim listings and the Team connector, nothing else)" }), h("option", { value: "owner", text: "Owner (everything)" }));
       body(h("div", null, pageHead("Lawfecta Team", "team"),
-        h("p", { class: "muted", text: "Team members can open DELA and this admin area. Only owners can change settings, plans and switches. A person must open DELA once before they can be added." }),
+        h("p", { class: "muted", text: "Team members can open Dela AI and this admin area. Only owners can change settings, plans and switches. A person must open Dela AI once before they can be added." }),
         ownerOnly(h("div", { class: "card" }, titled("h2", "Add a team member", "team_add"), h("div", { class: "row", style: "margin-top:8px" }, idIn, roleIn,
-          h("button", { onclick: function () { api.post("/admin/staff/grant", { bd_member_id: idIn.value, role: roleIn.value }).then(check).then(function () { ok("Added. They need to refresh DELA."); team(); }).catch(fail); } }, "Add")))),
+          h("button", { onclick: function () { api.post("/admin/staff/grant", { bd_member_id: idIn.value, role: roleIn.value }).then(check).then(function () { ok("Added. They need to refresh Dela AI."); team(); }).catch(fail); } }, "Add")))),
         h("div", { class: "card scroll" }, h("table", null, h("tbody", null, r.data.map(function (s) {
           return h("tr", null, h("td", null, h("strong", { text: s.name }), h("div", { class: "muted small", text: "BD " + s.bd_member_id + " | " + s.email })), h("td", { text: s.role }), h("td", { text: D.date(s.granted_at) }),
             h("td", null, ownerOnly(h("button", { class: "ghost small", onclick: function () {
@@ -1737,7 +1737,7 @@
       var run = h("button", { class: "blue small", type: "button", id: "health-run" }, "Run the check now");
       run.addEventListener("click", function () { run.disabled = true; api.post("/admin/health/run", {}).then(check).then(function () { ok("The check is running. Look again in a minute."); setTimeout(healthCard, 70000); }).catch(function (e) { run.disabled = false; fail(e); }); });
       var card = h("div", { class: "card scroll", id: "health" }, titled("h2", "Six-hour check", "health"),
-        h("p", { class: "muted", text: "Every " + (d.hours || 6) + " hours DELA checks Stripe, the website, the email service and its own database. You get an email at once when something is wrong, and again each day it is still wrong." }),
+        h("p", { class: "muted", text: "Every " + (d.hours || 6) + " hours Dela AI checks Stripe, the website, the email service and its own database. You get an email at once when something is wrong, and again each day it is still wrong." }),
         last ? h("p", { id: "health-last" }, h("b", { text: last.ok ? "All good. " : (last.issues || []).length + " to look at. " }), h("span", { class: "muted", text: "Last check " + D.dateTime(last.at) + (last.trigger === "manual" ? ", run by hand" : "") + "." })) : h("p", { class: "muted", id: "health-last", text: "No check has run yet." }),
         last ? h("table", null, h("tbody", null, (last.checks || []).map(function (c) {
           return h("tr", null, h("td", { text: c.name }), h("td", null, h("span", { class: "badge " + (c.ok ? "C" : "stage"), text: c.ok ? "OK" : "Look" })), h("td", { class: "small", text: c.note }));
@@ -1758,7 +1758,7 @@
       var onWords = d.on === "everyone" ? "on for everyone" : d.on === "staff" ? "on for the Lawfecta Team and the listed test accounts" : d.on === "list" ? "on for listed members only" : "off";
       var one = function (f, id, title, names, extra, howMany) {
         var pct = function (n) { return f && f.started ? " (" + Math.round(n * 100 / f.started) + "%)" : ""; };
-        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had DELA draft the firm" : id === "start-funnel-ag" ? "Had DELA draft both profiles" : "Had DELA draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
+        var rows = f ? [["Opened the first screen", f.started, ""], [id === "start-funnel-att" ? "Had Dela AI draft the firm" : id === "start-funnel-ag" ? "Had Dela AI draft both profiles" : "Had Dela AI draft the profile", f.drafted, pct(f.drafted)]].concat(names.map(function (n, i) { return ["Reached screen " + (i + 2) + ": " + n, (f.reached || [])[i] || 0, pct((f.reached || [])[i] || 0)]; }))
           .concat(extra(f, pct)).concat([["Finished", f.finished, pct(f.finished)], [id === "start-funnel-ag" ? "Chose to set up the agency themselves" : "Chose to fill in the profile themselves", f.put_away, pct(f.put_away)]]) : [];
         return h("div", { class: "card scroll", id: id }, h("h2", { text: title }),
           h("p", { class: "muted", text: "How far members get on the " + (howMany || "five") + " screens of \"Get started\". The switch \"guided_onboarding\" is " + onWords + "." }),
@@ -1839,7 +1839,7 @@
       var d = check(r), sw = d.switch || {};
       D.clear(el);
       el.appendChild(h("h1", { text: "Help Center" }));
-      el.appendChild(h("p", { class: "muted", text: "The guides members read in DELA's Help Center and in \"Learn more\" on each page. A change here shows to members as soon as you save, with no release. Each guide is tied to its feature's switch, so it shows only to the people that feature is on for." }));
+      el.appendChild(h("p", { class: "muted", text: "The guides members read in Dela AI's Help Center and in \"Learn more\" on each page. A change here shows to members as soon as you save, with no release. Each guide is tied to its feature's switch, so it shows only to the people that feature is on for." }));
       el.appendChild(h("p", { class: "notice", id: "help-switch", text: "The Help Center switch is " + (sw.state === "everyone" ? "on for everyone" : sw.state === "list" ? "on for the access list" : sw.state === "staff" ? "on for the Lawfecta Team" : "off") + ". Turn it on or off on the Switches page (Help Center)." }));
       var acts = h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin:0 0 12px" },
         h("button", { class: "blue small", type: "button", id: "help-new", onclick: function () { helpEdit = { isNew: true }; helpTab(); } }, "New guide"),
@@ -2014,8 +2014,8 @@
           h("div", null, "Did not happen", h("b", { text: String(c.no_show_30d || 0) })), h("div", null, "Messages", h("b", { text: String(c.messages_30d || 0) })),
           h("div", null, "Conversations", h("b", { text: String(c.threads || 0) }))),
         h("p", { class: d.provider_ready ? "small muted" : "notice", text: d.provider === "vectera"
-          ? (d.provider_ready ? "Vectera is connected: DELA makes a meeting room for each booking." : "Vectera is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join link. It needs the VECTERA_API_KEY secret in Supabase.")
-          : (d.provider_ready ? "VideoSDK is connected: DELA makes a meeting room for each booking, and the meeting happens inside DELA." : "VideoSDK is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join button. It needs two secrets in Supabase: VIDEOSDK_API_KEY and VIDEOSDK_SECRET.") }));
+          ? (d.provider_ready ? "Vectera is connected: Dela AI makes a meeting room for each booking." : "Vectera is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join link. It needs the VECTERA_API_KEY secret in Supabase.")
+          : (d.provider_ready ? "VideoSDK is connected: Dela AI makes a meeting room for each booking, and the meeting happens inside Dela AI." : "VideoSDK is not connected yet, so meetings show \"Waiting for the meeting service\" instead of a join button. It needs two secrets in Supabase: VIDEOSDK_API_KEY and VIDEOSDK_SECRET.") }));
       var up = h("div", { class: "card" }, h("h2", { text: "Upcoming meetings (" + d.upcoming.length + ")" }));
       if (!d.upcoming.length) up.appendChild(h("p", { class: "muted", text: "None booked." }));
       else up.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["When", "Gig", "Attorney", "Freelancer", "Room"].map(function (t) { return h("th", { text: t }); }))),
@@ -2032,7 +2032,7 @@
       });
       var pat = h("div", { class: "card" }, h("h2", { text: "Repeated late cancels or no-shows" }),
         d.patterns.length ? h("ul", null, d.patterns.map(function (x) { return h("li", { text: x.name + " (" + x.bd_member_id + "): " + x.late + " late cancels, " + x.no_shows + " did not happen" }); })) : h("p", { class: "muted", text: "Nobody right now." }));
-      var trc = h("div", { class: "card", id: "transcript-flags" }, h("h2", { text: "Meeting transcripts flagged by DELA's AI" }), h("p", { class: "muted", text: "Loading..." }));
+      var trc = h("div", { class: "card", id: "transcript-flags" }, h("h2", { text: "Meeting transcripts flagged by Dela AI" }), h("p", { class: "muted", text: "Loading..." }));
       transcriptFlagsCard(trc);
       body(h("div", null, pageHead("Meetings and messages", "meet"), top, up, trc, reps, pat));
     }).catch(fail);
@@ -2044,8 +2044,8 @@
   function transcriptFlagsCard(card) {
     api.get("/admin/transcripts").then(check).then(function (d) {
       D.clear(card);
-      card.appendChild(h("h2", { text: "Meeting transcripts flagged by DELA's AI" }));
-      card.appendChild(h("p", { class: "muted", text: "DELA's AI reads each transcript once and flags talk about paying or working outside Lawfecta. Meetings that a member reported are listed here too. Nothing happens to a member by itself: you decide. Opening a transcript is written to the meeting's record each time, with your name. Transcripts that were not flagged or reported cannot be opened." }));
+      card.appendChild(h("h2", { text: "Meeting transcripts flagged by Dela AI" }));
+      card.appendChild(h("p", { class: "muted", text: "Dela AI reads each transcript once and flags talk about paying or working outside Lawfecta. Meetings that a member reported are listed here too. Nothing happens to a member by itself: you decide. Opening a transcript is written to the meeting's record each time, with your name. Transcripts that were not flagged or reported cannot be opened." }));
       var list = d.flags || [];
       if (!list.length) { card.appendChild(h("p", { class: "muted", text: "No transcript has been flagged." })); card.appendChild(h("p", { class: "muted", text: "No meeting has been reported." })); return; }
       list.forEach(function (x) {
@@ -2081,7 +2081,7 @@
         box.appendChild(acts); box.appendChild(out);
         card.appendChild(box);
       });
-    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Meeting transcripts flagged by DELA's AI" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    }).catch(function (e) { D.clear(card); card.appendChild(h("h2", { text: "Meeting transcripts flagged by Dela AI" })); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
 
   // ---------- Reviews and bench (Step 7): held reviews, reports, appeals, past-client reviews, paused webhooks ----------
@@ -2111,7 +2111,7 @@
       var held = list("Reviews held for a check", d.held || [], "Nothing is waiting.", function (x) {
         var n = noteBox();
         return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.author + " about " + x.subject + (x.direction === "of_freelancer" ? " (attorney about freelancer)" : " (freelancer about attorney)") }),
-          h("p", { class: "small", text: "DELA found: " + (x.kinds || []).join(", ") }), h("p", { style: "white-space:pre-wrap", text: x.body }), n,
+          h("p", { class: "small", text: "Dela AI found: " + (x.kinds || []).join(", ") }), h("p", { style: "white-space:pre-wrap", text: x.body }), n,
           h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("held", x.id, "publish", n.value, "Published"); } }, "Publish"),
             h("button", { class: "ghost small", type: "button", onclick: function () { decide("held", x.id, "remove", n.value, "Not published; the writer was told"); } }, "Do not publish")));
       });
@@ -2123,7 +2123,7 @@
       });
       var heldPast = list("Past-client reviews held for a check", d.held_past || [], "Nothing is waiting.", function (x) {
         var n = noteBox();
-        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.by + " (" + x.state + " bar " + x.bar_number + ") about " + x.freelancer }), h("p", { class: "small", text: "DELA found: " + (x.kinds || []).join(", ") }),
+        return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.by + " (" + x.state + " bar " + x.bar_number + ") about " + x.freelancer }), h("p", { class: "small", text: "Dela AI found: " + (x.kinds || []).join(", ") }),
           h("p", { style: "white-space:pre-wrap", text: x.body }), n,
           h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () { decide("past", x.id, "publish", n.value, "Published"); } }, "Publish"),
             h("button", { class: "ghost small", type: "button", onclick: function () { decide("past", x.id, "remove", n.value, "Not published"); } }, "Do not publish")));
@@ -2164,7 +2164,7 @@
       var d = r.data || {}, rep2 = d.report || {}, all = d.disputes || [];
       var dollars = function (v) { var n = parseFloat(String(v || "").replace(/[$,]/g, "")); return isFinite(n) ? Math.round(n * 100) : null; };
       var top = h("div", { class: "card" }, h("h2", { text: "Disputes" }),
-        h("p", { class: "small muted", text: "Members settle most disputes themselves with offers; unanswered ones are granted automatically. You decide the rest within " + d.team_days + " business days. Lawfecta is not a court or an arbitrator, and DELA's draft is only a suggestion." }),
+        h("p", { class: "small muted", text: "Members settle most disputes themselves with offers; unanswered ones are granted automatically. You decide the rest within " + d.team_days + " business days. Lawfecta is not a court or an arbitrator, and Dela AI's draft is only a suggestion." }),
         h("div", { class: "kv" },
           h("div", null, "Open now", h("b", { text: String(rep2.open || 0) })), h("div", null, "Last 90 days", h("b", { text: String(rep2.last_90_days || 0) })),
           h("div", null, "Settled by offer", h("b", { text: String(rep2.by_offer || 0) })), h("div", null, "Granted, no answer", h("b", { text: String(rep2.by_auto || 0) })),
@@ -2181,7 +2181,7 @@
             (x.wants_release_cents !== null && x.wants_release_cents !== undefined ? " Asks for " + D.money(x.wants_release_cents) + " to the freelancer." : "") }),
           h("p", { class: "small muted", text: x.status === "notice" ? "Notice period ends " + D.dateTime(x.notice_ends_at) + (x.answered_at ? "." : ". No answer yet: the request is granted then unless the other side answers.") : x.status === "team_review" ? "Decide by " + D.date(x.review_due_at) + "." : x.status === "resolved" ? D.money(x.release_cents || 0) + " to the freelancer, " + D.money(x.refund_cents || 0) + " back to the attorney, " + D.date(x.resolved_at) + "." : "" }));
         if (m.deliverables) c.appendChild(h("p", { class: "small", text: "Agreed deliverables: " + m.deliverables + (m.due_date ? " (due " + m.due_date + ")" : "") }));
-        if (x.check) c.appendChild(h("p", { class: "small", text: "DELA's milestone check: " + x.check.status + (x.check.score !== null && x.check.score !== undefined ? ", score " + x.check.score : "") + (x.check.statement ? ". Delivery note: " + x.check.statement : "") }));
+        if (x.check) c.appendChild(h("p", { class: "small", text: "Dela AI's milestone check: " + x.check.status + (x.check.score !== null && x.check.score !== undefined ? ", score " + x.check.score : "") + (x.check.statement ? ". Delivery note: " + x.check.statement : "") }));
         (x.statements || []).forEach(function (s2) { c.appendChild(h("div", { class: "msg", style: "margin:6px 0" }, h("div", { class: "small muted", text: (s2.role === "team" ? "Lawfecta Team to the " + s2.to_role : "The " + s2.role) + " | " + (D_KIND[s2.kind] || s2.kind) + " | " + D.dateTime(s2.at) }), h("div", { text: s2.body }))); });
         if ((x.evidence || []).length) c.appendChild(h("ul", { class: "small" }, x.evidence.map(function (e) { return h("li", null, "The " + e.role + ": ", h("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: e.label })); })));
         if ((x.offers || []).length) c.appendChild(h("ul", { class: "small" }, x.offers.map(function (o) { return h("li", { text: "The " + o.from_role + " offered " + D.money(o.release_cents) + " to the freelancer (" + o.status + ")" }); })));
@@ -2201,7 +2201,7 @@
           lastOffer("freelancer") !== null ? h("button", { class: "ghost small", type: "button", onclick: function () { set(lastOffer("freelancer")); } }, "The freelancer's last offer") : null);
         var draftOut = h("div");
         var draftBtn = h("button", { class: "ghost small", type: "button", onclick: function () {
-          D.clear(draftOut); draftOut.appendChild(h("p", { class: "small muted", text: "DELA is drafting..." }));
+          D.clear(draftOut); draftOut.appendChild(h("p", { class: "small muted", text: "Dela AI is drafting..." }));
           api.post("/admin/disputes/draft", { id: x.id }).then(function (y) {
             D.clear(draftOut);
             if (!y.data.ok) throw new Error(y.data.reason === "ai_off" ? "Lawfecta's AI key is not set up." : y.data.reason);
@@ -2212,7 +2212,7 @@
               h("button", { class: "ghost small", type: "button", onclick: function () { set(g.release_cents); note.value = g.note || ""; } }, "Use this draft"),
               h("p", { class: "small muted", text: g.note_ai })));
           }).catch(function (e) { D.clear(draftOut); fail(e); });
-        } }, "✦ Draft with DELA");
+        } }, "✦ Draft with Dela AI");
         c.appendChild(h("details", { open: x.status === "team_review" && !x.question_open }, h("summary", { text: "Decide" }),
           x.status === "notice" ? h("p", { class: "small notice", text: "The notice period is not over. You can decide after " + D.dateTime(x.notice_ends_at) + "." } ) : null,
           presets, draftBtn, draftOut, h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;align-items:center" }, h("label", null, "To the freelancer ($)", rel), back), note,
@@ -2293,7 +2293,7 @@
     var add = function (title, sub, act, fn) { rows.push({ title: title, sub: sub, act: act, fn: fn }); };
     var notice = function () { showCard("Stripe sends Lawfecta's balance"); }, tools = function () { showCard("Money tools", "disputes"); };
     if (s && s.payout_interval && s.payout_interval !== "manual") add("Stripe pays Lawfecta's balance to the bank by itself", "Held milestone money can leave Stripe before it is released. Set the payout schedule to Manual in Stripe.", "See the notice", notice);
-    if (s && typeof s.available_cents === "number" && s.available_cents < (t.held_now || 0)) add("Stripe holds less than DELA owes", bal(s.available_cents) + " available at Stripe, " + D.money(t.held_now || 0) + " held for milestones.", "See the notice", function () { showCard("Stripe balance available now"); });
+    if (s && typeof s.available_cents === "number" && s.available_cents < (t.held_now || 0)) add("Stripe holds less than Dela AI owes", bal(s.available_cents) + " available at Stripe, " + D.money(t.held_now || 0) + " held for milestones.", "See the notice", function () { showCard("Stripe balance available now"); });
     var payouts = dd ? (dd.payouts_waiting || []) : (d.payouts_held || []);
     payouts.forEach(function (x) {
       var why = x.reason === "payout_account" ? "Waiting for the freelancer's payout setup." : x.reason ? "Stripe said: " + x.reason : "";
@@ -2303,7 +2303,7 @@
     (d.disputes || []).filter(function (x) { return x.status === "team_review"; }).forEach(function (x) { add("Dispute waiting for the Lawfecta Team: " + x.gig_title, x.milestone ? "Milestone: " + x.milestone + (x.milestone_amount_cents ? ", " + D.money(x.milestone_amount_cents) : "") + "." : "", "Review dispute", function () { showCard("Disputes", "disputes"); }); });
     (d.chargebacks || []).forEach(function (x) { add("Bank chargeback open: " + D.money(x.amount_cents), x.reason || "", "View chargeback", function () { showCard("Chargebacks"); }); });
     var hr = (d.human_reviews || []).length, od = (d.overdue_reviews || []).length;
-    if (hr) add(hr + (hr === 1 ? " milestone waiting for a human review" : " milestones waiting for a human review"), "A freelancer asked for a person to check DELA's result.", "Review milestones", function () { showCard("Milestones waiting for a human review"); });
+    if (hr) add(hr + (hr === 1 ? " milestone waiting for a human review" : " milestones waiting for a human review"), "A freelancer asked for a person to check Dela AI's result.", "Review milestones", function () { showCard("Milestones waiting for a human review"); });
     if (od) add(od + (od === 1 ? " review is past the attorney's deadline" : " reviews are past the attorney's deadline"), "The attorney has not accepted or asked for changes in time.", "View overdue reviews", function () { showCard("Reviews past their deadline"); });
     ((dd || {}).paused || []).forEach(function (x) { add("Engagement paused: " + x.gig_title, "Paused since " + D.date(x.since) + (x.chargeback_open ? ". The bank chargeback is still open." : "."), "View paused engagement", tools); });
     var card = h("div", { class: "card", id: "pay-attention" }, h("h2", { text: "Needs attention (" + rows.length + ")" }));
@@ -2320,13 +2320,13 @@
       var r = both[0], dd = both[1];
       var d = r.data, t = d.totals || {}, sw = d.switches || {};
       var STATE_WORD = { off: "off", staff: "on for the Lawfecta Team", list: "on for the access list", everyone: "on for everyone" };
-      var SW_WORD = { engagements: "Engagements", milestone_funding: "Paying milestones", milestone_check: "DELA's milestone check", engagement_export: "Agreement export" };
-      var top = h("div", { class: "card" }, titled("h2", NLA ? "Payment overview" : "Money on DELA", "pay"),
+      var SW_WORD = { engagements: "Engagements", milestone_funding: "Paying milestones", milestone_check: "Dela AI's milestone check", engagement_export: "Agreement export" };
+      var top = h("div", { class: "card" }, titled("h2", NLA ? "Payment overview" : "Money on Dela AI", "pay"),
         stripeWarnings(d),
         h("p", { class: d.stripe_ready ? "small muted" : "notice", text: d.stripe_ready ? "Stripe is connected in " + (d.mode === "live" ? "LIVE mode (real money)" : "test mode (no real money)") + ". Live payments switch: " + (d.live_payments || "off") + "." : "Stripe is not connected yet. Attorneys see \"Payments are not set up\". It needs the STRIPE_SECRET_KEY (test key) and STRIPE_WEBHOOK_SECRET secrets in Supabase." }),
         h("ul", { class: "small muted", style: "margin:6px 0 10px;padding-left:18px" }, ["engagements", "milestone_funding", "milestone_check", "engagement_export"].map(function (k) { return h("li", { text: SW_WORD[k] + ": " + (STATE_WORD[sw[k] || "off"] || sw[k]) }); })),
         h("h3", { style: "margin:10px 0 2px", text: "All time" }),
-        h("p", { class: "small muted", style: "margin:0 0 6px", text: "Every payment, payout, refund and fee since DELA started. There is no date filter yet." }),
+        h("p", { class: "small muted", style: "margin:0 0 6px", text: "Every payment, payout, refund and fee since Dela AI started. There is no date filter yet." }),
         h("div", { class: "kv" },
           h("div", null, "Charged", h("b", { text: D.money(t.charged || 0) })), h("div", null, "Paid out", h("b", { text: D.money(t.paid_out || 0) })),
           h("div", null, "Refunded", h("b", { text: D.money(t.refunded || 0) })), h("div", null, "Attorney fees", h("b", { text: D.money(t.attorney_fees || 0) })),
@@ -2343,7 +2343,7 @@
       var human = list("Milestones waiting for a human review", d.human_reviews || [], "Nothing is waiting.", function (x) {
         var note = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Your note to the freelancer" });
         return h("div", { class: "card", style: "margin:8px 0" }, h("b", { text: x.gig_title + ", milestone " + x.seq + ": " + x.milestone }),
-          h("p", { class: "small", text: "DELA's score: " + (x.score === null || x.score === undefined ? "none (DELA could not check it)" : x.score + " of 100") }),
+          h("p", { class: "small", text: "Dela AI's score: " + (x.score === null || x.score === undefined ? "none (Dela AI could not check it)" : x.score + " of 100") }),
           h("p", { class: "small", style: "white-space:pre-wrap", text: x.statement }),
           (x.findings || []).length ? h("ul", null, x.findings.map(function (f) { return h("li", { class: "small", text: (f.met === "yes" ? "Met" : f.met === "no" ? "Missing" : "Could not tell") + (f.required ? " (required)" : "") + ": " + f.text }); })) : null,
           note, h("div", { class: "row" },
@@ -2412,7 +2412,7 @@
         }
         flags.appendChild(h("div", { class: "card", style: "margin:8px 0" },
           h("div", { class: "row" }, h("b", { class: "grow", text: f.person + " (" + f.bd_member_id + "): a " + f.object_type + (f.gig_title ? " on \"" + f.gig_title + "\"" : "") }), h("span", { class: "badge held", text: (f.kinds || []).map(function (k) { return KIND_WORDS[k] || k; }).join(", ") })),
-          h("p", { class: "small", text: f.excerpt }), h("div", { class: "small muted", text: "Found by " + (f.source === "ai" ? "DELA's AI" : "DELA's rules") + ", " + D.dateTime(f.created_at) }), note,
+          h("p", { class: "small", text: f.excerpt }), h("div", { class: "small muted", text: "Found by " + (f.source === "ai" ? "Dela AI" : "Dela AI's rules") + ", " + D.dateTime(f.created_at) }), note,
           h("div", { class: "row", style: "margin-top:6px" }, h("button", { class: "blue small", type: "button", onclick: function () { decide(true); } }, f.object_type === "gig" ? "It is fine" : "It is fine: deliver it"),
             h("button", { class: "danger small", type: "button", onclick: function () { decide(false); } }, f.object_type === "gig" ? "Pause the gig" : "Do not deliver"))));
       });
@@ -2497,7 +2497,7 @@
   function TRIAL_STOP(e) {
     e = String(e || "");
     if (e.indexOf("bd_trial_api_not_confirmed") >= 0) return "BD is not connected yet, so nothing was checked. The run is in the list below.";
-    if (e.indexOf("bd_permission_needed") >= 0) return "BD refused the check: DELA's BD API key needs more permissions (Users, User Metadata, Single Image Posts). The run is in the list below.";
+    if (e.indexOf("bd_permission_needed") >= 0) return "BD refused the check: Dela AI's BD API key needs more permissions (Users, User Metadata, Single Image Posts). The run is in the list below.";
     if (e === "another_check_running") return "Another check is running. Try again in a few minutes.";
     return "The check stopped: " + e;
   }
@@ -2510,7 +2510,7 @@
       el.appendChild(h("h2", { text: "Pro trial check" }));
       // The rule in words, from the settings (AI review 0.10.0, payments 6)
       var pl = cfg.plans || {}, hour = Number(cfg.run_hour), at = hour === 0 ? "12:00 AM" : hour < 12 ? hour + ":00 AM" : hour === 12 ? "12:00 PM" : (hour - 12) + ":00 PM";
-      el.appendChild(h("p", { class: "small muted", text: "Every day at " + at + " Pacific, DELA checks freelancers on plans " + (pl.trial || []).join(" or ") + " whose trial is active. An unpaid trial moves to Free (" + pl.free + "); a paid invoice for the plan they are on marks them converted. Plans " + (pl.never || []).join(", ") + " are never changed (the attorney and lifetime plans). Dry run lists what it would do and changes nothing." }));
+      el.appendChild(h("p", { class: "small muted", text: "Every day at " + at + " Pacific, Dela AI checks freelancers on plans " + (pl.trial || []).join(" or ") + " whose trial is active. An unpaid trial moves to Free (" + pl.free + "); a paid invoice for the plan they are on marks them converted. Plans " + (pl.never || []).join(", ") + " are never changed (the attorney and lifetime plans). Dry run lists what it would do and changes nothing." }));
       // Only the latest run says whether BD is connected now; an older run from before the connection does not count (2026-11-08)
       var notConnected = !!runs[0] && String(runs[0].error || "").indexOf("bd_trial_api_not_confirmed") >= 0;
       el.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin:6px 0" },
@@ -2538,7 +2538,7 @@
           return h("tr", null, h("td", { "data-label": "Started", text: D.dateTime ? D.dateTime(x.started_at) : new Date(x.started_at).toLocaleString() }), h("td", { "data-label": "How", text: TRIAL_HOW[x.trigger] || x.trigger }),
             h("td", { "data-label": "Mode", text: x.mode === "live" ? "Live" : "Dry run" }), h("td", { "data-label": "Members checked", text: String(x.checked) }),
             h("td", { "data-label": "What it found", text: keys.length ? keys.map(function (k) { return c[k] + " " + (TRIAL_ACTION[k] || k).toLowerCase(); }).join("; ") : "Nothing to do" }),
-            h("td", { "data-label": "Problem", text: x.error ? (x.error.indexOf("bd_trial_api_not_confirmed") >= 0 ? "BD not connected yet" : x.error.indexOf("bd_permission_needed") >= 0 ? "DELA's BD key needs more permissions" : x.error) : "" }));
+            h("td", { "data-label": "Problem", text: x.error ? (x.error.indexOf("bd_trial_api_not_confirmed") >= 0 ? "BD not connected yet" : x.error.indexOf("bd_permission_needed") >= 0 ? "Dela AI's BD key needs more permissions" : x.error) : "" }));
         })))));
       var ev = d.events || [];
       el.appendChild(h("h3", { text: "Members in the last 3 runs" }));
@@ -2564,13 +2564,13 @@
       var d = r.data || r;
       D.clear(el);
       el.appendChild(h("h2", { text: "Usage" }));
-      el.appendChild(h("p", { class: "small muted", text: "Attorneys' saved documents, DELA actions this month (weighted AI credits on Lawfecta's AI) and storage. AI cost is worked out from the provider prices in Settings (ai.price_cents_per_mtok). Anyone above " + D.money(d.flag_cents) + " this month is flagged. Blocking at 100% follows the switch usage_limits_enforced, now: " + (d.enforced_switch || "off") + "." }));
+      el.appendChild(h("p", { class: "small muted", text: "Attorneys' saved documents, Dela AI actions this month (weighted AI credits on Lawfecta's AI) and storage. AI cost is worked out from the provider prices in Settings (ai.price_cents_per_mtok). Anyone above " + D.money(d.flag_cents) + " this month is flagged. Blocking at 100% follows the switch usage_limits_enforced, now: " + (d.enforced_switch || "off") + "." }));
       var list = d.attorneys || [];
       if (!list.length) { el.appendChild(h("p", { class: "muted", text: "No attorneys yet." })); return; }
       function frac(u, l) { return l === null || l === undefined ? u + " (no limit)" : u + " of " + l; }
       function mb(b) { return b === null || b === undefined ? "" : (b >= 1073741824 ? (Math.round(b / 107374182.4) / 10) + " GB" : Math.round(b / 1048576) + " MB"); }
       el.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", style: "width:100%" },
-        h("thead", null, h("tr", null, ["Attorney", "Plan", "Documents", "DELA actions", "Storage", "AI cost this month", ""].map(function (t) { return h("th", { text: t }); }))),
+        h("thead", null, h("tr", null, ["Attorney", "Plan", "Documents", "Dela AI actions", "Storage", "AI cost this month", ""].map(function (t) { return h("th", { text: t }); }))),
         h("tbody", null, list.map(function (x) {
           var flagged = Number(x.ai_cost_cents) > d.flag_cents;
           var amt = h("input", { type: "number", min: "1", max: "100000", step: "1", "aria-label": "Bonus actions for " + x.name, style: "width:90px" });
@@ -2579,7 +2579,7 @@
             h("td", { "data-label": "Attorney" }, h("b", { text: x.name }), h("div", { class: "small muted", text: (x.email || "") + " | BD " + x.bd_member_id })),
             h("td", { "data-label": "Plan", text: x.plan + (x.plan_source === "staff_grant" ? " (set by the team)" : "") }),
             h("td", { "data-label": "Documents", text: frac(x.playbooks, x.playbooks_limit) }),
-            h("td", { "data-label": "DELA actions", text: frac(x.actions, x.actions_limit) + (x.bonus ? " (includes " + x.bonus + " bonus)" : "") + (x.shared_with ? ", shared with " + x.shared_with : "") }),
+            h("td", { "data-label": "Dela AI actions", text: frac(x.actions, x.actions_limit) + (x.bonus ? " (includes " + x.bonus + " bonus)" : "") + (x.shared_with ? ", shared with " + x.shared_with : "") }),
             h("td", { "data-label": "Storage", text: mb(x.storage_bytes) + (x.storage_limit_bytes ? " of " + mb(x.storage_limit_bytes) : "") }),
             h("td", { "data-label": "AI cost this month" }, h("span", { class: flagged ? "badge bad" : "", text: D.money(Math.round(Number(x.ai_cost_cents) || 0)) + (flagged ? " over " + D.money(d.flag_cents) : "") })),
             h("td", null, h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" },
@@ -2669,7 +2669,7 @@
     }).catch(function (e) { D.clear(ac); ac.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   // ---------- Step 65: Site code (Stacey 2026-11-20): code added to DELA's member pages in three places ----------
-  var CODE_SLOTS = { head: ["Header code", "Added inside the page's head, on every DELA page a member opens. Use it for analytics, tag managers, fonts and meta tags.", "For example a script tag from your analytics tool"],
+  var CODE_SLOTS = { head: ["Header code", "Added inside the page's head, on every Dela AI page a member opens. Use it for analytics, tag managers, fonts and meta tags.", "For example a script tag from your analytics tool"],
     footer: ["Footer code", "Added at the page's footer, under the page content. Use it for something people see at the bottom of the page: a notice, a badge, a line of links.", "For example a line of text or links in HTML"],
     body_end: ["Before the closing body tag", "Added as the last thing on the page, right before the closing body tag. Use it for chat bubbles and scripts that must load after the page.", "For example a chat widget's script tag"] };
   function siteCodeTab() {
@@ -2700,7 +2700,7 @@
           }))) : null);
       });
       body(h("div", null, pageHead("Site code", "code"),
-        h("div", { class: "notice", role: "note" }, h("b", { text: "This code runs for every member on every DELA page. " }),
+        h("div", { class: "notice", role: "note" }, h("b", { text: "This code runs for every member on every Dela AI page. " }),
           "Paste only code from a service you trust. Never paste a password or a secret key here: members' browsers can read everything on this page's code. It is not added to the admin area. For the rest of the website (the home page, the login page, public profiles), use the website's own settings."),
         v.owner ? null : h("p", { class: "muted", text: "Only the owner can change this." }), cards));
     }).catch(fail);
@@ -2737,7 +2737,7 @@
         ["Secure links open", d.links_open], ["Links expired, last 30 days", d.links_expired_30d], ["Jobs marked sensitive", d.sensitive_jobs]];
       conf.appendChild(h("div", { class: "kv" }, kv.map(function (x) { return h("div", null, x[0], h("b", { text: String(x[1] || 0) })); })));
       conf.appendChild(h("h3", { text: "Disputes asking to open the materials" }));
-      conf.appendChild(h("p", { class: "small muted", text: "A reviewer may open the materials only when both people agreed in DELA. Every open is logged and shown to both people." }));
+      conf.appendChild(h("p", { class: "small muted", text: "A reviewer may open the materials only when both people agreed in Dela AI. Every open is logged and shown to both people." }));
       if (!(d.reviews || []).length) conf.appendChild(h("p", { class: "muted", text: "None open." }));
       (d.reviews || []).forEach(function (rv) {
         var area = h("div");
@@ -2796,7 +2796,7 @@
           var lines = [h("p", { style: "margin:0 0 6px", text: p.first_upload ? "This is the first catalog: " + p.rows + " tools will be added." : p.rows + " tools in the file: " + p.added + " new, " + p.changed + " changed, " + p.removed + " removed." })];
           if (p.added_names.length && !p.first_upload) lines.push(h("p", { class: "small", text: "New: " + p.added_names.join(", ") }));
           if (p.changed_tools.length) lines.push(h("p", { class: "small", text: "Changed: " + p.changed_tools.map(function (c) { return c.name + " (" + c.fields.join(", ") + ")"; }).join("; ") }));
-          if (p.removed_names.length) lines.push(h("p", { class: "small", text: "Removed (DELA stops recommending them): " + p.removed_names.join(", ") }));
+          if (p.removed_names.length) lines.push(h("p", { class: "small", text: "Removed (Dela AI stops recommending them): " + p.removed_names.join(", ") }));
           var confirmBtn = h("button", { class: "blue small", type: "button" }, "Confirm and replace the catalog");
           confirmBtn.addEventListener("click", function () {
             confirmBtn.disabled = true;
@@ -2810,7 +2810,7 @@
         h("div", { class: "row" }, file, check), preview);
       var on = { off: "Off", staff: "On for the Lawfecta Team", list: "On for the access list", everyone: "On for everyone" }[d.on_for] || d.on_for;
       var listCard = h("div", { class: "card" }, h("h2", { text: "Tools in the catalog now (" + d.tools.length + ")" }),
-        h("p", { class: "small muted", text: "DELA recommends these to members: " + on + " (switch tech_catalog). Paused tools stay listed but are never recommended. A partner label never moves a tool up." }));
+        h("p", { class: "small muted", text: "Dela AI recommends these to members: " + on + " (switch tech_catalog). Paused tools stay listed but are never recommended. A partner label never moves a tool up." }));
       if (!d.tools.length) listCard.appendChild(h("p", { class: "muted", text: "No catalog yet. Upload the first one above." }));
       else listCard.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" },
         h("thead", null, h("tr", null, ["Tool", "Category", "Status", "Partner", "Last checked", ""].map(function (t) { return h("th", { text: t }); }))),
@@ -2833,8 +2833,8 @@
               h("td", { "data-label": "State" }, h("span", { class: "badge " + (v.state === "active" ? "ready" : "C"), text: { active: "In use", replaced: "Replaced", preview: "Not confirmed" }[v.state] || v.state })));
           })))) : h("p", { class: "muted", text: "No uploads yet." }));
       var cats = h("div", { class: "card", id: "website-categories" }, h("h2", { text: "Website categories" }), h("p", { class: "muted", text: "Loading..." }));
-      var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses DELA reads" }), h("p", { class: "muted", text: "Loading..." }));
-      var matCard = h("div", { class: "card", id: "tool-materials" }, h("h2", { text: "What DELA knows when a help site cannot be read" }), h("p", { class: "muted", text: "Loading..." }));
+      var helpCard = h("div", { class: "card", id: "tool-help" }, h("h2", { text: "Help addresses Dela AI reads" }), h("p", { class: "muted", text: "Loading..." }));
+      var matCard = h("div", { class: "card", id: "tool-materials" }, h("h2", { text: "What Dela AI knows when a help site cannot be read" }), h("p", { class: "muted", text: "Loading..." }));
       var sheetCard = h("div", { class: "card", id: "catalog-sheet" }, h("h2", { text: "Google Sheet" }), h("p", { class: "muted", text: "Loading..." }));
       var sugCard = h("div", { class: "card", id: "catalog-suggestions" }, h("h2", { text: "Suggested by members" }), h("p", { class: "muted", text: "Loading..." }));
       body(h("div", null, pageHead("Tech catalog", "catalog"), pageGuide("catalog"), cats, sheetCard, up, listCard, sugCard, helpCard, matCard, hist));
@@ -2852,12 +2852,12 @@
       D.clear(card); D.clear(sugCard);
       card.appendChild(h("div", null, titled("h2", "Google Sheet", "catalog_sheet")));
       if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
-      card.appendChild(h("p", { class: "small muted", text: "The Team keeps the catalog in a Google Sheet. DELA reads its Tools tab every " + d.sync_minutes + " minutes and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing. A read that would remove more than " + d.max_removals + " tools waits for you." }));
+      card.appendChild(h("p", { class: "small muted", text: "The Team keeps the catalog in a Google Sheet. Dela AI reads its Tools tab every " + d.sync_minutes + " minutes and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing. A read that would remove more than " + d.max_removals + " tools waits for you." }));
       // The last read
       var when = d.read_at ? new Date(d.read_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
       var good = d.result === "no_change" || d.result === "updated";
       var status = h("div", { id: "sheet-status", class: "notice" + (d.result === "problems" || d.result === "unreachable" ? " bad" : "") });
-      status.appendChild(h("p", { style: "margin:0", text: !d.url ? "No sheet link is saved. DELA does not read a sheet." : !d.result ? "Not read yet." : (good ? "Read " + when + ": " : "") + d.message + (good ? "" : " (" + when + ")") }));
+      status.appendChild(h("p", { style: "margin:0", text: !d.url ? "No sheet link is saved. Dela AI does not read a sheet." : !d.result ? "Not read yet." : (good ? "Read " + when + ": " : "") + d.message + (good ? "" : " (" + when + ")") }));
       if (d.read_at) status.appendChild(h("p", { class: "small muted", style: "margin:4px 0 0", text: "Last read " + D.dateTime(d.read_at) + "." }));
       if (d.result === "problems" && d.detail && d.detail.problems && d.detail.problems.length) {
         status.appendChild(h("div", { class: "scroll" }, h("table", { id: "sheet-problems" }, h("thead", null, h("tr", null, ["Row", "Column", "What to fix"].map(function (t) { return h("th", { text: t }); }))),
@@ -2947,10 +2947,10 @@
     api.get("/admin/tools/help").then(function (r) {
       var d = r.data || r;
       D.clear(card);
-      card.appendChild(h("h2", { text: "Help addresses DELA reads" }));
+      card.appendChild(h("h2", { text: "Help addresses Dela AI reads" }));
       if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
       var on = { off: "Off", staff: "On for the Lawfecta Team and test accounts", list: "On for the access list", everyone: "On for everyone" }[d.on] || d.on;
-      card.appendChild(h("p", { class: "small muted", text: "DELA reads a tool's public help pages for each firm that uses it (switch tool_reading: " + on + "). An address DELA found or a firm pasted waits here as \"Proposed\" and is used for that firm only, until you confirm it. Readings in the last 7 days: " + d.reads_7d + ". Tools that need a firm's help link now: " + d.needs_you + "." }));
+      card.appendChild(h("p", { class: "small muted", text: "Dela AI reads a tool's public help pages for each firm that uses it (switch tool_reading: " + on + "). An address Dela AI found or a firm pasted waits here as \"Proposed\" and is used for that firm only, until you confirm it. Readings in the last 7 days: " + d.reads_7d + ". Tools that need a firm's help link now: " + d.needs_you + "." }));
       var rows = d.sources || [];
       if (!rows.length) card.appendChild(h("p", { class: "muted", text: "No help addresses yet." }));
       else card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "tool-help-table" },
@@ -2977,7 +2977,7 @@
         var b = h("button", { class: "ghost small", type: "button", "aria-label": "Review now: " + x.name }, "Review now");
         b.addEventListener("click", function () {
           b.disabled = true;
-          api.post("/admin/tools/review", { id: x.id, request_id: "rv-" + Date.now() }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok("DELA is reviewing " + x.name + ". Reload this page in a minute or two to see what changed."); }).catch(function (e) { b.disabled = false; fail(e); });
+          api.post("/admin/tools/review", { id: x.id, request_id: "rv-" + Date.now() }).then(function (y) { var q = y.data || y; if (!q.ok) throw new Error(q.reason); ok("Dela AI is reviewing " + x.name + ". Reload this page in a minute or two to see what changed."); }).catch(function (e) { b.disabled = false; fail(e); });
         });
         return b;
       }
@@ -2988,7 +2988,7 @@
         if (!nm.value.trim() || !url.value.trim()) { fail(new Error("Type the product name and its help address first.")); return; }
         add.disabled = true;
         var ADD_ERR = { https_only: "Use the help site's https address, for example https://help.example.com.", private_address: "That address is inside a private network. Use the product's public help site.",
-          tool_not_found: "DELA could not find that website. Check the address.", port_not_allowed: "Use the usual address, without a port number.", bad_url: "That does not look like a website address." };
+          tool_not_found: "Dela AI could not find that website. Check the address.", port_not_allowed: "Use the usual address, without a port number.", bad_url: "That does not look like a website address." };
         api.post("/admin/tools/help/add", { name: nm.value, url: url.value }).then(function (y) { add.disabled = false; var p = y.data || y; if (!p.ok) { if (ADD_ERR[p.reason]) { D.toast(app, ADD_ERR[p.reason], true); return; } throw new Error(p.reason); } ok(nm.value + "'s help address is confirmed"); toolHelpCard(card); }).catch(function (e) { add.disabled = false; fail(e); });
       });
       card.appendChild(h("h3", { text: "Add a help address" }));
@@ -3000,12 +3000,12 @@
   // them, which every firm with that tool uses. Files stay in private storage. Nobody may upload client information.
   var MAT_STATE = { ready: "Ready", uploading: "Uploading", checking: "Checking", needs_transcript: "Waits for its transcript", refused: "Refused" };
   var MAT_REASON = { blocked_data: "it looks like it holds sensitive data or client information", wrong_type: "the file is not the type its name says", active_content: "the file holds scripts or macros",
-    damaged: "the file could not be opened", no_words: "DELA found no words in it", file_too_big: "the file is too big", virus_found: "the virus scan found a problem", virus_scan_failed: "the virus scan did not answer",
+    damaged: "the file could not be opened", no_words: "Dela AI found no words in it", file_too_big: "the file is too big", virus_found: "the virus scan found a problem", virus_scan_failed: "the virus scan did not answer",
     virus_scan_not_set_up: "the virus scan is not set up", transcribe_failed: "speech to text did not work: add its transcript or captions file", ai_not_set_up: "speech to text is not set up: add its transcript or captions file" };
-  var MAT_ERR = { file_type: "DELA takes PDF, Word (DOCX), TXT, MD, MP4, MOV, M4A, MP3, WEBM, VTT and SRT files.", transcript_type: "A transcript or captions file is VTT, SRT or TXT.",
-    too_many_materials: "This tool has as many materials as it may hold. Remove one first.", not_a_help_source: "Add the tool's help address first, in \"Help addresses DELA reads\" above.",
+  var MAT_ERR = { file_type: "Dela AI takes PDF, Word (DOCX), TXT, MD, MP4, MOV, M4A, MP3, WEBM, VTT and SRT files.", transcript_type: "A transcript or captions file is VTT, SRT or TXT.",
+    too_many_materials: "This tool has as many materials as it may hold. Remove one first.", not_a_help_source: "Add the tool's help address first, in \"Help addresses Dela AI reads\" above.",
     note_too_short: "Write a little more in the note.", https_only: "Use the page's https address.", private_address: "That address is inside a private network.", bad_url: "That does not look like a website address.",
-    tool_not_found: "DELA could not find that website. Check the address.", sensitive_data: "That looks like sensitive data. Take it out: materials are about how the tool works, never about a client.",
+    tool_not_found: "Dela AI could not find that website. Check the address.", sensitive_data: "That looks like sensitive data. Take it out: materials are about how the tool works, never about a client.",
     looks_like_client_info: "That looks like client information. Take it out: materials are about how the tool works, never about a client.", changed_meanwhile: "Someone changed the note meanwhile. The page shows the newest one; edit again.",
     note_empty: "Keep at least one line or one task.", no_words_yet: "No material with words is ready yet.", upload_failed: "The upload did not finish. Try again." };
   var matPick = "";
@@ -3015,10 +3015,10 @@
     api.get("/admin/tools/materials").then(function (r) {
       var d = r.data || r;
       D.clear(card);
-      card.appendChild(h("h2", { text: "What DELA knows when a help site cannot be read" }));
+      card.appendChild(h("h2", { text: "What Dela AI knows when a help site cannot be read" }));
       if (!d.ok) { card.appendChild(h("p", { class: "notice bad", text: D.errorText(d.reason || "server_error") })); return; }
       var L = d.limits || {};
-      card.appendChild(h("p", { class: "small muted", text: "When a tool's help site does not let automatic readers in, or has no help pages, add what DELA needs to know about the tool here: its guides and help files, videos, links and a short note. DELA writes the tool's note from them, and every firm that uses the tool gets it (shown as \"From the Lawfecta Team's materials\"). Files stay private: firms and freelancers see only their titles. DELA reviews this every " + L.review_months + " months." }));
+      card.appendChild(h("p", { class: "small muted", text: "When a tool's help site does not let automatic readers in, or has no help pages, add what Dela AI needs to know about the tool here: its guides and help files, videos, links and a short note. Dela AI writes the tool's note from them, and every firm that uses the tool gets it (shown as \"From the Lawfecta Team's materials\"). Files stay private: firms and freelancers see only their titles. Dela AI reviews this every " + L.review_months + " months." }));
       card.appendChild(h("p", { class: "notice", id: "tm-warning", text: "Do not upload client information. Materials are about how the tool works: no client names, matters, account numbers or logins." }));
       var names = (d.names || []).slice();
       (d.products || []).forEach(function (p) { if (names.indexOf(p.name) < 0) names.push(p.name); });
@@ -3033,7 +3033,7 @@
       card.appendChild(box);
       var again = function () { toolMaterialsCard(card); };
       box.appendChild(h("p", { class: "small", id: "tm-status", text: (p.blocked ? p.name + "'s help site blocks readers. " : "") + (p.firms === 1 ? "1 firm uses " : p.firms + " firms use ") + p.name + "; " +
-        (p.firms_team === 1 ? "1 gets" : p.firms_team + " get") + " DELA's note from these materials." }));
+        (p.firms_team === 1 ? "1 gets" : p.firms_team + " get") + " Dela AI's note from these materials." }));
       if (p.old) box.appendChild(h("p", { class: "notice", text: "These materials are older than " + L.review_months + " months. Check they are still current." }));
       // The materials
       box.appendChild(h("h3", { text: "Materials (" + p.materials.length + " of " + L.per_tool + ")" }));
@@ -3044,7 +3044,7 @@
           var state = (MAT_STATE[m.status] || m.status) + (m.status === "refused" && m.reason ? ": " + (MAT_REASON[m.reason] || m.reason) : "") +
             (m.status === "ready" && m.minutes ? ", " + m.minutes + " minutes" + (m.cut ? " (only the first " + L.video_minutes + " used)" : "") : "") +
             (m.status === "ready" && m.text_from === "transcribed" ? ", words from speech to text" : "") + (m.transcript ? ", words from " + m.transcript : "") +
-            (m.kind === "link" && m.link_state === "blocked" ? ", the site blocks readers: DELA uses only its title" : m.kind === "link" && m.link_state === "failed" ? ", DELA could not read the page: only its title is used" : "");
+            (m.kind === "link" && m.link_state === "blocked" ? ", the site blocks readers: Dela AI uses only its title" : m.kind === "link" && m.link_state === "failed" ? ", Dela AI could not read the page: only its title is used" : "");
           var rm = h("button", { class: "ghost small", type: "button", "aria-label": "Remove " + m.title }, "Remove");
           rm.addEventListener("click", function () {
             rm.disabled = true;
@@ -3056,18 +3056,18 @@
             h("td", { "data-label": "Added", text: (m.by ? m.by + ", " : "") + D.dateTime(m.created_at) }), h("td", null, rm));
         })))));
       // DELA's note
-      box.appendChild(h("h3", { text: "DELA's note on " + p.name }));
+      box.appendChild(h("h3", { text: "Dela AI's note on " + p.name }));
       var nb = h("div", { id: "tm-note" });
       box.appendChild(nb);
       var n = p.note && p.note.note;
       var write = h("button", { class: "blue small", type: "button", id: "tm-write" }, n ? "Write the note again" : "Write the note");
       write.addEventListener("click", function () {
-        write.disabled = true; write.textContent = "DELA is writing...";
-        api.post("/admin/tools/note/write", { name: p.name }).then(function (y) { var q = y.data || y; if (!q.ok) { write.disabled = false; write.textContent = "Write the note"; D.toast(app, matSay(q), true); return; } ok("DELA wrote the note on " + p.name); again(); }).catch(function (e) { write.disabled = false; fail(e); });
+        write.disabled = true; write.textContent = "Dela AI is writing...";
+        api.post("/admin/tools/note/write", { name: p.name }).then(function (y) { var q = y.data || y; if (!q.ok) { write.disabled = false; write.textContent = "Write the note"; D.toast(app, matSay(q), true); return; } ok("Dela AI wrote the note on " + p.name); again(); }).catch(function (e) { write.disabled = false; fail(e); });
       });
-      if (!n) nb.appendChild(h("p", { class: "muted", text: p.note ? "The note was removed. Click \"Write the note\" to have DELA write it again from the materials." : "No note yet. DELA writes it when a material is ready." }));
+      if (!n) nb.appendChild(h("p", { class: "muted", text: p.note ? "The note was removed. Click \"Write the note\" to have Dela AI write it again from the materials." : "No note yet. Dela AI writes it when a material is ready." }));
       else {
-        nb.appendChild(h("p", { class: "small muted", text: "Version " + p.note.version + ", " + (p.note.made_by === "team" ? "edited by " + (p.note.by || "the Team") : "written by DELA") + ", " + D.dateTime(p.note.at) + (p.note.changes ? ". " + p.note.changes : "") }));
+        nb.appendChild(h("p", { class: "small muted", text: "Version " + p.note.version + ", " + (p.note.made_by === "team" ? "edited by " + (p.note.by || "the Team") : "written by Dela AI") + ", " + D.dateTime(p.note.at) + (p.note.changes ? ". " + p.note.changes : "") }));
         nb.appendChild(h("ul", { class: "ft-lines", id: "tm-lines" }, (n.lines || []).map(function (l) { return h("li", { text: l }); })));
         (n.how || []).forEach(function (t, i) {
           nb.appendChild(h("div", { class: "tm-task", style: "margin:6px 0" }, h("b", { text: "To " + t.task }), h("ol", { style: "margin:2px 0 0 18px;padding:0" }, (t.steps || []).map(function (x) { return h("li", { text: x }); })),
@@ -3134,12 +3134,12 @@
           return put(t, { title: t.name, parent: c.id }).then(function (x) { if (x.ok === false) throw x; return x; });
         }).then(function (c) {
           addFile.disabled = false;
-          ok(c.status === "needs_transcript" ? "Added. It waits for its transcript or captions file." : "Added: DELA learned from it");
+          ok(c.status === "needs_transcript" ? "Added. It waits for its transcript or captions file." : "Added: Dela AI learned from it");
           again();
         }).catch(function (e) { addFile.disabled = false; fsay.textContent = e && e.status === "refused" ? "Refused: " + (MAT_REASON[e.reason] || e.reason) + "." : matSay(e && e.reason ? e : { reason: e && e.message }); });
       });
       box.appendChild(h("div", { class: "tm-add", id: "tm-add-file-box" }, h("h4", { text: "A file" }),
-        h("p", { class: "small muted", text: "PDF, Word (DOCX), TXT or MD, up to " + L.max_mb + " MB. Video or recording (MP4, M4A, MP3, WEBM): DELA writes down what is said, up to " + L.video_minutes + " minutes. For a MOV file, add its transcript or captions file (VTT, SRT or TXT) with it; for a video bigger than " + L.max_mb + " MB, add its transcript or captions file on its own and the video's link below." }),
+        h("p", { class: "small muted", text: "PDF, Word (DOCX), TXT or MD, up to " + L.max_mb + " MB. Video or recording (MP4, M4A, MP3, WEBM): Dela AI writes down what is said, up to " + L.video_minutes + " minutes. For a MOV file, add its transcript or captions file (VTT, SRT or TXT) with it; for a video bigger than " + L.max_mb + " MB, add its transcript or captions file on its own and the video's link below." }),
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-file", class: "small", text: "File" }), file, h("label", { for: "tm-file-title", class: "small", text: "Title" }), ftitle),
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-transcript", class: "small", text: "Transcript or captions (VTT, SRT or TXT), for a video or recording" }), trans), addFile, fsay));
       var link = h("input", { type: "url", id: "tm-link", maxlength: "500", "aria-label": "Link address", placeholder: "https://www.example.com/guide" });
@@ -3150,10 +3150,10 @@
         if (!link.value.trim()) { lsay.textContent = "Paste the link first."; return; }
         addLink.disabled = true; lsay.textContent = "Adding...";
         api.post("/admin/tools/materials/start", { name: p.name, kind: "link", url: link.value, title: ltitle.value.trim(), request_id: rid() }).then(function (y) {
-          var q = y.data || y; addLink.disabled = false; if (!q.ok) { lsay.textContent = matSay(q); return; } ok(q.link_state === "blocked" ? "Added. Its site blocks readers, so DELA uses its title only." : "Link added"); again();
+          var q = y.data || y; addLink.disabled = false; if (!q.ok) { lsay.textContent = matSay(q); return; } ok(q.link_state === "blocked" ? "Added. Its site blocks readers, so Dela AI uses its title only." : "Link added"); again();
         }).catch(function (e) { addLink.disabled = false; fail(e); });
       });
-      box.appendChild(h("div", { class: "tm-add" }, h("h4", { text: "A link" }), h("p", { class: "small muted", text: "A page the Team can open, such as a guide or a video. DELA reads it when its site lets readers in; it is always shown as a source." }),
+      box.appendChild(h("div", { class: "tm-add" }, h("h4", { text: "A link" }), h("p", { class: "small muted", text: "A page the Team can open, such as a guide or a video. Dela AI reads it when its site lets readers in; it is always shown as a source." }),
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("label", { for: "tm-link", class: "small", text: "Address" }), link, h("label", { for: "tm-link-title", class: "small", text: "Title" }), ltitle), addLink, lsay));
       var note = h("textarea", { id: "tm-note-text", rows: "4", maxlength: "4000", "aria-label": "Note" });
       var ntitle = h("input", { type: "text", id: "tm-note-title", maxlength: "160", "aria-label": "Title of the note" });
@@ -3170,7 +3170,7 @@
         h("label", { for: "tm-note-title", class: "small", text: "Title" }), ntitle, h("label", { for: "tm-note-text", class: "small", text: "Note" }), note, addNote, nsay));
       // History
       var ACT = { material_added: "Added", material_ready: "Ready", material_refused: "Refused", material_removed: "Removed", material_waits_for_transcript: "Waits for its transcript",
-        note_written: "DELA wrote the note", note_edited: "The Team edited the note", note_removed: "The note was removed", review_updated: "The review updated the shared note" };
+        note_written: "Dela AI wrote the note", note_edited: "The Team edited the note", note_removed: "The note was removed", review_updated: "The review updated the shared note" };
       box.appendChild(h("h3", { text: "History" }));
       box.appendChild((p.history || []).length ? h("ul", { class: "list small", id: "tm-history" }, p.history.map(function (x) {
         return h("li", { text: D.dateTime(x.at) + ": " + (ACT[x.action] || x.action) + (x.detail && x.detail.title ? " (" + x.detail.title + ")" : "") + (x.by ? ", by " + x.by : "") });
@@ -3178,15 +3178,15 @@
     }).catch(function (e) { D.clear(card); card.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   // Step 17: DELA's copy of the website's member categories, used by Talent search and the freelancer Profile page
-  var CAT_ERR = { not_allowed: "The website refused: the API key may not read categories. In Brilliant Directories, Developer Hub, edit the DELA API key's permissions and allow list_professions and list_services.",
-    no_top_categories: "The website answered with no categories, so DELA kept its last copy." };
+  var CAT_ERR = { not_allowed: "The website refused: the API key may not read categories. In Brilliant Directories, Developer Hub, edit the Dela AI API key's permissions and allow list_professions and list_services.",
+    no_top_categories: "The website answered with no categories, so Dela AI kept its last copy." };
   function categoriesCard(card) {
     api.get("/admin/categories").then(check).then(function (d) {
       D.clear(card);
       card.appendChild(h("h2", { text: "Website categories" }));
-      card.appendChild(h("p", { class: "muted", text: "Talent search and the freelancer Profile page use the member categories of the Lawfecta website. DELA copies them every day and keeps the last good copy if the website does not answer. Change the categories on the website, then click Refresh now." }));
+      card.appendChild(h("p", { class: "muted", text: "Talent search and the freelancer Profile page use the member categories of the Lawfecta website. Dela AI copies them every day and keeps the last good copy if the website does not answer. Change the categories on the website, then click Refresh now." }));
       card.appendChild(h("p", null, h("strong", { text: d.tops + " categories, " + d.subs + " specialties, " + d.subsubs + " tasks, case types and software." }), " " + d.freelancers + (d.freelancers === 1 ? " freelancer has" : " freelancers have") + " picked categories."));
-      card.appendChild(h("p", { class: "small muted", text: "Copied again when older than " + d.refresh_hours + " hours. Freelancers' categories " + (d.push ? "are also written to their website listing when they save." : "stay in DELA; they are not written to the website listing (setting bd.push_categories).") }));
+      card.appendChild(h("p", { class: "small muted", text: "Copied again when older than " + d.refresh_hours + " hours. Freelancers' categories " + (d.push ? "are also written to their website listing when they save." : "stay in Dela AI; they are not written to the website listing (setting bd.push_categories).") }));
       var last = d.syncs || [];
       if (last.length) card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack" }, h("thead", null, h("tr", null, ["When", "Started by", "Result"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, last.map(function (s) {
@@ -3211,8 +3211,8 @@
           var x = (r && r.data) || {};
           bm.disabled = false;
           bmOut.textContent = x.ok ? "The website answered. Rows read: " + x.rows + ". Fields: " + (Object.keys(x.fields || {}).map(function (k) { return k + " (" + x.fields[k] + ")"; }).join(", ") || "none, there are no bookmarks yet") +
-              ". DELA writes a bookmarked member as: " + (x.expects || "?") + ". The website's own bookmarks look like: " + ((x.kinds || []).join("; ") || "none yet; bookmark one member on the website and check again") + "."
-            : x.allowed === false ? "The website refused (" + x.status + "). In Brilliant Directories, Developer Hub, edit the DELA API key's permissions and allow users_favorite." : "No answer the check could read (" + (x.status || 0) + " " + (x.error || "") + ").";
+              ". Dela AI writes a bookmarked member as: " + (x.expects || "?") + ". The website's own bookmarks look like: " + ((x.kinds || []).join("; ") || "none yet; bookmark one member on the website and check again") + "."
+            : x.allowed === false ? "The website refused (" + x.status + "). In Brilliant Directories, Developer Hub, edit the Dela AI API key's permissions and allow users_favorite." : "No answer the check could read (" + (x.status || 0) + " " + (x.error || "") + ").";
         }).catch(function (e) { bm.disabled = false; bmOut.textContent = D.errorText(e.message); });
       });
       card.appendChild(h("div", { class: "row", style: "margin-top:8px;gap:8px;flex-wrap:wrap" }, btn, bm));
@@ -3265,7 +3265,7 @@
           }).catch(fail);
         }
         li.appendChild(h("div", { class: "card", style: "margin:8px 0", "data-item": c.id },
-          h("b", { text: c.name + " (" + c.bd_member_id + ")" }), h("div", { class: "small", text: "Name on the DELA profile: " + (c.profile_name || "not filled in") }),
+          h("b", { text: c.name + " (" + c.bd_member_id + ")" }), h("div", { class: "small", text: "Name on the Dela AI profile: " + (c.profile_name || "not filled in") }),
           // Only a LinkedIn address becomes a link; anything else shows as plain text (AI review 0.9.0, security 4)
           h("div", { class: "small" }, /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(String(c.url || "")) ? h("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", text: c.url }) : h("span", { text: String(c.url || "") })),
           h("label", { style: "font-weight:400;display:flex;gap:8px" }, nm, h("span", { text: "The name on LinkedIn matches" })),
@@ -3289,7 +3289,7 @@
     api.get("/admin/website-verified").then(check).then(function (d) {
       D.clear(card);
       card.appendChild(h("h2", { text: "Verified on the website" }));
-      card.appendChild(h("p", { class: "small", text: "A member you mark Verified in the website's admin area counts as verified here. Freelancers and agencies show in Talent, even before they open DELA. Attorneys may post gigs and never show in Talent. Claim listings never show. DELA reads the website every hour." }));
+      card.appendChild(h("p", { class: "small", text: "A member you mark Verified in the website's admin area counts as verified here. Freelancers and agencies show in Talent, even before they open Dela AI. Attorneys may post gigs and never show in Talent. Claim listings never show. Dela AI reads the website every hour." }));
       if (d.switch === "off") {
         card.appendChild(h("p", { class: "small", text: "The switch \"website_verified\" is off, so the Verified mark on the website does nothing yet. Turn it on in Switches." }));
         return;
@@ -3302,7 +3302,7 @@
       } }, "Read now"));
       var list = d.members || [];
       if (list.length) card.appendChild(h("div", { class: "scroll", style: "margin-top:8px" }, h("table", null,
-        h("thead", null, h("tr", null, ["Member", "Website number", "Workspace", "Counts in DELA", "Opened DELA"].map(function (x) { return h("th", { text: x }); }))),
+        h("thead", null, h("tr", null, ["Member", "Website number", "Workspace", "Counts in Dela AI", "Opened Dela AI"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, list.map(function (m) {
           return h("tr", null, h("td", { text: m.name }), h("td", { text: String(m.bd_member_id) }), h("td", { text: D.SIDE[m.side] || m.side }),
             h("td", { text: m.counts ? (m.side === "attorney" ? "Yes, may post gigs" : "Yes, in Talent") : "No: " + (m.why || (!m.active ? "Not Active on the website" : "does not count yet")) }),
@@ -3382,7 +3382,7 @@
       c.appendChild(h("h3", { text: "Images in documents" }));
       c.appendChild(h("p", { class: "small muted", text: "Image switch: " + (sw.document_images || "off") + ". Counts only; the team never sees the images here." }));
       c.appendChild(h("div", { class: "kv" }, h("div", null, "Images in documents", h("b", { text: String(im.total || 0) })), h("div", null, "Waiting for a client-data check", h("b", { text: String(im.not_confirmed || 0) })),
-        h("div", null, "Held by DELA's check", h("b", { text: String(im.held || 0) })), h("div", null, "Items the text reader found", h("b", { text: String(im.flags_found || 0) })), h("div", null, "Items members blurred", h("b", { text: String(im.flags_blurred || 0) }))));
+        h("div", null, "Held by Dela AI's check", h("b", { text: String(im.held || 0) })), h("div", null, "Items the text reader found", h("b", { text: String(im.flags_found || 0) })), h("div", null, "Items members blurred", h("b", { text: String(im.flags_blurred || 0) }))));
       var rows = d.recent || [];
       c.appendChild(rows.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["When", "Firm", "ID", "Title", "Type", "Why"].map(function (x) { return h("th", { text: x }); }))),
         h("tbody", null, rows.map(function (x) { return h("tr", null, h("td", { text: D.dateTime(x.at) }), h("td", { text: x.firm || "" }), h("td", { text: x.doc_id || "" }), h("td", { text: x.title }), h("td", { text: TYPES[x.doc_type] || "" }), h("td", { text: x.note || "" })); }))))
@@ -3397,7 +3397,7 @@
       var pb = r[0].data, rec = r[1].data;
       D.clear(box);
       box.appendChild(h("div", { class: "card" }, titled("h2", "Documents by plan", "ai_playbooks"),
-        pb.by_plan.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Plan", "Libraries", "Documents", "Approved", "Drafts", "From Scribe", "Drafted by DELA"].map(function (x) { return h("th", { text: x }); }))),
+        pb.by_plan.length ? h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, ["Plan", "Libraries", "Documents", "Approved", "Drafts", "From Scribe", "Drafted by Dela AI"].map(function (x) { return h("th", { text: x }); }))),
           h("tbody", null, pb.by_plan.map(function (x) { return h("tr", null, [x.plan || "", x.libraries, x.playbooks, x.approved, x.drafts, x.from_scribe, x.from_ai].map(function (v) { return h("td", { text: String(v) }); })); })))) : h("p", { class: "muted", text: "No documents yet." }),
         h("p", { class: "small muted", text: "Suggestions waiting for a decision: " + pb.suggestions_open + ". Imports in the last 30 days: " + pb.imports + ". Libraries at their limit: " + pb.at_limit.length + "." })));
       box.appendChild(h("div", { class: "card" }, titled("h2", "Process Recorder", "ai_recorder"),
@@ -3535,104 +3535,104 @@
   }
   // Plain-language help behind every "?" on Release Control: what it is, and what it tells you
   var HELP = {
-    referrals: "Refer and earn: members invite people from DELA and from a card on the website member dashboard. When the new member stays on a paid website plan for the hold days, both get DELA credit on the side each picked. Outside affiliates are in Partnero.",
+    referrals: "Refer and earn: members invite people from Dela AI and from a card on the website member dashboard. When the new member stays on a paid website plan for the hold days, both get Dela AI credit on the side each picked. Outside affiliates are in Partnero.",
     ref_switch: "The referrals switch on the Switches tab. Off hides Refer and earn everywhere. Lawfecta Team only lets you test it. Everyone opens it to all members (after the lawyer has reviewed the rules).",
     ref_list: "Waiting: joined, not yet on a paid plan long enough. Being checked: many invites on one code in a day; approve or reject. Credit earned: both people have credit. Take back adds negative entries; nothing is ever edited.",
     ref_ledger: "Every credit entry, newest first, in dollars. Entries are never changed or deleted. A correction is a new entry.",
     ref_adjust: "Adds or removes credit for one member on one side, with a reason. Owners only. Credit can never go below zero.",
     ref_block: "Stops a member from making invite links, saving invites and earning credit. Credit already earned stays until you take it back.",
-    code: "Code you paste here is added to every DELA page a member opens: analytics, a chat bubble, a tag manager, a notice. It is not added to this admin area, so a mistake in it can always be fixed here.",
-    guide: "A plain-words manual: the two copies of DELA, how a version gets to Live, what a push moves, going back, and what every page is for.",
+    code: "Code you paste here is added to every Dela AI page a member opens: analytics, a chat bubble, a tag manager, a notice. It is not added to this admin area, so a mistake in it can always be fixed here.",
+    guide: "A plain-words manual: the two copies of Dela AI, how a version gets to Live, what a push moves, going back, and what every page is for.",
     staging: "This site, while it is in test mode. Only you and the people on its access list use it. Every new version runs here first.",
     staging_health: "Healthy means the test site's database answers and its background helper ran in the last 10 minutes. Worker stopped means scheduled work (emails, reminders, checking Live) is not running. Tell Claude.",
     version_running: "The version this copy is running right now. On the test site it should be the version you are testing. \"code\" plus 7 letters means a build that was not recorded as a version.",
-    worker: "DELA's background helper runs every minute. It sends emails and reminders, writes the daily summary and checks Live. More than 10 minutes ago means something is stuck.",
+    worker: "Dela AI's background helper runs every minute. It sends emails and reminders, writes the daily summary and checks Live. More than 10 minutes ago means something is stuck.",
     problems: "Emails that failed for good, plus background jobs that gave up after all their retries, in the last 24 hours. 0 is the goal. Any other number: open the Jobs page to see what failed, or ask Claude.",
-    paused: "Parts of DELA switched off with the emergency pause, for example AI help or payouts. None is normal.",
-    live: "Live is a second copy for real members, used when DELA runs as two copies. It changes only when you push a tested version from this page. During the pilot there is one site and this card stays empty.",
-    live_health: "Healthy: Live answered normally. Not healthy: 3 checks in a row failed, and you were alerted. Waiting for your first push: Live exists but has no DELA code yet. Not set up yet: the Live project ID is not entered (see Live setup).",
+    paused: "Parts of Dela AI switched off with the emergency pause, for example AI help or payouts. None is normal.",
+    live: "Live is a second copy for real members, used when Dela AI runs as two copies. It changes only when you push a tested version from this page. During the pilot there is one site and this card stays empty.",
+    live_health: "Healthy: Live answered normally. Not healthy: 3 checks in a row failed, and you were alerted. Waiting for your first push: Live exists but has no Dela AI code yet. Not set up yet: the Live project ID is not entered (see Live setup).",
     live_checked: "When the test site last asked Live how it is doing. It asks every minute.",
     next: "The newest version waiting to go Live, and how far it has come. A green tick is done. The pink step is the next thing to do.",
     steps: "1 Built on the test site: Claude made it and put it here. 2 Automatic tests: GitHub ran every test and they passed. 3 ChatGPT report: your ChatGPT test results are saved with it. 4 You marked it tested: your yes. 5 Pushed: you entered your release password and code. 6 Live and healthy: Live runs it and passed its watch after the push.",
     changes: "What members will notice in this version, in plain words, written by Claude.",
-    db: "Database changes that come with this version. DELA only adds to the database, so member data is kept and going back to an earlier version stays possible. If a version ever removes or renames something, it says so here, and going back past it is blocked.",
+    db: "Database changes that come with this version. Dela AI only adds to the database, so member data is kept and going back to an earlier version stays possible. If a version ever removes or renames something, it says so here, and going back past it is blocked.",
     proof: "Evidence this version works: the automatic test run on GitHub (click to open it) and the ChatGPT test report from your testing.",
     push: "Push to Live sends this version to members. The button works only when every item listed under it is done. You enter your release password, then the 6 digit code sent to you (once email is set up).",
     progress: "Each step of the push, in order, as GitHub does it. If a step fails, Live stays on the version it had. After a push, Live is watched for 15 minutes and goes back by itself if it becomes unhealthy.",
-    history: "Every version, newest first. Ready to test and Tested on the test site: not on Live yet. Live now: what members use. Was live before: you can go back to it. Did not go live: the push stopped and Live kept its version. Safe to go back: DELA can return to it with no data lost.",
+    history: "Every version, newest first. Ready to test and Tested on the test site: not on Live yet. Live now: what members use. Was live before: you can go back to it. Did not go live: the push stopped and Live kept its version. Safe to go back: Dela AI can return to it with no data lost.",
     activity: "Everything important about releases, from the audit log, newest first. Nobody can edit or delete these. Dot colors: green pushes, blue go backs, red security (wrong passwords, codes), pink Live health, amber settings, burgundy pauses. Use the buttons to show one kind.",
     setup: "One-time steps before your first push to Live. Most lines check themselves when you click Check again. A ? means it could not be checked from here, so tick it yourself when it is done.",
-    pause: "The emergency pause switches off all of DELA, or one part, on Live at once, with no push. You and the Lawfecta Team keep access. You turn it on in the Live admin area.",
+    pause: "The emergency pause switches off all of Dela AI, or one part, on Live at once, with no push. You and the Lawfecta Team keep access. You turn it on in the Live admin area.",
     password: "Your release password is asked for every push and every go back. At least 12 characters, kept in your password manager, never pasted in chat. Five wrong tries lock pushing for 30 minutes and email you.",
     reset: "Clears test activity on the test site so you can test again from a clean start. People, plans, settings and versions stay. Live is never touched.",
-    ov: "A quick picture of this copy of DELA (the test site or Live, shown in the badge at the top): who is using it, what is waiting on a decision, and anything paused or on hold.",
-    ov_people: "Everyone who has opened DELA at least once on this copy, and how many of them came back in the last 7 days.",
-    ov_access: "Members you have let into DELA. Everyone else sees a 'not open yet' message. The Lawfecta Team can always get in.",
-    ov_denied: "Members who tried to open DELA in the last 7 days but are not on the access list. A rising number can mean word is spreading before you open DELA.",
+    ov: "A quick picture of this copy of Dela AI (the test site or Live, shown in the badge at the top): who is using it, what is waiting on a decision, and anything paused or on hold.",
+    ov_people: "Everyone who has opened Dela AI at least once on this copy, and how many of them came back in the last 7 days.",
+    ov_access: "Members you have let into Dela AI. Everyone else sees a 'not open yet' message. The Lawfecta Team can always get in.",
+    ov_denied: "Members who tried to open Dela AI in the last 7 days but are not on the access list. A rising number can mean word is spreading before you open Dela AI.",
     ov_decisions: "Business numbers still marked Open or Suggested in Settings. Open: no decision yet. Suggested: Claude's suggestion waiting for your yes. Needs a gate: only switch on after a check, such as a lawyer review.",
-    ov_unmapped: "DELA plans not yet linked to a BD membership plan. Until linked, members only get those plans if you give them one on the People page. Linking happens at launch.",
+    ov_unmapped: "Dela AI plans not yet linked to a BD membership plan. Until linked, members only get those plans if you give them one on the People page. Linking happens at launch.",
     ov_switches: "Features turned on for anyone (team only, access list, or everyone). Built features stay off until you switch them on.",
     ov_holds: "People with an active hold: their new actions are paused while you check something. Their records stay readable.",
     ov_notices: "Sends a test notice to you, to check that in-app notices and emails work. Email goes through the service named in the email.sender setting.",
     ov_recent: "The latest sign ins, refusals and changes on this copy. The full list is on the Audit log page.",
-    ov_pause: "Stops all of DELA, or one part, at once, with no push. Members see a short message. The Lawfecta Team keeps working. You get an email each time it is turned on or off.",
-    acc: "Who may open DELA on this copy. While DELA is in testing, only people on this list (and the Lawfecta Team) can get in. Removing someone signs them out at once.",
-    acc_add: "Add a member by their BD member ID (BD admin, Members). They can then open this copy of DELA. Use member numbers from this site only: every Brilliant Directories site numbers its members separately.",
-    acc_list: "Members who may open this copy of DELA. Each line shows when they were added and why.",
-    people: "Everyone who has opened DELA, with their workspaces (attorney, freelancer) and plans. You can give a workspace and plan here for testing, or place a hold.",
-    plans: "The eight DELA plans, four per workspace. Attorneys and freelancers have separate prices, fees and limits. A change is saved as a draft and applies only when you approve it. Old versions are kept.",
+    ov_pause: "Stops all of Dela AI, or one part, at once, with no push. Members see a short message. The Lawfecta Team keeps working. You get an email each time it is turned on or off.",
+    acc: "Who may open Dela AI on this copy. While Dela AI is in testing, only people on this list (and the Lawfecta Team) can get in. Removing someone signs them out at once.",
+    acc_add: "Add a member by their BD member ID (BD admin, Members). They can then open this copy of Dela AI. Use member numbers from this site only: every Brilliant Directories site numbers its members separately.",
+    acc_list: "Members who may open this copy of Dela AI. Each line shows when they were added and why.",
+    people: "Everyone who has opened Dela AI, with their workspaces (attorney, freelancer) and plans. You can give a workspace and plan here for testing, or place a hold.",
+    plans: "The eight Dela AI plans, four per workspace. Attorneys and freelancers have separate prices, fees and limits. A change is saved as a draft and applies only when you approve it. Old versions are kept.",
     plans_custom: "A custom plan is a name and a lower platform fee for attorneys or for freelancers. It does not change a member's price or limits: those stay with their own standard plan. Make it, approve it, then give it to a member by their member number or link it to a website plan. Its fee is fixed once approved; retire it to end it.",
     plans_side: "Each column is a plan. Rows show the price, the platform fee this side pays, the BD plan it is linked to, how many members are on it, and every limit. 'No cap' means unlimited.",
     plan_limits: "How much of each feature this plan includes. Empty means no cap. Untick to leave a feature out of the plan.",
     plan_history: "Earlier approved versions of this plan. Restore brings one back as a new version (needs your release password), so nothing is lost.",
-    plan_link: "The BD membership plan ID that gives members this DELA plan. Find it in BD admin under Membership Plans. Left empty until launch.",
+    plan_link: "The BD membership plan ID that gives members this Dela AI plan. Find it in BD admin under Membership Plans. Left empty until launch.",
     plan_fee: "The percent of each project price this side pays to Lawfecta. Each side pays its own fee. The minimum fee per side is a separate setting (fees.floor_cents_per_party).",
-    settings: "Every business number DELA uses, grouped by topic. Changing one keeps the old value in its history, records your decision, and can be undone. Click Change on a line to edit it or see its history.",
-    settings_status: "Confirmed: you approved it. Suggested: Claude's suggestion, waiting for your yes. Open: not decided yet; DELA uses a safe default. Needs a gate: only turn on after a check, such as a lawyer review.",
+    settings: "Every business number Dela AI uses, grouped by topic. Changing one keeps the old value in its history, records your decision, and can be undone. Click Change on a line to edit it or see its history.",
+    settings_status: "Confirmed: you approved it. Suggested: Claude's suggestion, waiting for your yes. Open: not decided yet; Dela AI uses a safe default. Needs a gate: only turn on after a check, such as a lawyer review.",
     settings_group: "Click Show to see the settings in this group. Each line has its key, where the number came from, its value and its status.",
     switches: "Built features stay off until you switch them on. Off: nobody. Lawfecta Team only: you test it first. Access list: testers and early members. Everyone: all members with a plan.",
-    team: "People who run DELA. Owner: everything, including pushes. Reviewer: checks attorneys and milestones. Support: access list, holds, jobs. Finance: payments and holds. Growth: the attorney pipeline and its connector, nothing else.",
-    move: "Members of the old website are read into DELA so they can be moved to this one. This page reads and previews only. The old site's key is a Supabase secret, never typed here.",
-    move_read: "DELA reads every member of the old site, both sites' plans and the old site's categories. It keeps names, contact details, the listing's text, the plan, the status and picture addresses. It never reads a password, a card or an invoice.",
-    move_plans: "One line for each plan members have on the old site. Choose the plan on this site that those members get, or \"Do not move\". The DELA side (attorney or freelancer) follows from the plan you choose.",
+    team: "People who run Dela AI. Owner: everything, including pushes. Reviewer: checks attorneys and milestones. Support: access list, holds, jobs. Finance: payments and holds. Growth: the attorney pipeline and its connector, nothing else.",
+    move: "Members of the old website are read into Dela AI so they can be moved to this one. This page reads and previews only. The old site's key is a Supabase secret, never typed here.",
+    move_read: "Dela AI reads every member of the old site, both sites' plans and the old site's categories. It keeps names, contact details, the listing's text, the plan, the status and picture addresses. It never reads a password, a card or an invoice.",
+    move_plans: "One line for each plan members have on the old site. Choose the plan on this site that those members get, or \"Do not move\". The Dela AI side (attorney or freelancer) follows from the plan you choose.",
     move_cats: "Categories are matched by their names and where they sit (top category, then the one under it). Only categories that members use and that have no match are listed.",
-    move_examples: "Three examples drafted by Lawfecta: new client intake, a conflict check and a monthly billing review. They name no client and no firm. An attorney gets the one you choose as a draft; it is never approved for them, and every step is marked as DELA's suggestion until they confirm it.",
+    move_examples: "Three examples drafted by Lawfecta: new client intake, a conflict check and a monthly billing review. They name no client and no firm. An attorney gets the one you choose as a draft; it is never approved for them, and every step is marked as Dela AI's suggestion until they confirm it.",
     move_run: "A member who is already on this website with the same email is linked, never made twice. A member the website refuses is listed with the reason and can be tried again. Pausing stops after the members being made right now.",
     move_preview: "Emails are compared without regard to capital letters. When two members of the old site share an email, the one who logged in last moves. A member whose email is already on this site is linked to that account instead of being made again.",
-    pipeline: "The attorneys the team is working, by their website member number. A person records that outreach went out. DELA reads the rest from what happened: the attorney has a workspace (claimed), opened a gig, got a proposal, signed an agreement.",
+    pipeline: "The attorneys the team is working, by their website member number. A person records that outreach went out. Dela AI reads the rest from what happened: the attorney has a workspace (claimed), opened a gig, got a proposal, signed an agreement.",
     pipeline_counts: "For this week, Monday to Sunday: how many attorneys reached each stage in the week, how many ever did, and how many sit at each stage today. The Team connector gives the same numbers for any period.",
     pipeline_stalled: "Attorneys who have gone too long without the next step, oldest first. This is the follow-up list. \"Record follow-up\" writes down that someone reached out; it sends nothing.",
-    pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). DELA reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
+    pipeline_add: "Type website member numbers (the member ID in Brilliant Directories). Dela AI reads each listing from the website and adds the attorney. Adding again refreshes the listing's facts.",
     pipeline_list: "Every attorney in the pipeline with the stage they are at and the day each stage was reached. An empty day means it has not happened. \"Take off the list\" removes someone added by mistake or for a test from the list and the counts; nothing is deleted, and adding the number again puts them back.",
-    pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's DELA page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows.",
-    pipeline_activity: "Each thing the team or DELA did with claim listings and the pipeline on the day you pick: sheets checked, listings created, corrected or taken down, claim links made, profile sections written, attorneys added, emails and follow-ups recorded, and listings claimed by their members. Each line shows the website member number and who did it. Nothing is emailed.",
+    pipeline_profile_links: "Every claim listing on the website with its claim page link, ready to copy and share, and the link to any member's Dela AI page by member number. The website's own profile pages now send visitors to these pages, so the old website profile never shows.",
+    pipeline_activity: "Each thing the team or Dela AI did with claim listings and the pipeline on the day you pick: sheets checked, listings created, corrected or taken down, claim links made, profile sections written, attorneys added, emails and follow-ups recorded, and listings claimed by their members. Each line shows the website member number and who did it. Nothing is emailed.",
     pipeline_prepared: "Claim listings the team prepared from a spreadsheet through the Team connector in ChatGPT or Claude: services, promotions, articles, headline, summary, experience and skills. While the setting \"profile sections the team writes show on the claim page at once\" is Yes, they show at once; otherwise drafts wait for approval. Approve or take one back here; when the person claims, the approved sections become their own profile, and its promotions and articles wait on their Profile page for them to add.",
-    pipeline_claim_links: "Private links to the DELA claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and DELA fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
+    pipeline_claim_links: "Private links to the Dela AI claim page, one for each claim listing. The person opens the link, gets a 6-digit code at the listing's email, and claims it with no password. They move to the Free plan with a trial (Pro, Attorney Pro or Agency Business), and Dela AI fills their profile from the listing. Links never expire: one stops working when the listing is claimed, taken down, or made inactive on the website. A claim listing's own page can also carry a \"Claim this listing\" button.",
     pipeline_claims: "Claim listings are profiles on the website for people who have not signed up yet, which they can claim. The Team connector checks the rows of a sheet and keeps each batch here. While the setting \"a checked sheet starts creating its ready rows at once\" is Yes, the ready rows are created on the website right away; otherwise a click on \"Create these listings\" starts them. An owner, and Growth while the setting allows it, can create, correct, take down and make claim links. Once someone claims their listing it is theirs to change.",
     pipeline_connect: "A connector for the team's own ChatGPT or Claude. It reads this page's numbers and records outreach. It cannot send email, post a gig, hire, or touch money.",
-    team_add: "Add a team member by BD member ID and role. They must have opened DELA once first.",
+    team_add: "Add a team member by BD member ID and role. They must have opened Dela AI once first.",
     holds: "A hold pauses new actions for one person (and later hiring and payments) while you check something. Release it with a note on what you checked.",
     audit: "Every sign in, refusal and change, newest first, with who did it. Nobody can edit or delete these lines, so it is the record if anything is ever questioned.",
-    verify: "Attorney licenses and freelancer LinkedIn profiles waiting for a check. For a license: open the state bar's own lookup, check the number, the name and that the license is active, then record how the attorney showed it is theirs: an email that matches the bar record, an email at the firm's own domain (never Gmail, Yahoo and similar), or the 10 minute video call. For LinkedIn: the name matches the DELA profile and LinkedIn shows its verified badge. Never ask for ID documents.",
+    verify: "Attorney licenses and freelancer LinkedIn profiles waiting for a check. For a license: open the state bar's own lookup, check the number, the name and that the license is active, then record how the attorney showed it is theirs: an email that matches the bar record, an email at the firm's own domain (never Gmail, Yahoo and similar), or the 10 minute video call. For LinkedIn: the name matches the Dela AI profile and LinkedIn shows its verified badge. Never ask for ID documents.",
     meet: "Meetings and messages between attorneys and freelancers on gigs. Upcoming meetings with their meeting room status, reports and blocks from members, and members with repeated late cancels or no-shows. The Lawfecta Team never joins meetings. Held messages wait in the Gigs tab.",
     reviews: "Reviews after completed engagements, reviews from past clients outside Lawfecta, benches and member webhooks. Decide held reviews and responses, reported reviews and appeals under the policy: a negative opinion stays up; only client information, threats, hate or harassment, impersonation, contact details or payment outside Lawfecta are held or removed. Every decision needs a reason, which the members see and which is kept. Spot check past-client bar numbers on the state bar website. See webhook endpoints that paused after repeated failures.",
-    pay: "Money on DELA engagements, through Stripe (test mode until the live_payments switch is on). Totals from the ledger, milestones waiting for a human review (pass sends it to the attorney; needs more work sends it back), disputes after their notice period (split the held money between the freelancer and the attorney), open chargebacks, failed payments, payouts waiting for the freelancer's Stripe setup, reviews past their deadline and money held a long time.",
-    gigs: "Flex Gigs on DELA. Open gigs with their proposals and matches, proposals sent this month by plan, and messages DELA held because they may plan work, contact or payment outside Lawfecta (against the terms). Deliver a held message if it is fine, or keep it from being delivered (the member is told). Pause a gig to stop new proposals while you check it.",
-    catalog_sheet: "The Google Sheet the Team keeps the catalog in. DELA reads its Tools tab (published to the web as CSV) on a schedule and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing and the line says the row and column. A read that removes many tools at once waits for \"Confirm and replace the catalog\". \"Download the current catalog\" gives the CSV of what DELA uses now.",
-    catalog_suggest: "Tools members added that are not in the catalog, with how many firms use them (never who). \"Looks like\" names a catalog tool it may be the same as. \"Copy as a row\" copies a row to paste on the sheet's Tools tab. When the Apps Script is set up, DELA also writes them on the sheet's \"Suggested by members\" tab.",
-    catalog: "The Lawfecta tech catalog. Upload one CSV with every tool (the columns are in docs/templates/tech-catalog-guide.md on GitHub). A new upload replaces the whole list: DELA shows what will be added, changed and removed, and nothing changes until you click Confirm. Every earlier version is kept. DELA's AI recommends only active tools from this list. Pause a tool to stop recommending it until the next upload.",
-    aifiles: "How members use DELA's AI and files. You see counts, key status and file names, never a member's key and never what a file says.",
+    pay: "Money on Dela AI engagements, through Stripe (test mode until the live_payments switch is on). Totals from the ledger, milestones waiting for a human review (pass sends it to the attorney; needs more work sends it back), disputes after their notice period (split the held money between the freelancer and the attorney), open chargebacks, failed payments, payouts waiting for the freelancer's Stripe setup, reviews past their deadline and money held a long time.",
+    gigs: "Flex Gigs on Dela AI. Open gigs with their proposals and matches, proposals sent this month by plan, and messages Dela AI held because they may plan work, contact or payment outside Lawfecta (against the terms). Deliver a held message if it is fine, or keep it from being delivered (the member is told). Pause a gig to stop new proposals while you check it.",
+    catalog_sheet: "The Google Sheet the Team keeps the catalog in. Dela AI reads its Tools tab (published to the web as CSV) on a schedule and when you click \"Read the sheet now\", with the same checks as an uploaded file. A sheet with a mistake changes nothing and the line says the row and column. A read that removes many tools at once waits for \"Confirm and replace the catalog\". \"Download the current catalog\" gives the CSV of what Dela AI uses now.",
+    catalog_suggest: "Tools members added that are not in the catalog, with how many firms use them (never who). \"Looks like\" names a catalog tool it may be the same as. \"Copy as a row\" copies a row to paste on the sheet's Tools tab. When the Apps Script is set up, Dela AI also writes them on the sheet's \"Suggested by members\" tab.",
+    catalog: "The Lawfecta tech catalog. Upload one CSV with every tool (the columns are in docs/templates/tech-catalog-guide.md on GitHub). A new upload replaces the whole list: Dela AI shows what will be added, changed and removed, and nothing changes until you click Confirm. Every earlier version is kept. Dela AI recommends only active tools from this list. Pause a tool to stop recommending it until the next upload.",
+    aifiles: "How members use Dela AI and files. You see counts, key status and file names, never a member's key and never what a file says.",
     ai_usage: "Every AI call this month by workspace and plan. Lawfecta's key uses members' included credits; a member's own key or a firm key costs Lawfecta nothing. Tokens are the provider's measure of how much text was read and written.",
     ai_keys: "Members who added their own OpenAI or Claude key. Only the provider and whether it works are shown. Not working means the provider refused the key or it ran out of credit; the member is reminded after a few days.",
     ai_errors: "The last 50 AI calls that failed and why, in the provider's words: bad key, no credit, provider down, rate limited.",
     ai_storage: "File storage used by each attorney's firm against their plan's allowance. Files in the trash count until the trash empties.",
     ai_held: "Files that looked like they hold client information. They stay with the member, who confirms there is none or removes the file. The AI does not use them until then.",
     ai_playbooks: "How many documents each plan's libraries hold, how many are approved, and where they came from. Counts only; the Lawfecta Team never reads members' documents here.",
-    ai_connector: "Members who connected DELA to ChatGPT or Claude. The connector reads documents, saves drafts and suggests changes; changes are accepted on the DELA website. Stop ends one connection at once. To stop all of them, use the emergency pause (ChatGPT and Claude connector) or the mcp_connector switch.",
+    ai_connector: "Members who connected Dela AI to ChatGPT or Claude. The connector reads documents, saves drafts and suggests changes; changes are accepted on the Dela AI website. Stop ends one connection at once. To stop all of them, use the emergency pause (ChatGPT and Claude connector) or the mcp_connector switch.",
     ai_recorder: "Recordings by month: started, finished uploading, ready for review, failed analysis, abandoned (never finished after a day), and built into a document. Use this to judge whether a desktop helper is worth building later.",
-    ai_refused: "Files DELA did not keep, with the reason. These are deleted from storage straight away.",
-    jobs: "Background work DELA does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
-    health: "DELA asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
+    ai_refused: "Files Dela AI did not keep, with the reason. These are deleted from storage straight away.",
+    jobs: "Background work Dela AI does on its own, such as sending emails, reminders and the daily summary. It runs every minute and retries problems with longer waits.",
+    health: "Dela AI asks Stripe, the website and the email service whether they answer, asks Stripe how recent refunds ended, and looks in its own database for failed jobs, emails, payments, payouts and refunds. Change how often in Settings, \"Hours between two checks\".",
     jobs_problems: "About background jobs only, not about the six-hour check above. Jobs that are waiting to retry (delayed), failed for good (dead) or failed once. The last error says why. Dead jobs count in Problems, last 24 hours on Release Control.",
     job_queued: "Waiting for the next minute's run.",
     job_running: "Being done right now.",
@@ -3649,13 +3649,13 @@
       "What it is for: every check that waits on the Lawfecta Team, oldest first: LinkedIn checks, license checks, yearly license re-checks and agency business checks.",
       "Each line says how many working days it has waited. The target at the top of the page comes from the setting verify.target_business_days. A red badge that says \"over the target\" means the member has waited longer than that.",
       "\"Do it now\" opens the page where the check is done (Verification or Agencies) and scrolls to that member's card. You decide there. If someone did it in the meantime, the page says \"That item is no longer waiting.\"",
-      "Opening a line changes nothing and tells the member nothing. The member hears from DELA only when you click a decision button on Verification or Agencies.",
+      "Opening a line changes nothing and tells the member nothing. The member hears from Dela AI only when you click a decision button on Verification or Agencies.",
       "The \"Daily summary\" card (owners only) shows the latest list of what waits, made each morning. Tick \"Show it in my notifications\", \"Send it to me by email\", or both, then click \"Save my choices\". With both unticked the summary is still kept here, and safety reminders still arrive.",
       "Mistake to avoid: leaving a check over the target with no word to the member. If you need more from them, use \"More needed\" (Verification) or \"Ask for a change\" (Agencies) so they know what to do.",
     ],
     verify: [
       "What it is for: attorney bar licenses and freelancer LinkedIn profiles that wait for a person to check them. Never ask anyone for ID documents.",
-      "Card \"Freelancer LinkedIn checks\": open the LinkedIn link on the member's card. Tick \"The name on LinkedIn matches\" when the name matches the name on the DELA profile, and \"LinkedIn shows its verified badge\" when the badge is there. \"Checked\" works only with both ticks.",
+      "Card \"Freelancer LinkedIn checks\": open the LinkedIn link on the member's card. Tick \"The name on LinkedIn matches\" when the name matches the name on the Dela AI profile, and \"LinkedIn shows its verified badge\" when the badge is there. \"Checked\" works only with both ticks.",
       "\"More needed\" and \"Not verified\" need a reason of a few words in the box \"Reason the freelancer will see\". The freelancer gets a notice with your reason and fixes it on their Profile.",
       "Card \"Attorney licenses\": open the state bar's own lookup and check the number, the name and that the license is active. Then choose how the attorney showed it is theirs: \"The email matches the state bar record\", \"The email is at the firm's own domain\" (never Gmail, Yahoo and the like) or \"We had the video call\", and click \"Verify\".",
       "An email choice works only once the attorney has confirmed the email (the card says \"confirmed\"). If the card says they asked for the video call, hold the video call first, then choose \"We had the video call\". \"More needed\" and \"Not verified\" need a reason in the box \"Reason the attorney will see\".",
@@ -3672,26 +3672,26 @@
       "\"Agency benches and splits\" and \"Bench assignments\" further down are for reading only. A split is private between the agency and the freelancer; never share it with the attorney.",
     ],
     catalog: [
-      "What it is for: the tools DELA recommends, kept in a Google Sheet (card \"Google Sheet\" near the top) or uploaded as a CSV (\"Upload a new catalog\"; nothing changes until \"Confirm and replace the catalog\"), the website categories, the tools members suggest, and the card \"Help addresses DELA reads\" near the bottom.",
-      "Card \"Google Sheet\": the owner pastes the sheet's published CSV link in \"Google Sheet link (published as CSV)\" and clicks \"Save\". DELA reads it at once, then by itself on the schedule in the setting catalog.sheet_sync_minutes; \"Read the sheet now\" reads it at once. The line under the title says what the last read did, for example \"Read 10:14 AM: 33 tools, 1 changed (Clio Manage: lawfecta_partner Yes)\". A sheet with a mistake (\"Maybe\" where Yes or No goes) changes nothing: the line names the row and column and the owner and support get one notice. A new category is accepted and named.",
-      "\"Waiting for you: the sheet would remove 5 tools\": a read that removes more tools than the setting catalog.sheet_max_removals waits. Check the sheet first (a deleted row, or a sort that cut rows off), then \"Confirm and replace the catalog\" or \"Cancel\" (the catalog stays as it was until the sheet changes). While a link is saved, change tools in the sheet: its next change replaces an uploaded file and undoes a \"Pause\" unless the sheet says paused. \"Download the current catalog\" gives the CSV of what DELA uses now.",
-      "Card \"Suggested by members\": tools members added that are not in the catalog, with how many firms use them (never who) and \"Looks like\" when it may be a catalog tool under another name. To add one, click \"Copy as a row\", paste it on the first empty row of the sheet's Tools tab, and fill in the category and the other columns. When the Apps Script web address and the secret CATALOG_SHEET_SECRET are set, DELA also writes the suggestions on the sheet's \"Suggested by members\" tab; the line above the table says if they are not sent and why.",
-      "\"Help addresses DELA reads\": the public help site DELA reads for each product. \"Proposed\" (from Claude's starting list, or found or pasted while reading for a firm) is used for that firm only. \"Confirm\" when you opened it and it is the product's real public help site: it is then used for every firm with that product (one per product). \"Reject\" a sales page, login page or another product. \"Add and confirm\", at the bottom of the card, adds a product and its https help address, confirmed at once.",
-      "Some help sites block automatic readers. The column \"Last tried\" then shows a red \"Blocks readers\" and the date DELA last tried; the attorney reads that the Lawfecta Team adds what DELA needs. \"Review now\" on a confirmed address reads it again at once, with its changelog and release notes; DELA also does this by itself every 6 months.",
-      "\"What DELA knows when a help site cannot be read\", below it: pick the tool, then add its guides (PDF, Word, text), videos with their transcript, links and a short note. Never upload client information. DELA writes the tool's note from them, and every firm with that tool gets it. \"Edit the note\", \"Write the note again\" and \"Remove the note\" are under the note.",
+      "What it is for: the tools Dela AI recommends, kept in a Google Sheet (card \"Google Sheet\" near the top) or uploaded as a CSV (\"Upload a new catalog\"; nothing changes until \"Confirm and replace the catalog\"), the website categories, the tools members suggest, and the card \"Help addresses Dela AI reads\" near the bottom.",
+      "Card \"Google Sheet\": the owner pastes the sheet's published CSV link in \"Google Sheet link (published as CSV)\" and clicks \"Save\". Dela AI reads it at once, then by itself on the schedule in the setting catalog.sheet_sync_minutes; \"Read the sheet now\" reads it at once. The line under the title says what the last read did, for example \"Read 10:14 AM: 33 tools, 1 changed (Clio Manage: lawfecta_partner Yes)\". A sheet with a mistake (\"Maybe\" where Yes or No goes) changes nothing: the line names the row and column and the owner and support get one notice. A new category is accepted and named.",
+      "\"Waiting for you: the sheet would remove 5 tools\": a read that removes more tools than the setting catalog.sheet_max_removals waits. Check the sheet first (a deleted row, or a sort that cut rows off), then \"Confirm and replace the catalog\" or \"Cancel\" (the catalog stays as it was until the sheet changes). While a link is saved, change tools in the sheet: its next change replaces an uploaded file and undoes a \"Pause\" unless the sheet says paused. \"Download the current catalog\" gives the CSV of what Dela AI uses now.",
+      "Card \"Suggested by members\": tools members added that are not in the catalog, with how many firms use them (never who) and \"Looks like\" when it may be a catalog tool under another name. To add one, click \"Copy as a row\", paste it on the first empty row of the sheet's Tools tab, and fill in the category and the other columns. When the Apps Script web address and the secret CATALOG_SHEET_SECRET are set, Dela AI also writes the suggestions on the sheet's \"Suggested by members\" tab; the line above the table says if they are not sent and why.",
+      "\"Help addresses Dela AI reads\": the public help site Dela AI reads for each product. \"Proposed\" (from Claude's starting list, or found or pasted while reading for a firm) is used for that firm only. \"Confirm\" when you opened it and it is the product's real public help site: it is then used for every firm with that product (one per product). \"Reject\" a sales page, login page or another product. \"Add and confirm\", at the bottom of the card, adds a product and its https help address, confirmed at once.",
+      "Some help sites block automatic readers. The column \"Last tried\" then shows a red \"Blocks readers\" and the date Dela AI last tried; the attorney reads that the Lawfecta Team adds what Dela AI needs. \"Review now\" on a confirmed address reads it again at once, with its changelog and release notes; Dela AI also does this by itself every 6 months.",
+      "\"What Dela AI knows when a help site cannot be read\", below it: pick the tool, then add its guides (PDF, Word, text), videos with their transcript, links and a short note. Never upload client information. Dela AI writes the tool's note from them, and every firm with that tool gets it. \"Edit the note\", \"Write the note again\" and \"Remove the note\" are under the note.",
       "Mistake to avoid: confirming an address you have not opened yourself. A wrong confirmed address gives every firm with that product the wrong steps.",
     ],
     jobs: [
-      "What it is for: the work DELA does by itself. Background jobs (emails, reminders, the daily summary) run every minute. A job that fails is tried again, with a longer wait each time.",
+      "What it is for: the work Dela AI does by itself. Background jobs (emails, reminders, the daily summary) run every minute. A job that fails is tried again, with a longer wait each time.",
       "The tiles at the top count jobs by state: queued, running, succeeded, delayed (will try again), dead (gave up after every try) and canceled. Click a \"?\" for each one.",
-      "Card \"Six-hour check\": on the schedule in the setting health.check_hours, DELA checks Stripe, Stripe mode, the website, the old website, the email service, refunds, the code and its own database. Each line shows \"OK\" or \"Look\" with a note. When something is wrong you get an email at once, and again each day it stays wrong.",
-      "The \"Email service\" line should say \"Brevo answered.\" If it says emails are only written to the log, no email reaches anyone: open Claude Code (the Claude session that builds DELA for you). \"Run the check now\" runs the whole check at once; look again in a minute.",
+      "Card \"Six-hour check\": on the schedule in the setting health.check_hours, Dela AI checks Stripe, Stripe mode, the website, the old website, the email service, refunds, the code and its own database. Each line shows \"OK\" or \"Look\" with a note. When something is wrong you get an email at once, and again each day it stays wrong.",
+      "The \"Email service\" line should say \"Brevo answered.\" If it says emails are only written to the log, no email reaches anyone: open Claude Code (the Claude session that builds Dela AI for you). \"Run the check now\" runs the whole check at once; look again in a minute.",
       "Cards \"Guided path for new freelancers\", \"Guided path for new attorneys\" and \"Guided path for new agencies\": how many people reached each screen of \"Get started\". Counts only, no names. The percent is of the people who opened the first screen.",
       "\"Chose to fill in the profile themselves\" (for agencies, \"Chose to set up the agency themselves\") counts people who put the path away. A big drop between two screens shows where people stop.",
-      "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. For any dead job, open Claude Code (the Claude session that builds DELA for you).",
+      "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. For any dead job, open Claude Code (the Claude session that builds Dela AI for you).",
     ],
     control: [
-      "What it is for: the versions of DELA in one place. A version is one build of the code with a name, plain notes (\"What changes for members\"), its \"Database changes\" and its \"Proof it works\".",
+      "What it is for: the versions of Dela AI in one place. A version is one build of the code with a name, plain notes (\"What changes for members\"), its \"Database changes\" and its \"Proof it works\".",
       "How releases are made: Claude builds the version, GitHub runs every automatic test, and Claude records the version here and puts it on the site. During the pilot there is one site (card \"One site for the pilot\"), so the Live card and \"Push to Live\" are not used.",
       "The card for this site shows \"Version running\", \"Worker last ran\" (the worker runs every minute, so a time many minutes old means something is stuck) and \"Problems, last 24 hours\" (0 is the goal; for any other number open Jobs).",
       "\"Next version\" shows the six \"Steps to Live\". When a second copy is set up, the owner ticks \"I tested this version on the test site and it is ready\", clicks \"Push to Live\", and types the release password (and a code, when codes are on).",
@@ -3962,7 +3962,7 @@
       if (a.action === "release_approved" && a.detail.action === "rollback") kind = "back";
       if (a.action === "release_live" && a.detail.action === "rollback") kind = "back";
       // A change made straight in the database, not with a button here, says so
-      var by = a.detail && a.detail.how === "direct" && a.actor === "system" ? "Claude or DELA, in the database" : a.actor;
+      var by = a.detail && a.detail.how === "direct" && a.actor === "system" ? "Claude or Dela AI, in the database" : a.actor;
       return { kind: kind, text: m ? m[1](a) : a.action.split("_").join(" "), at: a.at, actor: by };
     });
     var shown = rows.filter(function (r) { return ctl.filter === "all" || r.kind === ctl.filter; });

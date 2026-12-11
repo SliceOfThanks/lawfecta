@@ -146,7 +146,7 @@ begin
   perform t_ok((select status = 'accepted' and accepted_person = b and decided_at is not null from library_invites where id = i1), 'the invitation is used');
   perform t_ok(exists (select 1 from notifications where person_id = own and channel = 'in_app' and title = 'Your Library invitation was accepted'
     and body = 'Ben Other now has access to Ivy Law''s Library as an editor. You can remove them any time in Library settings.')
-    and exists (select 1 from notifications where person_id = own and channel = 'email' and dedupe_key = 'libinvacc:' || i1 || ':email'), 'the inviter is told in DELA and by email');
+    and exists (select 1 from notifications where person_id = own and channel = 'email' and dedupe_key = 'libinvacc:' || i1 || ':email'), 'the inviter is told in Dela AI and by email');
   perform t_ok(exists (select 1 from audit_log where action = 'library_invite_accepted' and detail->>'invite_id' = i1::text and detail->>'person_id' = b::text), 'audited');
   perform t_ok((dela_lib_invite_answer(b, 'h:tk-a3', true)->>'duplicate')::boolean, 'the same person accepting twice is fine');
   perform t_ok(dela_lib_invite_answer(a, 'h:tk-a3', true)->>'reason' = 'invite_used', 'a second person cannot use the link');

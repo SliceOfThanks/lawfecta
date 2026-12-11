@@ -130,7 +130,7 @@ Deno.test("Fix step 104: Timing names a start point for every case in the Trigge
   b.trigger = trig;
   b.timing = "Serve within 60 days after the Petition is filed under Family Code 2104, and route the packet to the Attorney for review by day 40.";
   const it = item(b, "branch_timing");
-  assertEquals([it.status, it.fix], ["blocking", "ai"], "check 44c: still the Petition only after the drafting rule, so it is required and DELA fixes it");
+  assertEquals([it.status, it.fix], ["blocking", "ai"], "check 44c: still the Petition only after the drafting rule, so it is required and Dela AI fixes it");
   assert(it.detail.includes("FL-100, FL-120"), it.detail);
   assert(!timingCoversCases("Within 60 days, or as the attorney directs.", ["FL-100", "FL-120"]), "a loose \"or\" does not cover both cases");
   b.timing = "Petitioner: count 60 days from filing the FL-100. Respondent: count 60 days from filing the FL-120.";
@@ -151,7 +151,7 @@ Deno.test("Fix step 104: tool notes need the tool, not only the maker's name", (
   assertEquals(notesForSystems([n("Microsoft Teams"), n("Clio"), n("Microsoft Word")], sys).map((x) => x.name), ["Clio", "Microsoft Word"]);
 });
 
-Deno.test("Fix step 104: DELA's notes about its own workings stay off the page", () => {
+Deno.test("Fix step 104: Dela AI's notes about its own workings stay off the page", () => {
   assertEquals(memberNotices(["Converted the draft playbook into the requested SOP JSON structure.", "Removed a client name and used [Client Name]."]), ["Removed a client name and used [Client Name]."]);
   assertEquals(readDocAnswer({ document: { type: "sop", title: "X" }, notices: ["Mapped the fields to the schema"] }).notices, []);
   assertEquals(memberNotices(["Added the fee structure to the quality check."]).length, 1, "a real note that says \"structure\" stays");
@@ -169,7 +169,7 @@ Deno.test("Fix step 104: the rules for who signs, split decisions, proof and sto
 Deno.test("Fix step 104: an AI edit of a saved playbook keeps its title, its attorney flags and no help home page as a menu path", () => {
   const before = disclosure();
   const ai = disclosure();
-  ai.title = "Preliminary disclosure workflow (DELA's own name)";
+  ai.title = "Preliminary disclosure workflow (Dela AI's own name)";
   ai.steps[2].attorney_decides = false;
   ai.steps[0].menu_path = "Open the Clio Help Center.";
   const next = aiEdited(before, ai, []);

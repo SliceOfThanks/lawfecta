@@ -119,5 +119,18 @@ class RulesTest(unittest.TestCase):
         self.assertIn("Fix the total", out[0])
 
 
+    def test_name_dela_ai(self):
+        old = "DE" + "LA"
+        # People read strings in the page code, help articles and widgets: the old name alone is caught
+        self.assertEqual(self.rules({"app/x.js": 'var t = "Ask ' + old + ' a question";\n'}), ["name-dela-ai"])
+        self.assertEqual(self.rules({"docs/help/articles/everyone/a.md": "Open " + old + " and click Home.\n"}), ["name-dela-ai"])
+        self.assertEqual(self.rules({"tests/pw/a-test.js": "ok(/Ask " + old + "/.test(x));\n"}), ["name-dela-ai"])
+        # The new name, comments, and names in code pass
+        self.assertEqual(self.rules({"app/x.js": '// ' + old + ' loads here\nvar t = "Ask Dela AI"; var w = "' + old + '-App"; var u = "/dela?tab=ask"; f("dela_x", "' + old + '_KEY");\n'}), [])
+        self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + ' Staging";\n'}), [])
+        # A line may keep the old word when it says why
+        self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + '"; // name-ok: the old name, shown once so people find it\n'}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 -- Step 112 tests (docs/briefs/step-112-promotions-on-profile.md): who may add a promotion on the website from the
 -- Profile. Pro and Business may; Free and Plus see "Pro"; a website plan on bd.promotions_no_bd_plans (Free 3, Plus 7)
--- refuses whatever the DELA plan; an empty website address gives no link. Run with tools/dbtest.sh.
+-- refuses whatever the Dela AI plan; an empty website address gives no link. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -44,7 +44,7 @@ begin
   r := dela_promotion_links(att);
   perform t_ok(not (r->>'can_write')::boolean and r->>'write' = '', 'an attorney with no freelancer side gets no link');
 
-  -- DELA Pro given by the Team, but the website plan is Plus (7): the website would refuse, so no link
+  -- Dela AI Pro given by the Team, but the website plan is Plus (7): the website would refuse, so no link
   insert into audit_log (actor_type, actor_id, action, detail) values ('member', pro, 'sign_in', '{"bd_plan_id": "7"}'::jsonb);
   r := dela_promotion_links(pro);
   perform t_ok(not (r->>'can_write')::boolean and r->>'write' = '' and r->>'min_plan' = 'Pro', 'website Plus refuses: ' || r::text);

@@ -7,7 +7,7 @@ kind: article
 switch: agency_team
 screen: ""
 sort: 36
-summary: The agency profile tells attorneys what your agency does. DELA can draft it from a few lines; you check every word.
+summary: The agency profile tells attorneys what your agency does. Dela AI can draft it from a few lines; you check every word.
 ---
 ## What this guide covers
 How to write and save the agency profile.
@@ -20,7 +20,7 @@ Attorneys read it on your agency's proposals.
 
 ## How to use it
 1. Open **Agency** and find **Agency profile**.
-2. Describe your agency in **Tell DELA about your agency** and click **✦ Let DELA draft it**.
+2. Describe your agency in **Tell Dela AI about your agency** and click **✦ Let Dela AI draft it**.
 3. Check every box and change what is wrong.
 4. Click **Save the agency profile**.
 

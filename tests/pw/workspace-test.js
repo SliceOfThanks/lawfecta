@@ -88,7 +88,7 @@ async function makeMember(bd, side, plan, name) {
       ok(await a0.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.querySelectorAll("[role=tab]").length === 31 && !r.querySelector(".nl-frame"); }), "switch off: the admin area keeps its row of 31 tabs (step 98 added To do, step 99 the Help Center, step 103 Referrals)");
       await a0.locator(".dela-host").getByRole("tab", { name: "Payments" }).click();
       await a0.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText.includes("Needs attention ("));
-      ok(await a0.evaluate(() => { const t = document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText; return t.indexOf("Needs attention (") < t.indexOf("Money on DELA"); }), "switch off: Needs attention is on the Payments tab in the old layout too");
+      ok(await a0.evaluate(() => { const t = document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText; return t.indexOf("Needs attention (") < t.indexOf("Money on Dela AI"); }), "switch off: Needs attention is on the Payments tab in the old layout too");
       await c0.close();
     }
     await sql("update feature_switches set state = 'everyone' where key = 'new_layout'");
@@ -97,18 +97,18 @@ async function makeMember(bd, side, plan, name) {
     s = await open(browser, NEW, "&tab=home", 390, 844);
     p = s.page;
     t = await waitFor(p, "Complete your profile");
-    ok(t.includes("7 of 12 details complete") && t.includes("Also needed before new invitations") && t.includes("Verification: LinkedIn check") && t.includes("Continue setup") && !t.includes("What DELA will do for you"), "phone: the profile box counts the details and keeps verification and availability apart");
+    ok(t.includes("7 of 12 details complete") && t.includes("Also needed before new invitations") && t.includes("Verification: LinkedIn check") && t.includes("Continue setup") && !t.includes("What Dela AI will do for you"), "phone: the profile box counts the details and keeps verification and availability apart");
     ok(t.includes("Not submitted") && t.includes("Submit LinkedIn profile"), "phone: the LinkedIn check shows its real state and the one action there is");
-    ok(!t.includes("Pause suggestions") && !t.includes("Finish my profile") && !t.includes("not started yet"), "phone: Ask DELA on Home has no setup advice, no second profile button and no Pause link");
+    ok(!t.includes("Pause suggestions") && !t.includes("Finish my profile") && !t.includes("not started yet"), "phone: Ask Dela AI on Home has no setup advice, no second profile button and no Pause link");
     ok(t.includes("Availability") && t.includes("Not confirmed yet"), "phone: availability shows as its own requirement, with its real state");
     const bar = await inShadow(p, (root) => [...root.querySelectorAll(".nl-bar button")].map((b) => b.innerText.trim()));
     // Step 108: no Ask DELA for a freelancer; the fourth place goes to the next page that is on (Meetings when meetings are on)
-    ok(bar.slice(0, 3).join(",") === "Home,Work,Earnings" && bar[bar.length - 1] === "More" && bar.length <= 5 && !bar.includes("Ask DELA"), "phone: labeled items at the bottom: " + bar.join(", "));
+    ok(bar.slice(0, 3).join(",") === "Home,Work,Earnings" && bar[bar.length - 1] === "More" && bar.length <= 5 && !bar.includes("Ask Dela AI"), "phone: labeled items at the bottom: " + bar.join(", "));
     const first = await inShadow(p, (root) => {
       const r = (el) => el ? el.getBoundingClientRect() : null;
       const btn = [...root.querySelectorAll("button")].find((b) => b.innerText.trim() === "Continue setup");
       // Step 33: the widget after the profile card is the member's first widget, Ask DELA by default
-      const work = [...root.querySelectorAll("h2")].find((x) => x.innerText.trim() === "Ask DELA");
+      const work = [...root.querySelectorAll("h2")].find((x) => x.innerText.trim() === "Ask Dela AI");
       return { top: r(root.querySelector(".top")).top, h1: r(root.querySelector("h1")).bottom, btn: r(btn).bottom, work: r(work).top, bar: r(root.querySelector(".nl-bar")).top, vh: window.innerHeight };
     });
     ok(first.top >= 0 && first.btn <= first.bar && first.work < first.bar && first.bar <= first.vh, "phone 390 x 844: the top bar, greeting, Continue setup and the start of the next widget are on the first screen: " + JSON.stringify(first));
@@ -140,7 +140,7 @@ async function makeMember(bd, side, plan, name) {
     t = await waitFor(p, "Contact the Lawfecta Team");
     ok(p.url().includes("tab=help") && await inShadow(p, (root) => !root.querySelector(".nl-sheet")), "phone: Help opens from More and the address follows the page");
     // Stacey's notice instructions of 2026-11-17: the sensitive data rule stays readable on Help, whatever was dismissed
-    ok(await inShadow(p, (root) => { const c = root.querySelector("#help-sensitive"); return !!c && c.innerText.includes("Sensitive data: what never goes in DELA") && c.innerText.includes("DELA is for operations work") && !c.querySelector(".notice-x"); }), "Help always shows the sensitive data rule, with no way to dismiss it there");
+    ok(await inShadow(p, (root) => { const c = root.querySelector("#help-sensitive"); return !!c && c.innerText.includes("Sensitive data: what never goes in Dela AI") && c.innerText.includes("Dela AI is for operations work") && !c.querySelector(".notice-x"); }), "Help always shows the sensitive data rule, with no way to dismiss it there");
     // A requirement row opens its part of the profile
     await dela(p).getByRole("button", { name: "Home", exact: true }).click();
     await waitFor(p, "Complete your profile");
@@ -152,9 +152,9 @@ async function makeMember(bd, side, plan, name) {
     // Typing: the bottom bar steps aside
     await dela(p).getByRole("button", { name: "Home", exact: true }).click();
     await waitFor(p, "free answer");
-    await dela(p).getByLabel("Ask DELA a question").click();
-    ok(await inShadow(p, (root) => root.querySelector(".dela").classList.contains("kb") && getComputedStyle(root.querySelector(".nl-bar")).display === "none"), "phone: while typing to Ask DELA the bottom bar is hidden");
-    await dela(p).getByLabel("Ask DELA a question").blur();
+    await dela(p).getByLabel("Ask Dela AI a question").click();
+    ok(await inShadow(p, (root) => root.querySelector(".dela").classList.contains("kb") && getComputedStyle(root.querySelector(".nl-bar")).display === "none"), "phone: while typing to Ask Dela AI the bottom bar is hidden");
+    await dela(p).getByLabel("Ask Dela AI a question").blur();
     await p.waitForTimeout(200);
     ok(await inShadow(p, (root) => getComputedStyle(root.querySelector(".nl-bar")).display !== "none"), "phone: the bar comes back after typing");
     // Nothing ends up under the bar
@@ -231,10 +231,10 @@ async function makeMember(bd, side, plan, name) {
     await dela(p).getByRole("button", { name: "Account menu" }).click();
     await dela(p).getByRole("menuitem", { name: "Account and security" }).click();
     t = await waitFor(p, "Sign-in email");
-    ok(t.includes(NEW + "@test.invalid") && t.includes("DELA never sees or stores your password"), "account: the sign-in email shows, and the card says DELA holds no password");
+    ok(t.includes(NEW + "@test.invalid") && t.includes("Dela AI never sees or stores your password"), "account: the sign-in email shows, and the card says Dela AI holds no password");
     const links = await inShadow(p, (root) => [...root.querySelectorAll("#set-account a")].map((a) => a.innerText.trim() + " > " + a.getAttribute("href") + " > " + a.target));
     ok(links.join(" | ") === "Google account security > https://myaccount.google.com/security > _blank" && t.includes("ask the Lawfecta Team") && t.includes("To set a new one:") && t.includes("Forgot Password? Click to Reset Password") && await inShadow(p, (root) => root.querySelectorAll("#set-account ol li").length === 3), "account: no link into the website's member dashboard; the password is reset by email and an email change goes through the team: " + links.join(" | "));
-    ok(await inShadow(p, (root) => !root.querySelector("#set-account input")) && await fits(p), "account: no password or email box in DELA (the website holds them), and no sideways scrolling");
+    ok(await inShadow(p, (root) => !root.querySelector("#set-account input")) && await fits(p), "account: no password or email box in Dela AI (the website holds them), and no sideways scrolling");
     await p.screenshot({ path: path.join(SHOTS, "workspace-account-phone.png") });
     await sql("update settings set value = '\"javascript:alert(1)\"'::jsonb where key = 'account.change_password_path'");
     await p.reload();
@@ -375,7 +375,7 @@ async function makeMember(bd, side, plan, name) {
     const subTabs = await dela(p).getByRole("tab").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     ok(p.url().includes("tab=subscription") && subTabs.join("|") === "My Subscription|Usage & Limits|Compare Plans|Billing & History", "Subscription: four areas as tabs: " + subTabs.join("|"));
     ok(t.includes("YOUR CURRENT PLAN") || t.includes("Your current plan"), "Subscription: the current plan leads the page");
-    ok(t.includes("Freelancer Free") && t.includes("✓ Current plan") && t.includes("Published price") && t.includes("No paid membership on record") && t.includes("No renewal date on record") && t.includes("DELA never estimates them"), "My Subscription: the published price is told apart from what the member is billed, and no renewal date is invented");
+    ok(t.includes("Freelancer Free") && t.includes("✓ Current plan") && t.includes("Published price") && t.includes("No paid membership on record") && t.includes("No renewal date on record") && t.includes("Dela AI never estimates them"), "My Subscription: the published price is told apart from what the member is billed, and no renewal date is invented");
     await axe(p, ".subp", "My Subscription");
     // Usage and limits, reached with the keyboard
     await dela(p).getByRole("tab", { name: "My Subscription" }).focus();
@@ -386,7 +386,7 @@ async function makeMember(bd, side, plan, name) {
     ok(t.includes("Monthly allowances (start again on") && t.includes("Account and capacity limits (these do not reset)") && t.includes("At the limit"), "Usage: monthly allowances apart from capacity limits, each with what happens at the limit");
     const allows = await inShadow(p, (root) => root.querySelector("#sub-usage").innerText + root.querySelector("#sub-allows").innerText);
     ok(allows.includes("Exporting your own documents is not limited and is not counted.") && !/exports per month/i.test(allows), "Usage: exports are not shown as limited while they are not counted (the old page said both)");
-    ok(!allows.includes("Weighted AI credits") && allows.includes("DELA actions") && !/\d\.\d\d+ GB/.test(allows) && !/\d of \d+ (available|left)/.test(allows.split("What your plan allows")[1] || "1 of 1 left"), "Usage: DELA actions by name, storage in whole GB, and the allowance table shows allowances, not what is left");
+    ok(!allows.includes("Weighted AI credits") && allows.includes("Dela AI actions") && !/\d\.\d\d+ GB/.test(allows) && !/\d of \d+ (available|left)/.test(allows.split("What your plan allows")[1] || "1 of 1 left"), "Usage: Dela AI actions by name, storage in whole GB, and the allowance table shows allowances, not what is left");
     await axe(p, ".subp", "Usage and limits");
     // Compare plans
     await dela(p).getByRole("tab", { name: "Compare Plans" }).click();
@@ -398,7 +398,7 @@ async function makeMember(bd, side, plan, name) {
     ok(plans.heads.join("|") === "Feature|Free (your plan)|Plus|Pro|Business (agency)" && plans.rowHeads >= 5, "Compare: one full comparison table with a heading on every row and column: " + plans.heads.join("|"));
     const look = await inShadow(p, (root) => ({ down: [...root.querySelectorAll(".sub-plan button")].slice(0, 1).map((a) => { const was = a.className; a.className = "small ghost"; const c = getComputedStyle(a).backgroundColor; a.className = was; return c; }), words: root.querySelector("#sub-plans").innerText }));
     ok(look.down.length > 0 && look.down.every((c) => c === "rgba(0, 0, 0, 0)" || c === "transparent"), "Compare: Downgrade buttons are outlined, not filled: " + look.down.join(","));
-    ok(!look.words.includes("Weighted AI credits") && look.words.includes("DELA actions a month") && !/\d\.\d\d+ GB/.test(look.words) && !/exports per month/i.test(look.words), "Compare: plain feature names, whole GB, no export limit shown");
+    ok(!look.words.includes("Weighted AI credits") && look.words.includes("Dela AI actions a month") && !/\d\.\d\d+ GB/.test(look.words) && !/exports per month/i.test(look.words), "Compare: plain feature names, whole GB, no export limit shown");
     await dela(p).getByRole("radio", { name: "Annual" }).click();
     t = await waitFor(p, "paid once a year");
     ok(await dela(p).getByRole("radio", { name: "Annual" }).getAttribute("aria-checked") === "true" && /a year/.test(t), "Compare: the Annual choice shows the yearly price and what that is a month");
@@ -417,7 +417,7 @@ async function makeMember(bd, side, plan, name) {
     // Billing and history: only what the website has on record
     await dela(p).getByRole("tab", { name: "Billing & History" }).click();
     t = await waitFor(p, "Your membership billing");
-    ok(t.includes("The Lawfecta website has no paid membership and no invoices on record for your account.") && t.includes("DELA never charges your card for a membership.") && t.includes("Manage your membership"), "Billing: no membership on record is said plainly, with where to manage and whom to ask");
+    ok(t.includes("The Lawfecta website has no paid membership and no invoices on record for your account.") && t.includes("Dela AI never charges your card for a membership.") && t.includes("Manage your membership"), "Billing: no membership on record is said plainly, with where to manage and whom to ask");
     await axe(p, ".subp", "Billing and history");
     ok(plans.order.indexOf("Subscription") < 0 && await inShadow(p, (root) => { const sub = [...root.querySelectorAll("#nl-sub button")].map((b) => b.innerText.trim() + (b.getAttribute("aria-current") ? "*" : "")).join(","), cur = root.querySelector(".nl-side [aria-current=page]"); return sub === "Settings,Subscription*" && cur && cur.innerText.trim() === "Settings"; }), "Subscription is a page inside Settings (Stacey 2026-11-24): it is not in the menu, Settings stays marked, and a row at the top switches between the two: " + plans.order.join(", "));
     ok(await fits(p), "Subscription: no sideways scrolling");
@@ -500,17 +500,17 @@ async function makeMember(bd, side, plan, name) {
       ok((await atext()).includes("Nothing needs you right now."), "admin: with nothing waiting, Needs attention says so");
       waiting = { pay: Object.assign({}, none, { stripe_account: { payout_interval: "daily", available_cents: -10987 }, disputes: [{ id: "d1", gig_title: "Sample dispute job", status: "team_review", milestone: "Draft", milestone_amount_cents: 15000 }, { id: "d2", gig_title: "Still talking", status: "notice" }],
         human_reviews: [{ id: "h1", gig_title: "A", milestone: "One", seq: 1, score: 50, findings: [], statement: "", created_at: "2026-11-12T00:00:00Z" }] }), totals: { held_now: 45000 },
-        disp: { payouts_waiting: [{ id: "p1", status: "failed", amount_cents: 4750, freelancer: "DELA Test Freelancer", gig_title: "Fee test: Run a Conflict Check", reason: "You have insufficient available funds in your Stripe account." }], refunds_failed: [{ id: "r1", amount_cents: 10000, gig_title: "Sample refund job", retries: 3 }], paused: [] } };
+        disp: { payouts_waiting: [{ id: "p1", status: "failed", amount_cents: 4750, freelancer: "Dela AI Test Freelancer", gig_title: "Fee test: Run a Conflict Check", reason: "You have insufficient available funds in your Stripe account." }], refunds_failed: [{ id: "r1", amount_cents: 10000, gig_title: "Sample refund job", retries: 3 }], paused: [] } };
       await ap.reload();
       await ap.waitForFunction(() => { const h = document.querySelector(".dela-host"); return h && h.shadowRoot && h.shadowRoot.querySelector(".dela") && h.shadowRoot.querySelector(".dela").innerText.includes("Needs attention (6)"); });
       const arows = await ain((root) => [...root.querySelectorAll("#pay-attention .hrow")].map((b) => b.querySelector("b").innerText.trim() + " > " + b.querySelector(".act").innerText.trim()));
-      ok(arows.join(" | ") === ["Stripe pays Lawfecta's balance to the bank by itself > See the notice", "Stripe holds less than DELA owes > See the notice", "Payout failed: $47.50 to DELA Test Freelancer, Fee test: Run a Conflict Check > View held payout",
+      ok(arows.join(" | ") === ["Stripe pays Lawfecta's balance to the bank by itself > See the notice", "Stripe holds less than Dela AI owes > See the notice", "Payout failed: $47.50 to Dela AI Test Freelancer, Fee test: Run a Conflict Check > View held payout",
         "Refund failed: $100, Sample refund job > View failed refund", "Dispute waiting for the Lawfecta Team: Sample dispute job > Review dispute", "1 milestone waiting for a human review > Review milestones"].join(" | "), "admin: Needs attention lists what waits, most urgent first, each with its action: " + arows.join(" | "));
       ok((await atext()).includes("Stripe said: You have insufficient available funds in your Stripe account."), "admin: a failed payout shows Stripe's reason");
       await ap.screenshot({ path: path.join(SHOTS, "workspace-admin-attention.png") });
       await ah.getByRole("button", { name: /Payout failed/ }).click();
       await ap.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.activeElement && r.activeElement.tagName === "H2" && r.activeElement.textContent.indexOf("Money tools") === 0; }, null, { timeout: 8000 });
-      ok(ap.url().includes("tab=disputes") && (await atext()).includes("Payout failed: $47.50 to DELA Test Freelancer"), "admin: View held payout opens Disputes at Money tools, where Retry is");
+      ok(ap.url().includes("tab=disputes") && (await atext()).includes("Payout failed: $47.50 to Dela AI Test Freelancer"), "admin: View held payout opens Disputes at Money tools, where Retry is");
       waiting = null;
       await ap.unroute("**/api/admin/**");
       await ah.locator(".nl-side .nl-items:not([hidden])").getByRole("button", { name: "Payments", exact: true }).click();
@@ -553,12 +553,12 @@ async function makeMember(bd, side, plan, name) {
     p = s.page;
     t = await waitFor(p, "My projects");
     const amenu = await inShadow(p, (root) => [...root.querySelectorAll(".nl-side .nl-item")].map((b) => b.innerText.trim()).slice(0, 4));
-    ok(amenu.join(",") === "Home,Projects,Ask DELA,Library", "attorney: the four main pages: " + amenu.join(", "));
+    ok(amenu.join(",") === "Home,Projects,Ask Dela AI,Library", "attorney: the four main pages: " + amenu.join(", "));
     ok(t.includes("Deliveries to review") && t.includes("Open gigs") && t.includes("Gig drafts"), "attorney: the project numbers are on Home");
     // DELA's next step for the attorney shows in the Ask DELA card with its button (it does not repeat a profile card)
-    t = await waitFor(p, "Tell DELA about my firm");
-    ok(t.includes("tell DELA about your firm") && !t.includes("Pause suggestions"), "attorney: DELA's next step (tell DELA about your firm) is in the Ask DELA card");
-    await dela(p).getByRole("button", { name: "Tell DELA about my firm" }).click();
+    t = await waitFor(p, "Tell Dela AI about my firm");
+    ok(t.includes("tell Dela AI about your firm") && !t.includes("Pause suggestions"), "attorney: Dela AI's next step (tell Dela AI about your firm) is in the Ask Dela AI card");
+    await dela(p).getByRole("button", { name: "Tell Dela AI about my firm" }).click();
     await p.waitForFunction(() => new URL(location.href).searchParams.get("tab") === "library", null, { timeout: 8000 });
     ok(true, "attorney: the suggestion's button opens the Library to start");
     await dela(p).getByRole("button", { name: "Home", exact: true }).click();
@@ -571,7 +571,7 @@ async function makeMember(bd, side, plan, name) {
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(300);
     const abar = await inShadow(p, (root) => [...root.querySelectorAll(".nl-bar button")].map((b) => b.innerText.trim()));
-    ok(JSON.stringify(abar) === JSON.stringify(["Home", "Projects", "Ask DELA", "Library", "More"]) && await fits(p), "attorney on a phone: Home, Projects, Ask DELA, Library, More");
+    ok(JSON.stringify(abar) === JSON.stringify(["Home", "Projects", "Ask Dela AI", "Library", "More"]) && await fits(p), "attorney on a phone: Home, Projects, Ask Dela AI, Library, More");
     await p.screenshot({ path: path.join(SHOTS, "workspace-phone-attorney.png") });
     await s.ctx.close();
     console.log("\nALL " + passed + " WORKSPACE CHECKS PASSED");

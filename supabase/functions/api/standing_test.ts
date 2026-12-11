@@ -106,7 +106,7 @@ Deno.test("setting up: off by default; paid plans only; a spend cap is required;
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, request_id: "s0" + RUN })).body.reason, "standing_off");
   await pool.query("update feature_switches set state = 'everyone' where key = 'auto_repeat_hiring'");
   assertEquals((await call("POST", "/standing/create", freeAtt.token, { ...base, request_id: "s1" + RUN })).body.reason, "standing_paid_plans_only", "not on Attorney Free (answer 25)");
-  assertEquals((await call("POST", "/standing/create", att.token, { ...base, cap: "", request_id: "s2" + RUN })).body.reason, "cap_required", "DELA won't save one without a spend cap");
+  assertEquals((await call("POST", "/standing/create", att.token, { ...base, cap: "", request_id: "s2" + RUN })).body.reason, "cap_required", "Dela AI won't save one without a spend cap");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, price: "800", request_id: "s3" + RUN })).body.reason, "price_over_cap");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, price: "50", request_id: "s4" + RUN })).body.reason, "price_too_low");
   assertEquals((await call("POST", "/standing/create", att.token, { ...base, end_on: "2099-01-01", request_id: "s5" + RUN })).body.reason, "bad_end_date", "12 months at most");

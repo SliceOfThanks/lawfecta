@@ -10,7 +10,7 @@ sort: 50
 summary: Day 1, week 1, month 1 and beyond for a member of an agency's team.
 ---
 ## What this guide covers
-A step-by-step plan for a member of an agency's team: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for a member of an agency's team: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -26,18 +26,18 @@ You know exactly what to do next, and nothing important is missed.
 3. **Month 1:** Deliver the jobs assigned to you and keep your hours current.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
 - Keep your own profile strong; you may also take your own work.
 - Set up payouts if you are on an agency bench.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [For team members: working in an agency](help:working-in-an-agency)

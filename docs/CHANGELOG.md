@@ -1,4 +1,4 @@
-# Lawfecta DELA change log
+# Lawfecta Dela AI change log
 
 One entry for every feature or fix released, newest at the top. Written for members in plain words.
 The rule for when and how an entry is written is in CLAUDE.md ("Change log entry").
@@ -22,6 +22,31 @@ Help Center: <the article title and its link>
 ```
 
 Entries start below this line.
+
+## 2026-12-11 · Version step 120 · DELA is now called Dela AI
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: The product you knew as "DELA" is now named "Dela AI" everywhere you read it. The new name says what it is: Lawfecta's AI delegation center. Nothing works differently, your work and your links are unchanged, and you do not need to do anything.
+
+What is new:
+- The name on every screen: menus, page headings, buttons, hints and messages now say "Dela AI". For example, the menu line "Ask DELA" is now "Ask Dela AI" (https://www.lawfecta.co/dela?tab=delegate), and the box above "Settings" in the left menu that counts your monthly AI use now reads "Dela AI actions". It helps new members see at once that the workspace is an AI product.
+- Buttons that ask the AI to write for you: they now read "✦ Write with Dela AI" (on your Profile, https://www.lawfecta.co/dela?tab=profile), "✦ Draft my proposal with Dela AI" (on a gig's "Your proposal" card) and "✦ Draft an article with Dela AI" (under "Your articles" on your Profile). They do the same thing as before.
+- Settings: the card that lets you choose between Lawfecta's AI and your own AI key is now titled "Which AI model Dela AI uses" (it was "Which AI DELA uses"). Find it at https://www.lawfecta.co/dela?tab=ai under the heading "AI and messages".
+- The AI's answers: when you chat on the "Ask Dela AI" page or ask a question at the top of the Help Center, the assistant now calls itself Dela AI.
+- Emails and notices: emails now come from "Lawfecta Dela AI", and their subjects and text use the new name. Notices already in your Notifications list (https://www.lawfecta.co/dela?tab=notices) were updated to the new name too.
+- Help Center: every guide uses the new name, and 15 guides have a new title, for example "What Dela AI is and how it works", "Ask Dela AI, start to finish" and "Dela AI actions and your usage". The pictures in the guides were taken again so they match your screen. Open the Help Center at https://www.lawfecta.co/dela?tab=help.
+- ChatGPT and Claude: the Lawfecta connector describes itself as "Lawfecta Dela AI". If you connected it before, it keeps working; the name you see inside ChatGPT or Claude is the one you gave it when you added it.
+- Plans: the plan tables on the website say "Dela AI plans".
+
+Things to know:
+- Your links did not change. The address is still https://www.lawfecta.co/dela, and saved links and bookmarks keep working.
+- Nothing you wrote was changed: your documents, messages, profile, posts and signed agreements keep your own words, including any place where you typed the old name.
+- Agreements signed before 2026-12-11 keep their original text. New agreements use the new name.
+- In technical settings one name keeps the old letters on purpose: the "DELA-Signature" header on webhooks, so tools that already read it keep working.
+- Plans, prices, fees and limits are the same as before.
+
+Help Center: "What Dela AI is and how it works" (https://www.lawfecta.co/dela?tab=help)
 
 ## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
 For: both (attorneys, freelancers and agencies)

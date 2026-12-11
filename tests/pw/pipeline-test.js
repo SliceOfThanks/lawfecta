@@ -178,12 +178,12 @@ async function teamRequest() {
       insert into access_list (bd_member_id, channel) values (${CLAIMER}, 'access'); select 1`);
     s = await open(browser, "DELA-App", CLAIMER, "&tab=library"); p = s.page;
     await dela(p).getByText("Open a new family law matter").first().waitFor({ timeout: 20000 });
-    ok(true, "the attorney's Library holds the prepared playbook the first time they open DELA");
+    ok(true, "the attorney's Library holds the prepared playbook the first time they open Dela AI");
     await dela(p).getByText("Open a new family law matter").first().click();
     await dela(p).locator("#doc-prepared").waitFor({ timeout: 20000 });
     st = await sr(p, `return { note: r.querySelector("#doc-prepared").innerText, page: r.querySelector(".dp-page, #doc-body, .card") ? r.querySelector(".dela").innerText : "" }`);
     ok(st.note.includes("Prepared for you by Lawfecta from your public website (claimerlaw.example).") && st.note.includes("Check every step before you use it."), "the playbook says who prepared it and from where: " + st.note.slice(0, 90));
-    ok(/Draft/.test(st.page) && /suggestion/i.test(st.page), "it is a draft, and its steps are marked as DELA's suggestions");
+    ok(/Draft/.test(st.page) && /suggestion/i.test(st.page), "it is a draft, and its steps are marked as Dela AI's suggestions");
     ok((await sql("select count(*)::int n from pipeline_events where bd_member_id = " + CLAIMER + " and stage = 'playbook_opened'"))[0].n === 1, "opening it is recorded as \"Playbook opened\"");
     await p.screenshot({ path: path.join(SHOTS, "82b-prepared.png") });
     await s.ctx.close();

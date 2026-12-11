@@ -24,7 +24,7 @@ Your team helps improve processes, and only the right people can change or appro
 
 ## How to use it
 1. In the **Library**, open **Library settings** (administrators only).
-2. Under **Invite someone**, type the person's email address in **Email address**, choose a **Role** and click **Send invite**. DELA emails them a link; they log in to Lawfecta, or create a free account first, and click **Accept**. See [Invite someone to your Library](help:invite-someone-to-your-library). If your Library page does not show **Invite someone** yet, enter the person's member ID on the Lawfecta website in **Library team**, choose a role and click **Add**.
+2. Under **Invite someone**, type the person's email address in **Email address**, choose a **Role** and click **Send invite**. Dela AI emails them a link; they log in to Lawfecta, or create a free account first, and click **Accept**. See [Invite someone to your Library](help:invite-someone-to-your-library). If your Library page does not show **Invite someone** yet, enter the person's member ID on the Lawfecta website in **Library team**, choose a role and click **Add**.
 3. Remove someone from the same list. To change a role, remove the person and invite them again with the new role.
 
 ## The goal
