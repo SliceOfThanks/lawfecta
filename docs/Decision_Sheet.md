@@ -383,3 +383,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |
 | Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |
 | Ask DELA builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a) | Stacey checks it on the site, then opens it to everyone |
+| An open document shows an outline, Ask DELA beside the page, the four stages and a full screen (step 119a) | Stacey checks it on the site, then opens it to everyone |

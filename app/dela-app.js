@@ -6621,6 +6621,7 @@
   }
 
   function loadLibrary() {
+    ewLeave();
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "";
     lib.pb = null;
     lib.importId = null;
@@ -18951,6 +18952,118 @@
       h("button", { class: "blue small", type: "button", id: "doc-prepared-gig", onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig")));
     return box;
   }
+  // Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace. The document page gets an outline on
+  // the left and Ask DELA on the right, two switches for the four ways to see it, and a full screen. The page itself,
+  // its saving and its approval are the same code as before; this only lays them out.
+  var EW_KEY = "dela_editor_layout", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
+  function ewOn() { return !!((me.switches || {}).editor_workspace && dpOn()); }
+  function ewState() {
+    if (!lib.ew) {
+      var p = {};
+      try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
+      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, full: false, drawer: "" };
+    }
+    return lib.ew;
+  }
+  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
+  // Where the document stands, from its own record: a draft is being built, one sent for review is in review, and an
+  // approved one is ready to delegate. Nothing here approves or blocks anything.
+  function ewStage(P, onAV) { return onAV || P.status === "approved" ? 3 : P.status === "in_review" ? 1 : 0; }
+  function ewStageLine(P, onAV) {
+    var at = ewStage(P, onAV);
+    return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, EW_STAGES.map(function (w, i) {
+      return h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null },
+        h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "Now: " : "Later: " }), h("span", { text: w }));
+    }));
+  }
+  // Full screen hides DELA's own menus around the document and asks the browser for its full screen. Leaving the
+  // document always puts everything back.
+  function ewFullSet(on) {
+    var e = ewState();
+    e.full = !!on;
+    [].forEach.call(app.querySelectorAll(".ew-hide"), function (n) { n.classList.remove("ew-hide"); });
+    app.classList.toggle("ew-fs", e.full);
+    if (e.full) {
+      var n = libEl;
+      while (n && n !== app && n.parentNode) {
+        [].forEach.call(n.parentNode.children, function (k) { if (k !== n && k.tagName !== "STYLE" && !(k.classList && k.classList.contains("toast"))) k.classList.add("ew-hide"); });
+        n = n.parentNode;
+      }
+    }
+    try {
+      var fs = document.fullscreenElement;
+      if (e.full && !fs && app.requestFullscreen) { var pr = app.requestFullscreen(); if (pr && pr.catch) pr.catch(function () { /* the browser said no: DELA's menus are still hidden */ }); }
+      if (!e.full && fs && document.exitFullscreen) { var px = document.exitFullscreen(); if (px && px.catch) px.catch(function () { /* already out */ }); }
+    } catch (x) { /* no full screen in this browser */ }
+  }
+  function ewLeave() { if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) lib.ew.drawer = ""; ewWatch(null); }
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
+  // The outline marks the section at the top of the screen
+  var ewSpy = null;
+  function ewWatch(fn) {
+    if (ewSpy) { window.removeEventListener("scroll", ewSpy); app.removeEventListener("scroll", ewSpy); }
+    ewSpy = fn;
+    if (fn) { window.addEventListener("scroll", fn, { passive: true }); app.addEventListener("scroll", fn, { passive: true }); }
+  }
+  function ewSecEmpty(sec) {
+    if (sec.querySelector(".dp-step,.dp-row,img,.chip")) return false;
+    var ts = sec.querySelectorAll(".dp-t,input[type=text],textarea"), any = false;
+    for (var i = 0; i < ts.length; i++) { any = true; if (String(ts[i].value !== undefined && ts[i].tagName !== "DIV" && ts[i].tagName !== "P" ? ts[i].value : ts[i].textContent || "").trim()) return false; }
+    return any;
+  }
+  function ewOutline(page) {
+    var e = ewState(), secs = [].slice.call(page.querySelectorAll(".dp-sec"));
+    var nav = h("nav", { class: "ew-outline", id: "ew-outline", "aria-label": "Outline of this document" },
+      h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Outline" }),
+        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close the outline", onclick: function () { e.drawer = ""; e.outline = false; ewKeep(); dpRedraw(); } }, "Close")));
+    var list = h("ol", { class: "ew-list" }), links = [];
+    secs.forEach(function (sec, i) {
+      if (!sec.id) sec.id = "ew-sec-" + i;
+      var hd = sec.querySelector(".dp-h"), empty = ewSecEmpty(sec);
+      var b = h("button", { class: "ew-link", type: "button", "data-sec": sec.id }, h("span", { class: "ew-name", text: hd ? hd.textContent : "Section " + (i + 1) }), empty ? h("span", { class: "ew-flag", text: "Empty" }) : null);
+      b.addEventListener("click", function () {
+        var narrow = e.drawer === "outline";
+        if (narrow) { e.drawer = ""; nav.remove(); var tg = libEl.querySelector("#ew-t-outline"); if (tg) tg.setAttribute("aria-pressed", "false"); }
+        if (hd) hd.setAttribute("tabindex", "-1");
+        sec.scrollIntoView({ block: "start" });
+        if (hd) { try { hd.focus({ preventScroll: true }); } catch (x) { hd.focus(); } }
+        mark(sec.id);
+      });
+      links.push(b);
+      list.appendChild(h("li", null, b));
+    });
+    nav.appendChild(list);
+    function mark(id) { links.forEach(function (b) { var on = b.getAttribute("data-sec") === id; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); }
+    ewWatch(function () {
+      if (!page.isConnected) { ewWatch(null); return; }
+      var cur = secs.length ? secs[0].id : "";
+      for (var i = 0; i < secs.length; i++) { if (secs[i].getBoundingClientRect().top <= 140) cur = secs[i].id; }
+      mark(cur);
+    });
+    if (secs.length) mark(secs[0].id);
+    return nav;
+  }
+  function ewAsk() {
+    var e = ewState();
+    var pane = h("aside", { class: "ew-ask", id: "ew-ask", "aria-label": "Ask DELA about this document" },
+      h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Ask DELA" }),
+        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask DELA", onclick: function () { e.drawer = ""; e.ask = false; ewKeep(); dpRedraw(); } }, "Close")));
+    var area = h("div", { class: "ew-askbody" });
+    pane.appendChild(area);
+    pbChatView(area);
+    return pane;
+  }
+  // The line under the top row: where the document stands, and the switches
+  function ewBar(P, onAV, narrow) {
+    var e = ewState();
+    var tog = function (id, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, label); };
+    var flip = function (k) { return function () { if (narrow) e.drawer = e.drawer === k ? "" : k; else { e[k] = !e[k]; ewKeep(); } dpRedraw(); }; };
+    return h("div", { class: "ew-bar", id: "ew-bar" }, ewStageLine(P, onAV), h("span", { class: "grow" }),
+      h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
+        tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
+        tog("ew-t-ask", "Ask DELA", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
+        tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })));
+  }
   function drawDocument2() {
     var P = lib.pb.playbook, s = dpState(), d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
     var locked = docLocked(P.id), AV = lib.pb.approved || null;
@@ -18958,6 +19071,10 @@
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !locked && !inUse;
     if (lib.view === "edit" || lib.view === "export" || (lib.view === "approved" && (inUse || !AV))) lib.view = "read";
     var onAV = lib.view === "approved";
+    var ew = ewOn();
+    // Step 119a: a message being typed to DELA beside the document survives a redraw of the page
+    if (ew) { var typed = libEl.querySelector("#ew-ask textarea"); if (typed && typed.value) lib.chatSeed = typed.value; }
+    else if (lib.ew && lib.ew.full) ewFullSet(false);
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
@@ -18974,6 +19091,8 @@
       edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
       h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate"),
       h("button", { class: "ghost small" + (s.panel === "details" ? " on" : ""), type: "button", id: "dp-open-details", "aria-expanded": s.panel === "details" ? "true" : "false", onclick: function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); } }, "Details")));
+    var ewNarrow = ew && libEl.getBoundingClientRect().width < 1000;
+    if (ew) { libEl.appendChild(ewBar(P, onAV, ewNarrow)); if (ewState().full) ewFullSet(true); }
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
     // Step 90b: an example Lawfecta put in the Library of a member who moved from the old website
     if (lib.pb.example && P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-example" }, h("b", { text: "Example from Lawfecta. " }),
@@ -19074,7 +19193,15 @@
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
     if (lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
     var main = h("div", { class: "dp-main" }, dpPage(d, edit), wfHost(P.id));
-    area.appendChild(h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side)));
+    var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
+    if (ew) {
+      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid" });
+      if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
+      grid.appendChild(wrap);
+      if (showA) grid.appendChild(ewAsk());
+      area.appendChild(grid);
+    } else area.appendChild(wrap);
     dpQuality();
     dpStaleBar();
     lib2Decorate();

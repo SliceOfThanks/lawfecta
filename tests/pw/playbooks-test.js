@@ -690,6 +690,92 @@ async function makeMember(bd, side, plan) {
       const made = await sql("select p.title, p.status, p.approved_version, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
       ok((await sql("select count(*)::int n from playbooks"))[0].n === n0 + 1 && made[0].title === "Closing a matter" && made[0].status === "draft" && made[0].approved_version === null && made[0].linked === true, "\"Generate playbook now\" writes one draft from the chat, with DELA's title, linked to the chat, not approved: " + JSON.stringify(made));
       await s.ctx.close();
+
+      // ---------- Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace ----------
+      const root = (page) => page.locator(".dela-host");
+      const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
+      const openDoc = async (width) => {
+        const x = await open(browser, 2200, { width, height: 950 });
+        await click(x.page, "Library");
+        await dela(x.page).getByText("Closing a matter").first().click();
+        await dela(x.page).locator(".dp-page").waitFor({ timeout: 15000 });
+        return x;
+      };
+      const ed0 = (await sql("select state from feature_switches where key = 'document_editor_v2'"))[0].state;
+      await sql("update feature_switches set state = 'everyone' where key = 'document_editor_v2'; select 1");
+      try {
+        s = await openDoc(1500);
+        ok(await dela(s.page).locator("#ew-bar").count() === 0 && await dela(s.page).locator("#ew-outline").count() === 0, "with editor_workspace off, an open document is as before");
+        await s.ctx.close();
+
+        await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
+        s = await openDoc(1500);
+        await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+        let st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
+          links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
+          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: !!r.querySelector("#dp-quality") }));
+        ok(st.stages.join("|") === "Now: Build|Later: Review|Later: Approve|Later: Delegate" && st.now === "Now: Build" && st.cur === 1, "a draft shows the four stages with Build marked: " + st.stages.join("|"));
+        ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
+        ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask DELA=true,Full screen=false", "the page and its quality panel stay, Ask DELA is beside them, and both parts show at first: " + st.pressed);
+
+        // A click in the outline goes to that section and marks it
+        await dela(s.page).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
+        await s.page.waitForTimeout(400);
+        st = await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Timing")[0]; return { top: Math.round(hd.getBoundingClientRect().top), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent, focus: r.activeElement === hd }; });
+        ok(st.top >= -5 && st.top < 250 && st.on === "Timing" && st.focus, "a click on \"Timing\" in the outline brings that section to the top, marks it and moves the keyboard there: " + JSON.stringify(st));
+
+        // Scrolling marks the section being read
+        await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Steps")[0]; hd.scrollIntoView({ block: "start" }); });
+        await s.page.waitForTimeout(400);
+        ok(await inShadow(s.page, (r) => r.querySelector("#ew-outline .ew-link.on .ew-name").textContent) === "Steps", "scrolling to \"Steps\" marks it in the outline");
+
+        // A message being typed to DELA survives hiding the outline; the choice is remembered
+        await dela(s.page).locator("#ew-ask textarea").fill("Who does step 2?");
+        await dela(s.page).locator("#ew-t-outline").click();
+        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout") }));
+        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
+        await dela(s.page).locator("#ew-t-ask").click();
+        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), page: !!r.querySelector(".dp-page"), grid: r.querySelector("#ew-grid").className }));
+        ok(!st.outline && !st.ask && st.page && st.grid === "ew-grid", "with both off, the document is alone");
+        await s.page.reload();
+        await click(s.page, "Library");
+        await dela(s.page).getByText("Closing a matter").first().click();
+        await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 0, "the layout is still the same after the page is loaded again");
+        await dela(s.page).locator("#ew-t-outline").click();
+        await dela(s.page).locator("#ew-t-ask").click();
+        ok(await dela(s.page).locator("#ew-outline").count() === 1 && await dela(s.page).locator("#ew-ask").count() === 1, "both buttons bring their part back");
+
+        // Full screen hides DELA's menus; leaving the document puts them back
+        const vis0 = await inShadow(s.page, (r) => [].filter.call(r.querySelectorAll("nav,[role=tablist],header"), (n) => n.offsetParent !== null && !n.closest("#ew-grid")).length);
+        await dela(s.page).locator("#ew-t-full").click();
+        st = await inShadow(s.page, (r) => ({ hidden: r.querySelectorAll(".ew-hide").length, label: r.querySelector("#ew-t-full").textContent, pressed: r.querySelector("#ew-t-full").getAttribute("aria-pressed"), page: !!r.querySelector(".dp-page"), bar: r.querySelector("#ew-bar").offsetParent !== null }));
+        ok(st.hidden > 0 && st.label === "Exit full screen" && st.pressed === "true" && st.page && st.bar, "\"Full screen\" hides DELA's menus and keeps the document and its buttons: " + JSON.stringify(st) + ", menus before " + vis0);
+        await dela(s.page).locator("#ew-t-full").click();
+        st = await inShadow(s.page, (r) => ({ hidden: r.querySelectorAll(".ew-hide").length, label: r.querySelector("#ew-t-full").textContent }));
+        ok(st.hidden === 0 && st.label === "Full screen", "\"Exit full screen\" puts the menus back");
+        await dela(s.page).locator("#ew-t-full").click();
+        await click(s.page, "← Library");
+        await s.page.waitForTimeout(800);
+        ok(await inShadow(s.page, (r) => r.querySelectorAll(".ew-hide").length) === 0, "leaving the document from full screen puts the menus back");
+        await s.ctx.close();
+
+        // A narrow screen: the two parts open over the document, one at a time
+        s = await openDoc(820);
+        await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 0 && await dela(s.page).locator(".dp-page").count() === 1, "on a narrow screen the document comes first, with both parts closed");
+        await dela(s.page).locator("#ew-t-outline").click();
+        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), close: r.querySelector("#ew-outline .ew-close").offsetParent !== null, over: r.querySelector("#ew-app,.dela") ? r.host.scrollWidth <= r.host.clientWidth + 1 : true }));
+        ok(st.outline && !st.ask && st.close && st.over, "\"Outline\" opens it over the document with a Close button, and nothing runs off the side");
+        await dela(s.page).locator("#ew-t-ask").click();
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 1, "\"Ask DELA\" takes its place: one part at a time");
+        await dela(s.page).locator("#ew-t-outline").click();
+        await dela(s.page).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
+        await s.page.waitForTimeout(400);
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await inShadow(s.page, (r) => r.activeElement && r.activeElement.textContent) === "Timing", "picking a section closes the outline and goes there");
+        await s.ctx.close();
+        void root;
+      } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; select 1"); }
     } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------

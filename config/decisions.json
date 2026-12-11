@@ -2298,6 +2298,11 @@
       "key": "dela_conversation",
       "label": "Ask DELA builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "editor_workspace",
+      "label": "An open document shows an outline, Ask DELA beside the page, the four stages and a full screen (step 119a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
     }
   ]
 }
