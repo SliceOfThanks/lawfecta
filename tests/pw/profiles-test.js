@@ -698,6 +698,23 @@ async function waitFor(page, words, ms) {
     ok(t.includes("Not taking new work right now"), "a member who chose not to take new work still shows the badge");
     await s.ctx.close();
 
+    // ---------- Step 116 (Stacey 2026-12-11): the form and the public page reflect one another ----------
+    // Prepared: the freelancer's profile matched the public page earlier (a remembered snapshot), and the company
+    // name was then changed on the website (the test website says "Listing Law").
+    await sql(`update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way');
+      update member_profiles set bd_state = 'done', bd_snapshot = '{"firm_name":"An older company name","first_name":"Lia","last_name":"Listing","city":"Dallas","state":"TX","summary":"From the directory."}'::jsonb
+        where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2501, "tab=profile");
+    p = s.page;
+    t = await waitFor(p, "Updated from your public page:");
+    ok((await dela(p).locator("#pf-pulled").innerText()).includes("Company or agency") && (await sql("select body->>'firm_name' f from member_profiles where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'"))[0].f === "Listing Law", "a box changed on the public page shows in the form, and the form says which: " + (await dela(p).locator("#pf-pulled").innerText()));
+    ok((await dela(p).locator("#pf-two-way").innerText()).includes("This form and your public page always match") && !t.includes("Clearing a box here does not clear it"), "the Directory listing card says the two always match");
+    await p.reload();
+    t = await waitFor(p, "Every save updates your directory listing.");
+    ok(!t.includes("Updated from your public page:"), "the line shows once, not on the next visit");
+    await sql("update feature_switches set state = 'off' where key in ('bd_profile_sync', 'profile_two_way'); select 1");
+    await s.ctx.close();
+
     console.log("\n" + passed + " checks passed");
   } finally {
     await browser.close();
