@@ -19750,11 +19750,12 @@
           var note = box.querySelector(".rv-why");
           if (why.value.trim().length < 3) { note.textContent = "Say in a few words why it does not apply."; return; }
           api.post("/documents/review/dismiss", { id: P.id, review_id: L.id, finding: f.id, reason: why.value.trim() }).then(function (r) {
-            if (!r.ok) { note.textContent = r.reason === "tell_us_more" ? "Say in a few words why it does not apply." : failText(r); return; }
+            if (!r.ok) { note.textContent = r.reason === "tell_us_more" ? "Say in a few words why it does not apply." : r.reason === "sensitive_data" ? "That looks like sensitive data. Leave it out of the reason: no SSNs or ITINs, ID numbers, account numbers, health information, biometric data, or logins and passwords." : failText(r); return; }
             lib.doc = null; openPlaybook(P.id, lib.view, "review-card");
           }).catch(pbFail);
         } }, "Save reason"));
         acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-expanded": "false", onclick: function (ev) { var on = form.style.display === "none"; form.style.display = on ? "flex" : "none"; ev.currentTarget.setAttribute("aria-expanded", String(on)); if (on) why.focus(); } }, "Does not apply"));
+        form.appendChild(h("p", { class: "small muted", style: "flex-basis:100%;margin:0", text: "The reason is kept with the review. Never enter sensitive data." }));
         box.appendChild(acts); box.appendChild(form); box.appendChild(h("p", { class: "small rv-why", role: "status", style: "margin:4px 0 0" }));
       } else box.appendChild(acts);
       return box;

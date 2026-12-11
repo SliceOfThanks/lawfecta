@@ -66,7 +66,7 @@ begin
     'score_on', dela_switch_on('independent_review_score', p_person),
     'runs', (select count(*) from doc_independent_reviews o where o.playbook_id = x.id),
     'latest', case when r.id is null then null else jsonb_build_object('id', r.id, 'version', r.version, 'digest', r.digest, 'audience', r.audience, 'status', r.status, 'summary', r.summary,
-      'criteria', r.criteria, 'findings', r.findings, 'limits', r.limits, 'score', r.score, 'created_at', r.created_at,
+      'criteria', r.criteria, 'findings', r.findings, 'limits', r.limits, 'score', r.score, 'created_at', r.created_at, 'request_id', r.request_id,
       'dismissed', coalesce((select jsonb_agg(jsonb_build_object('finding', d.finding_id, 'reason', d.reason, 'at', d.created_at) order by d.created_at) from doc_review_dismissals d where d.review_id = r.id), '[]'::jsonb)) end);
 end $$;
 revoke all on function dela_doc_review_get(uuid, uuid) from public, anon, authenticated;

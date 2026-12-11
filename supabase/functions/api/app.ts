@@ -2601,6 +2601,10 @@ async function docReview(ctx: Ctx) {
   const keep = async (p: Record<string, unknown>) => await rpc<Record<string, any>>(ctx, "dela_doc_review_save", { p_person: s.person_id, p_playbook: id, p_version: version,
     p: { digest, audience: packet.audience, rubric_version: RUBRIC_VERSION, instruction_version: INSTRUCTION_VERSION, request_id: requestId, ...p } });
   const done = async (source: string) => json(ctx, { ok: true, source, review: await docReviewState(ctx, s, id, body) });
+  // A repeat of the request that made the newest review (a retry after a dropped connection, a second click) is answered
+  // from what was saved: no second AI call and no second DELA action
+  const before = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id });
+  if (before?.latest && before.latest.request_id === requestId) return await done("");
   // Too little written to review: said plainly, with no AI call and no DELA action
   const min = Math.max(Number(await setting(ctx, "review.independent.min_chars", "0")) || 0, 0);
   if (packet.chars < min) {
@@ -2622,6 +2626,9 @@ async function docReview(ctx: Ctx) {
 // "Does not apply": one finding of a review set aside, with the attorney's reason. The finding stays in the record.
 async function docReviewDismiss(ctx: Ctx) {
   const s = await client(ctx);
+  // The reason is kept for good, so sensitive data is refused before anything is saved
+  const why = String(ctx.body.reason ?? "");
+  if (blockedKinds(why).length || reminderKinds(why).length) return json(ctx, { ok: false, reason: "sensitive_data" });
   const r = await rpc<Record<string, any>>(ctx, "dela_doc_review_dismiss", { p_person: s.person_id, p_playbook: need(uuid(ctx.body.id)), p_review: need(uuid(ctx.body.review_id)), p_finding: String(ctx.body.finding ?? "").slice(0, 20), p_reason: String(ctx.body.reason ?? "") });
   return json(ctx, r);
 }

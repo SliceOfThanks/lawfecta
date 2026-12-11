@@ -574,7 +574,9 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assert(!JSON.stringify(audit.detail).includes("Approval owner") && audit.detail.findings === 2 && audit.detail.status === "needs_essential", "the audit line holds counts and versions, never the wording");
 
     // The same request again is the same run
+    const sentBefore = prompts.length;
     assertEquals((await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv1", audience: "Paralegal" })).body.review.runs, 1, "the same request kept twice is one run");
+    assertEquals(prompts.length, sentBefore, "a repeat of the same request is answered from what was saved: the AI is not called again");
 
     // An answer that leaves out a criterion is refused whole: nothing is kept and nothing is shown
     reviewMode = "missing_criterion";
@@ -585,6 +587,7 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
 
     // Set aside: a reason is needed, the finding stays in the record, and a row never changes
     assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: L.id, finding: "f2", reason: "x" })).body.reason, "tell_us_more");
+    assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: L.id, finding: "f2", reason: "Client SSN is 123-45-6789 so this is fine" })).body.reason, "sensitive_data", "sensitive data in the reason is refused before anything is saved");
     assertEquals((await call("POST", "/documents/review/dismiss", other.token, { id: sop, review_id: L.id, finding: "f2", reason: "Not our process" })).body.reason, "not_found", "another firm cannot set a finding aside");
     assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: L.id, finding: "f9", reason: "Not our process" })).body.reason, "not_found", "a finding that is not in the review");
     assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: L.id, finding: "f2", reason: "The template is sent with each gig" })).body.ok, true);
