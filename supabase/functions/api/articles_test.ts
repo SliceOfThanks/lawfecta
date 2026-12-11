@@ -15,6 +15,9 @@ const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 let siteDown = false, createNoId = false;
+// Holds the website's answer to a create until the test lets it go (two requests in the risky order)
+let createGate: Promise<void> | null = null;
+let savedSettings: Array<{ key: string; value: unknown }> = [];
 const removed: string[] = [];
 let nextPost = 900_000_000 + (Date.now() % 1000000) * 100;
 const sent: Array<{ method: string; path: string; form: Record<string, string> }> = [];
@@ -29,6 +32,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   if (url.pathname === "/api/v2/data_categories/get/15") return Response.json({ status: "success", message: [{ data_id: "15", data_type: "20", data_name: "Community Article", feature_categories: "Practice Tips, Tools" }] });
   if (url.pathname === "/api/v2/data_posts/get") return Response.json({ status: "success", message: posts.filter((x) => x[url.searchParams.get("property") ?? ""] === url.searchParams.get("property_value")) });
   if (url.pathname === "/api/v2/data_posts/create") {
+    if (createGate) await createGate;
     const p = { ...form, post_id: String(++nextPost) };
     posts.push(p);
     // The website made the post but its answer was lost
@@ -103,6 +107,7 @@ Deno.test("the marks in code: the website's HTML escapes every word and keeps on
 
 Deno.test("setup: a freelancer on Plus with an article written on the website, another on Plus, one on Free, an attorney", async () => {
   was = (await pool.query("select key, state from feature_switches where key in ('article_editor', 'profiles', 'community', 'client_details_allowed')")).rows;
+  savedSettings = (await pool.query("select key, value from settings where key like 'articles.%'")).rows;
   await pool.query("update feature_switches set state = 'everyone' where key in ('profiles', 'community')");
   await pool.query("update feature_switches set state = 'off' where key = 'article_editor'");
   siteUrl = (await one("select value from settings where key = 'site.url'"))?.value ?? null;
@@ -262,6 +267,14 @@ Deno.test("a picture keeps only the picture: hidden details such as a phone's GP
   assert(out.type === "jpg" && !txt.includes("GPS") && !txt.includes("home office"), "the GPS place and the comment are gone");
   assert(txt.includes("Exif") && out.bytes.includes(6), "the turn (orientation 6) stays, so the photo is upright");
   assertEquals([...out.bytes.slice(-5)], [0x12, 0x34, 0x56, 0xff, 0xd9], "the picture data is kept as it was");
+  // Anything after the end marker (a phone's second image or motion photo with its own GPS place) is dropped
+  const tail = new Uint8Array([...jpg, 0xff, 0xd8, ...seg(0xe1, exif), 0xff, 0xd9, ...new TextEncoder().encode("GPS motion photo")]);
+  const t2 = new TextDecoder("latin1").decode(stripImage(tail)!.bytes);
+  assert(!t2.includes("GPS"), "nothing after the end");
+  // A progressive JPG: tables and a second scan after the first, a stuffed 0xFF00 and a restart marker in the data
+  const prog = new Uint8Array([0xff, 0xd8, ...seg(0xdb, [0, ...Array(64).fill(1)]), ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]), 0x11, 0xff, 0x00, 0x22, 0xff, 0xd0, 0x33,
+    ...seg(0xc4, [0, ...Array(17).fill(0)]), ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]), 0x44, 0xff, 0xd9]);
+  assertEquals(stripImage(prog)!.bytes, prog, "every scan is kept");
   const withText = new Uint8Array([...PNG1.slice(0, 33), 0, 0, 0, 7, 0x74, 0x45, 0x58, 0x74, ...new TextEncoder().encode("Comment"), 0, 0, 0, 0, ...PNG1.slice(33)]);
   assertEquals(stripImage(withText)!.bytes, PNG1, "a PNG's text is dropped");
   assertEquals(stripImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])), null, "a broken file is refused");
@@ -419,7 +432,95 @@ Deno.test("the help article about drafting now points at the editor", async () =
   assert(h && h.body.includes("Use this draft") && h.summary.includes("change and publish"), JSON.stringify(h).slice(0, 200));
 });
 
-Deno.test("cleanup: the switches and the site address go back as they were", async () => {
+Deno.test("the limits from settings: longest, shortest to publish, largest picture (said and real)", async () => {
+  const set = (k: string, v: number) => pool.query("update settings set value = $2::jsonb where key = $1", [k, String(v)]);
+  await set("articles.max_chars", 30);
+  const long = (await call("POST", "/articles/save", fl.token, { title: "Long", body: "x".repeat(31), request_id: "lim1" })).body;
+  assertEquals([long.reason, long.max], ["article_too_long", 30]);
+  await set("articles.max_chars", 20000);
+  await set("articles.min_chars", 50);
+  const short = (await call("POST", "/articles/save", fl.token, { title: "Short", body: "**" + "y".repeat(45) + "**", request_id: "lim2", publish: true })).body;
+  assertEquals([short.reason, short.min], ["article_too_short", 50], "counted without the marks");
+  // A short draft is kept, but the list's Publish button refuses it too
+  const d = (await call("POST", "/articles/save", fl.token, { title: "Short draft", body: "Two words", request_id: "lim3" })).body;
+  assert(d.ok && d.article.status === "draft");
+  sent.length = 0;
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "publish" })).body.reason, "article_too_short", "every path to the website checks");
+  assertEquals(sent.length, 0);
+  await set("articles.min_chars", 40);
+  await set("articles.picture_max_kb", 1);
+  const big = new Uint8Array(2048); big.set(PNG1);
+  const said = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png", "content-length": "2048" }, body: big }), deps)).json();
+  assertEquals([said.reason, said.max_kb], ["photo_too_big", 1], "the size the browser says");
+  const stream = new ReadableStream({ start(c) { c.enqueue(big.slice(0, 1000)); c.enqueue(big.slice(1000)); c.close(); } });
+  const real = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: stream, duplex: "half" } as RequestInit), deps)).json();
+  assertEquals(real.reason, "photo_too_big", "the real size, read only up to the limit");
+  await set("articles.picture_max_kb", 5120);
+});
+
+Deno.test("two Publish clicks in the risky order (the first finishes before the second asks) still make one post", async () => {
+  sent.length = 0;
+  let open!: () => void;
+  createGate = new Promise((r) => { open = r; });
+  const body = { title: "Risky order", body: BODY, request_id: "risky", publish: true };
+  const first = call("POST", "/articles/save", fl.token, body);
+  await new Promise((r) => setTimeout(r, 150));
+  const secondSaved = call("POST", "/articles/save", fl.token, body);
+  await new Promise((r) => setTimeout(r, 150));
+  open(); createGate = null;
+  const [a, b] = await Promise.all([first, secondSaved]);
+  assertEquals(sent.filter((x) => x.path === "/api/v2/data_posts/create").length, 1, JSON.stringify([a.body.reason, b.body.reason]));
+  assertEquals(a.body.article.id, b.body.article.id);
+});
+
+Deno.test("refusals: the Team changed it while the editor was open, a publish already under way, an old signed picture address", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Open editor", body: BODY, request_id: "oe", publish: true })).body;
+  posts.find((x) => x.post_id === String(r.article.bd_post_id))!.post_content = "<p>The Team rewrote this whole article on the website.</p>";
+  sent.length = 0;
+  const w = (await call("POST", "/articles/save", fl.token, { id: r.article.id, version: r.article.version, title: "Open editor", body: BODY + "\nMine.", request_id: "oe2" })).body;
+  assertEquals([w.reason, sent.length], ["website_changed", 0], "the Team's version is never overwritten");
+  assert(w.article.body.includes("The Team rewrote"), "DELA now holds the Team's version");
+  const d = (await call("POST", "/articles/save", fl.token, { title: "Busy", body: BODY, request_id: "busy" })).body;
+  await pool.query("update member_articles set publishing_at = now() where id = $1", [d.article.id]);
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "publish" })).body.reason, "publish_busy");
+  await pool.query("update member_articles set publishing_at = null where id = $1", [d.article.id]);
+  const up = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: PNG1 }), deps)).json();
+  await call("POST", "/articles/save", fl.token, { id: d.article.id, version: d.article.version, title: "Busy", body: BODY + "\n![x](" + up.ref + ")", request_id: "busy2" });
+  const old = up.url.replace(/e=\d+/, "e=" + (Math.floor(Date.now() / 1000) - 10));
+  const res = await handle(new Request(old.replace("https://api.test", "http://localhost")), deps);
+  await res.body?.cancel();
+  assertEquals(res.status, 404, "an address past its time");
+});
+
+Deno.test("Take down hides a just-uploaded picture at once, and a picture taken out of an article is removed", async () => {
+  const get = async (u: string) => { const r = await handle(new Request(u.replace("https://api.test", "http://localhost")), deps); await r.body?.cancel(); return r.status; };
+  const up = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: PNG1 }), deps)).json();
+  const pub = up.url.split("&e=")[0];
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Window", body: BODY + "\n![x](" + up.ref + ")", request_id: "win", publish: true })).body;
+  assertEquals(await get(pub), 200, "published");
+  const td = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "take_down" })).body;
+  assertEquals(await get(pub), 404, "taken down within the upload window: hidden at once");
+  removed.length = 0;
+  const e = (await call("POST", "/articles/save", fl.token, { id: r.article.id, version: td.article.version, title: "Window", body: BODY, request_id: "win2" })).body;
+  assert(e.ok, JSON.stringify(e).slice(0, 200));
+  assertEquals(removed, ["articles/" + fl.id + "/" + up.ref.slice(4)], "the picture taken out is removed");
+});
+
+Deno.test("a member who moved to a plan without articles can still take down and delete, not publish", async () => {
+  const r = (await call("POST", "/articles/save", other.token, { title: "Downgrade", body: BODY, request_id: "dg", publish: true })).body;
+  const plan = (await one("select plan_code from side_profiles where person_id = $1 and side = 'freelancer'", [other.id])).plan_code;
+  await pool.query("update side_profiles set plan_code = 'fl_free' where person_id = $1 and side = 'freelancer'", [other.id]);
+  try {
+    assertEquals((await call("POST", "/articles/state", other.token, { id: r.article.id, action: "take_down" })).body.article.status, "taken_down");
+    assertEquals((await call("POST", "/articles/state", other.token, { id: r.article.id, action: "publish" })).body.reason, "articles_plan_needed");
+    assertEquals((await call("POST", "/articles/state", other.token, { id: r.article.id, action: "delete" })).body.article.status, "deleted");
+  } finally {
+    await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'freelancer'", [other.id, plan]);
+  }
+});
+
+Deno.test("cleanup: the switches, the article settings and the site address go back as they were", async () => {
+  for (const x of savedSettings) await pool.query("update settings set value = $2 where key = $1", [x.key, JSON.stringify(x.value)]);
   for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
   if (siteUrl !== null) await pool.query("update settings set value = $1 where key = 'site.url'", [JSON.stringify(siteUrl)]);
   await pool.end();

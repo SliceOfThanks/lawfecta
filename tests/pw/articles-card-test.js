@@ -135,8 +135,7 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     await dela(p).locator("button[aria-label='Delete How I keep the calendar right, every day']").click();
     t = await waitFor(p, "It comes off the website and off your list");
     await dela(p).locator("button[aria-label='Yes, delete How I keep the calendar right, every day']").click();
-    await p.waitForTimeout(1500);
-    t = await waitFor(p, "My articles");
+    { const end = Date.now() + 10000; do { t = await text(p); if (t.includes("My articles") && !t.includes("How I keep the calendar right, every day")) break; await p.waitForTimeout(250); } while (Date.now() < end); }
     ok(!t.includes("How I keep the calendar right, every day"), "deleted: gone from the list");
     await dela(p).locator("#pf-articles-see").click();
     t = await waitFor(p, "Editing your profile");

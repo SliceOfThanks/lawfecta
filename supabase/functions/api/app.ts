@@ -5243,6 +5243,18 @@ const artUrl = (ctx: Ctx, person: string, file: string) => `${publicBase(ctx.dep
 // The author's own view of a picture (a draft, a taken down article, the editor): a signed address that works for two
 // hours. The public address works only while a published article holds the picture.
 const ART_VIEW_SECONDS = 7200;
+// An article read in from the website (written there before, or changed there by the Team) is kept whole, never cut to
+// the limit: a cut copy could later replace the full article on the website. Publishing it checks the limits.
+const ART_WHOLE = Number.MAX_SAFE_INTEGER;
+// The limits every article meets before it goes to the website, whichever button sent it
+function articleOver(a: { body?: unknown }, lim: Awaited<ReturnType<typeof articleLimits>>): Record<string, unknown> | null {
+  const body = String(a.body ?? ""), chk = articleCheck(body);
+  if (body.length > lim.max_chars) return { ok: false, reason: "article_too_long", max: lim.max_chars };
+  if (articleText(body).length < lim.min_chars) return { ok: false, reason: "article_too_short", min: lim.min_chars };
+  if (chk.pictures.length > lim.max_pictures) return { ok: false, reason: "too_many_pictures", max: lim.max_pictures };
+  if (chk.videos > lim.max_videos) return { ok: false, reason: "too_many_videos", max: lim.max_videos };
+  return null;
+}
 async function artSign(ctx: Ctx, person: string, file: string, exp: number): Promise<string> {
   const secret = ctx.deps.env("AI_KEY_ENCRYPTION_SECRET");
   return secret ? (await hmacHex(secret, `dela-article-picture:${person}:${file}:${exp}`)).slice(0, 32) : "";
@@ -5293,7 +5305,7 @@ async function articleFollow(ctx: Ctx, s: Session, a: Record<string, any>, post:
   const words = websiteWords(String(post.post_title ?? ""), String(post.post_content ?? ""), site);
   if (a.sent_text && words !== a.sent_text) {
     const title = plainLine(stripContact(htmlToText(post.post_title, 200)).text, 200) || String(a.title);
-    const body = articleClean(articleFromHtml(String(post.post_content ?? ""), site, artUrl(ctx, s.person_id, "")), (await articleLimits(ctx)).max_chars, "all").body;
+    const body = articleClean(articleFromHtml(String(post.post_content ?? ""), site, artUrl(ctx, s.person_id, "")), ART_WHOLE, "all").body;
     const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { title, body, sent_text: words, website_error: "" } });
     return { article: m?.article ?? a, why: "website_changed" };
   }
@@ -5308,13 +5320,13 @@ async function articlesMine(ctx: Ctx) {
   if (dataId !== "0" && s.bd_member_id) {
     const r = await articlePosts(ctx, s);
     website_ok = r.ok;
-    const mine = r.rows.filter((x) => String(x.data_id) === dataId && /^[0-9]{1,15}$/.test(String(x.post_id ?? ""))), maxChars = (await articleLimits(ctx)).max_chars;
+    const mine = r.rows.filter((x) => String(x.data_id) === dataId && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")));
     const known = new Set(((list?.known ?? []) as unknown[]).map(String));
     // Articles written on the website before step 114 are copied in once, so they can be changed here. One that is
     // hidden or waiting for the Team's review comes in as held: only the Team can put it up.
     const fresh = mine.filter((x) => !known.has(String(x.post_id))).slice(0, 50).map((x) => {
       const day = bdPostDay(x);
-      return { bd_post_id: String(x.post_id), title: plainLine(stripContact(htmlToText(x.post_title, 200)).text, 200), body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), maxChars, "all").body,
+      return { bd_post_id: String(x.post_id), title: plainLine(stripContact(htmlToText(x.post_title, 200)).text, 200), body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), ART_WHOLE, "all").body,
         topic: plainLine(htmlToText(x.post_category, 80), 80), live: String(x.post_status) === "1", at: day ? day + "T12:00:00Z" : "",
         sent_text: websiteWords(String(x.post_title ?? ""), String(x.post_content ?? ""), site) };
     }).filter((x) => x.title);
@@ -5353,7 +5365,13 @@ async function articlesMine(ctx: Ctx) {
 async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Promise<Record<string, any>> {
   const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
   if (a.status === "held") return { ok: false, reason: "held_by_team", article: a };
+  const over = articleOver(a, await articleLimits(ctx));
+  if (over) return { ...over, article: a };
   if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return { ok: false, reason: "publish_busy", article: a };
+  // Read again under the claim: a request that finished just before this one may have made the post already
+  const again = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: a.id });
+  if (!again?.ok) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return again ?? { ok: false, reason: "not_found" }; }
+  if (again.article.bd_post_id && !a.bd_post_id) { a = { ...again.article, body: a.body, title: a.title, topic: a.topic }; if (again.article.status === "published" && a.version === again.article.version) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return { ok: true, published: true, article: again.article }; } }
   const fail = async (why: string) => {
     console.error("article_publish", why.slice(0, 160));
     const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { website_error: "publish_failed" } });
@@ -5418,7 +5436,7 @@ async function articleSave(ctx: Ctx) {
   const allowWeb = new Set(articleCheck(String(cur?.article?.body ?? "")).pictures.filter((r) => WEB_REF.test(r)));
   const title = stripContact(plainLine(str(ctx.body.title, 200), 200)), body = articleClean(raw, lim.max_chars, allowWeb);
   if (!title.text) return json(ctx, { ok: false, reason: "title_needed" });
-  if (publish && articleText(body.body).length < lim.min_chars) return json(ctx, { ok: false, reason: "article_too_short", min: lim.min_chars });
+  if ((publish || cur?.article?.status === "published") && articleText(body.body).length < lim.min_chars) return json(ctx, { ok: false, reason: "article_too_short", min: lim.min_chars });
   const chk = articleCheck(body.body);
   if (chk.pictures.length > lim.max_pictures) return json(ctx, { ok: false, reason: "too_many_pictures", max: lim.max_pictures });
   if (chk.videos > lim.max_videos) return json(ctx, { ok: false, reason: "too_many_videos", max: lim.max_videos });
@@ -5437,6 +5455,13 @@ async function articleSave(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_article_save", { p_person: s.person_id, p: { id, title: title.text, body: body.body, topic,
     version: int(ctx.body.version), request_id: str(ctx.body.request_id, 80) } });
   if (!r?.ok) return json(ctx, r);
+  // Pictures taken out of the article are removed, unless another of the member's articles holds them
+  const before = articleCheck(String(cur?.article?.body ?? "")).pictures.filter((x) => ART_REF.test(x)), now = new Set(chk.pictures);
+  const out1 = before.filter((x) => !now.has(x)).map((x) => x.slice(4));
+  if (out1.length) {
+    const gone = await rpc<string[]>(ctx, "dela_article_pictures_free", { p_person: s.person_id, p_files: out1 }).catch(() => [] as string[]);
+    if (gone?.length) await storageOf(ctx).remove(gone.map((x) => artPath(s.person_id, x))).catch((e) => console.error("article_pictures_remove", String(e).slice(0, 120)));
+  }
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   const removed = kinds.length ? { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } : undefined;
   // The same click sent twice: the first one does the work (a second post is never made)
@@ -5502,18 +5527,30 @@ async function articleImage(ctx: Ctx) {
   const g = await articleGate(ctx);
   if (g.stop) return json(ctx, g.stop);
   const lim = await articleLimits(ctx), max = lim.picture_max_kb * 1024;
-  // A file that says it is too big is refused before it is read
+  // A file that says it is too big is refused before it is read; one that does not say is read only up to the limit
   if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb });
-  const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb }); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
   if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
-  if (bytes.length > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb });
   // Only the picture is kept: hidden details such as the place a phone photo was taken are dropped (the article is public)
   const clean = stripImage(bytes);
   if (!clean) return json(ctx, { ok: false, reason: "not_an_image" });
   const file = `${crypto.randomUUID()}.${clean.type}`, at = artPath(g.s.person_id, file);
-  await storageOf(ctx).put(at, clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg");
+  // The day's allowance is counted first; a file that then cannot be stored gives the place back
   const ok = await rpc<Record<string, any>>(ctx, "dela_article_image_add", { p_person: g.s.person_id, p_file: file, p_max: lim.uploads_daily });
-  if (!ok?.ok) { await storageOf(ctx).remove([at]).catch(() => undefined); return json(ctx, ok); }
+  if (!ok?.ok) return json(ctx, ok);
+  try { await storageOf(ctx).put(at, clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg"); }
+  catch (e) { await rpc(ctx, "dela_article_image_drop", { p_person: g.s.person_id, p_file: file }).catch(() => undefined); throw e; }
   return json(ctx, { ok: true, ref: "art:" + file, url: await artOwnUrl(ctx, g.s.person_id, file) });
 }
 // A picture of an article, for anyone (the article is public on the website). Served only while one of the member's

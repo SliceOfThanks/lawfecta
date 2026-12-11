@@ -1,6 +1,6 @@
 -- Step 114 (docs/briefs/step-114-article-editor.md), Stacey 2026-12-10: members write and edit community articles in
 -- DELA, never in the website's member area. DELA keeps each article in its own marks and publishes it to the website as
--- a Community Article through the website's API. Additive: two tables, one switch, seven settings, eleven functions.
+-- a Community Article through the website's API. Additive: two tables, one switch, seven settings, twelve functions.
 
 create table if not exists member_articles (
   id uuid primary key default gen_random_uuid(),
@@ -174,12 +174,20 @@ begin
 end $$;
 
 -- Whether a picture may be shown to anyone: held by one of the member's published articles, or uploaded in the last few
--- hours (before the article is saved). With the author's signed address (p_own): any of their articles but a deleted one.
+-- hours and not yet held by any article (the editor's window before the article is saved). Once an article holds it,
+-- only that article's state counts, so Take down hides it at once. With the author's signed address (p_own): any of
+-- their articles but a deleted one.
 create or replace function dela_article_picture_ok(p_person uuid, p_file text, p_hours int, p_own boolean default false) returns boolean language sql stable as $$
   select exists (select 1 from member_article_images i where i.person_id = p_person and i.file = p_file and i.removed_at is null
-    and (i.created_at > now() - make_interval(hours => greatest(p_hours, 0))
-      or exists (select 1 from member_articles a where a.person_id = p_person and strpos(a.body, 'art:' || p_file) > 0
-        and (a.status = 'published' or (p_own and a.status <> 'deleted')))))
+    and (exists (select 1 from member_articles a where a.person_id = p_person and strpos(a.body, 'art:' || p_file) > 0
+          and (a.status = 'published' or (p_own and a.status <> 'deleted')))
+      or (i.created_at > now() - make_interval(hours => greatest(p_hours, 0))
+          and not exists (select 1 from member_articles a where a.person_id = p_person and strpos(a.body, 'art:' || p_file) > 0))))
+$$;
+
+-- An upload that could not be stored gives its place in the day's allowance back
+create or replace function dela_article_image_drop(p_person uuid, p_file text) returns void language sql as $$
+  delete from member_article_images where person_id = p_person and file = p_file
 $$;
 
 -- After a delete: the pictures no other article of the member holds, marked removed (the server deletes the files)
@@ -198,7 +206,7 @@ declare f text;
 begin
   foreach f in array array['dela_article_row(member_articles)', 'dela_article_list(uuid)', 'dela_article_get(uuid, uuid)', 'dela_article_save(uuid, jsonb)',
     'dela_article_mark(uuid, uuid, jsonb)', 'dela_article_import(uuid, jsonb)', 'dela_article_bodies(bigint[])', 'dela_article_claim(uuid, uuid)',
-    'dela_article_image_add(uuid, text, int)', 'dela_article_picture_ok(uuid, text, int, boolean)', 'dela_article_pictures_free(uuid, text[])'] loop
+    'dela_article_image_add(uuid, text, int)', 'dela_article_picture_ok(uuid, text, int, boolean)', 'dela_article_image_drop(uuid, text)', 'dela_article_pictures_free(uuid, text[])'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
     execute format('alter function %s set search_path = public, extensions, pg_temp', f);

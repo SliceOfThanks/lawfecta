@@ -1,7 +1,7 @@
 // Step 114: a picture for a public article keeps only the picture. Phone photos carry hidden details (often the GPS
 // place where the photo was taken, the phone, the time); those are dropped before the file is saved, because the
 // article is public. A JPG keeps only its turn (orientation), so an upright photo stays upright. Returns null when the
-// file is not a whole PNG or JPG.
+// file is not a whole PNG or JPG. Nothing after the picture's end is kept.
 
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 // PNG chunks that hold words, times or camera details, not the picture
@@ -72,8 +72,17 @@ function stripJpg(b: Uint8Array): Uint8Array | null {
     if (!wroteTurn && m !== 0xe0) { if (turn > 1) parts.push(orientationSegment(turn)); wroteTurn = true; }
     parts.push(b.subarray(i - 2, end));
     i = end;
-    // From the start of the picture data the rest of the file is the picture itself
-    if (m === 0xda) { parts.push(b.subarray(i)); return cat(parts); }
+    // The picture data after a start of scan: kept up to the next marker (a stuffed 0xFF00 and the restart markers are
+    // part of the data). A progressive JPG has more tables and scans after it; the loop goes on with them. Anything
+    // after the end marker (a second image, a motion photo, a maker's block, any of which can hold a GPS place) is
+    // dropped.
+    if (m === 0xda) {
+      let j = i;
+      while (j + 1 < b.length && !(b[j] === 0xff && b[j + 1] !== 0x00 && !(b[j + 1] >= 0xd0 && b[j + 1] <= 0xd7) && b[j + 1] !== 0xff)) j++;
+      if (j + 1 >= b.length) return null;
+      parts.push(b.subarray(i, j));
+      i = j;
+    }
   }
   return null;
 }
