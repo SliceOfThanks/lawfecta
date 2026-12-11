@@ -2,6 +2,8 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-11): step 120, the name people read is "Dela AI" everywhere (migration 0300, server function and page code). RELEASED (code_version d6f6745, api function 222). Testing: Stacey's check docs/tests/step-120-name-dela-ai-chatgpt-prompt.md. Waiting on Stacey: the widget files installed again in Brilliant Directories, and the website connector prompt for menu items and page titles. Next: give the guides from other chats a place in tools/helpcrunch_export.py so the export builds again. After merging any branch, run python3 tools/name_on_screen.py.
+
 ## Newest (2026-12-11): step 117, Team review of community articles (setting articles.review on). Testing: Stacey's check docs/tests/step-117-article-review-chatgpt-prompt.md, approving the test post in Manage Posts when asked. Waiting on Stacey: the website's Post Approval for Community Article set to "Admin Moderates All Posts"; then article_editor to "Everyone". Next: clean-up of uploaded article pictures never saved; a separate secret for picture links.
 
 ## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.
