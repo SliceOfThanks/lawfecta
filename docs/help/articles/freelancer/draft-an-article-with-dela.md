@@ -3,7 +3,7 @@ slug: draft-an-article-with-dela
 title: Draft a community article with DELA
 audience: freelancer
 wave: 7
-revised: 12
+revised: 13
 kind: article
 switch: fl_writing_help
 screen: ""

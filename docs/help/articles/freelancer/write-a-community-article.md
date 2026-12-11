@@ -2,7 +2,7 @@
 slug: write-a-community-article
 title: Write a community article in DELA
 audience: freelancer
-wave: 12
+wave: 13
 kind: article
 switch: article_editor
 screen: ""

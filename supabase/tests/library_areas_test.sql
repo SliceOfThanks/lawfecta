@@ -12,9 +12,11 @@ declare
   v_lib text; own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; pb uuid; pb2 uuid; pb3 uuid; ag uuid; org3 uuid; f1 uuid; g1 uuid; f2 uuid; t timestamptz; k text; n int;
 begin
   select state into v_lib from feature_switches where key = 'playbook_library';
-  perform t_ok((select count(*) from library_area_catalog) = 8, 'eight areas in the catalog');
-  perform t_ok((select count(*) from library_area_catalog where default_enabled) = 4, 'four start enabled');
-  perform t_ok((select string_agg(key, ',' order by sort) from library_area_catalog where default_enabled) = 'client_intake,matter_management,billing,firm_operations', 'the four from the screens');
+  perform t_ok((select count(*) from library_area_catalog) = 12, 'twelve areas in the catalog (step 113)');
+  perform t_ok((select count(*) from library_area_catalog where default_enabled) = 12, 'all twelve start enabled');
+  perform t_ok((select string_agg(key, ',' order by sort) from library_area_catalog) = 'client_intake,matter_management,legal_research_drafting,billing,firm_operations,people_training,marketing,technology_security,discovery_litigation,filings_deadlines,transactions_closings,risk_compliance', 'the twelve in Stacey''s order, the eight older keys kept');
+  perform t_ok((select string_agg(label, '|' order by sort) from library_area_catalog) = 'Client intake & engagement|Matter management|Legal research & drafting|Billing & finance|Firm operations|HR & training|Marketing & business development|IT & systems|Discovery & litigation|Filings & deadlines|Transactions & closings|Risk & compliance', 'the twelve names as the screens show them');
+  perform t_ok(not exists (select 1 from library_area_catalog where description = '' or examples = ''), 'every area has a definition and examples for DELA');
   perform t_ok((select state from feature_switches where key = 'library_areas') = 'off', 'the switch starts off');
 
   insert into people (bd_member_id, display_name) values (1090901, 'Ana Admin') returning id into own;
@@ -48,7 +50,7 @@ begin
 
   -- ---------- The firm's areas ----------
   r := dela_lib_areas(own, 'attorney', org);
-  perform t_ok(jsonb_array_length(r) = 4 and r->0->>'key' = 'client_intake' and (r->0->>'enabled')::boolean and r->0 ? 'playbooks', 'four areas, with counts for the administrator');
+  perform t_ok(jsonb_array_length(r) = 12 and r->0->>'key' = 'client_intake' and (r->0->>'enabled')::boolean and r->0 ? 'playbooks', 'twelve areas, with counts for the administrator');
   perform t_ok((r->0->>'playbooks')::int = 2, 'two playbooks in Client intake');
   perform t_ok(not (dela_lib_areas(vw, 'attorney', org)->0 ? 'playbooks'), 'a reader sees no counts');
   perform t_ok(dela_lib_areas(other, 'attorney', org) = '[]'::jsonb, 'another firm sees nothing');
@@ -57,22 +59,24 @@ begin
   perform t_ok(dela_lib_area_set(ed, 'attorney', org, 'marketing', true)->>'reason' = 'administrator_only', 'an editor cannot change the areas');
   perform t_ok(dela_lib_area_set(other, 'attorney', org, 'marketing', true)->>'reason' = 'not_found', 'another firm cannot');
   perform t_ok(dela_lib_area_set(own, 'attorney', org, 'astrology', true)->>'reason' = 'bad_area', 'unknown area refused');
-  r := dela_lib_area_set(own, 'attorney', org, 'people_training', true);
-  perform t_ok((r->>'ok')::boolean and (r->>'changed')::boolean, 'the administrator turns on People and training');
-  r := dela_lib_area_set(own, 'attorney', org, 'people_training', true);
+  perform t_ok(dela_lib_area_enabled(org, 'people_training') and dela_lib_area_enabled(org, 'discovery_litigation'), 'a firm with nothing saved has every area on');
+  r := dela_lib_area_set(own, 'attorney', org, 'people_training', false);
+  perform t_ok((r->>'ok')::boolean and (r->>'changed')::boolean, 'the administrator turns off HR & training');
+  r := dela_lib_area_set(own, 'attorney', org, 'people_training', false);
   perform t_ok((r->>'ok')::boolean and not (r->>'changed')::boolean, 'a double click saves once');
-  perform t_ok(jsonb_array_length(dela_lib_areas(own, 'attorney', org)) = 5, 'five areas now');
+  perform t_ok(jsonb_array_length(dela_lib_areas(own, 'attorney', org)) = 11 and not dela_lib_area_enabled(org, 'people_training'), 'eleven areas now: the firm''s own choice wins over the starting list');
   perform t_ok((select count(*) from audit_log where action = 'library_area_set' and object_id = org::text) = 1, 'one audit line');
-  perform t_ok(not dela_lib_area_enabled(org2, 'people_training'), 'the other firm is unchanged');
+  perform t_ok(dela_lib_area_enabled(org2, 'people_training'), 'the other firm is unchanged');
+  perform dela_lib_area_set(own, 'attorney', org, 'people_training', true);
 
   -- Retire Billing: still listed while a playbook uses it, with the count
   r := dela_lib_area_set(own, 'attorney', org, 'billing', false);
   perform t_ok((r->>'changed')::boolean and (r->>'playbooks')::int = 1, 'turning off reports the playbooks that still use it');
   perform t_ok((select (e->>'retired')::boolean and not (e->>'enabled')::boolean from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'billing'), 'still listed as retired while used');
   -- Down to one enabled area, then the last one stays on
-  foreach k in array array['client_intake', 'matter_management', 'firm_operations'] loop perform dela_lib_area_set(own, 'attorney', org, k, false); end loop;
+  foreach k in array array['client_intake', 'matter_management', 'firm_operations', 'legal_research_drafting', 'marketing', 'technology_security', 'discovery_litigation', 'filings_deadlines', 'transactions_closings', 'risk_compliance'] loop perform dela_lib_area_set(own, 'attorney', org, k, false); end loop;
   perform t_ok(dela_lib_area_set(own, 'attorney', org, 'people_training', false)->>'reason' = 'last_area', 'the last enabled area cannot be turned off');
-  foreach k in array array['client_intake', 'matter_management', 'firm_operations', 'billing'] loop perform dela_lib_area_set(own, 'attorney', org, k, true); end loop;
+  foreach k in array array['client_intake', 'matter_management', 'firm_operations', 'billing', 'legal_research_drafting', 'technology_security', 'discovery_litigation', 'filings_deadlines', 'transactions_closings', 'risk_compliance'] loop perform dela_lib_area_set(own, 'attorney', org, k, true); end loop;
 
   -- ---------- A playbook's area ----------
   insert into playbooks (org_id, title, request_id, created_by, completeness) values (org, 'Open a matter', 'la-new', own, 100) returning id into pb;
@@ -183,9 +187,9 @@ begin
     perform dela_ensure_side(ag, 'freelancer', 'fl_business', 'staff_grant');
     insert into organizations (kind, name, owner_person_id) values ('agency', 'Gia Agency LLC', ag) returning id into org3;
     perform t_ok(dela_pb_role(ag, org3) = 'administrator' and dela_is_agency(org3), 'the agency owner administers the agency''s Library');
-    perform t_ok(jsonb_array_length(dela_lib_areas(ag, 'freelancer', org3)) = 4, 'the agency owner lists the four starting areas from the freelancer side');
+    perform t_ok(jsonb_array_length(dela_lib_areas(ag, 'freelancer', org3)) = 12, 'the agency owner lists the twelve starting areas from the freelancer side');
     perform t_ok(dela_lib_areas(ag, 'attorney', org3) = '[]'::jsonb, 'and nothing from the attorney side');
-    perform t_ok((dela_lib_area_set(ag, 'freelancer', org3, 'marketing', true)->>'changed')::boolean, 'the agency owner turns an area on');
+    perform t_ok((dela_lib_area_set(ag, 'freelancer', org3, 'marketing', false)->>'changed')::boolean and (dela_lib_area_set(ag, 'freelancer', org3, 'marketing', true)->>'changed')::boolean, 'the agency owner turns an area off and on');
     perform t_ok(dela_lib_area_set(ag, 'attorney', org3, 'risk_compliance', true)->>'reason' = 'not_found', 'the attorney side of the same person is refused');
     insert into playbooks (org_id, title, request_id, created_by, completeness) values (org3, 'Agency onboarding', 'la-ag', ag, 100) returning id into pb3;
     insert into playbook_versions (playbook_id, version, body, created_by) values (pb3, 1, '{"title":"Agency onboarding"}', ag);
@@ -199,8 +203,16 @@ begin
   end;
   perform t_ok(not exists (select 1 from organizations where name = 'Gia Agency LLC'), 'the agency block left nothing behind');
 
+  -- Step 113 (AI review issue 43): a playbook and a file are saved into the new areas and read back
+  select updated_at into t from playbooks where id = pb2;
+  r := dela_pb_area_set(own, 'attorney', pb2, 'discovery_litigation', t);
+  perform t_ok((r->>'ok')::boolean and r->>'area_key' = 'discovery_litigation' and (select area_key from playbooks where id = pb2) = 'discovery_litigation', 'a playbook is filed under Discovery & litigation');
+  r := dela_file_area_set(own, 'attorney', f1, 'transactions_closings');
+  perform t_ok((r->>'changed')::boolean and (select area_key from files where id = f1) = 'transactions_closings', 'a file is filed under Transactions & closings: ' || r::text);
+  perform t_ok(exists (select 1 from jsonb_array_elements(dela_lib_areas(vw, 'attorney', org)) e where e->>'key' = 'filings_deadlines' and (e->>'enabled')::boolean), 'a reader is offered the new areas');
+
   -- Library settings: the whole catalog for the administrator only
-  perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 8, 'the administrator gets all eight areas');
+  perform t_ok(jsonb_array_length(dela_lib_area_catalog(own, 'attorney', org)) = 12, 'the administrator gets all twelve areas');
   perform t_ok(dela_lib_area_catalog(ed, 'attorney', org) = '[]'::jsonb and dela_lib_area_catalog(vw, 'attorney', org) = '[]'::jsonb, 'an editor and a reader get no catalog');
   perform t_ok(dela_lib_area_catalog(other, 'attorney', org) = '[]'::jsonb, 'another firm gets no catalog');
 
