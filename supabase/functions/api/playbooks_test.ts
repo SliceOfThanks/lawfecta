@@ -753,7 +753,13 @@ Deno.test("step 118a: DELA asks about what is missing, the question is free up t
   const a1 = await used();
   assertEquals([a1.u - b1.u, a1.r], [0, b1.r], "a question about the playbook uses no DELA action and holds none");
   assertEquals((await pool.query("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [owner.id])).rows[0], { credits: 0, ok: true }, "and is logged with none");
-  assertEquals((await pool.query("select dela_ai_free_questions($1, 'attorney') n", [owner.id])).rows[0].n, 1);
+  assertEquals((await pool.query("select count(*)::int n from ai_free_questions where person_id = $1 and chat_id = $2", [owner.id, r.body.chat_id])).rows[0].n, 1, "the free question is one row for this chat");
+  // The same request again keeps its claim; another member's chat cannot be claimed; a claim never changes
+  assertEquals((await pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, 'c118-1') a, dela_ai_free_question_claim($3, 'attorney', $2, 'x') b", [owner.id, r.body.chat_id, outsider.id])).rows[0], { a: true, b: false });
+  assertEquals((await pool.query("select count(*)::int n from ai_free_questions")).rows[0].n, 1);
+  let frozen = false;
+  try { await pool.query("delete from ai_free_questions"); } catch { frozen = true; }
+  assert(frozen, "free questions are append-only");
   const again = (await call("GET", "/ai/chat?id=" + r.body.chat_id, owner.token)).body;
   assertEquals((again.chat ?? again).messages.at(-1).meta.build, meta.build, "what DELA has is stored with the answer");
 
@@ -766,13 +772,25 @@ Deno.test("step 118a: DELA asks about what is missing, the question is free up t
   const a2 = await used();
   const paid = await call("POST", "/ai/chat/send", owner.token, { content: "Now write down how we close a matter for the estate team.", request_id: "c118-3" });
   assertEquals([paid.body.reply.meta.free, paid.body.reply.meta.build.title, (await used()).u - a2.u], [false, "Closing a matter", 1]);
-  // The chat's limit
+  // The chat's limit, at its real number: in one chat the questions are free up to the setting, then each counts
   await pool.query("update settings set value = '60' where key = 'ai.conversation.free_questions_per_month'");
-  await pool.query("update settings set value = '0' where key = 'ai.conversation.free_questions_per_chat'");
+  const perChat = Number((await pool.query("select value from settings where key = 'ai.conversation.free_questions_per_chat'")).rows[0].value);
+  assertEquals(perChat, 8);
+  let longChat = "";
+  const frees: boolean[] = [];
+  for (let i = 0; i < perChat + 1; i++) {
+    const x = await call("POST", "/ai/chat/send", owner.token, { content: "Again " + i + ": write down how we close a matter.", request_id: "c118-l" + i, chat_id: longChat || undefined });
+    longChat = x.body.chat_id; frees.push(x.body.reply.meta.free);
+  }
+  assertEquals(frees, [...Array(perChat).fill(true), false], "the ninth question of one chat counts");
+  // A long answer is never a free question (a full answer cannot pass as one)
+  await pool.query("update settings set value = '20' where key = 'ai.conversation.free_question_max_chars'");
   const a3 = await used();
-  const paid2 = await call("POST", "/ai/chat/send", owner.token, { content: "And write down how we close a matter in probate.", request_id: "c118-4" });
-  assertEquals([paid2.body.reply.meta.free, (await used()).u - a3.u], [false, 1]);
-  await pool.query("update settings set value = '8' where key = 'ai.conversation.free_questions_per_chat'");
+  const long = await call("POST", "/ai/chat/send", owner.token, { content: "And write down how we close a matter in probate.", request_id: "c118-4" });
+  assertEquals([long.body.reply.meta.free, (await used()).u - a3.u], [false, 1]);
+  await pool.query("update settings set value = '700' where key = 'ai.conversation.free_question_max_chars'");
+  // A sentence that only starts with "Playbook:" is not DELA's line and stays in the answer
+  assertEquals(readBuild("Playbook: the one for intake is attached.\nNext line.").text, "Playbook: the one for intake is attached.\nNext line.");
 
   // A freelancer has no Library: no rules, no card
   const f = await call("POST", "/ai/chat/send", fl.token, { content: "Please write down how we close a matter.", request_id: "c118-5" });
@@ -780,14 +798,8 @@ Deno.test("step 118a: DELA asks about what is missing, the question is free up t
   assert(!String(sent.at(-1).messages[0].content).includes("Building a playbook together"));
   assertEquals(f.body.reply.meta.build, undefined);
 
-  // "Generate playbook now": the draft is written from the conversation with only a name, linked to its chat
-  const lib = (await call("GET", "/library", owner.token)).body;
-  const d = await call("POST", "/documents/draft", owner.token, { org_id: lib.org_id, type: meta.build.type, request_id: "c118-gen", text: "Me: Please write down how we close a matter.\n\nDELA: You close a matter by checking the trust balance.", from_chat: r.body.chat_id, answers: { name: meta.build.title } });
-  if (d.body.ok) {
-    assertEquals(d.body.from_chat, true, "the draft is linked to the chat it came from");
-    const twice = await call("POST", "/documents/draft", owner.token, { org_id: lib.org_id, type: meta.build.type, request_id: "c118-gen", text: "x", from_chat: r.body.chat_id, answers: { name: meta.build.title } });
-    assertEquals([twice.body.id, twice.body.duplicate], [d.body.id, true], "a second click writes nothing new");
-  } else assert(["firm_profile_needed", "documents_off"].includes(d.body.reason), "without a firm profile the Library asks for it first: " + JSON.stringify(d.body));
+  // "Generate playbook now" itself (one draft from two clicks, linked to its chat, the firm profile asked first) is
+  // proven in the browser test tests/pw/playbooks-test.js, where the stand-in AI writes to the document standard.
   await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
 });
 

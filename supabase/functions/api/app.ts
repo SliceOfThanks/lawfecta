@@ -835,11 +835,11 @@ async function aiSend(ctx: Ctx) {
     const build = talk ? built.build : null;
     // A question DELA asks to complete the playbook does not count as a DELA action (Stacey 2026-12-11: "all as
     // suggested", question 5), up to the settings per chat and per month. Writing the playbook counts as before.
+    // AI review issue 50: only a short answer can be a free question (so a full answer never passes as one), and the
+    // free question is claimed in the database in one step, with the limits read at that moment.
     let free = false;
-    if (build && asked.ask && route.source === "lawfecta" && k.reservation) {
-      const perChat = Number(await setting(ctx, "ai.conversation.free_questions_per_chat", "8")) || 0, perMonth = Number(await setting(ctx, "ai.conversation.free_questions_per_month", "60")) || 0;
-      free = history.filter((m) => m.role === "assistant").length < perChat
-        && (await rpc<number>(ctx, "dela_ai_free_questions", { p_person: s.person_id, p_side: s.side }).catch(() => perMonth) ?? perMonth) < perMonth;
+    if (build && asked.ask && route.source === "lawfecta" && k.reservation && r.text.length <= (Number(await setting(ctx, "ai.conversation.free_question_max_chars", "0")) || 0)) {
+      free = await rpc<boolean>(ctx, "dela_ai_free_question_claim", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id, p_request: requestId }).catch(() => false) === true;
     }
     const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });

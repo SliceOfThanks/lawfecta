@@ -2738,7 +2738,7 @@
       }).catch(function (e) { go.disabled = false; st.textContent = D.errorText(e.message); });
     });
     return h("div", { class: "dw-linkform", id: "dw-link" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, name, url, go),
-      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login." }), st);
+      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login, and never a link that holds a password, a key or client information." }), st);
   }
   function dwBubble(m, last) {
     if (m.role === "user") {

@@ -668,6 +668,15 @@ async function makeMember(bd, side, plan) {
       const wide118 = await s.page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return [...r.querySelectorAll("#dw-build, #dw-build *, #dw-offers, #dw-offers *, #aw-gen")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.tagName + "." + e.className + "#" + e.id).join(" , "); });
       ok(wide118 === "", "320 wide: the card, the offers and the button stay inside the screen: " + wide118);
       await s.page.setViewportSize({ width: 1500, height: 950 });
+      // A firm that has never written a document has no firm profile: the Library asks for it once, with the chat carried along
+      if ((await sql("select count(*)::int n from firm_profiles fp join organizations o on o.id = fp.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and fp.body ? 'documents'"))[0].n === 0) {
+        const nA = (await sql("select count(*)::int n from playbooks"))[0].n;
+        await dela(s.page).locator("#aw-gen").click();
+        t = await waitFor(s.page, "Your firm profile for documents", 20000);
+        ok((await sql("select count(*)::int n from playbooks"))[0].n === nA, "with no firm profile yet, \"Generate playbook now\" opens the firm profile form and writes nothing");
+        await click(s.page, "Ask DELA");
+        await waitFor(s.page, "Your playbook so far", 15000);
+      }
       // The firm profile for documents is saved, as on a firm that has written a document before
       const fp118 = await sql("select dela_doc_firm_save_side(pe.id, 'attorney', '{\"size\":\"2-5\",\"practice_areas\":[\"Family law\"],\"jurisdictions\":\"Texas\",\"roles\":[{\"name\":\"Paralegal\",\"kind\":\"staff\"},{\"name\":\"Attorney\",\"kind\":\"attorney\"}],\"systems\":{}}'::jsonb) r from people pe where pe.bd_member_id = 2200");
       ok(fp118[0].r.ok === true, "the firm profile for documents is saved: " + JSON.stringify(fp118[0].r));

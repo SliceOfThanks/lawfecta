@@ -168,7 +168,9 @@ export function readBuild(raw: string): { text: string; build: Build | null } {
   };
   for (const line of String(raw ?? "").replace(/\r/g, "").split("\n")) {
     const t = line.trim();
-    if (!/^playbook\s*:/i.test(t)) { kept.push(line); continue; }
+    // Only DELA's own line is taken out: it has the type and the HAVE list. A sentence that happens to start with
+    // "Playbook:" stays in the answer (AI review issue 50).
+    if (!/^playbook\s*:[^|]*\|[^|]*\|\s*have\s*:/i.test(t)) { kept.push(line); continue; }
     if (build) continue;
     const parts = t.replace(/^playbook\s*:/i, "").split("|").map((x) => x.trim());
     const title = clean(parts[0] ?? "").replace(/\s+/g, " ").slice(0, 120);
