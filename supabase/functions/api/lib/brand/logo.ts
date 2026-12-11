@@ -265,5 +265,5 @@ export function logoPng(): Uint8Array {
 // The logo line at the top of HTML and PDF (print view) exports. The image is inside the file, so it prints offline.
 export function htmlBrandLine(): string {
   return `<div style="display:flex;align-items:center;gap:10px;margin:0 0 14px;color:#5f6675;font-size:13px;letter-spacing:.06em;text-transform:uppercase">` +
-    `<img src="data:image/png;base64,${LOGO_PNG_BASE64}" width="36" height="36" alt="Lawfecta" style="border-radius:50%">Lawfecta DELA</div>`;
+    `<img src="data:image/png;base64,${LOGO_PNG_BASE64}" width="36" height="36" alt="Lawfecta" style="border-radius:50%">Lawfecta Dela AI</div>`;
 }

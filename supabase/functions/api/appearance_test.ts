@@ -37,7 +37,7 @@ let att: M, fl: M;
 const look = async (who: M) => (await call("GET", "/me", who.token)).body.me.appearance;
 const set = async (who: M, mode: string) => (await call("POST", "/me/appearance", who.token, { mode })).body;
 
-Deno.test("off: DELA follows the device and nothing can be chosen", async () => {
+Deno.test("off: Dela AI follows the device and nothing can be chosen", async () => {
   await pool.query("update feature_switches set state = 'off' where key = 'appearance_choice'");
   att = await member(1, "att_pro", "Ana Appearance"); fl = await member(2, "fl_plus", "Finn Freelancer");
   assertEquals(await look(att), { on: false, mode: "device" });

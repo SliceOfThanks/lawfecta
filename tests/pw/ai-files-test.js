@@ -72,7 +72,7 @@ async function listened(page, secs) {
     // ---------- Switches off: nothing new shows ----------
     let s = await open(browser, "DELA-App", 2100);
     let t = await text(s.page);
-    ok(!t.includes("Ask DELA") && !t.includes("Files"), "with the switches off, members see no AI chat or Files tab");
+    ok(!t.includes("Ask Dela AI") && !t.includes("Files"), "with the switches off, members see no AI chat or Files tab");
     await s.ctx.close();
     await sql("update feature_switches set state = 'everyone' where key in ('byok', 'ai_generation', 'voice_input', 'file_uploads')");
 
@@ -80,20 +80,20 @@ async function listened(page, secs) {
     s = await open(browser, "DELA-App", 2100);
     const p = s.page;
     t = await text(p);
-    ok(t.includes("Ask DELA to plan a task"), "Home offers Ask DELA");
+    ok(t.includes("Ask Dela AI to plan a task"), "Home offers Ask Dela AI");
     // Step 63: Home asks once about an own AI account; "No" is remembered
     ok(t.includes("Do you already use ChatGPT or Claude?") && t.includes("Yes, ChatGPT") && t.includes("Yes, Claude"), "step 63: Home asks whether the member already uses ChatGPT or Claude");
     await dela(p).locator("#key-ask-none").click();
-    t = await waitFor(p, "DELA uses Lawfecta's AI. You can add your own key any time in Settings.");
-    ok(!t.includes("Do you already use ChatGPT or Claude?"), "step 63: after No, the question is gone and DELA says where to add a key later");
+    t = await waitFor(p, "Dela AI uses Lawfecta's AI. You can add your own key any time in Settings.");
+    ok(!t.includes("Do you already use ChatGPT or Claude?"), "step 63: after No, the question is gone and Dela AI says where to add a key later");
     await p.reload();
     t = await text(p);
     ok(!t.includes("Do you already use ChatGPT or Claude?"), "step 63: the answer is remembered after a reload");
-    ok(!t.includes("DELA is for operations work"), "Home has no client information banner (Stacey 2026-11-05)");
+    ok(!t.includes("Dela AI is for operations work"), "Home has no client information banner (Stacey 2026-11-05)");
     await dela(p).getByRole("button", { name: "Files" }).first().click();
     t = await waitFor(p, "Add files");
     ok(t.includes("of 1000 MB used") || t.includes("of 1024 MB used") || t.includes("of 1 GB used"), "the storage bar shows Attorney Free's 1 GB (step 9b)");
-    ok(!t.includes("DELA is for operations work") && t.includes("These files have no sensitive data (no SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords)."), "Files has no banner, and keeps the reminder and tick box at the upload");
+    ok(!t.includes("Dela AI is for operations work") && t.includes("These files have no sensitive data (no SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords)."), "Files has no banner, and keeps the reminder and tick box at the upload");
     // Fix (AI review 0.9.0, privacy 3): the reminder names the six kinds of sensitive data (Stacey 2026-11-05), not client names
     ok(t.includes("Never enter sensitive data: SSNs or ITINs") && t.includes("Share a link from your own storage instead.") && !t.includes("[Case Number]"), "the reminder names the sensitive data kinds and says to share a link");
     ok(t.includes("Never enter sensitive data"), "the sensitive data notice shows where people upload");
@@ -128,9 +128,9 @@ async function listened(page, secs) {
     ok(!t.includes("Needs your check"), "the member confirms the held file and it becomes ready");
 
     // ---------- Attorney: Ask DELA with a file ----------
-    await dela(p).getByRole("row", { name: /Intake steps\.txt/ }).getByRole("button", { name: "Ask DELA" }).click();
+    await dela(p).getByRole("row", { name: /Intake steps\.txt/ }).getByRole("button", { name: "Ask Dela AI" }).click();
     t = await waitFor(p, "Send");
-    ok(t.includes("Intake steps.txt"), "Ask DELA from a file attaches it");
+    ok(t.includes("Intake steps.txt"), "Ask Dela AI from a file attaches it");
     await dela(p).getByRole("button", { name: "Use this example", exact: true }).click();
     ok((await dela(p).getByLabel("Your message").inputValue()).startsWith("Turn my notes on opening a new matter"), "a new chat starts with the message box and an example to use (UX review A01)");
     await dela(p).getByLabel("Your message").fill("Turn this into a playbook");
@@ -203,8 +203,8 @@ async function listened(page, secs) {
 
     // ---------- Attorney: own OpenAI key ----------
     await dela(p).getByRole("button", { name: "AI settings" }).click();
-    t = await waitFor(p, "Which AI DELA uses");
-    ok(t.includes("Use Lawfecta's AI") && t.includes("DELA actions left this month") && t.includes("DELA actions reset on the 1st of each month") && !t.includes("credits"), "AI settings show the included DELA actions and when they reset, one word for the allowance (step 8b Part C)");
+    t = await waitFor(p, "Which AI model Dela AI uses");
+    ok(t.includes("Use Lawfecta's AI") && t.includes("Dela AI actions left this month") && t.includes("Dela AI actions reset on the 1st of each month") && !t.includes("credits"), "AI settings show the included Dela AI actions and when they reset, one word for the allowance (step 8b Part C)");
     ok(!t.includes("Save and test") && t.includes("choose \"Use my own key\" above"), "key setup stays hidden until Use my own key is chosen (UX review AI01)");
     // Step 63: the steps to get a key open from Settings too
     await dela(p).locator("#key-guide-open").click();
@@ -231,9 +231,9 @@ async function listened(page, secs) {
     ok((await p.content()).indexOf(MEMBER_OPENAI) < 0, "the key is nowhere in the page");
     await p.screenshot({ path: path.join(SHOTS, "2a-ai-settings.png"), fullPage: true });
 
-    await dela(p).getByRole("button", { name: "Ask DELA" }).first().click();
+    await dela(p).getByRole("button", { name: "Ask Dela AI" }).first().click();
     t = await waitFor(p, "Using your OpenAI key ending");
-    ok(t.includes("DELA is for operations work"), "Ask DELA still shows the client information banner where people type");
+    ok(t.includes("Dela AI is for operations work"), "Ask Dela AI still shows the client information banner where people type");
     // Stacey's notice mockup of 2026-11-17: pale blue, an even border with no stripe at the left, a soft shadow, an
     // info icon, and an X that dismisses it. A link stays in its place, so the guidance can always be read again.
     const look = await p.evaluate(() => { const n = document.querySelector(".dela-host").shadowRoot.querySelector(".notice.info"); const c = getComputedStyle(n); const x = n.querySelector(".notice-x").getBoundingClientRect(); const w = n.querySelector(".notice-words").getBoundingClientRect();
@@ -244,15 +244,15 @@ async function listened(page, secs) {
     await xBtn.focus();
     await p.keyboard.press("Enter");
     t = await text(p);
-    ok(!t.includes("DELA is for operations work") && t.includes("Show the sensitive data notice") && await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.activeElement && r.activeElement.classList.contains("notice-back"); }), "Enter on the X hides the notice, leaves a link to bring it back, and puts the keyboard on that link");
+    ok(!t.includes("Dela AI is for operations work") && t.includes("Show the sensitive data notice") && await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return r.activeElement && r.activeElement.classList.contains("notice-back"); }), "Enter on the X hides the notice, leaves a link to bring it back, and puts the keyboard on that link");
     ok(await dela(p).getByLabel("Your message").isVisible(), "dismissing leaves the page where it was");
     await dela(p).getByRole("button", { name: "Show the sensitive data notice", exact: true }).click();
     t = await text(p);
-    ok(t.includes("DELA is for operations work") && await dela(p).getByRole("button", { name: "Dismiss notice", exact: true }).count() === 1, "the link brings the notice back");
+    ok(t.includes("Dela AI is for operations work") && await dela(p).getByRole("button", { name: "Dismiss notice", exact: true }).count() === 1, "the link brings the notice back");
     await p.screenshot({ path: path.join(SHOTS, "notice-blue.png"), fullPage: true });
     // The dismissal is remembered in this browser: the notice does not come back by itself on the next visit
     const stored = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; r.querySelector(".notice-x").click(); return localStorage.getItem("dela.notice.sensitive"); });
-    ok(typeof stored === "string" && stored.length > 4 && !(await text(p)).includes("DELA is for operations work"), "the dismissal is remembered in this browser");
+    ok(typeof stored === "string" && stored.length > 4 && !(await text(p)).includes("Dela AI is for operations work"), "the dismissal is remembered in this browser");
     await dela(p).getByRole("button", { name: "Show the sensitive data notice", exact: true }).click();
     ok(await p.evaluate(() => localStorage.getItem("dela.notice.sensitive")) === null, "bringing it back clears the remembered dismissal");
     await dela(p).getByLabel("Your message").fill("Plan my filing day");
@@ -282,12 +282,12 @@ async function listened(page, secs) {
     await sql("update feature_switches set state = 'everyone' where key = 'fl_ask_page'; select 1");
     s = await open(browser, "DELA-App", 2101);
     t = await text(s.page);
-    ok(t.includes("Ask DELA") && !t.includes("Files"), "with its switch on, freelancers get Ask DELA but no Files tab");
+    ok(t.includes("Ask Dela AI") && !t.includes("Files"), "with its switch on, freelancers get Ask Dela AI but no Files tab");
     // Step 63: the freelancer answers "Yes, Claude" on Home and is taken to the steps, with the box to paste the key
     ok(t.includes("Do you already use ChatGPT or Claude?"), "step 63: a freelancer is asked too");
     await dela(s.page).locator("#key-ask-anthropic").click();
     t = await waitFor(s.page, "Get your Claude (Anthropic) key");
-    ok(t.includes("Which AI DELA uses") && t.includes("Create Key") && t.includes("does not include this") && t.includes("Never send your key to anyone"), "step 63: Yes, Claude opens Settings with the Claude steps");
+    ok(t.includes("Which AI model Dela AI uses") && t.includes("Create Key") && t.includes("does not include this") && t.includes("Never send your key to anyone"), "step 63: Yes, Claude opens Settings with the Claude steps");
     ok(await dela(s.page).locator('#key-guide a[href^="https://console.anthropic.com"][target="_blank"]').count() >= 2, "step 63: each link goes to the Claude Console and opens in a new tab");
     ok(await dela(s.page).locator("#key-guide").getByLabel("Provider").inputValue() === "anthropic", "step 63: the provider is already set to Claude");
     await dela(s.page).locator("#key-guide").getByPlaceholder("Paste your key").fill(MEMBER_CLAUDE);
@@ -295,7 +295,7 @@ async function listened(page, secs) {
     t = await waitFor(s.page, "ending " + MEMBER_CLAUDE.slice(-4));
     ok(t.includes("Claude"), "a freelancer adds a Claude key");
     ok(!t.includes("Get your Claude (Anthropic) key"), "step 63: the steps close once the key is saved");
-    await dela(s.page).getByRole("button", { name: "Ask DELA" }).first().click();
+    await dela(s.page).getByRole("button", { name: "Ask Dela AI" }).first().click();
     await waitFor(s.page, "Using your Claude key");
     await dela(s.page).getByLabel("Your message").fill("Help me plan my week");
     await dela(s.page).getByRole("button", { name: "Send", exact: true }).click();
@@ -315,11 +315,11 @@ async function listened(page, secs) {
     ok(await dela(s.page).getByRole("button", { name: "Members", exact: true }).count() === 0, "step 62: a member has no Members page");
     await s.page.goto(`${BASE}/page/DELA-App?uid=2100&plan=&tab=members`);
     t = await text(s.page);
-    ok(!t.includes("Everyone who has opened DELA"), "step 62: a member who types the address gets Home, not the Members page");
+    ok(!t.includes("Everyone who has opened Dela AI"), "step 62: a member who types the address gets Home, not the Members page");
     await s.ctx.close();
     s = await open(browser, "DELA-App", 2102);
     await dela(s.page).getByRole("button", { name: "Members", exact: true }).first().click();
-    t = await waitFor(s.page, "Everyone who has opened DELA");
+    t = await waitFor(s.page, "Everyone who has opened Dela AI");
     ok(t.includes("Member 2100") && t.includes("Member 2101") && t.includes("most recently seen first"), "step 62: the Lawfecta Team sees the members with a count");
     await dela(s.page).locator("#mem-q").fill("2103");
     await dela(s.page).locator("#mem-search").click();
@@ -327,7 +327,7 @@ async function listened(page, secs) {
     ok(t.includes("2103") && !t.includes("Member 2100"), "step 62: search by member ID finds one person");
     await dela(s.page).getByRole("button", { name: /^Open .*2103$/ }).click();
     t = await waitFor(s.page, "Workspaces and plans");
-    ok(t.includes("Account") && t.includes("Access to DELA") && t.includes("On the access list since") && t.includes("Holds") && t.includes("Close this DELA account"), "step 62: one member shows the account, plans, access, holds and closing");
+    ok(t.includes("Account") && t.includes("Access to Dela AI") && t.includes("On the access list since") && t.includes("Holds") && t.includes("Close this Dela AI account"), "step 62: one member shows the account, plans, access, holds and closing");
     await dela(s.page).locator("#mem-plan").selectOption({ label: "Attorney: Attorney Plus" }).catch(() => dela(s.page).locator("#mem-plan").selectOption({ index: 2 }));
     await dela(s.page).locator("#mem-plan-give").click();
     t = await waitFor(s.page, "Gave a workspace and plan");
@@ -340,18 +340,18 @@ async function listened(page, secs) {
     await waitFor(s.page, "Write the reason first");
     await dela(s.page).locator("#mem-close-why").fill("Asked to leave the pilot");
     await dela(s.page).locator("#mem-close-go").click();
-    t = await waitFor(s.page, "This DELA account is closed");
+    t = await waitFor(s.page, "This Dela AI account is closed");
     ok(t.includes("Nothing was deleted") && t.includes("Closed the account") && t.includes("Reason: Asked to leave the pilot"), "step 62: closing needs a reason, keeps everything and is in the history");
     await s.page.screenshot({ path: path.join(SHOTS, "62-member.png"), fullPage: true });
     const shut = await open(browser, "DELA-App", 2103).catch((e) => ({ err: e }));
     const shutText = shut.err ? "" : await text(shut.page);
-    ok(shut.err || !shutText.includes("Ask DELA to plan a task"), "step 62: a closed account cannot open DELA");
+    ok(shut.err || !shutText.includes("Ask Dela AI to plan a task"), "step 62: a closed account cannot open Dela AI");
     if (!shut.err) await shut.ctx.close();
     await dela(s.page).locator("#mem-reopen").click();
     t = await waitFor(s.page, "Reopened the account");
-    ok(t.includes("Close this DELA account"), "step 62: the owner reopens the account");
+    ok(t.includes("Close this Dela AI account"), "step 62: the owner reopens the account");
     await dela(s.page).locator("#mem-back").click();
-    await waitFor(s.page, "Everyone who has opened DELA");
+    await waitFor(s.page, "Everyone who has opened Dela AI");
     await dela(s.page).locator("#mem-filter").selectOption("hold");
     t = await waitFor(s.page, "Showing 1 to 1 of 1");
     ok(t.includes("2103"), "step 62: the On hold filter finds the member");
@@ -360,7 +360,7 @@ async function listened(page, secs) {
     // ---------- Step 65: Site code, added by the owner, runs on member pages and never in the admin area ----------
     s = await open(browser, "DELA-Admin", 2102);
     await dela(s.page).getByRole("tab", { name: "Site code" }).click();
-    t = await waitFor(s.page, "This code runs for every member on every DELA page.");
+    t = await waitFor(s.page, "This code runs for every member on every Dela AI page.");
     ok(t.includes("Header code") && t.includes("Footer code") && t.includes("Before the closing body tag") && t.includes("Never paste a password or a secret key here"), "step 65: the Site code page has the three places and the warning");
     await dela(s.page).getByLabel("Header code").fill('<meta name="dela-site-code" content="yes"><script>window.__delaCode = (window.__delaCode || 0) + 1;</script>');
     await dela(s.page).getByRole("button", { name: "Save header code" }).click();

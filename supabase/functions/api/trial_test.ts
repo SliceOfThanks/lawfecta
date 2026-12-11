@@ -50,7 +50,7 @@ Deno.test("the rules: who is moved to Free, converted, reminded, tracked, and ne
 Deno.test("the two emails use the developer notes' words and button", () => {
   const a = trialEmail("ending", "Rita", "https://www.lawfecta.co/", "staging");
   assertEquals([a.subject, a.button, a.url], ["[Test site] Your Pro trial ends in 2 days", "Keep Pro", "https://www.lawfecta.co/account/upgrade"]);
-  assert(a.text.startsWith("Hi Rita, your free week of Lawfecta Pro ends in 2 days. Keep your stronger placement in DELA Member Match"));
+  assert(a.text.startsWith("Hi Rita, your free week of Lawfecta Pro ends in 2 days. Keep your stronger placement in Dela AI Member Match"));
   // Fix (AI review 0.10.0, payments 3): the reminder says the number of days the setting uses
   assertEquals(trialEmail("ending", "Rita", "https://www.lawfecta.com", "live", 3).subject, "Your Pro trial ends in 3 days");
   assertEquals(trialEmail("ending", "Rita", "https://www.lawfecta.com", "live", 1).subject, "Your Pro trial ends in 1 day");
@@ -280,7 +280,7 @@ Deno.test("a member who moved from Pro to Plus and paid nothing has both open bi
   bdState.delete(U + 22);
 });
 
-Deno.test("an attorney plan is never changed, even when DELA holds trial data for it", async () => {
+Deno.test("an attorney plan is never changed, even when Dela AI holds trial data for it", async () => {
   add(U + 23, 12, { dela_trial_status: "downgraded" }, { posts: [{ id: "v23", type: "video", published: false }] });
   await pool.query("select dela_trial_member_save($1, $2)", [U + 23, { steps: { plan: "x" }, hidden: { posts: ["v23"], areas: [] }, from_plan: 8 }]);
   calls.length = 0;
@@ -409,7 +409,7 @@ Deno.test("sign-in backstop: the queued check lists only in Dry run and changes 
   }
 });
 
-Deno.test("one trial: DELA's allowances follow the BD plan only, whatever the old trials switch says", async () => {
+Deno.test("one trial: Dela AI's allowances follow the BD plan only, whatever the old trials switch says", async () => {
   const id = (await pool.query("insert into people (bd_member_id, display_name, email, trial_ends_at) values ($1, 'Old trial', 'ot@test.invalid', now() + interval '3 days') returning id", [9_200_000 + RUN])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [id]);
   await pool.query("update feature_switches set state = 'everyone' where key = 'trials'");

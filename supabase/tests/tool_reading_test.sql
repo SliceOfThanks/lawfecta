@@ -1,4 +1,4 @@
--- Step 96b-2 tests (docs/briefs/step-96b-2-tool-help-reading.md): DELA reads the public help pages of a firm's tools.
+-- Step 96b-2 tests (docs/briefs/step-96b-2-tool-help-reading.md): Dela AI reads the public help pages of a firm's tools.
 -- The switch and who it reaches; starting a reading (permission, the same request twice, one at a time, free readings
 -- and the cap); the job's check when it runs; finishing once; the help addresses the Team confirms; what is kept (a
 -- note and links, never pages); the notes used only by the firm's own members; the gig's help links. Run with tools/dbtest.sh.
@@ -67,22 +67,22 @@ begin
   perform t_ok(dela_firm_tool_read_finish(rd, '{"state": "done"}')->>'reason' = 'bad_request', 'a done reading needs its note');
   r := dela_firm_tool_read_finish(rd, '{"state": "done", "pages": 5, "help_url": "https://help.clio.com", "help_from": "catalog", "learned": {"lines": ["One", "Two", "Three"], "covers": ["matters"], "links": [{"title": "Help", "url": "https://help.clio.com"}], "how": [], "terms": []}}');
   perform t_ok((r->>'ok')::boolean, 'the reading is finished: ' || r::text);
-  perform t_ok((select read_state = 'done' and learned->'lines'->>0 = 'One' and reads = 1 and help_url = '' from firm_tools where id = clio), 'the tool keeps DELA''s note; a confirmed address is not copied onto the firm''s tool');
+  perform t_ok((select read_state = 'done' and learned->'lines'->>0 = 'One' and reads = 1 and help_url = '' from firm_tools where id = clio), 'the tool keeps Dela AI''s note; a confirmed address is not copied onto the firm''s tool');
   perform t_ok((dela_firm_tool_read_finish(rd, '{"state": "needs_you", "note": "x"}')->>'duplicate')::boolean and (select read_state from firm_tools where id = clio) = 'done', 'a second finish changes nothing');
   perform t_ok((select pages = 5 and links->0->>'url' = 'https://help.clio.com' from firm_tool_reads where id = rd), 'the reading keeps the pages counted and the links, never the pages themselves');
   perform t_ok(not exists (select 1 from information_schema.columns where table_name in ('firm_tool_reads', 'firm_tools') and column_name ~ '(html|page_text|content)'), 'no column holds a copy of a page');
   perform t_ok(exists (select 1 from audit_log where action = 'firm_tool_read' and object_id = org::text), 'the reading is in the audit log');
-  -- A needs-you reading keeps the note DELA had before
+  -- A needs-you reading keeps the note Dela AI had before
   r := dela_firm_tool_read_start(att, clio, 'again', 'r2');
   perform dela_firm_tool_read_finish((r->>'read_id')::uuid, '{"state": "needs_you", "note": "firm_cap"}');
-  perform t_ok((select read_state = 'needs_you' and read_note = 'firm_cap' and learned->'lines'->>0 = 'One' from firm_tools where id = clio), 'Needs you, with what DELA learned before kept');
+  perform t_ok((select read_state = 'needs_you' and read_note = 'firm_cap' and learned->'lines'->>0 = 'One' from firm_tools where id = clio), 'Needs you, with what Dela AI learned before kept');
   -- Only the newest reading changes the tool
   r := dela_firm_tool_read_start(att, acme, 'again', 'a1'); rd := (r->>'read_id')::uuid;
   perform dela_firm_tool_read_finish(rd, '{"state": "needs_you", "note": "ai_failed"}');
   r := dela_firm_tool_read_start(att, acme, 'again', 'a2'); rd2 := (r->>'read_id')::uuid;
-  perform t_ok(dela_firm_tool_read_job(rd2)->>'help_url' = '' and dela_firm_tool_read_job(rd2)->>'url' = 'https://www.acme-case.example', 'a pasted product with no help link: DELA looks from its website');
+  perform t_ok(dela_firm_tool_read_job(rd2)->>'help_url' = '' and dela_firm_tool_read_job(rd2)->>'url' = 'https://www.acme-case.example', 'a pasted product with no help link: Dela AI looks from its website');
   perform dela_firm_tool_read_finish(rd2, '{"state": "done", "help_url": "https://support.acme-case.example/hc", "help_from": "found", "learned": {"lines": ["A"], "links": []}}');
-  perform t_ok((select read_state = 'done' and help_url = 'https://support.acme-case.example/hc' from firm_tools where id = acme), 'the help address DELA found is kept for this firm');
+  perform t_ok((select read_state = 'done' and help_url = 'https://support.acme-case.example/hc' from firm_tools where id = acme), 'the help address Dela AI found is kept for this firm');
   perform t_ok(exists (select 1 from tool_help_sources where name = 'Acme Case' and help_url = 'https://support.acme-case.example/hc' and state = 'proposed' and proposed_by = 'firm' and proposed_org = org),
     'and proposed for the Team to confirm before other firms use it');
   perform t_ok(dela_tool_help_confirmed('Acme Case') is null, 'a proposed address is not used for other firms');
@@ -90,9 +90,9 @@ begin
   -- ---------- 5. Free readings and the per-firm cap ----------
   update settings set value = '0'::jsonb where key = 'tools.free_reads_per_firm';
   r := dela_firm_tool_read_start(att, acme, 'saved', 's9');
-  perform t_ok(r->>'reason' = 'free_used' and (select read_note from firm_tools where id = acme) = 'free_used', 'a reading DELA would start by itself waits once the free ones are used');
+  perform t_ok(r->>'reason' = 'free_used' and (select read_note from firm_tools where id = acme) = 'free_used', 'a reading Dela AI would start by itself waits once the free ones are used');
   r := dela_firm_tool_read_start(att, acme, 'again', 'paid1');
-  perform t_ok((r->>'ok')::boolean and not (r->>'free')::boolean, '"Read again" may still read, with DELA actions: ' || r::text);
+  perform t_ok((r->>'ok')::boolean and not (r->>'free')::boolean, '"Read again" may still read, with Dela AI actions: ' || r::text);
   perform dela_firm_tool_read_finish((r->>'read_id')::uuid, '{"state": "stopped", "note": "test"}');
   perform t_ok((select read_state from firm_tools where id = acme) = 'done', 'a stopped reading leaves the tool as it was');
   update settings set value = v_free where key = 'tools.free_reads_per_firm';
@@ -119,7 +119,7 @@ begin
   perform t_ok(dela_firm_tool_remove(att2, clio)->>'reason' = 'not_found', 'another firm cannot remove it');
 
   -- ---------- 7. The notes, for the firm's own members only ----------
-  perform t_ok(jsonb_array_length(dela_firm_tool_notes(att, org)) = 1 and dela_firm_tool_notes(att, org)->0->>'name' = 'Acme Case', 'the firm''s member gets the notes of the tools DELA read');
+  perform t_ok(jsonb_array_length(dela_firm_tool_notes(att, org)) = 1 and dela_firm_tool_notes(att, org)->0->>'name' = 'Acme Case', 'the firm''s member gets the notes of the tools Dela AI read');
   perform t_ok(dela_firm_tool_notes(att2, org) = '[]'::jsonb and dela_firm_tool_notes(fl, org) = '[]'::jsonb, 'another firm and a freelancer get none');
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Tools test document', 't96b2-1', att) returning id into pb;
   insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, request_id)

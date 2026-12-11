@@ -98,7 +98,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await dela(p).getByRole("button", { name: /^SOP/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Run a conflict check");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     let t = await waitFor(p, "Quality check", 15000);
     ok(t.includes("Tip: Take a screenshot, click a step, and paste it here.") && t.includes("🖼 Add image"), "each step has Add image, and the tip shows under the first step");
     const buf = await shot(p, ["Jane Roe", "jane@example.com", "2026-CV-0042"]);
@@ -151,7 +151,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       ta.focus(); ta.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, composed: true }));
     }, (await shot(p, ["Run report", "", ""])).toString("base64"));
     t = await waitFor(p, "Review image");
-    await waitFor(p, "DELA did not find anything that looks like client information.");
+    await waitFor(p, "Dela AI did not find anything that looks like client information.");
     await finish(p, "The Run report button");
     ok((await imgs(1)).length === 1, "a pasted screenshot opens the same review window and lands on that step");
     // Drop a file on step 3, then cancel
@@ -241,8 +241,8 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await click(p, "Approve");
     await waitFor(p, "Post as a Flex Gig");
     await click(p, "Post as a Flex Gig");
-    await waitFor(p, "Draft the gig with DELA");
-    await click(p, "Draft the gig with DELA");
+    await waitFor(p, "Draft the gig with Dela AI");
+    await click(p, "Draft the gig with Dela AI");
     t = await waitFor(p, "The freelancer will see 3 images in this document. Check that none show client information.");
     ok(t.includes("Review images") && t.includes("Continue"), "the warning before the gig names the image count");
     await click(p, "Continue");
@@ -340,7 +340,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
     await dela(p).getByRole("button", { name: /^Policy/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Client trust account rules");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "The rules", 15000);
     ok(!t.includes("Add image"), "a Policy has no Add image button");
     await s.ctx.close();

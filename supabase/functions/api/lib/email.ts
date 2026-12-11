@@ -30,14 +30,14 @@ export function buildNotice(n: NoticeEmail): { subject: string; html: string; te
   const why = "You are getting this because you have a Lawfecta account.";
   const stop = n.unsubscribeUrl ? "To stop reminder and alert emails like this one, unsubscribe here: " : "";
   const kept = n.unsubscribeUrl ? " You will still get emails about your account, payments and signed work." : "";
-  const text = `${n.title}\n\n${n.body}\n\nOpen DELA: ${url}\n\n${why}` + (n.unsubscribeUrl ? `\n${stop}${n.unsubscribeUrl}\n${kept.trim()}` : "") + (n.postal ? `\n\n${n.postal}` : "");
+  const text = `${n.title}\n\n${n.body}\n\nOpen Dela AI: ${url}\n\n${why}` + (n.unsubscribeUrl ? `\n${stop}${n.unsubscribeUrl}\n${kept.trim()}` : "") + (n.postal ? `\n\n${n.postal}` : "");
   const html = `<!doctype html><html><body style="margin:0;background:#f5f3ef;font-family:Arial,Helvetica,sans-serif;color:#1f2a37">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #e3ded5;border-radius:12px" cellpadding="0" cellspacing="0">
-${logoRow(n.logoUrl, "Lawfecta DELA" + (prefix ? " (test site)" : ""))}
+${logoRow(n.logoUrl, "Lawfecta Dela AI" + (prefix ? " (test site)" : ""))}
 <tr><td style="padding:0 28px;font-size:22px;font-weight:bold;line-height:1.3">${esc(n.title)}</td></tr>
 <tr><td style="padding:12px 28px 4px;font-size:15px;line-height:1.6">${esc(n.body).replaceAll("\n", "<br>")}</td></tr>
-<tr><td style="padding:16px 28px 28px"><a href="${esc(url)}" style="display:inline-block;background:#1f3a5f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Open DELA</a></td></tr>
+<tr><td style="padding:16px 28px 28px"><a href="${esc(url)}" style="display:inline-block;background:#1f3a5f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Open Dela AI</a></td></tr>
 </table>
 <p style="font-size:12px;color:#6b7280;max-width:560px;line-height:1.5">${esc(why)}${n.unsubscribeUrl ? ` To stop reminder and alert emails like this one, <a href="${esc(n.unsubscribeUrl)}" style="color:#6b7280">unsubscribe</a>.${esc(kept)}` : ""}${n.postal ? `<br>${esc(n.postal)}` : ""}</p>
 </td></tr></table></body></html>`;

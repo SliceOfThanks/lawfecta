@@ -56,7 +56,7 @@ export function readCatalog(text: string, maxRows = 500): { ok: true; tools: Too
   const missingCols = COLUMNS.filter((c) => head.indexOf(c) < 0);
   if (missingCols.length) return { ok: false, problems: [{ row: 1, column: missingCols.join(", "), problem: "These columns are missing from the first row. Use the column names from the template exactly." }] };
   const extra = head.filter((h) => h && (COLUMNS as readonly string[]).indexOf(h) < 0);
-  if (extra.length) problems.push({ row: 1, column: extra.join(", "), problem: "DELA does not know these columns. Remove them or check the spelling." });
+  if (extra.length) problems.push({ row: 1, column: extra.join(", "), problem: "Dela AI does not know these columns. Remove them or check the spelling." });
   if (rows.length - 1 > maxRows) return { ok: false, problems: [{ row: 1, column: "", problem: `The file has ${rows.length - 1} tools; the most in one upload is ${maxRows}.` }] };
   const seen = new Map<string, number>();
   const tools: Tool[] = [];

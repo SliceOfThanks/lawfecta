@@ -170,7 +170,7 @@ Deno.test("drafting: the scrub before the AI, code fixes for the blocking checks
   assert(!JSON.stringify(b).includes("hunter22"), "credentials are stripped from the saved document");
   assertEquals(b.timing, "Within 1 business day of the request.", "the AI fix pass gave the vague timing a value");
   assert(doc.check.items.find((i: any) => i.id === "skipped")?.status === "attention", "skipped questions show in the quality panel");
-  assertEquals(doc.changes[0].what, "First draft by DELA");
+  assertEquals(doc.changes[0].what, "First draft by Dela AI");
 });
 
 Deno.test("the block: export, sending for review and approval refused while a step lacks its A; Fix it; approve; review dates; change log", async () => {
@@ -522,12 +522,12 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });
 
-Deno.test("Fix step 104: after \"Use this\" on DELA's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
+Deno.test("Fix step 104: after \"Use this\" on Dela AI's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
   draftAnswer = sopAnswer();
   const ask = (req: string, agreed: boolean) => call("POST", "/documents/draft", att.token, { org_id: org, type: "sop", type_agreed: agreed, request_id: req, answers: { name: "Send the engagement letter " + req } });
   const took = (await ask("d103a", true)).body;
   assertEquals([took.ok, took.suggested_type], [true, null], JSON.stringify(took));
-  assertEquals((await ask("d103b", false)).body.suggested_type?.type, "workflow", "a type the member picked themself still gets DELA's view");
+  assertEquals((await ask("d103b", false)).body.suggested_type?.type, "workflow", "a type the member picked themself still gets Dela AI's view");
 });
 
 Deno.test("step 121, the independent review: sent only the document; ungrounded findings never show; kept per wording; read-only; set aside with a reason", async () => {
@@ -551,7 +551,7 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
   try {
     let before = prompts.length;
     assertEquals((await call("POST", "/documents/newcomer", att.token, { id: sop })).body.ok, true);
-    assert(prompts.slice(before).some((p) => p.includes("APPROVAL_CANARY_XYZ")), "the firm-aware check is sent what DELA knows about the member");
+    assert(prompts.slice(before).some((p) => p.includes("APPROVAL_CANARY_XYZ")), "the firm-aware check is sent what Dela AI knows about the member");
     before = prompts.length;
     const v0 = cur.playbook.version, used0 = (await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u;
     const r = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv1", audience: "Paralegal" })).body;
@@ -565,7 +565,7 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals([L.version, L.status, L.audience, L.stale, L.score, L.findings.length, L.limits.dropped], [v0, "needs_essential", "Paralegal", false, null, 2, 3], "a made-up quote, a section that does not exist and a severity outside the list never reach the screen");
     assertEquals([L.findings[0].id, L.findings[0].severity, L.findings[0].section, L.findings[1].severity, L.findings[1].absent], ["f1", "blocking", "step-1", "important", true], "the blocking finding comes first; an absence needs no quote");
     assert(cur.body.steps[0].text.includes(L.findings[0].quote) && L.findings[0].quote.length > 5, "the quote is the document's own words");
-    assertEquals((await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u, used0 + 1, "a review uses one DELA action");
+    assertEquals((await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u, used0 + 1, "a review uses one Dela AI action");
     // Read-only: the document is the same version with the same words
     const after = (await call("GET", "/playbooks/get?id=" + sop, att.token)).body;
     assertEquals([after.playbook.version, JSON.stringify(after.body)], [v0, JSON.stringify(cur.body)], "the review changed nothing in the document");
@@ -626,7 +626,7 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     const usedA = (await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u;
     const thin = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv5" })).body;
     assertEquals([thin.review.latest.status, thin.review.latest.limits.why, prompts.length - before, thin.review.latest.findings.length], ["incomplete", "too_short", 0, 0]);
-    assertEquals((await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u, usedA, "and no DELA action was used");
+    assertEquals((await one("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [att.id])).u, usedA, "and no Dela AI action was used");
     await pool.query("update settings set value = $1::jsonb where key = 'review.independent.min_chars'", [JSON.stringify(min0)]);
   } finally {
     reviewMode = "";

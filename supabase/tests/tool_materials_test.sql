@@ -32,7 +32,7 @@ begin
 
   -- The note reaches the firm whose site blocked readers, and goes away again
   r := dela_admin_tool_note_save(null, 'Clio', '{"lines":["Clio keeps matters."],"how":[],"links":[],"sources":[{"title":"Note","kind":"note"}],"from":"team"}', 'dela', 'Written from 1 material', 2, null);
-  perform t_ok((r->>'ok')::boolean and (r->>'version')::int = 1, 'DELA writes version 1');
+  perform t_ok((r->>'ok')::boolean and (r->>'version')::int = 1, 'Dela AI writes version 1');
   perform t_ok((select read_state = 'done' and learned_from = 'team' from firm_tools where id = tool), 'the firm''s Clio takes the Team''s note at once');
   perform t_ok((dela_firm_tools_list(att)->0->>'from_team')::boolean and dela_firm_tools_list(att)->0->'lines'->>0 = 'Clio keeps matters.', 'and shows it');
   perform t_ok(dela_admin_tool_note_save(staff, 'Clio', null, 'team', 'Removed', 0, 7)->>'reason' = 'changed_meanwhile', 'an edit from an older version is refused');

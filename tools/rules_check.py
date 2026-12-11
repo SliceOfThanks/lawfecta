@@ -16,6 +16,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import name_on_screen  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The only full web addresses a BD widget may hold: the DELA api on Supabase and the jsDelivr code address
@@ -208,6 +211,10 @@ def check(files):
             for n, line in enumerate(lines, 1):
                 if EM_DASH in line:
                     add(f, n, "plain-writing", "No em dashes in anything Stacey or members read.")
+
+        # The name people read is "Dela AI" (step 120, Stacey 2026-12-11); the old word stays only in names in code
+        for n, line in name_on_screen.old_name_lines(f, text)[:5]:
+            add(f, n, "name-dela-ai", "People read this text. Write \"Dela AI\", not the old name alone (python3 tools/name_on_screen.py fixes it; \"name-ok:\" and the reason keeps a line).")
     return problems
 
 

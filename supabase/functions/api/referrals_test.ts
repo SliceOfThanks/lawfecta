@@ -73,7 +73,7 @@ Deno.test("refer and earn: website card, links, invite page, claim, reward", asy
   assertEquals(rita.data.name, "Rita");
   assertEquals(rita.data.can_claim, false, "an existing member cannot claim");
   const rs = rita.session;
-  assertEquals((await call("GET", "/me", undefined, rs)).status, 401, "a refer session cannot open the DELA app");
+  assertEquals((await call("GET", "/me", undefined, rs)).status, 401, "a refer session cannot open the Dela AI app");
   assertEquals((await call("GET", "/admin/overview", undefined, rs)).status, 401, "or the admin area");
   assertEquals((await call("POST", "/refer/sides", { sides: [] }, rs)).body.error, "pick_a_side", "refusals carry their reason");
   const sides = await call("POST", "/refer/sides", { sides: ["freelancer"] }, rs);
@@ -115,7 +115,7 @@ Deno.test("refer and earn: website card, links, invite page, claim, reward", asy
   await pool.query("update feature_switches set state = 'everyone' where key = 'referrals'");
 });
 
-Deno.test("refer and earn: the DELA page works with the member's own session", async () => {
+Deno.test("refer and earn: the Dela AI page works with the member's own session", async () => {
   const id = (await one("select id from people where bd_member_id = $1", [BASE + 1])).id;
   const tok = "ds_test_" + crypto.randomUUID();
   await pool.query("insert into sessions (token_hash, person_id, auth_version, expires_at) values ($1, $2, (select auth_version from people where id = $2), now() + interval '1 hour')", [await sessionHash(tok), id]);

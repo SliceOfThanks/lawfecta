@@ -13,7 +13,7 @@ summary: Post an offer for attorneys, such as a discount on a first project. It 
 How to add a promotion on the Lawfecta website from your Profile page, where attorneys see it, and who can add one.
 
 ## What it is
-A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You add it on the Lawfecta website. DELA shows your current promotions on your profile, in the **Promotions** tab, and on the Overview under "Current promotion".
+A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You add it on the Lawfecta website. Dela AI shows your current promotions on your profile, in the **Promotions** tab, and on the Overview under "Current promotion".
 
 The **Your promotions** card on your Profile page has the buttons that open the website's promotion pages.
 
@@ -26,7 +26,7 @@ The **Your promotions** card on your Profile page has the buttons that open the 
 1. Open **Profile**. Stay on the **Public profile** tab and scroll to the bottom of the page, past **Profile documents**, to the **Your promotions** card.
 2. Click **Add a promotion on the Lawfecta website**. The website opens in a new tab.
 3. Fill in the website's form: the title, the text, a code if you have one, and the end date. Save it there.
-4. Come back to DELA with "Back to DELA" at the top of the website, or by closing the tab.
+4. Come back to Dela AI with "Back to Dela AI" at the top of the website, or by closing the tab.
 5. Click **See my promotions on my profile** to open your profile on its **Promotions** tab. A new promotion shows there, usually within the hour.
 6. To change or remove a promotion, click **Manage my promotions** in the same card.
 7. Click **Preview as attorney** at the top of your profile to see the page as an attorney does.
@@ -48,7 +48,7 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 - Attorneys do not see the **Promotions** tab until you have a current promotion. You always see it while editing your profile, so you can add one.
 
 ## If something goes wrong
-- **The new promotion is not on your profile:** DELA reads the website about once an hour. Check again later, and check that the end date has not passed.
+- **The new promotion is not on your profile:** Dela AI reads the website about once an hour. Check again later, and check that the end date has not passed.
 - **The card shows an upgrade note:** your membership on the Lawfecta website does not include promotions.
 
 ## Related

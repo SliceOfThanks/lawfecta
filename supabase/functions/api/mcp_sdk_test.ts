@@ -14,7 +14,7 @@ const BASE = `http://127.0.0.1:${PORT}/functions/v1/api`;
 const deps: Deps = { rpc, env: (k) => ({ PUBLIC_API_URL: BASE, DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "" };
 const REDIRECT = "http://localhost:6274/oauth/callback";
 
-Deno.test("the MCP client library signs in and uses DELA's tools", async () => {
+Deno.test("the MCP client library signs in and uses Dela AI's tools", async () => {
   const server = Deno.serve({ port: PORT, hostname: "127.0.0.1", onListen() {} }, (req) => handle(req, deps));
   try {
     const bd = 7_000_000 + (Date.now() % 1000000);

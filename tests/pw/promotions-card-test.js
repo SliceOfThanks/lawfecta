@@ -108,7 +108,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     s = await open(browser, 2701, "7", "tab=profile");
     p = s.page;
     t = await waitFor(p, "Your promotions");
-    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-write")), "DELA Pro on a website Plus plan: the upgrade note, no add button");
+    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-write")), "Dela AI Pro on a website Plus plan: the upgrade note, no add button");
     await s.ctx.close();
 
     // ---------- An attorney: no card ----------
