@@ -326,6 +326,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Most items in one checklist. A checklist with more items cannot be approved. DELA keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Longest checklist item. A longer item is flagged by the quality check and blocks approval until it is shortened. | 200 characters | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | DELA actions for one "Suggest milestones from the checklist". same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key. | same as gig draft | Confirmed | Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today) | |
+| Suggestions in one "What am I missing?" answer. DELA is asked for this many and the list is cut to it. Kept between 1 and 8. | 5 suggestions | Confirmed | Stacey 2026-12-11 | |
+| Days a Library invitation link works. After this the invitation shows as expired and the administrator sends a new one. The link works once. | 14 days | Confirmed | Stacey 2026-12-11 | |
+| Most Library invitations waiting at once in one Library. An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place. | 10 invitations | Confirmed | Stacey 2026-12-11 | |
 
 ## 17. On and off switches
 

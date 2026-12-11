@@ -45,8 +45,13 @@ ${RULES}
 Keep the guide's steps in order. Several small clicks on one screen may become one step. For each playbook step, list in "from" the numbers of the guide steps it covers (1 based), so the screenshots can follow.
 Answer with one JSON object: {"playbook": <playbook JSON where each step also has "from": [numbers]>, "questions": ["up to 5 short questions for required parts that are still empty"]}`;
 
-export const MISSING_SYSTEM = `You are DELA. A small law firm lists the playbooks it already has. Suggest up to 8 common, repeatable processes it is missing that a firm like it usually documents (for example intake, conflict check, engagement letter, calendaring, billing, file closing).
-Do not repeat ones it has. Answer with one JSON object: {"suggestions": [{"title": "", "why": "one sentence"}]}`;
+// Step 109e: the number of suggestions comes from the setting playbooks.suggest_missing_max (read in app.ts)
+export function missingSystem(n: number): string {
+  return `You are DELA. A small law firm lists the playbooks it already has. Suggest up to ${n} common, repeatable processes it is missing that a firm like it usually documents (for example intake, conflict check, engagement letter, calendaring, billing, file closing).
+Do not repeat ones it has. Never suggest more than ${n}. Answer with one JSON object: {"suggestions": [{"title": "", "why": "one sentence"}]}`;
+}
+// Kept for older callers: the prompt as it was before the setting (up to 8)
+export const MISSING_SYSTEM = missingSystem(8);
 
 // Reads the first JSON object in an answer, even if the AI wrapped it in words or a code block
 export function readJson(text: string): Record<string, any> | null {

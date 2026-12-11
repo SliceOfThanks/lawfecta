@@ -56,7 +56,7 @@ import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDr
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
 import { AUTOMATE_SYSTEM, defaultKpis, delegatedSop, FREQUENCIES, hoursSaved, promptFor, readKpis, readRecommendations, setupSteps, suggestBudget, timeInputs, type AllowedTool, type Frequency, type Recommendation } from "./lib/automate/model.ts";
 import { casePrompt, DISPUTE_NOTE, DRAFT_SYSTEM as DISPUTE_DRAFT_SYSTEM, readDraft, readSuggest, readSummary, SUGGEST_SYSTEM, SUMMARY_SYSTEM, type CaseFacts } from "./lib/disputes/ai.ts";
-import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, MISSING_SYSTEM, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
+import { carryScreenshots, CHAT_SYSTEM, DRAFT_SYSTEM, FILL_SYSTEM, IMPORT_SYSTEM, missingSystem, playbookText, readJson, readPlaybook } from "./lib/playbooks/ai.ts";
 import { FORM_LIMITS } from "./lib/limits.ts";
 import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.ts";
 import { liveBd } from "./lib/trial/bd-live.ts";
@@ -2144,12 +2144,76 @@ async function pbMissing(ctx: Ctx) {
   const list = await rpc<Record<string, any>>(ctx, "dela_pb_list", { p_person: s.person_id, p_org: org });
   if (!list?.ok) return json(ctx, list);
   const titles = (list.playbooks as Array<Record<string, any>>).filter((p) => p.status !== "trash").map((p) => "- " + p.title + (p.practice_area ? " (" + p.practice_area + ")" : ""));
-  const ai = await runAi(ctx, s, `pbmissing:${org}:${str(ctx.body.request_id, 80)}`, MISSING_SYSTEM,
-    [{ role: "user", content: "Playbooks the firm has:\n" + (titles.join("\n") || "(none yet)") }], await pbCredits(ctx));
+  // Step 109e: how many suggestions, from Settings (playbooks.suggest_missing_max), kept between 1 and 8
+  const max = Math.min(8, Math.max(1, Math.trunc(Number(await setting(ctx, "playbooks.suggest_missing_max", "5")) || 5)));
+  const ai = await runAi(ctx, s, `pbmissing:${org}:${str(ctx.body.request_id, 80)}`, missingSystem(max),
+    [{ role: "user", content: "Playbooks the firm has:\n" + (titles.join("\n") || "(none yet)") + "\n\nSuggest at most " + max + "." }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text);
-  const suggestions = (Array.isArray(j?.suggestions) ? j!.suggestions : []).slice(0, 8).map((x: any) => ({ title: String(x?.title ?? "").slice(0, 120), why: String(x?.why ?? "").slice(0, 300) })).filter((x: any) => x.title);
+  const suggestions = (Array.isArray(j?.suggestions) ? j!.suggestions : []).slice(0, max).map((x: any) => ({ title: String(x?.title ?? "").slice(0, 120), why: String(x?.why ?? "").slice(0, 300) })).filter((x: any) => x.title);
   return json(ctx, { ok: true, suggestions, source: ai.source });
+}
+
+// ---------- Step 109e: Library invitations by email or link (docs/briefs/step-109e-library-fixes.md) ----------
+// The administrator's routes answer only with the switch library_areas on for them. Opening and answering an invitation
+// works for any logged-in member, on either side, whatever their own switches are. Only a hash of the link's token is
+// kept in library_invites; the token itself is in the email's link and in the answer to the administrator who made it.
+const libInviteHash = (token: string) => verifyHash("libinv:" + token);
+async function libInviteLink(ctx: Ctx, token: string) {
+  return (await setting(ctx, "site.url", "")).replace(/\/+$/, "") + "/dela?tab=library&lib_invite=" + encodeURIComponent(token);
+}
+async function libAdmin(ctx: Ctx) {
+  const s = await client(ctx);
+  return { s, on: await areasOn(ctx, s.person_id) };
+}
+const LIB_OFF = { ok: false, reason: "not_available" };
+
+async function libTeam(ctx: Ctx) {
+  const { s, on } = await libAdmin(ctx);
+  if (!on) return json(ctx, LIB_OFF);
+  return json(ctx, await rpc(ctx, "dela_lib_team", { p_person: s.person_id, p_org: need(uuid(ctx.url.searchParams.get("org"))) }));
+}
+
+async function libInvite(ctx: Ctx) {
+  const { s, on } = await libAdmin(ctx);
+  if (!on) return json(ctx, LIB_OFF);
+  const org = need(uuid(ctx.body.org_id));
+  const token = newSessionToken().slice(3);
+  const r = await rpc<Record<string, any>>(ctx, "dela_lib_invite", { p_person: s.person_id, p: { org_id: org, email: str(ctx.body.email, 200), role: str(ctx.body.role, 20), token, token_hash: await libInviteHash(token) } });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ...r, link: await libInviteLink(ctx, token) });
+}
+
+// "Copy invite link" on an invitation that is waiting: a new link (the earlier one stops working)
+async function libInviteNewLink(ctx: Ctx) {
+  const { s, on } = await libAdmin(ctx);
+  if (!on) return json(ctx, LIB_OFF);
+  const token = newSessionToken().slice(3);
+  const r = await rpc<Record<string, any>>(ctx, "dela_lib_invite_link", { p_person: s.person_id, p_org: need(uuid(ctx.body.org_id)), p_invite: need(uuid(ctx.body.invite_id)), p_token_hash: await libInviteHash(token) });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ...r, link: await libInviteLink(ctx, token) });
+}
+
+async function libInviteCancel(ctx: Ctx) {
+  const { s, on } = await libAdmin(ctx);
+  if (!on) return json(ctx, LIB_OFF);
+  return json(ctx, await rpc(ctx, "dela_lib_invite_cancel", { p_person: s.person_id, p_invite: need(uuid(ctx.body.invite_id)) }));
+}
+
+async function libMemberRemove(ctx: Ctx) {
+  const { s, on } = await libAdmin(ctx);
+  if (!on) return json(ctx, LIB_OFF);
+  return json(ctx, await rpc(ctx, "dela_lib_member_remove", { p_person: s.person_id, p_org: need(uuid(ctx.body.org_id)), p_target: need(uuid(ctx.body.person_id)) }));
+}
+
+// The invited person: the link's token, while logged in (either side)
+async function libInviteOpen(ctx: Ctx, answer: boolean) {
+  const s = await memberSide(ctx);
+  const token = str(ctx.body.token, 200);
+  if (!token) return json(ctx, { ok: false, reason: "not_found" });
+  const hash = await libInviteHash(token);
+  if (!answer) return json(ctx, await rpc(ctx, "dela_lib_invite_get", { p_person: s.person_id, p_token_hash: hash }));
+  return json(ctx, await rpc(ctx, "dela_lib_invite_answer", { p_person: s.person_id, p_token_hash: hash, p_accept: ctx.body.accept === true }));
 }
 
 // ---------- Documents (the document standard: docs/briefs/step-2d-document-standard.md) ----------
@@ -10052,6 +10116,13 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /playbooks/comment/resolve": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_comment_resolve", { p_person: s.person_id, p_comment: uuid(ctx.body.id) })); }
       case "POST /playbooks/attach": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_attach", { p_person: s.person_id, p_id: uuid(ctx.body.id), p_file: uuid(ctx.body.file_id), p_on: ctx.body.on !== false })); }
       case "GET /playbooks/team": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_team", { p_person: s.person_id, p_org: uuid(ctx.url.searchParams.get("org")) })); }
+      case "GET /library/team": return await libTeam(ctx);
+      case "POST /library/invite": return await libInvite(ctx);
+      case "POST /library/invite/link": return await libInviteNewLink(ctx);
+      case "POST /library/invite/cancel": return await libInviteCancel(ctx);
+      case "POST /library/invite/get": return await libInviteOpen(ctx, false);
+      case "POST /library/invite/answer": return await libInviteOpen(ctx, true);
+      case "POST /library/member/remove": return await libMemberRemove(ctx);
       case "POST /playbooks/team": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_team_set", { p_person: s.person_id, p_org: uuid(ctx.body.org_id), p_bd: need(int(ctx.body.bd_member_id), "bad_member_id"), p_role: str(ctx.body.role, 20) })); }
       case "GET /recordings": { const s = await attorney(ctx); return json(ctx, await rpc(ctx, "dela_rec_list", { p_person: s.person_id })); }
       case "POST /recordings/start": return await recStart(ctx);

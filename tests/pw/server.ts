@@ -176,7 +176,12 @@ function playbookAnswer(system: string, user: string): unknown {
     services: [{ title: "Draft discovery responses", for_whom: "Solo litigators", price_from: 45, price_to: 60, unit: "hour" }, { title: "Prepare e-filings", for_whom: "Small firms", price_from: null, price_to: null, unit: "job" }], questions: ["Which courts do you file in?"] };
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", questions: ["Which courts do you file in?"] };
   if (system.includes("write their profile")) return { headline: "Litigation paralegal for solo attorneys", summary: "I support solo attorneys with e-filing and discovery in Texas courts.", skills: ["E-filing", "Discovery"], software: ["Clio"], services: [{ title: "E-filing", for_whom: "Solo attorneys" }], questions: ["How many years have you done this?"] };
-  if (system.includes("Suggest up to 8")) return { suggestions: [{ title: "Conflict check", why: "Every firm runs one before taking a matter." }] };
+  // "What am I missing?": more than the server keeps (step 109e: the setting playbooks.suggest_missing_max, 5)
+  if (system.includes("lists the playbooks it already has")) return { suggestions: [{ title: "Conflict check", why: "Every firm runs one before taking a matter." },
+    { title: "Engagement letter and scope confirmation", why: "A family law firm usually documents how it confirms representation terms, fees, and the exact scope of work before starting a matter." },
+    { title: "Calendaring court dates", why: "Missed deadlines are the most common malpractice claim." }, { title: "Closing a file", why: "Every matter ends, and the steps are the same each time." },
+    { title: "Trust account deposits", why: "Client money must be handled the same way every time." }, { title: "Client status updates", why: "Clients ask how their matter is going." },
+    { title: "New hire onboarding", why: "Each new team member needs the same accounts and training." }] };
   // Step 4: the public version of a gig, the off-platform check and proposal help
   if (system.includes("public version of a Flex Gig")) return { title: "Client intake for a family law firm (Texas)", task: "Run the conflict check and open the file from our intake form.", outcome: "An opened file, ready for the attorney",
     steps: ["Run the conflict check", "Open the file in Clio", "Send for attorney review"], tools: ["Clio"], timing: "About 2 hours", state: "TX", practice_area: "Family law", skills: ["Client intake"] };
