@@ -152,7 +152,7 @@ Deno.test("drafting: the scrub before the AI, code fixes for the blocking checks
   assert(!JSON.stringify(b).includes("hunter22"), "credentials are stripped from the saved document");
   assertEquals(b.timing, "Within 1 business day of the request.", "the AI fix pass gave the vague timing a value");
   assert(doc.check.items.find((i: any) => i.id === "skipped")?.status === "attention", "skipped questions show in the quality panel");
-  assertEquals(doc.changes[0].what, "First draft by DELA");
+  assertEquals(doc.changes[0].what, "First draft by Dela AI");
 });
 
 Deno.test("the block: export, sending for review and approval refused while a step lacks its A; Fix it; approve; review dates; change log", async () => {
@@ -504,12 +504,12 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });
 
-Deno.test("Fix step 104: after \"Use this\" on DELA's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
+Deno.test("Fix step 104: after \"Use this\" on Dela AI's own type suggestion, the draft does not suggest another type (check 44b)", async () => {
   draftAnswer = sopAnswer();
   const ask = (req: string, agreed: boolean) => call("POST", "/documents/draft", att.token, { org_id: org, type: "sop", type_agreed: agreed, request_id: req, answers: { name: "Send the engagement letter " + req } });
   const took = (await ask("d103a", true)).body;
   assertEquals([took.ok, took.suggested_type], [true, null], JSON.stringify(took));
-  assertEquals((await ask("d103b", false)).body.suggested_type?.type, "workflow", "a type the member picked themself still gets DELA's view");
+  assertEquals((await ask("d103b", false)).body.suggested_type?.type, "workflow", "a type the member picked themself still gets Dela AI's view");
 });
 
 Deno.test("teardown", async () => { await pool.end(); });

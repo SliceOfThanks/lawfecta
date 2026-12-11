@@ -319,7 +319,7 @@ begin
   perform t_ok(r->>'reason' = 'checklist_no_scope' and (r->'checklist'->>'freelancer_items')::int = 4, 'a posted gig refuses a change that leaves the freelancer nothing: ' || r::text);
   perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"firm"}]', t)->>'changed')::boolean, 'a change that leaves the freelancer items is saved');
   perform t_ok((dela_ck_gig_update(own, 'attorney', g, '[{"id":"i3","scope":"freelancer","milestone":1}]', null)->'checklist'->>'freelancer_items')::int = 4, 'and back');
-  -- Review (payments 2, tests 5): one "Suggest milestones" at a time per gig, claimed before DELA runs
+  -- Review (payments 2, tests 5): one "Suggest milestones" at a time per gig, claimed before Dela AI runs
   t := (dela_ck_gig_get(own, 'attorney', g)->'checklist'->>'updated_at')::timestamptz;
   perform t_ok((dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-a', t)->>'ok')::boolean, 'the first request claims it');
   perform t_ok(dela_ck_gig_suggest_claim(own, 'attorney', g, 'sg-b', t)->>'reason' = 'busy', 'a second request at the same time is busy');

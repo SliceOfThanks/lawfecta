@@ -77,7 +77,7 @@
   // Storage allowances are kept in MB, 1024 to the GB: 51200 reads "50 GB" (Stacey's Subscription pictures, 2026-11-12)
   D.mbText = function (mb) { return mb >= 1024 ? (Math.round(mb / 1024 * 10) / 10) + " GB" : mb + " MB"; };
   // What members call a plan feature: the AI allowance is "DELA actions" everywhere
-  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "DELA actions a month on Lawfecta's AI" : (f && f.label) || ""; };
+  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "Dela AI actions a month on Lawfecta's AI" : (f && f.label) || ""; };
   D.limitText = function (e) {
     if (e.kind === "flag") return e.enabled ? "Included" : "Not in your plan";
     if (!e.enabled) return "Not in your plan";
@@ -254,17 +254,17 @@
     bench: "Freelancers an agency hires for its own clients' work under a signed bench agreement. They never use a team seat, and the attorney never sees the agency's share.",
     platform_fee: "Lawfecta's fee on each engagement: a percentage of the price, with a minimum. The client's fee is added to what they pay; the freelancer's fee comes out of their payouts.",
     milestone: "A portion of work with its own price, due date and review. Funds are released after acceptance.",
-    checklist: "The points DELA checks in each milestone's completion statement before the client reviews it. It is agreed at signing. DELA's check is not a legal review.",
-    dela_check: "DELA scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
+    checklist: "The points Dela AI checks in each milestone's completion statement before the client reviews it. It is agreed at signing. Dela AI's check is not a legal review.",
+    dela_check: "Dela AI scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
     dispute: "A way to settle a problem with held money. You talk it through in Messages for the notice period, then the Lawfecta Team decides. It is not a court or arbitration.",
     weekly_units: "How a monthly engagement is checked and paid: the month splits into units, each accepted and paid out like a milestone. They are not a weekly limit.",
     billing_day: "The day of the month a monthly engagement renews, set by the day month 1 is paid. The saved payment method is charged once on that day.",
-    dela_actions: "DELA's AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
+    dela_actions: "Dela AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
     read_only: "Your plan saves fewer documents than you have. The most recently edited ones stay editable; the rest can be viewed, exported and assigned, not edited.",
-    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to DELA; link to your own storage.",
+    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to Dela AI; link to your own storage.",
     confidential: "A private area on an engagement for client files and secure links, open only to the attorney and the hired freelancer, after signing and the first payment.",
     subcontractors: "Vetted Lawfecta freelancers an agency brings onto a job. The agency stays responsible for them, and everyone is listed under Who's working on this.",
-    quality_check: "Checks DELA runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
+    quality_check: "Checks Dela AI runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
     raci: "Who does each step: R does the work, A is accountable and approves (exactly one per step), C is consulted, I is kept informed.",
     doc_types: "Policy: a rule the firm follows. Workflow: steps across roles. SOP: one task, step by step. Playbook: how to handle a situation that needs judgment.",
     next_review: "The date the document should be checked again: 12 months after approval, or 3 months for high-risk documents about trust money, conflicts or deadlines.",
@@ -329,10 +329,10 @@
   D.errorText = function (code) {
     var map = {
       forbidden: "Only the Lawfecta Team owner can do that.",
-      billing_not_allowed: "The Lawfecta website did not let DELA read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
-      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let DELA use its bookmarks. The Lawfecta Team has been asked to allow it.",
+      billing_not_allowed: "The Lawfecta website did not let Dela AI read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
+      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let Dela AI use its bookmarks. The Lawfecta Team has been asked to allow it.",
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
-      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in DELA. Keep it in your own storage and share a link instead.",
+      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
       document_read_only: "This document is read-only on your plan. Upgrade to edit it.", no_subscription_id: "Brilliant Directories did not say which plan this member is on.",
       bd_member_not_found: "Brilliant Directories has no member with this number.",
@@ -340,18 +340,18 @@
       move_off: "The member move is switched off (Switches, \"Move members from the old website\").", plan_not_on_new_site: "That plan is not on this website. Read the old site again to refresh the list.", category_not_on_new_site: "That category is not on this website.",
       wrong_type: "That value is the wrong kind (for example, words where a number goes).",
       bad_member_id: "Enter the member's BD member ID (a number).",
-      never_signed_in: "That member has not opened DELA yet. Ask them to open DELA once, then try again.",
-      last_owner: "DELA needs at least one owner.",
-      bd_plan_in_use: "That BD plan ID is already linked to another DELA plan.",
+      never_signed_in: "That member has not opened Dela AI yet. Ask them to open Dela AI once, then try again.",
+      last_owner: "Dela AI needs at least one owner.",
+      bd_plan_in_use: "That BD plan ID is already linked to another Dela AI plan.",
       locked_setting: "That setting can only be changed at setup.",
       bad_value: "That value is not allowed.",
       not_a_draft: "That plan version is not a draft.",
       bad_plan: "That plan does not fit this workspace.",
       signed_out: "Your sign in ended. Refresh the page.",
       // AI and files (Step 2a)
-      ai_off: "DELA's AI is not open for your account yet.",
+      ai_off: "Dela AI is not open for your account yet.",
       voice_off: "Talking to the AI is not open for your account yet. You can type instead.",
-      paused: "This part of DELA is paused for a moment. Please try again soon.",
+      paused: "This part of Dela AI is paused for a moment. Please try again soon.",
       on_hold: "Some actions are paused on your account. Contact the Lawfecta Team.",
       test_account: "This is a test account. Test accounts cannot pay or set up payouts.",
       standard_fee: "Every standard plan charges the same fee. It cannot be changed on one plan.",
@@ -362,15 +362,15 @@
       bad_date: "Type the end date as year-month-day, for example 2027-06-30.",
       date_passed: "The end date has already passed. Choose a later date, or leave it empty.",
       not_approved: "This custom plan is not approved yet. Approve it first.",
-      no_member: "No DELA member has this member number.",
-      no_side: "This member does not have that workspace (attorney or freelancer) in DELA.",
+      no_member: "No Dela AI member has this member number.",
+      no_side: "This member does not have that workspace (attorney or freelancer) in Dela AI.",
       bad_plan_number: "Type the website plan number as a whole number.",
-      ai_not_set_up: "DELA's AI is still being set up. Please try again later.",
-      no_credits_left: "You have used this month's included DELA actions. Add your own AI key in AI settings, or upgrade your plan.",
-      ai_busy: "DELA's AI could not start this time. No DELA action was used. Please try again.",
+      ai_not_set_up: "Dela AI is still being set up. Please try again later.",
+      no_credits_left: "You have used this month's included Dela AI actions. Add your own AI key in AI settings, or upgrade your plan.",
+      ai_busy: "Dela AI could not start this time. No Dela AI action was used. Please try again.",
       no_key: "You chose to use your own key, but no key is saved. Add one in AI settings, or switch back to Lawfecta's AI.",
-      no_backup_credits: "Lawfecta's DELA actions cannot be used as a backup right now.",
-      key_unreadable: "DELA could not read your saved key. Please add it again in AI settings.",
+      no_backup_credits: "Lawfecta's Dela AI actions cannot be used as a backup right now.",
+      key_unreadable: "Dela AI could not read your saved key. Please add it again in AI settings.",
       encryption_not_set_up: "Adding your own key is not ready yet. Please try again later.",
       byok_off: "Adding your own key opens soon.",
       not_firm_owner: "Only the firm owner on a Business plan can add a key for the whole firm.",
@@ -393,7 +393,7 @@
       not_found: "That item is no longer here. Refresh the page.",
       not_available: "That file is not available right now.",
       storage_not_set_up: "File storage is still being set up. Please try again later.",
-      not_uploaded: "The upload did not reach DELA. Check your connection and upload the file again.",
+      not_uploaded: "The upload did not reach Dela AI. Check your connection and upload the file again.",
       upload_failed: "The upload did not finish. Check your connection and try again.",
       catalog_empty: "The file has no tools in it.",
       sheet_link_not_csv: "That is not a link published as CSV. In the Google Sheet: File, Share, Publish to the web, choose the Tools tab and \"Comma-separated values (.csv)\", click Publish, and paste that link.",
@@ -406,11 +406,11 @@
       server_error: "Something went wrong. Please try again.",
       // Profiles and verification (Step 3)
       profiles_off: "Profiles open soon.",
-      no_side: "Choose your DELA workspace first.",
+      no_side: "Choose your Dela AI workspace first.",
       changed_elsewhere: "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again.",
       looks_like_client_info: "This looks like it may include client information. Take it out, or tick that it is not client information.",
       verification_off: "Verification opens soon.",
-      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using DELA's planning tools.",
+      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using Dela AI's planning tools.",
       bad_region: "Choose the state that issued the license.",
       bad_bar_number: "Enter the bar number as it appears on the state bar record.",
       name_needed: "Enter your name exactly as it appears on the state bar record.",
@@ -432,9 +432,9 @@
       verify_first: "Your license needs to be verified before you can name firm staff.",
       not_on_team: "Add that person to your team first (Library, Team).",
       freelancers_only: "That is for freelancers.",
-      tell_us_more: "Tell DELA a little more about your work first (a few sentences).",
-      directory_not_allowed: "DELA cannot read your Lawfecta listing yet. You can fill in the form yourself.",
-      directory_not_found: "DELA could not find your Lawfecta listing. You can fill in the form yourself.",
+      tell_us_more: "Tell Dela AI a little more about your work first (a few sentences).",
+      directory_not_allowed: "Dela AI cannot read your Lawfecta listing yet. You can fill in the form yourself.",
+      directory_not_found: "Dela AI could not find your Lawfecta listing. You can fill in the form yourself.",
       both_checks_needed: "Tick both: the name matches, and LinkedIn shows its verified badge.",
       identity_needed: "Choose how the attorney showed the license is theirs.",
       email_not_confirmed: "The attorney has not confirmed the email yet. Wait for it, or use the video call.",
@@ -453,8 +453,8 @@
       area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
       needs_area: "Choose an area for this playbook before it is approved.",
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
-      manual_kept: "The area a person chose stays. DELA does not replace it.",
-      area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
+      manual_kept: "The area a person chose stays. Dela AI does not replace it.",
+      area_suggest_limit: "Dela AI has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
       sources_off: "Source files are not turned on.",
       source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
@@ -465,8 +465,8 @@
       source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
       source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
       source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
-      source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
-      source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
+      source_unreadable: "Dela AI could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by Dela AI. Choose another file.",
       bad_version: "That version of the playbook is not there. Reload the page and try again.",
       checklists_off: "Checklists are not turned on.",
       checklist_not_approved: "Approve the checklist before approving this SOP.",
@@ -492,7 +492,7 @@
       bad_milestone: "Choose one of the gig's milestones.",
       bad_state: "That change is not possible. Reload the page and try again.",
       bad_kind: "That change is not possible. Reload the page and try again.",
-      busy: "DELA is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No DELA action was used for this click.",
+      busy: "Dela AI is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No Dela AI action was used for this click.",
       checklist_items_needed: "Add at least one item.",
       checklist_settings_missing: "A checklist setting is missing in Settings, so this cannot be done yet. The Lawfecta Team has to fix it.",
     };
@@ -576,18 +576,18 @@ D.openTab = function (getUrl, onFail, opts) {
     // Directories member dashboard, which members should not be sent into. So by default (both page settings empty) the
     // card offers the website's password reset by email, and an email change goes through the Lawfecta Team.
     var card = h("div", { class: "card acct", id: "set-account" }, h("h2", { text: "Account and security" }),
-      h("p", { class: "small muted", text: "You sign in to DELA with your Lawfecta website account. DELA never sees or stores your password." }));
+      h("p", { class: "small muted", text: "You sign in to Dela AI with your Lawfecta website account. Dela AI never sees or stores your password." }));
     card.appendChild(row("Sign-in email", em || "Not known yet. Sign out and sign in again.",
-      ["This is the address your Lawfecta account had when you last signed in. DELA sends your emails to it.",
-        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and DELA shows the new address."
+      ["This is the address your Lawfecta account had when you last signed in. Dela AI sends your emails to it.",
+        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and Dela AI shows the new address."
           : "To change it, ask the Lawfecta Team: open Help in the menu, then \"Contact the Lawfecta Team\". Your current address stays in use until the team confirms the change."],
       [link(a.change_email, "Change email", true)]));
     card.appendChild(row("Password", "",
-      [a.change_password ? "DELA cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
-        : a.forgot_password ? "DELA cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
+      [a.change_password ? "Dela AI cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
+        : a.forgot_password ? "Dela AI cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
           // The website's reset page only opens for someone who is signed out (Stacey 2026-11-12: signed in, it lands in
           // the member dashboard), so with no page set the card gives the steps and no button.
-          : "DELA cannot show your password. To set a new one:"].concat(
+          : "Dela AI cannot show your password. To set a new one:"].concat(
         a.google ? ["If you sign in with Google, Google keeps your password. Change it in your Google account."] : []),
       [link(a.change_password, "Change password", true), link(a.forgot_password, a.change_password ? "Forgot password" : "Reset password by email", !a.change_password),
         a.google ? link("https://myaccount.google.com/security", "Google account security", false) : null]));
@@ -1340,7 +1340,7 @@ D.openTab = function (getUrl, onFail, opts) {
   // The site's own name in the help text, so it stays right when the address changes (lawfecta.co since 2026-11-11)
   var SITE_HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "this website").split("www.").join("");
   D.LOGIN_CONFLICT_TEXT = [
-    "This browser has more than one website login saved, so DELA cannot tell which account is yours and does not sign anyone in.",
+    "This browser has more than one website login saved, so Dela AI cannot tell which account is yours and does not sign anyone in.",
     "To fix it: 1. Log out of the website. 2. Clear this website's cookies: in Chrome, click the icon left of the web address, then Cookies and site data, then Manage on-device site data, and delete every " + SITE_HOST + " entry. In Safari or Firefox, open Settings, then Privacy, and remove the data for " + SITE_HOST + ". 3. Log in again with your own account and reload this page.",
     "Tip: test accounts are easiest in a private window, so your own login stays separate.",
   ];
@@ -1560,8 +1560,14 @@ D.openTab = function (getUrl, onFail, opts) {
     var promos = x.promotions || [];
     var arts = x.articles || null;
     var tab = o.tab || "overview";
-    var TABS = [["overview", "Overview"], ["services", "Services"], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
+    // Step 112 (Stacey 2026-12-10): a Promotions tab. Shown when the member has a current promotion, and always to the
+    // member while editing their own page (o.promotionsOwn), so they can add one; attorneys and the attorney preview
+    // never see an empty one.
+    // The tab is behind the switch fl_promotions (x.promotions_tab, the viewer's switch); off, promotions stay inside Services
+    var promoTab = x.promotions_tab === true, promoSelf = promoTab && self && !!o.promotionsOwn;
+    var TABS = [["overview", "Overview"], ["services", "Services"]].concat(promoTab ? [["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")]] : []).concat([["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]])
       .filter(function (tb) { return tb[0] !== "portfolio" || self || o.claim || !x.samples_allowed || (x.samples || []).length > 0; })
+      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf; })
       .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
     if (!TABS.some(function (tb) { return tb[0] === tab; })) tab = "overview";
     var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
@@ -1647,7 +1653,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (promos.length) {
           var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
           promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.example ? " " : null, exMark(pr.example), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-          pc.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { pick(1, true); } }, "See promotions"));
+          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf(promoTab ? "promotions" : "services"); if (i >= 0) pick(i, true); } }, "See promotions"));
         }
       },
       services: function () {
@@ -1660,7 +1666,7 @@ D.openTab = function (getUrl, onFail, opts) {
           c.appendChild(svcRow(sv, true, eb));
         });
         if (self && !dirty && o.editPart) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { o.editPart("services", c, add); }); c.appendChild(add); }
-        SECTIONS.promotions();
+        if (!promoTab && promos.length) SECTIONS.promotions();
       },
       experience: function () {
         var left = h("div"), right = h("div");
@@ -1740,8 +1746,16 @@ D.openTab = function (getUrl, onFail, opts) {
         o.loadReviews(box, rv.average);
       },
       promotions: function () {
-        if (!promos.length) return;
         var c = card("Promotions");
+        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
+        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
+          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
+          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
+        if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
+        if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),

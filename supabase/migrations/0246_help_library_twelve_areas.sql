@@ -23,7 +23,7 @@ Every firm starts with twelve areas, all turned on:
 - **Transactions & closings:** closing checklists, due diligence, entity formation, signature packets, real estate closings and post-closing follow-up.
 - **Risk & compliance:** internal policy checks, conflict and ethics procedures, record retention, escalation paths and regular verification routines.
 
-The same twelve areas are in the **Area** box on every playbook and file, and they are the areas DELA chooses from when it suggests an area for a new playbook. An area your firm turns off leaves all three places.
+The same twelve areas are in the **Area** box on every playbook and file, and they are the areas Dela AI chooses from when it suggests an area for a new playbook. An area your firm turns off leaves all three places.
 
 You choose the areas in **Library settings**, in the card **Areas**. Only Library administrators see this card.
 
@@ -35,7 +35,7 @@ You choose the areas in **Library settings**, in the card **Areas**. Only Librar
 ## How to use it
 1. **Open Library settings:** click **Library** in the menu. Scroll to the bottom of the Library page. Under the list of playbooks is a row of links; click **Library settings**, beside **What am I missing?**. If you do not see it, you are not a Library administrator.
 2. **Find the Areas card:** scroll down to the card **Areas**. Each area has a tick box **On** beside its name.
-3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and DELA no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
+3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and Dela AI no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
 4. **Turn an area back on:** tick **On** beside the area. Editors can choose it in the **Area** box at once, and it appears under **Browse by area** when its first playbook is saved. No playbook changes.
 5. **Move playbooks out of an area you turned off:** in the Library, click the area under **Browse by area**, open each playbook and choose a new area in the **Area** box under the title.
 6. **Clear "Needs an area":** under **Browse by area**, click **Needs an area**. Open each playbook in the list and choose an area in the **Area** box under the title. When the list is empty, every playbook has a home.
@@ -55,7 +55,7 @@ Your Library shows only the areas your firm uses, every playbook sits in one of 
 - **Turning an area off does not move anything.** Playbooks and files keep the area until someone moves them. Nothing is deleted, and links to playbooks keep working.
 - **Only administrators change areas in Library settings.** Editors can change the area of a playbook; viewers and commenters cannot. See [Who can see and edit your Library](help:library-roles).
 - **Approval needs an area.** A playbook without an area is refused at approval with "Choose an area for this playbook before it is approved."
-- **Never upload sensitive data with files.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm''s own storage. Link to them instead. See [What never goes in DELA](help:sensitive-data).
+- **Never upload sensitive data with files.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm''s own storage. Link to them instead. See [What never goes in Dela AI](help:sensitive-data).
 
 ## Where your older playbooks went
 Playbooks made before areas were placed from their old category:
@@ -105,7 +105,7 @@ Every firm starts with twelve areas, all turned on:
 - **Transactions & closings:** closing checklists, due diligence, entity formation, signature packets, real estate closings and post-closing follow-up.
 - **Risk & compliance:** internal policy checks, conflict and ethics procedures, record retention, escalation paths and regular verification routines.
 
-The same twelve areas are in the **Area** box on every playbook and file, and they are the areas DELA chooses from when it suggests an area for a new playbook. An area your firm turns off leaves all three places.
+The same twelve areas are in the **Area** box on every playbook and file, and they are the areas Dela AI chooses from when it suggests an area for a new playbook. An area your firm turns off leaves all three places.
 
 You choose the areas in **Library settings**, in the card **Areas**. Only Library administrators see this card.
 
@@ -117,7 +117,7 @@ You choose the areas in **Library settings**, in the card **Areas**. Only Librar
 ## How to use it
 1. **Open Library settings:** click **Library** in the menu. Scroll to the bottom of the Library page. Under the list of playbooks is a row of links; click **Library settings**, beside **What am I missing?**. If you do not see it, you are not a Library administrator.
 2. **Find the Areas card:** scroll down to the card **Areas**. Each area has a tick box **On** beside its name.
-3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and DELA no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
+3. **Turn an area off:** untick **On** beside an area your firm does not use, for example Discovery & litigation in a firm that does no court work. It is no longer offered for new playbooks or files, and Dela AI no longer suggests it. Playbooks and files that already use it keep it, and the area stays in the list under **Browse by area** for them until someone moves them to another area.
 4. **Turn an area back on:** tick **On** beside the area. Editors can choose it in the **Area** box at once, and it appears under **Browse by area** when its first playbook is saved. No playbook changes.
 5. **Move playbooks out of an area you turned off:** in the Library, click the area under **Browse by area**, open each playbook and choose a new area in the **Area** box under the title.
 6. **Clear "Needs an area":** under **Browse by area**, click **Needs an area**. Open each playbook in the list and choose an area in the **Area** box under the title. When the list is empty, every playbook has a home.
@@ -137,7 +137,7 @@ Your Library shows only the areas your firm uses, every playbook sits in one of 
 - **Turning an area off does not move anything.** Playbooks and files keep the area until someone moves them. Nothing is deleted, and links to playbooks keep working.
 - **Only administrators change areas in Library settings.** Editors can change the area of a playbook; viewers and commenters cannot. See [Who can see and edit your Library](help:library-roles).
 - **Approval needs an area.** A playbook without an area is refused at approval with "Choose an area for this playbook before it is approved."
-- **Never upload sensitive data with files.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm''s own storage. Link to them instead. See [What never goes in DELA](help:sensitive-data).
+- **Never upload sensitive data with files.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm''s own storage. Link to them instead. See [What never goes in Dela AI](help:sensitive-data).
 
 ## Where your older playbooks went
 Playbooks made before areas were placed from their old category:
@@ -192,7 +192,7 @@ Every playbook belongs to one area. A file can have an area too, but it does not
 3. **Pick a status:** above the list, click **Ready to use** for approved playbooks, **Drafts** for playbooks still being written, or **Needs your review** for playbooks waiting for your decision.
 4. **Open a playbook:** click its row. At the top of the playbook is a line of links, for example "Library / Matter management / Open a new visa matter". Click **Library** in that line to return. You come back to the same tab, area, status and search, with the row you opened still in view.
 5. **Search:** click in **Search playbooks and files** at the top right and type a word, for example "visa". The page shows **Search results** with two groups, **Playbooks** and **Files**. Each row shows its area and status. Click **Clear search** on the right to go back to the list.
-6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with DELA** (describe the process, and add files for DELA to draft from if you like), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). If you chose an area under **Browse by area** before you clicked **New playbook**, the new playbook goes into that area. The page either says which area, or shows it already chosen in an **Area** box at the top of the page, where you can change it. Where your Library has DELA''s area suggestions and you start without an area, DELA suggests one once the draft is made, and the words **Suggested by DELA** sit beside the **Area** box on the playbook. You can set or change the area later in the **Area** box on the playbook. Click **Back to Library** to leave without starting.
+6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with Dela AI** (describe the process, and add files for Dela AI to draft from if you like), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). If you chose an area under **Browse by area** before you clicked **New playbook**, the new playbook goes into that area. The page either says which area, or shows it already chosen in an **Area** box at the top of the page, where you can change it. Where your Library has Dela AI''s area suggestions and you start without an area, Dela AI suggests one once the draft is made, and the words **Suggested by Dela AI** sit beside the **Area** box on the playbook. You can set or change the area later in the **Area** box on the playbook. Click **Back to Library** to leave without starting.
 7. **Change a playbook''s area:** open the playbook. Under the title, choose a new area in the **Area** box. Changing the area does not make a new version; it is kept in the playbook''s history.
 8. **Use the Files tab:** click **Files** next to **Playbooks**. The area you chose stays chosen. Click **Add files** at the top right of the list to upload. The link **Storage and Trash** is on this tab too. Editors and administrators also see **Recordings** there and under the list of playbooks.
 
@@ -202,7 +202,7 @@ On a narrow screen, the area list becomes a box named **Area** above the list. C
 You open the right approved playbook, or the file it uses, in one or two clicks, and you come back to the same place in the Library when you are done.
 
 ## Use it to full capacity
-- Work from **Ready to use** when you do the task. A playbook there is approved by your firm. DELA checks how a playbook is written, not whether it is legally correct.
+- Work from **Ready to use** when you do the task. A playbook there is approved by your firm. Dela AI checks how a playbook is written, not whether it is legally correct.
 - Check **Needs your review** each day if you approve playbooks. The count shows how many wait for you.
 - Use **Drafts** to finish what you started. A playbook with an approved version and a draft being changed shows under both **Ready to use** and **Drafts**.
 - Search by a playbook''s ID (for example MAT-01), a word from its title, its area or its type.
@@ -211,9 +211,9 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.
 
 ## Rules and common mistakes
-- **An approval needs an area.** A playbook without an area cannot be approved. DELA shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
+- **An approval needs an area.** A playbook without an area cannot be approved. Dela AI shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
 - **What you see depends on your Library role.** Counts, rows and search results only include the playbooks and files you may open. Viewers and commenters do not see **New playbook** and cannot change an area. See [Who can see and edit your Library](help:library-roles).
-- **Never upload sensitive data.** Before you click **Add files**, check the file has no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep those in your firm''s own storage and put a link in the playbook instead. You tick that the files have no sensitive data before each upload. See [What never goes in DELA](help:sensitive-data).
+- **Never upload sensitive data.** Before you click **Add files**, check the file has no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep those in your firm''s own storage and put a link in the playbook instead. You tick that the files have no sensitive data before each upload. See [What never goes in Dela AI](help:sensitive-data).
 - Search always finds the title, ID, area, type and purpose of playbooks, and the name and area of files. Where your Library also searches inside playbooks and files, a result shows a short passage with the word you typed, even when the word is only inside the file.
 
 ## If something goes wrong
@@ -258,7 +258,7 @@ Every playbook belongs to one area. A file can have an area too, but it does not
 3. **Pick a status:** above the list, click **Ready to use** for approved playbooks, **Drafts** for playbooks still being written, or **Needs your review** for playbooks waiting for your decision.
 4. **Open a playbook:** click its row. At the top of the playbook is a line of links, for example "Library / Matter management / Open a new visa matter". Click **Library** in that line to return. You come back to the same tab, area, status and search, with the row you opened still in view.
 5. **Search:** click in **Search playbooks and files** at the top right and type a word, for example "visa". The page shows **Search results** with two groups, **Playbooks** and **Files**. Each row shows its area and status. Click **Clear search** on the right to go back to the list.
-6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with DELA** (describe the process, and add files for DELA to draft from if you like), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). If you chose an area under **Browse by area** before you clicked **New playbook**, the new playbook goes into that area. The page either says which area, or shows it already chosen in an **Area** box at the top of the page, where you can change it. Where your Library has DELA''s area suggestions and you start without an area, DELA suggests one once the draft is made, and the words **Suggested by DELA** sit beside the **Area** box on the playbook. You can set or change the area later in the **Area** box on the playbook. Click **Back to Library** to leave without starting.
+6. **Start a new playbook:** click **New playbook** at the top right. The **New playbook** page offers three choices: **Draft with Dela AI** (describe the process, and add files for Dela AI to draft from if you like), **Import a guide** (start from a document or a Scribe guide you already have) and **Record a process** (walk through the task on screen). If you chose an area under **Browse by area** before you clicked **New playbook**, the new playbook goes into that area. The page either says which area, or shows it already chosen in an **Area** box at the top of the page, where you can change it. Where your Library has Dela AI''s area suggestions and you start without an area, Dela AI suggests one once the draft is made, and the words **Suggested by Dela AI** sit beside the **Area** box on the playbook. You can set or change the area later in the **Area** box on the playbook. Click **Back to Library** to leave without starting.
 7. **Change a playbook''s area:** open the playbook. Under the title, choose a new area in the **Area** box. Changing the area does not make a new version; it is kept in the playbook''s history.
 8. **Use the Files tab:** click **Files** next to **Playbooks**. The area you chose stays chosen. Click **Add files** at the top right of the list to upload. The link **Storage and Trash** is on this tab too. Editors and administrators also see **Recordings** there and under the list of playbooks.
 
@@ -268,7 +268,7 @@ On a narrow screen, the area list becomes a box named **Area** above the list. C
 You open the right approved playbook, or the file it uses, in one or two clicks, and you come back to the same place in the Library when you are done.
 
 ## Use it to full capacity
-- Work from **Ready to use** when you do the task. A playbook there is approved by your firm. DELA checks how a playbook is written, not whether it is legally correct.
+- Work from **Ready to use** when you do the task. A playbook there is approved by your firm. Dela AI checks how a playbook is written, not whether it is legally correct.
 - Check **Needs your review** each day if you approve playbooks. The count shows how many wait for you.
 - Use **Drafts** to finish what you started. A playbook with an approved version and a draft being changed shows under both **Ready to use** and **Drafts**.
 - Search by a playbook''s ID (for example MAT-01), a word from its title, its area or its type.
@@ -277,9 +277,9 @@ You open the right approved playbook, or the file it uses, in one or two clicks,
 - See [Choose your firm''s Library areas](help:choose-your-library-areas) to turn on more areas.
 
 ## Rules and common mistakes
-- **An approval needs an area.** A playbook without an area cannot be approved. DELA shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
+- **An approval needs an area.** A playbook without an area cannot be approved. Dela AI shows "Choose an area for this playbook before it is approved." Choose one in the **Area** box under the title, then approve again. An approved playbook that has no area keeps working; the area is asked for at its next approval.
 - **What you see depends on your Library role.** Counts, rows and search results only include the playbooks and files you may open. Viewers and commenters do not see **New playbook** and cannot change an area. See [Who can see and edit your Library](help:library-roles).
-- **Never upload sensitive data.** Before you click **Add files**, check the file has no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep those in your firm''s own storage and put a link in the playbook instead. You tick that the files have no sensitive data before each upload. See [What never goes in DELA](help:sensitive-data).
+- **Never upload sensitive data.** Before you click **Add files**, check the file has no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep those in your firm''s own storage and put a link in the playbook instead. You tick that the files have no sensitive data before each upload. See [What never goes in Dela AI](help:sensitive-data).
 - Search always finds the title, ID, area, type and purpose of playbooks, and the name and area of files. Where your Library also searches inside playbooks and files, a result shows a short passage with the word you typed, even when the word is only inside the file.
 
 ## If something goes wrong

@@ -17,7 +17,7 @@ let ownKeyDown = false;
 const answer = (content: string) => Response.json({ model: "gpt-test", choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
 const MARK = CK_MILESTONE_SYSTEM.slice(0, 60);
 // DELA's checklist draft (POST /documents/draft with type "checklist"): the system prompt for that type starts with this
-const DRAFT_MARK = "You are DELA, the document assistant inside Lawfecta, writing one Checklist ";
+const DRAFT_MARK = "You are Dela AI, the document assistant inside Lawfecta, writing one Checklist ";
 const DRAFTED = { schema: 2, type: "checklist", title: "Drafted intake", lifecycle: "INT", roles: ["Paralegal"], items: [
   { text: "Open the matter in the system", required: true, role: "Paralegal" },
   { text: "Send the engagement letter", required: true },
@@ -293,7 +293,7 @@ Deno.test("standalone: Start new checklist, one run per request, the page lists 
   assert(page.runs.some((x: any) => x.id === a.run.id) && page.may_start === true, JSON.stringify(page));
 });
 
-Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milestones", async () => {
+Deno.test("gig: attach from the SOP, scopes, publish gate, Dela AI suggests milestones", async () => {
   gig = (await one(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, request_id)
     values ($1, $2, $3, 1, 'Intake help', '{"task":"Intake","outcome":"An intake packet"}', 50000, 90000, 'draft', $4) returning id`, [org, own.id, sop, "lc-g-" + RUN])).id;
   const g0 = (await call("GET", `/gigs/get?id=${gig}`, own.token)).body;
@@ -323,7 +323,7 @@ Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milesto
   assertEquals(sg.ok, true, JSON.stringify(sg));
   assertEquals(ckCalls() - before, 1);
   const prompt = sent.filter((x) => x.system.startsWith(MARK)).at(-1)!.user;
-  assert(prompt.includes("Create the matter record") && !prompt.includes("Confirm the conflict check"), "only the freelancer's items go to DELA");
+  assert(prompt.includes("Create the matter record") && !prompt.includes("Confirm the conflict check"), "only the freelancer's items go to Dela AI");
   assertEquals(sg.milestones.map((m: any) => [m.title, m.item_ids, m.due]), [["Matter set up", ids.slice(0, 2), ""], ["Intake packet ready for review", ids.slice(2, 4), ""]]);
   assert(sg.milestones.every((m: any) => !("share_pct" in m)), "no price share is suggested: the gig's milestones carry titles only, as before this step");
   assertEquals(sg.checklist.items.filter((x: any) => x.scope === "freelancer").map((x: any) => x.milestone), [0, 0, 1, 1], "the grouping is saved on the gig's checklist");
@@ -337,7 +337,7 @@ Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milesto
     ckMode = mode;
     const f = (await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-" + mode, expected: t })).body;
     assertEquals(f.ok, false, JSON.stringify(f));
-    assertEquals((await one("select updated_at from gig_checklists where gig_id = $1", [gig])).updated_at.toISOString(), new Date(t).toISOString(), "nothing changes when DELA fails (" + mode + ")");
+    assertEquals((await one("select updated_at from gig_checklists where gig_id = $1", [gig])).updated_at.toISOString(), new Date(t).toISOString(), "nothing changes when Dela AI fails (" + mode + ")");
   }
   ckMode = "intake";
   const again = (await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-3", expected: t })).body;
@@ -345,7 +345,7 @@ Deno.test("gig: attach from the SOP, scopes, publish gate, DELA suggests milesto
   const callsBefore = ckCalls();
   const old = (await call("POST", "/gigs/checklist/suggest-milestones", own.token, { gig_id: gig, request_id: "sg-4", expected: t })).body;
   assertEquals([old.reason, old.checklist?.updated_at], ["stale", again.checklist.updated_at], "an old page cannot overwrite the grouping, and gets the saved checklist back");
-  assertEquals(ckCalls(), callsBefore, "a stale request is answered before DELA runs, so it spends no DELA action");
+  assertEquals(ckCalls(), callsBefore, "a stale request is answered before Dela AI runs, so it spends no Dela AI action");
   // The page fills the gig's milestone list from the answer (titles only)
   await pool.query("update gigs set milestones = $2 where id = $1", [gig, JSON.stringify(again.milestones.map((m: any) => ({ title: m.title })))]);
 });
@@ -512,7 +512,7 @@ Deno.test("a member whose plan ended keeps their Library role: they still read a
   assertEquals((await call("POST", "/checklists/runs/start", gone.token, { kind: "standalone", checklist_id: ck, request_id: "closed-" + RUN })).status, 401);
 });
 
-Deno.test("review F and G: what Suggest milestones costs, own keys, two clicks at once, a colleague's change while DELA works", async () => {
+Deno.test("review F and G: what Suggest milestones costs, own keys, two clicks at once, a colleague's change while Dela AI works", async () => {
   const g3 = (await one(`insert into gigs (org_id, created_by, playbook_id, playbook_version, title, public, budget_min_cents, budget_max_cents, status, request_id)
     values ($1, $2, $3, 1, 'Credits gig', '{"task":"Intake","outcome":"An intake packet"}', 50000, 90000, 'draft', $4) returning id`, [org, own.id, sop, "lc-g-cr-" + RUN])).id;
   let t = (await call("POST", "/gigs/checklist/attach", own.token, { gig_id: g3, checklist_id: ck })).body.checklist.updated_at;
@@ -555,7 +555,7 @@ Deno.test("review F and G: what Suggest milestones costs, own keys, two clicks a
     const bodies = both.map((b) => b.body);
     assertEquals(bodies.filter((b) => b.ok === true).length, 1, JSON.stringify(bodies).slice(0, 300));
     assertEquals(bodies.find((b) => b.ok !== true), { ok: false, reason: "busy" });
-    assertEquals([ckCalls() - calls0, await credits(own) - before], [1, unit], "one DELA call, one charge");
+    assertEquals([ckCalls() - calls0, await credits(own) - before], [1, unit], "one Dela AI call, one charge");
     t = bodies.find((b) => b.ok === true).checklist.updated_at;
     // A colleague changes the checklist while DELA works: the member still gets DELA's grouping, marked not saved,
     // with the checklist as it is now (the page offers "Use these milestones" to save it with one click)
@@ -567,7 +567,7 @@ Deno.test("review F and G: what Suggest milestones costs, own keys, two clicks a
     const late = (await pending).body;
     assertEquals([late.ok, late.saved, late.reason, late.checklist?.updated_at, late.milestones?.length], [true, false, "stale", colleague.checklist.updated_at, 2], JSON.stringify(late).slice(0, 300));
     assert(Array.isArray(late.grouping) && late.grouping.length === 4, "the grouping comes back to apply");
-    assertEquals(await credits(own) - c1, unit, "the DELA action was used: the answer was delivered");
+    assertEquals(await credits(own) - c1, unit, "the Dela AI action was used: the answer was delivered");
     // "Use these milestones" saves it against the checklist as it is now (the item the colleague kept for the firm stays there)
     const use = (await call("POST", "/gigs/checklist/update", own.token, { gig_id: g3, items: late.grouping.map((x: any) => ({ id: x.id, milestone: x.milestone })), expected: late.checklist.updated_at })).body;
     assertEquals(use.ok, true, JSON.stringify(use));
@@ -598,21 +598,21 @@ Deno.test("review F and G: what Suggest milestones costs, own keys, two clicks a
   }
 });
 
-Deno.test("DELA drafts a checklist: POST /documents/draft with type checklist, switch on and off", async () => {
+Deno.test("Dela AI drafts a checklist: POST /documents/draft with type checklist, switch on and off", async () => {
   const saved = (await one("select dela_doc_firm_save($1, $2::jsonb) r", [own.id, JSON.stringify({ size: "2-5", practice_areas: ["Family law"], jurisdictions: "Texas", roles: [{ name: "Attorney", kind: "attorney" }, { name: "Paralegal", kind: "staff" }], systems: {} })])).r;
   assertEquals(saved.ok, true, JSON.stringify(saved));
   const d = (await call("POST", "/documents/draft", own.token, { org_id: org, request_id: "dr-" + RUN, type: "checklist", answers: { name: "Drafted intake" } })).body;
   assertEquals(d.ok, true, JSON.stringify(d).slice(0, 300));
   const v = await one("select p.doc_type, v.body from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [d.id]);
   assertEquals([v.doc_type, v.body.type, v.body.items.map((x: any) => x.text)], ["checklist", "checklist", DRAFTED.items.map((x) => x.text)]);
-  assertEquals(v.body.items[2].role, "attorney_only", "a firm keeps DELA's Attorney only item");
+  assertEquals(v.body.items[2].role, "attorney_only", "a firm keeps Dela AI's Attorney only item");
   // Switch off: the four process types only. The checklist type is not asked for; DELA is asked for an SOP
   await setSwitch("library_checklists", "off");
   try {
     const mark = sent.length;
     const off = (await call("POST", "/documents/draft", own.token, { org_id: org, request_id: "dr-off-" + RUN, type: "checklist", answers: { name: "Not a checklist" } })).body;
     const asked = sent.slice(mark).map((c) => c.system.slice(0, 80));
-    assert(asked.length >= 1 && asked.every((x) => !x.startsWith(DRAFT_MARK)) && asked[0].includes("writing one SOP"), "DELA is asked for an SOP: " + JSON.stringify(asked));
+    assert(asked.length >= 1 && asked.every((x) => !x.startsWith(DRAFT_MARK)) && asked[0].includes("writing one SOP"), "Dela AI is asked for an SOP: " + JSON.stringify(asked));
     assertEquals(off.ok, false, "the stand-in gives no SOP, so nothing is saved: " + JSON.stringify(off));
     assertEquals((await one("select count(*)::int n from playbooks where org_id = $1 and doc_type = 'checklist' and title = 'Not a checklist'", [org])).n, 0);
   } finally { await setSwitch("library_checklists", "everyone"); }
@@ -634,7 +634,7 @@ Deno.test("changing the type into or out of a checklist is refused", async () =>
 Deno.test("export: a checklist as CSV has the columns #, Item, Required, Who", async () => {
   const r = (await call("POST", "/playbooks/export", own.token, { id: ck, format: "csv", request_id: crypto.randomUUID() })).body;
   assertEquals([r.ok, r.type], [true, "text/csv"], JSON.stringify(r).slice(0, 200));
-  assert(/^DELA - INT-\d+ New client intake - v\d+ - \d{4}-\d{2}-\d{2}\.csv$/.test(r.name), r.name);
+  assert(/^Dela AI - INT-\d+ New client intake - v\d+ - \d{4}-\d{2}-\d{2}\.csv$/.test(r.name), r.name);
   assertEquals(r.text, "\uFEFF" + [
     ["#", "Item", "Required", "Who"],
     ["1", "Create the matter record in the new system", "Yes", "Anyone"],

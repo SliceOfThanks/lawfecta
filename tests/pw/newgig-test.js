@@ -82,10 +82,10 @@ const ATT = 5401, BARE = 5402;
     ok(!t.includes("Needs your attention") && !t.includes("Quick actions") && await dela(p).locator(".pj-tabs").count() === 0, "the Projects sections are not on this page");
     // Step 44: one form card with three headings; no numbered sections, no side panels, no second list of the steps
     const form = await inShadow(p, (root) => ({ cards: root.querySelectorAll(".gs-page .card").length, heads: [...root.querySelectorAll(".gs-form h2")].map((x) => x.textContent).join("|"), side: root.querySelectorAll(".gs-side").length, steps: [...root.querySelectorAll(".gs-steps li")].map((li) => li.lastChild.lastChild.textContent).join("|") }));
-    ok(form.cards === 1 && form.heads === "Choose the work|Engagement type|Budget & requirements" && form.side === 0 && form.steps === "Set up your gig|Review DELA draft|Review & post", "one form with three headings, no side panels, and the three steps named once: " + JSON.stringify(form));
+    ok(form.cards === 1 && form.heads === "Choose the work|Engagement type|Budget & requirements" && form.side === 0 && form.steps === "Set up your gig|Review Dela AI draft|Review & post", "one form with three headings, no side panels, and the three steps named once: " + JSON.stringify(form));
     ok(!t.includes("Estimated costs") && !t.includes("What happens next") && !/\b[123]\. (Choose|Add)/.test(t) && t.includes("Protect client information") && t.includes("Do not include client names, confidential case details, account numbers or passwords."), "no numbered sections, no \"Estimated costs\" or \"What happens next\" panels, and the client information notice is in view");
-    ok(t.includes("One project, fixed price") && t.includes("Recurring work, monthly price") && t.includes("Nothing is posted until you review and post.") && /(Drafting uses \d+ DELA actions? from your plan\.|This draft uses no DELA actions\.)/.test(t), "the two types in a few words, and beside Draft with DELA: nothing is posted, and how many DELA actions a draft uses");
-    ok(!t.includes("Save draft") && !/saved automatically/i.test(t), "step 1 offers no Save draft and claims no saving: nothing is stored before DELA writes the draft");
+    ok(t.includes("One project, fixed price") && t.includes("Recurring work, monthly price") && t.includes("Nothing is posted until you review and post.") && /(Drafting uses \d+ Dela AI actions? from your plan\.|This draft uses no Dela AI actions\.)/.test(t), "the two types in a few words, and beside Draft with Dela AI: nothing is posted, and how many Dela AI actions a draft uses");
+    ok(!t.includes("Save draft") && !/saved automatically/i.test(t), "step 1 offers no Save draft and claims no saving: nothing is stored before Dela AI writes the draft");
     const labels = await inShadow(p, (root) => ["gs-doc", "gs-bmin", "gs-bmax", "gs-deadline", "gs-notes", "gs-one", "gs-mon"].map((id) => { const l = root.querySelector('label[for="' + id + '"]'); return id + ":" + (l && l.getBoundingClientRect().height > 0 ? "y" : "n") + ":" + (root.getElementById(id).getAttribute("placeholder") ? "p" : ""); }));
     ok(labels.every((x) => x.endsWith(":y:")), "every field has a visible label tied to it, and none relies on grey words in the box: " + labels.join(" "));
     ok(await inShadow(p, (root) => { const f = root.querySelector("fieldset.gs-set"); return !!f && f.querySelector("legend").textContent.includes("Engagement type") && f.querySelectorAll("input[type=radio][name=gs_kind]").length === 2; }), "One-off and Monthly are one labeled group of two choices");
@@ -148,7 +148,7 @@ const ATT = 5401, BARE = 5402;
     // ---------- Step 2: DELA's draft ----------
     await dela(p).locator("#gs-draft").click();
     t = await waitFor(p, "What freelancers will read", 15000);
-    ok((await step(p)).includes("Step 2 of 3, current: Review DELA draft") && /Read it and change anything that is not right\. Nothing is posted yet\./.test(t), "the draft opens on step 2 and says nothing is posted: " + await step(p));
+    ok((await step(p)).includes("Step 2 of 3, current: Review Dela AI draft") && /Read it and change anything that is not right\. Nothing is posted yet\./.test(t), "the draft opens on step 2 and says nothing is posted: " + await step(p));
     ok((await dela(p).getByLabel("Gig title", { exact: true }).inputValue()).length > 5 && await dela(p).locator("#gs-step3").isHidden(), "the description is there to edit, and the budget waits on the next step");
     const draft = (await sql(`select id, status, budget_min_cents, budget_max_cents, deadline::text d from gigs where org_id = dela_side_org((select id from people where bd_member_id = ${ATT}), 'attorney') order by created_at desc limit 1`))[0];
     ok(draft.status === "draft" && draft.budget_min_cents === 30000 && draft.budget_max_cents === 60000 && draft.d === "2099-03-01", "the draft holds the budget and the deadline from step 1, and is not posted: " + JSON.stringify(draft));
@@ -193,7 +193,7 @@ const ATT = 5401, BARE = 5402;
     // A phone
     await p.setViewportSize({ width: 320, height: 720 });
     await p.waitForTimeout(350);
-    ok(await fits(p) && await inShadow(p, (root) => [...root.querySelectorAll(".gs-acts button")].every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320)), "320 wide: the page fits, and Back to Projects and Draft with DELA are full touch size");
+    ok(await fits(p) && await inShadow(p, (root) => [...root.querySelectorAll(".gs-acts button")].every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320)), "320 wide: the page fits, and Back to Projects and Draft with Dela AI are full touch size");
     ok(await inShadow(p, (root) => { const a = root.getElementById("gs-bmin").getBoundingClientRect(), b = root.getElementById("gs-bmax").getBoundingClientRect(), k = [...root.querySelectorAll(".gs-kind")].map((x) => x.getBoundingClientRect()); return b.top >= a.bottom - 1 && (k.length < 2 || k[1].top >= k[0].bottom - 1); }), "on a phone the budget boxes and the two types stack in one column");
     await p.screenshot({ path: path.join(SHOTS, "newgig-phone.png"), fullPage: true });
     await dela(p).locator("#gs-back2").click();

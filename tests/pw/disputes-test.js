@@ -144,7 +144,7 @@ async function makeMember(bd, side, plan) {
     await dela(p).getByRole("tab", { name: "Disputes", exact: true }).click();
     t = await waitFor(p, "Ready for your decision", 15000);
     ok(t.includes("Settled by offer") && t.includes("It is half done"), "owner: the queue shows the case ready for a decision, both sides, and the settled one");
-    await click(p, "✦ Draft with DELA");
+    await click(p, "✦ Draft with Dela AI");
     await waitFor(p, "Use this draft", 15000);
     await click(p, "Half each");
     await label(p, "Decision and reasons (both members see this)").fill("Half the final packet was delivered.");

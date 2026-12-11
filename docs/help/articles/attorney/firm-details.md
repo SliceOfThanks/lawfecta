@@ -6,10 +6,10 @@ wave: 3
 kind: article
 screen: ""
 sort: 3
-summary: Before your first paid engagement, DELA needs the firm's legal name, billing address, who may sign for the firm and an email for formal notices.
+summary: Before your first paid engagement, Dela AI needs the firm's legal name, billing address, who may sign for the firm and an email for formal notices.
 ---
 ## What this guide covers
-What firm details DELA needs, where to enter them, and how to add a logo and firm staff.
+What firm details Dela AI needs, where to enter them, and how to add a logo and firm staff.
 
 ## What it is
 The card **Firm details** on your Profile holds the facts every agreement needs: the firm's legal name, billing address, who signs, their title and an email for formal notices.

@@ -62,14 +62,14 @@ async function makeMember(bd, side, plan) {
     // ---------- An older playbook, made before the document standard ----------
     let s = await open(browser, 3600);
     let p = s.page;
-    let t0 = await waitFor(p, "What DELA will do for you");
+    let t0 = await waitFor(p, "What Dela AI will do for you");
     ok(!t0.includes("Playbooks") && t0.includes("Documents"), "Home lists Documents, not Playbooks");
     await click(p, "Library");
     let t = await waitFor(p, "Document library");
     await click(p, "New document");
     await dela(p).getByLabel("Describe the task").fill("When a new family law client signs, we run a conflict check, send the engagement letter and open the file.");
-    await click(p, "Draft it with DELA");
-    await waitFor(p, "DELA's questions");
+    await click(p, "Draft it with Dela AI");
+    await waitFor(p, "Dela AI's questions");
     ok(!(await text(p)).includes("RACI"), "with the standard off, the older screen is used");
     await s.ctx.close();
 
@@ -103,7 +103,7 @@ async function makeMember(bd, side, plan) {
     const flow = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, c = r.querySelector("#wf-card"), steps = [...c.querySelectorAll(".wf > li")];
       const now = c.querySelector("[aria-current=step]");
       return { titles: steps.map((x) => x.querySelector(".wf-t").textContent).join("|"), now: now ? now.querySelector(".wf-t").textContent : "", where: c.querySelector("#wf-where").textContent, buttons: [...c.querySelectorAll("button")].map((b) => b.textContent).join("|") }; });
-    ok(flow.titles === "Talk to DELA|Clarify|Build the playbook|Review|Prepare the handoff|Confirm and do the work|Review the result|Improve the playbook", "the document page shows the seven steps and the loop back: " + flow.titles);
+    ok(flow.titles === "Talk to Dela AI|Clarify|Build the playbook|Review|Prepare the handoff|Confirm and do the work|Review the result|Improve the playbook", "the document page shows the seven steps and the loop back: " + flow.titles);
     ok(flow.now === "Build the playbook" && flow.where === "Step 3 of 7: Build the playbook" && flow.buttons === "Continue the draft", "a draft stands at step 3, with one next action: " + JSON.stringify(flow));
     const facts = (await dela(p).locator("#wf-facts").innerText()).replace(/\s+/g, " ");
     ok(facts.includes("Instructions: draft"), "step 71: the workflow card states each fact on its own, here that the instructions are a draft: " + facts);
@@ -126,7 +126,7 @@ async function makeMember(bd, side, plan) {
     await click(p, "← Library");
     await waitFor(p, "Intake and conflicts");
     await dela(p).locator("tr", { hasText: oldId }).first().click();
-    t = await waitFor(p, "DELA moved this to the document standard as SOP");
+    t = await waitFor(p, "Dela AI moved this to the document standard as SOP");
     ok(t.includes("Draft, not approved"), "a converted document shows Draft, not approved until it is approved again");
     // Step 47: a suggested edit is shown part by part, now and proposed side by side, before anyone accepts it
     await tab(p, "Chat");
@@ -149,7 +149,7 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "Now a Workflow");
     await waitFor(p, "KPIs (3 to 5)");
     ok(true, "Change type turns it into a Workflow in one click, with the KPI cards");
-    ok(!t.includes("DELA moved this to the document standard"), "changing the type counts as the owner's check, so the conversion note goes");
+    ok(!t.includes("Dela AI moved this to the document standard"), "changing the type counts as the owner's check, so the conversion note goes");
 
     // ---------- New document: the firm profile is asked once ----------
     await click(p, "← Library");
@@ -164,6 +164,10 @@ async function makeMember(bd, side, plan) {
     await click(p, "Save and continue");
     await waitFor(p, "Choose your firm size");
     ok(true, "the firm profile needs a firm size");
+    // Fix (step 113 test, 2026-12-11): the reason stays next to the button after the passing message is gone
+    await p.waitForTimeout(6500);
+    const why = await dela(p).locator("#firm-save-why").evaluate((e) => !e.hidden ? e.textContent : "");
+    ok(why === "Choose your firm size.", "the reason a save failed stays next to Save and continue (" + why + ")");
     await dela(p).getByLabel("Firm size").selectOption("2-5");
     await dela(p).getByLabel("Practice areas").fill("Family law");
     await dela(p).getByLabel("Practice management systems").fill("Clio").catch(() => {});
@@ -179,9 +183,9 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "About this process");
     ok((await dela(p).getByLabel("Process name").inputValue()) === "Run a conflict check", "the starter fills in the name, what starts it and what done looks like");
     await dela(p).getByLabel("Paste an existing checklist, email or old SOP (optional)").fill("Old checklist for John Smith, password hunter22").catch(() => {});
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "Quality check", 15000);
-    ok(t.includes("Draft, not approved") && t.includes("RACI") && t.includes("Decision points and escalation") && t.includes("Done when"), "DELA drafts an SOP to the standard with the quality panel and RACI grid");
+    ok(t.includes("Draft, not approved") && t.includes("RACI") && t.includes("Decision points and escalation") && t.includes("Done when"), "Dela AI drafts an SOP to the standard with the quality panel and RACI grid");
     const newId = (await sql("select doc_id from playbooks where title = 'Run a conflict check' and doc_id is not null and " + MINE + " order by created_at desc limit 1"))[0].doc_id;
     ok(newId.startsWith("INT-") && newId !== oldId, "the new SOP gets the next ID in its group (" + newId + ")");
     ok(!(await sql("select count(*)::int as n from playbook_versions v join playbooks p on p.id = v.playbook_id where p.doc_id = '" + newId + "' and p." + MINE + " and v.body::text like '%hunter22%'"))[0].n, "a password in pasted material never reaches the document");
@@ -189,8 +193,8 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 72: a step says where it comes from; editing a suggestion confirms it ----------
     ok(await dela(p).getByLabel("Where step 1 comes from").count() === 1, "step 72: each step has a choice for where it comes from");
     await dela(p).getByLabel("Where step 1 comes from").selectOption("proposed");
-    t = await waitFor(p, "DELA's own suggestion that nobody at the firm has confirmed");
-    ok(await dela(p).locator(".basis-tag").first().innerText() === "DELA's suggestion" && t.includes("Confirm all 1 suggestion"), "step 72: a suggestion carries a tag, and the page counts what nobody confirmed");
+    t = await waitFor(p, "Dela AI's own suggestion that nobody at the firm has confirmed");
+    ok(await dela(p).locator(".basis-tag").first().innerText() === "Dela AI's suggestion" && t.includes("Confirm all 1 suggestion"), "step 72: a suggestion carries a tag, and the page counts what nobody confirmed");
     const s1 = dela(p).getByLabel("Step 1", { exact: true });
     await s1.fill((await s1.inputValue()) + " now");
     ok(await dela(p).locator(".basis-tag").first().innerText() === "Confirmed by the firm" && await dela(p).getByLabel("Where step 1 comes from").inputValue() === "said", "step 72: changing a suggested step's words makes it the firm's own");
@@ -241,7 +245,7 @@ async function makeMember(bd, side, plan) {
     await dela(p).getByRole("button", { name: /^Policy/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Client trust account rules");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     t = await waitFor(p, "The rules", 15000);
     // On a slow machine the earlier SOP view can still be on screen for a moment: wait for the Policy view to settle
     await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot.querySelector(".dela").innerText; return r.includes("Exceptions and who approves them") && !r.includes("RACI"); }, null, { timeout: 10000 }).catch(() => {});

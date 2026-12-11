@@ -209,7 +209,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     // ---------- New playbook ----------
     await $(p, '.lib2-area[data-area="billing"]').click();
     await $(p, "#lib2-new").click();
-    t = await waitFor(p, "Draft with DELA");
+    t = await waitFor(p, "Draft with Dela AI");
     ok(t.includes("New playbook") && t.includes("Import a guide") && t.includes("Record a process") && t.includes("It goes in Billing & finance."), "New playbook offers three ways and names the area it goes in");
     ok((await active(p)).id === "lib2-page-h", "the focus moves to the page heading");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-new.png"), fullPage: true });
@@ -445,7 +445,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await dela(p).getByRole("button", { name: /^SOP/ }).first().click();
     await waitFor(p, "About this process");
     await dela(p).getByLabel("Process name").fill("Send the monthly statements");
-    await click(p, "Draft it with DELA");
+    await click(p, "Draft it with Dela AI");
     let end2 = Date.now() + 20000, made = [];
     while (Date.now() < end2) { made = await sql("select area_key, area_method from playbooks where title = 'Send the monthly statements' and org_id = '" + ids.org + "'"); if (made.length && made[0].area_key) break; await p.waitForTimeout(400); }
     ok(made.length === 1 && made[0].area_key === "firm_operations" && made[0].area_method === "carried", "a playbook started with Firm operations chosen goes into Firm operations (" + JSON.stringify(made) + ")");
@@ -461,7 +461,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await $(p, "#lib2-draft").click();
     await waitFor(p, "I know which type I want");
     const later = await pb("Unrelated later playbook", {}, OLD("Unrelated later playbook"));
-    await dela(p).getByRole("button", { name: "Ask DELA", exact: true }).first().click();
+    await dela(p).getByRole("button", { name: "Ask Dela AI", exact: true }).first().click();
     await $(p, "#dw-pages").click();
     await dela(p).locator(".dw-item", { hasText: "My playbooks" }).first().click();
     await dela(p).getByRole("button", { name: "Continue Unrelated later playbook", exact: true }).click();
@@ -508,15 +508,15 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       // The delegate panel on a document (the workspace switches off)
       const intake = await pb("Take in a new client", { status: "approved", approved: 1, area: "client_intake" }, AUDOC("Take in a new client"));
       s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${intake}`); p = s.page;
-      await waitFor(p, "DELA can find steps in this document to automate or hand to a freelancer.", 15000);
+      await waitFor(p, "Dela AI can find steps in this document to automate or hand to a freelancer.", 15000);
       await click(p, "✦ Find what to automate or delegate");
       await waitFor(p, "Delegate these steps", 15000);
       await click(p, "Delegate these steps");
       await waitFor(p, "Draft the SOP for these steps", 10000);
       await click(p, "Draft the SOP for these steps");
-      await waitFor(p, "DELA drafted the SOP for just these steps.", 20000);
+      await waitFor(p, "Dela AI drafted the SOP for just these steps.", 20000);
       const guide1 = (await sql(`select id, area_key from playbooks where source_ref = '${intake}' order by created_at desc limit 1`))[0];
-      ok(guide1.area_key === null, "the guide DELA drafted for part of a playbook has no area yet");
+      ok(guide1.area_key === null, "the guide Dela AI drafted for part of a playbook has no area yet");
       await click(p, "Approve the SOP");
       await waitSel(p, "#lib2-choose-area", 10000);
       ok((await text(p)).includes("Choose an area for this playbook before it is approved.") && (await $(p, "#lib2-choose-area").innerText()) === "Choose the area" && (await sql(`select status from playbooks where id = '${guide1.id}'`))[0].status !== "approved", "the delegate panel: approval refused with needs_area offers Choose the area, and nothing is approved");
@@ -538,7 +538,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       await $(p, "#dw-review-deps").click();
       await waitFor(p, "Handoff summary", 15000);
       await $(p, "#dw-sop-draft").click();
-      await waitFor(p, "DELA drafted the guide for just these steps.", 20000);
+      await waitFor(p, "Dela AI drafted the guide for just these steps.", 20000);
       const guide2 = (await sql(`select sop_id from delegations where playbook_id = '${intake2}' order by created_at desc limit 1`))[0].sop_id;
       await $(p, "#dw-sop-approve").click();
       await $(p, "#dw-sop-approve-yes").click();
@@ -600,7 +600,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok((await $(p, `.lib2-row[data-id="${welcome}"] .lib2-badge`).innerText()) === "Ready to use", "the playbook is listed under Ready to use");
     await $(p, `.lib2-row[data-id="${welcome}"]`).click();
     t = await waitFor(p, "Approved version 1");
-    ok(t.includes("This approved version is in DELA's older format.") && t.includes("Open the file.") && !t.includes("Open the database."), "an older-format approved version shows its own words, not the draft's");
+    ok(t.includes("This approved version is in Dela AI's older format.") && t.includes("Open the file.") && !t.includes("Open the database."), "an older-format approved version shows its own words, not the draft's");
     ok(!t.includes("Draft, not approved") && !t.includes("Export the approved version:"), "the approved page is not marked as a draft and offers no export of the older format");
     ok(!t.includes("Quality notes (") && (await dela(p).locator(".badge.ready", { hasText: "Approved" }).count()) >= 1, "it is marked Approved, without the draft's quality notes");
     ok(await dela(p).locator("#approved-body .card").count() >= 1 && await dela(p).locator("#approved-body button").count() === 0, "the older-format approved version is read-only: no Comment or edit buttons in it");
@@ -609,7 +609,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     t = await waitFor(p, "Draft, not approved");
     ok(t.includes("The approved version 1 stays in use until this one is approved.") && t.includes("View the approved version"), "the draft names the version in use and links to it");
     await dela(p).getByRole("button", { name: "View the approved version", exact: true }).click();
-    await waitFor(p, "This approved version is in DELA's older format.");
+    await waitFor(p, "This approved version is in Dela AI's older format.");
     await s.ctx.close();
 
     console.log(`\n${passed} checks passed`);

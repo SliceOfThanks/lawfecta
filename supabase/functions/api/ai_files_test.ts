@@ -279,7 +279,7 @@ Deno.test("Claude key: chat on the member's key, talking on Lawfecta's speech to
   assertEquals(msg.key, ANT_GOOD);
   assertEquals(msg.body.model, "claude-opus-5-5");
   assert(String(msg.body.system).includes("freelance professionals who support law firms"), "the freelancer side gets its own instructions");
-  assert(String(msg.body.system).includes("whole back office of a law firm"), "DELA is told the work is the whole back office, not only legal support");
+  assert(String(msg.body.system).includes("whole back office of a law firm"), "Dela AI is told the work is the whole back office, not only legal support");
 
   const before = await creditsUsed(fay);
   const audio = new Uint8Array(4000).fill(7);

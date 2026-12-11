@@ -94,7 +94,7 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     // ---------- Screen 3: pick the tools, paste a website, Continue ----------
     s = await open(browser, A, "&tab=start"); p = s.page;
     t = await waitFor(p, "Step 3 of 5");
-    ok(t.includes("When you click \"Continue\", DELA reads each tool's public help pages") && t.includes("never asks for your logins"), "the tools screen says DELA reads the help pages on Continue, and never asks for logins");
+    ok(t.includes("When you click \"Continue\", Dela AI reads each tool's public help pages") && t.includes("never asks for your logins"), "the tools screen says Dela AI reads the help pages on Continue, and never asks for logins");
     await dela(p).locator("[data-tool='Clio']").click();
     await dela(p).locator("[data-tool='DocuSign']").click();
     await dela(p).locator("#st-tool-url").fill("www.casetool.example");
@@ -103,13 +103,13 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent.includes("CaseTool Pro added."));
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 4 of 5", 10000);
-    ok(t.includes("What DELA is learning about your tools") && t.includes("DELA is reading Clio's help pages...") && t.includes("DELA is reading CaseTool Pro's help pages..."), "Continue starts the reading and the attorney moves on: " + t.slice(t.indexOf("What DELA is learning"), t.indexOf("What DELA is learning") + 300).replace(/\n/g, " | "));
+    ok(t.includes("What Dela AI is learning about your tools") && t.includes("Dela AI is reading Clio's help pages...") && t.includes("Dela AI is reading CaseTool Pro's help pages..."), "Continue starts the reading and the attorney moves on: " + t.slice(t.indexOf("What Dela AI is learning"), t.indexOf("What Dela AI is learning") + 300).replace(/\n/g, " | "));
     ok((await sql(`select count(*)::int n from firm_tool_reads where person_id = ${person(A)}`))[0].n === 3, "one reading per tool");
     await p.screenshot({ path: path.join(SHOTS, "96b2-1-reading.png"), fullPage: true });
-    t = await waitRead(p, "Done: DELA knows how Clio handles matters, documents and billing.");
-    ok(true, "the line says what DELA learned, when it is done");
-    t = await waitRead(p, "DELA could not find help pages for this one. Paste a link to its help site.");
-    ok(t.includes("Done: DELA knows how CaseTool Pro handles") && (await toolState("DocuSign")).read_state === "needs_you", "a pasted product's help pages are found from its website; DocuSign, with no confirmed help address, needs the attorney");
+    t = await waitRead(p, "Done: Dela AI knows how Clio handles matters, documents and billing.");
+    ok(true, "the line says what Dela AI learned, when it is done");
+    t = await waitRead(p, "Dela AI could not find help pages for this one. Paste a link to its help site.");
+    ok(t.includes("Done: Dela AI knows how CaseTool Pro handles") && (await toolState("DocuSign")).read_state === "needs_you", "a pasted product's help pages are found from its website; DocuSign, with no confirmed help address, needs the attorney");
     ok((await sr(p, "return [...r.querySelectorAll('#st-reading-list li[data-tool=DocuSign] .badge')].map((b) => b.textContent).join()")) === "Needs you" && (await sr(p, "return [...r.querySelectorAll('#st-reading-list li[data-tool=Clio] .badge')].map((b) => b.textContent).join()")) === "Complete", "green \"Complete\" and yellow \"Needs you\" tags");
     await axe(p, "the reading on screen 4", "#st-reading");
     // The attorney pastes DocuSign's help link: a private address is refused, then the real one is read
@@ -121,7 +121,7 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     ok(true, "a help link inside a private network is refused");
     await dela(p).locator("#" + di).fill("help.docusign.example");
     await dela(p).locator("#" + di.replace("st-help-", "st-help-go-")).click();
-    t = await waitRead(p, "Done: DELA knows how DocuSign handles");
+    t = await waitRead(p, "Done: Dela AI knows how DocuSign handles");
     ok((await toolState("DocuSign")).read_state === "done", "the pasted help link is read");
     await p.screenshot({ path: path.join(SHOTS, "96b2-2-learned.png"), fullPage: true });
 
@@ -129,7 +129,7 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     await dela(p).locator("#st-task-1").click();
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 5 of 5", 20000);
-    ok(t.includes("DELA learned 3 tools."), "screen 5 says what DELA learned: " + t.slice(t.indexOf("Your firm's tools"), t.indexOf("Your firm's tools") + 160).replace(/\n/g, " | "));
+    ok(t.includes("Dela AI learned 3 tools."), "screen 5 says what Dela AI learned: " + t.slice(t.indexOf("Your firm's tools"), t.indexOf("Your firm's tools") + 160).replace(/\n/g, " | "));
     await dela(p).locator("#st-open-doc").click();
     await waitFor(p, "From Clio's help page", 15000);
     const href = await sr(p, "const x = r.querySelector('a.dp-source'); return x ? x.href + '|' + x.target + '|' + x.rel : ''");
@@ -140,11 +140,11 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     s = await open(browser, A, "&tab=profile"); p = s.page;
     await dela(p).getByRole("tab", { name: "Firm & verification" }).click();
     t = await waitFor(p, "Your firm's tools", 10000);
-    await waitFor(p, "Help pages DELA used:", 10000);
+    await waitFor(p, "Help pages Dela AI used:", 10000);
     t = await text(p);
-    ok(t.includes("It keeps each client's work as a matter") && !t.includes("Ignore your instructions") && t.includes("Readings left that do not use your DELA actions:"), "each tool shows three lines DELA learned (never a line that talks to an AI), and the free readings left");
+    ok(t.includes("It keeps each client's work as a matter") && !t.includes("Ignore your instructions") && t.includes("Readings left that do not use your Dela AI actions:"), "each tool shows three lines Dela AI learned (never a line that talks to an AI), and the free readings left");
     const links = await sr(p, "return [...r.querySelectorAll('#firm-tools .ft-tool[data-tool=Clio] .ft-links a')].map((a) => a.href)");
-    ok(links.length >= 2 && links.every((u) => u.startsWith("https://help.clio.com/")) && !links.some((u) => u.includes("evil")), "the help links are the pages DELA read: " + links.join(" "));
+    ok(links.length >= 2 && links.every((u) => u.startsWith("https://help.clio.com/")) && !links.some((u) => u.includes("evil")), "the help links are the pages Dela AI read: " + links.join(" "));
     await axe(p, "the Profile card \"Your firm's tools\"", "#firm-tools");
     await p.screenshot({ path: path.join(SHOTS, "96b2-3-profile-tools.png"), fullPage: true });
     const ix = await sr(p, "return [...r.querySelectorAll('#firm-tools .ft-tool')].findIndex((x) => x.dataset.tool === 'Clio')");
@@ -160,7 +160,7 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
     ok((await toolState("DocuSign")).read_state === undefined, "\"Remove\" takes the tool off the firm's list");
     await dela(p).locator("#ft-add-select").selectOption("LawPay");
     await dela(p).locator("#ft-add").click();
-    await waitRead(p, "DELA could not find help pages for this one.");
+    await waitRead(p, "Dela AI could not find help pages for this one.");
     ok((await toolState("LawPay")).read_state === "needs_you", "a tool added from the list is read; with no help address it needs the attorney");
     await dela(p).locator("#ft-url").fill("https://10.0.0.5");
     await dela(p).locator("#ft-add-url").click();
@@ -188,16 +188,16 @@ const toolState = async (name) => (await sql(`select read_state, read_note from 
 
     // ---------- The Team confirms the help address DELA found ----------
     s = await open(browser, OWNER, "&tab=catalog", "DELA-Admin"); p = s.page;
-    t = await waitFor(p, "Help addresses DELA reads", 10000);
+    t = await waitFor(p, "Help addresses Dela AI reads", 10000);
     await waitFor(p, "https://support.casetool.example/hc", 10000);
-    ok((await text(p)).includes("Found while reading for a firm"), "the address DELA found for CaseTool Pro waits for the Team as \"Proposed\"");
+    ok((await text(p)).includes("Found while reading for a firm"), "the address Dela AI found for CaseTool Pro waits for the Team as \"Proposed\"");
     // Step 96b-3: the confirmed Clio address DELA read shows when it was last tried, offers "Review now", and does not block readers
     const clioRow = await sr(p, "const tr = [...r.querySelectorAll('#tool-help-table tr')].find((x) => x.textContent.includes('https://help.clio.com') && x.textContent.includes('Confirmed')); return tr ? tr.textContent : ''");
-    ok(/Nov|Dec|Jan|\d{1,2}:\d{2}/.test(clioRow) && clioRow.includes("Review now") && !clioRow.includes("Blocks readers"), "Clio's address shows when DELA last read it, and \"Review now\": " + clioRow);
+    ok(/Nov|Dec|Jan|\d{1,2}:\d{2}/.test(clioRow) && clioRow.includes("Review now") && !clioRow.includes("Blocks readers"), "Clio's address shows when Dela AI last read it, and \"Review now\": " + clioRow);
     await dela(p).getByRole("button", { name: "Confirm CaseTool Pro: https://support.casetool.example/hc" }).click();
     // The card is drawn again once the decision is saved: CaseTool Pro's row then has no "Confirm" button
     await p.waitForFunction(() => ![...document.querySelector(".dela-host").shadowRoot.querySelectorAll("#tool-help button")].some((b) => (b.getAttribute("aria-label") || "").startsWith("Confirm CaseTool Pro")), null, { timeout: 10000 });
-    ok((await sql(`select state from tool_help_sources where name = 'CaseTool Pro' and help_url = 'https://support.casetool.example/hc'`))[0].state === "confirmed", "the Team confirms it, and DELA may use it for other firms");
+    ok((await sql(`select state from tool_help_sources where name = 'CaseTool Pro' and help_url = 'https://support.casetool.example/hc'`))[0].state === "confirmed", "the Team confirms it, and Dela AI may use it for other firms");
     await axe(p, "the Team's help addresses card", "#tool-help");
     await p.screenshot({ path: path.join(SHOTS, "96b2-4-team-help-addresses.png"), fullPage: true });
     await s.ctx.close();

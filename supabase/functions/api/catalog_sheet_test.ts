@@ -172,7 +172,7 @@ Deno.test("an unreachable link, a missing page, a sign-in page or a redirect awa
   sheetBody = STACEY_FILE;
   sheetMode = "down";
   let r = await readNow();
-  assertEquals([r.outcome, r.message], ["unreachable", "Not read: Google did not answer in time. DELA tries again at the next read. Nothing changed."]);
+  assertEquals([r.outcome, r.message], ["unreachable", "Not read: Google did not answer in time. Dela AI tries again at the next read. Nothing changed."]);
   sheetMode = "404";
   r = await readNow();
   assertEquals(r.message, "Not read: Google says this link does not exist (404). Publish the Tools tab again and paste the new link here. Nothing changed.");

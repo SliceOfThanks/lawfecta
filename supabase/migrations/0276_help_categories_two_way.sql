@@ -4,10 +4,10 @@
 
 -- profile-and-public-page: new text from docs/help/articles, only where the article still has the text it was seeded with
 update help_articles a set title = 'Your profile form and your public page always match', summary = 'You have one profile. A change you save on the profile form shows on your public directory page, and a change you save on your public page shows on the form.', body = '## What this guide covers
-How the profile form in DELA and your public Lawfecta directory page stay the same, and what happens when you change either one.
+How the profile form in Dela AI and your public Lawfecta directory page stay the same, and what happens when you change either one.
 
 ## What it is
-You have one profile. You can change it in two places: the profile form in DELA, and the editor on your public directory page. Whatever you save in one place shows in the other.
+You have one profile. You can change it in two places: the profile form in Dela AI, and the editor on your public directory page. Whatever you save in one place shows in the other.
 
 ## Why you would use it
 - You never have to type the same thing twice.
@@ -48,10 +48,10 @@ One profile that reads the same everywhere, without extra work.
 where a.slug = 'profile-and-public-page' and a.title = (select v.snapshot->>'title' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.summary = (select v.snapshot->>'summary' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.body = (select v.snapshot->>'body' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1);
 insert into help_article_versions (slug, version, snapshot, action)
 select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'profile-and-public-page' and a.body = '## What this guide covers
-How the profile form in DELA and your public Lawfecta directory page stay the same, and what happens when you change either one.
+How the profile form in Dela AI and your public Lawfecta directory page stay the same, and what happens when you change either one.
 
 ## What it is
-You have one profile. You can change it in two places: the profile form in DELA, and the editor on your public directory page. Whatever you save in one place shows in the other.
+You have one profile. You can change it in two places: the profile form in Dela AI, and the editor on your public directory page. Whatever you save in one place shows in the other.
 
 ## Why you would use it
 - You never have to type the same thing twice.

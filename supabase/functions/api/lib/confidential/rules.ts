@@ -50,8 +50,8 @@ export const BLOCKED_WORDS: Record<Blocked, string> = {
 export function blockedMessage(kinds: Blocked[]): string {
   const words = kinds.map((k) => BLOCKED_WORDS[k]);
   const list = words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words.at(-1) : words[0];
-  return "This looks like it contains " + list + ". Sensitive data cannot be sent in DELA." +
-    (kinds.includes("password") ? " Share logins through your firm's password manager, never DELA." : "") +
+  return "This looks like it contains " + list + ". Sensitive data cannot be sent in Dela AI." +
+    (kinds.includes("password") ? " Share logins through your firm's password manager, never Dela AI." : "") +
     (kinds.some((k) => k !== "password") ? " Send only the last 4 digits." : "");
 }
 

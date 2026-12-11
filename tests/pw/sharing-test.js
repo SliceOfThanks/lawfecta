@@ -56,7 +56,7 @@ async function makeMember(bd, side, plan) {
 async function code(page, bd) {
   await conf(page).getByRole("button", { name: "Email me a code", exact: true }).click();
   await waitFor(page, "We sent a code to");
-  const r = await sql(`select title from notifications n join people p on p.id = n.person_id where p.bd_member_id = ${bd} and n.channel = 'email' and n.title like 'Your DELA code:%' order by n.created_at desc limit 1`);
+  const r = await sql(`select title from notifications n join people p on p.id = n.person_id where p.bd_member_id = ${bd} and n.channel = 'email' and n.title like 'Your Dela AI code:%' order by n.created_at desc limit 1`);
   await label(page, "6-digit code").fill(r[0].title.split(": ")[1]);
   await click(page, "Open");
 }
@@ -212,7 +212,7 @@ const SENS = "This job involves sensitive data (SSN, medical, financial, or ID d
         values ('${ids.org}', gen_random_uuid(), 1, true, 'Old memo.txt', 'txt', 20, 'sh/' || gen_random_uuid(), 'trash', 'clear', '${ids.att}', 'attorney', 'shf2', now(), now()); select 1`);
     s = await open(browser, "DELA-App", ATT, "&tab=delegate");
     t = await waitFor(s.page, "due to be deleted soon");
-    ok(t.includes("Intake checklist ideas"), "Ask DELA names the chat due to be deleted");
+    ok(t.includes("Intake checklist ideas"), "Ask Dela AI names the chat due to be deleted");
     const chatId = (await sql(`select id from ai_chats where title = 'Intake checklist ideas'`))[0].id;
     await label(s.page, "Earlier chats").selectOption(chatId);
     await waitFor(s.page, "unless you save it");

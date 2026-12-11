@@ -352,11 +352,11 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     }
     ok((await inner(p, "#ck-gig-count")).includes("4 of 5 items"), "\"Freelancer does this\" for the four items again");
     ok(await $(p, "#gs-post-msg").isHidden(), "and the refusal under \"Post the gig\" is gone");
-    ok(/SSN|sensitive|Social Security/i.test(await inner(p, "#ck-gig")) && (await inner(p, "#ck-gig")).includes("Uses DELA actions"), "the AI button carries the notice and the credit wording");
+    ok(/SSN|sensitive|Social Security/i.test(await inner(p, "#ck-gig")) && (await inner(p, "#ck-gig")).includes("Uses Dela AI actions"), "the AI button carries the notice and the credit wording");
     // DELA down: nothing changes, said in place
     await ckSays("down");
     await $(p, "#ck-gig-suggest").click();
-    ok(await soon(async () => !(await $(p, "#ck-gig-err").isHidden())), "DELA failing is said in place");
+    ok(await soon(async () => !(await $(p, "#ck-gig-err").isHidden())), "Dela AI failing is said in place");
     ok(await count(p, "#ck-gig-sugg") === 0, "and no suggestion is shown");
     await ckSays("");
     await $(p, "#ck-gig-suggest").click();
@@ -365,7 +365,7 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     t = await inner(p, "#ck-sugg-1");
     const t2 = await inner(p, "#ck-sugg-2");
     ok(t.includes("Milestone 1: Matter set up") && t.includes(ITEMS[0]) && t.includes(ITEMS[1]) && t2.includes("Milestone 2: Intake packet ready for review") && t2.includes(ITEMS[2]) && t2.includes(ITEMS[3]),
-      "DELA groups Stacey's example: \"Matter set up\" with the first two, \"Intake packet ready for review\" with the last two");
+      "Dela AI groups Stacey's example: \"Matter set up\" with the first two, \"Intake packet ready for review\" with the last two");
     ok(!(await inner(p, "#ck-gig-sugg")).includes("Confirm the conflict check"), "the firm's item is not in the suggestion");
     // Move one item to milestone 2 and back
     await $(p, "#ck-move-" + IID[1]).selectOption("1");
@@ -457,13 +457,13 @@ const ITEMS = ["Create the matter record", "Organize the received documents", "L
     await shot(p, "checklist-job-freelancer.png");
     // "Submit for DELA's check" with a required item open: a warning, then "Go back to the checklist" or "Submit anyway"
     await dela(p).getByLabel("Completion statement").first().fill("The matter record is made. The documents come next.");
-    await dela(p).getByRole("button", { name: "Submit for DELA's check", exact: true }).first().click();
+    await dela(p).getByRole("button", { name: "Submit for Dela AI's check", exact: true }).first().click();
     await waitSel(p, "#eg-ck-warn-1");
     ok((await inner(p, "#eg-ck-warn-1")).includes(ITEMS[1]) && (await active(p)).id === "eg-ck-warn-go-1", "a warning lists the open required item, the focus on \"Submit anyway\"");
     ok((await sql(`select count(*)::int n from milestone_submissions s join milestones m on m.id = s.milestone_id where m.agreement_id = '${ag}'`))[0].n === 0, "nothing is submitted yet");
     await $(p, "#eg-ck-warn-back-1").click();
     ok(isBox((await active(p)).id, IID[1]) && await $(p, "#eg-ck-warn-1").isHidden(), "\"Go back to the checklist\" puts the focus on the open item");
-    await dela(p).getByRole("button", { name: "Submit for DELA's check", exact: true }).first().click();
+    await dela(p).getByRole("button", { name: "Submit for Dela AI's check", exact: true }).first().click();
     await waitSel(p, "#eg-ck-warn-go-1");
     await $(p, "#eg-ck-warn-go-1").click();
     ok(await soon(async () => (await sql(`select count(*)::int n from milestone_submissions s join milestones m on m.id = s.milestone_id where m.agreement_id = '${ag}'`))[0].n === 1), "\"Submit anyway\" submits: the warning never blocks");

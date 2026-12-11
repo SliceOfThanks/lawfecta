@@ -67,9 +67,9 @@ async function makeMember(bd, side, plan) {
     ok(t.includes("0 documents (no cap on your plan)"), "the library opens with the count and the plan's cap");
     await click(p, "New document");
     await dela(p).getByLabel("Describe the task").fill("When a new family law client signs, we run a conflict check, send the engagement letter and open the file.");
-    await click(p, "Draft it with DELA");
-    t = await waitFor(p, "DELA's questions");
-    ok(t.includes("Who signs the engagement letter?") && t.includes("Still missing"), "DELA drafts the playbook and asks for what is missing");
+    await click(p, "Draft it with Dela AI");
+    t = await waitFor(p, "Dela AI's questions");
+    ok(t.includes("Who signs the engagement letter?") && t.includes("Still missing"), "Dela AI drafts the playbook and asks for what is missing");
     // Home counts the new draft, and "Open the Library" opens the list, not the last playbook (Stacey's test 2026-11-05)
     await click(p, "Home");
     await p.waitForTimeout(800);
@@ -79,7 +79,7 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "Document library");
     ok(t.includes("1 document"), "Open the Library shows the list of playbooks");
     await dela(p).locator(".work", { hasText: "New client intake" }).first().click();
-    t = await waitFor(p, "DELA's questions");
+    t = await waitFor(p, "Dela AI's questions");
     await dela(p).getByLabel("Your answers").fill("The attorney signs. California. The paralegal opens the file in Clio.");
     await click(p, "Fill these in");
     t = await waitFor(p, "Every required part is filled");
@@ -124,7 +124,7 @@ async function makeMember(bd, side, plan) {
     ok(true, "a comment's suggested text is accepted into version 4");
     await tab(p, "Activity");
     t = await waitFor(p, "Accepted a suggestion");
-    ok(t.includes("First draft by DELA") && t.includes("DELA filled in answers") && t.includes("Approved") && t.includes("Suggested a change"), "the activity log lists every event");
+    ok(t.includes("First draft by Dela AI") && t.includes("Dela AI filled in answers") && t.includes("Approved") && t.includes("Suggested a change"), "the activity log lists every event");
 
     // ---------- Versions: restore ----------
     await tab(p, "Versions");
@@ -140,7 +140,7 @@ async function makeMember(bd, side, plan) {
       const [dl] = await Promise.all([p.waitForEvent("download"), click(p, label)]);
       const file = path.join(SHOTS, "export." + ext);
       await dl.saveAs(file);
-      ok(dl.suggestedFilename().startsWith("DELA - New client intake - v5") && dl.suggestedFilename().endsWith("." + ext) && fs.statSync(file).size > 100, "export downloads as " + ext + " with the title and version in its name");
+      ok(dl.suggestedFilename().startsWith("Dela AI - New client intake - v5") && dl.suggestedFilename().endsWith("." + ext) && fs.statSync(file).size > 100, "export downloads as " + ext + " with the title and version in its name");
     }
     ok(fs.readFileSync(path.join(SHOTS, "export.md"), "utf8").includes("1. Run the conflict check"), "the Markdown export holds the numbered steps");
 
@@ -148,7 +148,7 @@ async function makeMember(bd, side, plan) {
     await click(p, "← Library");
     await click(p, "What am I missing?");
     await waitFor(p, "Conflict check");
-    ok(true, "DELA suggests playbooks the firm is missing");
+    ok(true, "Dela AI suggests playbooks the firm is missing");
 
     // ---------- Team ----------
     await click(p, "Team");
@@ -306,11 +306,11 @@ async function makeMember(bd, side, plan) {
     ok(t.includes("Tick the box to confirm"), "uploading here needs the no client information tick");
     await dela(s.page).getByLabel("This file has no sensitive data", { exact: false }).check();
     await click(s.page, "Upload");
-    t = await waitFor(s.page, "is ready. DELA will draft from it", 15000);
+    t = await waitFor(s.page, "is ready. Dela AI will draft from it", 15000);
     ok(t.includes("Billing steps.txt is ready"), "the file uploads from the New playbook page");
-    await click(s.page, "Draft it with DELA");
-    t = await waitFor(s.page, "DELA's questions", 15000);
-    ok(t.includes("DELA's questions"), "DELA drafts from the uploaded file with no description");
+    await click(s.page, "Draft it with Dela AI");
+    t = await waitFor(s.page, "Dela AI's questions", 15000);
+    ok(t.includes("Dela AI's questions"), "Dela AI drafts from the uploaded file with no description");
     await s.ctx.close();
 
     // Phone
@@ -324,10 +324,10 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 45: Ask DELA as a chat-first workspace ----------
     await sql("update feature_switches set state = 'everyone' where key = 'ask_dela_workspace'; select 1");
     s = await open(browser, 2200, { width: 1280, height: 900 });
-    await click(s.page, "Ask DELA");
-    t = await waitFor(s.page, "What DELA is using");
-    ok(t.includes("What would you like to get off your plate?") && t.includes("Describe the work or what keeps going wrong. We'll work through it together.") && t.includes("+ New chat"), "Ask DELA opens on a blank chat with the question, and New chat is a secondary button");
-    ok(t.includes("Naming a document in your message does not attach it.") && /Documents \(0 of 3\)/.test(t) && t.includes("None chosen.") && t.includes("Choose a document or send a message. The actions that fit appear here."), "the panel says what DELA is using: nothing chosen yet, and no next action before a message");
+    await click(s.page, "Ask Dela AI");
+    t = await waitFor(s.page, "What Dela AI is using");
+    ok(t.includes("What would you like to get off your plate?") && t.includes("Describe the work or what keeps going wrong. We'll work through it together.") && t.includes("+ New chat"), "Ask Dela AI opens on a blank chat with the question, and New chat is a secondary button");
+    ok(t.includes("Naming a document in your message does not attach it.") && /Documents \(0 of 3\)/.test(t) && t.includes("None chosen.") && t.includes("Choose a document or send a message. The actions that fit appear here."), "the panel says what Dela AI is using: nothing chosen yet, and no next action before a message");
     const cols = await s.page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const a = r.querySelector(".aw-main").getBoundingClientRect(), b = r.querySelector(".aw-side").getBoundingClientRect(); return b.left > a.right - 1; });
     ok(cols, "at 1280 wide the panel sits beside the chat");
     await click(s.page, "Add a document");
@@ -341,8 +341,8 @@ async function makeMember(bd, side, plan) {
     await click(s.page, "Send");
     t = await waitFor(s.page, "Suggested answers", 15000);
     await s.page.waitForTimeout(600);
-    ok(reread.includes("/ai") && reread.includes("/usage") && await dela(s.page).locator("#chat-credits").count() === 1, "after an answer the DELA actions left are read again on the same page: " + reread.join(", "));
-    ok(t.includes("I used your document.") && t.includes("Which matters does this cover?") && !t.includes("CHOICES:") && !t.includes("QUESTION:"), "DELA answered from the chosen document and its one question shows as text, with the choices as buttons");
+    ok(reread.includes("/ai") && reread.includes("/usage") && await dela(s.page).locator("#chat-credits").count() === 1, "after an answer the Dela AI actions left are read again on the same page: " + reread.join(", "));
+    ok(t.includes("I used your document.") && t.includes("Which matters does this cover?") && !t.includes("CHOICES:") && !t.includes("QUESTION:"), "Dela AI answered from the chosen document and its one question shows as text, with the choices as buttons");
     const before45 = (await sql("select count(*)::int n from ai_messages"))[0].n;
     await click(s.page, "New matters only");
     await s.page.waitForTimeout(300);
@@ -359,25 +359,25 @@ async function makeMember(bd, side, plan) {
     await dela(s.page).locator("#aw-draft").click();
     await s.page.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot; const ta = r.querySelector('textarea[aria-label="Describe the task"], textarea[aria-label^="Paste an existing checklist"]'); return ta && ta.value.includes("Me: Please ask me what you need about intake"); }, null, { timeout: 15000 });
     ok(true, "Create a draft from this chat opens New document with the chat as its material");
-    await click(s.page, "Draft it with DELA");
-    await waitFor(s.page, "DELA's questions", 15000);
+    await click(s.page, "Draft it with Dela AI");
+    await waitFor(s.page, "Dela AI's questions", 15000);
     const linked = await sql("select p.status, p.approved_version, (select saved_at is not null from ai_chats c where c.id = p.from_chat) kept from playbooks p where p.from_chat is not null");
     ok(linked.length === 1 && linked[0].status === "draft" && linked[0].approved_version === null && linked[0].kept === true, "one draft, linked to its chat, not approved, and the chat is kept: " + JSON.stringify(linked));
-    await click(s.page, "Ask DELA");
+    await click(s.page, "Ask Dela AI");
     t = await waitFor(s.page, "Drafts from this chat");
     ok(/Documents \(1 of 3\)/.test(t), "back in the chat: its draft is listed and its document is still chosen");
     // ---------- Step 46: DELA instructions ----------
     t = await waitFor(s.page, "No firm guidance yet.");
-    await click(s.page, "Open DELA instructions");
-    t = await waitFor(s.page, "What should DELA do differently?");
-    ok(t.includes("Firm guidance (0)") && t.includes("My preferences (0)") && t.includes("Change history") && t.includes("It does not change how DELA works until the administrator approves it."), "DELA instructions opens in place of the chat, with its three tabs and the proposal note");
+    await click(s.page, "Open Dela AI instructions");
+    t = await waitFor(s.page, "What should Dela AI do differently?");
+    ok(t.includes("Firm guidance (0)") && t.includes("My preferences (0)") && t.includes("Change history") && t.includes("It does not change how Dela AI works until the administrator approves it."), "Dela AI instructions opens in place of the chat, with its three tabs and the proposal note");
     await dela(s.page).locator("#rule-go").click();
     await s.page.waitForTimeout(200);
     ok((await dela(s.page).locator("#rules-say").innerText()).includes("Write at least a few words."), "an empty instruction is refused in words");
     await dela(s.page).locator("#rule-new").fill("For intake work, ask who confirms missing documents before preparing a handoff.");
     await dela(s.page).locator("#rule-go").click();
     t = await waitFor(s.page, "Proposed, not in use");
-    ok(t.includes("Firm guidance (1)") && t.includes("DELA does not follow it until the Library administrator approves it.") && (await sql("select count(*)::int n from firm_rules where status = 'approved'"))[0].n === 0, "a new line is a proposal: listed, labeled not in use, and nothing is approved");
+    ok(t.includes("Firm guidance (1)") && t.includes("Dela AI does not follow it until the Library administrator approves it.") && (await sql("select count(*)::int n from firm_rules where status = 'approved'"))[0].n === 0, "a new line is a proposal: listed, labeled not in use, and nothing is approved");
     await dela(s.page).getByRole("button", { name: /^Approve: / }).click();
     t = await waitFor(s.page, "Approved, in use");
     ok(t.includes("1 line of firm guidance in use") && await dela(s.page).getByRole("button", { name: /^Retire: / }).count() === 1, "the administrator approves it; the panel counts it and it can be retired");
@@ -402,7 +402,7 @@ async function makeMember(bd, side, plan) {
       s = await open(browser, 2200, { width: 1500, height: 950 });
       // Stacey 2026-11-24: where the website carries Userback's feedback button, DELA tells it who the member is
       await s.page.evaluate(() => { window.Userback = { identify: (id, info) => { window.__ub = { id: id, info: info }; } }; });
-      await click(s.page, "Ask DELA");
+      await click(s.page, "Ask Dela AI");
       // Step 77 (Stacey's mockup of 2026-11-23, "EXACTLY (colors & all)"): the first screen of Ask DELA
       t = await waitFor(s.page, "Conversation context");
       const sr77 = (fn) => s.page.evaluate((f) => new Function("r", f)(document.querySelector(".dela-host").shadowRoot), fn);
@@ -415,10 +415,10 @@ async function makeMember(bd, side, plan) {
           oldNav: !!q(".dw-nav"), oldCap: !!q(".dw-capture"), example: !!q("#chat-example"), w: Math.round(b(".dw-wrap").width),
           side: b(".dw-hero").right <= b("#aw-using").left + 1 && Math.abs(b(".dw-hero").top - b("#aw-using").top) < 2, boxIn: b(".dw-fresh").right < b("#aw-using").right - 40 && b(".dw-fresh").top >= b(".dw-hero").bottom,
           oneRow: new Set([...r.querySelectorAll(".dw-start")].map((x) => Math.round(x.getBoundingClientRect().top))).size === 1, sendRight: b(".dw-send").right > b("#dw-msg").right - 4, over: [...r.querySelectorAll(".dw-first *")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "visible").length };`);
-      ok(first.h1 === "Ask DELA" && first.sub === "Your delegation partner for processes, playbooks and getting work done." && first.acts.join("|") === "Chats & pages|New chat", "the title row has the sparkle square, the title, the one sentence, and the buttons Chats & pages and New chat: " + JSON.stringify(first.acts));
+      ok(first.h1 === "Ask Dela AI" && first.sub === "Your delegation partner for processes, playbooks and getting work done." && first.acts.join("|") === "Chats & pages|New chat", "the title row has the sparkle square, the title, the one sentence, and the buttons Chats & pages and New chat: " + JSON.stringify(first.acts));
       ok(first.hero === "What would you like to get off your plate?" && t.includes("Describe a task, recurring problem, or process you want to improve.") && first.art === "true", "the blue band asks the one question, and its drawing is hidden from screen readers");
-      ok(first.line === "No firm profile yet · No playbooks selected" || first.line === "Firm profile in use · No playbooks selected", "Conversation context says in one line what DELA reads, from the firm's own records: " + first.line);
-      ok(first.manage === "Manage" && first.ph === "Tell DELA what you need help with..." && first.row.join("|") === "Add|Talk|Record my screen|Improve my request|Send" && first.sendRight, "one message box with Add, Talk, Record my screen, Improve my request and Send (Stacey 2026-11-24: the last two are buttons of their own): " + first.row.join("|"));
+      ok(first.line === "No firm profile yet · No playbooks selected" || first.line === "Firm profile in use · No playbooks selected", "Conversation context says in one line what Dela AI reads, from the firm's own records: " + first.line);
+      ok(first.manage === "Manage" && first.ph === "Tell Dela AI what you need help with..." && first.row.join("|") === "Add|Talk|Record my screen|Improve my request|Send" && first.sendRight, "one message box with Add, Talk, Record my screen, Improve my request and Send (Stacey 2026-11-24: the last two are buttons of their own): " + first.row.join("|"));
       ok(first.lock === "Never enter sensitive data: SSNs, account numbers, health details, passwords. Client names and case facts are fine.", "the line under the box is Stacey's client information rule, in the mockup's place");
       ok(first.usage1.startsWith("View details#false#") && first.usage1.split("#")[2].length > 10 && first.usage1.endsWith("#AI usage:"), "the first screen shows AI usage: View details in the same strip, as the conversation does (Stacey 2026-11-23); the number is kept for screen readers: " + first.usage1);
       ok(first.startH === "Not sure where to start?" && first.starts.join("|") === "Find work to delegate|Create a playbook|Improve a process", "three ways to start: " + first.starts.join("|"));
@@ -438,7 +438,7 @@ async function makeMember(bd, side, plan) {
       await s.page.keyboard.press("Escape");
       ok((await sr77(`return r.querySelector("#dw-add").getAttribute("aria-expanded") + "|" + getComputedStyle(r.querySelector("#dw-add-list")).display + "|" + (r.activeElement || {}).id`)) === "false|none|dw-add", "Escape closes the list and the Add button has the focus again");
       await dela(s.page).locator("#dw-add-improve").click();
-      ok(await sr77(`return getComputedStyle(r.querySelector("#dw-improve")).display !== "none" && /Uses 1 DELA action/.test(r.querySelector("#dw-improve").textContent) && r.querySelector("#dw-add-improve").getAttribute("aria-expanded") === "true"`), "the button Improve my request opens its line with what it costs, before anything is used");
+      ok(await sr77(`return getComputedStyle(r.querySelector("#dw-improve")).display !== "none" && /Uses 1 Dela AI action/.test(r.querySelector("#dw-improve").textContent) && r.querySelector("#dw-add-improve").getAttribute("aria-expanded") === "true"`), "the button Improve my request opens its line with what it costs, before anything is used");
       await dela(s.page).locator("#dw-add-improve").click();
       ok(await sr77(`return getComputedStyle(r.querySelector("#dw-improve")).display === "none"`), "a second click closes it");
       // Step 79: screenshots are uploaded right in the message box and attached to the message
@@ -454,24 +454,24 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-cap-record").click();
       await waitFor(s.page, "Record a process", 15000);
       ok(true, "Record my screen opens the recorder");
-      await click(s.page, "Ask DELA");
+      await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context", 15000);
       await dela(s.page).locator("#dw-add").click();
       await dela(s.page).locator("#dw-cap-scribe").click();
       await waitFor(s.page, "Read the guide", 15000);
       ok(true, "Import from Scribe in the Add list opens the Scribe import");
-      await click(s.page, "Ask DELA");
+      await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context", 15000);
       // The three starting cards go where they say
       await dela(s.page).locator("#dw-start-create").click();
-      await waitFor(s.page, "Draft it with DELA", 15000);
+      await waitFor(s.page, "Draft it with Dela AI", 15000);
       ok(true, "Create a playbook opens a new document");
-      await click(s.page, "Ask DELA");
+      await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context", 15000);
       // "Chats & pages": the earlier chats and the workspace pages
       await dela(s.page).locator("#dw-pages").click();
       const pg = await sr77(`return { chats: r.querySelectorAll("#dw-pages-list .dw-chat").length, kept: r.querySelector("#chat-kept").textContent, items: [...r.querySelectorAll("#dw-pages-list .dw-item")].map((x) => x.textContent.trim()), right: r.querySelector("#dw-pages-list").getBoundingClientRect().right <= r.querySelector(".dw-wrap").getBoundingClientRect().right + 2 }`);
-      ok(pg.chats >= 1 && pg.kept === "Chats and drafts remain separate records. Starting a new chat does not delete previous work." && pg.items[0] === "My playbooks" && pg.items[pg.items.length - 1] === "DELA instructions" && pg.right, "Chats & pages lists the earlier chats, says a new chat deletes nothing, and lists the workspace pages: " + pg.items.join(", "));
+      ok(pg.chats >= 1 && pg.kept === "Chats and drafts remain separate records. Starting a new chat does not delete previous work." && pg.items[0] === "My playbooks" && pg.items[pg.items.length - 1] === "Dela AI instructions" && pg.right, "Chats & pages lists the earlier chats, says a new chat deletes nothing, and lists the workspace pages: " + pg.items.join(", "));
       await s.page.mouse.click(5, 400);
       ok((await sr77(`return getComputedStyle(r.querySelector("#dw-pages-list")).display`)) === "none", "a click elsewhere closes the list");
       // Step 78 (Stacey 2026-11-23: "only show the most recent 3-5 ... the user can still pull in older context items easily"):
@@ -517,16 +517,16 @@ async function makeMember(bd, side, plan) {
           ctxLine: q("#dw-ctx-line").textContent, sel: [...r.querySelectorAll("#aw-using .dw-srcsel b")].map((x) => x.textContent), manage: q("#dw-manage").textContent.trim(), next: q("#dw-next-h").textContent + "|" + q("#dw-next-p").textContent,
           under: b(".dw-2 .composer").top >= b(".dw-msgs").bottom - 2, ph: q("#dw-msg").placeholder, usage: q(".dw-usage").innerText + "#" + q("#dw-usage-link").textContent + "#" + Math.round(b("#dw-lock").height), newBg: cs("#chat-new", "backgroundColor"), meBg: cs(".dw-turn.me .msg.user", "backgroundColor"), okBg: q(".dw-tasks.ok h3") ? cs(".dw-tasks.ok h3", "backgroundColor") : "", nextBg: cs("#aw-next", "backgroundColor"), side: b(".dw-conv").right <= b("#aw-using").left + 1 };`);
       ok(!going.hero && !going.starts && !going.top && going.me === "Which intake steps could a freelancer do?" && going.meRight && going.av >= 1, "the member's words sit at the right in a blue bubble with their initials; the band and cards are gone");
-      ok(going.text.startsWith("Based on your intake process") && !going.all.includes("TASK:") && /New client intake/.test(going.bar) && /Version \d+ · Approved/.test(going.bar) && going.bar.includes("View source"), "DELA's answer names the playbook it used, with its version and View source: " + going.bar);
-      ok(going.okH === "Tasks that can be delegated" && going.okRows.join("|") === "Run the conflict search" && going.chips.includes("Source: Step 1") && !going.all.includes("A step that is not there") && !going.all.includes("Not attached"), "the tasks DELA named are listed with the real step each comes from; a step or a playbook that does not exist is never shown: " + JSON.stringify([going.okRows, going.keepRows, going.chips]));
-      ok(going.acts.includes("Review delegation tasks") && going.acts.includes("Correct DELA's understanding"), "the next steps sit under the answer: " + going.acts.join(", "));
-      ok(going.ctxLine === "The sources DELA can use for this conversation." && going.sel.length === 1 && /New client intake/.test(going.sel[0]) && going.manage === "Manage sources", "the context card shows only what is selected, and Manage sources: " + JSON.stringify(going.sel));
+      ok(going.text.startsWith("Based on your intake process") && !going.all.includes("TASK:") && /New client intake/.test(going.bar) && /Version \d+ · Approved/.test(going.bar) && going.bar.includes("View source"), "Dela AI's answer names the playbook it used, with its version and View source: " + going.bar);
+      ok(going.okH === "Tasks that can be delegated" && going.okRows.join("|") === "Run the conflict search" && going.chips.includes("Source: Step 1") && !going.all.includes("A step that is not there") && !going.all.includes("Not attached"), "the tasks Dela AI named are listed with the real step each comes from; a step or a playbook that does not exist is never shown: " + JSON.stringify([going.okRows, going.keepRows, going.chips]));
+      ok(going.acts.includes("Review delegation tasks") && going.acts.includes("Correct Dela AI's understanding"), "the next steps sit under the answer: " + going.acts.join(", "));
+      ok(going.ctxLine === "The sources Dela AI can use for this conversation." && going.sel.length === 1 && /New client intake/.test(going.sel[0]) && going.manage === "Manage sources", "the context card shows only what is selected, and Manage sources: " + JSON.stringify(going.sel));
       ok(going.next.startsWith("What happens next?|Review the suggested tasks") && going.next.includes("Nothing is published or shared until you decide to proceed."), "What happens next says what to do and that nothing is published");
       ok(going.under && going.ph === "Ask a follow-up or describe the next step..." && going.usage.includes("AI usage:") && going.usage.split("#")[1] === "View details" && Number(going.usage.split("#")[2]) < 90 && going.side, "the message box is under the messages, with the safety line and AI usage in one strip");
       ok(going.newBg === "rgb(146, 35, 70)" && going.meBg === "rgb(220, 235, 251)" && going.okBg === "rgb(227, 244, 234)" && going.nextBg === "rgb(253, 241, 228)", "the colors are the mockup's: dark red New chat, blue bubble, green task heading, peach What happens next: " + JSON.stringify([going.newBg, going.meBg, going.okBg, going.nextBg]));
       await s.page.screenshot({ path: path.join(SHOTS, "78-ask-dela-conversation.png"), fullPage: true });
       await dela(s.page).locator("#dw-correct").click();
-      ok((await dela(s.page).locator("#dw-msg").inputValue()).startsWith("That is not quite right. Correction: ") && (await sr77(`return (r.activeElement || {}).id`)) === "dw-msg", "Correct DELA's understanding puts a start in the message box and sends nothing");
+      ok((await dela(s.page).locator("#dw-msg").inputValue()).startsWith("That is not quite right. Correction: ") && (await sr77(`return (r.activeElement || {}).id`)) === "dw-msg", "Correct Dela AI's understanding puts a start in the message box and sends nothing");
       await dela(s.page).locator("#dw-msg").fill("");
       // The sources are kept with the answer: they are there again after the page is opened anew
       await s.page.reload();
@@ -547,14 +547,14 @@ async function makeMember(bd, side, plan) {
       await click(s.page, "Open My playbooks");
       // Screen 2: My Playbooks
       t = await waitFor(s.page, "Playbook library");
-      ok(t.includes("My Playbooks") && t.includes("Selected for DELA") && t.includes("Don't have an approved playbook?") && t.includes("+ Create playbook") && t.includes("View versions & history"), "My Playbooks has the table, what is selected for DELA and the way to start without a playbook");
+      ok(t.includes("My Playbooks") && t.includes("Selected for Dela AI") && t.includes("Don't have an approved playbook?") && t.includes("+ Create playbook") && t.includes("View versions & history"), "My Playbooks has the table, what is selected for Dela AI and the way to start without a playbook");
       await dela(s.page).locator(".dw-table tbody tr").first().waitFor({ timeout: 10000 });
       ok((await dela(s.page).locator(".dw-table thead th").allInnerTexts()).map((x) => x.trim()).join("|") === "Playbook|Owner role|Version|Status|Action", "the table has the mockup's five columns");
-      ok((await dela(s.page).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask DELA / My Playbooks Library" && s.page.url().includes("ws=playbooks"), "the top bar reads Ask DELA / My Playbooks Library and the page has its own address: " + s.page.url());
+      ok((await dela(s.page).locator(".top .where").innerText()).replace(/\s+/g, " ").trim() === "Ask Dela AI / My Playbooks Library" && s.page.url().includes("ws=playbooks"), "the top bar reads Ask Dela AI / My Playbooks Library and the page has its own address: " + s.page.url());
       await dela(s.page).getByRole("group", { name: "Show" }).getByRole("button", { name: "Approved", exact: true }).click();
       await s.page.waitForTimeout(300);
       const apTags = (await dela(s.page).locator(".dw-table tbody .dw-tag").allInnerTexts()).map((x) => x.trim());
-      ok(apTags.length >= 1 && apTags.every((x) => x === "Approved") && await dela(s.page).getByRole("button", { name: /^Selected for DELA$|^Remove .* from DELA's working context$/ }).count() >= 1, "the Approved filter keeps approved playbooks, and the selected one says so: " + apTags.join(","));
+      ok(apTags.length >= 1 && apTags.every((x) => x === "Approved") && await dela(s.page).getByRole("button", { name: /^Selected for Dela AI$|^Remove .* from Dela AI's working context$/ }).count() >= 1, "the Approved filter keeps approved playbooks, and the selected one says so: " + apTags.join(","));
       await dela(s.page).locator("#dw-search").fill("zzzz nothing");
       await waitFor(s.page, "No playbook fits. Try another filter or fewer words.");
       await dela(s.page).locator("#dw-search").fill("");
@@ -565,7 +565,7 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-pages").click();
       await dela(s.page).locator("#dw-instr").click();
       t = await waitFor(s.page, "How context is used");
-      ok(t.includes("DELA Instructions & Firm Context") && t.includes("Assignment context") && t.includes("Propose a new instruction") && t.includes("Missing or conflicting information") && t.includes("Scope: Firm") && !t.includes("← Back to the chat"), "DELA instructions is a page with four tabs, the scope on each line and the two cards at the right");
+      ok(t.includes("Dela AI Instructions & Firm Context") && t.includes("Assignment context") && t.includes("Propose a new instruction") && t.includes("Missing or conflicting information") && t.includes("Scope: Firm") && !t.includes("← Back to the chat"), "Dela AI instructions is a page with four tabs, the scope on each line and the two cards at the right");
       const before75 = (await sql("select count(*)::int n from firm_rules where status = 'proposed'"))[0].n;
       await dela(s.page).locator("#rule-new").fill("Confirm dates with the exact time zone before scheduling.");
       await dela(s.page).locator("#rule-go").click();
@@ -590,9 +590,9 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-queue .dw-qrow").first().waitFor({ timeout: 10000 });
       ok(t.includes("Decisions, Blockers & Work Progress") && s.page.url().includes("ws=decisions") && await dela(s.page).getByRole("group", { name: "Show" }).getByRole("button").count() === 6, "the decision queue is a page with its own address and six filters");
       await dela(s.page).getByRole("group", { name: "Show" }).getByRole("button", { name: /^Needs decision/ }).click();
-      await dela(s.page).locator("#dw-queue .dw-qrow", { hasText: "A DELA instruction is proposed" }).first().click();
+      await dela(s.page).locator("#dw-queue .dw-qrow", { hasText: "A Dela AI instruction is proposed" }).first().click();
       t = await text(s.page);
-      ok(t.includes("Decision details") && (await dela(s.page).locator("#dw-q-next").innerText()).includes("DELA does not follow it until it is approved.") && t.includes("Authorized resolver") && (await dela(s.page).locator("#dw-q-go").innerText()) === "Open DELA instructions" && t.includes("Event history"), "a proposed instruction waits in the queue with its next step and who resolves it");
+      ok(t.includes("Decision details") && (await dela(s.page).locator("#dw-q-next").innerText()).includes("Dela AI does not follow it until it is approved.") && t.includes("Authorized resolver") && (await dela(s.page).locator("#dw-q-go").innerText()) === "Open Dela AI instructions" && t.includes("Event history"), "a proposed instruction waits in the queue with its next step and who resolves it");
       await dela(s.page).locator("#dw-q-go").click();
       await waitFor(s.page, "How context is used");
       ok(await dela(s.page).locator("#rules-filter").inputValue() === "proposed", "the item opens the place where it is resolved");
@@ -618,7 +618,7 @@ async function makeMember(bd, side, plan) {
       // The line under the message box follows the client information switch: with it off, client names are not invited
       await sql("update feature_switches set state = 'off' where key = 'client_details_allowed'; select 1");
       const s2 = await open(browser, 2200, { width: 1500, height: 950 });
-      await click(s2.page, "Ask DELA");
+      await click(s2.page, "Ask Dela AI");
       await waitFor(s2.page, "Conversation context");
       const lock2 = await dela(s2.page).locator("#dw-lock").innerText();
       ok(lock2.includes("Never enter sensitive data") && !lock2.includes("are fine") && lock2.includes("Leave out client names and case details too."), "with the client details switch off, the line under the box does not say client names are fine: " + lock2);

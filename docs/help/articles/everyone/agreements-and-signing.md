@@ -7,13 +7,13 @@ kind: article
 switch: engagements
 screen: ""
 sort: 13
-summary: When an attorney chooses a proposal, DELA writes the agreement from fixed terms. Both sides read it, sign by typing their name, and the job can start.
+summary: When an attorney chooses a proposal, Dela AI writes the agreement from fixed terms. Both sides read it, sign by typing their name, and the job can start.
 ---
 ## What this guide covers
 How the agreement is made, how to sign, how to change it, and what you need before signing.
 
 ## What it is
-The **agreement** is the contract for one job. DELA fills it in from the gig, the proposal and a fixed set of terms. DELA's AI never edits the terms.
+The **agreement** is the contract for one job. Dela AI fills it in from the gig, the proposal and a fixed set of terms. Dela AI never edits the terms.
 
 ## Why you would use it
 Both sides know exactly what is included, the price, the milestones and the deadlines, before any work or money moves.

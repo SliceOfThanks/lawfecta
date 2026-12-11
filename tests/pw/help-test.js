@@ -62,7 +62,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
     ok(!t.includes("Freelancer quick start") && !t.includes("For freelancers"), "no freelancer guide shows in the attorney workspace");
     ok(t.includes("For attorneys") && t.includes("Post a gig") && t.includes("The Library and the four document types") && t.includes("Record a process"), "wave 3: the attorney guides are listed under For attorneys");
     ok(!t.includes("Webhooks (advanced)"), "a guide for a feature that is off (webhooks) does not show");
-    ok(t.includes("Contact the Lawfecta Team") && t.includes("Sensitive data: what never goes in DELA"), "the old Help links and the sensitive data rule stay under the guides");
+    ok(t.includes("Contact the Lawfecta Team") && t.includes("Sensitive data: what never goes in Dela AI"), "the old Help links and the sensitive data rule stay under the guides");
     await shot(p, "help-center-attorney");
     // Search
     await dela(p).locator("#hc-q").fill("refund");

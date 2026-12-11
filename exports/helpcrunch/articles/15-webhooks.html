@@ -14,12 +14,12 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 .tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
 .nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
 .pics li{margin:4px 0}
-</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="14-dela-in-chatgpt-claude.html">Previous</a> &nbsp; <a href="16-fees-minimums-refunds.html">Next ›</a></span></p><h1>Webhooks (advanced)</h1><div class="card"><div class="fields"><b>Category</b><span>Platform Overview</span><b>Section</b><span>DELA&#x27;s AI</span><b>Article title</b><span>Webhooks (advanced)</span><b>Short description</b><span>Webhooks send a signed notice to your own system when something happens in DELA, so you can connect DELA to the tools you already use.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
-<p>What a webhook is, how to add one, and how DELA delivers it.</p>
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="14-dela-in-chatgpt-claude.html">Previous</a> &nbsp; <a href="16-fees-minimums-refunds.html">Next ›</a></span></p><h1>Webhooks (advanced)</h1><div class="card"><div class="fields"><b>Category</b><span>Platform Overview</span><b>Section</b><span>Dela AI&#x27;s AI</span><b>Article title</b><span>Webhooks (advanced)</span><b>Short description</b><span>Webhooks send a signed notice to your own system when something happens in Dela AI, so you can connect Dela AI to the tools you already use.</span><b>For</b><span>Every member</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+<p>What a webhook is, how to add one, and how Dela AI delivers it.</p>
 <h2>What it is</h2>
-<p>A <strong>webhook</strong> is an https address in your own system (or a tool like Zapier) that DELA calls when something happens, for example a new proposal or an accepted milestone. Each call is signed with a DELA-Signature header so you can check it came from DELA.</p>
+<p>A <strong>webhook</strong> is an https address in your own system (or a tool like Zapier) that Dela AI calls when something happens, for example a new proposal or an accepted milestone. Each call is signed with a DELA-Signature header so you can check it came from Dela AI.</p>
 <h2>Why you would use it</h2>
-<p>Connect DELA to your practice management, accounting or task tools without copying things by hand.</p>
+<p>Connect Dela AI to your practice management, accounting or task tools without copying things by hand.</p>
 <h2>How to use it</h2>
 <ol>
 <li>Open <strong>Settings</strong> and find <strong>Advanced: webhooks</strong>.<p><img src="../images/webhooks-1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/webhooks/1.png" alt="Advanced: webhooks" width="640"><br><em>Advanced: webhooks</em></p></li>
@@ -27,7 +27,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <li>Check the DELA-Signature header in your system.</li>
 </ol>
 <h2>The goal</h2>
-<p>Your other tools update themselves when things change in DELA.</p>
+<p>Your other tools update themselves when things change in Dela AI.</p>
 <h2>Use it to full capacity</h2>
 <ul>
 <li>Higher plans allow more webhook addresses.</li>
@@ -43,7 +43,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 </ul>
 <h2>Related</h2>
 <ul>
-<li><strong>Use DELA from ChatGPT or Claude</strong></li>
+<li><strong>Use Dela AI from ChatGPT or Claude</strong></li>
 </ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../images/webhooks-1.png" download>webhooks-1.png</a> (Advanced: webhooks)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="14-dela-in-chatgpt-claude.html">Previous</a> &nbsp; <a href="16-fees-minimums-refunds.html">Next ›</a></span></p></main><script>
 function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
 try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}

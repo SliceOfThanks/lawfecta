@@ -29,6 +29,12 @@ Log in as the owner.
 
 1. Go to: https://www.lawfecta.co/login and ask me to log in as the owner.
 
+1b. Open the Library that holds the test playbooks. Your own Library is empty on purpose, so the test uses "DELA Test Attorney".
+Go to: https://www.lawfecta.co/dela?tab=library
+Find: if the menu on the left shows Freelancer items ("Work", "Earnings"), first click "Attorney" in the workspace switch at the top of that menu. Then scroll to the bottom of the Library page, under the list of playbooks, to the box labelled "Library".
+Do: in the "Library" box, choose "DELA Test Attorney".
+Expect: the list of playbooks fills in, with names such as "ENG-03". Stay in this Library for every step below. If a step sends you back to "My library", choose "DELA Test Attorney" again.
+
 2. "Browse by area" lists only areas that hold playbooks.
 Go to: https://www.lawfecta.co/dela?tab=library
 Find: the list titled "Browse by area", at the left of the page under the "Playbooks" and "Files" tabs.
@@ -74,7 +80,7 @@ Expect: with "Matter management" chosen, "Source files (optional)" shows a list 
 10. DELA suggests an area from the same list.
 Find: the box labelled "Area" near the top of the same page.
 Do: choose "Choose an area" (the first line) in the "Area" box so no area is chosen. Type this into the box labelled "Playbook title": TEST 113 Prepare a deposition binder
-Then find the choice "Draft with DELA" lower on the same page (its grey line says "Describe the process and add source files."), click it, and on the form that opens type this into the box labelled "Describe the task": Our paralegal prepares the binder for a deposition: gathers the exhibits, tabs them, makes the witness outline and sends the binder to the attorney two days before.
+Then find the choice "Draft with DELA" lower on the same page (its grey line says "Describe the process and add source files."), click it. If a card titled "Your firm profile for documents" opens first, choose "Solo" in the "Firm size" box, type "Litigation" in the "Practice areas" box, and click "Save and continue" at the bottom of that card; if a red line under the button names something missing, fix that and click again. Then, and on the form that opens type this into the box labelled "Describe the task": Our paralegal prepares the binder for a deposition: gathers the exhibits, tabs them, makes the witness outline and sends the binder to the attorney two days before.
 Then click the dark red button "Draft it with DELA". Wait up to 60 seconds.
 Expect: one of these two. Either the new draft opens with the "Area" box filled with one of the twelve names (most likely "Discovery & litigation") and a small label "Suggested by DELA" beside it. Or the draft opens with an empty "Area" box and the question "Which area fits this playbook?", a line that starts "DELA is not sure where this belongs:", two of the twelve names as buttons and "Choose another area"; if so, click "Discovery & litigation" if it is offered, otherwise click the first of the two buttons. Write in your report which of the two happened and which area was named.
 
