@@ -13,7 +13,7 @@ summary: The card "Can someone new follow this?" runs an independent review. A r
 How to run the independent review on a document, read what it found, fix a gap with Ask Dela AI, and set aside a finding that does not apply to your firm.
 
 ## What it is
-Dela AI has two AIs with two jobs. **Ask Dela AI** knows your firm and helps you write. The **independent review** knows nothing about your firm. It is given only this document's own text as last saved, the names of its sections, and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. It reads the page as a qualified person on their first day would, and reports what they could not do from the page alone. It changes nothing in your document.
+Dela AI has two readers with two jobs. **Ask Dela AI** knows your firm and helps you write. The **independent review** knows nothing about your firm. It is given only this document's own text as last saved, the names of its sections, and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. It reads the page as a qualified person on their first day would, and reports what they could not do from the page alone. It changes nothing in your document.
 
 ## Why you would use it
 - You know your firm too well to see what the page leaves out. The reviewer does not.
