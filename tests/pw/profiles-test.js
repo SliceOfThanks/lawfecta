@@ -706,13 +706,16 @@ async function waitFor(page, words, ms) {
         where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'; select 1`);
     s = await open(browser, 2501, "tab=profile");
     p = s.page;
+    try {
     t = await waitFor(p, "Updated from your public page:");
     ok((await dela(p).locator("#pf-pulled").innerText()).includes("Company or agency") && (await sql("select body->>'firm_name' f from member_profiles where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'"))[0].f === "Listing Law", "a box changed on the public page shows in the form, and the form says which: " + (await dela(p).locator("#pf-pulled").innerText()));
     ok((await dela(p).locator("#pf-two-way").innerText()).includes("This form and your public page always match") && !t.includes("Clearing a box here does not clear it"), "the Directory listing card says the two always match");
     await p.reload();
     t = await waitFor(p, "Every save updates your directory listing.");
     ok(!t.includes("Updated from your public page:"), "the line shows once, not on the next visit");
-    await sql("update feature_switches set state = 'off' where key in ('bd_profile_sync', 'profile_two_way'); select 1");
+    } finally {
+      await sql("update feature_switches set state = 'off' where key in ('bd_profile_sync', 'profile_two_way'); select 1");
+    }
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

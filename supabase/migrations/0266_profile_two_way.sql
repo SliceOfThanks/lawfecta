@@ -20,7 +20,7 @@ $$;
 -- while a save is on its way to the public page. Never sends anything to the website.
 create or replace function dela_profile_listing_pull(p_person uuid, p_side text, p_version int, p_changes jsonb, p_snapshot jsonb, p_missing jsonb, p_score int) returns jsonb
 language plpgsql set search_path = public, extensions, pg_temp as $$
-declare mp member_profiles; v_keys text[];
+declare mp member_profiles; v_keys text[]; v_before jsonb;
 begin
   if p_side not in ('attorney', 'freelancer') then return jsonb_build_object('ok', false, 'reason', 'bad_side'); end if;
   if jsonb_typeof(coalesce(p_changes, '{}')) <> 'object' or jsonb_typeof(coalesce(p_snapshot, '{}')) <> 'object' then return jsonb_build_object('ok', false, 'reason', 'bad_request'); end if;
@@ -33,10 +33,12 @@ begin
     update member_profiles set bd_snapshot = p_snapshot where person_id = p_person and side = p_side;
     return jsonb_build_object('ok', true, 'version', mp.version, 'changed', 0);
   end if;
+  -- What the replaced boxes said before, kept in the audit history so a wrong change can be put back (AI review issue 49)
+  select coalesce(jsonb_object_agg(k, coalesce(mp.body->k, 'null'::jsonb)), '{}') into v_before from unnest(v_keys) k;
   update member_profiles set body = body || p_changes, bd_snapshot = p_snapshot, version = version + 1, updated_at = now(),
     missing = coalesce((select array_agg(x) from jsonb_array_elements_text(coalesce(p_missing, '[]')) x), '{}'), score = coalesce(p_score, score)
   where person_id = p_person and side = p_side returning * into mp;
-  perform dela_audit('system', null, 'profile_listing_pull', 'profile', p_person::text || ':' || p_side, jsonb_build_object('version', mp.version, 'fields', to_jsonb(v_keys)));
+  perform dela_audit('system', null, 'profile_listing_pull', 'profile', p_person::text || ':' || p_side, jsonb_build_object('version', mp.version, 'fields', to_jsonb(v_keys), 'before', v_before));
   return jsonb_build_object('ok', true, 'version', mp.version, 'changed', cardinality(v_keys), 'state', dela_profile_refresh(p_person, p_side));
 end $$;
 

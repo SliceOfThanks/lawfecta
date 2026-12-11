@@ -5462,7 +5462,8 @@
     sec("basics");
     card.appendChild(h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." }));
     // Step 116: boxes that were changed on the public page since the form was last open
-    if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same." }));
+    if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
+    if (r.two_way && r.listing_held) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-held", text: "A change on your public page was not copied into this form, because it looks like it holds sensitive or client information. Open your public page and take it out." }));
     // Change the photo right here (Stacey 2026-11-05)
     // Step 18 part 3: the picture is the member's own photo, else a ready-made picture they chose, else the listing's photo
     var av = r.avatars && r.avatars.base ? r.avatars : { base: "", files: [] };
@@ -5584,7 +5585,7 @@
       var bdw = toListing ? { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "DELA is not allowed to change listings yet." : r.bd_error) + " Your profile is saved." }[r.bd_state] : "";
       if (bdw) card.appendChild(h("p", { class: "small muted", text: bdw }));
       // Step 116 (Stacey 2026-12-11): with profile_two_way the form and the public page reflect one another
-      if (toListing) card.appendChild(h("p", { class: "small muted", id: "pf-two-way", text: r.two_way ? "This form and your public page always match: a change saved in either place shows in the other, and a box you clear here is cleared on your listing." : "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
+      if (toListing) card.appendChild(h("p", { class: "small muted", id: "pf-two-way", text: r.two_way ? "This form and your public page always match: a change saved in either place shows in the other. After you clear a box and save, check your public page, and tell the Lawfecta Team in Help if it is still there." : "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
     }
     // The Save button says where the change goes (UX review R02)
     var save = h("button", { class: "blue" }, toListing ? "Save and update my directory listing" : "Save");

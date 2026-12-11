@@ -3175,7 +3175,11 @@ async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap): Promise<Rec
   const site = await setting(ctx, "site.url", "");
   const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bdMemberId);
   if (!m.ok) return null;
-  const got = fromBd(m.data as Record<string, unknown>, map, site) as Record<string, unknown>;
+  // The website's own editor writes formatted text (HTML). Only its words come into DELA: tags and scripts are
+  // taken out here, before anything is compared or stored (AI review issue 49).
+  const rec: Record<string, unknown> = {};
+  for (const bd of Object.values(map)) { const v = (m.data as Record<string, unknown>)[bd]; rec[bd] = typeof v === "string" ? htmlToText(v, 3000) : v; }
+  const got = fromBd(rec, map, site) as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(map)) out[k] = got[k] ?? (TWO_WAY_LISTS.has(k) ? [] : "");
   return out;
@@ -3191,7 +3195,7 @@ function asListing(body: Record<string, unknown>, k: string): unknown {
   return typeof v === "string" && (k === "summary" || k === "experience" || k === "education") ? richPlain(v) : v;
 }
 // When the form opens: take what was edited on the public page. Returns the boxes it changed (their form names).
-async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, r: Record<string, any>, body: ReturnType<typeof normalizeProfile>): Promise<{ body: ReturnType<typeof normalizeProfile>; pulled: string[] }> {
+async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, r: Record<string, any>, body: ReturnType<typeof normalizeProfile>): Promise<{ body: ReturnType<typeof normalizeProfile>; pulled: string[]; held?: boolean }> {
   const same = { body, pulled: [] as string[] };
   if (!r.exists || !s.bd_member_id || !await listingHere(ctx, s.person_id, s.side)) return same;
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "bd_profile_sync", p_person: s.person_id }).catch(() => false)) return same;
@@ -3211,11 +3215,20 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
     if (snap ? !sameWords(now[k], snap[k]) : sameWords(mine, "")) changes[k] = now[k];
   }
   if (!Object.keys(changes).length && snap && Object.keys(map).every((k) => sameWords(now[k], snap[k]))) return same;
+  // Words typed on the website never passed DELA's notice: text that looks like sensitive or client information is
+  // not copied in (the same check a save gets); the member is told, and the form stays as saved
+  const typed = Object.values(changes).map((v) => Array.isArray(v) ? v.join(", ") : String(v ?? "")).join("\n");
+  if (typed.trim() && messageLooksSensitive(typed).length) return { ...same, held: true };
   const next = normalizeProfile({ ...cur, ...changes });
   const picked: Record<string, unknown> = {};
   for (const k of Object.keys(changes)) picked[k] = (next as unknown as Record<string, unknown>)[k];
   const rd = readiness(next, await requiredFor(ctx, s.side));
   const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_pull", { p_person: s.person_id, p_side: s.side, p_version: r.version, p_changes: picked, p_snapshot: now, p_missing: rd.missing, p_score: rd.score }).catch(() => null);
+  if (u && !u.ok && u.reason === "changed") {
+    // Opened twice at the same moment (two tabs): answer with what is saved now, so this page has the right version
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (again?.ok) { r.version = again.version; r.missing = again.missing; r.score = again.score; return { body: normalizeProfile(again.body), pulled: [] }; }
+  }
   if (!u?.ok || !u.changed) return same;
   r.version = u.version; r.missing = rd.missing; r.score = rd.score;
   if (u.state) r.state = u.state;
@@ -3232,10 +3245,10 @@ async function profileGet(ctx: Ctx) {
   let body = normalizeProfile(r.body);
   // Step 116: what was edited on the public page comes into the form (switch profile_two_way)
   const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: s.person_id }).catch(() => false);
-  let pulled: string[] = [];
+  let pulled: string[] = [], pullHeld = false;
   if (twoWay) {
     const lp = await listingPull(ctx, s, r, body).catch((e) => { console.error("listing_pull", String(e).slice(0, 120)); return null; });
-    if (lp) { body = lp.body; pulled = lp.pulled; }
+    if (lp) { body = lp.body; pulled = lp.pulled; pullHeld = lp.held === true; }
   }
   // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
   // unless the member uploaded one in DELA, chose a ready-made picture, or removed their photo (those are never replaced)
@@ -3270,7 +3283,7 @@ async function profileGet(ctx: Ctx) {
   // Stacey 2026-12-01: the "Your articles" card on the profile editor, with the same links as the profile's Articles tab
   const articlesOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const articleCard = articlesOn ? { articles_on: true, ...(await articleLinks(ctx, s.person_id)) } : { articles_on: false };
-  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per

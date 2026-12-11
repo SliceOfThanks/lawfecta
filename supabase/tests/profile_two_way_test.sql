@@ -27,7 +27,7 @@ begin
   perform t_ok((r->>'ok')::boolean and (r->>'changed')::int = 1 and (r->>'version')::int = 4, 'a change moves the version');
   perform t_ok((select body->>'headline' = 'From the website' and body->>'city' = 'Austin' and missing = array['summary'] and score = 40 and bd_state = 'done' from member_profiles where person_id = a), 'the body, missing and score');
   perform t_ok((select count(*) from jobs where kind = 'bd_profile_push') = n, 'nothing is sent to the website');
-  perform t_ok(exists (select 1 from audit_log where action = 'profile_listing_pull' and object_id = a::text || ':freelancer'), 'the change is in the audit history');
+  perform t_ok(exists (select 1 from audit_log where action = 'profile_listing_pull' and object_id = a::text || ':freelancer' and detail->'before'->>'headline' = 'Mine'), 'the change and the wording it replaced are in the audit history');
   -- An older version, or a save on its way: refused
   perform t_ok(dela_profile_listing_pull(a, 'freelancer', 3, '{"headline":"Late"}', '{}', '[]', 0)->>'reason' = 'changed', 'an older version is refused');
   update member_profiles set bd_state = 'waiting' where person_id = a;

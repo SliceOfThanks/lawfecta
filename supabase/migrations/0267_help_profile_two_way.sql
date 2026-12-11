@@ -10,7 +10,7 @@ You have one profile. You can change it in two places: the profile form in DELA,
 ## Why you would use it
 - You never have to type the same thing twice.
 - Attorneys and visitors always see what you last saved.
-- You can take something off your public page by clearing the box on the form.
+- You can take something off your public page by clearing the box on the form and saving.
 
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). The form opens with what your public page shows now.
@@ -23,12 +23,14 @@ You have one profile. You can change it in two places: the profile form in DELA,
 One profile that reads the same everywhere, without extra work.
 
 ## Use it to full capacity
-- Clear a box on the form and save to remove it from your public page.
+- Clear a box on the form and save to remove it from your public page. Open your public page after to check, and tell the Lawfecta Team in **Help** if it is still there.
 - Use the "✦" helpers on the form to draft your text, then save once.
 
 ## Rules and common mistakes
 - A change shows in the other place only after you save it.
 - Bold text and pictures you add on the form stay on the form. Your public page shows the words.
+- If you change your About, Experience or Education on your public page, the form takes the new words, and the bold text and pictures in that box on the form are replaced by them.
+- Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens.
 - For freelancers and agencies, your phone, website, LinkedIn address and booking link are never shown on your public page.
 - Your photo and your categories follow their own rules and are not changed by this.
 - Your profile is public. Do not include confidential client information, client names or case details.
