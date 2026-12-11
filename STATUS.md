@@ -10,7 +10,8 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
-## Step 112, 2026-12-10: fix, a playbook under "Ready to use" opens on its approved version (branch claude/zealous-goldberg-j794d0; no migration; page code and server function)
+## Step 112, 2026-12-10: fix, a playbook under "Ready to use" opens on its approved version, RELEASED (code_version eeb731b, api function 214, no migration, GitHub Tests run 48474351599, release record 15), branch claude/zealous-goldberg-j794d0
+- THE SITE NOW RUNS eeb731b: the Meetings release 55c2642 (branch claude/great-shannon-td7p01) plus this fix. Health ok. A chat that releases next must merge eeb731b first, or it undoes this fix.
 - Stacey 2026-12-10: "New Family Law Client Intake After Signature" (ENG-03) shows as ready to use in the Library and opens as a draft.
 - Cause 1: approved version 3 was saved before the document standard; version 4 is the "Converted to the document standard" draft. approvedView (supabase/functions/api/app.ts) sent an approved version only in the current format, so the page had none and opened the draft, with no "Approved version" tab. On the site 3 playbooks are in this state: ENG-03 and DOC-01 (the owner's firm) and INT-01 "Test SOP: Agency intake".
 - Cause 2: openPlaybook kept the last view for the playbook opened last, so Drafts then "Ready to use" opened the draft again.
