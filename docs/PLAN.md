@@ -8,7 +8,11 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
-## Newest (2026-12-11): step 116, the profile form and the public page always match (migrations 0266, 0267; server function and page code). RELEASED behind profile_two_way on "Access list"
+## Newest (2026-12-11): step 117, a freelancer's categories match between the profile form and the public page (migrations 0275, 0276; server function). RELEASE_LINE_117
+- Waiting on: the check file docs/tests/step-117-categories-two-way-chatgpt-prompt.md, then Claude reads bd_snapshot for member 2397 (PILOT_CHECKS 117-1).
+- Next if wanted: emptying the page's categories from the form; a steadier two-tabs test.
+
+## Earlier (2026-12-11): step 116, the profile form and the public page always match (migrations 0266, 0267; server function and page code). RELEASED behind profile_two_way on "Access list"
 Stacey 2026-12-11: build the 2027 one-profile item now. Testing: Stacey's check docs/tests/step-116-profile-two-way-chatgpt-prompt.md (test freelancer), then Claude reads the remembered copy of the public page to confirm the real website cleared the box, then Stacey sets the switch to Everyone. By hand: Stacey edits a test public page on the website and opens the form (PILOT_CHECKS 116-3). Needs work later: ask the member before a website edit replaces a formatted box; photo and categories are not part of the match.
 
 ## Newest (2026-12-11): step 115, one profile: every save updates the directory listing (migration 0265; server function and page code). RELEASED 2026-12-11 (code_version da878ea, api function 216, health ok)
