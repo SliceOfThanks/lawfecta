@@ -7,7 +7,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 
 
 ## Newest (2026-12-10): step 113, twelve Library areas, all on from the start (migrations 0245 and 0246, database only)
-Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same list for DELA's suggestion and the source files, existing IDs kept. Brief docs/briefs/step-113-twelve-library-areas.md. Built and tested on branch claude/festive-ritchie-677dzl. Release state: see STATUS.md.
+Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same list for DELA's suggestion and the source files, existing IDs kept. Brief docs/briefs/step-113-twelve-library-areas.md. RELEASED 2026-12-11 as 2e841c7 (switch library_areas on "Access list"). Testing: Stacey's ChatGPT check docs/tests/step-113-twelve-library-areas-chatgpt-prompt.md (owner login).
 2027 roadmap (Stacey 2026-12-10): revisit the area list after we see how firms use it; let attorneys create their own areas. Turning single areas on or off already exists for the Library administrator (Library settings, "Areas").
 
 ## Newest (2026-12-10): step 112, a fix: a playbook under "Ready to use" opens on its approved version (page code and server function, no migration)
