@@ -7,6 +7,9 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## 2026-12-11: switch library_areas set to Everyone (Stacey's words in chat)
+Set with dela_admin_set_switch as the owner, so it has its own history and audit rows. library_sources and library_checklists stay on the access list.
+
 ## 2026-12-11: THE SITE NOW RUNS 8e0fe2c (release record 24)
 Step 113 fix on top of dccc4b5: a page opened again keeps the workspace chosen last (browser memory per website member; links with side= keep their switch card); the firm profile for documents shows why a save failed under the button. No migrations. A chat that releases next must include 8e0fe2c.
 
