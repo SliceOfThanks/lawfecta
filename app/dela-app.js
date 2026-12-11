@@ -5218,6 +5218,7 @@
     if (!att && r.settings.documents_on) panels["public"].appendChild(section(docsCard(), "sec-docs"));
     if (!att && r.prepared_posts) panels["public"].appendChild(section(preparedPostsCard(r.prepared_posts, r.prepared_posts_write), "sec-prepared"));
     if (!att && r.articles_on) panels["public"].appendChild(section(articlesEditCard(r), "sec-articles"));
+    if (!att && r.promotions_on) panels["public"].appendChild(section(promotionsEditCard(r), "sec-promotions"));
     // ----- Matching and verification (freelancer), firm and verification (attorney) -----
     var m = panels.match;
     m.appendChild(statusCard(st));
@@ -5879,7 +5880,7 @@
     website_failed: "Saved in DELA. The Lawfecta website did not answer, so the website does not show this version yet. Click Publish again in a few minutes.",
     take_down_failed: "The Lawfecta website did not answer, so the article is still up. Try again in a few minutes.",
     publish_busy: "DELA is already sending this article to the website. Wait a minute, then look at your list again.",
-    held_by_team: "The Lawfecta Team took this article down or changed it on the website, so it cannot be published from DELA. Ask the Lawfecta Team if you have questions.",
+    held_by_team: "The Lawfecta Team took this article down or did not approve it on the website, so it cannot be published from DELA. Ask the Lawfecta Team if you have questions.",
     website_changed: "The Lawfecta Team changed this article on the website. DELA now shows their version: open it, check it, then publish your changes.",
     too_many_uploads: "You have uploaded the most pictures allowed today. Try again tomorrow.",
     version_conflict: "This article changed somewhere else. Go back to your profile and open it again.", not_found: "This article is not there any more." };
@@ -5896,7 +5897,9 @@
     if (x.reason === "too_many_uploads" && x.max) return "You can upload up to " + x.max + " article pictures a day. Try again tomorrow.";
     return ART_ERR[x.reason] || failText(x);
   }
-  var ART_STATE = { published: ["Published", "ok"], draft: ["Draft", "held"], taken_down: ["Taken down", "held"], held: ["Held by the Lawfecta Team", "bad"] };
+  var ART_STATE = { published: ["Published", "ok"], waiting: ["Waiting for review", "held"], draft: ["Draft", "held"], taken_down: ["Taken down", "held"], held: ["Held by the Lawfecta Team", "bad"] };
+  // Step 117: what the member reads when an article goes to the Lawfecta Team for review
+  var ART_SENT = "Sent for review. The Lawfecta Team checks each article before it goes on the Lawfecta website and your profile. It shows as Published once they approve it.";
   function artLoad() { return api.get("/articles/mine").then(function (x) { if (x.ok) artEd.data = x; return x; }); }
   // "Your articles" on the Profile page, with the editor on: write, and the member's own list
   function articlesCardDela(r, card, see) {
@@ -5917,7 +5920,7 @@
           api.post("/articles/state", { id: a.id, action: action }).then(function (y) {
             btn.disabled = false;
             if (!y.ok) { msg.textContent = artErr(y); return; }
-            D.toast(app, action === "publish" ? "Published. It shows on your profile under Articles." : action === "take_down" ? "Taken down. It no longer shows on your profile or the website." : "Deleted.");
+            D.toast(app, action === "publish" ? (y.waiting ? ART_SENT : "Published. It shows on your profile under Articles.") : action === "take_down" ? "Taken down. It no longer shows on your profile or the website." : "Deleted.");
             artLoad().then(paint).catch(function (e) { msg.textContent = D.errorText(e.message); });
           }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e.message); });
         };
@@ -5925,7 +5928,7 @@
         // An article the Lawfecta Team hid or is reviewing on the website can only be deleted from DELA
         if (a.status !== "held") acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + a.title, onclick: function () { openArticleEditor(a.id); } }, "Edit"));
         if (a.status === "held") { /* no Publish: only the Team can put it back up */ }
-        else if (a.status === "published") { var td = h("button", { class: "ghost small", type: "button", "aria-label": "Take down " + a.title }, "Take down"); td.addEventListener("click", function () { act("take_down", td); }); acts.appendChild(td); }
+        else if (a.status === "published" || a.status === "waiting") { var td = h("button", { class: "ghost small", type: "button", "aria-label": "Take down " + a.title }, "Take down"); td.addEventListener("click", function () { act("take_down", td); }); acts.appendChild(td); }
         else { var pb = h("button", { class: "ghost small", type: "button", "aria-label": "Publish " + a.title }, a.status === "taken_down" ? "Publish again" : "Publish"); pb.addEventListener("click", function () { act("publish", pb); }); acts.appendChild(pb); }
         // Delete asks on the page itself, not in a browser pop-up
         var del = h("button", { class: "ghost small", type: "button", "aria-label": "Delete " + a.title }, "Delete"), sure = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;display:none" });
@@ -5937,7 +5940,8 @@
         acts.appendChild(del); acts.appendChild(sure);
         list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: a.title || "Untitled" }), " ", st[0] ? h("span", { class: "badge " + st[1], text: st[0] }) : null,
           h("div", { class: "small muted", text: (a.status === "published" && a.published_at ? "Published " + D.date(a.published_at) : "Changed " + D.date(a.updated_at)) + (a.imported ? ". Written on the website before DELA had its editor." : "") }),
-          a.status === "held" ? h("div", { class: "small muted", text: "The Lawfecta Team took this article down or is reviewing it on the website. Only the Team can put it back up." }) : null,
+          a.status === "held" ? h("div", { class: "small muted", text: "The Lawfecta Team took this article down or did not approve it on the website. Only the Team can put it back up." }) : null,
+          a.status === "waiting" ? h("div", { class: "small muted", text: "The Lawfecta Team checks each article before it goes on the Lawfecta website and your profile. It shows as Published once they approve it." }) : null,
           a.website_error ? h("div", { class: "small", style: "color:var(--bad,#b42318)", text: "The last change did not reach the Lawfecta website. Click Edit, then Publish changes, to try again." }) : null, msg), acts));
       });
     };
@@ -5956,7 +5960,9 @@
       var lim = x.limits || {}, imgs = {}; Object.keys(x.images || {}).forEach(function (k) { imgs[k] = x.images[k]; });
       var req = newId(), saving = false;
       el.appendChild(h("h1", { style: "margin:0 0 4px", text: a.id ? "Edit article" : "Write an article" }));
-      el.appendChild(h("p", { class: "muted", style: "margin:0 0 10px", text: a.status === "published" ? "This article is published on the Lawfecta website and on your profile under Articles. Your changes show there when you click \"Publish changes\"."
+      el.appendChild(h("p", { class: "muted", style: "margin:0 0 10px", text: a.status === "published" ? (x.review ? "This article is published on the Lawfecta website and on your profile under Articles. When you click \"Publish changes\", the Lawfecta Team checks your changes before they show there." : "This article is published on the Lawfecta website and on your profile under Articles. Your changes show there when you click \"Publish changes\".")
+        : a.status === "waiting" ? "This article is waiting for the Lawfecta Team's review. Click \"Publish changes\" to send your changes to the Team instead."
+        : x.review ? "Write it here. \"Publish\" sends it to the Lawfecta Team, who check it before it goes on the Lawfecta website and on your profile under Articles. \"Save draft\" keeps it in DELA only."
         : "Write it here. \"Publish\" puts it on the Lawfecta website and on your profile under Articles. \"Save draft\" keeps it in DELA only." }));
       var card = h("div", { class: "card" });
       var title = h("input", { type: "text", id: "art-title", maxlength: "200", style: "width:100%", value: a.title || "", placeholder: "For example: How I keep a discovery calendar from slipping" });
@@ -5997,8 +6003,9 @@
         prevBox.appendChild(h("h2", { style: "margin:4px 0", text: title.value.trim() || "Untitled" }));
         prevBox.appendChild(box.value.trim() ? mdRender(box.value, { images: imgs, videos: true }) : h("p", { class: "small muted", text: "Nothing yet." }));
       });
-      var pub = h("button", { class: "blue", type: "button", id: "art-publish" }, a.status === "published" ? "Publish changes" : "Publish");
-      var draft = a.status === "published" ? null : h("button", { class: "ghost", type: "button", id: "art-draft" }, "Save draft");
+      var live = a.status === "published" || a.status === "waiting";
+      var pub = h("button", { class: "blue", type: "button", id: "art-publish" }, live ? "Publish changes" : "Publish");
+      var draft = live ? null : h("button", { class: "ghost", type: "button", id: "art-draft" }, "Save draft");
       var anyway = h("button", { class: "ghost small", type: "button", id: "art-anyway", style: "display:none" }, "It is not client information, save");
       var cancel = h("button", { class: "ghost", type: "button", id: "art-cancel", onclick: function () { artGuard(closeArticleEditor); } }, "Cancel");
       var lastPublish = false;
@@ -6013,7 +6020,7 @@
           if (!y.ok) { say(artErr(y)); return; }
           dirty = false; artEd.data = null;
           var removed = y.removed ? " DELA removed " + y.removed.words + " from it. Contact details are against the Terms of Service." : "";
-          D.toast(app, (y.published ? "Published. It shows on your profile under Articles and on the Lawfecta website." : "Draft saved in DELA. It is not published.") + removed, !!y.removed);
+          D.toast(app, (y.waiting ? ART_SENT : y.published ? "Published. It shows on your profile under Articles and on the Lawfecta website." : "Draft saved in DELA. It is not published.") + removed, !!y.removed);
           closeArticleEditor();
         }).catch(function (e) { saving = false; pub.disabled = false; if (draft) draft.disabled = false; say(D.errorText(e.message)); });
       };
@@ -6066,6 +6073,28 @@
       if (r.articles_min_plan) card.appendChild(h("p", { class: "small", id: "pf-articles-plan", text: "Writing community articles on the Lawfecta website comes with the " + r.articles_min_plan + " membership or higher on the website." }));
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
         r.articles_min_plan ? h("a", { class: "btn small blue", id: "pf-articles-upgrade", href: r.articles_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website") : null, see));
+    }
+    return card;
+  }
+  // Step 112 (Stacey 2026-12-10): "Your promotions" on the profile editor. A promotion is a post on the Lawfecta website
+  // (DELA links to the website's own pages, as for articles); it shows on the profile under Promotions. Same plan rule
+  // on the server (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  function promotionsEditCard(r) {
+    var card = h("div", { class: "card" }, h("h2", { text: "Your promotions" }),
+      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Current promotions show on your profile under Promotions, usually within the hour, and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
+    var see = h("button", { class: "ghost small", type: "button", id: "pf-promotions-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "promotions"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my promotions on my profile");
+    if (r.promotions_write || r.promotions_manage) {
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+        r.promotions_write ? h("a", { class: "btn small blue", id: "pf-promotions-write", href: r.promotions_write, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
+        r.promotions_manage ? h("a", { class: "btn small ghost", id: "pf-promotions-manage", href: r.promotions_manage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null, see));
+      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
+    } else if (r.promotions_min_plan) {
+      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions on the Lawfecta website comes with the " + r.promotions_min_plan + " membership or higher on the website." }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+        h("a", { class: "btn small blue", id: "pf-promotions-upgrade", href: r.promotions_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website"), see));
+    } else {
+      card.appendChild(h("p", { class: "small muted", id: "pf-promotions-soon", text: "Adding a promotion from here is being set up. Your current promotions already show on your profile." }));
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
     }
     return card;
   }
@@ -13858,6 +13887,7 @@
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
+        promotionsOwn: !!x.promotions_own, promotionsWrite: x.promotions_write, promotionsManage: x.promotions_manage, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };

@@ -355,7 +355,9 @@ const deps = {
       ...made.filter((x) => x.post_id === "3").map((x) => ({ ...x, user_id: uid })), ...made.filter((x) => x.post_id !== "3"),
       ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
-      { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }] }); }
+      { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
+      // Step 112 (promotions-card-test.js): member 2702 has no promotion
+      .filter((x) => !(uid === "2702" && x.data_id === "7")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });
@@ -434,6 +436,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
   if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
+  // Step 117: the Team approves a post in Manage Posts (it goes live on the website)
+  if (url.pathname === "/test/bd-approve") { const row = bdArts.find((x) => x.post_id === url.searchParams.get("post_id")); if (row) row.post_status = "1"; return Response.json({ ok: !!row }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);
