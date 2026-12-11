@@ -2,6 +2,9 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-11): step 118a, Ask DELA builds a playbook as a conversation (switch dela_conversation, off; migrations 0280 and 0281)
+Brief docs/briefs/step-118a-dela-conversation.md. DELA asks about what is missing, one question at a time, and "Generate playbook now" writes the draft at any point. Built and tested on branch claude/kind-hawking-94js0v. Waiting on Stacey: the check file docs/tests/step-118a-119a-conversation-and-editor-chatgpt-prompt.md once it is on the site, her word on the two free-question numbers (8 in a chat, 60 in a month), then the switch to "Everyone". Next: 118b, the "Try DELA" widget for the homepage with the blurred sample (mockup first; needs the link to the Attorney Free sign-up page and a Cloudflare Turnstile key from Stacey), then 118c, the hand-off after sign-up and the admin counts.
+
 ## Newest (2026-12-11): step 117, Team review of community articles (setting articles.review on). Testing: Stacey's check docs/tests/step-117-article-review-chatgpt-prompt.md, approving the test post in Manage Posts when asked. Waiting on Stacey: the website's Post Approval for Community Article set to "Admin Moderates All Posts"; then article_editor to "Everyone". Next: clean-up of uploaded article pictures never saved; a separate secret for picture links.
 
 ## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.

@@ -271,6 +271,11 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Dela AI actions for one run of "✦ Help me write a review" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
 | Most proposals compared at once by "✦ Compare these proposals". Keeps one comparison inside one Dela AI run. | 10 proposals | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
 | Starting appearance for every member (light, dark or device). Members change it in the account menu: Match my device, Light or Dark. The same choice in the admin area. | light | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action. Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Free questions from Dela AI for one member in one calendar month, over all chats. Stops a member from opening new chats to keep the questions free. 0 makes every answer count. | 60 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Longest answer from Dela AI that can be a free question. A longer answer counts as one Dela AI action, so a full answer can never pass as a question. | 700 characters | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Shortest document, in characters of its own text, that the independent review "Can someone new follow this?" reads. A shorter document gets "Review incomplete: not enough written yet" with no AI call and no Dela AI action used. 0 reviews any document. | 200 characters | Suggested | Claude 2026-12-11 (step 121), waiting for Stacey | |
+| Weights of the eight review criteria in the score of the independent review (they add up to 100). Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out. | {'outcome': 15, 'trigger': 15, 'roles': 15, 'sequence': 20, 'exceptions': 15, 'timing': 5, 'quality': 10, 'resources': 5} points | Suggested | Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown) | |
 
 ## 13. Security and sensitive data
 
@@ -383,3 +388,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |
 | Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |
+| Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a) | Stacey checks it on the site, then opens it to everyone |
+| An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a) | Stacey checks it on the site, then opens it to everyone |
+| The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
+| Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |

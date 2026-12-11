@@ -23,6 +23,33 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
+For: attorneys
+Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.
+
+Summary: Dela AI now builds a playbook with you as a conversation: it asks about what is missing, one question at a time, and you can generate the playbook at any moment. An open document has a new workspace with an outline at the left and Ask Dela AI at the right. And the card "Can someone new follow this?" now runs an independent review by a reviewer that knows nothing about your firm.
+
+What is new:
+- A conversation that builds your playbook (Ask Dela AI, https://www.lawfecta.co/dela?tab=delegate). Type the task you want written down and click "Send". Dela AI says back what it understood and asks one question about the most useful thing it still does not know. It picks each question from what you told it and does not ask twice. Under a question you may see suggested answers to click. When the work happens on a screen, Dela AI offers "Record my screen", "Upload screenshots", "Import from Scribe", "Talk" or "Paste a tool's help link" under "Show Dela AI instead of typing". Why it helps: a playbook written from one sentence has holes, and a few short answers fill them.
+- "Generate playbook now" at any time. The button is under Dela AI's newest answer and at the bottom of the card "Your playbook so far" at the right of the page. That card shows which parts of a complete playbook Dela AI has ("Dela AI has this" or "Not yet"). Click the button whenever you like, even after one answer. Dela AI writes the draft and opens it in your Library. Parts Dela AI did not get show in the draft's quality panel.
+- "Correct Dela AI's understanding" under Dela AI's answer lets you say what it got wrong.
+- Questions Dela AI asks to complete your playbook do not count as Dela AI actions, up to 8 in one chat and 60 in a month. Writing the playbook counts as it always has.
+- A workspace around an open document (Library, https://www.lawfecta.co/dela?tab=library, open any document). "Outline" at the left lists the document's sections; click one to jump to it, and the section you are reading is marked. A section with nothing in it says "Empty". "Ask Dela AI" at the right has three tabs: "Chat" (the chat about this document), "Review" (suggested edits and the card "Can someone new follow this?") and "Checklist" (the quality panel with what must be fixed before approval). A line above the document shows four stages, Build, Review, Approve and Delegate, with the current one marked.
+- Four ways to see the page, and full screen. The buttons "Outline" and "Ask Dela AI" in the line above the document show or hide each side, and "Full screen" hides Dela AI's menus so the document has the whole screen ("Exit full screen" or Esc brings them back). Dela AI remembers your choice in that browser. On a small screen the two sides open over the document one at a time.
+- An independent review: "Can someone new follow this?" (on the tab "Review", or beside the document). Dela AI now has two readers with two jobs. Ask Dela AI knows your firm and helps you write. The independent reviewer is given only the document's own saved text, its section names and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. Pick who the document is for in the box "Written for" and click "Run independent review". The result is one of "Needs essential information", "Needs clarification", "Ready for attorney review" or "Review incomplete", with a list of findings. Each finding names the section, quotes the words it is about or says nothing covers the point, says why it matters, gives the question a new person would ask, and says what the document needs to state.
+- Acting on a finding. "Go to section" moves the page there. "Ask Dela AI to help fix this" hands the finding to Ask Dela AI, which proposes the missing words as a suggestion you accept or reject. "Does not apply" sets a finding aside once you type a reason and click "Save reason"; it stays on the record. After you edit the document the card says the review is out of date; click "Review again".
+
+Things to know:
+- The independent reviewer changes nothing in your document and approves nothing. "Ready for attorney review" is not an approval.
+- The reviewer reads words only. It does not open links, files or pictures.
+- A review counts as one Dela AI action. A document too short to review is not sent and uses no action.
+- No score out of 100 is shown yet. It will be turned on after the reviewer's findings have been compared with people's judgment.
+- With the independent review off, the earlier button "✦ Check as someone new" stays as it was.
+- Approval rules did not change. The four stages show where a document stands; they approve nothing.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The homepage "Try Dela AI" box with a sample playbook is not part of this release. It comes next.
+
+Help Center: "Build a playbook with Dela AI, one question at a time", "Work on a document with the outline and Ask Dela AI beside it", "Check whether someone new could follow a document" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title). Each shows in Dela AI's Help Center once its switch is on.
 ## 2026-12-11 · Version step 117 · Your categories now match between your profile form and your public page
 For: freelancers and agencies
 Where: Live (www.lawfecta.co)

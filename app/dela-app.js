@@ -2669,6 +2669,77 @@
   }
   // One message of the conversation as the mockup draws it: the member's words at the right with their initials,
   // DELA's answer at the left with the sparkle, the sources it was built from, and the tasks it named.
+  // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
+  // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
+  var BUILD_PARTS = [["trigger", "What starts it"], ["steps", "The steps, in order"], ["roles", "Who does each part"], ["tools", "The tools used"], ["timing", "Deadlines or time targets"],
+    ["attorney", "What the attorney decides or approves"], ["done", "What done looks like"], ["problems", "What goes wrong today"]];
+  function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
+  // What DELA has so far: from its newest answer that was about a playbook
+  function dwBuild() {
+    for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
+    return null;
+  }
+  function dwGenerate() {
+    if (dw.genBusy || !chat.id) return;
+    var b = dwBuild() || {}, cur = chat.list.filter(function (c) { return c.id === chat.id; })[0];
+    var title = String(b.title || (cur ? cur.title : "") || "Playbook from a chat").slice(0, 200), forChat = chat.id;
+    var old = function () { lib.fromChat = { id: forChat, title: cur ? cur.title : "this chat", text: chatTranscript() }; goTab("library"); };
+    // The same request ID until it succeeds, so a second click or a lost answer never writes the playbook twice
+    if (!dw.genReq || dw.genFor !== forChat) { dw.genReq = newId(); dw.genFor = forChat; }
+    dw.genBusy = true; drawChat();
+    dwSay("Dela AI is writing your playbook from this conversation. This takes about a minute.");
+    var end = function () { dw.genBusy = false; };
+    api.get("/library").then(function (L) {
+      if (!L || !L.org_id) throw new Error("library_off");
+      return api.post("/documents/draft", { org_id: L.org_id, type: b.type || "sop", request_id: dw.genReq, text: chatTranscript(), from_chat: forChat, answers: { name: title } }).then(function (r) {
+        end();
+        if (r && r.ok) {
+          dw.genReq = null; lib.org = L.org_id;
+          lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
+          lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
+          return;
+        }
+        // The firm profile is asked once, on the Library's own page, with this chat carried along
+        if (r && (r.reason === "firm_profile_needed" || r.reason === "documents_off")) { dw.genReq = null; old(); return; }
+        if (chat.id === forChat && tab !== "library") drawChat();
+        if (r && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
+        D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
+      });
+    }).catch(function (e) { end(); drawChat(); D.toast(app, D.errorText(e.message), true); });
+  }
+  // The ways to show DELA the work that DELA offered in its newest answer. Each button is one that already sits in or
+  // under the message box; a way this account does not have is left out.
+  function dwOffers(build, root) {
+    var sw = me.switches || {}, out = [], offer = (build && build.offer) || [];
+    // The message box is looked up in the card being drawn: it is not on the page yet when this runs
+    var click = function (id) { return function () { var el = app.querySelector("#" + id); if (el) el.click(); }; };
+    var has = function (id) { return !!(root || app).querySelector("#" + id); };
+    if (offer.indexOf("record") >= 0 && sw.recorder && me.side === "attorney") out.push(["dw-of-record", "screen", "Record my screen", function () { tab = "record"; draw(); window.scrollTo(0, 0); }]);
+    if (offer.indexOf("screenshots") >= 0 && has("dw-shot-file")) out.push(["dw-of-shot", "image", "Upload screenshots", click("dw-shot-file")]);
+    if (offer.indexOf("scribe") >= 0 && sw.scribe_import && me.side === "attorney") out.push(["dw-of-scribe", "doc", "Import from Scribe", function () { lib.startScribe = true; lib.pb = null; lib.importId = null; goTab("library"); window.scrollTo(0, 0); }]);
+    if (offer.indexOf("talk") >= 0 && has("dw-cap-talk")) out.push(["dw-of-talk", "mic", "Talk", click("dw-cap-talk")]);
+    if (offer.indexOf("help_link") >= 0 && me.side === "attorney") out.push(["dw-of-link", "link", "Paste a tool's help link", function () { dw.linkOpen = !dw.linkOpen; drawChat(); var f = app.querySelector("#dw-link-url"); if (f) f.focus(); }]);
+    return out;
+  }
+  // "Paste a tool's help link": the tool joins the firm's tools and DELA reads its public help pages (step 96b-2)
+  function dwLinkForm() {
+    var name = h("input", { type: "text", id: "dw-link-name", maxlength: "60", placeholder: "Clio", "aria-label": "The tool's name (optional)" });
+    var url = h("input", { type: "url", id: "dw-link-url", maxlength: "500", placeholder: "The link to the tool's help page", "aria-label": "The link to the tool's help page", style: "flex:1 1 260px" });
+    var go = h("button", { class: "blue small", type: "button", id: "dw-link-go" }, "Add this tool");
+    var st = h("span", { class: "small muted", role: "status" });
+    go.addEventListener("click", function () {
+      if (!url.value.trim()) { st.textContent = "Paste the link first."; url.focus(); return; }
+      go.disabled = true; st.textContent = "Adding...";
+      api.post("/tools/add", { name: name.value, url: url.value }).then(function (r) {
+        go.disabled = false;
+        if (!r || !r.ok) { st.textContent = D.errorText((r || {}).reason || "bad_request"); return; }
+        dw.linkOpen = false; drawChat();
+        D.toast(app, r.duplicate ? "That tool is already one of your firm's tools." : "Added to your firm's tools. Dela AI is reading its help pages and uses what it learns in the playbook's steps.");
+      }).catch(function (e) { go.disabled = false; st.textContent = D.errorText(e.message); });
+    });
+    return h("div", { class: "dw-linkform", id: "dw-link" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, name, url, go),
+      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login, and never a link that holds a password, a key or client information." }), st);
+  }
   function dwBubble(m, last) {
     if (m.role === "user") {
       var ub = bubble(m);
@@ -2696,7 +2767,7 @@
     part("delegate", "ok", "check", "Tasks that can be delegated");
     part("keep", "keep", "gavel", "Keep with an attorney");
     if (m.files && m.files.length) card.appendChild(h("span", { class: "src", text: "Files: " + m.files.map(function (f) { return f.name; }).join(", ") }));
-    if (m.source) card.appendChild(h("span", { class: "src", text: m.source === "lawfecta" ? "Answered with Lawfecta's AI" : m.source === "firm_key" ? "Answered with your firm's key" : "Answered with your own key" }));
+    if (m.source) card.appendChild(h("span", { class: "src", text: (m.source === "lawfecta" ? "Answered with Lawfecta's AI" : m.source === "firm_key" ? "Answered with your firm's key" : "Answered with your own key") + (meta.free ? ". This question did not count as a Dela AI action." : "") }));
     // The next steps belong to the newest answer. Each opens a page where the member reviews; nothing is published here.
     if (last && m.source !== "") {
       var del = tasks.filter(function (t) { return t.kind === "delegate"; }), acts = [];
@@ -2707,7 +2778,9 @@
       if (w.library && canHire() && sw.flex_gigs) acts.push(h("button", { class: "ghost", type: "button", id: "aw-gig", onclick: function () {
         if (gigDoc) { gigs.newFrom = gigDoc.id; gigs.wiz = { doc: gigDoc.id }; gigs.fromDw = true; tab = "projects"; draw(); window.scrollTo(0, 0); } else dwGo("gigs");
       } }, icon("doc"), "Prepare gig draft"));
-      if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
+      // Step 118a: with the conversation on, one click writes the playbook from this chat, at any point in it
+      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"));
+      else if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
         var c0 = chat.list.filter(function (x) { return x.id === chat.id; })[0]; lib.fromChat = { id: chat.id, title: c0 ? c0.title : "this chat", text: chatTranscript() }; goTab("library");
       } }, icon("book"), "Save as a playbook draft"));
       acts.push(h("button", { class: "linkish dw-correct", type: "button", id: "dw-correct", onclick: function () {
@@ -2841,7 +2914,27 @@
     box.appendChild(list);
     if (chat.problem) box.appendChild(problemBox(chat.problem));
     box.appendChild(composer());
+    // Step 118a: the ways to show DELA the work that its newest answer offered, and what it has for the playbook so far
+    var build = convOn() ? dwBuild() : null, lastB = convOn() && lastA >= 0 && chat.messages[lastA].meta ? chat.messages[lastA].meta.build : null;
+    var offers = lastB && !chat.busy && !chat.pending ? dwOffers(lastB, box) : [];
+    if (offers.length) list.appendChild(h("div", { class: "dw-ask dw-offers", id: "dw-offers", role: "group", "aria-label": "Ways to show Dela AI the work" },
+      h("b", { class: "dw-ask-h", text: "Show Dela AI instead of typing" }),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, offers.map(function (o) { return h("button", { class: "ghost small", type: "button", id: o[0], onclick: o[3] }, icon(o[1]), o[2]); })),
+      dw.linkOpen && offers.some(function (o) { return o[0] === "dw-of-link"; }) ? dwLinkForm() : null));
     var side = [ctx];
+    if (build) {
+      var haveN = (build.have || []).length;
+      side.push(h("section", { class: "card dw-build", id: "dw-build", "aria-labelledby": "dw-build-h" },
+        h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-build-h", text: "Your playbook so far" })),
+        h("p", { class: "dw-build-t" }, h("b", { text: build.title })),
+        h("p", { class: "small muted", id: "dw-build-n", text: "Dela AI has " + haveN + " of " + BUILD_PARTS.length + " parts." }),
+        h("ul", { class: "dw-build-l" }, BUILD_PARTS.map(function (p) {
+          var ok = (build.have || []).indexOf(p[0]) >= 0;
+          return h("li", { class: ok ? "ok" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "Dela AI has this" : "Not yet" }));
+        })),
+        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"),
+        h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
+    }
     if (chat.drafts.length) side.push(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
       return h("li", { class: "aw-row" }, h("span", { class: "aw-row-t" }, h("b", { text: d.title }), h("span", { class: "hsub", text: (DOC_KIND[d.doc_type] || "Document") + " · " + (PB_STATUS[d.status] || d.status) })),
         h("button", { class: "ghost small", type: "button", "aria-label": "Open the draft " + d.title, onclick: function () { openDocFromChat(d.id); } }, "Open"));
@@ -2850,6 +2943,7 @@
     side.push(h("section", { class: "card dw-next", id: "aw-next", "aria-labelledby": "dw-next-h" },
       h("div", { class: "dw-ctx-top" }, icon("bulb"), h("h2", { id: "dw-next-h", text: "What happens next?" })),
       h("p", { id: "dw-next-p", text: named ? "Review the suggested tasks, adjust as needed, and prepare a gig draft for your review. Nothing is published or shared until you decide to proceed."
+        : build ? "Answer Dela AI's question, or click \"Generate playbook now\". Dela AI writes a draft for you to review. Nothing is approved, published or shared until you decide."
         : nSel ? "Ask a follow-up, or ask Dela AI which steps of the selected playbook someone else could do. Nothing is published or shared until you decide to proceed."
         : "Ask a follow-up, or click \"Manage sources\" and select a playbook so Dela AI answers from your own process. Suggestions are not approvals, and nothing is shared until you decide." })));
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-2" }, box, h("div", { class: "dw-side" }, side))));
@@ -6588,6 +6682,7 @@
   }
 
   function loadLibrary() {
+    ewLeave();
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "";
     lib.pb = null;
     lib.importId = null;
@@ -19119,6 +19214,159 @@
       h("button", { class: "blue small", type: "button", id: "doc-prepared-gig", onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig")));
     return box;
   }
+  // Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace. The document page gets an outline on
+  // the left and Ask DELA on the right, two switches for the four ways to see it, and a full screen. The page itself,
+  // its saving and its approval are the same code as before; this only lays them out.
+  var EW_KEY = "dela_editor_layout", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
+  function ewOn() { return !!((me.switches || {}).editor_workspace && dpOn()); }
+  function ewState() {
+    if (!lib.ew) {
+      var p = {};
+      try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
+      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, full: false, drawer: "" };
+    }
+    return lib.ew;
+  }
+  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
+  // Where the document stands, from its own record: a draft is being built, one sent for review is in review, and an
+  // approved one is ready to delegate. Nothing here approves or blocks anything.
+  function ewStage(P, onAV) { return onAV || P.status === "approved" ? 3 : P.status === "in_review" ? 1 : 0; }
+  function ewStageLine(P, onAV) {
+    var at = ewStage(P, onAV);
+    return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, EW_STAGES.map(function (w, i) {
+      return h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null },
+        h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "Now: " : "Later: " }), h("span", { text: w }));
+    }));
+  }
+  // Full screen hides DELA's own menus around the document and asks the browser for its full screen. Leaving the
+  // document always puts everything back.
+  function ewFullSet(on) {
+    var e = ewState();
+    e.full = !!on;
+    [].forEach.call(app.querySelectorAll(".ew-hide"), function (n) { n.classList.remove("ew-hide"); });
+    app.classList.toggle("ew-fs", e.full);
+    if (e.full) {
+      var n = libEl;
+      while (n && n !== app && n.parentNode) {
+        [].forEach.call(n.parentNode.children, function (k) { if (k !== n && k.tagName !== "STYLE" && !(k.classList && k.classList.contains("toast"))) k.classList.add("ew-hide"); });
+        n = n.parentNode;
+      }
+    }
+    try {
+      var fs = document.fullscreenElement;
+      if (e.full && !fs && app.requestFullscreen) { var pr = app.requestFullscreen(); if (pr && pr.catch) pr.catch(function () { /* the browser said no: DELA's menus are still hidden */ }); }
+      if (!e.full && fs && document.exitFullscreen) { var px = document.exitFullscreen(); if (px && px.catch) px.catch(function () { /* already out */ }); }
+    } catch (x) { /* no full screen in this browser */ }
+  }
+  function ewLeave() { if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) lib.ew.drawer = ""; ewWatch(null); }
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
+  // The outline marks the section at the top of the screen
+  var ewSpy = null;
+  function ewWatch(fn) {
+    if (ewSpy) { window.removeEventListener("scroll", ewSpy); app.removeEventListener("scroll", ewSpy); }
+    ewSpy = fn;
+    if (fn) { window.addEventListener("scroll", fn, { passive: true }); app.addEventListener("scroll", fn, { passive: true }); }
+  }
+  function ewSecEmpty(sec) {
+    if (sec.querySelector(".dp-step,.dp-row,img,.chip")) return false;
+    var ts = sec.querySelectorAll(".dp-t,input[type=text],textarea"), any = false;
+    for (var i = 0; i < ts.length; i++) { any = true; if (String(ts[i].value !== undefined && ts[i].tagName !== "DIV" && ts[i].tagName !== "P" ? ts[i].value : ts[i].textContent || "").trim()) return false; }
+    return any;
+  }
+  function ewOutline(page) {
+    var e = ewState(), secs = [].slice.call(page.querySelectorAll(".dp-sec"));
+    var nav = h("nav", { class: "ew-outline", id: "ew-outline", "aria-label": "Outline of this document" },
+      h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Outline" }),
+        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close the outline", onclick: function () { e.drawer = ""; e.outline = false; ewKeep(); dpRedraw(); } }, "Close")));
+    var list = h("ol", { class: "ew-list" }), links = [], pin = null;
+    secs.forEach(function (sec, i) {
+      if (!sec.id) sec.id = "ew-sec-" + i;
+      var hd = sec.querySelector(".dp-h"), empty = ewSecEmpty(sec);
+      var b = h("button", { class: "ew-link", type: "button", "data-sec": sec.id }, h("span", { class: "ew-name", text: hd ? hd.textContent : "Section " + (i + 1) }), empty ? h("span", { class: "ew-flag", text: "Empty" }) : null);
+      b.addEventListener("click", function () {
+        var narrow = e.drawer === "outline";
+        if (narrow) { e.drawer = ""; nav.remove(); var tg = libEl.querySelector("#ew-t-outline"); if (tg) tg.setAttribute("aria-pressed", "false"); }
+        if (hd) hd.setAttribute("tabindex", "-1");
+        sec.scrollIntoView({ block: "start" });
+        if (hd) { try { hd.focus({ preventScroll: true }); } catch (x) { hd.focus(); } }
+        // A section near the end cannot reach the top of the screen: the one that was picked stays marked until the page is scrolled on
+        pin = { id: sec.id, y: window.scrollY + app.scrollTop };
+        mark(sec.id);
+      });
+      links.push(b);
+      list.appendChild(h("li", null, b));
+    });
+    nav.appendChild(list);
+    function mark(id) { links.forEach(function (b) { var on = b.getAttribute("data-sec") === id; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); }
+    ewWatch(function () {
+      if (!page.isConnected) { ewWatch(null); return; }
+      if (pin && Math.abs(window.scrollY + app.scrollTop - pin.y) < 40) { mark(pin.id); return; }
+      pin = null;
+      var cur = secs.length ? secs[0].id : "";
+      for (var i = 0; i < secs.length; i++) { if (secs[i].getBoundingClientRect().top <= 140) cur = secs[i].id; }
+      mark(cur);
+    });
+    if (secs.length) mark(secs[0].id);
+    return nav;
+  }
+  // Step 119b: the Ask DELA pane has three tabs. Each one shows a part of the page that already existed: the chat about
+  // this document, the review (suggested edits and the check as someone new) and the checklist (the quality panel with
+  // its actions, and DELA's open questions). No new AI call, and the rules of each part are its own.
+  var EW_TABS = [["chat", "Chat"], ["review", "Review"], ["checklist", "Checklist"]];
+  function ewTyped() { var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t && t.value) lib.chatSeed = t.value; }
+  function ewAsk(P, edit) {
+    var e = ewState();
+    if (!e.tab) e.tab = "chat";
+    var pane = h("aside", { class: "ew-ask", id: "ew-ask", "aria-label": "Ask Dela AI about this document" },
+      h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Ask Dela AI" }),
+        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask Dela AI", onclick: function () { e.drawer = ""; e.ask = false; ewKeep(); dpRedraw(); } }, "Close")));
+    var ck = lib.pb.check || { items: [], blocking: 0 }, nc = reviewOn() ? reviewOpen().length : lib.pb.newcomer && lib.pb.newcomer.on && lib.pb.newcomer.check ? (lib.pb.newcomer.check.findings || []).length : 0;
+    var counts = { chat: 0, review: (lib.pb.suggestions || []).length + nc, checklist: ck.blocking || 0 };
+    var words = { review: function (n) { return n + (n === 1 ? " item to review" : " items to review"); }, checklist: function (n) { return n + (n === 1 ? " item to fix before approval" : " items to fix before approval"); } };
+    var body = h("div", { class: "ew-askbody", id: "ew-askbody", role: "tabpanel" }), btns = {};
+    var fill = function () {
+      D.clear(body);
+      body.setAttribute("aria-labelledby", "ew-tab-" + e.tab);
+      EW_TABS.forEach(function (t) { btns[t[0]].setAttribute("aria-selected", String(e.tab === t[0])); btns[t[0]].tabIndex = e.tab === t[0] ? 0 : -1; });
+      if (e.tab === "review") {
+        body.appendChild(h("h3", { class: "ew-sub", text: "Suggested edits" }));
+        docSuggestionsView(body);
+        var ncc = reviewOn() ? reviewerCard(P, edit) : newcomerCard(P, edit); if (ncc) body.appendChild(ncc);
+      } else if (e.tab === "checklist") {
+        body.appendChild(h("div", { id: "dp-quality" }));
+        dpQuality();
+        if (lib.questions && lib.questions.length && can(3)) body.appendChild(questionsCard());
+      } else pbChatView(body);
+    };
+    var bar = h("div", { class: "ew-tabs", role: "tablist", "aria-label": "Ask Dela AI: chat, review and checklist" }, EW_TABS.map(function (t) {
+      var n = counts[t[0]];
+      var b = h("button", { class: "ew-tab", type: "button", role: "tab", id: "ew-tab-" + t[0], "aria-controls": "ew-askbody" }, h("span", { text: t[1] }),
+        n ? h("span", { class: "ew-count", "aria-hidden": "true", text: String(n) }) : null, n ? h("span", { class: "sr", text: ", " + words[t[0]](n) }) : null);
+      b.addEventListener("click", function () { if (e.tab === t[0]) return; ewTyped(); e.tab = t[0]; fill(); });
+      // Left and right arrows move between the tabs, as in any row of tabs
+      b.addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+        var at = EW_TABS.map(function (x) { return x[0]; }).indexOf(t[0]), to = EW_TABS[(at + (ev.key === "ArrowRight" ? 1 : EW_TABS.length - 1)) % EW_TABS.length][0];
+        ev.preventDefault(); ewTyped(); e.tab = to; fill(); btns[to].focus();
+      });
+      btns[t[0]] = b;
+      return b;
+    }));
+    pane.appendChild(bar); pane.appendChild(body);
+    fill();
+    return pane;
+  }
+  // The line under the top row: where the document stands, and the switches
+  function ewBar(P, onAV, narrow) {
+    var e = ewState();
+    var tog = function (id, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, label); };
+    var flip = function (k) { return function () { if (narrow) e.drawer = e.drawer === k ? "" : k; else { e[k] = !e[k]; ewKeep(); } dpRedraw(); }; };
+    return h("div", { class: "ew-bar", id: "ew-bar" }, ewStageLine(P, onAV), h("span", { class: "grow" }),
+      h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
+        tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
+        tog("ew-t-ask", "Ask Dela AI", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
+        tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })));
+  }
   function drawDocument2() {
     var P = lib.pb.playbook, s = dpState(), d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
     var locked = docLocked(P.id), AV = lib.pb.approved || null;
@@ -19126,6 +19374,10 @@
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !locked && !inUse;
     if (lib.view === "edit" || lib.view === "export" || (lib.view === "approved" && (inUse || !AV))) lib.view = "read";
     var onAV = lib.view === "approved";
+    var ew = ewOn();
+    // Step 119a: a message being typed to DELA beside the document survives a redraw of the page
+    if (ew) ewTyped();
+    else if (lib.ew && lib.ew.full) ewFullSet(false);
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
@@ -19142,6 +19394,7 @@
       edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
       h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate"),
       h("button", { class: "ghost small" + (s.panel === "details" ? " on" : ""), type: "button", id: "dp-open-details", "aria-expanded": s.panel === "details" ? "true" : "false", onclick: function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); } }, "Details")));
+    if (ew) { libEl.appendChild(ewBar(P, onAV, libEl.getBoundingClientRect().width < 1000)); if (ewState().full) ewFullSet(true); }
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
     // Step 90b: an example Lawfecta put in the Library of a member who moved from the old website
     if (lib.pb.example && P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-example" }, h("b", { text: "Example from Lawfecta. " }),
@@ -19236,16 +19489,30 @@
           : h("button", { class: "danger small", onclick: function () { if (confirm("Move this document to the trash? You can restore it for 30 days.")) status("trash", "Moved to the trash"); } }, "Delete")));
       side.appendChild(pd);
     }
-    side.appendChild(h("div", { id: "dp-quality" }));
-    var ncc = newcomerCard(P, edit); if (ncc) side.appendChild(ncc);
+    var ewNarrow = ew && libEl.getBoundingClientRect().width < 1000;
+    // Step 119b: with Ask DELA open beside the page, the quality panel, the check as someone new and DELA's questions
+    // are in its tabs. With it closed they are beside the document, as before.
+    var inPane = ew && (ewNarrow ? ewState().drawer === "ask" : ewState().ask);
+    if (!inPane) side.appendChild(h("div", { id: "dp-quality" }));
+    var ncc = inPane ? null : reviewOn() ? reviewerCard(P, edit) : newcomerCard(P, edit); if (ncc) side.appendChild(ncc);
     var fbc = feedbackCard(P); if (fbc) side.appendChild(fbc);
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
-    if (lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
+    if (!inPane && lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
     var main = h("div", { class: "dp-main" }, dpPage(d, edit), wfHost(P.id));
-    area.appendChild(h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side)));
+    var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
+    if (ew) {
+      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid" });
+      if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
+      grid.appendChild(wrap);
+      if (showA) grid.appendChild(ewAsk(P, edit));
+      area.appendChild(grid);
+    } else area.appendChild(wrap);
     dpQuality();
     dpStaleBar();
     lib2Decorate();
+    // Nothing left beside the document (it all moved into the Ask DELA tabs): the page takes the width
+    if (inPane) { var dg = libEl.querySelector(".dp-grid"); if (dg) dg.classList.toggle("solo", !side.firstChild); }
   }
   // Leaving the browser tab: what was typed is kept on the server at once
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && dpOn() && lib.dp && lib.doc && tab === "library") dpKeep(); });
@@ -19411,7 +19678,7 @@
       area.appendChild(qn);
     }
     area.appendChild(wfHost(lib.pb.playbook.id));
-    var nc0 = newcomerCard(lib.pb.playbook, can(3)); if (nc0) area.appendChild(nc0);
+    var nc0 = reviewOn() ? reviewerCard(lib.pb.playbook, can(3)) : newcomerCard(lib.pb.playbook, can(3)); if (nc0) area.appendChild(nc0);
     var fb0 = feedbackCard(lib.pb.playbook); if (fb0) area.appendChild(fb0);
     // The document itself, laid out as the export (no boxes, no Save buttons)
     if (AV.older) {
@@ -19564,6 +19831,154 @@
     card.appendChild(acts); card.appendChild(msg);
     return card;
   }
+  // Step 121 (docs/briefs/step-121-independent-reviewer.md): "Can someone new follow this?", the independent review.
+  // A reviewer that is sent only this document's own words lists what a new, qualified person could not follow. It
+  // edits nothing and approves nothing. A finding goes to the page ("Go to section") or to Ask DELA, which knows the
+  // firm and proposes the edit; the reviewer never sees that conversation.
+  var RV_STATUS = { needs_essential: ["Needs essential information", "held"], needs_clarification: ["Needs clarification", "held"], ready_for_attorney_review: ["Ready for attorney review", "ready"], incomplete: ["Review incomplete", ""] };
+  var RV_SEV = { blocking: "Blocking", important: "Important", improvement: "Improvement", verify: "Needs checking by a person" };
+  var RV_CRIT = { outcome: "Outcome and scope", trigger: "Start and what must be in place", roles: "Roles and authority", sequence: "Steps and order", exceptions: "Exceptions and escalation", timing: "Timing", quality: "Quality and completion", resources: "Resources" };
+  var RV_ASSESS = { sufficient: "Enough", partial: "Partly there", missing: "Missing", contradictory: "Contradicts itself", not_applicable: "Does not apply" };
+  function reviewOn() { var st = lib.pb && lib.pb.review; return !!(st && st.ok && st.on); }
+  // Findings that still wait: none while the review is out of date, and not the ones set aside
+  function reviewOpen() {
+    var st = lib.pb && lib.pb.review, L = st && st.latest;
+    if (!reviewOn() || !L || L.stale) return [];
+    var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
+    return (L.findings || []).filter(function (f) { return !(f.id in gone); });
+  }
+  function rvSectionName(id) {
+    var titles = ((lib.pb.review || {}).packet || {}).titles || {}, m = /^step-(\d+)$/.exec(id || "");
+    if (m) return (titles.steps || "Steps") + ", step " + m[1];
+    return id === "document" || !titles[id] ? "The whole document" : titles[id];
+  }
+  function rvGo(id) {
+    var e = lib.ew;
+    var go = function () {
+      var m = /^step-(\d+)$/.exec(id || ""), el = null, titles = ((lib.pb.review || {}).packet || {}).titles || {};
+      if (m) el = libEl.querySelector('.dp-step[data-i="' + (Number(m[1]) - 1) + '"]');
+      if (!el && titles[id]) el = [].filter.call(libEl.querySelectorAll(".dp-page .dp-sec"), function (x) { var hd = x.querySelector(".dp-h"); return hd && hd.textContent === titles[id]; })[0];
+      if (!el) el = libEl.querySelector(".dp-page");
+      if (!el) return;
+      el.setAttribute("tabindex", "-1");
+      el.scrollIntoView({ block: "start" });
+      try { el.focus({ preventScroll: true }); } catch (x) { el.focus(); }
+      el.classList.add("rv-here");
+      setTimeout(function () { el.classList.remove("rv-here"); }, 2500);
+    };
+    // On a small screen the review is open over the document: it closes first
+    if (ewOn() && e && e.drawer) { e.drawer = ""; dpRedraw(); }
+    go();
+  }
+  function rvAskDela(f) {
+    lib.chatSeed = "A new person could not follow this part of the document (" + rvSectionName(f.section) + "): " + f.title + ". They would ask: " + f.question + " Ask me what you need to know, then propose an edit to that part.";
+    if (ewOn() && lib.ew && (lib.ew.ask || lib.ew.drawer === "ask")) { lib.ew.tab = "chat"; dpRedraw(); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) t.focus(); return; }
+    dpThen(function () { lib.view = "chat"; drawDocument(); window.scrollTo(0, 0); });
+  }
+  function reviewerCard(P, edit) {
+    var st = lib.pb.review;
+    if (!reviewOn()) return null;
+    var L = st.latest || null, canRun = !!st.can_run, pk = st.packet || {}, dirty = dpOn() && dpDirty();
+    var stale = !!(L && (L.stale || dirty));
+    var card = h("div", { class: "card rv-card", id: "review-card" });
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "Can someone new follow this?" }), h("span", { class: "badge rv-ind", text: "Independent review" })));
+    card.appendChild(h("p", { class: "small", style: "margin:6px 0", text: "See whether a qualified person could follow this procedure without knowing your firm." }));
+    var state = h("div", { class: "row", id: "rv-state", style: "gap:6px;flex-wrap:wrap;align-items:center" });
+    if (!L) state.appendChild(h("span", { class: "badge", id: "rv-badge", text: "Not reviewed yet" }));
+    else if (stale) { state.appendChild(h("span", { class: "badge held", id: "rv-badge", text: "Out of date" })); state.appendChild(h("span", { class: "small", text: "The document changed after this review (version " + L.version + ", " + D.dateTime(L.created_at) + "). Review again to check it as it is now." })); }
+    else { var rs = RV_STATUS[L.status] || RV_STATUS.incomplete; state.appendChild(h("span", { class: "badge " + rs[1], id: "rv-badge", text: rs[0] })); state.appendChild(h("span", { class: "small muted", text: "Review of version " + L.version + ", the document's own text only, " + D.dateTime(L.created_at) })); }
+    card.appendChild(state);
+    card.appendChild(h("p", { class: "small muted", id: "rv-scope", text: "This reviewer sees only this document's own words. It does not know your firm's conversations, policies or history. It checks what someone new would need to follow the written instructions. It does not check that the document is legally correct, it changes nothing and it approves nothing. Each review uses a Dela AI action (or your own AI key)." }));
+    // What the reviewer is given, before a run
+    var aud = h("select", { id: "rv-audience", "aria-label": "Who this document is written for" }, [h("option", { value: "", text: "Not stated" })].concat((st.audiences || []).map(function (a) { return h("option", { value: a, text: a, selected: !!(L && L.audience === a) }); })));
+    var left = (pk.excluded || []);
+    var packet = h("details", { class: "rv-packet", id: "rv-packet" }, h("summary", { text: "What the reviewer is given" }),
+      h("ul", { class: "small" },
+        h("li", { text: "This document's own text, as last saved: " + plural(pk.sections || 0, "section") + " with text, about " + (pk.chars || 0) + " characters." }),
+        h("li", { text: "Who it is written for, as you choose below." }),
+        h("li", { id: "rv-left", text: left.length ? "Not given: " + left.join("; ") + ". The reviewer sees that a link exists, not what it opens." : "Nothing in this document was left out." }),
+        h("li", { text: "Never given: your firm profile, what Dela AI knows about you, your firm's tools, Dela AI's chats, other documents, comments and earlier reviews." })));
+    if (!L) packet.open = true;
+    card.appendChild(packet);
+    var msg = h("p", { class: "small", role: "status", id: "rv-msg", style: "margin:6px 0 0" });
+    if (canRun) {
+      var label = dirty ? "Save and review" : L ? "Review again" : "Run independent review";
+      var run = h("button", { class: (L && !stale ? "ghost" : "blue") + " small ai-btn", type: "button", id: "rv-run" }, label), req = null;
+      run.addEventListener("click", function () {
+        if (run.disabled) return;
+        run.disabled = true; msg.textContent = "";
+        var audience = aud.value;
+        req = req || newId();
+        var fail = function (x) {
+          run.disabled = false; run.textContent = label;
+          msg.textContent = x && x.reason === "feature_off" ? "This review is not turned on for your account." : x && x.reason === "not_allowed" ? "Only someone who can edit this document can run the review." : x && x.reason === "not_a_document" ? "This kind of document cannot be reviewed this way." : "";
+          if (!msg.textContent) pbFail(x);
+        };
+        var send = function () {
+          run.textContent = "The reviewer is reading the document...";
+          api.post("/documents/review", { id: P.id, audience: audience, request_id: req }).then(function (r) {
+            if (!r.ok) throw r;
+            req = null; lib.doc = null; lib.dp = null;
+            openPlaybook(P.id, lib.view, "review-card"); loadUsage();
+          }).catch(fail);
+        };
+        // The review reads what is saved, so anything still being typed is saved first
+        if (dpOn() && dpDirty()) { run.textContent = "Saving..."; dpCommit("").then(send).catch(fail); } else send();
+      });
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, h("label", { class: "small", for: "rv-audience", style: "font-weight:700", text: "Written for" }), aud, run));
+    }
+    card.appendChild(msg);
+    if (!L) return card;
+    // The result
+    var res = h("div", { class: "rv-result" + (stale ? " old" : ""), id: "rv-result" });
+    if (stale) res.appendChild(h("p", { class: "small", style: "font-weight:700;margin:10px 0 4px", text: "From the earlier review, kept for reference:" }));
+    var lim = L.limits || {};
+    if (L.status === "incomplete") res.appendChild(h("p", { id: "rv-summary", text: lim.why === "too_short" ? "Not enough is written yet for a review. Add the steps and what done looks like, then review again. No Dela AI action was used." : "The review could not be completed." }));
+    else if (L.summary) res.appendChild(h("p", { id: "rv-summary", text: L.summary }));
+    var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
+    var list = L.findings || [], open = list.filter(function (f) { return !(f.id in gone); }), count = function (k) { return open.filter(function (f) { return f.severity === k; }).length; };
+    if (L.status !== "incomplete") res.appendChild(h("p", { class: "small", id: "rv-counts", text: "Blocking: " + count("blocking") + " · Important: " + count("important") + " · Needs checking by a person: " + count("verify") + " · Improvement: " + count("improvement") }));
+    if (st.score_on && L.score !== null && L.score !== undefined && !stale) res.appendChild(h("p", { class: "small", id: "rv-score" }, h("b", { text: "Score: " + L.score + " of 100. " }), h("span", { text: "The score is worked out from the eight areas below. A blocking gap counts whatever the score says, and the score approves nothing." })));
+    if (lim.dropped) res.appendChild(h("p", { class: "small muted", id: "rv-dropped", text: plural(lim.dropped, "finding") + (lim.dropped === 1 ? " was" : " were") + " left out because Dela AI could not match " + (lim.dropped === 1 ? "it" : "them") + " to the document's words." }));
+    var item = function (f) {
+      var set = f.id in gone, box = h("div", { class: "rv-item" + (set ? " set" : ""), "data-finding": f.id });
+      box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("span", { class: "badge " + (f.severity === "blocking" ? "held" : ""), text: (f.severity === "blocking" ? "⛔ " : f.severity === "important" ? "▲ " : f.severity === "verify" ? "🔎 " : "○ ") + RV_SEV[f.severity] }), h("span", { class: "badge", text: RV_CRIT[f.criterion] || "" })));
+      box.appendChild(h("p", { style: "margin:6px 0 2px;font-weight:700", text: f.title }));
+      box.appendChild(h("p", { class: "small muted", style: "margin:0", text: "In: " + rvSectionName(f.section) }));
+      box.appendChild(f.absent || !f.quote ? h("p", { class: "small rv-quote", text: "Nothing in this part of the document covers this." }) : h("blockquote", { class: "small rv-quote", text: "“" + f.quote + "”" }));
+      if (f.impact) box.appendChild(h("p", { class: "small", style: "margin:4px 0", text: f.impact }));
+      box.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: "A new person would ask: " }), h("span", { text: f.question })));
+      if (f.recommendation) box.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: "What the document needs to state: " }), h("span", { text: f.recommendation })));
+      if (set) { box.appendChild(h("p", { class: "small muted", style: "margin:4px 0", text: "Set aside as not applying: " + gone[f.id] })); return box; }
+      var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" });
+      acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { rvGo(f.section); } }, "Go to section"));
+      if (canRun && edit) acts.appendChild(h("button", { class: "ghost small ai-btn", type: "button", onclick: function () { rvAskDela(f); } }, "Ask Dela AI to help fix this"));
+      if (canRun && !stale) {
+        var why = h("input", { type: "text", maxlength: "300", "aria-label": "Why this does not apply", placeholder: "Why this does not apply", style: "flex:1;min-width:140px" });
+        var form = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px;display:none" }, why, h("button", { class: "ghost small", type: "button", onclick: function () {
+          var note = box.querySelector(".rv-why");
+          if (why.value.trim().length < 3) { note.textContent = "Say in a few words why it does not apply."; return; }
+          api.post("/documents/review/dismiss", { id: P.id, review_id: L.id, finding: f.id, reason: why.value.trim() }).then(function (r) {
+            if (!r.ok) { note.textContent = r.reason === "tell_us_more" ? "Say in a few words why it does not apply." : r.reason === "sensitive_data" ? "That looks like sensitive data. Leave it out of the reason: no SSNs or ITINs, ID numbers, account numbers, health information, biometric data, or logins and passwords." : failText(r); return; }
+            lib.doc = null; openPlaybook(P.id, lib.view, "review-card");
+          }).catch(pbFail);
+        } }, "Save reason"));
+        acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-expanded": "false", onclick: function (ev) { var on = form.style.display === "none"; form.style.display = on ? "flex" : "none"; ev.currentTarget.setAttribute("aria-expanded", String(on)); if (on) why.focus(); } }, "Does not apply"));
+        form.appendChild(h("p", { class: "small muted", style: "flex-basis:100%;margin:0", text: "The reason is kept with the review. Never enter sensitive data." }));
+        box.appendChild(acts); box.appendChild(form); box.appendChild(h("p", { class: "small rv-why", role: "status", style: "margin:4px 0 0" }));
+      } else box.appendChild(acts);
+      return box;
+    };
+    open.forEach(function (f) { res.appendChild(item(f)); });
+    if (L.status !== "incomplete" && !open.length && !stale) res.appendChild(h("p", { class: "small", id: "rv-none", text: "The reviewer found nothing that would stop or slow down a new person. This is not an approval: read the document yourself, then approve it in the usual way." }));
+    var aside = list.filter(function (f) { return f.id in gone; });
+    if (aside.length) { var ad = h("details", { class: "rv-packet", id: "rv-aside" }, h("summary", { text: "Set aside (" + aside.length + ")" })); aside.forEach(function (f) { ad.appendChild(item(f)); }); res.appendChild(ad); }
+    if ((L.criteria || []).length) res.appendChild(h("details", { class: "rv-packet", id: "rv-criteria" }, h("summary", { text: "How each area did" }),
+      h("ul", { class: "small" }, L.criteria.map(function (c) { return h("li", null, h("b", { text: (RV_CRIT[c.key] || c.key) + ": " + (RV_ASSESS[c.assessment] || c.assessment) + ". " }), h("span", { text: c.reason || "" })); }))));
+    res.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"Ready for attorney review\" does not mean approved, safe to delegate or legally correct. Approval is still your own step." }));
+    card.appendChild(res);
+    return card;
+  }
   // The quality check with its actions (save, send for review, approve, exports). Both document pages use it.
   function qualityCard(P, d, ck, edit) {
     var blocked = ck.blocking > 0;
@@ -19623,7 +20038,7 @@
     area.appendChild(grid);
     var qp = qualityCard(P, d, ck, edit);
     right.appendChild(qp);
-    var ncc = newcomerCard(P, edit); if (ncc) right.appendChild(ncc);
+    var ncc = reviewOn() ? reviewerCard(P, edit) : newcomerCard(P, edit); if (ncc) right.appendChild(ncc);
     var fbc = feedbackCard(P); if (fbc) right.appendChild(fbc);
     var cic = checkImagesCard(d); if (cic) right.appendChild(cic);
     if (lib.questions && lib.questions.length && can(3)) right.appendChild(questionsCard());

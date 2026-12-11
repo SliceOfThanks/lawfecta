@@ -1701,6 +1701,60 @@
           "status": "C",
           "source": "Stacey 2026-11-06 (Phase 4 answers)",
           "note": "Members change it in the account menu: Match my device, Light or Dark. The same choice in the admin area."
+        },
+        {
+          "key": "ai.conversation.free_questions_per_chat",
+          "label": "Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action",
+          "value": 8,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count."
+        },
+        {
+          "key": "ai.conversation.free_questions_per_month",
+          "label": "Free questions from Dela AI for one member in one calendar month, over all chats",
+          "value": 60,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "Stops a member from opening new chats to keep the questions free. 0 makes every answer count."
+        },
+        {
+          "key": "ai.conversation.free_question_max_chars",
+          "label": "Longest answer from Dela AI that can be a free question",
+          "value": 700,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
+          "note": "A longer answer counts as one Dela AI action, so a full answer can never pass as a question."
+        },
+        {
+          "key": "review.independent.min_chars",
+          "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
+          "value": 200,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 121), waiting for Stacey",
+          "note": "A shorter document gets \"Review incomplete: not enough written yet\" with no AI call and no Dela AI action used. 0 reviews any document."
+        },
+        {
+          "key": "review.independent.weights",
+          "label": "Weights of the eight review criteria in the score of the independent review (they add up to 100)",
+          "value": {
+            "outcome": 15,
+            "trigger": 15,
+            "roles": 15,
+            "sequence": 20,
+            "exceptions": 15,
+            "timing": 5,
+            "quality": 10,
+            "resources": 5
+          },
+          "unit": "points",
+          "status": "R",
+          "source": "Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown)",
+          "note": "Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out."
         }
       ]
     },
@@ -2301,6 +2355,26 @@
       "key": "referrals",
       "label": "Refer and earn (member referral credit and affiliates)",
       "gate": "Lawyer review of the program terms before everyone"
+    },
+    {
+      "key": "dela_conversation",
+      "label": "Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "editor_workspace",
+      "label": "An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review",
+      "label": "The independent review \"Can someone new follow this?\": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review_score",
+      "label": "Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers",
+      "gate": "Stacey decides after the pilot"
     }
   ]
 }
