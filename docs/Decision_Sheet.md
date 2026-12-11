@@ -338,6 +338,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Largest picture in a community article. PNG or JPG. | 5120 KB | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Article pictures one member can upload in a day. Counted per member per day (UTC). Stops Dela AI being used as free picture hosting. | 30 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
 
 ## 18. On and off switches
 

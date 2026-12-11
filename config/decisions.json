@@ -2092,6 +2092,14 @@
           "status": "R",
           "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
           "note": "After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed."
+        },
+        {
+          "key": "articles.review",
+          "label": "Lawfecta Team reviews community articles before they go live",
+          "value": true,
+          "status": "C",
+          "source": "Stacey 2026-12-11 (step 117)",
+          "note": "Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows \"Waiting for review\" until the Team approves it in Manage Posts."
         }
       ]
     }

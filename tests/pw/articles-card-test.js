@@ -122,17 +122,27 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     ok(await p.evaluate(() => !!document.querySelector(".dela-host").shadowRoot.querySelector("#art-preview iframe")), "Preview shows the video player");
     // A fast double click on Publish makes one website post
     await dela(p).locator("#art-publish").dblclick();
-    t = await waitFor(p, "My articles");
+    t = await waitFor(p, "Waiting for review");
+    // Step 117: the Team reviews articles first (articles.review is on), so it goes to the website as a draft
+    ok(t.includes("Sent for review") || t.includes("Waiting for review"), "Publish sends it to the Lawfecta Team: Waiting for review");
+    ok(t.includes("The Lawfecta Team checks each article before it goes on the Lawfecta website and your profile"), "the list says what waiting means");
     let row = (await sql("select a.status, a.body, a.bd_post_id from member_articles a join people x on x.id = a.person_id where x.bd_member_id = 2604 and a.title = 'How I keep the calendar right'"))[0];
-    ok(row && row.status === "published" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("### Each morning") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
+    ok(row && row.status === "waiting" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("### Each morning") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
     ok(row && /!\[my desk with two screens\]\(art:[0-9a-f-]{36}\.png\)/.test(row.body), "the picture and its description are saved in the article: " + JSON.stringify(row && row.body));
     const sentHtml = (await (await fetch("http://127.0.0.1:8787/test/bd-articles")).json()).find((x) => x.post_id === String(row.bd_post_id));
     ok((await (await fetch("http://127.0.0.1:8787/test/bd-articles")).json()).filter((x) => x.post_title === "How I keep the calendar right").length === 1, "one website post for a double click");
+    ok(sentHtml && sentHtml.post_status === "0", "a draft on the website until the Team approves it");
     ok(sentHtml && /<img src="[^"]+\/articles\/picture\?p=[0-9a-f-]{36}&amp;f=[0-9a-f-]{36}\.png" alt="my desk with two screens"/.test(sentHtml.post_content), "the website gets the picture: " + JSON.stringify(sentHtml && sentHtml.post_content).slice(0, 300));
     ok(!p.url().includes("write="), "back on the profile, the address is the profile's");
+    // The Team approves it in the website's Manage Posts; DELA shows it as published the next time the list loads
+    await fetch("http://127.0.0.1:8787/test/bd-approve?post_id=" + row.bd_post_id);
+    await p.reload();
+    t = await waitFor(p, "My articles");
+    { const end = Date.now() + 10000; while (!t.includes("Published") && Date.now() < end) { await p.waitForTimeout(250); t = await text(p); } }
+    ok((await sql("select a.status from member_articles a join people x on x.id = a.person_id where x.bd_member_id = 2604 and a.title = 'How I keep the calendar right'"))[0]?.status === "published", "approved on the website: published in Dela AI");
     await dela(p).locator("button[aria-label='Edit How I keep the calendar right']").click();
     t = await waitFor(p, "Edit article");
-    ok(t.includes("This article is published") && await attr(p, "#art-draft", "id") === null, "a published article: Publish changes, no Save draft");
+    ok(t.includes("This article is published") && t.includes("the Lawfecta Team checks your changes before they show there") && await attr(p, "#art-draft", "id") === null, "a published article: Publish changes, no Save draft");
     await dela(p).locator("#art-title").fill("How I keep the calendar right, every day");
     await dela(p).locator("#art-publish").click();
     t = await waitFor(p, "How I keep the calendar right, every day");

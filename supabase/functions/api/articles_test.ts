@@ -16,6 +16,8 @@ const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 let siteDown = false, createNoId = false;
+// The website's topic list for Community Article (BD Post Categories); step 117 changes it as Stacey did
+let cats = "Practice Tips, Tools";
 // Holds the website's answer to a create until the test lets it go (two requests in the risky order)
 let createGate: Promise<void> | null = null;
 let savedSettings: Array<{ key: string; value: unknown }> = [];
@@ -30,7 +32,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   const form = init.body ? Object.fromEntries(new URLSearchParams(String(init.body))) : {};
   if (method !== "GET") sent.push({ method, path: url.pathname, form });
   if (siteDown) return Response.json({ status: "error", message: "down" }, { status: 503 });
-  if (url.pathname === "/api/v2/data_categories/get/15") return Response.json({ status: "success", message: [{ data_id: "15", data_type: "20", data_name: "Community Article", feature_categories: "Practice Tips, Tools" }] });
+  if (url.pathname === "/api/v2/data_categories/get/15") return Response.json({ status: "success", message: [{ data_id: "15", data_type: "20", data_name: "Community Article", feature_categories: cats }] });
   if (url.pathname === "/api/v2/data_posts/get") return Response.json({ status: "success", message: posts.filter((x) => x[url.searchParams.get("property") ?? ""] === url.searchParams.get("property_value")) });
   if (url.pathname === "/api/v2/data_posts/create") {
     if (createGate) await createGate;
@@ -113,6 +115,8 @@ Deno.test("setup: a freelancer on Plus with an article written on the website, a
   await pool.query("update feature_switches set state = 'off' where key = 'article_editor'");
   siteUrl = (await one("select value from settings where key = 'site.url'"))?.value ?? null;
   await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
+  // Step 117: these tests publish at once; the Team review tests turn review on further down
+  await pool.query("update settings set value = 'false' where key = 'articles.review'");
   fl = await member(1, "fl_plus", "Fran Lance"); other = await member(2, "fl_plus", "Otto Other"); free = await member(3, "fl_free", "Fred Free"); att = await member(4, "att_pro", "Ann Attorney");
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', $2, '{}', 100, now())", [fl.id, { first_name: "Fran", last_name: "Lance", headline: "Docketing" }]);
   await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
@@ -579,6 +583,66 @@ Deno.test("a sign-in that ended while writing: refused, nothing saved", async ()
   const y = await call("POST", "/articles/save", "expired-or-removed-session", { title: "Late", body: BODY, request_id: "late", publish: true });
   assert(y.status === 401 || y.body.ok === false, JSON.stringify(y.body));
   assertEquals((await one("select count(*)::int n from member_articles where person_id = $1", [fl.id])).n, n);
+});
+
+Deno.test("step 117: with Team review on, an article waits on the website as a draft until the Team approves it", async () => {
+  await pool.query("update settings set value = 'true' where key = 'articles.review'");
+  // The topics are the website's own list (Stacey replaced Category 1/2/3 in BD Post Categories)
+  cats = "Access to Justice, Administrative & Executive Support, Billing & Collections";
+  const m0 = (await call("GET", "/articles/mine", fl.token)).body;
+  assertEquals(m0.topics, ["Access to Justice", "Administrative & Executive Support", "Billing & Collections"], "the website's topics, read each time");
+  assertEquals(m0.review, true, "the screen knows the Team reviews articles");
+  sent.length = 0;
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Reviewed first", body: BODY, topic: "Access to Justice", request_id: "rv1", publish: true })).body;
+  assert(r.ok && !r.published && r.waiting, JSON.stringify(r).slice(0, 300));
+  const c = sent.find((x) => x.path === "/api/v2/data_posts/create")!;
+  assertEquals([c.form.post_status, c.form.post_category], ["0", "Access to Justice"], "a draft on the website, for the Team to approve");
+  assertEquals(r.article.status, "waiting");
+  const id = r.article.id, post = posts.find((x) => x.post_id === String(r.article.bd_post_id))!;
+  // Not approved yet: still waiting, and not on the profile
+  const m1 = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === id);
+  assertEquals(m1.status, "waiting");
+  // Pressing Publish again while waiting does not make a second post
+  sent.length = 0;
+  const again = (await call("POST", "/articles/state", fl.token, { id, action: "publish" })).body;
+  assert(!sent.some((x) => x.path === "/api/v2/data_posts/create"), "no second post: " + JSON.stringify(again).slice(0, 200));
+  // The Team approves it in Manage Posts: the post goes live, and DELA shows it as published
+  post.post_status = "1";
+  const m2 = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === id);
+  assertEquals(m2.status, "published", "approved on the website");
+  // A change to a published article goes back for review
+  sent.length = 0;
+  const ch = (await call("POST", "/articles/save", fl.token, { id, version: m2.version, title: "Reviewed first, changed", body: BODY + "\n\nA new line.", request_id: "rv2" })).body;
+  assert(ch.ok && ch.waiting && !ch.published, JSON.stringify(ch).slice(0, 300));
+  assertEquals(sent.map((x) => [x.path, x.form.post_status]), [["/api/v2/data_posts/update", "0"]], "the same post, as a draft again");
+  assertEquals(ch.article.status, "waiting");
+  // Take down while waiting, then Publish again: waiting again
+  const td = (await call("POST", "/articles/state", fl.token, { id, action: "take_down" })).body;
+  assertEquals([td.ok, td.article?.status], [true, "taken_down"], JSON.stringify(td).slice(0, 200));
+  const pa = (await call("POST", "/articles/state", fl.token, { id, action: "publish" })).body;
+  assert(pa.ok && pa.waiting, JSON.stringify(pa).slice(0, 200));
+  assertEquals(post.post_status, "0", "back to the Team, not live");
+  // The Team declines it (the post is removed on the website): held, and only the Team can put it back
+  posts.splice(posts.indexOf(post), 1);
+  const m3 = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === id);
+  assertEquals(m3.status, "held");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id, action: "publish" })).body.reason, "held_by_team");
+});
+
+Deno.test("step 117: a waiting article can be deleted; with review off an article goes live at once", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Wait then delete", body: BODY, request_id: "rv3", publish: true })).body;
+  assertEquals(r.article.status, "waiting");
+  const d = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "delete" })).body;
+  assert(d.ok, JSON.stringify(d).slice(0, 200));
+  assertEquals(posts.find((x) => x.post_id === String(r.article.bd_post_id))?.post_status, "0", "hidden on the website");
+  assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.some((x: Record<string, string>) => x.id === r.article.id), false);
+  await pool.query("update settings set value = 'false' where key = 'articles.review'");
+  sent.length = 0;
+  const o = (await call("POST", "/articles/save", fl.token, { title: "No review", body: BODY, request_id: "rv4", publish: true })).body;
+  assert(o.ok && o.published && !o.waiting, JSON.stringify(o).slice(0, 200));
+  assertEquals(sent.find((x) => x.path === "/api/v2/data_posts/create")?.form.post_status, "1");
+  assertEquals((await call("GET", "/articles/mine", fl.token)).body.review, false);
+  cats = "Practice Tips, Tools";
 });
 
 Deno.test("cleanup: the switches, the article settings and the site address go back as they were", async () => {
