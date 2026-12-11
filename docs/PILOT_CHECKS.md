@@ -384,6 +384,8 @@ How to read the "State" column:
 | 110-4 | On a real phone a freelancer's box is the first item under "More" | A freelancer or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
 | 111-1 | A real member's Talent and recommendations never show a test account or a test gig | A real attorney's Talent and a real freelancer's Work, after the four test accounts are active | Not yet | Database test only; on the site the old test gigs leave Work for real freelancers |
 | 111-2 | The four test accounts made by the website connector sign in, land in DELA with the right plan, and see each other in Talent | The first check file that uses them | Signed in with the right plans 2026-12-09; seeing each other in Talent not yet seen | Members 2396 to 2399 |
+| 112-1 | A playbook under "Ready to use" opens on its approved version, also when that version is in the older format (ENG-03 version 3, DOC-01 version 2) | Stacey or ChatGPT runs docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md | Not yet | Seen in Claude's browser test on a made-up playbook only; the two real playbooks hold much more text |
+| 112-2 | A real attorney opening a playbook from "Drafts" and then from "Ready to use" lands on the approved version the second time | Any attorney with an approved playbook that has a draft | Not yet | Browser test only |
 
 
 ## Fix: support chat off the phone menu (2026-12-09)
