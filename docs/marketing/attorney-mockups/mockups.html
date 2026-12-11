@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DELA attorney mockups</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#222;color:#1c2230;-webkit-font-smoothing:antialiased}
+:root{--brand:#8b2146;--brand2:#c2416f;--ink:#1c2230;--muted:#5d6475;--line:#e3e5ec;--soft:#f1f2f6;--bg:#f6f7fa;--good:#13795b;--goodbg:#e3f5ee;--warn:#9a6400;--warnbg:#fff3d6;--bad:#b42318;--badbg:#fdecea;--blue:#1d5fbf;--bluebg:#e8f1fd}
+.slide{width:1920px;height:1080px;position:relative;overflow:hidden;background:radial-gradient(1200px 800px at 85% 20%,#b8325f 0%,transparent 60%),linear-gradient(135deg,#2a0915 0%,#5c1530 45%,#8b2146 100%);margin-bottom:40px;display:flex;align-items:center}
+.slide::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:26px 26px;pointer-events:none}
+.copy{width:640px;padding-left:80px;padding-right:40px;color:#fff;position:relative;z-index:2;flex:none}
+.num{display:inline-flex;align-items:center;gap:10px;font-size:18px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#ffc9da;margin-bottom:26px}
+.num b{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 14px;letter-spacing:.04em;color:#fff}
+.copy h1{font-size:56px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin-bottom:26px}
+.copy p{font-size:22px;line-height:1.45;color:#f3dbe4;margin-bottom:30px}
+.copy ul{list-style:none}
+.copy li{font-size:21px;line-height:1.4;color:#fff;padding:9px 0 9px 40px;position:relative}
+.copy li::before{content:"";position:absolute;left:0;top:12px;width:24px;height:24px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%238b2146' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.brandline{position:absolute;left:80px;bottom:56px;display:flex;align-items:center;gap:14px;color:#fff;font-weight:700;letter-spacing:.22em;font-size:20px;z-index:2}
+.brandline img{width:44px;height:44px}
+.brandline span{font-weight:500;letter-spacing:.02em;color:#f3dbe4;font-size:18px;margin-left:10px}
+.stage{position:absolute;left:680px;top:90px;z-index:2}
+.win{width:1200px;height:900px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08);display:flex;flex-direction:column}
+.chrome{height:44px;background:#eceef3;display:flex;align-items:center;padding:0 16px;gap:8px;flex:none}
+.chrome i{width:13px;height:13px;border-radius:50%;background:#ff5f57;display:block}.chrome i:nth-child(2){background:#febc2e}.chrome i:nth-child(3){background:#28c840}
+.chrome .url{margin-left:22px;background:#fff;border-radius:8px;height:28px;flex:1;max-width:620px;font-size:14px;color:#5d6475;display:flex;align-items:center;padding:0 14px;gap:8px}
+.app{flex:1;display:flex;min-height:0}
+.side{width:200px;border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;flex:none;background:#fff}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.18em;font-size:15px;padding:4px 8px 18px}
+.logo img{width:30px;height:30px}
+.nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;font-size:15px;color:#3a4152;text-decoration:none;margin-bottom:2px}
+.nav a svg{width:18px;height:18px;stroke:#5d6475;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{background:#fbeef2;color:var(--brand);font-weight:600;box-shadow:inset 3px 0 0 var(--brand)}
+.nav a.on svg{stroke:var(--brand)}
+.nav hr{border:0;border-top:1px solid var(--line);margin:10px 8px}
+.usage{margin-top:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted)}
+.usage b{display:flex;justify-content:space-between;gap:6px;color:var(--ink);font-size:12px;margin-bottom:6px}
+.bar{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--brand);border-radius:9px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.top{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:14px;flex:none}
+.top h2{font-size:18px;font-weight:700}
+.crumb{font-size:14px;color:var(--muted)}
+.top .r{margin-left:auto;display:flex;align-items:center;gap:14px}
+.inbox{border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:14px;font-weight:600;display:flex;gap:7px;align-items:center}
+.inbox em{font-style:normal;background:var(--brand);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.av.s{width:30px;height:30px;font-size:11px}.av.l{width:54px;height:54px;font-size:18px}
+.content{flex:1;padding:22px 26px;overflow:hidden}
+h3{font-size:16px;font-weight:700;white-space:nowrap}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.cardh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.cardh .r{margin-left:auto}
+.small{font-size:13px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:#fff;border-radius:9px;padding:9px 15px;font-size:14px;font-weight:600;white-space:nowrap}
+.btn.g{background:#fff;color:var(--ink);border:1px solid #cfd3dc}
+.btn.l{background:#fbeef2;color:var(--brand)}
+.btn.sm{padding:6px 11px;font-size:13px}
+.btn.ok{background:var(--good)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--soft);color:#3a4152;white-space:nowrap}
+.pill.g{background:var(--goodbg);color:var(--good)}.pill.w{background:var(--warnbg);color:var(--warn)}.pill.b{background:var(--bluebg);color:var(--blue)}.pill.r{background:#fbeef2;color:var(--brand)}.pill.x{background:var(--badbg);color:var(--bad)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat b{font-size:28px;display:block;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px}
+.list .it{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.list .it:first-child{border-top:0}
+.ico{width:34px;height:34px;border-radius:9px;background:#fbeef2;display:grid;place-items:center;flex:none}
+.ico svg{width:18px;height:18px;stroke:var(--brand);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.spark{color:var(--brand);font-weight:700}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:16px;font-size:15px;font-weight:600;color:#5d6475}
+.tabs span{padding-bottom:10px}.tabs .on{color:var(--brand);box-shadow:inset 0 -3px 0 var(--brand)}
+.field{border:1px solid #cfd3dc;border-radius:9px;padding:10px 12px;font-size:14px;background:#fff;line-height:1.45}
+.lbl{font-size:13px;font-weight:600;margin:12px 0 6px;color:#3a4152}
+.notice{border:1px solid #e8c97a;background:#fff3d6;color:#5a3d00;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.45}
+.notice.b{border-color:#b8d3f6;background:var(--bluebg);color:#173d73}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.check{width:20px;height:20px;border-radius:6px;background:var(--good);display:grid;place-items:center;flex:none}
+.check svg{width:13px;height:13px;stroke:#fff;fill:none;stroke-width:3}
+.ring{width:20px;height:20px;border-radius:50%;border:2px solid #cfd3dc;flex:none}
+.score{width:86px;height:86px;border-radius:50%;background:conic-gradient(var(--good) 0 94%,#e3e5ec 0);display:grid;place-items:center;flex:none}
+.score div{width:68px;height:68px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;font-size:24px;color:var(--good)}
+.shot{border-radius:8px;border:1px solid var(--line);background:#f8f9fb;overflow:hidden;position:relative}
+.mini{display:flex;flex-direction:column;height:100%;font-size:9px;color:#3a4152}
+.mini .mb{height:16px;background:#2f4a6d;display:flex;align-items:center;padding:0 6px;color:#fff;font-weight:700;font-size:8px;gap:6px}
+.mini .mc{flex:1;padding:6px;display:flex;flex-direction:column;gap:4px}
+.ln{height:5px;border-radius:3px;background:#d9dde5}
+.hl{position:absolute;border:3px solid #f5c518;border-radius:6px;box-shadow:0 0 0 4px rgba(245,197,24,.25)}
+.blur{position:absolute;background:repeating-linear-gradient(45deg,#c9ced8 0 4px,#dfe3ea 4px 8px);filter:blur(1.5px);border-radius:3px}
+.ed p{font-size:14.5px;line-height:1.6;margin-bottom:8px}
+.step{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff;display:flex;gap:12px}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px;flex:none}
+.step h4{font-size:14.5px;margin-bottom:4px}
+.step p{font-size:13.5px;line-height:1.5;color:#3a4152}
+.raci{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cursor{position:absolute;width:26px;height:26px;z-index:9}
+.chat{display:flex;flex-direction:column;gap:14px}
+.msg{max-width:78%;padding:12px 15px;border-radius:14px;font-size:14px;line-height:1.55}
+.msg.me{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+.msg.dl{background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.toolbar{display:flex;gap:4px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:5px 8px;margin-bottom:12px}
+.toolbar span{white-space:nowrap;padding:5px 7px;border-radius:6px;font-size:13px;font-weight:600;color:#3a4152}
+.toolbar .on{background:#fbeef2;color:var(--brand)}
+.toolbar i{width:1px;height:20px;background:var(--line);margin:0 4px}
+.sel{background:#fde5ee;box-shadow:0 0 0 2px #f4b3c9;border-radius:3px}
+.caret{display:inline-block;width:2px;height:18px;background:var(--brand);vertical-align:-3px;margin-left:1px}
+.prog{height:10px;border-radius:9px;background:var(--soft);overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:9px}
+.stars{color:#e0a100;letter-spacing:1px;font-size:13px}
+.vs th{text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+var I = {
+home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+proj:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ask:'<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
+lib:'<path d="M4 4h5v16H4zM9 4h11v16H9z"/>',
+tal:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+meet:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+set:'<path d="M5 12l5 5 9-10"/>',
+com:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+prof:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
+cog:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+doc:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+rec:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+up:'<path d="M12 19V5M5 12l7-7 7 7"/>',
+star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+msg:'<path d="M4 5h16v11H8l-4 4z"/>',
+bench:'<path d="M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8"/>'
+};
+function svg(n){return '<svg viewBox="0 0 24 24">'+I[n]+'</svg>'}
+function ic(n){return '<span class="ico">'+svg(n)+'</span>'}
+var CK='<span class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+var CURSOR='<svg class="cursor" viewBox="0 0 24 24"><path d="M4 2l16 10-7 1.5L9.5 21z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+function nav(on){
+  var items=[["home","Home"],["proj","Projects"],["ask","Ask DELA"],["lib","Library"],"-",["tal","Talent"],["meet","Meetings"],["set","Get set up"],["com","Community"],"-",["prof","Profile"]];
+  return items.map(function(x){ if(x==="-")return "<hr>"; return '<a class="'+(x[1]===on?"on":"")+'">'+svg(x[0])+x[1]+'</a>';}).join("");
+}
+function shell(o){
+  return '<div class="win"><div class="chrome"><i></i><i></i><i></i><div class="url">'+svg("shield").replace("<svg","<svg width=14 height=14 style=\"stroke:#5d6475;fill:none;stroke-width:2\"")+'www.lawfecta.co/dela?tab='+o.url+'</div></div>'+
+  '<div class="app"><div class="side"><div class="logo"><img src="mark.png">LAWFECTA</div><div class="nav">'+nav(o.nav)+'</div>'+
+  '<div class="usage"><b><span>DELA actions</span><span>38% used</span></b><div class="bar"><i style="width:38%"></i></div><div style="margin-top:6px">382 of 1,000 this month</div></div>'+
+  '<div class="nav" style="margin-top:10px"><a>'+svg("cog")+'Settings</a><a>'+svg("help")+'Help</a></div></div>'+
+  '<div class="main"><div class="top"><h2>'+o.title+'</h2>'+(o.crumb?'<span class="crumb">'+o.crumb+'</span>':'')+'<div class="r"><span class="inbox">'+svg("com").replace("<svg","<svg width=16 height=16 style=\"stroke:#1c2230;fill:none;stroke-width:1.8\"")+'Inbox <em>3</em></span><div class="av">JH</div></div></div>'+
+  '<div class="content">'+o.body+'</div></div></div></div>';
+}
+function slide(n,eyebrow,h1,p,bullets,screen){
+  return '<section class="slide" id="s'+n+'"><div class="copy"><div class="num"><b>'+n+'</b>'+eyebrow+'</div><h1>'+h1+'</h1><p>'+p+'</p><ul>'+bullets.map(function(b){return "<li>"+b+"</li>"}).join("")+'</ul></div>'+
+  '<div class="stage">'+screen+'</div><div class="brandline"><img src="mark.png">LAWFECTA<span>DELA, the AI Delegation Center for law firms</span></div></section>';
+}
+function mini(title,hl,bl){
+  var s='<div class="mini"><div class="mb">'+title+'</div><div class="mc"><div class="ln" style="width:60%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:40%"></div><div style="display:flex;gap:4px;margin-top:3px"><div style="flex:1;height:22px;border:1px solid #d9dde5;border-radius:3px;background:#fff"></div><div style="flex:1;height:22px;border:1px solid #d9dde5;border-radius:3px;background:#fff"></div></div><div class="ln" style="width:70%"></div><div class="ln" style="width:55%"></div><div style="width:42px;height:12px;border-radius:3px;background:#2f4a6d;margin-top:auto"></div></div></div>';
+  if(hl)s+='<div class="hl" style="'+hl+'"></div>';
+  if(bl)s+='<div class="blur" style="'+bl+'"></div>';
+  return s;
+}
+var S=[];
+
+/* 1 Home after sign-up */
+S.push(slide("01","Your first week","Sign up. Get set up in five steps.","DELA walks a new firm from sign-up to its first delegated job, one clear step at a time.",["Verify your bar license once","Teach DELA how your firm works","Your first process, written and approved"],
+shell({nav:"Home",url:"home",title:"Home",body:
+'<div class="row" style="margin-bottom:16px"><div><div style="font-size:24px;font-weight:800;letter-spacing:-.01em">Good morning, Jordan</div><div class="small" style="font-size:14px">Harper &amp; Lane Family Law · Attorney Pro</div></div><span class="btn" style="margin-left:auto">'+svg("ask").replace("<svg","<svg width=16 height=16 style=\"stroke:#fff;fill:none;stroke-width:2\"")+' Ask DELA</span></div>'+
+'<div class="card" style="border-color:#f0c6d5;background:linear-gradient(180deg,#fff,#fff8fa)"><div class="cardh"><h3>Get set up</h3><span class="pill r">3 of 5 done</span><span class="r small">About 20 minutes left</span></div><div class="prog" style="margin-bottom:14px"><i style="width:60%"></i></div>'+
+'<div class="list">'+
+[["Get verified","Bar license CA #284611, verified Dec 2",1],["Teach DELA about your firm","Family law, 4 people, Clio and Google Drive",1],["Write your first document","“New client intake” SOP, approved",1],["Post a gig","Turn an approved SOP into a gig DELA drafts for you",0],["Hire","Compare proposals, sign, pay milestone 1",0]].map(function(s,i){return '<div class="it">'+(s[2]?CK:'<span class="ring"></span>')+'<div style="flex:1"><b style="'+(s[2]?'color:#5d6475;text-decoration:line-through':'')+'">'+(i+1)+'. '+s[0]+'</b><div class="small">'+s[1]+'</div></div>'+(i===3?'<span class="btn sm">+ New Gig</span>':'')+'</div>'}).join("")+'</div></div>'+
+'<div class="grid g4" style="margin-bottom:14px"><div class="stat"><b>12</b><span>Documents in your Library</span></div><div class="stat"><b>2</b><span>Open gigs</span></div><div class="stat"><b>3</b><span>Active engagements</span></div><div class="stat"><b style="color:var(--good)">41 h</b><span>Saved this month</span></div></div>'+
+'<div class="grid g2"><div class="card"><div class="cardh"><h3>Needs your attention</h3><span class="pill r">4</span></div><div class="list">'+
+[["doc","Review deliverable: Discovery tracker","Maya Torres · milestone 2"],["msg","2 new proposals on “Monthly billing review”","Closes in 9 days"],["doc","Quality check: Conflict check SOP","2 items before approval"],["clock","Review due: Trust account Policy","Every 3 months, due Dec 15"]].map(function(x){return '<div class="it">'+ic(x[0])+'<div><b>'+x[1]+'</b><div class="small">'+x[2]+'</div></div></div>'}).join("")+'</div></div>'+
+'<div class="card"><div class="cardh"><h3>Recently updated</h3></div><div class="list">'+
+[["New client intake","SOP · v3 approved","g"],["Divorce filing checklist","Workflow · in review","w"],["Monthly billing review","Playbook · approved","g"],["Calendar deadlines","SOP · draft","b"]].map(function(x){return '<div class="it">'+ic("doc")+'<div style="flex:1"><b>'+x[0]+'</b><div class="small">'+x[1].split(" · ")[0]+'</div></div><span class="pill '+x[2]+'">'+x[1].split(" · ")[1]+'</span></div>'}).join("")+'</div></div></div>'
+})));
+
+/* 2 Teach DELA about your firm */
+S.push(slide("02","Teach DELA","DELA learns how your firm works.","Describe your firm once. Every draft after that uses your words, your tools and your people.",["Practice areas, team roles and tools","Your tone, your client words","Used by every document DELA drafts"],
+shell({nav:"Get set up",url:"setup",title:"Get set up",crumb:"/ Teach DELA about your firm",body:
+'<div class="card"><div class="cardh"><h3>Your firm profile for documents</h3><span class="r btn l sm">✦ Help me describe my firm</span></div>'+
+'<div class="grid g2" style="gap:0 18px"><div><div class="lbl">Firm name</div><div class="field">Harper &amp; Lane Family Law</div></div><div><div class="lbl">Practice areas</div><div class="field"><span class="pill r">Family law</span> <span class="pill r">Divorce</span> <span class="pill r">Custody</span> <span class="pill r">Mediation</span></div></div>'+
+'<div><div class="lbl">Who works at the firm</div><div class="field">2 attorneys (Jordan Harper, Priya Lane), 1 paralegal, 1 intake coordinator</div></div><div><div class="lbl">Tools you use</div><div class="field"><span class="pill">Clio</span> <span class="pill">Google Drive</span> <span class="pill">LawPay</span> <span class="pill">Calendly</span> <span class="pill">DocuSign</span></div></div></div>'+
+'<div class="lbl">How your firm works</div><div class="field" style="min-height:96px">We are a four-person family law firm in San Diego. New clients reach us by web form or phone. Intake is done the same day by our coordinator, conflicts are checked in Clio before any consultation, and every engagement letter is signed in DocuSign before we open a matter. We bill monthly on the 1st.</div>'+
+'<div class="lbl">How you talk to clients</div><div class="field">Warm and plain. We say “your case”, never “the matter”. No legal jargon in client emails.</div>'+
+'<div class="row" style="margin-top:16px"><div class="notice" style="flex:1">'+'Keep sensitive data out: no SSNs, account numbers or health details. Link to your own storage instead.</div><span class="btn">Save and continue</span></div></div>'+
+'<div class="card"><div class="cardh"><h3>What DELA will do with this</h3></div><div class="grid g3">'+
+[["doc","Drafts in your words","SOPs and Playbooks use your roles and tools"],["user","Knows who does what","RACI filled with your real team"],["bolt","Spots what to hand off","Suggestions fit your practice area"]].map(function(x){return '<div class="row" style="align-items:flex-start">'+ic(x[0])+'<div><b style="font-size:14px">'+x[1]+'</b><div class="small">'+x[2]+'</div></div></div>'}).join("")+'</div></div>'+
+'<div class="grid g2"><div class="card" style="margin:0"><div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Before</div><div style="font-size:14px;line-height:1.55;color:#5d6475">Step 3: The responsible party reviews the matter file and notifies the client of the outcome.</div></div><div class="card" style="margin:0;border-color:#f0c6d5;background:#fff8fa"><div class="small spark" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">✦ After, in your words</div><div style="font-size:14px;line-height:1.55">Step 3: Our intake coordinator checks the case in Clio, then emails the client from Clio to say we can help with their case.</div></div></div>'
+})));
+
+/* 3 Ask DELA generates a playbook */
+S.push(slide("03","Ask DELA","Describe the task. DELA writes the playbook.","Tell DELA what happens today in plain words. A full draft with steps, owners and checks comes back in seconds.",["Asks the questions a good manager would","Drafts in your firm's voice","One click to save it to your Library"],
+shell({nav:"Ask DELA",url:"ask",title:"Ask DELA",body:
+'<div style="display:flex;gap:16px;height:100%"><div style="flex:1;display:flex;flex-direction:column"><div class="chat" style="flex:1">'+
+'<div class="msg me">Every new divorce client needs a financial disclosure packet. My paralegal does it but it is different every time. Can you write it up so a freelancer can do it?</div>'+
+'<div class="msg dl"><b class="spark">✦ DELA</b><br>Yes. Two quick questions so it fits your firm: who sends the packet to the client, and where do the finished forms go?</div>'+
+'<div class="msg me">The paralegal emails it from Clio. Finished forms go to the client’s Google Drive folder.</div>'+
+'<div class="msg dl" style="max-width:92%"><b class="spark">✦ DELA</b><br>Here is a Playbook draft: <b>Financial disclosure packet (FL-140, FL-142, FL-150)</b><div style="margin:10px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden">'+
+[["1","Send the disclosure checklist from Clio","Paralegal","Day 1"],["2","Collect pay stubs, tax returns and statements","Freelancer","Days 1–10"],["3","Draft FL-150 Income and Expense","Freelancer","Day 11"],["4","Attorney reviews figures and signs off","Attorney decides","Day 12"],["5","Serve and file proof of service","Paralegal","Day 14"]].map(function(r){return '<div style="display:flex;gap:10px;padding:8px 12px;border-top:1px solid var(--line);font-size:13.5px;align-items:center"><b style="color:var(--brand);width:16px">'+r[0]+'</b><span style="flex:1">'+r[1]+'</span><span class="pill '+(r[2]==="Attorney decides"?"r":"")+'">'+r[2]+'</span><span class="small" style="width:72px;text-align:right">'+r[3]+'</span></div>'}).join("").replace('border-top:1px solid var(--line);','')+'</div>'+
+'<div class="row"><span class="btn sm">Create a draft from this chat</span><span class="btn g sm">Add a step</span><span class="small">5 steps · 3 roles · 2 KPIs</span></div></div></div>'+
+'<div class="field row" style="margin-top:12px;padding:12px 14px"><span class="small" style="flex:1;font-size:14px">Ask DELA anything about your firm’s work…</span><span class="btn sm">Send</span></div></div>'+
+'<div style="width:270px;flex:none"><div class="card"><h3 style="margin-bottom:10px">Try asking</h3>'+["Write an SOP for new client intake","Turn this email thread into a checklist","What should I delegate first?","Draft a Policy for trust account reviews"].map(function(t){return '<div class="field" style="margin-bottom:8px;font-size:13px">'+t+'</div>'}).join("")+'</div><div class="card"><h3 style="margin-bottom:6px">Recent chats</h3><div class="list small">'+["Billing reminders","Custody calendar","Paralegal onboarding"].map(function(t){return '<div class="it">'+t+'</div>'}).join("")+'</div></div></div></div>'
+})));
+
+/* 4 Create a document */
+S.push(slide("04","Create a document","From an idea to the right document.","Say what you want to document. DELA picks the type, asks about the process and drafts it.",["SOP, Workflow, Playbook or Policy","Start from common law firm processes","A complete draft, ready to check"],
+shell({nav:"Library",url:"library",title:"Library",crumb:"/ Create a document",body:
+'<div class="card"><h3 style="margin-bottom:10px">What would you like to document?</h3><div class="field" style="min-height:70px;font-size:15px">How we prepare a client for their custody mediation: the questionnaire, the parenting plan draft, and the prep call the week before.<span class="caret"></span></div>'+
+'<div style="margin-top:14px;border:2px solid var(--brand);border-radius:12px;padding:14px 16px;background:#fff8fa"><div class="row"><span class="ico">'+svg("ask")+'</span><div style="flex:1"><div class="small" style="font-weight:600;color:var(--brand)">DELA suggests</div><div style="font-size:18px;font-weight:700">Workflow: Custody mediation prep</div><div class="small">It has stages over several weeks, more than one person and a deadline, so a Workflow fits best.</div></div><span class="btn">Use this</span><span class="btn g">Choose another type</span></div></div></div>'+
+'<div class="card"><div class="cardh"><h3>About this process</h3><span class="r small">3 of 4 answered</span></div><div class="grid g2" style="gap:0 18px">'+
+'<div><div class="lbl">Who starts it?</div><div class="field">Intake coordinator, when mediation is scheduled</div></div><div><div class="lbl">How often does it run?</div><div class="field">About 6 times a month</div></div><div><div class="lbl">What does done look like?</div><div class="field">Client prepped, plan filed 5 days before mediation</div></div><div><div class="lbl">Anything that must never be skipped?</div><div class="field" style="color:#9aa1b1">e.g. attorney signs off on the plan</div></div></div>'+
+'<div class="row" style="margin-top:14px"><span class="btn">✦ Draft it with DELA</span><span class="small">Uses about 4 DELA actions</span></div></div>'+
+'<div class="card"><h3 style="margin-bottom:10px">Or start from a common process</h3><div class="grid g3">'+
+[["New client intake","SOP"],["Conflict check","SOP"],["Engagement letter","Workflow"],["Monthly billing","Playbook"],["Court deadline calendaring","SOP"],["File closing","Workflow"]].map(function(x){return '<div class="row" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px">'+ic("doc")+'<div style="flex:1"><b style="font-size:14px">'+x[0]+'</b><div class="small">'+x[1]+'</div></div><span class="btn g sm">Start</span></div>'}).join("")+'</div></div>'
+})));
+
+/* 5 WYSIWYG editor */
+S.push(slide("05","Edit like a document","Click any line. Change it in place.","Your playbook reads like a finished document and edits like one. No forms, no code.",["Bold, lists, links and pictures","Ask DELA to rewrite any part","Every change saved as a version"],
+shell({nav:"Library",url:"library&doc=financial-disclosure",title:"Financial disclosure packet",crumb:"Playbook · v2 draft",body:
+'<div style="display:flex;gap:16px;height:100%"><div style="flex:1;position:relative">'+
+'<div class="toolbar"><span>Paragraph ▾</span><i></i><span class="on">B</span><span><em>I</em></span><span><u>U</u></span><i></i><span>• List</span><span>1. List</span><i></i><span>'+'Link'+'</span><span>Picture</span><i></i><span class="spark">✦ Ask DELA to rewrite</span><span style="margin-left:auto;color:var(--good)">Saved</span></div>'+
+'<div class="card ed" style="padding:22px 26px"><div class="row" style="margin-bottom:6px"><span class="pill b">Playbook</span><span class="pill">Family law</span><span class="pill w">High risk</span></div><div style="font-size:26px;font-weight:800;margin-bottom:6px">Financial disclosure packet</div><p class="small">Owner: Priya Lane · Review every 3 months · Next review Mar 4, 2027</p>'+
+'<h4 style="font-size:16px;margin:14px 0 6px">Purpose</h4><p>Every divorce client must serve a <b>Preliminary Declaration of Disclosure</b> within 60 days of filing. This playbook makes sure the packet is <span class="sel">complete, accurate and served on time, every time</span><span class="caret"></span>, no matter who prepares it.</p>'+
+'<h4 style="font-size:16px;margin:14px 0 8px">Steps</h4>'+
+'<div class="step"><span class="n">1</span><div><h4>Send the disclosure checklist</h4><p>From Clio, send the “Disclosure checklist” email template. Set a task due in 10 days.</p><div class="raci"><span class="pill r">A: Paralegal</span><span class="pill">I: Client</span></div></div></div>'+
+'<div class="step"><span class="n">2</span><div><h4>Collect the documents</h4><p>Request the last 2 years of tax returns, 3 months of pay stubs and all account statements. Save them to the client’s Drive folder, never into DELA.</p><div class="raci"><span class="pill r">A: Freelancer</span><span class="pill">C: Paralegal</span></div></div></div>'+
+'<div class="step" style="border-color:var(--brand)"><span class="n">3</span><div><h4>Attorney reviews the figures</h4><p>The attorney checks income, expenses and property values before anything is served.</p><div class="raci"><span class="pill r">A: Attorney</span><span class="pill x">Attorney decides</span></div></div></div>'+
+'<div style="position:absolute;left:190px;top:282px;background:#1c2230;color:#fff;border-radius:9px;padding:6px 8px;display:flex;gap:4px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25)"><span style="padding:3px 7px">B</span><span style="padding:3px 7px"><em>I</em></span><span style="padding:3px 7px">Link</span><span style="padding:3px 7px;color:#ffb3cb">✦ Shorter</span><span style="padding:3px 7px;color:#ffb3cb">✦ Plainer</span></div></div></div>'+
+'<div style="width:250px;flex:none"><div class="card"><h3 style="margin-bottom:8px">Versions</h3><div class="list small">'+[["v2 draft","You, just now"],["v1 approved","Priya Lane, Nov 28"],["v1 draft","DELA, Nov 27"]].map(function(x,i){return '<div class="it" style="display:block"><b style="color:var(--ink)">'+x[0]+'</b><br>'+x[1]+'</div>'}).join("")+'</div></div><div class="card"><h3 style="margin-bottom:8px">Details</h3><div class="small" style="line-height:1.9">Steps: 6<br>People: 4 roles<br>KPIs: Served on time 100%<br>Avg. time: 3.5 hours</div></div><span class="btn" style="width:100%;justify-content:center">Send for approval</span></div></div>'
+})));
+
+/* 6 Quality check */
+S.push(slide("06","Quality check","Every document checked before anyone relies on it.","DELA checks each document against a firm standard: one owner per step, attorney decisions marked, KPIs and a review date.",["Required items block approval","Fix it in one click, or edit yourself","RACI grid and review dates built in"],
+shell({nav:"Library",url:"library&doc=conflict-check",title:"Conflict check",crumb:"SOP · v1 draft",body:
+'<div style="display:flex;gap:16px"><div style="flex:1">'+
+'<div class="card"><div class="cardh"><h3>Quality check</h3><span class="pill w">2 required</span><span class="pill b">3 suggestions</span><span class="r btn g sm">✦ Explain these findings</span></div>'+
+'<div class="small" style="font-weight:700;color:var(--bad);margin:4px 0 6px;text-transform:uppercase;letter-spacing:.05em">Required before approval</div>'+
+[["Step 4 has two people Accountable","Each step needs exactly one person Accountable. Choose the paralegal or the attorney."],["Step 5 needs legal judgment","“Decide whether the conflict can be waived” must be marked as a decision the attorney makes."]].map(function(x){return '<div class="row" style="border:1px solid #f3c2bd;background:#fff7f6;border-radius:10px;padding:11px 14px;margin-bottom:8px;align-items:flex-start"><span class="pill x">Required</span><div style="flex:1"><b style="font-size:14px">'+x[0]+'</b><div class="small">'+x[1]+'</div></div><span class="btn sm">Fix it</span></div>'}).join("")+
+'<div class="small" style="font-weight:700;color:var(--blue);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.05em">Suggestions</div>'+
+[["Add a KPI","For example: conflicts cleared within 24 hours of first contact."],["Name the tool in step 2","Say where the search runs (Clio, Conflict check)."],["Add what to do when a match is found","Someone new would not know who to tell."]].map(function(x){return '<div class="row" style="border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-bottom:8px;align-items:flex-start"><span class="pill b">Suggestion</span><div style="flex:1"><b style="font-size:14px">'+x[0]+'</b><div class="small">'+x[1]+'</div></div><span class="btn g sm">Fix it</span></div>'}).join("")+
+'<div class="row" style="margin-top:12px"><span class="btn" style="opacity:.45">Approve</span><span class="small">Fix the 2 required items to approve.</span></div></div>'+
+'<div class="card"><h3 style="margin-bottom:6px">Steps</h3><div class="list">'+[["1","Collect the names of every party and related person","A: Paralegal"],["2","Search each name in Clio","A: Paralegal"],["4","Record the result on the intake form","A: Paralegal, Attorney"],["5","Decide whether the conflict can be waived","R: Attorney"]].map(function(x){return '<div class="it"><span class="n" style="width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;display:grid;place-items:center;font-size:12px;flex:none">'+x[0]+'</span><span style="flex:1">'+x[1]+'</span><span class="pill '+(x[0]==="4"?"x":"r")+'">'+x[2]+'</span></div>'}).join("")+'</div></div></div>'+
+'<div style="width:400px;flex:none"><div class="card"><h3 style="margin-bottom:10px">RACI</h3><table><tr><th>Step</th><th>Intake</th><th>Paralegal</th><th>Attorney</th></tr>'+
+[["1 Collect names","R","A","I"],["2 Search Clio","","R/A","I"],["3 Search adverse","","R/A",""],["4 Record result","R","A","A"],["5 Waiver decision","","C","R"],["6 Tell the client","A","","C"]].map(function(r){return '<tr>'+r.map(function(c,i){var bad=(r[0][0]==="4"&&i>1);return '<td style="'+(i?"text-align:center;font-weight:700;":"")+(bad?"background:#fdecea;color:var(--bad)":(c.indexOf("A")>-1&&i?"color:var(--brand)":""))+'">'+c+'</td>'}).join("")+'</tr>'}).join("")+'</table></div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Review dates</h3><div class="row small" style="justify-content:space-between"><span>Risk</span><span class="pill w">High risk</span></div><div class="row small" style="justify-content:space-between;margin-top:8px"><span>Review every</span><b style="color:var(--ink)">3 months</b></div><div class="row small" style="justify-content:space-between;margin-top:8px"><span>Next review</span><b style="color:var(--ink)">Mar 11, 2027</b></div></div></div></div>'
+})));
+
+/* 7 Recorder live */
+S.push(slide("07","Process Recorder","Do the task once. DELA writes it down.","Record your screen and voice while you work. Every click becomes a step with its screenshot.",["Talk as you go: DELA writes each step","Pause any time something private shows","Works with any tool you use in a browser"],
+'<div class="win" style="background:#0f1320"><div class="chrome"><i></i><i></i><i></i><div class="url">Case manager · Matters · New matter</div></div>'+
+'<div style="flex:1;position:relative;padding:26px;display:flex;gap:20px">'+
+'<div style="flex:1;background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column"><div style="height:46px;background:#2f4a6d;color:#fff;display:flex;align-items:center;padding:0 18px;font-weight:700;gap:20px;font-size:14px"><span>Case manager</span><span style="opacity:.7;font-weight:500">Matters</span><span style="opacity:.7;font-weight:500">Contacts</span><span style="opacity:.7;font-weight:500">Calendar</span><span style="opacity:.7;font-weight:500">Billing</span></div>'+
+'<div style="padding:22px 26px;position:relative;flex:1"><div style="font-size:20px;font-weight:700;margin-bottom:16px">New matter</div><div class="grid g2" style="gap:12px 18px">'+
+[["Client","Sample Client A (practice run)"],["Practice area","Family law: Divorce"],["Responsible attorney","Jordan Harper"],["Open date","12/11/2026"],["Billing method","Hourly, $350"],["Matter stage","Intake"]].map(function(x){return '<div><div class="lbl" style="margin-top:0">'+x[0]+'</div><div class="field">'+x[1]+'</div></div>'}).join("")+'</div>'+
+'<div class="grid g2" style="gap:12px 18px;margin-top:12px"><div><div class="lbl" style="margin-top:0">Opposing party</div><div class="field">Sample Party B</div></div><div><div class="lbl" style="margin-top:0">Court</div><div class="field">Superior Court, San Diego County</div></div><div><div class="lbl" style="margin-top:0">Related contacts</div><div class="field">Opposing counsel (sample)</div></div><div><div class="lbl" style="margin-top:0">Statute of limitations</div><div class="field">Not applicable</div></div></div><div class="lbl">Matter description</div><div class="field" style="height:70px">Dissolution, two minor children. Practice data only.</div>'+
+'<div class="row" style="margin-top:18px;position:relative"><span class="btn" style="background:#2f4a6d;box-shadow:0 0 0 4px #fff,0 0 0 8px #f5c518">Save matter</span><span class="btn g">Cancel</span><svg class="cursor" style="left:86px;top:22px;width:34px;height:34px" viewBox="0 0 24 24"><path d="M4 2l16 10-7 1.5L9.5 21z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>'+
+'</div></div>'+
+'<div style="width:330px;flex:none;display:flex;flex-direction:column;gap:14px">'+
+'<div style="background:#1c2233;border-radius:14px;padding:16px;color:#fff"><div class="row"><span style="width:14px;height:14px;border-radius:50%;background:#ff4d4f;box-shadow:0 0 0 6px rgba(255,77,79,.25)"></span><b style="font-size:16px">Recording</b><span style="margin-left:auto;font-variant-numeric:tabular-nums;font-size:22px;font-weight:700">04:37</span></div>'+
+'<div style="display:flex;gap:3px;align-items:center;height:36px;margin:14px 0">'+[8,14,22,30,18,26,34,20,12,24,32,16,10,22,28,14,8,18,26,12,6,16,24,30,20,10,14,8].map(function(h){return '<i style="display:block;width:6px;height:'+h+'px;background:#ff8fb1;border-radius:3px"></i>'}).join("")+'</div>'+
+'<div class="small" style="color:#b8bfd0;margin-bottom:12px">Screen and microphone · Your plan allows 30 minutes</div><div class="row"><span class="btn g" style="background:#2a3146;color:#fff;border-color:#3a4258">Pause</span><span class="btn" style="background:#ff4d4f">Stop and save</span></div></div>'+
+'<div style="background:#1c2233;border-radius:14px;padding:16px;color:#fff;flex:1"><b style="font-size:15px">Steps captured · 7</b>'+
+[["Open Matters, click New matter"],["Choose the client"],["Set practice area to Divorce"],["Pick the responsible attorney"],["Set hourly billing at $350"],["Add a short description"],["Click Save matter"]].map(function(x,i){return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #2a3146;font-size:13.5px;'+(i===6?'color:#ffb3cb;font-weight:600':'color:#dfe3ec')+'"><span style="width:22px;height:22px;border-radius:50%;background:'+(i===6?'#c2416f':'#2f3850')+';display:grid;place-items:center;font-size:11px;font-weight:700;flex:none">'+(i+1)+'</span>'+x[0]+'</div>'}).join("")+
+'<div style="margin-top:10px;background:#262d42;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9cfdd;line-height:1.5"><b style="color:#fff">You said:</b> “Always save before adding the opposing party, or the conflict check won’t run.”</div></div></div></div></div>'
+));
+
+/* 8 Recording review */
+S.push(slide("08","Review the recording","Check the steps. Blur anything private.","Before DELA builds the document you see every step and screenshot. Keep, merge, remove or blur.",["Screenshots marked where you clicked","Blur names and numbers in one drag","Then click Build my document"],
+shell({nav:"Library",url:"library&view=recordings",title:"Recordings",crumb:"/ Open a new matter · 4:52",body:
+'<div class="row" style="margin-bottom:14px"><div><div style="font-size:20px;font-weight:800">Open a new matter in the case manager</div><div class="small">Recorded today · 4 min 52 s · 7 steps · voice notes on 5 steps</div></div><span class="btn g" style="margin-left:auto">Merge steps</span><span class="btn">✦ Build my document</span></div>'+
+'<div class="notice" style="margin-bottom:14px"><b>Check before you build.</b> Two screenshots show a client name. Blur them, or remove the steps.</div>'+
+'<div class="grid g3">'+
+[["1","Open Matters and click New matter","top:4px;left:60px;width:50px;height:18px","","",""],["2","Choose the client from the list","top:40px;left:8px;width:96px;height:28px","top:44px;left:12px;width:80px;height:9px","w","Blurred"],["3","Set the practice area to Divorce","top:40px;left:110px;width:96px;height:28px","","",""],["4","Pick the responsible attorney","top:68px;left:8px;width:96px;height:22px","","",""],["5","Set hourly billing at $350","top:68px;left:110px;width:96px;height:22px","","",""],["6","Write a short description","top:90px;left:8px;width:180px;height:16px","top:28px;left:10px;width:120px;height:8px","x","Client name showing"]].map(function(s){return '<div class="card" style="padding:12px;margin:0"><div class="shot" style="height:150px">'+mini("CASE MANAGER",s[2],s[3])+'</div><div class="row" style="margin-top:10px;align-items:flex-start"><span class="step" style="padding:0;border:0;margin:0"><span class="n" style="width:24px;height:24px;font-size:12px">'+s[0]+'</span></span><div style="flex:1"><b style="font-size:13.5px">'+s[1]+'</b>'+(s[4]?'<div style="margin-top:4px"><span class="pill '+s[4]+'">'+s[5]+'</span></div>':'')+'</div></div><div class="row" style="margin-top:8px;gap:6px"><span class="btn g sm">Keep</span><span class="btn g sm">Blur</span><span class="btn g sm">Remove</span></div></div>'}).join("")+'</div>'+
+'<div class="card row" style="margin-top:14px;align-items:flex-start">'+ic("rec")+'<div style="flex:1"><b>What you said while recording</b><div class="small" style="line-height:1.6;margin-top:4px;color:var(--ink)">“First I open Matters and start a new one. Pick the client, then always set the practice area before anything else, because the templates depend on it. Billing is hourly for divorces. Always save before adding the opposing party, or the conflict check won’t run.”</div></div><span class="pill g">Used to write 5 steps</span></div>'
+})));
+
+/* 9 Scribe */
+S.push(slide("09","Scribe integration","Already use Scribe? Bring every guide in.","Import Scribe guides with their screenshots, then add approval, versions, the quality check and delegation.",["Import from a file or your Scribe account","Screenshots and steps kept","Ready to check, approve and hand off"],
+shell({nav:"Library",url:"library&import=scribe",title:"Library",crumb:"/ Import / From a Scribe guide",body:
+'<div class="grid" style="grid-template-columns:1fr 1.15fr"><div><div class="card"><div class="cardh"><h3>Your Scribe account</h3><span class="pill g r">Connected</span></div><div class="field row" style="margin-bottom:12px">'+svg("tal").replace("<svg","<svg width=16 height=16 style=\"stroke:#5d6475;fill:none;stroke-width:2\"")+'<span>intake</span></div><div class="list">'+
+[["How to run a conflict check in Clio","14 steps · updated Nov 30",1],["Client intake call script","9 steps · updated Nov 22",1],["Calendar a hearing date","11 steps · updated Nov 18",0],["Send the engagement letter in DocuSign","8 steps · updated Nov 9",0],["Close a file and archive it","12 steps · updated Oct 27",0]].map(function(x){return '<div class="it"><span class="ico" style="background:#eef1f8">'+svg("doc").replace('<svg','<svg style="stroke:#3a4a7a"')+'</span><div style="flex:1"><b>'+x[0]+'</b><div class="small">'+x[1]+'</div></div>'+(x[2]?'<span class="pill g">Imported</span>':'<span class="btn sm">Import</span>')+'</div>'}).join("")+'</div></div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Or from a file</h3><div style="border:2px dashed #cfd3dc;border-radius:10px;padding:18px;text-align:center" class="small">Drop a Scribe HTML or Markdown export here<div style="margin-top:10px"><span class="btn g sm">Read the guide</span></div></div><div class="row small" style="margin-top:10px">'+CK+'The guide and its screenshots have no confidential client information.</div></div></div>'+
+'<div class="card"><div class="cardh"><h3>Draft from Scribe</h3><span class="pill b">SOP</span><span class="r small">14 steps · 14 screenshots</span></div><div style="font-size:20px;font-weight:800;margin-bottom:10px">Run a conflict check in Clio</div>'+
+[["1","Open Clio and go to Contacts","top:4px;left:6px;width:60px;height:14px"],["2","Search the new client’s full name","top:30px;left:8px;width:150px;height:20px"],["3","Search each opposing party","top:30px;left:8px;width:150px;height:20px"]].map(function(s){return '<div class="step"><span class="n">'+s[0]+'</span><div style="flex:1"><h4>'+s[1]+'</h4><div class="shot" style="height:110px;width:250px;margin-top:6px">'+mini("CLIO",s[2])+'</div></div></div>'}).join("")+
+'<div class="row" style="margin-top:6px"><span class="btn">Open the draft</span><span class="btn g">Run the quality check</span></div></div></div>'
+})));
+
+/* 10 Automate or delegate */
+S.push(slide("10","Automate or delegate","See which hours you can get back.","On any approved document DELA suggests what to hand to a freelancer and what a tool can do, with the time saved each month.",["Delegate to a vetted legal freelancer","Automate with the tools you have","Attorney decisions always stay with you"],
+shell({nav:"Library",url:"library&doc=monthly-billing",title:"Monthly billing review",crumb:"Playbook · v4 approved",body:
+'<div class="card"><div class="cardh"><h3>✦ Automate or delegate</h3><span class="r small">Runs 4 times a month · 6 hours each time</span></div><div class="grid g3"><div class="stat" style="background:#fff8fa;border-color:#f0c6d5"><b style="color:var(--brand)">19 h</b><span>Could be saved each month</span></div><div class="stat"><b>4</b><span>Steps to delegate</span></div><div class="stat"><b>2</b><span>Steps to automate</span></div></div></div>'+
+[["Delegate","Pull unbilled time and draft the pre-bills","Steps 1–3 · A billing freelancer does this every month from your Clio export.","9 h","Delegate these steps"],["Automate","Send payment reminders on day 7 and day 14","Step 6 · LawPay sends these on a schedule you set once.","4 h","Add this tool to the steps"],["Delegate","Reconcile trust account receipts","Step 7 · A bookkeeper matches receipts. You still approve the reconciliation.","4 h","Delegate these steps"],["Automate","Save each invoice PDF to the client folder","Step 5 · Zapier copies invoices to Google Drive.","2 h","Add this tool to the steps"]].map(function(x){var d=x[0]==="Delegate";return '<div class="card row" style="align-items:flex-start;padding:14px 18px">'+ic(d?"user":"bolt")+'<div style="flex:1"><div class="row" style="gap:8px;margin-bottom:3px"><span class="pill '+(d?"r":"b")+'">'+x[0]+'</span><b style="font-size:15px">'+x[1]+'</b></div><div class="small">'+x[2]+'</div></div><div style="text-align:right;margin-right:8px"><b style="font-size:20px;color:var(--good)">'+x[3]+'</b><div class="small">a month</div></div><span class="btn '+(d?"":"g")+' sm">'+x[4]+'</span></div>'}).join("")+
+'<div class="row small" style="padding:4px 4px"><span class="pill x">Stays with you</span> Step 8, “Approve write-offs over $500”, is an attorney decision and is never handed off.</div>'+
+'<div class="card" style="margin-top:14px"><div class="cardh"><h3>Delegate these steps: Pull unbilled time and draft the pre-bills</h3><span class="r pill r">Part 2 of 5</span></div><div class="grid" style="grid-template-columns:repeat(5,1fr);gap:10px">'+[["Confirm the steps","Steps 1 to 3",2],["Draft the SOP","For just this task",1],["Set its KPIs","On time, accuracy",0],["Approve it","You sign off",0],["Draft the gig","Ready to post",0]].map(function(x,i){return '<div style="border:'+(x[2]===1?'2px solid var(--brand);background:#fff8fa':'1px solid var(--line)')+';border-radius:10px;padding:10px 12px"><div class="row" style="gap:8px">'+(x[2]===2?CK:'<span class="n" style="width:22px;height:22px;border-radius:50%;background:'+(x[2]?'var(--brand)':'var(--soft)')+';color:'+(x[2]?'#fff':'#5d6475')+';display:grid;place-items:center;font-size:12px;font-weight:700">'+(i+1)+'</span>')+'<b style="font-size:13.5px">'+x[0]+'</b></div><div class="small" style="margin-top:4px">'+x[1]+'</div></div>'}).join("")+'</div></div>'
+})));
+
+/* 11 Post a gig */
+S.push(slide("11","Post a gig","Your process becomes the job description.","Gigs are made from your approved documents. DELA drafts the scope, checks it, and invites the best matches.",["Fixed scope, fixed price, your steps","✦ Check the scope before you post","Matched freelancers invited for you"],
+shell({nav:"Projects",url:"projects&gig=new",title:"New gig",crumb:"Set up your gig › Review DELA draft › Review & post",body:
+'<div class="row" style="gap:8px;margin-bottom:14px">'+["Set up your gig","Review DELA draft","Review & post"].map(function(t,i){return '<span class="pill '+(i<2?"r":"")+'" style="padding:6px 14px;font-size:13px">'+(i===0?"✓ ":(i+1)+". ")+t+'</span>'}).join('<span class="small">›</span>')+'</div>'+
+'<div style="display:flex;gap:16px"><div style="flex:1"><div class="card"><div class="cardh"><h3>What freelancers will read</h3><span class="r btn l sm">✦ Check the scope</span></div>'+
+'<div style="font-size:21px;font-weight:800;margin-bottom:4px">Monthly pre-bill preparation for a family law firm</div><div class="row small" style="margin-bottom:12px;gap:8px"><span class="pill">Billing</span><span class="pill">Clio</span><span class="pill">Monthly</span><span>From the Playbook “Monthly billing review” v4</span></div>'+
+'<div class="lbl" style="margin-top:0">What you will do</div><div class="ed"><p style="font-size:14px">Each month, export unbilled time from Clio, apply the firm’s billing rules, draft pre-bills for about 40 active cases and flag entries the attorney must review.</p></div>'+
+'<div class="lbl">Deliverables</div>'+["Draft pre-bills for every active case, by the 3rd","A flag list of entries over 2 hours or with vague notes","A one-page summary: total billed, total flagged"].map(function(t){return '<div class="row" style="font-size:14px;padding:4px 0">'+CK+t+'</div>'}).join("")+
+'<div class="lbl">Not included</div><div class="small" style="font-size:14px">Sending invoices to clients. Write-off decisions stay with the attorney.</div></div>'+
+'<div class="card"><div class="cardh"><h3>Which steps are you handing over?</h3><span class="r small">3 of 8 steps</span></div><div class="grid g2" style="gap:6px 18px">'+[["Export unbilled time from Clio",1],["Apply the firm’s billing rules",1],["Draft the pre-bills",1],["Approve write-offs over $500 (attorney decides)",0]].map(function(x){return '<div class="row" style="font-size:14px">'+(x[1]?CK:'<span class="ring"></span>')+'<span style="'+(x[1]?'':'color:var(--muted)')+'">'+x[0]+'</span></div>'}).join("")+'</div></div>'+
+'<div class="card"><div class="cardh"><h3>Best matches</h3><span class="r small">DELA invites them when you post</span></div><div class="list">'+[["DO","Daniel Okafor","Legal billing specialist · Clio certified · 22 reviews","#1d5fbf"],["RB","Ruth Bell","Bookkeeper for law firms · LawPay · 51 reviews","#13795b"],["MT","Maya Torres","On your bench · billing and discovery · 37 reviews","#8b2146"]].map(function(x){return '<div class="it"><div class="av s" style="background:'+x[3]+'">'+x[0]+'</div><div style="flex:1"><b>'+x[1]+'</b><div class="small">'+x[2]+'</div></div><span class="btn g sm">Invite</span></div>'}).join("")+'</div></div></div>'+
+'<div style="width:330px;flex:none"><div class="card"><h3 style="margin-bottom:10px">Scope check</h3>'+[["Clear deliverables","g","Good"],["Dates and deadline","g","Good"],["Tools named","g","Good"],["Attorney decisions kept","g","Good"],["Success measure","w","Add one"]].map(function(x){return '<div class="row small" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)"><span style="color:var(--ink)">'+x[0]+'</span><span class="pill '+x[1]+'">'+x[2]+'</span></div>'}).join("").replace('border-top:1px solid var(--line)','')+'</div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Budget</h3><div style="font-size:26px;font-weight:800">$900 <span class="small" style="font-weight:500">a month</span></div><div class="small" style="margin-top:4px">Paid by milestone · held until you accept</div><div class="row small" style="justify-content:space-between;margin-top:10px"><span>Gig stays open</span><b style="color:var(--ink)">14 days</b></div><div class="row small" style="justify-content:space-between;margin-top:6px"><span>Matches found</span><b style="color:var(--ink)">11 freelancers</b></div></div>'+
+'<span class="btn" style="width:100%;justify-content:center;padding:12px">Continue to review</span></div></div>'
+})));
+
+/* 12 Compare proposals */
+S.push(slide("12","Compare proposals","The facts side by side. You choose.","DELA lays out price, timing, what is included and what is left out. No guessing, no ranking games.",["Compare up to 10 proposals at once","Message anyone before you decide","Choose, and the agreement opens"],
+shell({nav:"Projects",url:"projects&gig=monthly-billing",title:"Monthly pre-bill preparation",crumb:"Gig · Open · 9 days left",body:
+'<div class="tabs"><span>Overview</span><span>Matches 11</span><span>Questions 2</span><span class="on">Proposals 4</span></div>'+
+'<div class="card"><div class="cardh"><h3>✦ DELA compared these proposals</h3><span class="r small">DELA does not rank people. It lays out the differences.</span></div>'+
+'<table class="vs"><tr><th style="width:170px"></th>'+[["MT","Maya Torres","Certified paralegal · 9 yrs","4.9 (37)"],["DO","Daniel Okafor","Legal billing specialist","5.0 (22)"],["RB","Ruth Bell","Bookkeeper, law firms","4.8 (51)"]].map(function(p,i){return '<th><div class="row"><div class="av s" style="background:'+["#8b2146","#1d5fbf","#13795b"][i]+'">'+p[0]+'</div><div><div>'+p[1]+'</div><div class="small" style="font-weight:500">'+p[2]+'</div><div class="stars">★★★★★ <span class="small">'+p[3]+'</span></div></div></div></th>'}).join("")+'</tr>'+
+[["Price a month","$850","$900","$780"],["First delivery","Jan 3","Jan 2","Jan 5"],["Clio experience","6 years, Clio certified","4 years","2 years"],["Includes flag list","✓ Yes","✓ Yes","✓ Yes"],["Includes summary","✓ Yes","✓ Yes, with charts","Not included"],["Revisions","2 rounds","2 rounds","1 round"],["Worked with you before","✓ On your bench","No","No"]].map(function(r){return '<tr>'+r.map(function(c,i){return '<td style="'+(i?'':'color:var(--muted);font-weight:600')+(c==="Not included"?';color:var(--bad)':'')+(c.indexOf("bench")>-1?';color:var(--brand);font-weight:600':'')+'">'+c+'</td>'}).join("")+'</tr>'}).join("")+
+'<tr><td></td>'+[0,1,2].map(function(i){return '<td style="border:0"><div class="row" style="gap:6px"><span class="btn sm">Choose</span><span class="btn g sm">Message</span></div></td>'}).join("")+'</tr></table></div>'+
+'<div class="card"><div class="cardh"><h3>All proposals</h3><span class="r small">Received 4 · Closes Dec 20</span></div><div class="list">'+[["MT","Maya Torres","$850 a month · starts Jan 3","#8b2146","On your bench","r"],["DO","Daniel Okafor","$900 a month · starts Jan 2","#1d5fbf","New","b"],["RB","Ruth Bell","$780 a month · starts Jan 5","#13795b","New","b"],["JP","James Park","$700 a month · starts Jan 8","#5b3fbf","Subscribes when hired","w"]].map(function(x){return '<div class="it"><div class="av s" style="background:'+x[3]+'">'+x[0]+'</div><div style="flex:1"><b>'+x[1]+'</b><div class="small">'+x[2]+'</div></div><span class="pill '+x[5]+'">'+x[4]+'</span><span class="btn g sm">Open</span></div>'}).join("")+'</div></div>'+
+'<div class="notice b">“Subscribes when hired” means the freelancer will subscribe before signing. You are never charged before both of you sign.</div>'
+})));
+
+/* 13 Milestones */
+S.push(slide("13","Milestones","Pay for each milestone. Release it when the work is right.","Money is held for every milestone and paid only when you accept the work. Silence never pays out.",["Clear milestones from the agreement","Money held, then released by you","Every step tracked in one place"],
+shell({nav:"Projects",url:"projects&engagement=4471",title:"Discovery tracker and document index",crumb:"Engagement · with Maya Torres",body:
+'<div class="card row" style="padding:14px 18px"><div class="av l">MT</div><div style="flex:1"><div style="font-size:18px;font-weight:800">Maya Torres</div><div class="small">Certified paralegal · signed Dec 1 · Fixed price $2,400</div></div><div style="width:300px"><div class="row small" style="justify-content:space-between;margin-bottom:6px"><span>Progress</span><b style="color:var(--ink)">1 of 3 accepted</b></div><div class="prog"><i style="width:45%"></i></div></div><span class="btn g">'+'Message'+'</span><span class="btn g">Meet</span></div>'+
+'<div class="grid g3" style="margin-bottom:14px"><div class="stat"><b>$800</b><span>Paid to Maya</span></div><div class="stat"><b style="color:var(--blue)">$800</b><span>Held for milestone 2</span></div><div class="stat"><b>$800</b><span>Milestone 3, not yet paid</span></div></div>'+
+'<div class="card"><h3 style="margin-bottom:12px">Milestones</h3>'+
+[["1","Collect and index the documents","Index of 312 documents, by category and date","Accepted Dec 5","g","Paid $800",""],["2","Build the discovery tracker","Tracker with every request, due date and status","Delivered today","w","Held $800","Review deliverable"],["3","Draft the deficiency letter outline","Outline of missing items for the attorney","Starts after milestone 2","","$800","Review payment"]].map(function(m,i){return '<div class="row" style="padding:14px 0;border-top:'+(i?'1px solid var(--line)':'0')+';align-items:flex-start"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;'+(i===0?'background:var(--good);color:#fff':i===1?'background:#fbeef2;color:var(--brand);box-shadow:0 0 0 3px var(--brand)':'background:var(--soft);color:#5d6475')+'">'+(i===0?'✓':m[0])+'</span><div style="flex:1"><b style="font-size:15px">'+m[1]+'</b><div class="small">'+m[2]+'</div><div style="margin-top:6px"><span class="pill '+m[4]+'">'+m[3]+'</span></div></div><div style="text-align:right;width:120px"><b>'+m[5]+'</b></div>'+(m[6]?'<span class="btn '+(i===2?'g ':'')+'sm">'+m[6]+'</span>':'<span style="width:140px"></span>')+'</div>'}).join("")+'</div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Activity</h3><div class="list small">'+[["Maya delivered milestone 2 with 2 files (shared links)","Today, 9:12 am"],["You accepted milestone 1 and released $800","Dec 5"],["Both of you signed the agreement","Dec 1"]].map(function(x){return '<div class="it"><span style="flex:1;color:var(--ink)">'+x[0]+'</span>'+x[1]+'</div>'}).join("")+'</div></div>'
+})));
+
+/* 14 Review deliverable */
+S.push(slide("14","Review the work","DELA checks every delivery against the agreement.","Before you release money, DELA reviews the work point by point. You read the score, then decide.",["Each requirement checked and explained","Accept and release payment in one click","Or ask for changes, two rounds included"],
+shell({nav:"Projects",url:"projects&engagement=4471&review=2",title:"Review deliverable",crumb:"Milestone 2 · Build the discovery tracker",body:
+'<div style="display:flex;gap:16px"><div style="flex:1"><div class="card row" style="padding:16px 18px"><div class="score"><div>94</div></div><div style="flex:1"><div style="font-size:18px;font-weight:800">Passes DELA’s check</div><div class="small">A score of 90 or more passes. You still decide.</div><div class="small" style="margin-top:4px">You have 7 days to review · 2 rounds of changes included</div></div></div>'+
+'<div class="card"><h3 style="margin-bottom:10px">DELA’s check, point by point</h3>'+
+[["g","Every request listed","All 48 requests from both sets of interrogatories and RFPs are in the tracker."],["g","Due dates calculated","Due dates follow the 30 days plus 2 for electronic service, as the agreement says."],["g","Status for each request","Each row has Received, Partial or Missing, with the date checked."],["g","Linked to the document index","Received items link to the index from milestone 1."],["w","Notes on objections","6 of 9 objections have a note. Three rows (RFP 12, 14, 19) have none."]].map(function(x){return '<div class="row" style="align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">'+(x[0]==="g"?CK:'<span class="check" style="background:#d9a400"><svg viewBox="0 0 24 24"><path d="M12 6v8M12 18h.01"/></svg></span>')+'<div style="flex:1"><b style="font-size:14px">'+x[1]+'</b><div class="small">'+x[2]+'</div></div></div>'}).join("").replace('border-top:1px solid var(--line)','')+'</div>'+
+'<div class="row"><span class="btn ok" style="padding:12px 18px">Accept and release payment</span><span class="btn g" style="padding:12px 18px">Ask for changes</span><span class="small">Releases $800 to Maya Torres</span></div>'+
+'<div class="card" style="margin-top:14px"><h3 style="margin-bottom:10px">What happens when you accept</h3><div class="grid g3">'+[["cash","Maya is paid $800","The held money is released"],["proj","Milestone 3 opens","Review payment to start it"],["star","Leave a review","Then invite Maya to your bench"]].map(function(x){return '<div class="row" style="align-items:flex-start">'+ic(x[0])+'<div><b style="font-size:14px">'+x[1]+'</b><div class="small">'+x[2]+'</div></div></div>'}).join("")+'</div></div></div>'+
+'<div style="width:330px;flex:none"><div class="card"><h3 style="margin-bottom:10px">Delivered</h3><div class="list">'+[["Discovery tracker (Google Sheets)","Shared link"],["Delivery note","From Maya"]].map(function(x){return '<div class="it">'+ic("link")+'<div><b style="font-size:13.5px">'+x[0]+'</b><div class="small">'+x[1]+'</div></div></div>'}).join("")+'</div></div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Maya’s note</h3><div class="small" style="line-height:1.55;color:var(--ink)">The tracker is done. I color-coded the missing items and added a filter for anything due in the next 10 days. Three objections need your call, flagged in yellow.</div></div>'+
+'<div class="card"><h3 style="margin-bottom:8px">Payment</h3><div class="row small" style="justify-content:space-between"><span>Milestone 2</span><b style="color:var(--ink)">$800.00</b></div><div class="row small" style="justify-content:space-between;margin-top:6px"><span>Status</span><span class="pill b">Held</span></div></div></div></div>'
+})));
+
+/* 15 Trusted bench */
+S.push(slide("15","Your trusted bench","Keep the people who did great work.","Invite freelancers you trust to your bench. Next time DELA suggests them first, and you hire in one click.",["Invite after a completed job","DELA suggests from your bench","Make good work monthly"],
+shell({nav:"Talent",url:"talent&view=bench",title:"Talent",crumb:"/ My bench",body:
+'<div class="tabs"><span>Find talent</span><span class="on">My bench 6</span><span>Firm bench 9</span><span>Invitations 1</span></div>'+
+'<div class="notice b row" style="margin-bottom:14px"><span style="flex:1"><b>DELA suggests from your bench</b> for your gig “Weekly court calendar check”: Kevin Nguyen and Maya Torres did this work for you before.</span><span class="btn sm">Invite to this gig</span></div>'+
+'<div class="grid g3">'+
+[["MT","Maya Torres","Certified paralegal","San Diego, CA","4.9","5 jobs","Discovery · Clio · Family law","#8b2146","Monthly"],["NF","Nora Fitzgerald","Legal billing specialist","Remote · PT","5.0","3 jobs","Billing · Clio · LawPay","#1d5fbf",""],["SR","Samuel Reyes","Bookkeeper, law firms","Remote · CT","4.8","4 jobs","Trust accounting · QuickBooks","#13795b","Monthly"],["AS","Aisha Siddiqui","Legal assistant","Los Angeles, CA","5.0","2 jobs","Intake · Scheduling · Spanish","#9a6400",""],["KN","Kevin Nguyen","Paralegal, litigation","Remote · ET","4.9","2 jobs","Calendaring · E-filing","#5b3fbf",""],["LR","Lucia Ramos","Virtual receptionist","Remote · MT","4.9","6 jobs","Phones · Intake · Spanish","#0f7a8a","Monthly"]].map(function(p){return '<div class="card" style="margin:0"><div class="row"><div class="av l" style="background:'+p[7]+'">'+p[0]+'</div><div style="flex:1"><b style="font-size:15px">'+p[1]+'</b><div class="small">'+p[2]+'</div><div class="small">'+p[3]+'</div></div></div><div class="row small" style="margin:10px 0 8px;gap:10px"><span class="stars">★ '+p[4]+'</span><span>'+p[5]+' with you</span>'+(p[8]?'<span class="pill g" style="margin-left:auto">'+p[8]+'</span>':'')+'</div><div class="small" style="margin-bottom:10px;color:var(--ink)">'+p[6]+'</div><div class="row" style="gap:6px"><span class="btn sm">Invite to a gig</span><span class="btn g sm">Message</span></div></div>'}).join("")+'</div>'+
+'<div class="card row" style="margin-top:14px">'+ic("bench")+'<div style="flex:1"><b>Job completed: Intake call coverage with Lucia Ramos</b><div class="small">Accepted Dec 9 · 5 stars from you</div></div><span class="btn">Invite to my bench</span><span class="btn g">Make this monthly</span></div>'
+})));
+
+document.getElementById("out").innerHTML=S.join("");
+</script>
+</body>
+</html>
