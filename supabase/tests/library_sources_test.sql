@@ -57,6 +57,8 @@ begin
   f_pdf := t_lsfile(org, own, 'Visa matter intake checklist.pdf', 'pdf', 'ready', 'clear', 'matter_management', 'A blank form for a new visa matter.');
   f_docx := t_lsfile(org, own, 'Matter opening guide.docx', 'docx', 'ready', 'confirmed', 'matter_management', 'How we open a matter.');
   f_txt := t_lsfile(org, own, 'Old notes.txt', 'txt', 'ready', 'clear', 'matter_management', 'The quarterly zebra report notes.');
+  -- Step 113: every area starts on, so this firm turns Risk & compliance off itself
+  insert into library_org_areas (org_id, area_key, enabled, retired_at) values (org, 'risk_compliance', false, now());
   f_md := t_lsfile(org, own, 'Visa notes.md', 'md', 'ready', 'clear', 'matter_management', 'Notes about **visa** steps.');
   f_pct := t_lsfile(org, own, '100% done_list.txt', 'txt', 'ready', 'clear', 'matter_management', 'Done list.');
   f_held := t_lsfile(org, own, 'Held visa.pdf', 'pdf', 'held', 'flagged', 'matter_management', 'Held zebra text.');

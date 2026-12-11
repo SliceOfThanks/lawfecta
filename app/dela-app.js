@@ -462,7 +462,7 @@
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }
-  function goTab(key) { if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
+  function goTab(key) { if (artEd.open && artUnsaved()) { artEd.ask(function () { goTab(key); }); return; } if (key !== "profile" && artEd.open) { artEd.open = false; window.onbeforeunload = null; } if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
   function navItem(t, folded) {
     return h("button", { class: "nl-item", type: "button", "aria-current": t[0] === tab || SUBPARENT[tab] === t[0] ? "page" : null, "aria-label": folded ? t[1] : null, "data-tip": t[1], onclick: function () { goTab(t[0]); } },
       icon(ICON_FOR[t[0]] || "chev"), h("span", { class: "lbl", text: t[1] }));
@@ -648,7 +648,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -4968,6 +4968,9 @@
   }
   function profileView() {
     // Step 49: the freelancer's own live profile, as attorneys see it, with the text changed in place
+    if (artEd.open && artEditorOn()) return articleEditorPage();
+    if (artEd.open) { artEd.open = false; artAddress(""); }
+    window.onbeforeunload = null;
     if (prof.live && me.side === "freelancer") { tpSelf = true; try { return talentProfilePage(); } finally { tpSelf = false; } }
     profEl = h("div", null, h("p", { class: "muted", text: "Loading..." }));
     var confirmTok = "";
@@ -5732,12 +5735,205 @@
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;
   }
+  // ---------- Step 114: community articles written in DELA (docs/briefs/step-114-article-editor.md) ----------
+  // Stacey 2026-12-10: the member never opens the website's member area to write. The editor has the profile's bar plus a
+  // subheading and videos; DELA publishes the article to the website itself. Address: /dela?tab=profile&write=new|<id>.
+  var artEd = { open: false, id: "", seed: null, data: null };
+  try { var wq = new URLSearchParams(location.search); if (wq.get("tab") === "profile" && /^(new|[0-9a-f-]{36})$/.test(wq.get("write") || "")) { artEd.open = true; artEd.id = wq.get("write") === "new" ? "" : wq.get("write"); } } catch (e) { /* no deep link */ }
+  function artEditorOn() { return me.side === "freelancer" && !!(me.switches || {}).article_editor; }
+  function artAddress(v) { try { var u = new URL(location.href); if (v) { u.searchParams.set("tab", "profile"); u.searchParams.set("write", v); } else u.searchParams.delete("write"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ } }
+  function openArticleEditor(id, seed) {
+    artEd.open = true; artEd.id = id || ""; artEd.seed = seed || null; prof.live = false; prof.preview = false;
+    if (tab === "profile") { artAddress(artEd.id || "new"); draw(); } else { goTab("profile"); artAddress(artEd.id || "new"); }
+    window.scrollTo(0, 0);
+  }
+  // Step 114: the editor asks on the page before unsaved words are left behind (side menu, Back, Cancel)
+  function artUnsaved() { return !!(artEd.open && artEd.isDirty && artEd.isDirty() && artEd.ask); }
+  function artGuard(fn) { if (artUnsaved()) artEd.ask(fn); else fn(); }
+  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = "public"; if (tab === "profile") draw(); else goTab("profile");
+    setTimeout(function () { var el = app.querySelector("#sec-articles"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 600); }
+  function closeArticleEditor() { artEd.id = ""; artEd.seed = null; manageArticles(); }
+  var ART_ERR = { feature_off: "Writing articles in DELA is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",
+    title_needed: "Give the article a title.", article_too_short: "Write a little more before you publish: at least a few sentences.",
+    website_failed: "Saved in DELA. The Lawfecta website did not answer, so the website does not show this version yet. Click Publish again in a few minutes.",
+    take_down_failed: "The Lawfecta website did not answer, so the article is still up. Try again in a few minutes.",
+    publish_busy: "DELA is already sending this article to the website. Wait a minute, then look at your list again.",
+    held_by_team: "The Lawfecta Team took this article down or changed it on the website, so it cannot be published from DELA. Ask the Lawfecta Team if you have questions.",
+    website_changed: "The Lawfecta Team changed this article on the website. DELA now shows their version: open it, check it, then publish your changes.",
+    too_many_uploads: "You have uploaded the most pictures allowed today. Try again tomorrow.",
+    version_conflict: "This article changed somewhere else. Go back to your profile and open it again.", not_found: "This article is not there any more." };
+  // A size limit as people read it: 5 MB, 2.5 MB, 500 KB
+  function kbText(kb) { kb = Number(kb) || 0; return kb >= 1024 ? (Math.round(kb / 102.4) / 10) + " MB" : Math.round(kb) + " KB"; }
+  function artErr(x) {
+    if (x.reason === "article_too_long") return "The article is too long: up to " + x.max + " characters.";
+    if (x.reason === "too_many_pictures") return x.max === 0 ? "Pictures in articles are turned off right now. Take the picture out." : "An article can have up to " + x.max + " pictures. Take one out.";
+    if (x.reason === "too_many_videos") return x.max === 0 ? "Videos in articles are turned off right now. Take the video out." : "An article can have up to " + x.max + " videos. Take one out.";
+    if (x.reason === "photo_too_big") return "That picture is too large: up to " + kbText(x.max_kb) + ".";
+    if (x.reason === "too_many_uploads" && x.max === 0) return "Article picture uploads are paused right now. Try again later.";
+    if (x.reason === "not_an_image") return "Choose a PNG or JPG picture.";
+    if (x.reason === "article_too_short" && x.min) return "Write a little more before you publish: at least " + x.min + " characters.";
+    if (x.reason === "too_many_uploads" && x.max) return "You can upload up to " + x.max + " article pictures a day. Try again tomorrow.";
+    return ART_ERR[x.reason] || failText(x);
+  }
+  var ART_STATE = { published: ["Published", "ok"], draft: ["Draft", "held"], taken_down: ["Taken down", "held"], held: ["Held by the Lawfecta Team", "bad"] };
+  function artLoad() { return api.get("/articles/mine").then(function (x) { if (x.ok) artEd.data = x; return x; }); }
+  // "Your articles" on the Profile page, with the editor on: write, and the member's own list
+  function articlesCardDela(r, card, see) {
+    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+      h("button", { class: "blue small", type: "button", id: "pf-articles-write", onclick: function () { openArticleEditor(""); } }, "Write an article"), see));
+    var list = h("div", { class: "art-list", id: "pf-art-list", style: "margin-top:10px" }, h("p", { class: "small muted", role: "status", text: "Loading your articles..." }));
+    card.appendChild(list);
+    var paint = function (x) {
+      D.clear(list);
+      if (!x.ok) { list.appendChild(h("p", { class: "notice bad", text: artErr(x) })); return; }
+      if (x.website_ok === false) list.appendChild(h("p", { class: "small muted", text: "The Lawfecta website did not answer just now, so articles written there may be missing from this list." }));
+      if (!x.articles.length) { list.appendChild(h("p", { class: "small muted", id: "pf-art-none", text: "You have no articles yet. Click \"Write an article\" to start one." })); return; }
+      list.appendChild(h("h3", { style: "margin:4px 0", text: "My articles" }));
+      x.articles.forEach(function (a) {
+        var st = ART_STATE[a.status] || ["", ""], msg = h("p", { class: "small", role: "status", style: "margin:4px 0 0" });
+        var act = function (action, btn) {
+          btn.disabled = true; msg.textContent = action === "publish" ? "Publishing..." : action === "take_down" ? "Taking it down..." : "Deleting...";
+          api.post("/articles/state", { id: a.id, action: action }).then(function (y) {
+            btn.disabled = false;
+            if (!y.ok) { msg.textContent = artErr(y); return; }
+            D.toast(app, action === "publish" ? "Published. It shows on your profile under Articles." : action === "take_down" ? "Taken down. It no longer shows on your profile or the website." : "Deleted.");
+            artLoad().then(paint).catch(function (e) { msg.textContent = D.errorText(e.message); });
+          }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e.message); });
+        };
+        var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" });
+        // An article the Lawfecta Team hid or is reviewing on the website can only be deleted from DELA
+        if (a.status !== "held") acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + a.title, onclick: function () { openArticleEditor(a.id); } }, "Edit"));
+        if (a.status === "held") { /* no Publish: only the Team can put it back up */ }
+        else if (a.status === "published") { var td = h("button", { class: "ghost small", type: "button", "aria-label": "Take down " + a.title }, "Take down"); td.addEventListener("click", function () { act("take_down", td); }); acts.appendChild(td); }
+        else { var pb = h("button", { class: "ghost small", type: "button", "aria-label": "Publish " + a.title }, a.status === "taken_down" ? "Publish again" : "Publish"); pb.addEventListener("click", function () { act("publish", pb); }); acts.appendChild(pb); }
+        // Delete asks on the page itself, not in a browser pop-up
+        var del = h("button", { class: "ghost small", type: "button", "aria-label": "Delete " + a.title }, "Delete"), sure = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;display:none" });
+        var yes = h("button", { class: "small", type: "button", "aria-label": "Yes, delete " + a.title, style: "background:var(--bad,#b42318);color:#fff" }, "Yes, delete");
+        sure.appendChild(h("span", { class: "small", text: "Delete this article? It comes off the website and off your list. Its pictures are removed." })); sure.appendChild(yes);
+        sure.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { sure.style.display = "none"; del.style.display = ""; } }, "Keep it"));
+        del.addEventListener("click", function () { del.style.display = "none"; sure.style.display = "inline-flex"; yes.focus(); });
+        yes.addEventListener("click", function () { act("delete", yes); });
+        acts.appendChild(del); acts.appendChild(sure);
+        list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: a.title || "Untitled" }), " ", st[0] ? h("span", { class: "badge " + st[1], text: st[0] }) : null,
+          h("div", { class: "small muted", text: (a.status === "published" && a.published_at ? "Published " + D.date(a.published_at) : "Changed " + D.date(a.updated_at)) + (a.imported ? ". Written on the website before DELA had its editor." : "") }),
+          a.status === "held" ? h("div", { class: "small muted", text: "The Lawfecta Team took this article down or is reviewing it on the website. Only the Team can put it back up." }) : null,
+          a.website_error ? h("div", { class: "small", style: "color:var(--bad,#b42318)", text: "The last change did not reach the Lawfecta website. Click Edit, then Publish changes, to try again." }) : null, msg), acts));
+      });
+    };
+    artLoad().then(paint).catch(function (e) { D.clear(list); list.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  function articleEditorPage() {
+    var el = h("div", { class: "art-ed", id: "art-ed" }, h("p", null, h("button", { class: "ghost small", type: "button", id: "art-back", onclick: function () { artGuard(closeArticleEditor); } }, "← Back to your profile")),
+      h("p", { class: "muted", role: "status", text: "Loading the editor..." }));
+    var go = function (x) {
+      if (!artEd.open) return;
+      el.removeChild(el.lastChild);
+      if (!x.ok) { el.appendChild(h("div", { class: "notice bad", role: "alert", text: artErr(x) })); return; }
+      var a = artEd.id ? (x.articles || []).filter(function (y) { return y.id === artEd.id; })[0] : null;
+      if (artEd.id && !a) { el.appendChild(h("div", { class: "notice bad", role: "alert", text: ART_ERR.not_found })); return; }
+      a = a || { id: "", title: artEd.seed ? artEd.seed.title : "", body: artEd.seed ? artEd.seed.body : "", topic: "", status: "draft", version: 0 };
+      var lim = x.limits || {}, imgs = {}; Object.keys(x.images || {}).forEach(function (k) { imgs[k] = x.images[k]; });
+      var req = newId(), saving = false;
+      el.appendChild(h("h1", { style: "margin:0 0 4px", text: a.id ? "Edit article" : "Write an article" }));
+      el.appendChild(h("p", { class: "muted", style: "margin:0 0 10px", text: a.status === "published" ? "This article is published on the Lawfecta website and on your profile under Articles. Your changes show there when you click \"Publish changes\"."
+        : "Write it here. \"Publish\" puts it on the Lawfecta website and on your profile under Articles. \"Save draft\" keeps it in DELA only." }));
+      var card = h("div", { class: "card" });
+      var title = h("input", { type: "text", id: "art-title", maxlength: "200", style: "width:100%", value: a.title || "", placeholder: "For example: How I keep a discovery calendar from slipping" });
+      card.appendChild(h("label", { "for": "art-title", text: "Title" })); card.appendChild(title);
+      var topic = null;
+      if ((x.topics || []).length) {
+        topic = h("select", { id: "art-topic" }, [h("option", { value: "", text: "No topic" })].concat(x.topics.map(function (t) { return h("option", { value: t, text: t, selected: t === a.topic }); })));
+        if (a.topic && x.topics.indexOf(a.topic) < 0) topic.appendChild(h("option", { value: a.topic, text: a.topic, selected: true }));
+        card.appendChild(h("label", { "for": "art-topic", style: "margin-top:10px;display:block", text: "Topic (optional)" })); card.appendChild(topic);
+      }
+      card.appendChild(h("label", { style: "margin-top:10px;display:block", text: "Article" }));
+      card.appendChild(h("p", { class: "small muted", style: "margin:0 0 6px", text: "Select words or click in a line, then use the bar for bold, italic, a heading, a subheading or a list. \"Add picture\" puts a PNG or JPG where the cursor is (up to " + lim.max_pictures + "). \"Add video\" takes a YouTube, Vimeo or Loom link (up to " + lim.max_videos + "). Attorneys and visitors to the Lawfecta website read this: never enter sensitive data or client information. Contact details are removed." }));
+      var box = h("textarea", { id: "art-body", rows: 16, style: "width:100%", maxlength: String(lim.max_chars || 20000), "aria-label": "Article, with its marks" });
+      box.value = a.body || "";
+      var msg = h("p", { class: "small", role: "status", id: "art-msg", style: "margin:6px 0 0" });
+      var say = function (t) { msg.textContent = t; };
+      var richOn = true, syncing = false;
+      var rich = h("div", { class: "md md-rich", id: "art-rich", contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Article", "data-ph": "Write your article here." });
+      var renderRich = function () { D.clear(rich); var m = mdRender(box.value, { images: imgs, videos: "edit" }); while (m.firstChild) rich.appendChild(m.firstChild); };
+      var dirty = false;
+      rich.addEventListener("input", function () { syncing = true; box.value = mdFromRich(rich); box.dispatchEvent(new Event("input")); syncing = false; });
+      rich.addEventListener("paste", function (e) { e.preventDefault(); var t = ((e.clipboardData || window.clipboardData) || { getData: function () { return ""; } }).getData("text/plain") || ""; document.execCommand("insertText", false, t); });
+      rich.addEventListener("drop", function (e) { e.preventDefault(); });
+      box.addEventListener("input", function () { dirty = true; if (!syncing && richOn) renderRich(); });
+      title.addEventListener("input", function () { dirty = true; });
+      var marksBtn = h("button", { class: "linkish", type: "button", id: "art-marks" }, "Show the marks");
+      var setMode = function () { rich.style.display = richOn ? "" : "none"; box.style.display = richOn ? "none" : ""; marksBtn.textContent = richOn ? "Show the marks" : "Back to the formatted box"; if (richOn) renderRich(); };
+      marksBtn.addEventListener("click", function () { richOn = !richOn; setMode(); (richOn ? rich : box).focus(); });
+      var ed = { rich: rich, on: function () { return richOn; }, start: setMode };
+      card.appendChild(mdBar(box, imgs, ed, say, { upload: "/articles/image", sub: true, video: true }));
+      card.appendChild(rich); card.appendChild(box); card.appendChild(h("p", { class: "small", style: "margin:4px 0 0" }, marksBtn));
+      var prevBox = h("div", { class: "md-prev", id: "art-preview", style: "display:none" }), prevOpen = false;
+      var prevBtn = h("button", { class: "ghost small", type: "button", id: "art-preview-btn", "aria-expanded": "false" }, "Preview");
+      prevBtn.addEventListener("click", function () {
+        prevOpen = !prevOpen; prevBox.style.display = prevOpen ? "" : "none"; prevBtn.setAttribute("aria-expanded", String(prevOpen)); prevBtn.textContent = prevOpen ? "Close the preview" : "Preview";
+        D.clear(prevBox); if (!prevOpen) return;
+        prevBox.appendChild(h("p", { class: "small muted md-prev-h", text: "How it shows on your profile" }));
+        prevBox.appendChild(h("h2", { style: "margin:4px 0", text: title.value.trim() || "Untitled" }));
+        prevBox.appendChild(box.value.trim() ? mdRender(box.value, { images: imgs, videos: true }) : h("p", { class: "small muted", text: "Nothing yet." }));
+      });
+      var pub = h("button", { class: "blue", type: "button", id: "art-publish" }, a.status === "published" ? "Publish changes" : "Publish");
+      var draft = a.status === "published" ? null : h("button", { class: "ghost", type: "button", id: "art-draft" }, "Save draft");
+      var anyway = h("button", { class: "ghost small", type: "button", id: "art-anyway", style: "display:none" }, "It is not client information, save");
+      var cancel = h("button", { class: "ghost", type: "button", id: "art-cancel", onclick: function () { artGuard(closeArticleEditor); } }, "Cancel");
+      var lastPublish = false;
+      var save = function (publish, confirmed) {
+        if (saving) return;
+        if (richOn) box.value = mdFromRich(rich);
+        saving = true; lastPublish = publish; pub.disabled = true; if (draft) draft.disabled = true; anyway.style.display = "none"; say(publish ? "Publishing..." : "Saving...");
+        api.post("/articles/save", { id: a.id || "", title: title.value, body: box.value, topic: topic ? topic.value : a.topic || "", version: a.version, request_id: req, publish: publish, confirm_no_client_info: confirmed === true }).then(function (y) {
+          saving = false; pub.disabled = false; if (draft) draft.disabled = false;
+          if (y.reason === "looks_like_client_info") { say(ciNote(y, "This may include client information. Other members and website visitors read it. Take it out, or confirm it has none.")); anyway.style.display = ""; return; }
+          if (y.article) { a = y.article; artEd.id = a.id; artAddress(a.id); req = newId(); }
+          if (!y.ok) { say(artErr(y)); return; }
+          dirty = false; artEd.data = null;
+          var removed = y.removed ? " DELA removed " + y.removed.words + " from it. Contact details are against the Terms of Service." : "";
+          D.toast(app, (y.published ? "Published. It shows on your profile under Articles and on the Lawfecta website." : "Draft saved in DELA. It is not published.") + removed, !!y.removed);
+          closeArticleEditor();
+        }).catch(function (e) { saving = false; pub.disabled = false; if (draft) draft.disabled = false; say(D.errorText(e.message)); });
+      };
+      pub.addEventListener("click", function () { save(true); });
+      if (draft) draft.addEventListener("click", function () { save(false); });
+      anyway.addEventListener("click", function () { save(lastPublish, true); });
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, pub, draft, prevBtn, cancel, anyway));
+      var leave = h("div", { class: "notice warn", id: "art-leave", role: "alert", style: "display:none;margin-top:10px;background:#fff7d6;border-color:#e6c84f" });
+      card.appendChild(leave); card.appendChild(msg); card.appendChild(prevBox);
+      el.appendChild(card);
+      artEd.isDirty = function () { return dirty; };
+      artEd.ask = function (then) {
+        D.clear(leave); leave.style.display = "";
+        var keep = h("button", { class: "blue small", type: "button", id: "art-leave-keep", onclick: function () { leave.style.display = "none"; (richOn ? rich : box).focus(); } }, "Keep writing");
+        leave.appendChild(h("p", { style: "margin:0 0 6px", text: "You have changes that are not saved. Leave without saving? Your changes will be lost." }));
+        leave.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, keep,
+          h("button", { class: "ghost small", type: "button", id: "art-leave-go", onclick: function () { dirty = false; window.onbeforeunload = null; then(); } }, "Leave without saving")));
+        leave.scrollIntoView({ block: "center" }); keep.focus();
+      };
+      setMode();
+      if (artEd.seed) { dirty = true; artEd.seed = null; }
+      (a.title ? rich : title).focus();
+      // Leaving with unsaved words: the browser's own question
+      window.onbeforeunload = function () { return dirty && artEd.open ? "unsaved" : undefined; };
+    };
+    (artEd.data ? Promise.resolve(artEd.data) : artLoad()).then(go).catch(function (e) { if (!artEd.open) return; el.removeChild(el.lastChild); el.appendChild(h("div", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
+    return el;
+  }
   // Stacey 2026-12-01: "Your articles" on the profile editor, so a freelancer finds article writing without opening the
   // preview. Same links and plan rule as the Articles tab of the profile (dela_article_links on the server).
   function articlesEditCard(r) {
     var card = h("div", { class: "card" }, h("h2", { text: "Your articles" }),
       h("p", { class: "small muted", text: "Write community articles on the Lawfecta website to show attorneys what you know. Published articles show on your profile under Articles, usually within the hour. Do not include confidential client information." }));
     var see = h("button", { class: "ghost small", type: "button", id: "pf-articles-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "articles"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my articles on my profile");
+    // Step 114: write and manage articles in DELA itself
+    if (r.articles_write && artEditorOn()) {
+      card.lastChild.textContent = "Write community articles to show attorneys what you know. DELA publishes them on the Lawfecta website and on your profile under Articles. Do not include confidential client information.";
+      articlesCardDela(r, card, see);
+      if ((me.switches || {}).fl_writing_help && (me.switches || {}).ai_generation) card.appendChild(articleDraftBox());
+      return card;
+    }
     if (r.articles_write) {
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
         h("a", { class: "btn small blue", id: "pf-articles-write", href: r.articles_write, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
@@ -5777,7 +5973,7 @@
         if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information. Click OK only if it is not."))) run(true); return; }
         if (!x.ok) { msg.appendChild(h("p", { class: "notice bad", style: "margin:0", text: AD_ERR[x.reason] || failText(x) })); return; }
         title.value = x.title; body.value = x.body; out.hidden = false; go.textContent = "Write it again";
-        msg.appendChild(h("p", { style: "margin:0", text: "DELA wrote this from your points and your profile. It is your article: check every word and change anything. Nothing is published until you add it on the Lawfecta website." }));
+        msg.appendChild(h("p", { style: "margin:0", text: "DELA wrote this from your points and your profile. It is your article: check every word and change anything. Nothing is published until " + (artEditorOn() ? "you click Publish in the article editor." : "you add it on the Lawfecta website.") }));
         if ((x.questions || []).length) msg.appendChild(h("p", { class: "muted", style: "margin:4px 0 0", text: "It would be stronger with: " + x.questions.join(" ") }));
         title.focus();
       }).catch(function (e) { go.disabled = false; D.clear(msg); msg.appendChild(h("p", { class: "notice bad", style: "margin:0", text: D.errorText(e && e.message) })); });
@@ -5786,10 +5982,17 @@
     open.addEventListener("click", function () { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); if (!panel.hidden) topic.focus(); });
     out.appendChild(h("label", { "for": "pf-article-title", text: "Title" })); out.appendChild(title);
     out.appendChild(h("label", { "for": "pf-article-body", style: "margin-top:8px;display:block", text: "Article" })); out.appendChild(body);
+    if (artEditorOn()) {
+      // Step 114: the draft goes straight into DELA's editor
+      out.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" },
+        h("button", { class: "blue small", type: "button", id: "pf-article-use", onclick: function () { openArticleEditor("", { title: title.value, body: body.value }); } }, "Use this draft")));
+      out.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "\"Use this draft\" opens it in the article editor, where you can format it, add pictures and videos, and publish." }));
+    } else {
     out.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" },
       h("button", { class: "ghost small", type: "button", id: "pf-article-copy-title", onclick: function () { copy(title, "Title"); } }, "Copy title"),
       h("button", { class: "ghost small", type: "button", id: "pf-article-copy-body", onclick: function () { copy(body, "Article"); } }, "Copy article")));
     out.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Then click \"Write an article on the Lawfecta website\" above and paste the title and the article into its form. A line that starts with ## is a heading: make it a heading there." }));
+    }
     panel.appendChild(h("p", { class: "small", style: "margin:0 0 6px", text: "Give DELA a topic and a few points of your own. DELA writes about how the work is done and uses only your points and your profile. It never gives legal advice and never adds facts you did not give. Never enter sensitive data or client information. Uses your DELA actions on Lawfecta's AI (none on your own key)." }));
     panel.appendChild(h("label", { "for": "pf-article-topic", text: "Topic" })); panel.appendChild(topic);
     panel.appendChild(h("label", { "for": "pf-article-notes", style: "margin-top:8px;display:block", text: "Your points" })); panel.appendChild(notes);
@@ -7005,6 +7208,12 @@
       // The area list: the firm's enabled areas in catalog order, then areas turned off that playbooks or files still use
       // (the server sends an area turned off only while something uses it)
       var areas = (L.areas || []).filter(function (a) { return a.enabled; }).concat((L.areas || []).filter(function (a) { return !a.enabled; }));
+      // Step 113 (Stacey 2026-12-10): an area is listed only when it holds something on this tab that this person can
+      // see: a playbook on Playbooks, a file on Files. An area turned off is sent only while something uses it, so it
+      // stays, and so does the area the person is in. The Area boxes and Library settings still offer every area the firm has on.
+      var used = {};
+      (ar.tab === "files" ? files : live).forEach(function (x) { if (x.area_key) used[x.area_key] = true; });
+      areas = areas.filter(function (a) { return used[a.key] || !a.enabled || a.key === ar.area; });
       var noArea = editors && live.some(function (p) { return !p.area_key; });
       if (ar.area === "none" ? !noArea : ar.area !== "all" && !areas.some(function (a) { return a.key === ar.area; })) ar.area = "all";
       var items = [["all", "All areas", false]].concat(areas.map(function (a) { return [a.key, a.label, !a.enabled]; })).concat(noArea ? [["none", "Needs an area", false]] : []);
@@ -13526,7 +13735,7 @@
       }
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
-        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
+        editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };
@@ -13586,7 +13795,8 @@
       if (n.nodeType !== 1) return "";
       var t = n.tagName;
       if (t === "BR") return "\n";
-      if (t === "IMG") { var ref = n.getAttribute("data-ref") || ""; return /^img:[0-9a-f-]{36}\.(png|jpg)$/.test(ref) ? "![" + String(n.getAttribute("alt") || "Picture").replace(/[\[\]\n]/g, " ").trim().slice(0, 160) + "](" + ref + ")" : ""; }
+      if (n.getAttribute("data-vid")) return "\n!video(" + n.getAttribute("data-vid") + ")\n";
+      if (t === "IMG") { var ref = n.getAttribute("data-ref") || ""; return /^(img|art):[0-9a-f-]{36}\.(png|jpg)$/.test(ref) || /^web:\/[A-Za-z0-9._~%\/-]{1,300}$/.test(ref) ? "![" + String(n.getAttribute("alt") || "Picture").replace(/[\[\]\n]/g, " ").trim().slice(0, 160) + "](" + ref + ")" : ""; }
       var inner = [].map.call(n.childNodes, inl).join(""), core = inner.trim(), st = n.style || {};
       var bold = t === "B" || t === "STRONG" || st.fontWeight === "bold" || Number(st.fontWeight) >= 600, ital = t === "I" || t === "EM" || st.fontStyle === "italic";
       if (!core || (!bold && !ital) || core.indexOf("\n") >= 0 || core.indexOf("*") >= 0) return inner;
@@ -13596,6 +13806,7 @@
     var isBlock = function (n) { return n.nodeType === 1 && /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE)$/.test(n.tagName); };
     var flush = function () { if (run) run.split("\n").forEach(function (l) { out.push(l.trim()); }); run = ""; };
     var blk = function (n) {
+      if (n.nodeType === 1 && n.getAttribute("data-vid")) { flush(); out.push("!video(" + n.getAttribute("data-vid") + ")"); return; }
       if (!isBlock(n)) { run += inl(n); return; }
       flush();
       var t = n.tagName;
@@ -13609,7 +13820,9 @@
   }
   // The formatting bar. ed.rich is the formatted box and ed.on() says whether it is the one in use; otherwise the
   // buttons write the marks into the plain box. "Add picture" uploads the file and puts it where the cursor is.
-  function mdBar(box, images, ed, say) {
+  // o (step 114, the article editor): upload (where a picture goes), sub (a Subheading button), video (an Add video button)
+  function mdBar(box, images, ed, say, o) {
+    o = o || {};
     var rich = ed && ed.rich, onRich = function () { return !!(rich && ed.on()); };
     var fire = function () { box.dispatchEvent(new Event("input")); };
     var fireRich = function () { rich.dispatchEvent(new Event("input")); };
@@ -13635,9 +13848,9 @@
     file.addEventListener("change", function () {
       if (!file.files.length) return;
       say("Uploading the picture...");
-      api.raw("/profile/image", file.files[0], file.files[0].type || "image/jpeg").then(function (x) {
+      api.raw(o.upload || "/profile/image", file.files[0], file.files[0].type || "image/jpeg").then(function (x) {
         file.value = "";
-        if (!x.ok) { say(D.errorText(x.reason)); return; }
+        if (!x.ok) { say(x.reason === "photo_too_big" ? "That picture is too large: up to " + kbText(x.max_kb) + "." : x.reason === "not_an_image" ? "Choose a PNG or JPG picture." : x.reason === "too_many_uploads" ? artErr(x) : D.errorText(x.reason)); return; }
         images[x.ref] = x.url;
         if (onRich()) {
           rich.focus();
@@ -13666,11 +13879,42 @@
       btn("B", "Bold", function () { if (onRich()) exec("bold"); else wrap("**", "bold words"); }, "md-b"),
       btn("I", "Italic", function () { if (onRich()) exec("italic"); else wrap("*", "italic words"); }, "md-i"),
       btn("Heading", "Heading", function () { if (onRich()) exec("formatBlock", blockNow() === "h3" ? "<p>" : "<h3>"); else lines("## "); }),
+      o.sub ? btn("Subheading", "Subheading", function () { if (onRich()) exec("formatBlock", blockNow() === "h4" ? "<p>" : "<h4>"); else lines("### "); }) : null,
       btn("• List", "Bulleted list", function () { if (onRich()) exec("insertUnorderedList"); else lines("- "); }),
       btn("1. List", "Numbered list", function () { if (onRich()) exec("insertOrderedList"); else lines("1. "); }),
       btn("Plain", "Make this plain text again", function () { if (!onRich()) { lines(""); return; } if (state("insertUnorderedList")) exec("insertUnorderedList"); else if (state("insertOrderedList")) exec("insertOrderedList"); else exec("formatBlock", "<p>"); }),
       btn("Add picture", "Add a picture", function () { file.click(); }), file);
-    return h("div", null, bar, altRow);
+    // Step 114: a video from YouTube, Vimeo or Loom, on a line of its own after the line the cursor is in
+    var vidRow = null;
+    if (o.video) {
+      var vidIn = h("input", { type: "url", class: "md-vid-in", id: "md-vid-in", maxlength: "300", style: "width:100%", placeholder: "For example: a YouTube, Vimeo or Loom link", "aria-label": "Video link" });
+      var vidMsg = h("span", { class: "small", role: "status" });
+      vidRow = h("div", { class: "md-alt", id: "md-vid-row", style: "display:none" }, h("label", { class: "small", "for": "md-vid-in", text: "Video link (YouTube, Vimeo or Loom)" }), vidIn,
+        h("div", { class: "row", style: "gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center" }, h("button", { class: "blue small", type: "button", id: "md-vid-add", onclick: function () { addVideo(); } }, "Add video"),
+          h("button", { class: "ghost small", type: "button", onclick: function () { vidRow.style.display = "none"; } }, "Cancel"), vidMsg));
+      var saved = null;
+      var addVideo = function () {
+        var u = vidIn.value.trim();
+        if (!D.videoEmbed(u)) { vidMsg.textContent = "Use a link to a YouTube, Vimeo or Loom video."; return; }
+        vidMsg.textContent = ""; vidRow.style.display = "none"; vidIn.value = "";
+        if (onRich()) {
+          var blk = D.mdVideo(u, true), after = null;
+          if (saved && rich.contains(saved.startContainer)) { after = saved.startContainer; while (after && after.parentNode !== rich) after = after.parentNode; }
+          if (after && after.nextSibling) rich.insertBefore(blk, after.nextSibling); else rich.appendChild(blk);
+          if (!blk.nextSibling) rich.appendChild(h("p", null, h("br")));
+          fireRich(); say("Video added. It plays on your profile and on the website.");
+          return;
+        }
+        var at = box.selectionEnd, v = box.value, nl = v.indexOf("\n", at); if (nl < 0) nl = v.length;
+        box.value = v.slice(0, nl) + "\n!video(" + u + ")\n" + v.slice(nl); fire(); say("Video added.");
+      };
+      vidIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addVideo(); } });
+      bar.appendChild(btn("Add video", "Add a video", function () {
+        var sel = window.getSelection ? window.getSelection() : null; saved = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        vidRow.style.display = ""; vidIn.focus();
+      }));
+    }
+    return h("div", null, bar, altRow, vidRow);
   }
   var TALENT_SORTS = [["relevant", "Most relevant"], ["reviews", "Most reviews"], ["hours", "Most hours a week"], ["name", "Name, A to Z"]];
   // Stacey 2026-11-12: the word is "Verified"; the Help page (FAQ) says what Lawfecta checks. Shown only when the check passed.
@@ -21709,6 +21953,13 @@
   }
 
   function draw() {
+    // Step 114: unsaved words in the article editor are never redrawn away. Another page asks on the page first.
+    if (artUnsaved()) {
+      if (tab === "profile") return;
+      var want = tab; tab = "profile";
+      artEd.ask(function () { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; tab = want; draw(); });
+      return;
+    }
     applyTheme();
     // Step 108: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
     if ((tab === "ask" || tab === "delegate") && me.side === "freelancer" && !askPageOn() && NL()) { tab = "help"; hc.slug = null; hc.moved = true; }
