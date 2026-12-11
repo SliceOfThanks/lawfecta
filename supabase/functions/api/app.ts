@@ -5367,6 +5367,9 @@ async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Pro
   if (a.status === "held") return { ok: false, reason: "held_by_team", article: a };
   const over = articleOver(a, await articleLimits(ctx));
   if (over) return { ...over, article: a };
+  // Checked again on every path to the website (Publish again included): older and Team versions were never checked
+  const blocked = blockedKinds(String(a.title ?? "") + "\n" + String(a.topic ?? "") + "\n" + articleText(String(a.body ?? "")));
+  if (blocked.length) return { ok: false, reason: "sensitive_data", kinds: blocked, message: sensitiveMessage(blocked), article: a };
   if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return { ok: false, reason: "publish_busy", article: a };
   // Read again under the claim: a request that finished just before this one may have made the post already
   const again = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: a.id });
@@ -5455,19 +5458,20 @@ async function articleSave(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_article_save", { p_person: s.person_id, p: { id, title: title.text, body: body.body, topic,
     version: int(ctx.body.version), request_id: str(ctx.body.request_id, 80) } });
   if (!r?.ok) return json(ctx, r);
-  // Pictures taken out of the article are removed, unless another of the member's articles holds them
-  const before = articleCheck(String(cur?.article?.body ?? "")).pictures.filter((x) => ART_REF.test(x)), now = new Set(chk.pictures);
-  const out1 = before.filter((x) => !now.has(x)).map((x) => x.slice(4));
-  if (out1.length) {
-    const gone = await rpc<string[]>(ctx, "dela_article_pictures_free", { p_person: s.person_id, p_files: out1 }).catch(() => [] as string[]);
-    if (gone?.length) await storageOf(ctx).remove(gone.map((x) => artPath(s.person_id, x))).catch((e) => console.error("article_pictures_remove", String(e).slice(0, 120)));
-  }
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   const removed = kinds.length ? { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } : undefined;
   // The same click sent twice: the first one does the work (a second post is never made)
   if (r.duplicate === true && (r.article?.status !== "draft" || !publish)) return json(ctx, { ok: true, published: r.article?.status === "published", article: r.article, duplicate: true });
   // A published article that is changed goes to the website at once; so does a draft the member publishes
   const out = publish || r.article?.status === "published" ? await articlePublish(ctx, s, r.article) : { ok: true, published: false, article: r.article };
+  // Pictures taken out of the article are removed once the website has the new version (a draft: at once), unless
+  // another of the member's articles holds them. If the website did not take it, the old version may still show them.
+  const before = articleCheck(String(cur?.article?.body ?? "")).pictures.filter((x) => ART_REF.test(x)), now = new Set(chk.pictures);
+  const out1 = before.filter((x) => !now.has(x)).map((x) => x.slice(4));
+  if (out1.length && out.ok && r.duplicate !== true) {
+    const gone = await rpc<string[]>(ctx, "dela_article_pictures_free", { p_person: s.person_id, p_files: out1 }).catch(() => [] as string[]);
+    if (gone?.length) await storageOf(ctx).remove(gone.map((x) => artPath(s.person_id, x))).catch((e) => console.error("article_pictures_remove", String(e).slice(0, 120)));
+  }
   return json(ctx, { ...out, ...(removed ? { removed } : {}), duplicate: r.duplicate === true || undefined });
 }
 async function articleState(ctx: Ctx) {
@@ -5566,7 +5570,7 @@ async function articlePicture(ctx: Ctx): Promise<Response> {
   if (!await rpc<boolean>(ctx, "dela_article_picture_ok", { p_person: p, p_file: file, p_hours: hours, p_own: own }).catch(() => false)) return new Response("Not found", { status: 404, headers: head });
   const bytes = await storageOf(ctx).read(artPath(p, file)).catch(() => null);
   if (!bytes) return new Response("Not found", { status: 404, headers: head });
-  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": own ? "private, max-age=600" : "public, max-age=600",
+  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": own ? "private, max-age=600" : "public, max-age=60",
     "content-security-policy": "default-src 'none'; sandbox" } });
 }
 

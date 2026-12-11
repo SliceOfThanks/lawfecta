@@ -39,7 +39,7 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - Use a heading for each part, so attorneys can skim it.
 - A short screen recording on Loom or YouTube shows how you work better than a long paragraph.
 - Start from **✦ Draft an article with DELA** in the same card, then click **Use this draft** to open the draft in the editor.
-- **Take down** hides a published article and its pictures from your profile and the website. **Publish again** brings it back.
+- **Take down** hides a published article and its pictures from your profile and the website. A picture someone already opened can take up to a minute to disappear everywhere. **Publish again** brings it back.
 
 ## Rules and common mistakes
 - Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it and an upgrade button.

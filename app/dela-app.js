@@ -462,7 +462,7 @@
       return h("button", { class: "nl-sub-b", type: "button", "aria-current": g[0] === tab ? "page" : null, onclick: function () { if (g[0] !== tab) { goTab(g[0]); window.scrollTo(0, 0); } } }, g[1]);
     }));
   }
-  function goTab(key) { if (key !== "profile" && artEd.open) { artEd.open = false; window.onbeforeunload = null; } if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
+  function goTab(key) { if (artEd.open && artUnsaved()) { artEd.ask(function () { goTab(key); }); return; } if (key !== "profile" && artEd.open) { artEd.open = false; window.onbeforeunload = null; } if (tab === "library" && key !== "library") dpLeave(); if (key !== "library") lib2Forget(); closeMore(); if (key === "delegate" || key === "ask") dw.page = "chat"; tab = key; if (key === "inbox") { talk.thread = null; talk.openReply = null; } if (key === "meetings") talk.meeting = null; draw(); }
   function navItem(t, folded) {
     return h("button", { class: "nl-item", type: "button", "aria-current": t[0] === tab || SUBPARENT[tab] === t[0] ? "page" : null, "aria-label": folded ? t[1] : null, "data-tip": t[1], onclick: function () { goTab(t[0]); } },
       icon(ICON_FOR[t[0]] || "chev"), h("span", { class: "lbl", text: t[1] }));
@@ -5775,7 +5775,10 @@
     if (tab === "profile") { artAddress(artEd.id || "new"); draw(); } else { goTab("profile"); artAddress(artEd.id || "new"); }
     window.scrollTo(0, 0);
   }
-  function manageArticles() { artEd.open = false; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = "public"; if (tab === "profile") draw(); else goTab("profile");
+  // Step 114: the editor asks on the page before unsaved words are left behind (side menu, Back, Cancel)
+  function artUnsaved() { return !!(artEd.open && artEd.isDirty && artEd.isDirty() && artEd.ask); }
+  function artGuard(fn) { if (artUnsaved()) artEd.ask(fn); else fn(); }
+  function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = "public"; if (tab === "profile") draw(); else goTab("profile");
     setTimeout(function () { var el = app.querySelector("#sec-articles"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 600); }
   function closeArticleEditor() { artEd.id = ""; artEd.seed = null; manageArticles(); }
   var ART_ERR = { feature_off: "Writing articles in DELA is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",
@@ -5848,7 +5851,7 @@
     artLoad().then(paint).catch(function (e) { D.clear(list); list.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   function articleEditorPage() {
-    var el = h("div", { class: "art-ed", id: "art-ed" }, h("p", null, h("button", { class: "ghost small", type: "button", id: "art-back", onclick: closeArticleEditor }, "← Back to your profile")),
+    var el = h("div", { class: "art-ed", id: "art-ed" }, h("p", null, h("button", { class: "ghost small", type: "button", id: "art-back", onclick: function () { artGuard(closeArticleEditor); } }, "← Back to your profile")),
       h("p", { class: "muted", role: "status", text: "Loading the editor..." }));
     var go = function (x) {
       if (!artEd.open) return;
@@ -5904,7 +5907,7 @@
       var pub = h("button", { class: "blue", type: "button", id: "art-publish" }, a.status === "published" ? "Publish changes" : "Publish");
       var draft = a.status === "published" ? null : h("button", { class: "ghost", type: "button", id: "art-draft" }, "Save draft");
       var anyway = h("button", { class: "ghost small", type: "button", id: "art-anyway", style: "display:none" }, "It is not client information, save");
-      var cancel = h("button", { class: "ghost", type: "button", id: "art-cancel", onclick: closeArticleEditor }, "Cancel");
+      var cancel = h("button", { class: "ghost", type: "button", id: "art-cancel", onclick: function () { artGuard(closeArticleEditor); } }, "Cancel");
       var lastPublish = false;
       var save = function (publish, confirmed) {
         if (saving) return;
@@ -5925,8 +5928,18 @@
       if (draft) draft.addEventListener("click", function () { save(false); });
       anyway.addEventListener("click", function () { save(lastPublish, true); });
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:10px" }, pub, draft, prevBtn, cancel, anyway));
-      card.appendChild(msg); card.appendChild(prevBox);
+      var leave = h("div", { class: "notice warn", id: "art-leave", role: "alert", style: "display:none;margin-top:10px;background:#fff7d6;border-color:#e6c84f" });
+      card.appendChild(leave); card.appendChild(msg); card.appendChild(prevBox);
       el.appendChild(card);
+      artEd.isDirty = function () { return dirty; };
+      artEd.ask = function (then) {
+        D.clear(leave); leave.style.display = "";
+        var keep = h("button", { class: "blue small", type: "button", id: "art-leave-keep", onclick: function () { leave.style.display = "none"; (richOn ? rich : box).focus(); } }, "Keep writing");
+        leave.appendChild(h("p", { style: "margin:0 0 6px", text: "You have changes that are not saved. Leave without saving? Your changes will be lost." }));
+        leave.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, keep,
+          h("button", { class: "ghost small", type: "button", id: "art-leave-go", onclick: function () { dirty = false; window.onbeforeunload = null; then(); } }, "Leave without saving")));
+        leave.scrollIntoView({ block: "center" }); keep.focus();
+      };
       setMode();
       if (artEd.seed) { dirty = true; artEd.seed = null; }
       (a.title ? rich : title).focus();
@@ -21958,6 +21971,13 @@
   }
 
   function draw() {
+    // Step 114: unsaved words in the article editor are never redrawn away. Another page asks on the page first.
+    if (artUnsaved()) {
+      if (tab === "profile") return;
+      var want = tab; tab = "profile";
+      artEd.ask(function () { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; tab = want; draw(); });
+      return;
+    }
     applyTheme();
     // Step 108: an old link to the freelancer Ask DELA page opens the Help Center, which says where DELA's help is now
     if ((tab === "ask" || tab === "delegate") && me.side === "freelancer" && !askPageOn() && NL()) { tab = "help"; hc.slug = null; hc.moved = true; }

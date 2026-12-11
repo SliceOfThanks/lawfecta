@@ -10,6 +10,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { articleCheck, articleClean, articleFromHtml, articleHtml, articleText } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
+import { videoInfo } from "./lib/documents/marks.ts";
 // A real 1 by 1 PNG
 const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
@@ -277,6 +278,10 @@ Deno.test("a picture keeps only the picture: hidden details such as a phone's GP
   assertEquals(stripImage(prog)!.bytes, prog, "every scan is kept");
   const withText = new Uint8Array([...PNG1.slice(0, 33), 0, 0, 0, 7, 0x74, 0x45, 0x58, 0x74, ...new TextEncoder().encode("Comment"), 0, 0, 0, 0, ...PNG1.slice(33)]);
   assertEquals(stripImage(withText)!.bytes, PNG1, "a PNG's text is dropped");
+  // Any chunk that does not draw the picture goes, such as content credentials (caBX) or a maker's private chunk
+  const chunk = (t: string, d: number[]) => [0, 0, 0, d.length, ...new TextEncoder().encode(t), ...d, 0, 0, 0, 0];
+  const withMore = new Uint8Array([...PNG1.slice(0, 33), ...chunk("caBX", [1, 2, 3]), ...chunk("prVt", [4]), ...chunk("sRGB", [0]), ...PNG1.slice(33)]);
+  assertEquals(stripImage(withMore)!.bytes, new Uint8Array([...PNG1.slice(0, 33), ...chunk("sRGB", [0]), ...PNG1.slice(33)]), "only drawing chunks stay");
   assertEquals(stripImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])), null, "a broken file is refused");
 });
 
@@ -427,6 +432,19 @@ Deno.test("pictures: a daily allowance, shown only while an article holds them, 
   for (const k of keep) await pool.query("update settings set value = $2 where key = $1", [k.key, JSON.stringify(k.value)]);
 });
 
+Deno.test("the help article states the same limits as the Decision Sheet (change both together)", async () => {
+  const dec = JSON.parse(await Deno.readTextFile(new URL("../../../config/decisions.json", import.meta.url)));
+  const v: Record<string, number> = {};
+  for (const sec of dec.sections) for (const it of sec.items ?? []) if (String(it.key).startsWith("articles.")) v[it.key] = Number(it.value);
+  const help = await Deno.readTextFile(new URL("../../../docs/help/articles/freelancer/write-a-community-article.md", import.meta.url));
+  const n = (x: number) => x.toLocaleString("en-US");
+  assert(help.includes("up to " + n(v["articles.max_pictures"]) + " pictures and " + n(v["articles.max_videos"]) + " videos"), "pictures and videos");
+  assert(help.includes("up to " + n(v["articles.max_chars"]) + " characters long"), "longest");
+  assert(help.includes("at least " + n(v["articles.min_chars"]) + " characters"), "shortest");
+  assert(help.includes("up to " + n(v["articles.picture_max_kb"] / 1024) + " MB"), "picture size");
+  assert(help.includes("up to " + n(v["articles.uploads_daily"]) + " article pictures a day"), "uploads a day");
+});
+
 Deno.test("the help article about drafting now points at the editor", async () => {
   const h = await one("select summary, body from help_articles where slug = 'draft-an-article-with-dela'");
   assert(h && h.body.includes("Use this draft") && h.summary.includes("change and publish"), JSON.stringify(h).slice(0, 200));
@@ -483,6 +501,10 @@ Deno.test("refusals: the Team changed it while the editor was open, a publish al
   const d = (await call("POST", "/articles/save", fl.token, { title: "Busy", body: BODY, request_id: "busy" })).body;
   await pool.query("update member_articles set publishing_at = now() where id = $1", [d.article.id]);
   assertEquals((await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "publish" })).body.reason, "publish_busy");
+  // A publish that stopped half way frees the article after two minutes
+  await pool.query("update member_articles set publishing_at = now() - interval '3 minutes' where id = $1", [d.article.id]);
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "publish" })).body.article.status, "published", "no longer stuck");
+  d.article = (await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "take_down" })).body.article;
   await pool.query("update member_articles set publishing_at = null where id = $1", [d.article.id]);
   const up = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: PNG1 }), deps)).json();
   await call("POST", "/articles/save", fl.token, { id: d.article.id, version: d.article.version, title: "Busy", body: BODY + "\n![x](" + up.ref + ")", request_id: "busy2" });
@@ -517,6 +539,46 @@ Deno.test("a member who moved to a plan without articles can still take down and
   } finally {
     await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'freelancer'", [other.id, plan]);
   }
+});
+
+Deno.test("Publish again checks for sensitive data, even in a version DELA never checked", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Old text", body: BODY, request_id: "old1", publish: true })).body;
+  await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "take_down" });
+  // As if the text came in from the website (an older article, or a Team version)
+  await pool.query("update member_articles set body = body || E'\\nMy SSN is 123-45-6789.' where id = $1", [r.article.id]);
+  sent.length = 0;
+  const y = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "publish" })).body;
+  assertEquals([y.reason, sent.length], ["sensitive_data", 0], "nothing goes to the website");
+});
+
+Deno.test("a picture taken out of a published article stays until the website has the new version", async () => {
+  const up = await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token, "content-type": "image/png" }, body: PNG1 }), deps)).json();
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Keep pic", body: BODY + "\n![x](" + up.ref + ")", request_id: "kp1", publish: true })).body;
+  removed.length = 0; siteDown = true;
+  const y = (await call("POST", "/articles/save", fl.token, { id: r.article.id, version: r.article.version, title: "Keep pic", body: BODY, request_id: "kp2" })).body;
+  siteDown = false;
+  assertEquals([y.ok, removed.length], [false, 0], "the website still shows the old version with the picture");
+});
+
+Deno.test("the editor screen and the server take the same video links", async () => {
+  const src = await Deno.readTextFile(new URL("../../../shared/dela-core.js", import.meta.url));
+  const fn = src.slice(src.indexOf("D.videoEmbed = function"), src.indexOf("D.mdVideo = function"));
+  const D: Record<string, (u: string) => unknown> = {};
+  new Function("D", fn)(D);
+  const links = ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=10", "https://youtu.be/dQw4w9WgXcQ",
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/live/dQw4w9WgXcQ?si=x", "https://vimeo.com/123456789", "https://vimeo.com/123456789/abcdef1234",
+    "https://player.vimeo.com/video/123456789?h=abcdef12", "https://www.loom.com/share/0123456789abcdef0123456789abcdef", "https://loom.com/embed/0123456789abcdef0123456789abcdef",
+    "https://example.com/video.mp4", "http://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=short"];
+  for (const l of links) assertEquals(JSON.stringify(D.videoEmbed(l)), JSON.stringify(videoInfo(l)), l);
+  const kept = articleClean(links.map((l) => "!video(" + l + ")").join("\n"), 20000).body;
+  for (const l of links) assertEquals(kept.includes("!video(" + l + ")"), !!videoInfo(l), "kept by the server: " + l);
+});
+
+Deno.test("a sign-in that ended while writing: refused, nothing saved", async () => {
+  const n = (await one("select count(*)::int n from member_articles where person_id = $1", [fl.id])).n;
+  const y = await call("POST", "/articles/save", "expired-or-removed-session", { title: "Late", body: BODY, request_id: "late", publish: true });
+  assert(y.status === 401 || y.body.ok === false, JSON.stringify(y.body));
+  assertEquals((await one("select count(*)::int n from member_articles where person_id = $1", [fl.id])).n, n);
 });
 
 Deno.test("cleanup: the switches, the article settings and the site address go back as they were", async () => {

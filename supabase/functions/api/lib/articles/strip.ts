@@ -4,8 +4,9 @@
 // file is not a whole PNG or JPG. Nothing after the picture's end is kept.
 
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-// PNG chunks that hold words, times or camera details, not the picture
-const PNG_DROP = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+// The only PNG chunks kept: those that draw the picture (with its colours and animation). Everything else is dropped,
+// such as words, times, camera details, content credentials (which can name the author) and makers' private data.
+const PNG_KEEP = new Set(["IHDR", "PLTE", "tRNS", "IDAT", "IEND", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "pHYs", "bKGD", "acTL", "fcTL", "fdAT"]);
 
 function cat(parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -22,7 +23,7 @@ function stripPng(b: Uint8Array): Uint8Array | null {
     const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
     const end = i + 12 + len;
     if (len > 0x7fffffff || end > b.length) return null;
-    if (!PNG_DROP.has(type)) parts.push(b.subarray(i, end));
+    if (PNG_KEEP.has(type)) parts.push(b.subarray(i, end));
     i = end;
     if (type === "IEND") { sawEnd = true; break; }
   }

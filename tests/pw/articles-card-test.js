@@ -96,11 +96,15 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     await p.keyboard.type("Why it matters");
     await dela(p).locator("button[aria-label='Heading']").click();
     await p.keyboard.press("End"); await p.keyboard.press("Enter");
+    await p.keyboard.type("Each morning");
+    await dela(p).locator("button[aria-label='Subheading']").click();
+    await p.keyboard.press("End"); await p.keyboard.press("Enter");
     await p.keyboard.type("I check the docket every morning before lunch.");
     // A picture, uploaded with "Add picture" and described in the box under the bar
     const png1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
     await dela(p).locator("#art-ed input.md-file").setInputFiles({ name: "desk.png", mimeType: "image/png", buffer: png1 });
-    await waitFor(p, "Picture added");
+    t = await waitFor(p, "Picture added");
+    ok(t.includes("Picture added"), "Add picture uploads it");
     await dela(p).locator("#art-ed .md-alt-in").fill("my desk with two screens");
     await dela(p).locator("#art-ed .md-alt-in").press("Tab");
     await rich.click();
@@ -109,19 +113,21 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     await dela(p).locator("#md-vid-in").fill("https://example.com/not-a-video");
     await dela(p).locator("#md-vid-add").click();
     t = await waitFor(p, "Use a link to a YouTube, Vimeo or Loom video");
-    ok(true, "a link that is not a video is refused");
+    ok(t.includes("Use a link to a YouTube, Vimeo or Loom video"), "a link that is not a video is refused");
     await dela(p).locator("#md-vid-in").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     await dela(p).locator("#md-vid-add").click();
     t = await waitFor(p, "YouTube video");
     if (process.env.SHOTS) await (await p.evaluateHandle(() => document.querySelector(".dela-host").shadowRoot.querySelector("#art-ed"))).asElement().screenshot({ path: path.join(process.env.SHOTS, "article-editor.png") });
     await dela(p).locator("#art-preview-btn").click();
     ok(await p.evaluate(() => !!document.querySelector(".dela-host").shadowRoot.querySelector("#art-preview iframe")), "Preview shows the video player");
-    await dela(p).locator("#art-publish").click();
+    // A fast double click on Publish makes one website post
+    await dela(p).locator("#art-publish").dblclick();
     t = await waitFor(p, "My articles");
     let row = (await sql("select a.status, a.body, a.bd_post_id from member_articles a join people x on x.id = a.person_id where x.bd_member_id = 2604 and a.title = 'How I keep the calendar right'"))[0];
-    ok(row && row.status === "published" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
+    ok(row && row.status === "published" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("### Each morning") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
     ok(row && /!\[my desk with two screens\]\(art:[0-9a-f-]{36}\.png\)/.test(row.body), "the picture and its description are saved in the article: " + JSON.stringify(row && row.body));
     const sentHtml = (await (await fetch("http://127.0.0.1:8787/test/bd-articles")).json()).find((x) => x.post_id === String(row.bd_post_id));
+    ok((await (await fetch("http://127.0.0.1:8787/test/bd-articles")).json()).filter((x) => x.post_title === "How I keep the calendar right").length === 1, "one website post for a double click");
     ok(sentHtml && /<img src="[^"]+\/articles\/picture\?p=[0-9a-f-]{36}&amp;f=[0-9a-f-]{36}\.png" alt="my desk with two screens"/.test(sentHtml.post_content), "the website gets the picture: " + JSON.stringify(sentHtml && sentHtml.post_content).slice(0, 300));
     ok(!p.url().includes("write="), "back on the profile, the address is the profile's");
     await dela(p).locator("button[aria-label='Edit How I keep the calendar right']").click();
@@ -137,12 +143,31 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     await dela(p).locator("button[aria-label='Yes, delete How I keep the calendar right, every day']").click();
     { const end = Date.now() + 10000; do { t = await text(p); if (t.includes("My articles") && !t.includes("How I keep the calendar right, every day")) break; await p.waitForTimeout(250); } while (Date.now() < end); }
     ok(!t.includes("How I keep the calendar right, every day"), "deleted: gone from the list");
+    ok(t.includes("How I organize a family law file") && !t.includes("Held by the Lawfecta Team"), "the article written on the website before is still in the list, not held");
     await dela(p).locator("#pf-articles-see").click();
     t = await waitFor(p, "Editing your profile");
     ok(await attr(p, "#tp-article-write", "href") === null && t.includes("Manage my articles"), "the profile's Articles tab: DELA buttons");
     await dela(p).locator("#tp-article-write").click();
     t = await waitFor(p, "Write an article");
     ok(await attr(p, "#art-title", "id") === "art-title", "Write an article on the Articles tab opens the editor");
+    // Unsaved words: Cancel and the side menu ask on the page first
+    await dela(p).locator("#art-title").fill("Words I have not saved");
+    await dela(p).locator("#art-cancel").click();
+    t = await waitFor(p, "Leave without saving?");
+    await dela(p).locator("#art-leave-keep").click();
+    ok(await dela(p).locator("#art-title").inputValue() === "Words I have not saved", "Keep writing: the words stay");
+    await dela(p).locator(".nav button", { hasText: "Home" }).first().click();
+    t = await waitFor(p, "Leave without saving?");
+    ok(await attr(p, "#art-title", "id") === "art-title", "the side menu asks before leaving");
+    await dela(p).locator("#art-leave-go").click();
+    await p.waitForTimeout(500);
+    ok(await attr(p, "#art-title", "id") === null, "Leave without saving: the editor closes");
+    await s.ctx.close();
+    // Opening the editor straight from its address
+    s = await open(browser, 2604, "", "tab=profile&write=new");
+    p = s.page;
+    t = await waitFor(p, "Write an article");
+    ok(await attr(p, "#art-title", "id") === "art-title", "the editor opens from its address");
     await s.ctx.close();
     await sql(`update feature_switches set state = '${before}' where key = 'article_editor'; select 1`);
 
