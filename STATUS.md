@@ -8,7 +8,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 
-## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASE_LINE
+## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASED (code_version ab8c6c0, release record 20, health ok; page code only, api function stays 217; GitHub Tests run 48825763882 passed)
 - Stacey 2026-12-11: "done, and yes turn it on for everyone - add back the Fill from my Lawfecta listing until i reinstruct to remove it". Do NOT remove the button again without her word.
 - Seen on the real site before the switch: the test freelancer (2397) opened the form at 16:25 UTC and DELA stored the real public page in bd_snapshot (first name, last name, country; the rest empty). profile_two_way set to "everyone" at about 16:40 UTC by Claude on her word.
 - Page code only: the button (id pf-fill) in Basics under the public notice, with "Fills only empty boxes. Nothing is saved until you save." Test: tests/pw/profiles-test.js (fills, fills one empty box again).

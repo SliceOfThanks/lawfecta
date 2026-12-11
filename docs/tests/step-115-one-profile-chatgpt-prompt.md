@@ -65,7 +65,7 @@ Log in as the test attorney (stacey+test-attorney@lawfecta.com). Ask me to log i
    Find: near the top of the page, two tab names in a row: "Firm & verification" and "Profile".
    Do: click the tab "Profile".
    Find: in the middle, the wide card with the heading "Basics"; on the right, the narrow cards "Visibility & publishing" and "Directory listing".
-   Expect: in the card "Basics" there is NO button named "Fill from my Lawfecta listing". In the card "Directory listing" the line "Every save updates your directory listing." and NO tick box.
+   Expect: in the card "Basics" there is one outlined button named "Fill from my Lawfecta listing" (do not click it). In the card "Directory listing" the line "Every save updates your directory listing." and NO tick box.
 
 10. Find: the bottom of the middle card "Basics".
     Expect: one dark red button that reads "Save and update my directory listing". No button reads "Save to DELA only".
