@@ -16,12 +16,21 @@ Status: website report in (2026-12-11); one question for Stacey (where the rule 
 - Stacey also sets the website's Post Approval to "Admin Moderates All Posts", so anything posted on the website's own form is held too.
 - The Topic list leaves out the website's "Category 1/2/3" placeholders.
 
+## As built (2026-12-11)
+Stacey 2026-12-11: "yes, build step 117 with the DELA setting - however load the categories in the backend of BD. I changed the "Category 1/2/3" in the topic list."
+- The rule lives in one DELA setting, articles.review ("Lawfecta Team reviews community articles before they go live", on), in the admin area under Settings, section "Community articles". It mirrors the website's Post Approval rule, which the API cannot read.
+- The plans' "Post Moderation" choice (post_approval_data15) is not used yet: every plan has "default" and the API's values for the other choices are not known. If Stacey ever sets one, a later step can follow it.
+- The topics are the website's own list (BD Post Categories for Community Article), read each time the member opens the editor. No placeholder filter: Stacey replaced "Category 1/2/3" with real topics. A test proves a new BD list shows.
+- No switch article_review_fallback: the setting replaces it.
+- DELA status "waiting" (migration 0257). A waiting article is a draft (post_status 0) on the website. Status 1 later means approved, and DELA marks it published. A post that is gone means declined or removed: held.
+- Help article "Write a community article in DELA" revised (wave 15, migration 0258).
+
 ## Who
 - Freelancers (and agency owners on their freelancer side) who write community articles in DELA's editor (step 114).
 - The Lawfecta Team, who approve or decline articles in the website admin (My Content, Manage Posts, post type "Community Article").
 
 ## What
-Stacey 2026-12-11: "yes and it should be managed by admin in BD post type setting". When the website's "Community Article" post type is set to need the admin's approval, an article published from DELA goes to the website as waiting for review, not live. DELA shows "Waiting for review" until the Team approves it on the website; then DELA shows "Published". When the setting is off, articles go live at once, as today. DELA keeps no review switch of its own: the website's post type setting decides.
+Stacey 2026-12-11: "yes and it should be managed by admin in BD post type setting". (Changed after the BD connector report: the post type setting cannot be read, so a DELA setting mirrors it. See "As built".) When review is on, an article published from DELA goes to the website as waiting for review, not live. DELA shows "Waiting for review" until the Team approves it on the website; then DELA shows "Published". When the setting is off, articles go live at once, as in step 114.
 
 ## Where
 - DELA: Profile page, "Your articles" card and the article editor (https://www.lawfecta.co/dela?tab=profile).
@@ -48,9 +57,9 @@ Every article carries Lawfecta's name on www.lawfecta.co. A person checks it bef
 Revise "Write a community article in DELA" (freelancer, switch article_editor): what "Waiting for review" means, that the Lawfecta Team checks each article first, and what happens on approval or decline. Revise the step 114 change log wording in a new entry.
 
 ## Settings and switches it uses
-- The website's Community Article post type setting (read live; name to be confirmed by the BD connector report).
+- articles.review (on), new: the Team reviews articles first. Keep it the same as the website's Post Approval rule for Community Article.
 - bd.articles_data_id (15), existing.
-- Switch article_review_fallback (off): only if the website cannot report its setting, "on" makes DELA send every article as waiting for review.
+- Switch article_editor, existing (step 114).
 
 ## Questions to make it better (Claude's answers, acceleration mode)
 1. Does a change to a published article go back for review? Yes, when the setting is on: the Team sees every public word.
