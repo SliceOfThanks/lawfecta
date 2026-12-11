@@ -8,6 +8,15 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 
+## Step 117, 2026-12-11: the Lawfecta Team reviews community articles before they go live (migrations 0257, 0258; server function and page code). BUILT AND TESTED, release under way
+- Stacey 2026-12-11: "yes, build step 117 with the DELA setting - however load the categories in the backend of BD". Brief docs/briefs/step-117-article-review.md (As built).
+- Setting articles.review (on, Decision Sheet section "Community articles"). On: Publish creates the website post as a draft (post_status 0); DELA shows "Waiting for review". The Team approves it in Manage Posts (post live) and DELA shows "Published" the next time "Your articles" opens. A post that is gone means declined or removed: "Held by the Lawfecta Team". A change to a published article goes back for review (the post is a draft again until approved).
+- Topics: the website's own list (BD Post Categories, Community Article), read each time; Stacey replaced Category 1/2/3.
+- Not used: the plans' "Post Moderation" (post_approval_data15); every plan is "default".
+- Stacey must set the website's Post Approval for Community Article to "Admin Moderates All Posts" (pilot check 117-3).
+- Tests: articles_test 35 (2 new), full API list 794 passed, browser articles-card 34, article-buttons. Branch claude/adoring-sagan-66twih, includes the other chat's step 116b (ab8c6c0).
+- Check file docs/tests/step-117-article-review-chatgpt-prompt.md (test freelancer 2397, browser sign-in 2026-12-11; Stacey approves the post in the middle). Hand-off docs/handoff/release-step117-article-review.md. Pilot checks 117-1 to 117-4.
+
 ## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASE_LINE
 - Stacey 2026-12-11: "done, and yes turn it on for everyone - add back the Fill from my Lawfecta listing until i reinstruct to remove it". Do NOT remove the button again without her word.
 - Seen on the real site before the switch: the test freelancer (2397) opened the form at 16:25 UTC and DELA stored the real public page in bd_snapshot (first name, last name, country; the rest empty). profile_two_way set to "everyone" at about 16:40 UTC by Claude on her word.
