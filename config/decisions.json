@@ -2053,6 +2053,82 @@
           "note": "An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place."
         }
       ]
+    },
+    {
+      "title": "Community articles",
+      "items": [
+        {
+          "key": "articles.max_chars",
+          "label": "Longest community article, in characters (with its marks)",
+          "value": 20000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "About 3,000 words."
+        },
+        {
+          "key": "articles.min_chars",
+          "label": "Shortest community article that can be published, in characters",
+          "value": 40,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "A draft can be shorter. Counted without the marks."
+        },
+        {
+          "key": "articles.max_pictures",
+          "label": "Pictures in one community article",
+          "value": 10,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": ""
+        },
+        {
+          "key": "articles.max_videos",
+          "label": "Videos in one community article",
+          "value": 5,
+          "unit": "videos",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "YouTube, Vimeo and Loom only."
+        },
+        {
+          "key": "articles.picture_max_kb",
+          "label": "Largest picture in a community article",
+          "value": 5120,
+          "unit": "KB",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "PNG or JPG."
+        },
+        {
+          "key": "articles.uploads_daily",
+          "label": "Article pictures one member can upload in a day",
+          "value": 30,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "Counted per member per day (UTC). Stops DELA being used as free picture hosting."
+        },
+        {
+          "key": "articles.unsaved_picture_hours",
+          "label": "Hours an uploaded picture shows before it is saved in an article",
+          "value": 24,
+          "unit": "hours",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed."
+        },
+        {
+          "key": "articles.review",
+          "label": "Lawfecta Team reviews community articles before they go live",
+          "value": true,
+          "status": "C",
+          "source": "Stacey 2026-12-11 (step 117)",
+          "note": "Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which DELA cannot read. On: an article from DELA goes to the website as a draft and shows \"Waiting for review\" until the Team approves it in Manage Posts."
+        }
+      ]
     }
   ],
   "switches": [

@@ -330,7 +330,20 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Days a Library invitation link works. After this the invitation shows as expired and the administrator sends a new one. The link works once. | 14 days | Confirmed | Stacey 2026-12-11 | |
 | Most Library invitations waiting at once in one Library. An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place. | 10 invitations | Confirmed | Stacey 2026-12-11 | |
 
-## 17. On and off switches
+## 17. Community articles
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Longest community article, in characters (with its marks). About 3,000 words. | 20000 characters | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Shortest community article that can be published, in characters. A draft can be shorter. Counted without the marks. | 40 characters | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Pictures in one community article | 10 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Videos in one community article. YouTube, Vimeo and Loom only. | 5 videos | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Largest picture in a community article. PNG or JPG. | 5120 KB | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Article pictures one member can upload in a day. Counted per member per day (UTC). Stops DELA being used as free picture hosting. | 30 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which DELA cannot read. On: an article from DELA goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
+
+## 18. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 

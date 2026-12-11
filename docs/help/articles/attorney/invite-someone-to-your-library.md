@@ -2,7 +2,7 @@
 slug: invite-someone-to-your-library
 title: Invite someone to your Library
 audience: attorney
-wave: 12
+wave: 21
 kind: article
 switch: library_areas
 screen: library

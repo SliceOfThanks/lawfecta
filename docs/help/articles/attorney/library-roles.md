@@ -3,7 +3,7 @@ slug: library-roles
 title: Who can see and edit your Library
 audience: attorney
 wave: 3
-revised: 12
+revised: 21
 kind: article
 screen: ""
 sort: 8

@@ -13,7 +13,10 @@ An article whose wave's seed is already applied somewhere keeps that seed byte f
 article and add "revised: <wave>" (a later wave) to its front matter: the earlier seed keeps the text it was released
 with (copied from that seed file), and the later wave's seed updates the title, summary and body on the site only where
 the article still has the text it was seeded with (the Team has not changed it in the admin Help tab), with a version.
+An article revised a second time lists every wave, oldest first ("revised: 9, 12"): the earlier waves' seeds keep their
+update byte for byte, and the newest wave's update also applies where the article still has an earlier update's text.
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -22,7 +25,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARTICLES = ROOT / "docs" / "help" / "articles"
 # Each wave of articles gets its own seed migration, so a released migration never changes
-SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql", "9": ROOT / "supabase" / "migrations" / "0237_help_library_sources.sql", "10": ROOT / "supabase" / "migrations" / "0242_help_freelancer_helpers.sql", "11": ROOT / "supabase" / "migrations" / "0244_help_library_checklists.sql", "12": ROOT / "supabase" / "migrations" / "0246_help_library_invites.sql"}
+SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT / "supabase" / "migrations" / "0180_help_attorney.sql", "4": ROOT / "supabase" / "migrations" / "0185_help_members.sql", "5": ROOT / "supabase" / "migrations" / "0190_help_claim.sql", "6": ROOT / "supabase" / "migrations" / "0194_help_refer.sql", "7": ROOT / "supabase" / "migrations" / "0231_help_freelancer_writing.sql", "8": ROOT / "supabase" / "migrations" / "0234_help_library_areas.sql", "9": ROOT / "supabase" / "migrations" / "0237_help_library_sources.sql", "10": ROOT / "supabase" / "migrations" / "0242_help_freelancer_helpers.sql", "11": ROOT / "supabase" / "migrations" / "0244_help_library_checklists.sql", "12": ROOT / "supabase" / "migrations" / "0246_help_library_twelve_areas.sql", "13": ROOT / "supabase" / "migrations" / "0256_help_article_editor.sql", "14": ROOT / "supabase" / "migrations" / "0267_help_profile_two_way.sql", "15": ROOT / "supabase" / "migrations" / "0258_help_article_review.sql", "21": ROOT / "supabase" / "migrations" / "0298_help_library_invites.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
@@ -83,11 +86,14 @@ def check(arts):
             errors.append(f"{where}: the file name must be the slug")
         if a.get("wave") not in SEEDS:
             errors.append(f"{where}: wave must be one of {sorted(SEEDS)} (add a new seed file to SEEDS for a new wave)")
-        rev = a.get("revised", "")
-        if rev and (rev not in SEEDS or not rev.isdigit() or not a.get("wave", "").isdigit() or int(rev) <= int(a["wave"])):
-            errors.append(f"{where}: revised must be a wave in {sorted(SEEDS)} after the article's own wave")
-        elif rev and a.get("wave") in SEEDS and frozen(a["wave"], s) is None:
+        revs = revs_of(a)
+        if revs and (any(r not in SEEDS or not r.isdigit() for r in revs) or not a.get("wave", "").isdigit()
+                     or [int(r) for r in revs] != sorted({int(r) for r in revs}) or int(revs[0]) <= int(a["wave"])):
+            errors.append(f"{where}: revised must be waves in {sorted(SEEDS)} after the article's own wave, oldest first")
+        elif revs and a.get("wave") in SEEDS and frozen(a["wave"], s) is None:
             errors.append(f"{where}: revised, but {SEEDS[a['wave']].relative_to(ROOT)} has no seeded text for {s}")
+        elif any(frozen_revision(r, s) is None for r in revs[:-1]):
+            errors.append(f"{where}: revised lists an earlier wave whose seed has no update for {s}")
         if a.get("audience") not in AUDIENCES:
             errors.append(f"{where}: audience must be one of {sorted(AUDIENCES)}")
         if a.get("kind", "article") not in KINDS:
@@ -160,14 +166,63 @@ def frozen(wave, slug):
     return None if end < 0 else text[start:end + len(TAIL)]
 
 
-def revision(a):
-    """The update a later wave makes to an article whose text changed after its own seed was applied."""
+def revs_of(a):
+    """The waves that revised this article, oldest first ("revised: 9, 12")."""
+    return [r.strip() for r in a.get("revised", "").split(",") if r.strip()]
+
+
+REV_HEAD = "-- {}: new text from docs/help/articles, only where the article still has the text it was seeded with"
+REV_TAIL = "and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;\n"
+
+
+def frozen_revision(wave, slug):
+    """The update an already-released seed made to this article, exactly as it is in that seed file (None if absent)."""
+    path = SEEDS.get(wave)
+    if not path or not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")
+    start = text.find(REV_HEAD.format(slug) + "\n")
+    if start < 0:
+        return None
+    end = text.find(REV_TAIL, start)
+    return None if end < 0 else text[start:end + len(REV_TAIL)]
+
+
+def unquote(text, at):
+    """The SQL string that starts at text[at] (a single quote): its value and the place just after it."""
+    out, i = [], at + 1
+    while True:
+        j = text.index("'", i)
+        out.append(text[i:j])
+        if text[j:j + 2] == "''":
+            out.append("'")
+            i = j + 2
+        else:
+            return "".join(out), j + 1
+
+
+def revised_text(block):
+    """Title, summary and body that a released update wrote."""
+    vals = []
+    at = 0
+    for name in ("set title = ", ", summary = ", ", body = "):
+        at = block.index(name, at) + len(name)
+        v, at = unquote(block, at)
+        vals.append(v)
+    return vals
+
+
+def revision(a, earlier=()):
+    """The update a later wave makes to an article whose text changed after its own seed was applied. earlier: the
+    released updates of earlier waves; the article may also still hold one of those texts."""
     first = "(select v.snapshot->>'{}' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1)"
     return [f"-- {a['slug']}: new text from docs/help/articles, only where the article still has the text it was seeded with",
             "update help_articles a set title = " + q(a["title"]) + ", summary = " + q(a["summary"]) + ", body = " + q(a["body"])
             + ", version = a.version + 1, last_checked = current_date, updated_at = now()",
-            "where a.slug = " + q(a["slug"]) + " and a.title = " + first.format("title") + " and a.summary = " + first.format("summary")
-            + " and a.body = " + first.format("body") + ";",
+            "where a.slug = " + q(a["slug"]) + (" and ((" if earlier else " and ") + "a.title = " + first.format("title") + " and a.summary = " + first.format("summary")
+            + " and a.body = " + first.format("body")
+            + "".join(") or (a.title = " + q(t) + " and a.summary = " + q(su) + " and md5(a.body) = " + q(hashlib.md5(b.encode("utf-8")).hexdigest())
+                      for t, su, b in (revised_text(e) for e in earlier)) + ("))" if earlier else "") + ";",
             "insert into help_article_versions (slug, version, snapshot, action)",
             "select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = " + q(a["slug"]) + " and a.body = " + q(a["body"]),
             "and not exists (select 1 from help_article_versions v where v.slug = a.slug and v.version = a.version) on conflict do nothing;", ""]
@@ -190,7 +245,11 @@ def sql(arts, wave, revised=()):
                    + ") on conflict (slug) do nothing;")
     out.append("")
     for a in sorted(revised, key=lambda x: x["slug"]):
-        out += revision(a)
+        revs = revs_of(a)
+        if wave != revs[-1]:
+            out += (frozen_revision(wave, a["slug"]) or "").split("\n")
+        else:
+            out += revision(a, [frozen_revision(r, a["slug"]) or "" for r in revs[:-1]])
     out.append("insert into help_article_versions (slug, version, snapshot, action)")
     out.append("select a.slug, a.version, dela_help_row(a), 'created' from help_articles a")
     out.append("where not exists (select 1 from help_article_versions v where v.slug = a.slug) on conflict do nothing;")
@@ -200,7 +259,7 @@ def sql(arts, wave, revised=()):
 def main(argv):
     arts, errors = load()
     errors += check(arts)
-    texts = {w: sql([a for a in arts if a.get("wave") == w], w, [a for a in arts if a.get("revised") == w]) for w in SEEDS}
+    texts = {w: sql([a for a in arts if a.get("wave") == w], w, [a for a in arts if w in revs_of(a)]) for w in SEEDS}
     if "--check" in argv:
         for w, out in SEEDS.items():
             if not out.exists() or out.read_text(encoding="utf-8") != texts[w]:

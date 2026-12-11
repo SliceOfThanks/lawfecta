@@ -21,7 +21,7 @@ Done looks like: an administrator invites a colleague with only their email addr
 - The invitation email (sent through the mail adapter, notifications + send_email job) with the link /dela?tab=library&lib_invite=<token>.
 - The "Library invitation" card at the top of the DELA page for the invited person (shown on whatever page they land on, above everything else).
 - Notices to the inviter: "Your Library invitation was accepted" (in DELA and by email), "<name> declined your Library invitation" (in DELA).
-- Server: migration 0245_library_invites.sql (table library_invites and functions dela_lib_*), routes /library/team, /library/invite, /library/invite/link, /library/invite/cancel, /library/invite/get, /library/invite/answer, /library/member/remove. The older /playbooks/team routes and dela_pb_team / dela_pb_team_set stay as they were.
+- Server: migration 0297_library_invites.sql (table library_invites and functions dela_lib_*), routes /library/team, /library/invite, /library/invite/link, /library/invite/cancel, /library/invite/get, /library/invite/answer, /library/member/remove. The older /playbooks/team routes and dela_pb_team / dela_pb_team_set stay as they were.
 
 ## When
 - An invitation starts when the administrator clicks "Send invite". It expires after library.invite_days (14) days, when it is canceled, or when someone accepts or declines it.
@@ -46,7 +46,7 @@ Done looks like: an administrator invites a colleague with only their email addr
 - Sensitive data: an invitation holds only an email address and a role. The email holds names, the firm name, the role and the link.
 
 ## Help article
-- New: "Invite someone to your Library" (docs/help/articles/attorney/invite-someone-to-your-library.md), audience attorney, all plans, switch library_areas, wave 12 (seed 0246_help_library_invites.sql).
+- New: "Invite someone to your Library" (docs/help/articles/attorney/invite-someone-to-your-library.md), audience attorney, all plans, switch library_areas, wave 21 (seed 0298_help_library_invites.sql).
 - Revised: "Who can see and edit your Library" (library-roles, wave 3, revised 12): step 2 now describes Invite someone, with the member ID way kept for Libraries without it.
 
 ## Settings and switches it uses
