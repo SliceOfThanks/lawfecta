@@ -262,14 +262,22 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // Step 115 (Stacey 2026-12-11, AI review issue 48): a save made while typing stays in DELA; finishing the screen
     // updates the directory listing, so a member who stops partway is still on their public page
     const push = async () => (await sql(`select count(*)::int c from jobs where kind = 'bd_profile_push' and payload->>'person_id' = ${person(FL2)}::text`))[0].c;
+    await p.waitForTimeout(2500); // let the save made by leaving screen 1 land before the switch goes on
     await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
+    const pushBefore = await push();
     await dela(p).locator("#st-headline").fill("Paralegal for small firms");
-    await p.waitForTimeout(3500);
-    ok((await sql(`select body->>'headline' h from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0].h === "Paralegal for small firms" && (await push()) === 0, "typing saves the profile in DELA and does not write the directory listing");
+    let typedSaved = false;
+    for (let i = 0; i < 40 && !typedSaved; i++) { // the typing save runs on a timer; a slow machine needs longer
+      await p.waitForTimeout(500);
+      const row = (await sql(`select body->>'headline' h from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0];
+      typedSaved = !!row && row.h === "Paralegal for small firms";
+    }
+    const pushTyped = await push();
+    ok(typedSaved && pushTyped === pushBefore, "typing saves the profile in DELA and does not write the directory listing: " + JSON.stringify({ typedSaved, pushBefore, pushTyped }));
     await dela(p).locator("#st-notools").check();
     await dela(p).locator("#st-next").click();
     await waitFor(p, "Step 3 of 5");
-    ok((await push()) >= 1 && (await sql(`select directory d, bd_state b from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0].b === "waiting", "Continue sends the profile to the directory listing, before the sign-up is finished");
+    ok((await push()) > pushTyped && (await sql(`select directory d, bd_state b from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0].b === "waiting", "Continue sends the profile to the directory listing, before the sign-up is finished");
     await sql("update feature_switches set state = 'off' where key = 'bd_profile_sync'; select 1");
     ok((await text(p)).includes("No services yet."), "Continue moves on with empty boxes");
     await dela(p).locator("#st-own").click();
