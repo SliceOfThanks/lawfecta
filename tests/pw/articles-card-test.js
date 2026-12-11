@@ -76,7 +76,7 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     ok(await attr(p, "#pf-articles-see", "id") === "pf-articles-see", "See my articles on my profile is still there");
     await s.ctx.close();
 
-    // ---------- Step 112 (Stacey 2026-12-10): the article editor in DELA, never the website's member area ----------
+    // ---------- Step 113 (Stacey 2026-12-10): the article editor in DELA, never the website's member area ----------
     const before = (await sql("select state from feature_switches where key = 'article_editor'"))[0].state;
     await sql(`update feature_switches set state = 'everyone' where key in ('article_editor');
       insert into people (bd_member_id, display_name, email) values (2604, 'Eve Editor', 'eve@login.invalid') on conflict do nothing;

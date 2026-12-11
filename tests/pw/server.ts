@@ -17,7 +17,7 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
-// Step 112 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+// Step 113 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
 const bdArts: Array<Record<string, string>> = [];
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server

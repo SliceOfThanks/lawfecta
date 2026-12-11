@@ -5763,7 +5763,7 @@
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;
   }
-  // ---------- Step 112: community articles written in DELA (docs/briefs/step-112-article-editor.md) ----------
+  // ---------- Step 113: community articles written in DELA (docs/briefs/step-113-article-editor.md) ----------
   // Stacey 2026-12-10: the member never opens the website's member area to write. The editor has the profile's bar plus a
   // subheading and videos; DELA publishes the article to the website itself. Address: /dela?tab=profile&write=new|<id>.
   var artEd = { open: false, id: "", seed: null, data: null };
@@ -5929,7 +5929,7 @@
     var card = h("div", { class: "card" }, h("h2", { text: "Your articles" }),
       h("p", { class: "small muted", text: "Write community articles on the Lawfecta website to show attorneys what you know. Published articles show on your profile under Articles, usually within the hour. Do not include confidential client information." }));
     var see = h("button", { class: "ghost small", type: "button", id: "pf-articles-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "articles"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my articles on my profile");
-    // Step 112: write and manage articles in DELA itself
+    // Step 113: write and manage articles in DELA itself
     if (r.articles_write && artEditorOn()) {
       card.lastChild.textContent = "Write community articles to show attorneys what you know. DELA publishes them on the Lawfecta website and on your profile under Articles. Do not include confidential client information.";
       articlesCardDela(r, card, see);
@@ -5985,7 +5985,7 @@
     out.appendChild(h("label", { "for": "pf-article-title", text: "Title" })); out.appendChild(title);
     out.appendChild(h("label", { "for": "pf-article-body", style: "margin-top:8px;display:block", text: "Article" })); out.appendChild(body);
     if (artEditorOn()) {
-      // Step 112: the draft goes straight into DELA's editor
+      // Step 113: the draft goes straight into DELA's editor
       out.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" },
         h("button", { class: "blue small", type: "button", id: "pf-article-use", onclick: function () { openArticleEditor("", { title: title.value, body: body.value }); } }, "Use this draft")));
       out.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "\"Use this draft\" opens it in the article editor, where you can format it, add pictures and videos, and publish." }));
@@ -13816,7 +13816,7 @@
   }
   // The formatting bar. ed.rich is the formatted box and ed.on() says whether it is the one in use; otherwise the
   // buttons write the marks into the plain box. "Add picture" uploads the file and puts it where the cursor is.
-  // o (step 112, the article editor): upload (where a picture goes), sub (a Subheading button), video (an Add video button)
+  // o (step 113, the article editor): upload (where a picture goes), sub (a Subheading button), video (an Add video button)
   function mdBar(box, images, ed, say, o) {
     o = o || {};
     var rich = ed && ed.rich, onRich = function () { return !!(rich && ed.on()); };
@@ -13880,7 +13880,7 @@
       btn("1. List", "Numbered list", function () { if (onRich()) exec("insertOrderedList"); else lines("1. "); }),
       btn("Plain", "Make this plain text again", function () { if (!onRich()) { lines(""); return; } if (state("insertUnorderedList")) exec("insertUnorderedList"); else if (state("insertOrderedList")) exec("insertOrderedList"); else exec("formatBlock", "<p>"); }),
       btn("Add picture", "Add a picture", function () { file.click(); }), file);
-    // Step 112: a video from YouTube, Vimeo or Loom, on a line of its own after the line the cursor is in
+    // Step 113: a video from YouTube, Vimeo or Loom, on a line of its own after the line the cursor is in
     var vidRow = null;
     if (o.video) {
       var vidIn = h("input", { type: "url", class: "md-vid-in", id: "md-vid-in", maxlength: "300", style: "width:100%", placeholder: "For example: a YouTube, Vimeo or Loom link", "aria-label": "Video link" });

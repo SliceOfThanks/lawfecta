@@ -4830,7 +4830,7 @@ async function bdArticles(ctx: Ctx, bdMemberId: number, got: { ok: boolean; rows
   if (!got.ok) return { ok: false, list: [] };
   const list: Array<Record<string, string>> = got.rows.filter((x) => String(x.data_id) === dataId).map((x) => ({ post: String(x.post_id ?? ""), title: stripContact(htmlToText(x.post_title, 160)).text, text: stripContact(htmlToText(x.post_content, 6000)).text, at: bdPostDay(x) }))
     .filter((x) => x.title).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 12);
-  // Step 112: an article written in DELA shows with its headings, pictures and videos (DELA's own copy, already cleaned)
+  // Step 113: an article written in DELA shows with its headings, pictures and videos (DELA's own copy, already cleaned)
   const ids = list.map((x) => x.post).filter((x) => /^[0-9]{1,15}$/.test(x));
   const dela = ids.length ? await rpc<Record<string, { body: string; person: string }>>(ctx, "dela_article_bodies", { p_bd_posts: ids }).catch(() => ({} as Record<string, { body: string; person: string }>)) ?? {} : {};
   const site = await setting(ctx, "site.url", "");
@@ -5228,7 +5228,7 @@ async function articleDraft(ctx: Ctx) {
   return json(ctx, { ok: true, source: ai.source, ...d });
 }
 
-// ---------- Step 112: community articles written in DELA (docs/briefs/step-112-article-editor.md) ----------
+// ---------- Step 113: community articles written in DELA (docs/briefs/step-113-article-editor.md) ----------
 // Stacey 2026-12-10: members never go to the website's member area to write. DELA keeps the article in its own marks
 // (lib/articles/marks.ts) and publishes it to the website as a Community Article through the website's API, so the
 // public article pages and the Blog keep working. Pictures are public (the article is public) and served by DELA.
@@ -5263,7 +5263,7 @@ async function articlesMine(ctx: Ctx) {
   const s = g.s, site = await setting(ctx, "site.url", ""), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
   let list = await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id });
   let website_ok = true, topics: string[] = [];
-  // Articles written on the website before step 112 are copied in once, so they can be changed here
+  // Articles written on the website before step 113 are copied in once, so they can be changed here
   if (dataId !== "0" && s.bd_member_id) {
     const r = await bdList(f(ctx), site, ctx.deps.env("BD_API_KEY"), "/api/v2/data_posts/get?property=user_id&property_value=" + Math.trunc(s.bd_member_id), 3);
     if (!r.ok && r.status !== 404) { website_ok = false; console.error("articles_mine", r.error.slice(0, 120)); }

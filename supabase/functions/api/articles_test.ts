@@ -1,4 +1,4 @@
-// Step 112 (docs/briefs/step-112-article-editor.md): community articles written in DELA and published to the website
+// Step 113 (docs/briefs/step-113-article-editor.md): community articles written in DELA and published to the website
 // through its API, never in the website's member area. The real handler and the local test database, with a stand-in for
 // the website. Who may write, drafts, publishing, a change, take down, publish again, delete, articles written on the
 // website before, pictures (public, only an article's own), videos, the HTML the website gets (nothing a member types

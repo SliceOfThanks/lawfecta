@@ -1,4 +1,4 @@
-// Step 112: community articles written in DELA. The article is kept in DELA's own marks, the same marks as the
+// Step 113: community articles written in DELA. The article is kept in DELA's own marks, the same marks as the
 // profile's long text plus a subheading and a video line:
 //   ## Heading            ### Subheading          - a point            1. a numbered point
 //   **bold**  *italic*    ![what it shows](art:<uuid>.png)   (a picture uploaded for an article)
@@ -103,7 +103,7 @@ export function articleText(body: string): string {
 const ENT: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', mdash: "-", ndash: "-", hellip: "..." };
 const unent = (s: string) => s.replace(/&(#?[a-z0-9]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? (/^#\d+$/.test(n) ? String.fromCharCode(Number(n.slice(1))) : m));
 
-// An article written on the website before step 112, read into DELA's marks so it can be edited in DELA. Headings,
+// An article written on the website before step 113, read into DELA's marks so it can be edited in DELA. Headings,
 // lists, bold, italic, the website's own pictures and videos from the three sites are kept; anything else gives its words.
 export function articleFromHtml(html: string, siteUrl: string): string {
   let h = String(html ?? "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");

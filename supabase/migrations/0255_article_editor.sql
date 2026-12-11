@@ -1,4 +1,4 @@
--- Step 112 (docs/briefs/step-112-article-editor.md), Stacey 2026-12-10: members write and edit community articles in
+-- Step 113 (docs/briefs/step-113-article-editor.md), Stacey 2026-12-10: members write and edit community articles in
 -- DELA, never in the website's member area. DELA keeps each article in its own marks and publishes it to the website as
 -- a Community Article through the website's API. Additive: one table, one switch, four settings, six functions.
 
@@ -29,10 +29,10 @@ insert into feature_switches (key, label, gate) values
 on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('articles.max_chars', '20000'::jsonb, 'Longest community article, in characters (with its marks)', 'Community', 'characters', 'R', 'Claude 2026-12-10, step 112', 'About 3,000 words.'),
-  ('articles.max_pictures', '10'::jsonb, 'Pictures in one community article', 'Community', 'pictures', 'R', 'Claude 2026-12-10, step 112', ''),
-  ('articles.max_videos', '5'::jsonb, 'Videos in one community article', 'Community', 'videos', 'R', 'Claude 2026-12-10, step 112', 'YouTube, Vimeo and Loom only.'),
-  ('articles.picture_max_kb', '5120'::jsonb, 'Largest picture in a community article', 'Community', 'KB', 'R', 'Claude 2026-12-10, step 112', 'PNG or JPG.')
+  ('articles.max_chars', '20000'::jsonb, 'Longest community article, in characters (with its marks)', 'Community', 'characters', 'R', 'Claude 2026-12-10, step 113', 'About 3,000 words.'),
+  ('articles.max_pictures', '10'::jsonb, 'Pictures in one community article', 'Community', 'pictures', 'R', 'Claude 2026-12-10, step 113', ''),
+  ('articles.max_videos', '5'::jsonb, 'Videos in one community article', 'Community', 'videos', 'R', 'Claude 2026-12-10, step 113', 'YouTube, Vimeo and Loom only.'),
+  ('articles.picture_max_kb', '5120'::jsonb, 'Largest picture in a community article', 'Community', 'KB', 'R', 'Claude 2026-12-10, step 113', 'PNG or JPG.')
 on conflict (key) do nothing;
 
 create or replace function dela_article_row(a member_articles) returns jsonb language sql stable as $$
@@ -93,7 +93,7 @@ begin
   return jsonb_build_object('ok', true, 'article', dela_article_row(a));
 end $$;
 
--- Articles written on the website before step 112, copied in once (a post DELA already holds is left alone)
+-- Articles written on the website before step 113, copied in once (a post DELA already holds is left alone)
 create or replace function dela_article_import(p_person uuid, p_items jsonb) returns int language plpgsql as $$
 declare x jsonb; n int := 0;
 begin
@@ -128,7 +128,7 @@ end $g$;
 
 -- The help article "Draft a community article with DELA" now says "Use this draft" (the seed file 0231 carries the same
 -- words for a new database). Changed only when the Team has not changed the article in the admin Help tab.
-do $help112$
+do $help113$
 begin
   if to_regclass('public.help_articles') is null then return; end if;
   update help_articles set body = '## What this guide covers
@@ -228,4 +228,4 @@ Your article is published on the Lawfecta website and shows on your profile unde
     insert into help_article_versions (slug, version, snapshot, action)
     select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'draft-an-article-with-dela' on conflict do nothing;
   end if;
-end $help112$;
+end $help113$;
