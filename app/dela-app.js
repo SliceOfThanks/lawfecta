@@ -858,7 +858,7 @@
     c.appendChild(h("div", { class: "hgap" }, h("p", { text: "You are in your " + me.side + " workspace now. Each workspace has its own profile and its own next step." }),
       h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-next-switch", onclick: function () {
         // The whole workspace is read again (its profile, its next thing), then the link's request is done there
-        api.post("/me/side", { side: nudge.side }).then(function (r) { if (!r || r.ok === false) throw r || {}; tab = "home"; return refresh(); }).catch(function (e) { D.toast(app, D.errorText(e && (e.reason || e.message)), true); });
+        api.post("/me/side", { side: nudge.side }).then(function (r) { if (!r || r.ok === false) throw r || {}; sideMemo(nudge.side); tab = "home"; return refresh(); }).catch(function (e) { D.toast(app, D.errorText(e && (e.reason || e.message)), true); });
       } }, "Switch to the " + nudge.side + " workspace"),
         h("button", { class: "ghost", type: "button", onclick: function () { nudge.want = ""; nudge.side = ""; nudgeClearAddress(); draw(); } }, "Stay here"))));
     return c;
@@ -22517,16 +22517,18 @@
   }
   // Step 113 fix (test 2026-12-11): every page load signs in again, and a new sign-in opens the website plan's side.
   // The browser remembers the workspace this account last chose (only the side word, kept per website member), so a
-  // link opened in a new page stays in it. A link may also name it: ?side=attorney or ?side=freelancer.
+  // link opened in a new page stays in it. A link that names a side (a reminder email, ?side=) keeps its own card that
+  // offers the switch, so the remembered side is not used then.
   function sideMemo(v) {
     var k = "dela.side." + (me && me.person && me.person.bd_member_id != null ? String(me.person.bd_member_id) : "");
     try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch (e) { return ""; }
     return v;
   }
   function sideWanted() {
-    var want = "";
-    try { want = new URLSearchParams(location.search).get("side") || ""; } catch (e) { want = ""; }
-    if (want !== "attorney" && want !== "freelancer") want = sideMemo();
+    var named = "";
+    try { named = new URLSearchParams(location.search).get("side") || ""; } catch (e) { named = ""; }
+    if (named) return "";
+    var want = sideMemo();
     if (!want || want === me.side) return "";
     return (me.sides || []).some(function (x) { return x.side === want; }) ? want : "";
   }
