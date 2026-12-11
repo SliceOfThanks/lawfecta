@@ -13,7 +13,7 @@ Done means:
 - The tick box "Also update my Lawfecta directory listing" and the button name "Save to DELA only" are gone.
 - The save button reads "Save and update my directory listing" and every save updates the listing, on both sides.
 - The guided sign-up updates the listing each time a screen is finished, so a member who stops partway is still shown.
-- The profiles saved before this change that never reached their listing are sent once.
+- The profiles saved before this change that never reached their listing are NOT sent (Stacey 2026-12-11: no existing profile is changed; Michelle checks each profile against the old site and saves it inside DELA, and each save updates the listing). The function dela_profile_bd_backfill exists and is not run.
 
 ## Where
 - https://www.lawfecta.co/dela?tab=profile ("Public profile" tab, the form and the column at its right).

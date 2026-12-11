@@ -23,6 +23,29 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 115 · One profile: every save updates your directory listing
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: Your profile form now has one save button, and every save updates your public Lawfecta directory listing. Before, a tick box decided whether a save reached your listing, and many members were left on "Save to DELA only" without knowing it, so their public page did not show what they had typed. The button "Fill from my Lawfecta listing" is gone, because there is one profile now.
+
+What is new:
+- One save button: on your Profile page (https://www.lawfecta.co/dela?tab=profile), the dark red button at the bottom of the form reads "Save and update my directory listing". Click it and your profile is saved and your public directory listing is updated with it. A grey line above the button lists the boxes that change on your listing. After a save, the "Directory listing" card at the right of the form says "Your listing is being updated." and then "Your listing was updated" with the date and time.
+- No more "Save to DELA only": the tick box "Also update my Lawfecta directory listing" and the button name "Save to DELA only" are removed. You no longer have to remember to tick a box for attorneys and visitors to see your changes.
+- "Fill from my Lawfecta listing" is removed: the button near the top of the Basics section is gone. You fill in one profile, in one place.
+- Sign-up keeps your public page up to date: in "Get started", each screen you finish with "Continue" is saved and sent to your directory listing. If you stop partway and come back later, what you finished is already on your public page.
+- Clearer wording: the note at the top of the form now says "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members." The words under your picture say "Your profile photo."
+
+Things to know:
+- Nothing on anyone's public page was changed by this release. Your directory listing changes the next time you click "Save and update my directory listing" (or finish a sign-up screen).
+- Empty boxes are skipped: clearing a box on the form does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help (https://www.lawfecta.co/dela?tab=help).
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are still never shown on your public listing. Members contact you through Lawfecta.
+- Your profile is public. Do not include confidential client information, client names or case details.
+- A member with both an Attorney workspace and a Freelancer workspace has one directory listing. The workspace your website plan belongs to updates it; the other workspace says so, and its button reads "Save".
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Services and prices that win work" and "Get started as a freelancer" were updated (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 114 · Write your community articles in DELA
 For: freelancers (and agency owners on their freelancer side) whose membership on the Lawfecta website includes community articles
 Where: Live (www.lawfecta.co), turned on first for the test accounts and the Lawfecta Team ("Access list"), then for everyone
