@@ -17,6 +17,16 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Check file: docs/tests/step-117-categories-two-way-chatgpt-prompt.md (test freelancer only). Hand-off: docs/handoff/release-step117-categories-two-way.md.
 
 ## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASED (code_version ab8c6c0, release record 20, health ok; page code only, api function stays 217; GitHub Tests run 48825763882 passed)
+## Step 117, 2026-12-11: the Lawfecta Team reviews community articles before they go live (migrations 0257, 0258; server function and page code). BUILT AND TESTED, release under way
+- Stacey 2026-12-11: "yes, build step 117 with the DELA setting - however load the categories in the backend of BD". Brief docs/briefs/step-117-article-review.md (As built).
+- Setting articles.review (on, Decision Sheet section "Community articles"). On: Publish creates the website post as a draft (post_status 0); DELA shows "Waiting for review". The Team approves it in Manage Posts (post live) and DELA shows "Published" the next time "Your articles" opens. A post that is gone means declined or removed: "Held by the Lawfecta Team". A change to a published article goes back for review (the post is a draft again until approved).
+- Topics: the website's own list (BD Post Categories, Community Article), read each time; Stacey replaced Category 1/2/3.
+- Not used: the plans' "Post Moderation" (post_approval_data15); every plan is "default".
+- Stacey must set the website's Post Approval for Community Article to "Admin Moderates All Posts" (pilot check 117-3).
+- Tests: articles_test 35 (2 new), full API list 794 passed, browser articles-card 34, article-buttons. Branch claude/adoring-sagan-66twih, includes the other chat's step 116b (ab8c6c0).
+- Check file docs/tests/step-117-article-review-chatgpt-prompt.md (test freelancer 2397, browser sign-in 2026-12-11; Stacey approves the post in the middle). Hand-off docs/handoff/release-step117-article-review.md. Pilot checks 117-1 to 117-4.
+
+## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASE_LINE
 - Stacey 2026-12-11: "done, and yes turn it on for everyone - add back the Fill from my Lawfecta listing until i reinstruct to remove it". Do NOT remove the button again without her word.
 - Seen on the real site before the switch: the test freelancer (2397) opened the form at 16:25 UTC and DELA stored the real public page in bd_snapshot (first name, last name, country; the rest empty). profile_two_way set to "everyone" at about 16:40 UTC by Claude on her word.
 - Page code only: the button (id pf-fill) in Basics under the public notice, with "Fills only empty boxes. Nothing is saved until you save." Test: tests/pw/profiles-test.js (fills, fills one empty box again).
@@ -65,6 +75,13 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - OPEN, waiting on Stacey (2026-12-10): "the transcript and recording is REQUIRED, they don't get to opt out". Not built. Two questions asked: is a video and audio recording kept or the transcript only, and what happens to someone who will not agree. It changes the rule "Recording only with consent from both people" in CLAUDE.md.
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
+
+## Step 114, 2026-12-11: the article editor (community articles written in DELA), RELEASED (code_version 7c774c0, api function 215, release record 17, switch article_editor on "list"), branch claude/adoring-sagan-66twih
+- Stacey 2026-12-10: the Articles buttons sent members to www.lawfecta.co/account/articles; members must write in an on-screen editor like the profile's (headings, bold, pictures, videos). Brief: docs/briefs/step-114-article-editor.md.
+- Done on Live: migrations 0255_article_editor and 0256_help_article_editor (help wave 13) applied from the store, hashes checked; dela_code_release and dela_code_seal of 7c774c0 (includes step 113, 2e841c7, merged in). Health ok, code_version 7c774c0. Switch article_editor is "off".
+- Server function `api` deployed at 7c774c0 (version 215) on Stacey's word in chat. Health ok; /articles/mine answers signed_out without a session. Recorded as release 17. Switch article_editor set to "list" (test accounts and the Lawfecta Team). Next: Stacey's check, then "Everyone".
+- GitHub Tests run 48697298123 passed on 7c774c0. AI reviews: issues 44 to 47; round 4 fixes in 55bae8a. Left for later (docs/PLAN.md): clean-up of uploaded pictures never saved, a separate secret for picture links, Team review of new articles (PILOT_CHECKS 114-4).
+- Check file: docs/tests/step-114-article-editor-chatgpt-prompt.md. Hand-off: docs/handoff/release-step114-article-editor.md. Pilot checks 114-1 to 114-8.
 
 ## Step 112, 2026-12-10: fix, a playbook under "Ready to use" opens on its approved version (branch claude/zealous-goldberg-j794d0; no migration; page code and server function)
 - Stacey 2026-12-10: "New Family Law Client Intake After Signature" (ENG-03) shows as ready to use in the Library and opens as a draft.
