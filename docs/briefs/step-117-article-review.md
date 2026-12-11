@@ -1,7 +1,20 @@
 # Feature brief: the Lawfecta Team reviews community articles before they go live
 
 Step: 117   Spec references: step 114 (docs/briefs/step-114-article-editor.md), PILOT_CHECKS 114-4, AI review issue 47 (security 1)
-Status: questions answered (acceleration mode); waiting on the website's report of the post type setting
+Status: website report in (2026-12-11); one question for Stacey (where the rule is set)
+
+## What the website reported (BD connector, 2026-12-11)
+- The post type's "Post Approval" rule (My Content > Edit Post Settings > Community Article > General Settings > Additional Settings > "Post Approval": Member Controls Publish Status, Admin Moderates All Posts, Auto-Publish All Posts) is NOT in the API. DELA cannot read it. It needs the Advanced Post Moderation add-on.
+- Each membership plan has post_approval_data15 (Finance > Membership Plans > Post Publishing > "Post Moderation"). The API returns it. Today every plan has "default" (use the post type's rule) or no value.
+- Posts have only two statuses: 1 (live) and 0 (draft or hidden). A post waiting for approval is a 0, the same as a hidden one. There is no "declined" status.
+- A post created through the API most likely takes the post_status DELA sends: the website's approval rule only changes the member's own form.
+- The post type's topics are the website's placeholders "Category 1, Category 2, Category 3"; DELA's Topic list shows them today.
+
+## Plan after the report (recommended)
+- DELA sends a new or changed article as status 0 when review is on, and shows "Waiting for review". It remembers that it sent it for review, so a 0 means waiting (not hidden) until the Team decides. Status 1 later means approved ("Published"). A post the Team deletes means declined ("Held by the Lawfecta Team").
+- Where the rule comes from: a plan's own "Post Moderation" choice when it is not the default (readable); otherwise a DELA setting, articles.review ("Team reviews articles first", on), that mirrors the website's Post Approval rule, because DELA cannot read that one.
+- Stacey also sets the website's Post Approval to "Admin Moderates All Posts", so anything posted on the website's own form is held too.
+- The Topic list leaves out the website's "Category 1/2/3" placeholders.
 
 ## Who
 - Freelancers (and agency owners on their freelancer side) who write community articles in DELA's editor (step 114).
