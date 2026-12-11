@@ -23,6 +23,29 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 112 (promotions) · Add promotions from your Profile page, and a Promotions tab on your profile
+For: freelancers and agencies
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: Freelancers and agencies can now add and manage their promotions straight from their Profile page in DELA, and their profile has its own Promotions tab. Before, there was no way to reach promotions from DELA, and promotions sat at the bottom of the Services tab.
+
+What is new:
+- A "Your promotions" card on your Profile page (https://www.lawfecta.co/dela?tab=profile): stay on the "Public profile" tab and scroll to the bottom, past "Profile documents". The card has three buttons. "Add a promotion on the Lawfecta website" opens the website's promotion form in a new tab, where you give the title, the text, a code if you have one, and the end date. "Manage my promotions" opens the website's list of your promotions, to change or remove one. "See my promotions on my profile" opens your profile on its Promotions tab.
+- A "Promotions" tab on your profile, right after "Services". It shows each current promotion with its code and end date. It counts your promotions, for example "Promotions (1)".
+- Attorneys see the Promotions tab only when you have a current promotion. You always see it on your own profile, with the buttons to add and manage promotions, so you can add your first one. With no promotion, the tab says "You have no current promotions. Attorneys do not see this tab until you add one."
+- Click "Preview as attorney" at the top of your profile to see the page as an attorney does.
+- A promotion ends by itself on its end date, and leaves your profile that day.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button.
+- A new promotion shows on your profile usually within the hour, because DELA reads the website about once an hour.
+- Do not put phone numbers, email addresses, links, client names or confidential client information in a promotion. Attorneys reach you through Lawfecta.
+- A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
+- Attorneys still find promotions on the Promotions page under Talent, and on your Overview under "Current promotion". Nothing changed for attorneys except the new tab.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co)

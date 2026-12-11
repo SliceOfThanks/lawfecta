@@ -404,7 +404,7 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 112p-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | The two website addresses come from Stacey's website connector. |
+| 112p-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | Released 2026-12-11 (dccc4b5). Addresses /account/promotions/add and /account/promotions/view from Stacey's website connector. Check file: docs/tests/step-112-promotions-chatgpt-prompt.md |
 | 112p-2 | A promotion added on the website shows on the member's profile under Promotions | The Promotions tab shows it within the hour, and attorneys see the tab | Not yet | |
 | 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
 
