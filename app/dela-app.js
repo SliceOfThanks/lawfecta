@@ -19039,7 +19039,7 @@
     var nav = h("nav", { class: "ew-outline", id: "ew-outline", "aria-label": "Outline of this document" },
       h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Outline" }),
         h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close the outline", onclick: function () { e.drawer = ""; e.outline = false; ewKeep(); dpRedraw(); } }, "Close")));
-    var list = h("ol", { class: "ew-list" }), links = [];
+    var list = h("ol", { class: "ew-list" }), links = [], pin = null;
     secs.forEach(function (sec, i) {
       if (!sec.id) sec.id = "ew-sec-" + i;
       var hd = sec.querySelector(".dp-h"), empty = ewSecEmpty(sec);
@@ -19050,6 +19050,8 @@
         if (hd) hd.setAttribute("tabindex", "-1");
         sec.scrollIntoView({ block: "start" });
         if (hd) { try { hd.focus({ preventScroll: true }); } catch (x) { hd.focus(); } }
+        // A section near the end cannot reach the top of the screen: the one that was picked stays marked until the page is scrolled on
+        pin = { id: sec.id, y: window.scrollY + app.scrollTop };
         mark(sec.id);
       });
       links.push(b);
@@ -19059,6 +19061,8 @@
     function mark(id) { links.forEach(function (b) { var on = b.getAttribute("data-sec") === id; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); }
     ewWatch(function () {
       if (!page.isConnected) { ewWatch(null); return; }
+      if (pin && Math.abs(window.scrollY + app.scrollTop - pin.y) < 40) { mark(pin.id); return; }
+      pin = null;
       var cur = secs.length ? secs[0].id : "";
       for (var i = 0; i < secs.length; i++) { if (secs[i].getBoundingClientRect().top <= 140) cur = secs[i].id; }
       mark(cur);

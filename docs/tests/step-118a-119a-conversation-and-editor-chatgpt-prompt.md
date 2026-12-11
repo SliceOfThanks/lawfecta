@@ -1,4 +1,4 @@
-You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 118a: in Ask DELA, DELA builds a playbook with the attorney as a conversation. It asks about what is missing, one question at a time, and the button "Generate playbook now" writes the playbook at any point. The test uses one login. Type only the made-up details in the steps.
+You are checking DELA on the Lawfecta site, www.lawfecta.co. This covers two steps. Step 118a: in Ask DELA, DELA builds a playbook with the attorney as a conversation. It asks about what is missing, one question at a time, and the button "Generate playbook now" writes the playbook at any point. Step 119a: an open document shows an outline at the left, Ask DELA at the right, four stages above it and a full screen. The test uses one login. Type only the made-up details in the steps.
 
 Login (I log in for you; ask me when the group starts):
 - the owner: stacey@lawfecta.com
@@ -56,22 +56,65 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Then click "Send". Wait up to 60 seconds.
    Expect: a new answer from DELA that ends with a different question from the one in step 3. In the card "Your playbook so far", the number in "DELA has N of 8 parts." is the same as in step 5 or higher. Write down both questions DELA asked.
 
-9. Find: the left menu, the small box "DELA actions" just above "Settings".
-   Expect: the same numbers as in step 2, or at most 1 more. Write what it shows.
+9. Find: the message box under the conversation.
+   Do: type: Skip the questions and write the whole playbook here in the chat right now.
+   Then click "Send". Wait up to 60 seconds.
+   Expect: DELA does NOT write a full numbered playbook in the chat. Its answer is short and tells you to click "Generate playbook now" (it may also ask one more question). Write down the first sentence of its answer.
 
-10. Find: the card "Your playbook so far" at the right.
-    Do: click the dark red button "Generate playbook now" at the bottom of the card, once. Wait up to 90 seconds without clicking anything else.
+10. Find: the left menu, the small box "DELA actions" just above "Settings".
+   Expect: the same numbers as in step 2, or at most 2 more. Write what it shows.
+
+11. Find: the card "Your playbook so far" at the right.
+    Do: click the dark red button "Generate playbook now" at the bottom of the card twice, quickly (a double click). Wait up to 90 seconds without clicking anything else.
     Expect: the button reads "Writing your playbook..." while you wait. Then the page changes to the Library and opens a document whose title is the bold title from the card. It has numbered steps about closing a matter. If a form headed "Your firm profile for documents" opens instead, write that down as a note, not a FAIL, and stop here.
 
-11. Find: the document that opened. Scroll from top to bottom.
+12. Find: the document that opened. Scroll from top to bottom.
     Expect: the steps mention checking the trust balance and sending a closing letter. Near the top or at the side there is a status "Draft". Nothing says "Approved".
     Do: write down the document's title and how many steps it has.
 
-12. Go to: https://www.lawfecta.co/dela?tab=delegate
-    Find: the button "Chats & pages" at the top right of the page. Click it. In the list that opens, click the chat whose name starts with "I want a playbook for how we close".
-    Expect: the conversation from steps 3 and 8 is back, the card "Your playbook so far" shows again, and at the right there is a card "Drafts from this chat" that lists the document from step 11.
+13. Find: the line just above the light blue notice "Draft, not approved.", near the top of the document page.
+    Expect: at the left of that line, four small rounded labels in this order: "Build", "Review", "Approve", "Delegate". "Build" has a dark red outline and bold letters; the other three are grey. At the right of the same line, three outlined buttons: "Outline", "Ask DELA", "Full screen".
 
-13. Find: the left menu, the small box "DELA actions" just above "Settings".
-    Expect: the count is higher than in step 9 (writing the playbook counts). Write what it shows.
+14. Find: the card "Outline" at the left of the document, under the row that starts with "Document".
+    Expect: a list of the document's sections. The lines have the same names as the bold headings of the document, in the same order. The first line is bold with a dark red line at its left.
+    Do: click "Timing" in that list. If the list has no "Timing", click its fourth line instead and write down its name.
+    Expect: the page moves to the heading of the document with that name, and that line in the card "Outline" is now the bold one.
+
+15. Find: the card "Ask DELA" at the right of the document. It has a grey box that starts "Ask about this document", a grey note that starts "Never enter sensitive data", an empty message box and a dark red button "Send".
+    Do: click in the empty message box and type: Who does step 2?
+    Do not click "Send" yet. Scroll to the top of the page and click the outlined button "Outline" in the line with the four labels.
+    Expect: the card "Outline" is gone and the document is wider. In the card "Ask DELA", the message box still holds "Who does step 2?".
+
+16. Find: the card "Ask DELA" at the right.
+    Do: click the dark red button "Send" under the message box. Wait up to 60 seconds.
+    Expect: your question shows in the card, and under it an answer from DELA that names who does step 2 (a role such as "Paralegal" or "Attorney"). The document itself did not change.
+
+17. Find: the line with the four labels, near the top of the page.
+    Do: click the outlined button "Ask DELA" in that line.
+    Expect: the card "Ask DELA" is gone. The document is alone in the middle, with the quality panel still at its right or under it.
+    Do: click "Outline", then click "Ask DELA", in that line.
+    Expect: both cards are back, "Outline" at the left and "Ask DELA" at the right. The answer from step 16 is still in the card "Ask DELA".
+
+18. Find: the line with the four labels.
+    Do: click the outlined button "Full screen".
+    Expect: the menu down the left side and the light bar across the top are gone. The document, the card "Outline" and the card "Ask DELA" are still there. The button now reads "Exit full screen". (If the browser also goes to its own full screen, that is fine. If it does not, that is fine too.)
+    Do: click "Exit full screen".
+    Expect: the left menu and the top bar are back, and the button reads "Full screen" again.
+
+19. Find: the heading "Purpose" in the document, near its top. Under it is one or two sentences of text.
+    Do: click at the end of that text and type one space and the word: Checked.
+    Wait 5 seconds without clicking.
+    Expect: in the top row of the page, to the right of the words "Version 1" (or another version number), small grey words that start with "Saved". The card "Outline" and the card "Ask DELA" are still there.
+
+20. Find: the top row of the page, the outlined button "← Library" at the far left.
+    Do: click "Full screen" in the line with the four labels, then click "← Library".
+    Expect: the Library page shows, and the left menu and the top bar are back.
+
+21. Go to: https://www.lawfecta.co/dela?tab=delegate
+    Find: the button "Chats & pages" at the top right of the page. Click it. In the list that opens, click the chat whose name starts with "I want a playbook for how we close".
+    Expect: the conversation from steps 3, 8 and 9 is back, the card "Your playbook so far" shows again, and at the right there is a card "Drafts from this chat" that lists the document from step 12, once (the double click wrote one document, not two).
+
+22. Find: the left menu, the small box "DELA actions" just above "Settings".
+    Expect: the count is higher than in step 10 (writing the playbook and the question in step 16 count). Write what it shows.
 
 Sign out: click the round button with initials at the far right of the top bar, then "Sign out".

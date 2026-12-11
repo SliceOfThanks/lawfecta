@@ -7,11 +7,10 @@ on conflict (key) do nothing;
 
 -- Stacey 2026-12-11 ("all as suggested", question 5): DELA's questions are free, writing the playbook counts as before.
 -- The two limits keep "free" from becoming unlimited free chat. They are Claude's suggestion until Stacey confirms them.
-insert into settings (key, value, label, section, unit, status, source, note) values
-  ('ai.conversation.free_questions_per_chat', '8', 'Questions DELA may ask in one chat, while building a document, that do not count as a DELA action', 'Files and AI', 'questions', 'R', 'Claude 2026-12-11 (step 118a), waiting for Stacey', 'Only an answer that ends with a question about the document is free, and only among the first answers of a chat. After that each answer counts as one DELA action. 0 makes every answer count.'),
-  ('ai.conversation.free_questions_per_month', '60', 'Free questions from DELA for one member in one calendar month, over all chats', 'Files and AI', 'questions', 'R', 'Claude 2026-12-11 (step 118a), waiting for Stacey', 'Stops a member from opening new chats to keep the questions free. 0 makes every answer count.'),
-  ('ai.conversation.free_question_max_chars', '700', 'Longest answer from DELA that can be a free question', 'Files and AI', 'characters', 'R', 'Claude 2026-12-11 (step 118a, AI review issue 50), waiting for Stacey', 'A free question is a short answer: what DELA understood, then one question. A longer answer counts as one DELA action, so a full answer can never pass as a question.')
-on conflict (key) do nothing;
+-- The same three rows, word for word, as config/decisions.json writes them into 0003 (AI review issue 51).
+insert into settings (key, value, label, section, unit, status, source, note) values ('ai.conversation.free_questions_per_chat', '8'::jsonb, 'Questions DELA may ask in one chat, while building a document, that do not count as a DELA action', 'UX Phase 4: approved version, AI helpers, appearance', 'questions', 'R', 'Claude 2026-12-11 (step 118a), waiting for Stacey', 'Only a short answer that ends with a question about the document is free. After that each answer counts as one DELA action. 0 makes every answer count.') on conflict (key) do nothing;
+insert into settings (key, value, label, section, unit, status, source, note) values ('ai.conversation.free_questions_per_month', '60'::jsonb, 'Free questions from DELA for one member in one calendar month, over all chats', 'UX Phase 4: approved version, AI helpers, appearance', 'questions', 'R', 'Claude 2026-12-11 (step 118a), waiting for Stacey', 'Stops a member from opening new chats to keep the questions free. 0 makes every answer count.') on conflict (key) do nothing;
+insert into settings (key, value, label, section, unit, status, source, note) values ('ai.conversation.free_question_max_chars', '700'::jsonb, 'Longest answer from DELA that can be a free question', 'UX Phase 4: approved version, AI helpers, appearance', 'characters', 'R', 'Claude 2026-12-11 (step 118a), waiting for Stacey', 'A longer answer counts as one DELA action, so a full answer can never pass as a question.') on conflict (key) do nothing;
 
 -- Each free question is one row, claimed in one step. AI review issue 50: the count and the claim happen together under
 -- a lock on the member, so several messages sent at the same moment cannot all take the last free question, and the
@@ -41,8 +40,9 @@ declare
 begin
   if p_person is null or p_chat is null or coalesce(p_request, '') = '' or v_chat = 0 or v_month = 0 then return false; end if;
   perform pg_advisory_xact_lock(hashtextextended('ai_free_question:' || p_person::text, 0));
-  if exists (select 1 from ai_free_questions where chat_id = p_chat and request_id = p_request) then return true; end if;
+  -- Whose chat it is comes first (AI review issue 51): a repeated request keeps its claim only for the chat's own member
   if not exists (select 1 from ai_chats where id = p_chat and person_id = p_person and side = p_side) then return false; end if;
+  if exists (select 1 from ai_free_questions where chat_id = p_chat and request_id = p_request) then return true; end if;
   if (select count(*) from ai_free_questions where chat_id = p_chat) >= v_chat then return false; end if;
   if (select count(*) from ai_free_questions where person_id = p_person and side = p_side and at >= date_trunc('month', now())) >= v_month then return false; end if;
   insert into ai_free_questions (person_id, side, chat_id, request_id) values (p_person, p_side, p_chat, left(p_request, 80));

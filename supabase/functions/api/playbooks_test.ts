@@ -757,6 +757,16 @@ Deno.test("step 118a: DELA asks about what is missing, the question is free up t
   // The same request again keeps its claim; another member's chat cannot be claimed; a claim never changes
   assertEquals((await pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, 'c118-1') a, dela_ai_free_question_claim($3, 'attorney', $2, 'x') b", [owner.id, r.body.chat_id, outsider.id])).rows[0], { a: true, b: false });
   assertEquals((await pool.query("select count(*)::int n from ai_free_questions")).rows[0].n, 1);
+  // AI review issue 51: another member who repeats the owner's own request gets no claim
+  assertEquals((await pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, 'c118-1') b", [outsider.id, r.body.chat_id])).rows[0].b, false, "a repeated request is free only for the chat's own member");
+  // Messages sent at the same moment: with one free question left this month, exactly one of six claims gets it
+  const month0 = (await pool.query("select value from settings where key = 'ai.conversation.free_questions_per_month'")).rows[0].value;
+  await pool.query("update settings set value = '2'::jsonb where key = 'ai.conversation.free_questions_per_month'");
+  try {
+    const six = await Promise.all([1, 2, 3, 4, 5, 6].map((i) => pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, $3) a", [owner.id, r.body.chat_id, "race-" + i])));
+    assertEquals(six.filter((x: { rows: { a: boolean }[] }) => x.rows[0].a === true).length, 1, "six claims at once take the one free question that is left, once");
+    assertEquals((await pool.query("select count(*)::int n from ai_free_questions")).rows[0].n, 2);
+  } finally { await pool.query("update settings set value = $1::jsonb where key = 'ai.conversation.free_questions_per_month'", [JSON.stringify(month0)]); }
   let frozen = false;
   try { await pool.query("delete from ai_free_questions"); } catch { frozen = true; }
   assert(frozen, "free questions are append-only");

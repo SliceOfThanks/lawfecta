@@ -669,7 +669,9 @@ async function makeMember(bd, side, plan) {
       ok(wide118 === "", "320 wide: the card, the offers and the button stay inside the screen: " + wide118);
       await s.page.setViewportSize({ width: 1500, height: 950 });
       // A firm that has never written a document has no firm profile: the Library asks for it once, with the chat carried along
-      if ((await sql("select count(*)::int n from firm_profiles fp join organizations o on o.id = fp.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and fp.body ? 'documents'"))[0].n === 0) {
+      // AI review issue 51: this part must always run, so the test says so when an earlier part saved a profile
+      ok((await sql("select count(*)::int n from firm_profiles fp join organizations o on o.id = fp.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and fp.body ? 'documents'"))[0].n === 0, "the test firm has no firm profile for documents before this part");
+      {
         const nA = (await sql("select count(*)::int n from playbooks"))[0].n;
         await dela(s.page).locator("#aw-gen").click();
         t = await waitFor(s.page, "Your firm profile for documents", 20000);
@@ -724,6 +726,12 @@ async function makeMember(bd, side, plan) {
         st = await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Timing")[0]; return { top: Math.round(hd.getBoundingClientRect().top), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent, focus: r.activeElement === hd }; });
         ok(st.top >= -5 && st.top < 250 && st.on === "Timing" && st.focus, "a click on \"Timing\" in the outline brings that section to the top, marks it and moves the keyboard there: " + JSON.stringify(st));
 
+        // The last section cannot reach the top of the screen: it is still the one marked after a click on it
+        await dela(s.page).locator("#ew-outline .ew-link").last().click();
+        await s.page.waitForTimeout(400);
+        st = await inShadow(s.page, (r) => ({ on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent, last: [].slice.call(r.querySelectorAll("#ew-outline .ew-link .ew-name")).pop().textContent }));
+        ok(st.on === st.last, "a click on the last section marks it, even when the page cannot scroll it to the top: " + JSON.stringify(st));
+
         // Scrolling marks the section being read
         await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Steps")[0]; hd.scrollIntoView({ block: "start" }); });
         await s.page.waitForTimeout(400);
@@ -754,6 +762,23 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#ew-t-full").click();
         st = await inShadow(s.page, (r) => ({ hidden: r.querySelectorAll(".ew-hide").length, label: r.querySelector("#ew-t-full").textContent }));
         ok(st.hidden === 0 && st.label === "Full screen", "\"Exit full screen\" puts the menus back");
+        // Esc (the browser leaving its own full screen) puts the menus back too
+        await dela(s.page).locator("#ew-t-full").click();
+        await s.page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); else document.dispatchEvent(new Event("fullscreenchange")); });
+        await s.page.waitForTimeout(500);
+        st = await inShadow(s.page, (r) => ({ hidden: r.querySelectorAll(".ew-hide").length, label: r.querySelector("#ew-t-full").textContent, page: !!r.querySelector(".dp-page") }));
+        ok(st.hidden === 0 && st.label === "Full screen" && st.page, "leaving the browser's full screen (Esc) puts the menus back and the button reads \"Full screen\": " + JSON.stringify(st));
+        // A document sent for review shows "Review"; a draft shows "Build" again
+        await sql("update playbooks set status = 'in_review' where title = 'Closing a matter'; select 1");
+        await click(s.page, "← Library");
+        await dela(s.page).getByText("Closing a matter").first().click();
+        await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+        st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent).join("|"));
+        ok(st === "Done: Build|Now: Review|Later: Approve|Later: Delegate", "a document sent for review shows Build done and Review marked: " + st);
+        await sql("update playbooks set status = 'draft' where title = 'Closing a matter'; select 1");
+        await click(s.page, "← Library");
+        await dela(s.page).getByText("Closing a matter").first().click();
+        await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
         await dela(s.page).locator("#ew-t-full").click();
         await click(s.page, "← Library");
         await s.page.waitForTimeout(800);

@@ -28,7 +28,7 @@ A draft playbook in your Library that already names your tools, who does each st
 - If DELA got something wrong, click **Correct DELA''s understanding** under its answer and say what is different.
 - Paste the help link of a tool DELA does not know. The tool joins your firm''s tools, DELA reads its public help pages, and the steps of your playbook name the real menus.
 - Generate early if you are short on time. Parts DELA did not get show in the draft''s quality panel, and you can add them there later.
-- A question DELA asks to complete your playbook does not count as a DELA action, up to a limit in each chat and each month. Writing the playbook counts as it always has.
+- A question DELA asks to complete your playbook does not count as a DELA action, up to a limit in each chat and each month. Writing the playbook counts as it always has. You still need at least one DELA action left for DELA to answer at all.
 
 ## Rules and common mistakes
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Describe the process with made-up examples.
