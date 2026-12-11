@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-11 · Version step 117 · DELA is now called Dela AI
+## 2026-12-11 · Version step 120 · DELA is now called Dela AI
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co)
 

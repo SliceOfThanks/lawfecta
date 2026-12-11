@@ -1,6 +1,6 @@
 # Feature brief: the name people read is "Dela AI"
 
-Step: 117   Spec references: none (a naming change, Stacey 2026-12-11)
+Step: 120   Spec references: none (a naming change, Stacey 2026-12-11)
 Status: questions answered, built
 
 Stacey 2026-12-11: "Everywhere it says DELA on the website should say Dela AI so they know what it is." And: "there are other chats building so ensure you build on a new branch and do not collide."
@@ -58,4 +58,4 @@ Answered by Claude (acceleration mode):
 ## Success looks like
 - tools/name_on_screen.py --check finds nothing; all database, server and browser tests pass.
 - The owner (stacey@lawfecta.com) sees "Dela AI" in the menu ("Ask Dela AI"), the sidebar box ("Dela AI actions"), Settings, the Help Center and the admin area, in both workspaces, and nothing is cut off.
-- The check file: docs/tests/step-117-name-dela-ai-chatgpt-prompt.md (owner login only).
+- The check file: docs/tests/step-120-name-dela-ai-chatgpt-prompt.md (owner login only).

@@ -1,4 +1,4 @@
--- Step 117 (Stacey 2026-12-11): "Everywhere it says DELA on the website should say Dela AI so they know what it is."
+-- step 120 (Stacey 2026-12-11): "Everywhere it says DELA on the website should say Dela AI so they know what it is."
 -- The page code and the server say "Dela AI" from this release. This migration changes the wording that is stored in
 -- the database: settings (labels, notes, units, text values), switches (labels, gates), help articles (with a version
 -- line each), notices already in members' lists, and the words inside database functions.

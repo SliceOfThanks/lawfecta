@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 117, "the name": everywhere a person used to read the name "DELA", the screen now reads "Dela AI" (capital D, small e, l, a, then a space and AI). You only look and report. You type nothing except one short question in step 5, and you change no setting. The test uses one account, the owner, which has an Attorney workspace and a Freelancer workspace.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 120, "the name": everywhere a person used to read the name "DELA", the screen now reads "Dela AI" (capital D, small e, l, a, then a space and AI). You only look and report. You type nothing except one short question in step 5, and you change no setting. The test uses one account, the owner, which has an Attorney workspace and a Freelancer workspace.
 
 Login (I log in for you; ask me once, at the start):
 - the owner: stacey@lawfecta.com

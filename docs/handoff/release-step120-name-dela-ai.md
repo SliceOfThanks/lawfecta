@@ -1,4 +1,4 @@
-# Release hand-off: the name people read is "Dela AI", version step 117
+# Release hand-off: the name people read is "Dela AI", version step 120
 
 Written 2026-12-11. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
@@ -7,7 +7,7 @@ Categories are named exactly as the help articles in this project name them (the
 
 ## 1. What was released
 - Feature: the product's name on screen is "Dela AI" (it was "DELA")
-- Version: step 117
+- Version: step 120
 - Where: Live, Lawfecta (www.lawfecta.co)
 - For: both (attorneys, freelancers and agencies), and the Lawfecta Team in the admin area
 - Switch: none. It is a wording change and is on for everyone.

@@ -1,4 +1,4 @@
--- Step 117: the name people read is "Dela AI". The stored wording was changed by 0268, and nothing brings the old word back.
+-- step 120: the name people read is "Dela AI". The stored wording was changed by 0300, and nothing brings the old word back.
 begin;
 do $$
 declare n int; v text;
