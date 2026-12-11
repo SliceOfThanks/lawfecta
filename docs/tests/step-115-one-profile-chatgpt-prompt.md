@@ -1,4 +1,4 @@
-You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 115, "one profile": a member's profile form no longer has the button "Fill from my Lawfecta listing", no tick box "Also update my Lawfecta directory listing" and no button "Save to DELA only". Every save updates the member's directory listing. The test uses two test accounts. Type only the made-up words the steps give you.
+You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 115, "one profile": a member's profile form has no tick box "Also update my Lawfecta directory listing" and no button "Save to DELA only". Every save updates the member's directory listing. The test uses two test accounts. Type only the made-up words the steps give you.
 
 Logins (I log in for you; ask me each time a group starts):
 - test freelancer: stacey+test-freelancer@lawfecta.com
@@ -29,7 +29,7 @@ Log in as the test freelancer (stacey+test-freelancer@lawfecta.com). Ask me to l
 
 1. Go to: https://www.lawfecta.co/dela?tab=profile
    Find: near the top of the page, three tab names in a row: "Public profile", "Matching & verification", "Meeting schedule". "Public profile" is the one in use. Under them, on the left, a small card with the heading "PROFILE SECTIONS"; in the middle a wide card with the heading "Basics"; on the right a narrow column with the cards "Visibility & publishing" and "Directory listing".
-   Expect: the middle card "Basics" has a blue note that starts "Your profile is public:" Right under that note comes the round profile picture with the button "Change photo". There is NO button named "Fill from my Lawfecta listing" between the note and the picture.
+   Expect: the middle card "Basics" has a blue note that starts "Your profile is public:" Right under that note comes the round profile picture with the button "Change photo". Between the note and the picture there is one outlined button named "Fill from my Lawfecta listing". Do not click it.
 
 2. Find: the narrow card "Directory listing" in the right column (under "Visibility & publishing"). If the screen is narrow and there is no right column, look at the bottom of the middle card instead, just above the dark red button.
    Expect: the line "Every save updates your directory listing." There is NO tick box in this card. The words "Also update my Lawfecta directory listing" and "Your choice is remembered" are nowhere on the page (check with Ctrl+F).

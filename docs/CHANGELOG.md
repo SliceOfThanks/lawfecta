@@ -23,6 +23,23 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: The button "Fill from my Lawfecta listing" is back on the profile form, and the match between the profile form and the public directory page (step 116) is now on for every member.
+
+What is new:
+- "Fill from my Lawfecta listing" is back: on your Profile page (https://www.lawfecta.co/dela?tab=profile), in the "Basics" section, the button sits under the note that starts "Your profile is public:" and above your picture. Click it to copy details from your public directory listing into the empty boxes of the form. It never changes a box that already has something in it. Nothing is saved until you click "Save and update my directory listing" at the bottom of the form.
+- The match is on for everyone: when you open your Profile page, empty boxes are filled from your public page by themselves, changes made on your public page show in the form, and a box you clear on the form and save is cleared on your public page.
+
+Things to know:
+- The button and the automatic fill do the same job for empty boxes. The button is there if you want to ask for it yourself.
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are not filled in and are never shown on your public page.
+- The earlier entry for step 115 said this button was removed. It is back with this entry.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 116 · Your profile form and your public page always match
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.

@@ -8,6 +8,13 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 
+## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASE_LINE
+- Stacey 2026-12-11: "done, and yes turn it on for everyone - add back the Fill from my Lawfecta listing until i reinstruct to remove it". Do NOT remove the button again without her word.
+- Seen on the real site before the switch: the test freelancer (2397) opened the form at 16:25 UTC and DELA stored the real public page in bd_snapshot (first name, last name, country; the rest empty). profile_two_way set to "everyone" at about 16:40 UTC by Claude on her word.
+- Page code only: the button (id pf-fill) in Basics under the public notice, with "Fills only empty boxes. Nothing is saved until you save." Test: tests/pw/profiles-test.js (fills, fills one empty box again).
+- The step 115 check file expects NO fill button in step 1: that line is out of date now.
+- Still to see: PILOT_CHECKS 116-2 (the real website accepts an emptied box) and 116-3.
+
 ## Step 116, 2026-12-11: the profile form and the public page always match (two-way). RELEASED (code_version c1f9a34, api function 217, release record 19, health ok; migrations 0266_profile_two_way, 0267_help_profile_two_way), branch claude/cool-mendel-zmwsbz. Switch profile_two_way on "Access list".
 - Stacey 2026-12-11, asked whether to build the 2027 one-profile item now: "Yes, anytime they edit the form fields or do the wysiwyg on the profile front end they match exactly and always reflect one another if changed and saved." Brief docs/briefs/step-116-profile-two-way.md (questions answered by Claude).
 - How: member_profiles.bd_snapshot remembers what the public page held the last time the two matched. profileGet reads the page when the form opens (listingPull): a box the website changed since the snapshot is taken; with no snapshot only empty boxes are filled. The worker bdProfilePush sends an empty value for a box that is empty in DELA and filled in the snapshot, then reads the page back and stores the snapshot. Website text comes in as plain words (htmlToText). Text that looks sensitive is not copied (the form says so). Nothing is read while a send is waiting or failed. Freelancer contact boxes and the photo are left out.
