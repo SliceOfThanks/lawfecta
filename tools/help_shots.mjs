@@ -25,7 +25,7 @@ export const SHOTS = [
   { id: "plans-and-limits/1", as: ATT, tab: "subscription", boxes: ["My Subscription", "Usage & Limits", "Compare Plans"] },
   // Steps 109 and 110: the count is the box in the left menu; the page behind it is Settings, Subscription, Usage & Limits
   { id: "dela-actions-and-usage/1", as: ATT, tab: "subscription", click: ["Usage & Limits"], boxes: ["Dela AI actions"], within: ".nl-side" },
-  { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI Dela AI uses"] },
+  { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI model Dela AI uses"] },
   { id: "ask-dela/1", as: ATT, tab: "delegate", boxes: ["Talk", "Send"] },
   { id: "teach-dela/1", as: ATT, tab: "ai", boxes: ["What Dela AI knows about you"] },
   { id: "sensitive-data/1", as: ATT, tab: "help", boxes: ["Sensitive data: what never goes in Dela AI"], scroll: "#help-sensitive" },

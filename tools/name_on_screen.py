@@ -50,6 +50,8 @@ def rename(text):
     for rx, to in DOUBLES:
         text = rx.sub(to, text)
     text = WORD.sub(NEW, text)
+    # One card title that would read badly
+    text = text.replace("Which AI " + NEW + " uses", "Which AI model " + NEW + " uses")
     return re.sub("\x00(\\d+)\x00", lambda m: held[int(m.group(1))], text)
 
 

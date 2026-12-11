@@ -9,13 +9,15 @@
 -- The same rules as tools/name_on_screen.py: the word on its own, never part of a name in code; "DELA Staging",
 -- "DELA Live" and "DELA health report" keep the old word; "DELA's AI" and "DELA AI" become the name alone.
 create or replace function dela_name_on_screen(t text) returns text language sql immutable set search_path = public, pg_temp as $f$
-  select replace(
+  select replace(replace(
     regexp_replace(
       regexp_replace(
         regexp_replace(t, '(?<![A-Za-z0-9/._#-])DELA (Staging|Live|health report)\M', 'D' || chr(1) || 'ELA \1', 'g'),
         '(?<![A-Za-z0-9/._#-])DELA(''''s|''s|’s)?( own)? AI\M', 'Dela AI', 'g'),
       '(?<![A-Za-z0-9/._#-])DELA(?![A-Za-z0-9_])(?!-[A-Z])', 'Dela AI', 'g'),
-    'D' || chr(1) || 'ELA', 'DELA')
+    'D' || chr(1) || 'ELA', 'DELA'),
+    -- One card title that would read badly
+    'Which AI Dela AI uses', 'Which AI model Dela AI uses')
 $f$;
 revoke all on function dela_name_on_screen(text) from public, anon, authenticated;
 
