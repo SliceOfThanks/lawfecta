@@ -3252,7 +3252,23 @@ async function twoWayMap(ctx: Ctx, person: string, side: string, map: BdMap): Pr
   }
   return out;
 }
-async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap): Promise<Record<string, unknown> | null> {
+// Step 117: a freelancer's categories on the public page (its sub and sub sub categories), as DELA's keys
+function listingRawCategories(data: Record<string, unknown>): string[] {
+  return String(data.services ?? "").split(",").map((x) => x.trim()).filter((x) => /^[0-9]{1,9}$/.test(x)).map((x) => "s" + x);
+}
+// null: the list could not be checked (never read that as "the page has none")
+async function listingCategories(ctx: Ctx, data: Record<string, unknown>): Promise<string[] | null> {
+  const svc = listingRawCategories(data);
+  if (!svc.length) return [];
+  const keep = await rpc<string[]>(ctx, "dela_categories_clean", { p_keys: svc }).catch(() => null);
+  return Array.isArray(keep) ? keep : null;
+}
+function sameBox(k: string, a: unknown, b: unknown): boolean {
+  if (k !== "categories") return sameWords(a, b);
+  const t = (v: unknown) => (Array.isArray(v) ? v.map(String) : []).sort().join(",");
+  return t(a) === t(b);
+}
+async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap, side = ""): Promise<Record<string, unknown> | null> {
   if (!bdMemberId) return null;
   const site = await setting(ctx, "site.url", "");
   const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bdMemberId);
@@ -3264,6 +3280,11 @@ async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap): Promise<Rec
   const got = fromBd(rec, map, site) as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(map)) out[k] = got[k] ?? (TWO_WAY_LISTS.has(k) ? [] : "");
+  if (side === "freelancer") {
+    const cats = await listingCategories(ctx, m.data as Record<string, unknown>);
+    if (!cats) return null;
+    out.categories = cats;
+  }
   return out;
 }
 // Two values of one box, compared as the public page would show them (plain words, spaces collapsed)
@@ -3285,21 +3306,36 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
   if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
   const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});
-  const now = await listingNow(ctx, s.bd_member_id, map);
+  const now = await listingNow(ctx, s.bd_member_id, map, s.side);
   if (!now) return same;
   const snap = st.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
   const cur = body as unknown as Record<string, unknown>;
   const changes: Record<string, unknown> = {};
-  for (const k of Object.keys(map)) {
+  const boxes = Object.keys(now);
+  let catsCut = 0;
+  for (const k of boxes) {
     const mine = asListing(cur, k);
-    if (sameWords(now[k], mine)) continue;
+    if (sameBox(k, now[k], mine)) continue;
+    // Step 117: a public page without categories never empties the ones saved in DELA
+    if (k === "categories" && !(now[k] as string[]).length) continue;
     // Never matched before: only an empty box is filled. Matched before: a box the website changed since is taken.
-    if (snap ? !sameWords(now[k], snap[k]) : sameWords(mine, "")) changes[k] = now[k];
+    const matched = !!snap && (k !== "categories" || Array.isArray(snap[k]));
+    if (k === "categories" && !matched) {
+      // Categories never matched before: the page's categories are added to the form's, so neither place loses one
+      const max = Number(await setting(ctx, "profile.categories_max", "25")) || 25;
+      const joined = [...new Set([...(Array.isArray(mine) ? mine.map(String) : []), ...(now[k] as string[])])];
+      // Over the most a profile may hold: the form's own categories first, then the page's, up to that number
+      const all = joined.slice(0, max);
+      catsCut = joined.length - all.length;
+      if (!sameBox(k, all, mine)) changes[k] = all;
+      continue;
+    }
+    if (matched ? !sameBox(k, now[k], snap![k]) : sameBox(k, mine, "")) changes[k] = now[k];
   }
-  if (!Object.keys(changes).length && snap && Object.keys(map).every((k) => sameWords(now[k], snap[k]))) return same;
+  if (!Object.keys(changes).length && snap && boxes.every((k) => sameBox(k, now[k], snap[k]))) return same;
   // Words typed on the website never passed DELA's notice: text that looks like sensitive or client information is
   // not copied in (the same check a save gets); the member is told, and the form stays as saved
-  const typed = Object.values(changes).map((v) => Array.isArray(v) ? v.join(", ") : String(v ?? "")).join("\n");
+  const typed = Object.entries(changes).filter(([k]) => k !== "categories").map(([, v]) => Array.isArray(v) ? v.join(", ") : String(v ?? "")).join("\n");
   if (typed.trim() && messageLooksSensitive(typed).length) return { ...same, held: true };
   const next = normalizeProfile({ ...cur, ...changes });
   const picked: Record<string, unknown> = {};
@@ -3314,7 +3350,7 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   if (!u?.ok || !u.changed) return same;
   r.version = u.version; r.missing = rd.missing; r.score = rd.score;
   if (u.state) r.state = u.state;
-  return { body: next, pulled: Object.keys(picked).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
+  return { body: next, pulled: Object.keys(picked).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : k === "categories" ? (catsCut ? "Categories (" + catsCut + " more on your public page did not fit and will leave it on your next save)" : "Categories") : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
 }
 
 async function profileGet(ctx: Ctx) {
@@ -3455,9 +3491,8 @@ async function profileFromDirectory(ctx: Ctx) {
   const defaults = await rpc<unknown>(ctx, "dela_setting", { p_key: "bd.default_photos" }).catch(() => null);
   const fields: Record<string, unknown> = fromBd(m.data, map, site, Array.isArray(defaults) ? defaults.map(String) : []);
   // Step 17: the sub categories on the listing, offered as the freelancer's categories (only ones DELA knows)
-  const svc = String((m.data as Record<string, unknown>).services ?? "").split(",").map((x) => x.trim()).filter((x) => /^[0-9]{1,9}$/.test(x)).map((x) => "s" + x);
-  if (s.side === "freelancer" && svc.length) {
-    const keep = (await rpc<string[]>(ctx, "dela_categories_clean", { p_keys: svc })) ?? [];
+  if (s.side === "freelancer") {
+    const keep = (await listingCategories(ctx, m.data as Record<string, unknown>)) ?? [];
     if (keep.length) fields.categories = keep;
   }
   return json(ctx, { ok: true, fields });
@@ -4363,17 +4398,37 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   // Step 116: a box cleared in DELA is cleared on the public page, when the page held it the last time the two matched
   const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: person }).catch(() => false);
   const twMap = twoWay ? await twoWayMap(ctx, person, side, (x.map ?? {}) as BdMap) : {};
+  let catsHold = false;
   if (twoWay) {
     const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: person, p_side: side }).catch(() => null);
     const snap = st?.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
+    // Step 117: categories that never matched before are not sent over a public page that holds other ones. The
+    // form adds the page's categories the next time it opens, and the save after that sends them all.
+    if (side === "freelancer" && pb.categories.length && !Array.isArray(snap?.categories)) {
+      const page = await listingNow(ctx, Number(x.bd_member_id), {}, side).catch(() => null);
+      catsHold = !page || (page.categories as string[]).some((c) => !pb.categories.includes(c));
+    }
     if (snap) for (const [k, bdKey] of Object.entries(twMap)) {
       if (!(bdKey in fields) && !sameWords(snap[k], "") && sameWords((pb as unknown as Record<string, unknown>)[k], "")) fields[bdKey] = "";
     }
   }
   // Step 17: the categories go to the listing only when the setting bd.push_categories is on
-  if (side === "freelancer" && pb.categories.length) {
+  // Step 117: with the two-way match on for this person and the setting bd.categories_match on, they go on every save.
+  // A category on the page that DELA does not know is sent back with them, so a save never takes it off the page;
+  // when the page or DELA's list cannot be read, the categories are held back (AI review issue 52).
+  if (side === "freelancer" && pb.categories.length && !catsHold) {
     const c = await rpc<Record<string, any>>(ctx, "dela_categories_bd", { p_keys: pb.categories });
-    if (c?.on && c.profession_id) { fields.profession_id = String(c.profession_id); fields.services = String(c.services ?? ""); }
+    const match = twoWay && await setting(ctx, "bd.categories_match", "false") === "true";
+    if (match && c?.profession_id) {
+      const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(x.bd_member_id));
+      const raw = m.ok ? listingRawCategories(m.data as Record<string, unknown>) : null;
+      const known = raw && raw.length ? await rpc<string[]>(ctx, "dela_categories_clean", { p_keys: raw }).catch(() => null) : [];
+      if (raw && Array.isArray(known)) {
+        const extra = raw.filter((k) => !known.includes(k)).map((k) => k.slice(1));
+        fields.profession_id = String(c.profession_id);
+        fields.services = [String(c.services ?? ""), ...extra].filter(Boolean).join(",");
+      } else catsHold = true;
+    } else if (!match && c?.on && c.profession_id) { fields.profession_id = String(c.profession_id); fields.services = String(c.services ?? ""); }
   }
   // A photo changed on the DELA page goes to the listing only once the BD photo field is confirmed (setting bd.photo_push)
   if (pb.photo_file && await setting(ctx, "bd.photo_push", "false") === "true") {
@@ -4386,7 +4441,9 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   await rpc(ctx, "dela_profile_bd_result", { p_person: person, p_side: side, p_version: version, p_ok: r.ok, p_error: r.ok ? "" : r.status === 403 ? "not_allowed" : r.error });
   // Step 116: remember what the public page holds now, so a later edit on the website is seen
   if (r.ok && twoWay) {
-    const now = await listingNow(ctx, Number(x.bd_member_id), twMap).catch(() => null);
+    const now = await listingNow(ctx, Number(x.bd_member_id), twMap, side).catch(() => null);
+    // A hold leaves the categories unremembered, so the form still adds the page's ones when it opens
+    if (now && catsHold) delete now.categories;
     if (now) await rpc(ctx, "dela_profile_snapshot_set", { p_person: person, p_side: side, p_version: version, p_snapshot: now }).catch(() => null);
   }
   return { ok: true };
