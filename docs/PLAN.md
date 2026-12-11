@@ -8,7 +8,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
-## Newest (2026-12-11): step 117, a freelancer's categories match between the profile form and the public page (migrations 0275, 0276; server function). RELEASE_LINE_117
+## Newest (2026-12-11): step 117, a freelancer's categories match between the profile form and the public page (migrations 0275, 0276; server function). RELEASED 2026-12-11 (code_version f576c4c, api function 223, migrations 0275 and 0276, health ok; includes the site's version d6f6745 from another chat). The help article line was changed on the site by hand (version 3) because the seed update did not match the renamed text
 - Waiting on: the check file docs/tests/step-117-categories-two-way-chatgpt-prompt.md, then Claude reads bd_snapshot for member 2397 (PILOT_CHECKS 117-1).
 - Next if wanted: emptying the page's categories from the form; a steadier two-tabs test.
 
