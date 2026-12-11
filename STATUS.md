@@ -30,6 +30,13 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
+## Step 114, 2026-12-11: the article editor (community articles written in DELA), HALF RELEASED, branch claude/adoring-sagan-66twih
+- Stacey 2026-12-10: the Articles buttons sent members to www.lawfecta.co/account/articles; members must write in an on-screen editor like the profile's (headings, bold, pictures, videos). Brief: docs/briefs/step-114-article-editor.md.
+- Done on Live: migrations 0255_article_editor and 0256_help_article_editor (help wave 13) applied from the store, hashes checked; dela_code_release and dela_code_seal of 7c774c0 (includes step 113, 2e841c7, merged in). Health ok, code_version 7c774c0. Switch article_editor is "off".
+- NOT done: the server function `api` is not deployed at 7c774c0 (the session's safety check refused the deploy). Until it is, the article routes do not exist on Live; with the switch off members see the old Articles card. Then: health check, dela_release_record, set article_editor to "list".
+- GitHub Tests run 48697298123 passed on 7c774c0. AI reviews: issues 44 to 47; round 4 fixes in 55bae8a. Left for later (docs/PLAN.md): clean-up of uploaded pictures never saved, a separate secret for picture links, Team review of new articles (PILOT_CHECKS 114-4).
+- Check file: docs/tests/step-114-article-editor-chatgpt-prompt.md. Hand-off: docs/handoff/release-step114-article-editor.md. Pilot checks 114-1 to 114-8.
+
 ## Step 112, 2026-12-10: fix, a playbook under "Ready to use" opens on its approved version (branch claude/zealous-goldberg-j794d0; no migration; page code and server function)
 - Stacey 2026-12-10: "New Family Law Client Intake After Signature" (ENG-03) shows as ready to use in the Library and opens as a draft.
 - Cause 1: approved version 3 was saved before the document standard; version 4 is the "Converted to the document standard" draft. approvedView (supabase/functions/api/app.ts) sent an approved version only in the current format, so the page had none and opened the draft, with no "Approved version" tab. On the site 3 playbooks are in this state: ENG-03 and DOC-01 (the owner's firm) and INT-01 "Test SOP: Agency intake".
