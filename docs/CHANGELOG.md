@@ -142,6 +142,27 @@ Things to know:
 
 Help Center: "Write a community article in DELA" (new, https://www.lawfecta.co/dela?tab=help&article=write-a-community-article) and "Draft a community article with DELA" (revised, https://www.lawfecta.co/dela?tab=help&article=draft-an-article-with-dela)
 
+## 2026-12-11 · Version 2e841c7 · Twelve Library areas, and "Browse by area" shows only areas in use
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the access list (switch library_areas)
+
+Summary: Your firm's Library now has twelve areas to file playbooks and files under, and all twelve are turned on from the start. The list on the left of the Library shows only the areas that have something in them, so it stays short. DELA suggests an area for a new playbook from the same twelve, and you can always change it.
+
+What is new:
+- Twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. They are offered in the "Area" box under the title of every playbook, on every file, and on the "New playbook" page (https://www.lawfecta.co/dela?tab=library, then "New playbook" at the top right).
+- All on from day one: no administrator has to turn an area on first. A Library administrator can still turn off an area the firm does not use, in "Library settings" (the underlined link at the bottom of the Library page), in the card "Areas".
+- "Browse by area" lists only areas in use: on the left of the Library, an area shows once it holds a playbook (on the "Files" tab, once it holds a file). Empty areas stay out of the way until you file something there.
+- DELA suggests from the same list: when you draft a playbook with DELA, it suggests one of the twelve areas and shows "Suggested by DELA" beside the "Area" box. Choose another area in that box to change it.
+- Source files follow the area: on "New playbook", the files offered under "Source files (optional)" are the files of the area you choose, and they change when you change the area.
+- Clearer names: four areas have new names. Client intake is now "Client intake & engagement", Billing is now "Billing & finance", People and training is now "HR & training", and Technology and security is now "IT & systems". Marketing and Risk now use "&" too.
+
+Things to know:
+- No playbook or file moved. Playbooks keep their area; only the names changed.
+- An area your firm turned off stays off.
+- Firms cannot create their own areas yet.
+- The same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Choose your firm's Library areas" and "Find your way around the Library" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 
 ## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
 For: both (attorneys and freelancers)

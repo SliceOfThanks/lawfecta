@@ -241,6 +241,11 @@ async function waitFor(page, words, ms) {
     await s.page.waitForTimeout(400);
     t = await text(s.page);
     ok(t.includes("Verification") && t.includes("Attorney Plus"), "a member with both sides switches to Attorney Dela AI");
+    // Fix (step 113 test, 2026-12-11): a page opened again (a link, a reload) signs in again; it stays in Attorney DELA
+    await s.page.goto(s.page.url().replace(/([?&])tab=[^&]*&?/, "$1") );
+    t = await text(s.page);
+    for (let i = 0; i < 20 && !t.includes("Attorney Plus"); i++) { await s.page.waitForTimeout(200); t = await text(s.page); }
+    ok(t.includes("Attorney Plus"), "a page opened again keeps the workspace the member chose last");
     await s.ctx.close();
 
     // Owner sees the notice and the admin link
