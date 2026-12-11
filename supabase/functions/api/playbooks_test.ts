@@ -1,6 +1,7 @@
 // Step 2 API tests: build a playbook with the AI, fill it in, chat changes as suggestions, comments, exports, team, Scribe import.
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
+import { BUILD_PARTS, readBuild } from "./lib/ai/ask.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
@@ -47,6 +48,9 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     // Ask DELA with the workspace on (step 45) answers in plain text, sometimes ending with its one question
     if (system.includes("QUESTION: the one question")) {
       if (user.includes("list the tasks")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is what a freelancer could take.\n\nTASK: DELEGATE | " + planTitle + " | 1 | Run the conflict search | Search the firm's records and report the hits.\nTASK: DELEGATE | " + planTitle + " | 2 | Approve the letter | Sign off on the engagement letter.\nTASK: DELEGATE | " + planTitle + " | 99 | A step that does not exist | Nothing.\nTASK: DELEGATE | Some other firm's manual | 1 | Not attached | Nothing.\nTASK: KEEP | " + planTitle + " | 1 | Said twice | Nothing.\nTASK: REMOVE | " + planTitle + " | 3 | Bad kind | Nothing.\n\nQUESTION: Who files the letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      // Step 118a: building a playbook. The answer says what DELA has so far in one PLAYBOOK line.
+      if (user.includes("write down how we")) return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | SOP | HAVE: trigger, Steps, made up, tools | OFFER: record, screenshots, fax\nPLAYBOOK: A second line | sop | HAVE: done\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      if (user.includes("that covers it")) return Response.json({ model: body.model, choices: [{ message: { content: "I have what a complete playbook needs. Click \"Generate playbook now\".\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, roles, tools, timing, attorney, done, problems | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       const text = user.includes("ask me") ? "Here is a start.\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" : "Done as asked.";
       return Response.json({ model: body.model, choices: [{ message: { content: text } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
     }
@@ -712,6 +716,79 @@ Deno.test("step 46: a preference is the person's own, in force at once, and neve
   const bad = await call("POST", "/ai/rules/propose", editor.token, { scope: "firm", body: "Always use my client John Smith, DOB 01/02/1980, as the example." });
   assertEquals(bad.body.ok, false, "client information in an instruction is stopped: " + JSON.stringify(bad.body));
   assertEquals((await call("POST", "/ai/rules/propose", fl.token, { scope: "firm", body: "A freelancer with no firm proposes." })).body.reason, "no_firm");
+});
+
+// ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
+
+Deno.test("step 118a: the PLAYBOOK line is read in code, from fixed lists only", () => {
+  const r = readBuild("You close a matter.\n\nPLAYBOOK: \"Closing a matter\" | Workflow | HAVE: trigger, Steps; what the attorney decides, attorney, made up | OFFER: record, help link, fax\nQUESTION: Who sends it?\nCHOICES: A | B");
+  assertEquals(r.text, "You close a matter.\n\nQUESTION: Who sends it?\nCHOICES: A | B", "the line never shows as text, and the question stays at the end for its own reader");
+  assertEquals([r.build!.title, r.build!.type, r.build!.have, r.build!.offer], ["Closing a matter", "workflow", ["trigger", "steps", "attorney"], ["record", "help_link"]], "names outside the lists are dropped");
+  assertEquals([...r.build!.have, ...r.build!.missing].sort(), [...BUILD_PARTS].sort(), "every part is either there or missing, never both");
+  assertEquals(readBuild("Hello.\nPLAYBOOK: | sop | HAVE: steps").build, null, "no title, no card");
+  assertEquals(readBuild("PLAYBOOK: Intake | essay | HAVE: none | OFFER: none").build, { title: "Intake", type: "sop", have: [], missing: [...BUILD_PARTS], offer: [] }, "an unknown type is an SOP");
+  assertEquals(readBuild("Just an answer.").build, null);
+});
+
+Deno.test("step 118a: DELA asks about what is missing, the question is free up to the limits, and the switch keeps it off", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'ask_dela_workspace'");
+  const used = async () => (await pool.query("select coalesce(sum(used),0)::int u, coalesce(sum(reserved),0)::int r from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [owner.id])).rows[0];
+  // Off: no rules for the AI, no card, and the answer counts as before. A PLAYBOOK line the model writes anyway is not shown.
+  const b0 = await used();
+  const off = await call("POST", "/ai/chat/send", owner.token, { content: "Please write down how we close a matter.", request_id: "c118-0" });
+  assertEquals(off.body.ok, true, JSON.stringify(off.body));
+  assert(!String(sent.at(-1).messages[0].content).includes("Building a playbook together"), "the conversation rules are not sent while the switch is off");
+  assertEquals([off.body.reply.meta.build, off.body.reply.content.includes("PLAYBOOK:"), (await used()).u - b0.u], [undefined, false, 1]);
+
+  await pool.query("update feature_switches set state = 'everyone' where key = 'dela_conversation'");
+  const b1 = await used();
+  const r = await call("POST", "/ai/chat/send", owner.token, { content: "Please write down how we close a matter.", request_id: "c118-1" });
+  assertEquals(r.body.ok, true, JSON.stringify(r.body));
+  const sys = String(sent.at(-1).messages[0].content);
+  assert(sys.includes("Building a playbook together") && sys.includes("One question per answer") && sys.includes("\"Generate playbook now\"") && sys.includes("Never ask for client names"), "the rules: judge what is missing, one question, generating is always allowed");
+  const meta = r.body.reply.meta;
+  assertEquals([meta.build.title, meta.build.type, meta.build.have, meta.build.offer, meta.ask, meta.free], ["Closing a matter", "sop", ["trigger", "steps", "tools"], ["record", "screenshots"], true, true], "only the first PLAYBOOK line counts: " + JSON.stringify(meta));
+  assert(!r.body.reply.content.includes("PLAYBOOK:") && r.body.reply.content.endsWith("Who sends the closing letter?"), r.body.reply.content);
+  assertEquals(r.body.ask, { question: "Who sends the closing letter?", choices: ["The paralegal", "The attorney"] });
+  const a1 = await used();
+  assertEquals([a1.u - b1.u, a1.r], [0, b1.r], "a question about the playbook uses no DELA action and holds none");
+  assertEquals((await pool.query("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [owner.id])).rows[0], { credits: 0, ok: true }, "and is logged with none");
+  assertEquals((await pool.query("select dela_ai_free_questions($1, 'attorney') n", [owner.id])).rows[0].n, 1);
+  const again = (await call("GET", "/ai/chat?id=" + r.body.chat_id, owner.token)).body;
+  assertEquals((again.chat ?? again).messages.at(-1).meta.build, meta.build, "what DELA has is stored with the answer");
+
+  // An answer with no question counts, also when it is about the playbook
+  const done = await call("POST", "/ai/chat/send", owner.token, { content: "I think that covers it.", request_id: "c118-2", chat_id: r.body.chat_id });
+  assertEquals([done.body.reply.meta.build.missing, done.body.reply.meta.free, done.body.ask, (await used()).u - a1.u], [[], false, null, 1]);
+
+  // The month's limit: after it, a question counts as one DELA action
+  await pool.query("update settings set value = '1' where key = 'ai.conversation.free_questions_per_month'");
+  const a2 = await used();
+  const paid = await call("POST", "/ai/chat/send", owner.token, { content: "Now write down how we close a matter for the estate team.", request_id: "c118-3" });
+  assertEquals([paid.body.reply.meta.free, paid.body.reply.meta.build.title, (await used()).u - a2.u], [false, "Closing a matter", 1]);
+  // The chat's limit
+  await pool.query("update settings set value = '60' where key = 'ai.conversation.free_questions_per_month'");
+  await pool.query("update settings set value = '0' where key = 'ai.conversation.free_questions_per_chat'");
+  const a3 = await used();
+  const paid2 = await call("POST", "/ai/chat/send", owner.token, { content: "And write down how we close a matter in probate.", request_id: "c118-4" });
+  assertEquals([paid2.body.reply.meta.free, (await used()).u - a3.u], [false, 1]);
+  await pool.query("update settings set value = '8' where key = 'ai.conversation.free_questions_per_chat'");
+
+  // A freelancer has no Library: no rules, no card
+  const f = await call("POST", "/ai/chat/send", fl.token, { content: "Please write down how we close a matter.", request_id: "c118-5" });
+  assertEquals(f.body.ok, true, JSON.stringify(f.body));
+  assert(!String(sent.at(-1).messages[0].content).includes("Building a playbook together"));
+  assertEquals(f.body.reply.meta.build, undefined);
+
+  // "Generate playbook now": the draft is written from the conversation with only a name, linked to its chat
+  const lib = (await call("GET", "/library", owner.token)).body;
+  const d = await call("POST", "/documents/draft", owner.token, { org_id: lib.org_id, type: meta.build.type, request_id: "c118-gen", text: "Me: Please write down how we close a matter.\n\nDELA: You close a matter by checking the trust balance.", from_chat: r.body.chat_id, answers: { name: meta.build.title } });
+  if (d.body.ok) {
+    assertEquals(d.body.from_chat, true, "the draft is linked to the chat it came from");
+    const twice = await call("POST", "/documents/draft", owner.token, { org_id: lib.org_id, type: meta.build.type, request_id: "c118-gen", text: "x", from_chat: r.body.chat_id, answers: { name: meta.build.title } });
+    assertEquals([twice.body.id, twice.body.duplicate], [d.body.id, true], "a second click writes nothing new");
+  } else assert(["firm_profile_needed", "documents_off"].includes(d.body.reason), "without a firm profile the Library asks for it first: " + JSON.stringify(d.body));
+  await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
 });
 
 Deno.test("teardown", async () => {

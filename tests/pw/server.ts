@@ -229,6 +229,10 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
       return Response.json({ model: body.model, choices: [{ message: { content: "Based on your intake process, here are tasks a freelancer could handle, along with the items that should remain with an attorney." +
         (title78 ? `\nTASK: DELEGATE | ${title78} | 1 | Run the conflict search | Search the firm's records and report every hit.\nTASK: KEEP | ${title78} | 2 | Approve the engagement | Decide whether the firm takes the matter.\nTASK: DELEGATE | ${title78} | 77 | A step that is not there | Nothing.\nTASK: DELEGATE | Someone else's manual | 1 | Not attached | Nothing.` : "") } }], usage: { prompt_tokens: 100, completion_tokens: 40 } });
     }
+    // Step 118a: building a playbook as a conversation. DELA says back what it understood, says what it has in one
+    // PLAYBOOK line, offers ways to show the work, and asks one question.
+    if (system.includes("Building a playbook together") && String(body?.messages?.at(-1)?.content ?? "").includes("write down how we"))
+      return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | OFFER: record, screenshots, help_link\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 60, completion_tokens: 40 } });
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
     // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
     // example: the first two items are "Matter set up", the rest "Intake packet ready for review"

@@ -625,6 +625,64 @@ async function makeMember(bd, side, plan) {
       await s2.ctx.close();
     } finally { await sql("update feature_switches set state = 'off' where key in ('new_layout', 'dela_workspace_v2', 'recorder', 'automate_delegate', 'ai_helpers', 'client_details_allowed'); select 1"); }
 
+    // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
+    const K118 = "('new_layout', 'dela_workspace_v2', 'recorder', 'file_uploads', 'document_standard')";
+    const sw118 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in " + K118))[0].sw;
+    await sql("update feature_switches set state = 'everyone' where key in " + K118 + "; select 1");
+    try {
+      // Off: the answer has no card and the old button stays
+      s = await open(browser, 2200, { width: 1500, height: 950 });
+      await click(s.page, "Ask DELA");
+      await waitFor(s.page, "Conversation context");
+      await dela(s.page).locator("#dw-msg").fill("Please write down how we close a matter.");
+      await click(s.page, "Send");
+      await dela(s.page).locator("#aw-draft").waitFor({ timeout: 15000 });
+      t = await text(s.page);
+      ok(!t.includes("Your playbook so far") && !t.includes("Generate playbook now") && t.includes("Save as a playbook draft"), "with dela_conversation off, Ask DELA is as before");
+      await s.ctx.close();
+
+      await sql("update feature_switches set state = 'everyone' where key = 'dela_conversation'; select 1");
+      s = await open(browser, 2200, { width: 1500, height: 950 });
+      await click(s.page, "Ask DELA");
+      await waitFor(s.page, "Conversation context");
+      await dela(s.page).locator("#dw-msg").fill("Please write down how we close a matter.");
+      const used0 = (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u;
+      await click(s.page, "Send");
+      t = await waitFor(s.page, "Your playbook so far", 15000);
+      ok(t.includes("You close a matter by checking the trust balance") && t.includes("Who sends the closing letter?") && !t.includes("PLAYBOOK:") && !t.includes("HAVE:"), "DELA says back what it understood and asks one question; its PLAYBOOK line never shows");
+      const card = await dela(s.page).locator("#dw-build").innerText();
+      ok(card.includes("Closing a matter") && card.includes("DELA has 3 of 8 parts.") && /What starts it\s*DELA has this/.test(card) && /Who does each part\s*Not yet/.test(card) && card.includes("You can generate it at any time."), "the card lists what DELA has and what it does not have yet: " + card.replace(/\s+/g, " "));
+      ok(await dela(s.page).locator("#aw-gen").count() === 1 && await dela(s.page).locator("#dw-build-go").isEnabled() && await dela(s.page).locator("#aw-draft").count() === 0, "\"Generate playbook now\" is under the answer and on the card, after the first answer");
+      const offers = await dela(s.page).locator("#dw-offers button").allInnerTexts();
+      ok(offers.join("|") === "Record my screen|Upload screenshots|Paste a tool's help link" && t.includes("Show DELA instead of typing"), "the ways to show the work that DELA offered are buttons: " + offers.join("|"));
+      ok(t.includes("This question did not count as a DELA action.") && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used0, "DELA's question used no DELA action, and the answer says so");
+      await dela(s.page).locator("#dw-of-link").click();
+      await dela(s.page).locator("#dw-link-go").click();
+      ok((await dela(s.page).locator("#dw-link").innerText()).includes("Paste the link first."), "the help link form asks for a link before it sends anything");
+      await dela(s.page).locator("#dw-of-link").click();
+      await click(s.page, "The paralegal");
+      ok(await dela(s.page).locator("#dw-msg").inputValue() === "The paralegal", "a suggested answer only fills the message box");
+      await s.page.screenshot({ path: path.join(SHOTS, "ask-dela-conversation.png"), fullPage: true });
+      await s.page.setViewportSize({ width: 320, height: 800 });
+      await s.page.waitForTimeout(300);
+      const wide118 = await s.page.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; return [...r.querySelectorAll("#dw-build, #dw-build *, #dw-offers, #dw-offers *, #aw-gen")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.tagName + "." + e.className + "#" + e.id).join(" , "); });
+      ok(wide118 === "", "320 wide: the card, the offers and the button stay inside the screen: " + wide118);
+      await s.page.setViewportSize({ width: 1500, height: 950 });
+      // The firm profile for documents is saved, as on a firm that has written a document before
+      const fp118 = await sql("select dela_doc_firm_save_side(pe.id, 'attorney', '{\"size\":\"2-5\",\"practice_areas\":[\"Family law\"],\"jurisdictions\":\"Texas\",\"roles\":[{\"name\":\"Paralegal\",\"kind\":\"staff\"},{\"name\":\"Attorney\",\"kind\":\"attorney\"}],\"systems\":{}}'::jsonb) r from people pe where pe.bd_member_id = 2200");
+      ok(fp118[0].r.ok === true, "the firm profile for documents is saved: " + JSON.stringify(fp118[0].r));
+      // Generate now, with five parts still missing: one draft, linked to the chat, not approved. Two clicks write one.
+      const n0 = (await sql("select count(*)::int n from playbooks"))[0].n;
+      await dela(s.page).locator("#dw-build-go").dblclick();
+      for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === n0; i++) await s.page.waitForTimeout(500);
+      await waitFor(s.page, "Closing a matter", 30000);
+      await s.page.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#dw-build"), null, { timeout: 15000 });
+      ok(true, "the draft opens in the Library");
+      const made = await sql("select p.title, p.status, p.approved_version, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
+      ok((await sql("select count(*)::int n from playbooks"))[0].n === n0 + 1 && made[0].title === "Closing a matter" && made[0].status === "draft" && made[0].approved_version === null && made[0].linked === true, "\"Generate playbook now\" writes one draft from the chat, with DELA's title, linked to the chat, not approved: " + JSON.stringify(made));
+      await s.ctx.close();
+    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
+
     // ---------- Freelancer ----------
     s = await open(browser, 2202);
     t = await text(s.page);

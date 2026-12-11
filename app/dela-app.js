@@ -2669,6 +2669,77 @@
   }
   // One message of the conversation as the mockup draws it: the member's words at the right with their initials,
   // DELA's answer at the left with the sparkle, the sources it was built from, and the tasks it named.
+  // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
+  // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
+  var BUILD_PARTS = [["trigger", "What starts it"], ["steps", "The steps, in order"], ["roles", "Who does each part"], ["tools", "The tools used"], ["timing", "Deadlines or time targets"],
+    ["attorney", "What the attorney decides or approves"], ["done", "What done looks like"], ["problems", "What goes wrong today"]];
+  function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
+  // What DELA has so far: from its newest answer that was about a playbook
+  function dwBuild() {
+    for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
+    return null;
+  }
+  function dwGenerate() {
+    if (dw.genBusy || !chat.id) return;
+    var b = dwBuild() || {}, cur = chat.list.filter(function (c) { return c.id === chat.id; })[0];
+    var title = String(b.title || (cur ? cur.title : "") || "Playbook from a chat").slice(0, 200), forChat = chat.id;
+    var old = function () { lib.fromChat = { id: forChat, title: cur ? cur.title : "this chat", text: chatTranscript() }; goTab("library"); };
+    // The same request ID until it succeeds, so a second click or a lost answer never writes the playbook twice
+    if (!dw.genReq || dw.genFor !== forChat) { dw.genReq = newId(); dw.genFor = forChat; }
+    dw.genBusy = true; drawChat();
+    dwSay("DELA is writing your playbook from this conversation. This takes about a minute.");
+    var end = function () { dw.genBusy = false; };
+    api.get("/library").then(function (L) {
+      if (!L || !L.org_id) throw new Error("library_off");
+      return api.post("/documents/draft", { org_id: L.org_id, type: b.type || "sop", request_id: dw.genReq, text: chatTranscript(), from_chat: forChat, answers: { name: title } }).then(function (r) {
+        end();
+        if (r && r.ok) {
+          dw.genReq = null; lib.org = L.org_id;
+          lib.questions = r.questions || []; lib.docNotices = r.notices || []; lib.suggested = r.suggested_type || null;
+          lib2Forget(); tab = "library"; draw(); openPlaybook(r.id, "read"); window.scrollTo(0, 0);
+          return;
+        }
+        // The firm profile is asked once, on the Library's own page, with this chat carried along
+        if (r && (r.reason === "firm_profile_needed" || r.reason === "documents_off")) { dw.genReq = null; old(); return; }
+        if (chat.id === forChat && tab !== "library") drawChat();
+        if (r && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
+        D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
+      });
+    }).catch(function (e) { end(); drawChat(); D.toast(app, D.errorText(e.message), true); });
+  }
+  // The ways to show DELA the work that DELA offered in its newest answer. Each button is one that already sits in or
+  // under the message box; a way this account does not have is left out.
+  function dwOffers(build, root) {
+    var sw = me.switches || {}, out = [], offer = (build && build.offer) || [];
+    // The message box is looked up in the card being drawn: it is not on the page yet when this runs
+    var click = function (id) { return function () { var el = app.querySelector("#" + id); if (el) el.click(); }; };
+    var has = function (id) { return !!(root || app).querySelector("#" + id); };
+    if (offer.indexOf("record") >= 0 && sw.recorder && me.side === "attorney") out.push(["dw-of-record", "screen", "Record my screen", function () { tab = "record"; draw(); window.scrollTo(0, 0); }]);
+    if (offer.indexOf("screenshots") >= 0 && has("dw-shot-file")) out.push(["dw-of-shot", "image", "Upload screenshots", click("dw-shot-file")]);
+    if (offer.indexOf("scribe") >= 0 && sw.scribe_import && me.side === "attorney") out.push(["dw-of-scribe", "doc", "Import from Scribe", function () { lib.startScribe = true; lib.pb = null; lib.importId = null; goTab("library"); window.scrollTo(0, 0); }]);
+    if (offer.indexOf("talk") >= 0 && has("dw-cap-talk")) out.push(["dw-of-talk", "mic", "Talk", click("dw-cap-talk")]);
+    if (offer.indexOf("help_link") >= 0 && me.side === "attorney") out.push(["dw-of-link", "link", "Paste a tool's help link", function () { dw.linkOpen = !dw.linkOpen; drawChat(); var f = app.querySelector("#dw-link-url"); if (f) f.focus(); }]);
+    return out;
+  }
+  // "Paste a tool's help link": the tool joins the firm's tools and DELA reads its public help pages (step 96b-2)
+  function dwLinkForm() {
+    var name = h("input", { type: "text", id: "dw-link-name", maxlength: "60", placeholder: "Clio", "aria-label": "The tool's name (optional)" });
+    var url = h("input", { type: "url", id: "dw-link-url", maxlength: "500", placeholder: "The link to the tool's help page", "aria-label": "The link to the tool's help page", style: "flex:1 1 260px" });
+    var go = h("button", { class: "blue small", type: "button", id: "dw-link-go" }, "Add this tool");
+    var st = h("span", { class: "small muted", role: "status" });
+    go.addEventListener("click", function () {
+      if (!url.value.trim()) { st.textContent = "Paste the link first."; url.focus(); return; }
+      go.disabled = true; st.textContent = "Adding...";
+      api.post("/tools/add", { name: name.value, url: url.value }).then(function (r) {
+        go.disabled = false;
+        if (!r || !r.ok) { st.textContent = D.errorText((r || {}).reason || "bad_request"); return; }
+        dw.linkOpen = false; drawChat();
+        D.toast(app, r.duplicate ? "That tool is already one of your firm's tools." : "Added to your firm's tools. DELA is reading its help pages and uses what it learns in the playbook's steps.");
+      }).catch(function (e) { go.disabled = false; st.textContent = D.errorText(e.message); });
+    });
+    return h("div", { class: "dw-linkform", id: "dw-link" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, name, url, go),
+      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login." }), st);
+  }
   function dwBubble(m, last) {
     if (m.role === "user") {
       var ub = bubble(m);
@@ -2696,7 +2767,7 @@
     part("delegate", "ok", "check", "Tasks that can be delegated");
     part("keep", "keep", "gavel", "Keep with an attorney");
     if (m.files && m.files.length) card.appendChild(h("span", { class: "src", text: "Files: " + m.files.map(function (f) { return f.name; }).join(", ") }));
-    if (m.source) card.appendChild(h("span", { class: "src", text: m.source === "lawfecta" ? "Answered with Lawfecta's AI" : m.source === "firm_key" ? "Answered with your firm's key" : "Answered with your own key" }));
+    if (m.source) card.appendChild(h("span", { class: "src", text: (m.source === "lawfecta" ? "Answered with Lawfecta's AI" : m.source === "firm_key" ? "Answered with your firm's key" : "Answered with your own key") + (meta.free ? ". This question did not count as a DELA action." : "") }));
     // The next steps belong to the newest answer. Each opens a page where the member reviews; nothing is published here.
     if (last && m.source !== "") {
       var del = tasks.filter(function (t) { return t.kind === "delegate"; }), acts = [];
@@ -2707,7 +2778,9 @@
       if (w.library && canHire() && sw.flex_gigs) acts.push(h("button", { class: "ghost", type: "button", id: "aw-gig", onclick: function () {
         if (gigDoc) { gigs.newFrom = gigDoc.id; gigs.wiz = { doc: gigDoc.id }; gigs.fromDw = true; tab = "projects"; draw(); window.scrollTo(0, 0); } else dwGo("gigs");
       } }, icon("doc"), "Prepare gig draft"));
-      if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
+      // Step 118a: with the conversation on, one click writes the playbook from this chat, at any point in it
+      if (convOn()) acts.push(h("button", { class: meta.build ? "blue" : "ghost", type: "button", id: "aw-gen", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"));
+      else if (w.library) acts.push(h("button", { class: "ghost", type: "button", id: "aw-draft", onclick: function () {
         var c0 = chat.list.filter(function (x) { return x.id === chat.id; })[0]; lib.fromChat = { id: chat.id, title: c0 ? c0.title : "this chat", text: chatTranscript() }; goTab("library");
       } }, icon("book"), "Save as a playbook draft"));
       acts.push(h("button", { class: "linkish dw-correct", type: "button", id: "dw-correct", onclick: function () {
@@ -2841,7 +2914,27 @@
     box.appendChild(list);
     if (chat.problem) box.appendChild(problemBox(chat.problem));
     box.appendChild(composer());
+    // Step 118a: the ways to show DELA the work that its newest answer offered, and what it has for the playbook so far
+    var build = convOn() ? dwBuild() : null, lastB = convOn() && lastA >= 0 && chat.messages[lastA].meta ? chat.messages[lastA].meta.build : null;
+    var offers = lastB && !chat.busy && !chat.pending ? dwOffers(lastB, box) : [];
+    if (offers.length) list.appendChild(h("div", { class: "dw-ask dw-offers", id: "dw-offers", role: "group", "aria-label": "Ways to show DELA the work" },
+      h("b", { class: "dw-ask-h", text: "Show DELA instead of typing" }),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, offers.map(function (o) { return h("button", { class: "ghost small", type: "button", id: o[0], onclick: o[3] }, icon(o[1]), o[2]); })),
+      dw.linkOpen && offers.some(function (o) { return o[0] === "dw-of-link"; }) ? dwLinkForm() : null));
     var side = [ctx];
+    if (build) {
+      var haveN = (build.have || []).length;
+      side.push(h("section", { class: "card dw-build", id: "dw-build", "aria-labelledby": "dw-build-h" },
+        h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-build-h", text: "Your playbook so far" })),
+        h("p", { class: "dw-build-t" }, h("b", { text: build.title })),
+        h("p", { class: "small muted", id: "dw-build-n", text: "DELA has " + haveN + " of " + BUILD_PARTS.length + " parts." }),
+        h("ul", { class: "dw-build-l" }, BUILD_PARTS.map(function (p) {
+          var ok = (build.have || []).indexOf(p[0]) >= 0;
+          return h("li", { class: ok ? "ok" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "DELA has this" : "Not yet" }));
+        })),
+        h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"),
+        h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything DELA does not have yet shows in the draft's quality panel, so you can add it later." })));
+    }
     if (chat.drafts.length) side.push(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
       return h("li", { class: "aw-row" }, h("span", { class: "aw-row-t" }, h("b", { text: d.title }), h("span", { class: "hsub", text: (DOC_KIND[d.doc_type] || "Document") + " · " + (PB_STATUS[d.status] || d.status) })),
         h("button", { class: "ghost small", type: "button", "aria-label": "Open the draft " + d.title, onclick: function () { openDocFromChat(d.id); } }, "Open"));
@@ -2850,6 +2943,7 @@
     side.push(h("section", { class: "card dw-next", id: "aw-next", "aria-labelledby": "dw-next-h" },
       h("div", { class: "dw-ctx-top" }, icon("bulb"), h("h2", { id: "dw-next-h", text: "What happens next?" })),
       h("p", { id: "dw-next-p", text: named ? "Review the suggested tasks, adjust as needed, and prepare a gig draft for your review. Nothing is published or shared until you decide to proceed."
+        : build ? "Answer DELA's question, or click \"Generate playbook now\". DELA writes a draft for you to review. Nothing is approved, published or shared until you decide."
         : nSel ? "Ask a follow-up, or ask DELA which steps of the selected playbook someone else could do. Nothing is published or shared until you decide to proceed."
         : "Ask a follow-up, or click \"Manage sources\" and select a playbook so DELA answers from your own process. Suggestions are not approvals, and nothing is shared until you decide." })));
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-2" }, box, h("div", { class: "dw-side" }, side))));
