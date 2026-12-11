@@ -44,7 +44,7 @@ Things to know:
 - A member with both an Attorney workspace and a Freelancer workspace has one directory listing. The workspace your website plan belongs to updates it; the other workspace says so, and its button reads "Save".
 - This works the same on every plan: Free, Plus, Pro and Business.
 
-Help Center: "Services and prices that win work" and "Get started as a freelancer" were updated (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+Help Center: "Services and prices that win work" and "Get started in five short screens" were updated (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 
 ## 2026-12-11 · Version step 114 · Write your community articles in DELA
 For: freelancers (and agency owners on their freelancer side) whose membership on the Lawfecta website includes community articles
