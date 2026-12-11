@@ -9774,7 +9774,7 @@
     });
     D.clear(libEl);
     libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", onclick: function () { if (probe) probe.getTracks().forEach(function (t) { t.stop(); }); drawLibrary(); } }, "← Library")));
-    libEl.appendChild(h("div", { class: "hero navy" }, h("span", { class: "badge", style: "background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)", text: "Dela AI RECORDER" }),
+    libEl.appendChild(h("div", { class: "hero navy" }, h("span", { class: "badge", style: "background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)", text: "Dela AI Recorder" }),
       h("h2", { text: "Record a process" }), h("p", { text: "Do the task the way you always do and talk through each step. Dela AI turns it into a document you can hand off." })));
     var card = h("div", { class: "card" }, h("label", { text: "Process name" }), name);
     if (can) {

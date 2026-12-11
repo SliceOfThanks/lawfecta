@@ -59,3 +59,13 @@ Answered by Claude (acceleration mode):
 - tools/name_on_screen.py --check finds nothing; all database, server and browser tests pass.
 - The owner (stacey@lawfecta.com) sees "Dela AI" in the menu ("Ask Dela AI"), the sidebar box ("Dela AI actions"), Settings, the Help Center and the admin area, in both workspaces, and nothing is cut off.
 - The check file: docs/tests/step-120-name-dela-ai-chatgpt-prompt.md (owner login only).
+
+## AI review (issue 55, 2026-12-11) and what was done
+The reviewers saw only part of the change (it is large), so some points are questions about files they did not get.
+- Must fix (Tests): "the migration was renumbered, and nothing shows it works on a fresh database". The migration was never on the site under its first number; it was only renamed to 0300 so it runs after other chats' migrations. The database tests build a fresh database with the old wording and run it. Added to supabase/tests/name_dela_ai_test.sql: the migration runs a second time and changes nothing (no audit line, no settings history, no new help version, no function changed), a message notice that quotes a member keeps its words, and another notice is renamed.
+- Should fix (Tests): "the rule and the script have no tests". They have: tests/rules_test.py, test_name_dela_ai (the reviewer did not get that file). Fixed from the same point: the badge "Dela AI RECORDER" now reads "Dela AI Recorder".
+- Should fix (Tests, Payments): two places find a line by its words ("Dela AI is checking", " Dela AI actions this month."). Both the text and the search changed together, in the same file, and the browser suites usage-test and workspace-test that cover them pass. The check file step 5 sends one message.
+- Should fix (Data): a database function replaced with an older copy. The migration reads each function as it is in the database at that moment and changes words only, so no older copy can come back.
+- Worth knowing (Data): notices and settings history. Notices in members' lists are renamed on purpose (answer 7). The audit log, settings history and the other history tables are not touched. A changed setting text is written to the audit log by the existing trigger.
+- Worth knowing (Tests): a Team member can type the old name into a guide in the admin area. Not changed in this step. The database test would then fail in GitHub Tests, which names the article; the Team fixes the word in the admin area.
+- Security, Payments: no problems found.
