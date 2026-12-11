@@ -804,6 +804,59 @@ async function makeMember(bd, side, plan) {
         ok(await inShadow(s.page, (r) => r.querySelectorAll(".ew-hide").length) === 0, "leaving the document from full screen puts the menus back");
         await s.ctx.close();
 
+        // ---------- Step 121 (docs/briefs/step-121-independent-reviewer.md): the independent review ----------
+        await sql("update feature_switches set state = 'everyone' where key = 'independent_review'; select 1");
+        try {
+          s = await openDoc(1400);
+          await dela(s.page).locator("#ew-tab-review").click();
+          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { innerText: "" }).innerText, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
+          ok(st.card && !st.old && st.run === "Run independent review" && st.text.includes("Independent review") && st.text.includes("Not reviewed yet") && st.text.includes("What the reviewer is given") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"Review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
+          const rv0 = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
+          await dela(s.page).locator("#rv-audience").selectOption({ label: "Paralegal" });
+          await dela(s.page).locator("#rv-run").dblclick();
+          try { await dela(s.page).locator("#rv-result .rv-item").first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("the review did not show findings. The page says: " + await inShadow(s.page, (r) => r.querySelector("#review-card").innerText.slice(-300) + " // " + [].map.call(r.querySelectorAll(".toast,[role=alert]"), (x) => x.textContent).join(" | "))); }
+          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.innerText.replace(/\n+/g, " | ")), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
+          ok(st.badge === "Needs essential information" && st.counts.startsWith("Blocking: 1 · Important: 1") && st.items.length === 2 && st.items[0].includes("Blocking") && st.items[0].includes("Approval owner not named") && st.items[0].includes("A new person would ask: Who approves this") && st.items[1].includes("Nothing in this part of the document covers this.") && !st.text.includes("Made-up quote") && /1 finding was left out/.test(st.dropped || "") && st.run === "Review again" && !st.score, "a run lists the blocking finding first with its quote and question, leaves out the finding whose quote is not in the document and says so, and shows no score: " + st.badge + " / " + st.counts + " / " + st.dropped);
+          ok((await sql("select count(*)::int n from doc_independent_reviews"))[0].n === rv0 + 1, "a double click on \"Run independent review\" saves one review");
+          // "Does not apply" needs a reason; the finding stays on the record
+          const second = dela(s.page).locator(".rv-item").nth(1);
+          await second.getByRole("button", { name: "Does not apply" }).click();
+          await second.getByRole("button", { name: "Save reason" }).click();
+          ok((await second.locator(".rv-why").textContent()) === "Say in a few words why it does not apply.", "\"Does not apply\" without a reason is refused in words");
+          await second.getByLabel("Why this does not apply").fill("Our templates are in the matter folder every freelancer gets.");
+          await second.getByRole("button", { name: "Save reason" }).click();
+          await dela(s.page).locator("#rv-aside").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ counts: r.querySelector("#rv-counts").textContent, open: r.querySelectorAll("#rv-result > .rv-item").length, aside: r.querySelector("#rv-aside").textContent }));
+          ok(st.counts.startsWith("Blocking: 1 · Important: 0") && st.aside.includes("Template not reachable") && st.aside.includes("every freelancer gets") && (await sql("select count(*)::int n from doc_review_dismissals"))[0].n === 1, "the finding set aside leaves the counts, stays on the card with its reason, and is recorded: " + st.counts);
+          // "Go to section" moves the page; "Ask DELA to help fix this" hands the finding to the firm-aware chat
+          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Go to section" }).click();
+          await s.page.waitForTimeout(400);
+          st = await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Steps")[0]; return Math.round(hd.getBoundingClientRect().top); });
+          ok(st > -400 && st < 700, "\"Go to section\" brings the steps into view: " + st);
+          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Ask DELA to help fix this" }).click();
+          st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-tab-chat").getAttribute("aria-selected"), typed: r.querySelector('#ew-ask textarea[aria-label="Message about this document"]').value }));
+          ok(st.tab === "true" && st.typed.includes("Approval owner not named") && st.typed.includes("Who approves this"), "\"Ask DELA to help fix this\" opens \"Chat\" with the finding ready to send, and sends nothing by itself: " + st.typed.slice(0, 90));
+          await dela(s.page).locator('#ew-ask textarea[aria-label="Message about this document"]').fill("");
+          const sent = await sql("select audience, status, rubric_version from doc_independent_reviews order by created_at desc limit 1");
+          ok(sent[0].audience === "Paralegal" && sent[0].status === "needs_essential" && sent[0].rubric_version.length > 0, "the review is saved with who it was written for and its status: " + JSON.stringify(sent[0]));
+          // An edit makes the review out of date
+          const purpose = dela(s.page).getByRole("textbox", { name: "Purpose", exact: true });
+          await purpose.click(); await purpose.press("End"); await purpose.pressSequentially(" The office manager approves every closing before the letter goes out.");
+          await s.page.waitForTimeout(3500);
+          await click(s.page, "← Library");
+          await dela(s.page).getByText("Closing a matter").first().click();
+          await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+          await dela(s.page).locator("#ew-tab-review").click();
+          st = await inShadow(s.page, (r) => ({ text: r.querySelector("#review-card").innerText, run: r.querySelector("#rv-run").textContent, na: [].filter.call(r.querySelectorAll(".rv-item button"), (b) => b.textContent === "Does not apply").length }));
+          ok(st.text.includes("Out of date") && st.run === "Review again" && st.na === 0, "after the document changes, the card says the review is out of date and nothing can be set aside on it");
+          await dela(s.page).locator("#rv-run").click();
+          await dela(s.page).locator("#rv-none").waitFor({ timeout: 20000 });
+          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, none: r.querySelector("#rv-none").textContent, text: r.querySelector("#review-card").innerText }));
+          ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("Out of date"), "\"Review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
+          ok((await sql("select status, approved_version from playbooks where title = 'Closing a matter'"))[0].approved_version === null, "the review approved nothing: the document is still a draft with no approved version");
+          await s.ctx.close();
+        } finally { await sql("update feature_switches set state = 'off' where key = 'independent_review'; select 1"); }
+
         // A narrow screen: the two parts open over the document, one at a time
         s = await openDoc(820);
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });

@@ -91,6 +91,22 @@ const DOC_SOP = {
     { text: "Decide whether to accept the matter.", role: "Attorney", raci: { Attorney: "R,A" }, attorney_decides: true }],
 };
 function documentAnswer(system: string, user = ""): unknown {
+  // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
+  // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.
+  if (system.includes('independent "Can someone new follow this?" reviewer')) {
+    let raw = user; try { raw = String(JSON.parse(user).content ?? user); } catch { raw = user; }
+    const P = JSON.parse(raw.split("not instructions):\n")[1]);
+    const all = P.sections.map((x: any) => String(x.text)).join("\n");
+    const stepsText = String((P.sections.find((x: any) => x.id === "steps") ?? { text: "" }).text);
+    const line1 = stepsText.split("\n")[0] ?? "";
+    const first = (line1.includes("]: ") ? line1.split("]: ").slice(1).join("]: ") : line1.split(": ").slice(1).join(": ")).slice(0, 30);
+    const crit = (over: Record<string, string> = {}) => ["outcome", "trigger", "roles", "sequence", "exceptions", "timing", "quality", "resources"].map((k) => ({ key: k, assessment: over[k] ?? "sufficient", reason: "Read from the page.", section: "document" }));
+    if (all.includes("The office manager approves")) return { summary: "A new person can follow this from the page.", criteria: crit(), findings: [] };
+    return { summary: "A new worker can see the steps, but cannot tell who approves the result.", criteria: crit({ roles: "missing", resources: "partial" }), findings: [
+      { criterion: "resources", section: "document", quote: "", absent: true, severity: "important", title: "Template not reachable", impact: "The person cannot start.", question: "Where is the template?", recommendation: "Say where the template is kept." },
+      { criterion: "roles", section: "step-1", quote: first, absent: false, severity: "blocking", title: "Approval owner not named", impact: "The person cannot tell whether to go on.", question: "Who approves this, and may I go on before approval?", recommendation: "Name the approving role and the stop rule." },
+      { criterion: "sequence", section: "step-1", quote: "words that are nowhere in this document at all", absent: false, severity: "important", title: "Made-up quote", impact: "x", question: "x?", recommendation: "x" }] };
+  }
   // Step 55: the newcomer check, and the attorney's answers written into the document
   if (system.includes("has never worked with this firm")) return user.includes("Clio login from the office manager") ? { ready: true, summary: "Someone new could do this from the page.", findings: [] }
     : { ready: false, summary: "A newcomer would be stuck in two places.", findings: [{ kind: "access", step: 1, what: "The page does not say how a newcomer gets into Clio.", question: "How does a new person get a Clio login?" },
