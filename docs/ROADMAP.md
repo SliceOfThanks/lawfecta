@@ -33,7 +33,9 @@ Step 2b builds the connection once (sign in, permissions, limits, audit). After 
 
 2027 (Stacey 2026-11-12): a confirmation step when a member changes their sign-in email, done through Brilliant Directories, which owns sign-in, email and password. Fine without it for the pilot.
 
-## 2027: one profile (Stacey 2026-12-11: "add to roadmap for 2027 a better experience with ensuring the info in the backend reflects in their profile")
+## 2027: one profile
+Built early, 2026-12-11, as step 116 on Stacey's word (docs/briefs/step-116-profile-two-way.md): website edits come back into the form and a cleared box is cleared on the page, behind the switch profile_two_way. Still open for 2027: the photo and the categories in the same match, and asking the member before a website edit replaces a formatted box.
+ (Stacey 2026-12-11: "add to roadmap for 2027 a better experience with ensuring the info in the backend reflects in their profile")
 Goal: a member has one profile. Everything entered in DELA always shows on the public profile attorneys see, and what a member changes in the website's own profile editor (the WYSIWYG editor, which works today) comes back into DELA, so the two never differ.
 Done in 2026 (step 115, docs/briefs/step-115-one-profile.md): the button "Fill from my Lawfecta listing" is removed, the tick box and "Save to DELA only" are removed, every save and every finished sign-up screen updates the directory listing, and no existing listing was changed (Stacey 2026-12-11): a listing updates the next time its profile is saved, by the member or by Michelle inside DELA.
 Background, what the removed button did: it copied details from the member's Lawfecta directory listing (the public page on www.lawfecta.co) into any empty boxes on the DELA profile form. It never overwrote a box that already had something in it, and nothing was saved until the member clicked Save. It was built for members who already had a listing before DELA, so they did not have to type everything again. It did not send anything to the listing.

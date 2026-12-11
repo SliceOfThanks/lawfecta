@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 116 · Your profile form and your public page always match
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: You have one profile, and you can change it in two places: the profile form in DELA, or the editor on your public Lawfecta directory page. Whatever you save in one place now shows in the other. Before, a change made on the public page never came back into the form, and a box you emptied on the form stayed on your public page.
+
+What is new:
+- Changes on your public page come into the form: when you open your Profile page (https://www.lawfecta.co/dela?tab=profile), DELA reads your public page. If a box was changed there, the form shows the new words, and a line at the top of the form says "Updated from your public page:" with the names of the boxes. You do not have to do anything.
+- Clearing a box clears it on your public page: empty a box on the form, click the dark red button "Save and update my directory listing" at the bottom of the form, and the box is cleared on your public page too. Before, you had to ask the Lawfecta Team to remove it.
+- Empty boxes are filled for you: if your public page has something in a box that is empty on the form, the form is filled in with it when it opens.
+- One clear line: the "Directory listing" card at the right of the form now says "This form and your public page always match: a change saved in either place shows in the other."
+- Saving on the form still updates your public page with every save (released earlier today as step 115).
+
+Things to know:
+- A change shows in the other place only after you save it. The form reads your public page each time it opens.
+- After you clear a box and save, open your public page to check it is gone. If it is still there, tell the Lawfecta Team in Help (https://www.lawfecta.co/dela?tab=help).
+- Bold text and pictures you add on the form stay on the form; your public page shows the words. If you change your About, Experience or Education on your public page, the form takes the new words and the bold text and pictures in that box are replaced by them.
+- Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens. Never put ID numbers, account numbers, health details or passwords in your profile.
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are still never shown on your public page.
+- Your photo and your categories follow their own rules and are not changed by this.
+- If you have both an Attorney workspace and a Freelancer workspace, only the workspace your website plan belongs to matches the public page.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 115 · One profile: every save updates your directory listing
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co)
