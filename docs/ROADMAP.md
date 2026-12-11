@@ -72,6 +72,15 @@ The member side of the Help Center is built and on the site for the access list 
 - More "?" tips: about 40 more words from docs/help/EVALUATION.md, each with its guide.
 - The help panel's top row on very narrow screens (under about 360 px): "Help" overlaps "Open in Help Center" and "Close" wraps (seen in the tips check, 2026-11-30). Every button works.
 
+## 2027: community articles, after steps 114 and 117 (Stacey 2026-12-11: "Let's only release anything that's critical at this point. Anything else can be added to the 2027 roadmap.")
+The article editor (step 114) and the Team's review (step 117) are live for everyone. Left for 2027:
+- A daily clean-up of article pictures that were uploaded but never saved in an article. Today they stop showing after 24 hours but stay stored.
+- A separate secret for signing article picture links (today the links are signed with an existing secret). Stacey adds the new secret in Supabase herself.
+- Follow a plan's own "Post Moderation" choice on the website (post_approval_data15) when it is not "default". Today every plan is "default" and the DELA setting articles.review decides.
+- A message to the member when the Team approves or declines an article. Today the label changes to "Published" or "Held by the Lawfecta Team" the next time "Your articles" opens.
+- A cover picture for articles on the website's list pages (pilot check 114-3).
+- Delete taking the website post away for good, if Stacey changes her answer (pilot check 114-9; today the post stays hidden in Manage Posts).
+
 ## 2027 test and build: direct links open the right workspace (Stacey 2026-12-09: "no need to review and make direct links open the right workspace - i wuld say add to 2027 roadmap for us to test and build")
 Seen in Stacey's ChatGPT check of the sidebar meter on 2026-12-09, with the owner account, which has both workspaces: with "Freelancer" chosen, a direct link to an attorney page did not open the attorney workspace. https://www.lawfecta.co/dela?tab=library opened the freelancer workspace with the note "This page is for attorneys" and a button to switch. https://www.lawfecta.co/dela?tab=delegate opened the freelancer Help page. Freelancer Home also went to "Get started" on that account. Until 2027:
 - No change and no review. The note and its switch button work, and most members have one workspace.

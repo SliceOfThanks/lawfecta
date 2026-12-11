@@ -23,6 +23,29 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 117 · Write community articles in DELA, checked by the Lawfecta Team before they go live
+For: freelancers (and agency owners on their freelancer side) whose Lawfecta membership includes community articles
+Where: Live (www.lawfecta.co)
+
+Summary: Freelancers now write, format and publish their community articles on a DELA page, the article editor, instead of the website's own member pages. Every article is checked by the Lawfecta Team before it goes on the Lawfecta website and on the member's profile. This keeps everything public under Lawfecta's name accurate and professional.
+
+What is new:
+- The article editor: on your Profile page (https://www.lawfecta.co/dela?tab=profile), scroll down to the "Your articles" card and click "Write an article". The editor opens (https://www.lawfecta.co/dela?tab=profile&write=new). Type a "Title", choose a topic under "Topic (optional)", and write in the big box. The bar above the box has "B" (bold), "I" (italic), "Heading", "Subheading", "• List", "1. List", "Plain", "Add picture" (PNG or JPG) and "Add video" (a YouTube, Vimeo or Loom link). "Preview" shows how it will look.
+- Publish sends your article to the Lawfecta Team: click "Publish" and your article shows as "Waiting for review" in the "Your articles" card. Once the Team approves it, it shows as "Published" and appears on the Lawfecta website and on your profile under Articles. "Save draft" keeps it in DELA only.
+- Change, take down or delete at any time: next to each article under "My articles" in the "Your articles" card are "Edit", "Take down" (hides it from the website and your profile), "Publish again" and "Delete". Changes to a published article go to the Team too, and the article shows as "Waiting for review" until they approve them.
+- Topics from the Lawfecta website: the "Topic (optional)" list is the website's own list of article topics, such as Access to Justice, Administrative & Executive Support, and Legal Research & Writing.
+- Your older articles come along: articles you wrote on the website before are in your list, so you can change them in the editor.
+- Leaving with unsaved words asks first: if you click "Cancel" or another page in the menu, DELA asks "Leave without saving?" with "Keep writing" and "Leave without saving".
+
+Things to know:
+- Writing articles comes with some memberships on the Lawfecta website. Without one, the "Your articles" card shows which membership adds it.
+- An article can have up to 10 pictures and 5 videos and up to 20,000 characters. It needs at least 40 characters to publish. Each picture can be up to 5 MB, and you can add up to 30 article pictures a day.
+- Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Sensitive data (such as Social Security numbers, account numbers, health details or logins) is never allowed. No client names or details: articles are public.
+- While an article is "Waiting for review", it is not on the website or your profile. If the Team takes an article down or does not approve it, it shows as "Held by the Lawfecta Team", and only the Team can put it back up.
+- Deleting an article takes it off the website and your list. Lawfecta keeps a copy of the words so the Team can restore it if you deleted it by mistake.
+
+Help Center: "Write a community article in DELA" (https://www.lawfecta.co/dela?tab=help&article=write-a-community-article) and "Draft a community article with DELA" (https://www.lawfecta.co/dela?tab=help&article=draft-an-article-with-dela)
+
 ## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co)

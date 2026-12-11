@@ -10,7 +10,7 @@ Categories and sections are named exactly as the help articles in this project n
 - Version: step 117
 - Where: Live (www.lawfecta.co)
 - For: freelancers (and agency owners on the freelancer side) who write community articles in DELA's article editor
-- Switch: article_editor (the editor from step 114), on "Access list" at release (the test accounts and the Lawfecta Team). The review itself follows the setting "Lawfecta Team reviews community articles before they go live" (articles.review), on.
+- Switch: article_editor (the editor from step 114), on "Everyone" since 2026-12-11. The editor and this article now show to every freelancer whose membership includes community articles. The review itself follows the setting "Lawfecta Team reviews community articles before they go live" (articles.review), on.
 - In short: When a freelancer clicks "Publish", DELA sends the article to the Lawfecta Team instead of putting it live. It shows as "Waiting for review" until the Team approves it on the website, then as "Published". Changes to a published article are checked again. The "Topic (optional)" list is the website's own list of topics.
 - Page: Profile, card "Your articles" (https://www.lawfecta.co/dela?tab=profile). The editor: https://www.lawfecta.co/dela?tab=profile&write=new
 
