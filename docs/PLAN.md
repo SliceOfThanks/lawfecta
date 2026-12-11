@@ -6,6 +6,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
+## Newest (2026-12-11): step 116, the profile form and the public page always match (migrations 0266, 0267; server function and page code). RELEASED behind profile_two_way on "Access list"
+Stacey 2026-12-11: build the 2027 one-profile item now. Testing: Stacey's check docs/tests/step-116-profile-two-way-chatgpt-prompt.md (test freelancer), then Claude reads the remembered copy of the public page to confirm the real website cleared the box, then Stacey sets the switch to Everyone. By hand: Stacey edits a test public page on the website and opens the form (PILOT_CHECKS 116-3). Needs work later: ask the member before a website edit replaces a formatted box; photo and categories are not part of the match.
+
 ## Newest (2026-12-11): step 115, one profile: every save updates the directory listing (migration 0265; server function and page code). RELEASED 2026-12-11 (code_version da878ea, api function 216, health ok)
 Stacey 2026-12-11: one profile, no "Fill from my Lawfecta listing", no "Save to DELA only", attorneys the same as freelancers. Testing: Stacey's check docs/tests/step-115-one-profile-chatgpt-prompt.md (test freelancer, then test attorney). Waiting on Stacey: whether the 2027 roadmap item (website edits come back into DELA, clearing a box clears the listing) is built now or in 2027. Not done on her word: no existing listing was sent. Needs real use: PILOT_CHECKS 115-1 and 115-2.
 

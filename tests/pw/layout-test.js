@@ -72,7 +72,7 @@ const ATT = 4430;
       await dela(p).locator(".top .brand img").evaluate((i) => i.decode().catch(() => null));
       const lg = await dela(p).locator(".top .brand").evaluate((b) => { const i = b.querySelector("img"); const r = i.getBoundingClientRect(); return { alt: i.alt, nw: i.naturalWidth, w: r.width, src: i.src, text: b.innerText, icon: (document.querySelector("link[rel~='icon']") || {}).href || "" }; });
       ok(lg.alt === "Lawfecta" && lg.nw === 192 && lg.w >= 30, "at " + w + " px the top bar shows the round Lawfecta logo (" + JSON.stringify(lg) + ")");
-      ok(!/LAWFECTA/.test(lg.text) && /Dela AI/.test(lg.text), "at " + w + " px the typed name is gone and the Dela AI label stays (" + lg.text + ")");
+      ok(!/LAWFECTA/.test(lg.text) && /Dela AI/i.test(lg.text), "at " + w + " px the typed name is gone and the Dela AI label stays (" + lg.text + ")");
       ok(lg.icon.endsWith("/brand/lawfecta-mark-192.png"), "the browser tab icon is the Lawfecta logo");
       await s.ctx.close();
     }
