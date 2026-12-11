@@ -709,9 +709,9 @@ Deno.test("step 69: community. Discussions inside Dela AI by audience, articles 
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).promotions_own, undefined, "switch off: no promotion links on the own profile");
     await pool.query("update feature_switches set state = 'everyone' where key = 'fl_promotions'");
     let pe = await get("/profile", fNurse);
-    assertEquals([pe.promotions_on, pe.promotions_write, pe.promotions_min_plan, pe.promotions_upgrade], [true, "", "Pro", "/account/upgrade"], "Free in DELA, Plus on the website: told Pro adds promotions");
+    assertEquals([pe.promotions_on, pe.promotions_write, pe.promotions_min_plan, pe.promotions_upgrade], [true, "", "Pro", "/account/upgrade"], "Free in Dela AI, Plus on the website: told Pro adds promotions");
     await pool.query("update side_profiles set plan_code = 'fl_pro' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
-    assertEquals((await get("/profile", fNurse)).promotions_write, "", "DELA Pro but the website plan is Plus (7): the website would refuse, so no button");
+    assertEquals((await get("/profile", fNurse)).promotions_write, "", "Dela AI Pro but the website plan is Plus (7): the website would refuse, so no button");
     await signIn("8");
     pe = await get("/profile", fNurse);
     assertEquals([pe.promotions_write, pe.promotions_manage, pe.promotions_min_plan], ["/account/promotions/add", "/account/promotions/view", ""], "Pro on both: the website's add and list pages");
