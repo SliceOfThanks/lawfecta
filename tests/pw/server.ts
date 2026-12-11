@@ -432,6 +432,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
   // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
   if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
+  // Step 117: the Team approves a post in Manage Posts (it goes live on the website)
+  if (url.pathname === "/test/bd-approve") { const row = bdArts.find((x) => x.post_id === url.searchParams.get("post_id")); if (row) row.post_status = "1"; return Response.json({ ok: !!row }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

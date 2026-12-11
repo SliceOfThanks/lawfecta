@@ -5429,7 +5429,18 @@ async function articlePosts(ctx: Ctx, s: Session): Promise<{ ok: boolean; rows: 
 // What the website now holds for an article DELA published: hidden or gone (the Team took it down), changed by the
 // Team (DELA takes in their version), or as DELA left it
 async function articleFollow(ctx: Ctx, s: Session, a: Record<string, any>, post: Record<string, unknown> | undefined, site: string): Promise<{ article: Record<string, any>; why?: string }> {
-  if (a.status !== "published" || !a.bd_post_id) return { article: a };
+  if ((a.status !== "published" && a.status !== "waiting") || !a.bd_post_id) return { article: a };
+  // Step 117: an article waiting for review. Still a draft on the website: still waiting. Live: the Team approved it.
+  // Gone: the Team declined or removed it (held).
+  if (a.status === "waiting") {
+    if (post && String(post.post_status) !== "1") return { article: a };
+    if (post) {
+      const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "published", website_error: "" } });
+      a = m?.article ?? { ...a, status: "published" };
+      const fol = await articleFollow(ctx, s, a, post, site);
+      return { article: fol.article, why: fol.why ?? "approved" };
+    }
+  }
   if (!post || String(post.post_status) !== "1") {
     const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "held", website_error: "" } });
     return { article: m?.article ?? a, why: "held_by_team" };
@@ -5475,7 +5486,7 @@ async function articlesMine(ctx: Ctx) {
         }
       }
       for (const a of (list?.articles ?? []) as Array<Record<string, any>>) {
-        if (a.status !== "published" || !a.bd_post_id) continue;
+        if ((a.status !== "published" && a.status !== "waiting") || !a.bd_post_id) continue;
         const fol = await articleFollow(ctx, s, a, byId.get(String(a.bd_post_id)), site);
         if (fol.why) changed = true;
       }
@@ -5490,13 +5501,15 @@ async function articlesMine(ctx: Ctx) {
     if (u) images[ref] = u;
   }
   const articles = ((list?.articles ?? []) as Array<Record<string, any>>).map(({ sent_text: _x, ...a }) => a);
-  return json(ctx, { ok: true, articles, images, topics, website_ok, limits: await articleLimits(ctx) });
+  return json(ctx, { ok: true, articles, images, topics, website_ok, limits: await articleLimits(ctx), review: (await setting(ctx, "articles.review", "true")) !== "false" });
 }
 // Sends the article to the website: a new post the first time, the same post after that. Only one call at a time per
 // article; a post the Team hid or changed on the website is never put back over their change.
 async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Promise<Record<string, any>> {
   const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
   if (a.status === "held") return { ok: false, reason: "held_by_team", article: a };
+  // Step 117: with review on, the article goes to the website as a draft and waits for the Team's approval there
+  const review = (await setting(ctx, "articles.review", "true")) !== "false";
   const over = articleOver(a, await articleLimits(ctx));
   if (over) return { ...over, article: a };
   // Checked again on every path to the website (Publish again included): older and Team versions were never checked
@@ -5506,7 +5519,7 @@ async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Pro
   // Read again under the claim: a request that finished just before this one may have made the post already
   const again = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: a.id });
   if (!again?.ok) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return again ?? { ok: false, reason: "not_found" }; }
-  if (again.article.bd_post_id && !a.bd_post_id) { a = { ...again.article, body: a.body, title: a.title, topic: a.topic }; if (again.article.status === "published" && a.version === again.article.version) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return { ok: true, published: true, article: again.article }; } }
+  if (again.article.bd_post_id && !a.bd_post_id) { a = { ...again.article, body: a.body, title: a.title, topic: a.topic }; if ((again.article.status === "published" || again.article.status === "waiting") && a.version === again.article.version) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return { ok: true, published: again.article.status === "published", waiting: again.article.status === "waiting" || undefined, article: again.article }; } }
   const fail = async (why: string) => {
     console.error("article_publish", why.slice(0, 160));
     const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { website_error: "publish_failed" } });
@@ -5515,16 +5528,17 @@ async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Pro
   try {
     if (dataId === "0" || !s.bd_member_id) return await fail("no post type or no website member");
     const title = plainLine(String(a.title), 200);
-    const form: Record<string, string> = { post_title: title, post_content: articleHtml(String(a.body), articlePic(ctx, s.person_id, site)), post_status: "1", post_category: plainLine(String(a.topic || ""), 80) };
+    const form: Record<string, string> = { post_title: title, post_content: articleHtml(String(a.body), articlePic(ctx, s.person_id, site)), post_status: review ? "0" : "1", post_category: plainLine(String(a.topic || ""), 80) };
     let postId = a.bd_post_id ? String(a.bd_post_id) : "";
     const posts = await articlePosts(ctx, s);
     if (!posts.ok) return await fail("the member's posts could not be read");
     if (postId) {
       const post = posts.rows.find((x) => String(x.post_id) === postId);
       // An article this member took down in DELA may go up again; one the Team hid, removed or changed may not
-      if (a.status === "published") {
+      if (a.status === "published" || a.status === "waiting") {
         const fol = await articleFollow(ctx, s, a, post, site);
-        if (fol.why) return { ok: false, reason: fol.why, article: fol.article };
+        // An approval that came in meanwhile is no reason to stop: the change goes up (for review again, if review is on)
+        if (fol.why && fol.why !== "approved") return { ok: false, reason: fol.why, article: fol.article };
       } else if (!post) {
         const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "held", website_error: "" } });
         return { ok: false, reason: "held_by_team", article: m?.article ?? a };
@@ -5552,8 +5566,8 @@ async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Pro
         if (!postId) return await fail("no post id in the answer");
       }
     }
-    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId, status: "published", website_error: "", sent_text: websiteWords(form.post_title, form.post_content, site) } });
-    return { ok: true, published: true, article: m?.article };
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId, status: review ? "waiting" : "published", website_error: "", sent_text: websiteWords(form.post_title, form.post_content, site) } });
+    return { ok: true, published: !review, waiting: review || undefined, article: m?.article };
   } catch (e) {
     return await fail(String((e as Error)?.message ?? e));
   }
@@ -5571,7 +5585,7 @@ async function articleSave(ctx: Ctx) {
   const allowWeb = new Set(articleCheck(String(cur?.article?.body ?? "")).pictures.filter((r) => WEB_REF.test(r)));
   const title = stripContact(plainLine(str(ctx.body.title, 200), 200)), body = articleClean(raw, lim.max_chars, allowWeb);
   if (!title.text) return json(ctx, { ok: false, reason: "title_needed" });
-  if ((publish || cur?.article?.status === "published") && articleText(body.body).length < lim.min_chars) return json(ctx, { ok: false, reason: "article_too_short", min: lim.min_chars });
+  if ((publish || cur?.article?.status === "published" || cur?.article?.status === "waiting") && articleText(body.body).length < lim.min_chars) return json(ctx, { ok: false, reason: "article_too_short", min: lim.min_chars });
   const chk = articleCheck(body.body);
   if (chk.pictures.length > lim.max_pictures) return json(ctx, { ok: false, reason: "too_many_pictures", max: lim.max_pictures });
   if (chk.videos > lim.max_videos) return json(ctx, { ok: false, reason: "too_many_videos", max: lim.max_videos });
@@ -5593,9 +5607,9 @@ async function articleSave(ctx: Ctx) {
   const kinds = [...new Set([...title.kinds, ...body.kinds])];
   const removed = kinds.length ? { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } : undefined;
   // The same click sent twice: the first one does the work (a second post is never made)
-  if (r.duplicate === true && (r.article?.status !== "draft" || !publish)) return json(ctx, { ok: true, published: r.article?.status === "published", article: r.article, duplicate: true });
+  if (r.duplicate === true && (r.article?.status !== "draft" || !publish)) return json(ctx, { ok: true, published: r.article?.status === "published", waiting: r.article?.status === "waiting" || undefined, article: r.article, duplicate: true });
   // A published article that is changed goes to the website at once; so does a draft the member publishes
-  const out = publish || r.article?.status === "published" ? await articlePublish(ctx, s, r.article) : { ok: true, published: false, article: r.article };
+  const out = publish || r.article?.status === "published" || r.article?.status === "waiting" ? await articlePublish(ctx, s, r.article) : { ok: true, published: false, article: r.article };
   // Pictures taken out of the article are removed once the website has the new version (a draft: at once), unless
   // another of the member's articles holds them. If the website did not take it, the old version may still show them.
   const before = articleCheck(String(cur?.article?.body ?? "")).pictures.filter((x) => ART_REF.test(x)), now = new Set(chk.pictures);
@@ -5633,12 +5647,14 @@ async function articleState(ctx: Ctx) {
     const lost = posts.rows.find((x) => String(x.data_id) === dataId && !known.has(String(x.post_id)) && plainLine(htmlToText(x.post_title, 200), 200) === plainLine(String(a.title), 200));
     if (lost && /^[0-9]{1,15}$/.test(String(lost.post_id ?? ""))) { postId = String(lost.post_id); await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId } }); }
   }
-  if (postId && (a.status === "published" || a.status === "draft")) {
+  if (postId && (a.status === "published" || a.status === "waiting" || a.status === "draft")) {
     if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return json(ctx, { ok: false, reason: "publish_busy", article: a });
     // The website is read first: a post the Team already hid stays theirs (held), so it is never put back from DELA
     const posts = await articlePosts(ctx, s);
     const post = posts.rows.find((x) => String(x.post_id) === postId);
     if (posts.ok && a.status === "published" && (!post || String(post.post_status) !== "1")) teamHid = true;
+    // Step 117: a waiting article the Team already declined (removed) is theirs too
+    else if (posts.ok && a.status === "waiting" && !post) teamHid = true;
     else {
       const r = !posts.ok ? { ok: false as const, error: "the member's posts could not be read" } : await bdCall<unknown>(f(ctx), site, ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: postId, post_status: "0" })
         .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e), status: 0 }));

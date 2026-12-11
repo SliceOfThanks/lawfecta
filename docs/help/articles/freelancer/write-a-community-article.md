@@ -3,17 +3,18 @@ slug: write-a-community-article
 title: Write a community article in DELA
 audience: freelancer
 wave: 13
+revised: 15
 kind: article
 switch: article_editor
 screen: ""
 sort: 14
-summary: Write, format and publish community articles on a DELA screen, with headings, pictures and videos. DELA puts them on the Lawfecta website and on your profile under Articles.
+summary: Write, format and publish community articles on a DELA screen, with headings, pictures and videos. The Lawfecta Team checks each article before it goes on the Lawfecta website and on your profile under Articles.
 ---
 ## What this guide covers
 How to write a community article in DELA, format it, add pictures and videos, publish it, change it later, take it down and delete it.
 
 ## What it is
-The article editor is a page in DELA where you write community articles. It has a bar like the one on your profile: bold, italic, heading, subheading, lists, pictures and videos. When you click **Publish**, DELA puts the article on the Lawfecta website and on your profile under Articles. You never need the website's own member pages.
+The article editor is a page in DELA where you write community articles. It has a bar like the one on your profile: bold, italic, heading, subheading, lists, pictures and videos. When you click **Publish**, DELA sends the article to the Lawfecta Team. They check it, and once they approve it, it shows on the Lawfecta website and on your profile under Articles. You never need the website's own member pages.
 
 ## Why you would use it
 - Articles show attorneys what you know and how you work, which helps them choose you.
@@ -23,16 +24,17 @@ The article editor is a page in DELA where you write community articles. It has 
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). On the **Public profile** tab, scroll down to the **Your articles** card near the bottom.
 2. Click **Write an article**. The article editor opens.
-3. Type a **Title**. If the list is there, choose a topic under **Topic (optional)**.
+3. Type a **Title**. If the list is there, choose a topic under **Topic (optional)**. The topics are the Lawfecta website's own list of article topics.
 4. Write the article in the big box. Select words or click in a line, then use the bar: **B** for bold, **I** for italic, **Heading**, **Subheading**, **• List**, **1. List**, and **Plain** to make a line plain text again.
 5. To add a picture, click where it should go, then click **Add picture** and choose a PNG or JPG. Type what it shows in the box under the bar.
 6. To add a video, click in the line it should follow, then click **Add video**, paste a YouTube, Vimeo or Loom link and click **Add video** again.
 7. Click **Preview** to see how it shows on your profile.
-8. Click **Publish** to put it on the Lawfecta website and on your profile, or **Save draft** to keep it in DELA only.
-9. To change an article later, go back to **Your articles**, click **Edit** next to it under "My articles", make the change and click **Publish changes**.
+8. Click **Publish** to send it to the Lawfecta Team, or **Save draft** to keep it in DELA only. The article shows as **Waiting for review** in your list.
+9. Once the Lawfecta Team approves it, it shows as **Published**, and it is on the Lawfecta website and on your profile. Open **Your articles** again to see the new status.
+10. To change an article later, go back to **Your articles**, click **Edit** next to it under "My articles", make the change and click **Publish changes**. The Lawfecta Team checks your changes too, so the article shows as **Waiting for review** again until they approve them.
 
 ## The goal
-Your article is published on the Lawfecta website and shows on your profile under Articles, with its headings, pictures and videos.
+The Lawfecta Team approves your article, and it is published on the Lawfecta website and shows on your profile under Articles, with its headings, pictures and videos.
 
 ## Use it to full capacity
 - Write about what you do every week: a checklist, a tool you know well, a mistake you see often.
@@ -52,7 +54,8 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - **Delete** takes the article off the website and off your list, and removes its pictures. Lawfecta keeps a copy of the words, so the Lawfecta Team can bring it back if you deleted it by mistake. Ask the Lawfecta Team if you want the copy erased.
 - You can take down or delete your own article at any time, even if your membership no longer includes writing articles.
 - Articles you wrote on the website before the editor are in your list too, so you can change them here. One that was hidden or waiting for review on the website shows as **Held by the Lawfecta Team**.
-- If the Lawfecta Team changes your article on the website, DELA takes in their version. If they take it down, it shows as **Held by the Lawfecta Team** and only the Team can put it back up.
+- While an article is **Waiting for review**, it is not on the website or your profile. You can still change it, take it down or delete it.
+- If the Lawfecta Team changes your article on the website, DELA takes in their version. If they take it down or do not approve it, it shows as **Held by the Lawfecta Team** and only the Team can put it back up.
 
 ## If something goes wrong
 - **"The Lawfecta website did not answer":** your words are saved in DELA. Wait a few minutes, click **Edit**, then **Publish changes** (or **Publish**).
@@ -60,7 +63,8 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - **"Use a link to a YouTube, Vimeo or Loom video":** copy the link from the video's own page or its Share button.
 - **"This may include client information":** take out client names and details. If there are none, click **It is not client information, save**.
 - **"Sensitive data":** take out the ID number, account number, health detail or login. Sensitive data is never published, even if you confirm.
-- **"The Lawfecta Team took this article down or changed it on the website":** only the Team can put it back up. Ask the Lawfecta Team if you have questions.
+- **"The Lawfecta Team took this article down or did not approve it on the website":** only the Team can put it back up. Ask the Lawfecta Team if you have questions.
+- **The article stays on Waiting for review:** the Lawfecta Team has not checked it yet. Look again later. Ask the Lawfecta Team if it waits more than a few days.
 - **"DELA is already sending this article to the website":** wait a minute, then look at your list again.
 - **The Write an article button is not there:** your membership on the Lawfecta website does not include articles yet.
 
