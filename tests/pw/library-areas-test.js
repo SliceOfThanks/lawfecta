@@ -603,6 +603,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     ok(t.includes("This approved version is in DELA's older format.") && t.includes("Open the file.") && !t.includes("Open the database."), "an older-format approved version shows its own words, not the draft's");
     ok(!t.includes("Draft, not approved") && !t.includes("Export the approved version:"), "the approved page is not marked as a draft and offers no export of the older format");
     ok(!t.includes("Quality notes (") && (await dela(p).locator(".badge.ready", { hasText: "Approved" }).count()) >= 1, "it is marked Approved, without the draft's quality notes");
+    ok(await dela(p).locator("#approved-body .card").count() >= 1 && await dela(p).locator("#approved-body button").count() === 0, "the older-format approved version is read-only: no Comment or edit buttons in it");
     await p.screenshot({ path: path.join(SHOTS, "library-areas-approved-older.png"), fullPage: true });
     await dela(p).getByRole("button", { name: "Open the draft", exact: true }).click();
     t = await waitFor(p, "Draft, not approved");

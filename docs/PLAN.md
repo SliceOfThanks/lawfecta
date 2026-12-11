@@ -13,6 +13,8 @@ Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same lis
 ## Newest (2026-12-10): step 112, a fix: a playbook under "Ready to use" opens on its approved version (page code and server function, no migration)
 Stacey 2026-12-10: ENG-03 showed "Ready to use" in the Library and opened as "Draft, Version 4". Cause: approved version 3 is in the older format and the draft is the copy moved to the current format, so no approved version reached the page (3 playbooks on the site). Also fixed: a playbook just opened from "Drafts" opened on the draft again from "Ready to use". Testing: docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md (owner login, looks only). Waiting on Stacey: run that check. Needs work: an approved version in the older format has no export of its own (the draft must be approved first).
 
+## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.
+
 ## Newest (2026-12-09): fix, the support chat off the phone menu (no migration). Testing: Stacey's ChatGPT check docs/tests/support-chat-chatgpt-prompt.md and her phone check (PILOT_CHECKS SC-1 to SC-7). Needs work: none known. Next: the HelpCrunch greeting line (Stacey, SC-7).
 
 ## Newest (2026-12-04): step 107, fixes from Michelle's freelancer sign-up test, RELEASED (migrations 0226, 0227)

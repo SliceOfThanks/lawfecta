@@ -115,6 +115,13 @@ Deno.test("an approved version in the older format, with a newer draft in the cu
   assert(a, "the approved version is sent");
   assertEquals([a.version, a.current, a.older, "blocks" in a], [1, false, true, false]);
   assertEquals(a.body.steps[0].text, "Send the welcome email as approved.", "word for word as approved, not the draft");
+  // AI review (issue 42): an export while the approved version is in the older format is the draft, and says so on the page
+  const e = (await call("POST", "/playbooks/export", att.token, { id, format: "md", which: "", request_id: crypto.randomUUID() })).body;
+  assert(e.ok && e.text.includes("Draft, not approved") && !e.text.includes("Send the welcome email as approved."), "the export is the draft and carries the draft banner: " + JSON.stringify(e).slice(0, 300));
+  // The approved view only comes with its switch on
+  await pool.query("update feature_switches set state = 'off' where key = 'approved_view'");
+  assert(!("approved" in (await call("GET", "/playbooks/get?id=" + id, att.token)).body), "switch off: no approved version is sent");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'approved_view'");
   for (const [who, why] of [[other, "another firm"], [fl, "a freelancer"]] as Array<[M, string]>) {
     const x = (await call("GET", "/playbooks/get?id=" + id, who.token)).body;
     assert(x.ok !== true && !x.approved, why + " never sees it: " + JSON.stringify(x).slice(0, 120));
