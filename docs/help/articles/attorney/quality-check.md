@@ -6,7 +6,7 @@ wave: 3
 kind: article
 screen: ""
 sort: 6
-summary: Before approval, DELA checks every document against the firm's standard: one person accountable per step, attorney decisions marked, KPIs and a review date.
+summary: Before approval, Dela AI checks every document against the firm's standard: one person accountable per step, attorney decisions marked, KPIs and a review date.
 ---
 ## What this guide covers
 What the quality check looks at, how to fix what it finds, and where RACI, KPIs and review dates live.
@@ -20,7 +20,7 @@ It catches the gaps that make a process fail when someone new runs it, before an
 ## How to use it
 1. Open a document. Scroll to the card **Quality check**.
 ![The Quality check card](shot:quality-check/1.png)
-2. Read each item. Click **Fix it** on an item to let DELA fix it, or edit the text yourself.
+2. Read each item. Click **Fix it** on an item to let Dela AI fix it, or edit the text yourself.
 3. Use **✦ Explain these findings** if an item is unclear.
 4. Open **Details** to see the RACI grid, the KPIs and the next review date.
 5. When nothing is left under "Required before approval", click **Approve**.
@@ -34,7 +34,7 @@ Every item that blocks approval is fixed, and the document is approved and in us
 
 ## Rules and common mistakes
 - Each step needs exactly one person Accountable.
-- A step that needs legal judgment must be marked as a decision the attorney makes. DELA never hands those steps off.
+- A step that needs legal judgment must be marked as a decision the attorney makes. Dela AI never hands those steps off.
 
 ## If something goes wrong
 - **Approve stays grey:** something under "Required before approval" is left, or a picture has not been checked for client information.

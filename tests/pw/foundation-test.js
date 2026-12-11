@@ -57,12 +57,12 @@ async function waitFor(page, words, ms) {
 
     // Logged out
     let s = await open(browser, "DELA-App", 0, "");
-    ok((await text(s.page)).includes("Log in to use DELA"), "logged-out members are asked to log in");
+    ok((await text(s.page)).includes("Log in to use Dela AI"), "logged-out members are asked to log in");
     await s.ctx.close();
 
     // First sign in, not on the list
     s = await open(browser, "DELA-App", 1, "");
-    ok((await text(s.page)).includes("not open for your account yet"), "members off the access list see that DELA is not open yet");
+    ok((await text(s.page)).includes("not open for your account yet"), "members off the access list see that Dela AI is not open yet");
     await s.ctx.close();
 
     // Claude's setup step: Stacey (BD member 1) becomes owner
@@ -85,7 +85,7 @@ async function waitFor(page, words, ms) {
 
     // BD styles do not leak into DELA
     const btnBg = await s.page.evaluate(() => getComputedStyle(document.querySelector(".dela-host").shadowRoot.querySelector("button")).backgroundColor);
-    ok(btnBg !== "rgb(0, 255, 0)", "BD page styles cannot reach DELA buttons");
+    ok(btnBg !== "rgb(0, 255, 0)", "BD page styles cannot reach Dela AI buttons");
 
     // Access list: add a test attorney and a test freelancer
     await dela(s.page).getByRole("tab", { name: "Access list" }).click();
@@ -180,7 +180,7 @@ async function waitFor(page, words, ms) {
 
     // Switches
     await dela(s.page).getByRole("tab", { name: "Switches" }).click();
-    await dela(s.page).getByLabel("DELA AI help").selectOption("staff");
+    await dela(s.page).getByLabel("Dela AI help").selectOption("staff");
     await s.page.waitForTimeout(300);
     rows = await sql("select state from feature_switches where key = 'ai_generation'");
     ok(rows[0].state === "staff", "owner turns a switch on for the Lawfecta Team only");
@@ -214,10 +214,10 @@ async function waitFor(page, words, ms) {
     // Attorney home
     s = await open(browser, "DELA-App", 1100, "12");
     t = await text(s.page);
-    ok(t.includes("Plan. Delegate.") && t.includes("Verification") && t.includes("Attorney Pro"), "attorney sees Attorney DELA on their plan");
+    ok(t.includes("Plan. Delegate.") && t.includes("Verification") && t.includes("Attorney Pro"), "attorney sees Attorney Dela AI on their plan");
     ok(t.includes("Delegate") && t.includes("Talent"), "attorney has the attorney tabs");
     ok(t.includes(" of 12 available") && !t.includes("Proposals sent per month"), "attorney sees attorney limits only, with the approved change");
-    ok(!t.includes("DELA is for operations work"), "Home has no client information banner; it shows where people type (Stacey 2026-11-05)");
+    ok(!t.includes("Dela AI is for operations work"), "Home has no client information banner; it shows where people type (Stacey 2026-11-05)");
     ok(t.includes("Test site"), "the test site badge shows");
     await s.page.screenshot({ path: path.join(SHOTS, "attorney-home.png"), fullPage: true });
     await dela(s.page).getByRole("button", { name: "Talent" }).click();
@@ -227,7 +227,7 @@ async function waitFor(page, words, ms) {
     // Freelancer home on a phone
     s = await open(browser, "DELA-App", 1200, "20", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     t = await text(s.page);
-    ok(t.includes("Your match checklist") && t.includes("5 of 5 left this month") && t.includes("Earnings") && !t.includes("Talent"), "freelancer sees Freelancer DELA, its own tabs and 5 proposals a month");
+    ok(t.includes("Your match checklist") && t.includes("5 of 5 left this month") && t.includes("Earnings") && !t.includes("Talent"), "freelancer sees Freelancer Dela AI, its own tabs and 5 proposals a month");
     const wide = await s.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     ok(!wide, "no sideways scrolling on a phone");
     await s.page.screenshot({ path: path.join(SHOTS, "freelancer-home-phone.png"), fullPage: true });
@@ -240,7 +240,7 @@ async function waitFor(page, words, ms) {
     await dela(s.page).getByRole("button", { name: "Attorney", exact: true }).click();
     await s.page.waitForTimeout(400);
     t = await text(s.page);
-    ok(t.includes("Verification") && t.includes("Attorney Plus"), "a member with both sides switches to Attorney DELA");
+    ok(t.includes("Verification") && t.includes("Attorney Plus"), "a member with both sides switches to Attorney Dela AI");
     await s.ctx.close();
 
     // Owner sees the notice and the admin link
@@ -251,7 +251,7 @@ async function waitFor(page, words, ms) {
     ok((await text(s.page)).includes("Admin area"), "the account menu has the admin link for the Lawfecta Team");
     await dela(s.page).locator("button.bell[aria-label^=Notifications]").first().click();
     await s.page.waitForTimeout(400);
-    ok((await text(s.page)).includes("DELA test notice"), "the test notice arrives in Notices");
+    ok((await text(s.page)).includes("Dela AI test notice"), "the test notice arrives in Notices");
     await s.page.screenshot({ path: path.join(SHOTS, "notices.png") });
     await s.ctx.close();
 
@@ -395,16 +395,16 @@ async function waitFor(page, words, ms) {
     await text(s.page);
     await dela(s.page).getByRole("tab", { name: "Overview" }).click();
     await s.page.waitForTimeout(400);
-    await dela(s.page).getByRole("button", { name: "All of DELA", exact: true }).click();
+    await dela(s.page).getByRole("button", { name: "All of Dela AI", exact: true }).click();
     await s.page.waitForTimeout(600);
-    ok((await text(s.page)).includes("DELA is paused for members right now"), "owner pauses all of DELA from the Overview");
+    ok((await text(s.page)).includes("Dela AI is paused for members right now"), "owner pauses all of Dela AI from the Overview");
     await s.page.screenshot({ path: path.join(SHOTS, "admin-emergency.png"), fullPage: false });
     const m = await open(browser, "DELA-App", 1200, "20");
-    ok((await text(m.page)).includes("DELA is paused for a moment"), "members see the pause message");
+    ok((await text(m.page)).includes("Dela AI is paused for a moment"), "members see the pause message");
     await m.ctx.close();
-    await dela(s.page).getByRole("button", { name: "Paused: All of DELA" }).click();
+    await dela(s.page).getByRole("button", { name: "Paused: All of Dela AI" }).click();
     await s.page.waitForTimeout(600);
-    ok(!(await text(s.page)).includes("DELA is paused for members right now"), "owner turns DELA back on");
+    ok(!(await text(s.page)).includes("Dela AI is paused for members right now"), "owner turns Dela AI back on");
 
     // Undo a setting change from its history
     await sql("select dela_admin_set_setting((select person_id from staff_roles where role = 'owner' limit 1), 'engagement.minimum_cents', '30000', 'O', 'try $300')");
@@ -438,7 +438,7 @@ async function waitFor(page, words, ms) {
     ok(t.includes("Lawfecta Team only"), "members cannot open the admin area");
     ok(t.includes("You are signed in as") && t.includes("BD member 1100"), "the refusal says which account this browser is signed in with");
     // Stacey 2026-11-19: the screen has its own "Sign out" (signed in as someone else) and "Log in" (not signed in)
-    ok(await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).count() === 1 && await dela(s.page).locator("#gate-login").count() === 0 && await dela(s.page).locator("#gate-dela").getAttribute("href") === "/dela", "a member on the admin page gets Sign out and a way to DELA");
+    ok(await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).count() === 1 && await dela(s.page).locator("#gate-login").count() === 0 && await dela(s.page).locator("#gate-dela").getAttribute("href") === "/dela", "a member on the admin page gets Sign out and a way to Dela AI");
     await dela(s.page).getByRole("button", { name: "Sign out", exact: true }).click();
     await s.page.waitForURL(/logout/, { timeout: 8000 }).catch(() => {});
     ok(/logout/.test(s.page.url()), "Sign out ends the session and goes to the website's log out page (" + s.page.url() + ")");

@@ -121,7 +121,7 @@ Your gig is live and your bench gets the first look.
 - The first gig needs the owner''s verification and the Team''s business check. It goes live by itself when they are done.
 
 ## If something goes wrong
-- **"Ready to go live when your agency''s checks are done":** nothing to do; DELA posts it and tells you.
+- **"Ready to go live when your agency''s checks are done":** nothing to do; Dela AI posts it and tells you.
 
 ## Related
 - [Your agency''s business details and check](help:business-check)
@@ -155,9 +155,9 @@ No client is affected by a plan change.
 
 ## Related
 - [Change your plan](help:change-plan)
-- [Run your agency on DELA](help:run-your-agency)
+- [Run your agency on Dela AI](help:run-your-agency)
 ', 'published', 42) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('agency-profile', 'agency_owner', 'article', '{}'::text[], 'agency_team', '', 'Your agency profile', 'The agency profile tells attorneys what your agency does. DELA can draft it from a few lines; you check every word.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('agency-profile', 'agency_owner', 'article', '{}'::text[], 'agency_team', '', 'Your agency profile', 'The agency profile tells attorneys what your agency does. Dela AI can draft it from a few lines; you check every word.', '## What this guide covers
 How to write and save the agency profile.
 
 ## What it is
@@ -168,7 +168,7 @@ Attorneys read it on your agency''s proposals.
 
 ## How to use it
 1. Open **Agency** and find **Agency profile**.
-2. Describe your agency in **Tell DELA about your agency** and click **✦ Let DELA draft it**.
+2. Describe your agency in **Tell Dela AI about your agency** and click **✦ Let Dela AI draft it**.
 3. Check every box and change what is wrong.
 4. Click **Save the agency profile**.
 
@@ -188,7 +188,7 @@ The card says it is complete.
 - [Propose as an agency](help:propose-as-agency)
 - [Why contact details are removed](help:contact-details-rule)
 ', 'published', 36) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('become-match-ready', 'freelancer', 'article', '{}'::text[], 'profiles', 'profile', 'Become match-ready', 'Match-ready means attorneys can find you in Talent and DELA can match you to gigs. It needs a complete profile, a passed LinkedIn check and current availability.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('become-match-ready', 'freelancer', 'article', '{}'::text[], 'profiles', 'profile', 'Become match-ready', 'Match-ready means attorneys can find you in Talent and Dela AI can match you to gigs. It needs a complete profile, a passed LinkedIn check and current availability.', '## What this guide covers
 The three parts of match-ready, where to see what is missing, and how to stay match-ready.
 
 ## What it is
@@ -208,7 +208,7 @@ Only match-ready freelancers appear in Talent and in gig matches. It is the door
 The card says **Attorneys can see you in Talent now.**
 
 ## Use it to full capacity
-- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in matches. DELA reminds you before it runs out.
+- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in matches. Dela AI reminds you before it runs out.
 - Keep your services and tools current; matching uses them.
 
 ## Rules and common mistakes
@@ -251,20 +251,20 @@ The card says **Checked by the Lawfecta Team.**
 
 ## Related
 - [Post your own gigs as an agency](help:agency-own-gigs)
-- [Run your agency on DELA](help:run-your-agency)
+- [Run your agency on Dela AI](help:run-your-agency)
 ', 'published', 32) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('contact-details-rule', 'freelancer', 'article', '{}'::text[], 'profile_contact_rule', '', 'Why contact details are removed from profiles', 'DELA removes emails, phone numbers, links and handles from profiles when you save. Attorneys contact you through Lawfecta.', '## What this guide covers
-What counts as contact details, what DELA does, and why.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('contact-details-rule', 'freelancer', 'article', '{}'::text[], 'profile_contact_rule', '', 'Why contact details are removed from profiles', 'Dela AI removes emails, phone numbers, links and handles from profiles when you save. Attorneys contact you through Lawfecta.', '## What this guide covers
+What counts as contact details, what Dela AI does, and why.
 
 ## What it is
-When you save your profile, DELA removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". Your phone, website and booking link fields stay private.
+When you save your profile, Dela AI removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". Your phone, website and booking link fields stay private.
 
 ## Why you would use it
 Work found on Lawfecta stays on Lawfecta, so you keep the agreement, held payment and support.
 
 ## How to use it
 1. Write your profile without contact details.
-2. If DELA removed something, a red notice at the top of **Profile** says what and where.
+2. If Dela AI removed something, a red notice at the top of **Profile** says what and where.
 3. Remove the leftover "[removed]" text and save again.
 
 ## The goal
@@ -283,13 +283,13 @@ A profile with no contact details and no notices.
 - [Keeping work on Lawfecta](help:off-platform-rule)
 - [Your profile and how attorneys see it](help:your-live-profile)
 ', 'published', 6) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('deliver-a-milestone', 'freelancer', 'article', '{}'::text[], 'engagements', '', 'Deliver work and get paid', 'Start each paid milestone, submit your work with a completion statement, and DELA checks it before it goes to the attorney.', '## What this guide covers
-Starting a milestone, submitting it, DELA''s check, and changes.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('deliver-a-milestone', 'freelancer', 'article', '{}'::text[], 'engagements', '', 'Deliver work and get paid', 'Start each paid milestone, submit your work with a completion statement, and Dela AI checks it before it goes to the attorney.', '## What this guide covers
+Starting a milestone, submitting it, Dela AI''s check, and changes.
 
 ## What it is
-Each job has milestones. The attorney pays for a milestone before you start it. When you submit, DELA checks the work against what was agreed, then the attorney accepts it and you are paid.
+Each job has milestones. The attorney pays for a milestone before you start it. When you submit, Dela AI checks the work against what was agreed, then the attorney accepts it and you are paid.
 
-[[flow: Milestone paid > You start > You submit > DELA checks > Attorney accepts > You are paid]]
+[[flow: Milestone paid > You start > You submit > Dela AI checks > Attorney accepts > You are paid]]
 
 ## Why you would use it
 You know the money is there before you work, and the check catches gaps before the attorney sees them.
@@ -297,15 +297,15 @@ You know the money is there before you work, and the check catches gaps before t
 ## How to use it
 1. Open the job. Under the next step, click **Start this milestone** when it is paid.
 2. When the work is done, fill in **Completion statement** and add files if needed.
-3. Click **Submit for DELA''s check**.
-4. Read the result. If something is missing, open **DELA''s check, point by point**, fix it and submit again.
+3. Click **Submit for Dela AI''s check**.
+4. Read the result. If something is missing, open **Dela AI''s check, point by point**, fix it and submit again.
 
 ## The goal
-Each milestone passes DELA''s check, the attorney accepts it, and the money reaches your bank.
+Each milestone passes Dela AI''s check, the attorney accepts it, and the money reaches your bank.
 
 ## Use it to full capacity
 - Write the completion statement against the agreement: what was asked, what you did, where it is.
-- DELA reads your statement and notes, never your files'' content.
+- Dela AI reads your statement and notes, never your files'' content.
 
 ## Rules and common mistakes
 - A score of {num:milestone.pass_score} or more passes.
@@ -332,14 +332,14 @@ Find the answer in seconds.
 2. **Why can I not choose a proposal?** The freelancer''s LinkedIn check may still be in progress.
 3. **When am I charged?** Each milestone is paid before work starts and released when you accept it. See [Pay and review work](help:pay-and-review-milestones).
 4. **What if the work is not right?** Ask for changes; then open a dispute if needed. See [Disputes and chargebacks](help:disputes-and-chargebacks).
-5. **My DELA actions ran out.** Add your own AI key or wait for the reset. See [DELA actions and your usage](help:dela-actions-and-usage).
-6. **Can I put client names in DELA?** In Ask DELA, Files and signed jobs, yes; never sensitive data. See [What never goes in DELA](help:sensitive-data).
+5. **My Dela AI actions ran out.** Add your own AI key or wait for the reset. See [Dela AI actions and your usage](help:dela-actions-and-usage).
+6. **Can I put client names in Dela AI?** In Ask Dela AI, Files and signed jobs, yes; never sensitive data. See [What never goes in Dela AI](help:sensitive-data).
 
 ## The goal
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- Ask DELA "How do I ..." for anything not listed here; it answers from these guides.
+- Ask Dela AI "How do I ..." for anything not listed here; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.
@@ -366,13 +366,13 @@ Find the answer in seconds.
 3. **Do I need a paid plan?** Only to accept a job. See [Start free, subscribe when hired](help:free-until-hired).
 4. **Why is my payout waiting?** See [Why a payout is waiting](help:payout-holds).
 5. **Why was text removed from my profile?** See [Why contact details are removed](help:contact-details-rule).
-6. **My work did not pass DELA''s check.** Read each point, fix it and submit again, or ask for a human review. See [Deliver work and get paid](help:deliver-a-milestone).
+6. **My work did not pass Dela AI''s check.** Read each point, fix it and submit again, or ask for a human review. See [Deliver work and get paid](help:deliver-a-milestone).
 
 ## The goal
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- For anything not listed here, type your question under "Ask DELA how something works" at the top of the Help Center; it answers from these guides.
+- For anything not listed here, type your question under "Ask Dela AI how something works" at the top of the Help Center; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.
@@ -416,36 +416,36 @@ You are subscribed, the agreement is signed, and the job can start.
 - [Agreements and signing](help:agreements-and-signing)
 - [Change your plan](help:change-plan)
 ', 'published', 12) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('get-started-freelancer', 'freelancer', 'article', '{}'::text[], 'guided_onboarding', 'start', 'Get started in five short screens', 'Five short screens set up your whole profile. DELA drafts it from a few lines, your LinkedIn About or your resume; you check each screen and continue.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('get-started-freelancer', 'freelancer', 'article', '{}'::text[], 'guided_onboarding', 'start', 'Get started in five short screens', 'Five short screens set up your whole profile. Dela AI drafts it from a few lines, your LinkedIn About or your resume; you check each screen and continue.', '## What this guide covers
 The guided path for a new freelancer: what each screen asks, and how to finish fast.
 
 ## What it is
-**Get started** is five screens that fill in your profile for you. DELA writes the first draft; you check every word.
+**Get started** is five screens that fill in your profile for you. Dela AI writes the first draft; you check every word.
 
-[[flow: Tell DELA about your work > What you do > Your services and prices > When you can work > Get verified, and you are ready]]
+[[flow: Tell Dela AI about your work > What you do > Your services and prices > When you can work > Get verified, and you are ready]]
 
 ## Why you would use it
 It is the quickest way to a complete profile. Attorneys only find freelancers whose profile is complete and checked.
 
 ## How to use it
-1. On the first screen, **Tell DELA about your work**, check your name. Details you already gave Lawfecta (your name, company, place and About text) are here already, so you do not type them again. Or use **Paste my LinkedIn About** or **Paste my resume**.
+1. On the first screen, **Tell Dela AI about your work**, check your name. Details you already gave Lawfecta (your name, company, place and About text) are here already, so you do not type them again. Or use **Paste my LinkedIn About** or **Paste my resume**.
 ![Get started](shot:get-started-freelancer/1.png)
 2. Your profile photo shows here by itself. With no photo yet, click **Upload a photo** or pick one of the ready-made pictures under **Add a photo**.
-3. Click **Draft my profile**. The first draft is free of your DELA actions.
+3. Click **Draft my profile**. The first draft is free of your Dela AI actions.
 4. Check each screen and click **Continue**. Use **Back** to change an earlier screen.
-5. On **When you can work**, pick your time zone. Outside the US? Pick **Outside the US**, then your own zone in **Your time zone** (DELA presets it from your computer).
+5. On **When you can work**, pick your time zone. Outside the US? Pick **Outside the US**, then your own zone in **Your time zone** (Dela AI presets it from your computer).
 6. On the last screen add your **LinkedIn profile address** (marked **Required to finish**) and click **Finish**. No LinkedIn yet? Click **Finish without the check for now** and add it later on your Profile.
 
 ## The goal
 The end screen says **You are ready. Attorneys can find you.**
 
 ## Use it to full capacity
-- Name a price range for each service on **Your services and prices**. DELA never invents a price.
+- Name a price range for each service on **Your services and prices**. Dela AI never invents a price.
 - Click **See open gigs** at the end to send your first proposal straight away.
 
 ## Rules and common mistakes
-- DELA never invents a qualification. Check every word before you continue.
-- Your tools go in **Tools you use**, not in your experience. DELA moves a line that only lists tools to **Tools you use** for you.
+- Dela AI never invents a qualification. Check every word before you continue.
+- Your tools go in **Tools you use**, not in your experience. Dela AI moves a line that only lists tools to **Tools you use** for you.
 - A photo you upload here, a ready-made picture you choose, or the default picture after **Use the default picture**, stays.
 - Each screen you finish is saved to your profile, so nothing is lost if you stop and come back.
 - Prefer to type it all yourself? Click **I will fill in my profile myself**.
@@ -489,11 +489,11 @@ You know enough to price and plan the work with confidence.
 - [The Work page](help:the-work-page)
 - [Keeping work on Lawfecta](help:off-platform-rule)
 ', 'published', 10) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('how-matching-works', 'freelancer', 'article', '{}'::text[], 'flex_gigs', '', 'How matching works', 'DELA matches you to gigs by your services, skills, tools, practice areas, states and availability, and tells you why each one fits.', '## What this guide covers
-What DELA looks at when it matches you, and how to get better matches.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('how-matching-works', 'freelancer', 'article', '{}'::text[], 'flex_gigs', '', 'How matching works', 'Dela AI matches you to gigs by your services, skills, tools, practice areas, states and availability, and tells you why each one fits.', '## What this guide covers
+What Dela AI looks at when it matches you, and how to get better matches.
 
 ## What it is
-Each gig under **Matches** on the **Work** page comes with **Why it fits**: the reasons DELA picked it for you.
+Each gig under **Matches** on the **Work** page comes with **Why it fits**: the reasons Dela AI picked it for you.
 
 ## Why you would use it
 Good matches mean less searching and more proposals that win.
@@ -615,7 +615,7 @@ You are on the bench and your assignments are accepted.
 - [Change your plan](help:change-plan)
 ', 'published', 39) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('journey-agency-member', 'agency_member', 'journey', '{}'::text[], 'agency_team', '', 'Your first month: agency team member', 'Day 1, week 1, month 1 and beyond for a member of an agency''s team.', '## What this guide covers
-A step-by-step plan for a member of an agency''s team: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for a member of an agency''s team: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -631,25 +631,25 @@ You know exactly what to do next, and nothing important is missed.
 3. **Month 1:** Deliver the jobs assigned to you and keep your hours current.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
 - Keep your own profile strong; you may also take your own work.
 - Set up payouts if you are on an agency bench.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [For team members: working in an agency](help:working-in-an-agency)
 - [Become match-ready](help:become-match-ready)
 ', 'published', 50) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('journey-agency-owner', 'agency_owner', 'journey', '{}'::text[], 'agency_team', '', 'Your first month: agency owner', 'Day 1, week 1, month 1 and beyond for an agency owner.', '## What this guide covers
-A step-by-step plan for an agency owner: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for an agency owner: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -665,7 +665,7 @@ You know exactly what to do next, and nothing important is missed.
 3. **Month 1:** Build your bench with signed splits, and post your own gigs where it helps.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
 - Watch the agency dashboard each morning.
@@ -673,11 +673,11 @@ By the end of month 1, DELA is part of how you work every week.
 - Keep subcontracting open and disclosed.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [Invite your team](help:invite-your-team)
@@ -685,7 +685,7 @@ By the end of month 1, DELA is part of how you work every week.
 - [Your bench and the fee split](help:agency-bench-and-split)
 ', 'published', 50) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('journey-firm-business', 'attorney', 'journey', '{business}'::text[], null, '', 'Your first month: a firm on Business', 'Day 1, week 1, month 1 and beyond for a firm with several people on the Business plan.', '## What this guide covers
-A step-by-step plan for a firm on the Business plan: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for a firm on the Business plan: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -701,20 +701,20 @@ You know exactly what to do next, and nothing important is missed.
 3. **Month 1:** Post gigs for the work you hand out, build a firm bench, and review KPIs on your Workflows.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
-- Share one firm AI key so the whole firm''s DELA actions are not a limit.
+- Share one firm AI key so the whole firm''s Dela AI actions are not a limit.
 - Name firm staff so colleagues can act for the firm.
 - Review high-risk documents every 3 months.
 - Export approved documents to the tools your team works in.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [Who can see and edit your Library](help:library-roles)
@@ -722,7 +722,7 @@ By the end of month 1, DELA is part of how you work every week.
 - [Your trusted bench](help:trusted-bench)
 ', 'published', 50) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('journey-freelancer', 'freelancer', 'journey', '{}'::text[], null, '', 'Your first month: freelancer', 'Day 1, week 1, month 1 and beyond for a freelancer: from a new profile to steady paid work.', '## What this guide covers
-A step-by-step plan for a freelancer: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for a freelancer: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -738,20 +738,20 @@ You know exactly what to do next, and nothing important is missed.
 3. **Month 1:** Deliver your first milestones, ask your first clients for reviews and join a bench.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
 - Keep availability confirmed so you never drop out of matches.
 - Ask past clients for reviews to build trust early.
 - Offer monthly work to clients who need you every month.
-- Let DELA draft where you write: your profile, a proposal and a community article.
+- Let Dela AI draft where you write: your profile, a proposal and a community article.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [Get started in five short screens](help:get-started-freelancer)
@@ -759,7 +759,7 @@ By the end of month 1, DELA is part of how you work every week.
 - [Set up payouts](help:set-up-payouts)
 ', 'published', 50) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('journey-solo-attorney', 'attorney', 'journey', '{}'::text[], null, '', 'Your first month: solo attorney', 'Day 1, week 1, month 1 and beyond for a solo attorney: from a new account to steady delegated work.', '## What this guide covers
-A step-by-step plan for a solo attorney: what to do on day 1, in week 1 and in month 1, and how to get the most from DELA after that.
+A step-by-step plan for a solo attorney: what to do on day 1, in week 1 and in month 1, and how to get the most from Dela AI after that.
 
 ## What it is
 A path through the guides that matter most to you, in the order that pays off fastest.
@@ -770,25 +770,25 @@ A path through the guides that matter most to you, in the order that pays off fa
 You know exactly what to do next, and nothing important is missed.
 
 ## How to use it
-1. **Day 1:** Verify your bar license and fill in your firm details. Then teach DELA about your firm.
+1. **Day 1:** Verify your bar license and fill in your firm details. Then teach Dela AI about your firm.
 2. **Week 1:** Write or record your first process, approve it, and run Automate or delegate on it. Post your first gig.
 3. **Month 1:** Hire, pay and review your first milestones. Invite the best freelancer to your bench, and make repeat work monthly.
 
 ## The goal
-By the end of month 1, DELA is part of how you work every week.
+By the end of month 1, Dela AI is part of how you work every week.
 
 ## Use it to full capacity
-- Add your own AI key so DELA actions are never a limit.
+- Add your own AI key so Dela AI actions are never a limit.
 - Turn your top five weekly tasks into approved documents.
 - Use a standing arrangement or monthly work for anything that repeats.
-- Connect DELA to ChatGPT or Claude to draft from there.
+- Connect Dela AI to ChatGPT or Claude to draft from there.
 
 ## Rules and common mistakes
-- Keep sensitive data out of DELA (see [What never goes in DELA](help:sensitive-data)).
+- Keep sensitive data out of Dela AI (see [What never goes in Dela AI](help:sensitive-data)).
 - Keep work and payment on Lawfecta (see [Keeping work on Lawfecta](help:off-platform-rule)).
 
 ## If something goes wrong
-- Open **Help** and search for the step, or ask DELA how it works.
+- Open **Help** and search for the step, or ask Dela AI how it works.
 
 ## Related
 - [Verify your bar license](help:verify-your-license)
@@ -986,8 +986,8 @@ The attorney sees your agency and the people on the job.
 - [Write a proposal that wins](help:write-a-proposal)
 - [Your agency''s business details and check](help:business-check)
 ', 'published', 37) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('run-your-agency', 'freelancer', 'article', '{}'::text[], 'agency_team', 'agency', 'Run your agency on DELA', 'On Freelancer Business, your account becomes an agency: a team, shared proposals, a bench with a fee split, and your own gigs.', '## What this guide covers
-What an agency is on DELA and how to start one.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('run-your-agency', 'freelancer', 'article', '{}'::text[], 'agency_team', 'agency', 'Run your agency on Dela AI', 'On Freelancer Business, your account becomes an agency: a team, shared proposals, a bench with a fee split, and your own gigs.', '## What this guide covers
+What an agency is on Dela AI and how to start one.
 
 ## What it is
 An **agency** is a freelancer business with a team. The owner manages the team, sends proposals as the agency, keeps a bench and can post gigs.
@@ -1005,7 +1005,7 @@ Take bigger jobs than one person can, and keep your team''s work in one place.
 Your agency is set up, checked and ready to send proposals.
 
 ## Use it to full capacity
-- Use the guided setup (see [Set up your agency with DELA](help:set-up-your-agency)).
+- Use the guided setup (see [Set up your agency with Dela AI](help:set-up-your-agency)).
 - Read the agency guides in the Help Center once your agency is active.
 
 ## Rules and common mistakes
@@ -1016,7 +1016,7 @@ Your agency is set up, checked and ready to send proposals.
 
 ## Related
 - [Change your plan](help:change-plan)
-- [Set up your agency with DELA](help:set-up-your-agency)
+- [Set up your agency with Dela AI](help:set-up-your-agency)
 ', 'published', 30) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('services-and-prices', 'freelancer', 'article', '{}'::text[], 'profiles', '', 'Services and prices that win work', 'List the services you offer, who they are for and a price range. Services drive matching and show on your profile.', '## What this guide covers
 How to add, price and save your services.
@@ -1050,7 +1050,7 @@ Three to five clear services with honest price ranges.
 - [Write a proposal that wins](help:write-a-proposal)
 - [How matching works](help:how-matching-works)
 ', 'published', 7) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-payouts', 'freelancer', 'article', '{}'::text[], 'engagements', 'earnings', 'Set up payouts', 'Payouts go to your bank through Stripe. Set them up once on the Earnings page; DELA never sees your bank details.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-payouts', 'freelancer', 'article', '{}'::text[], 'engagements', 'earnings', 'Set up payouts', 'Payouts go to your bank through Stripe. Set them up once on the Earnings page; Dela AI never sees your bank details.', '## What this guide covers
 How to set up payouts and check they are ready.
 
 ## What it is
@@ -1063,7 +1063,7 @@ Accepted milestones are paid only once payouts are set up.
 1. Open **Earnings** in the menu.
 ![Earnings](shot:set-up-payouts/1.png)
 2. Click **Set up payouts with Stripe** and follow Stripe''s steps.
-3. Come back to DELA. The card updates by itself in a few seconds.
+3. Come back to Dela AI. The card updates by itself in a few seconds.
 4. If it does not, click **Check my payout status**.
 
 ## The goal
@@ -1074,7 +1074,7 @@ The card shows **Ready**.
 - **Paid to you** shows what you have received.
 
 ## Rules and common mistakes
-- Stripe asks for your bank and identity details. DELA never sees them.
+- Stripe asks for your bank and identity details. Dela AI never sees them.
 - The freelancer fee is taken from your payouts (see [Fees, minimums and refunds](help:fees-minimums-refunds)).
 
 ## If something goes wrong
@@ -1084,19 +1084,19 @@ The card shows **Ready**.
 - [Why a payout is waiting](help:payout-holds)
 - [Deliver work and get paid](help:deliver-a-milestone)
 ', 'published', 14) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-your-agency', 'freelancer', 'article', '{business}'::text[], 'guided_onboarding', '', 'Set up your agency with DELA', 'Six short screens set up your agency: DELA drafts your agency and owner profiles, you add your services and invite your team.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-your-agency', 'freelancer', 'article', '{business}'::text[], 'guided_onboarding', '', 'Set up your agency with Dela AI', 'Six short screens set up your agency: Dela AI drafts your agency and owner profiles, you add your services and invite your team.', '## What this guide covers
 The guided setup for a new agency owner.
 
 ## What it is
-Six screens, filled in by DELA and checked by you.
+Six screens, filled in by Dela AI and checked by you.
 
-[[flow: Tell DELA about your agency > What your agency does > Your agency''s services > You, the owner > Your team > Your agency is set up]]
+[[flow: Tell Dela AI about your agency > What your agency does > Your agency''s services > You, the owner > Your team > Your agency is set up]]
 
 ## Why you would use it
 It is the fastest way from a new Business plan to an agency ready for work.
 
 ## How to use it
-1. On Home, open **Set up your agency with DELA** and click **Let DELA set up my agency**.
+1. On Home, open **Set up your agency with Dela AI** and click **Let Dela AI set up my agency**.
 2. Describe your agency and click **Draft both profiles**.
 3. Check each screen and continue.
 4. On **Your team**, add your team members'' emails and click **Send invitations and finish**.
@@ -1108,43 +1108,43 @@ The last screen shows your agency as it appears on a proposal.
 - From the last screen, open **See the gigs that fit** to send your first agency proposal.
 
 ## Rules and common mistakes
-- DELA never invents facts. Check every word.
+- Dela AI never invents facts. Check every word.
 - Business details are asked when you send your first proposal or gig.
 
 ## If something goes wrong
 - **You stopped halfway:** Home offers to continue at the same step.
 
 ## Related
-- [Run your agency on DELA](help:run-your-agency)
+- [Run your agency on Dela AI](help:run-your-agency)
 - [Invite your team](help:invite-your-team)
 ', 'published', 31) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-your-firm', 'attorney', 'article', '{}'::text[], 'guided_onboarding', 'start', 'Set up your firm with DELA', 'Five short screens set up your firm and write your first document. DELA asks for your bar license only when you need it, for example to post a gig.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('set-up-your-firm', 'attorney', 'article', '{}'::text[], 'guided_onboarding', 'start', 'Set up your firm with Dela AI', 'Five short screens set up your firm and write your first document. Dela AI asks for your bar license only when you need it, for example to post a gig.', '## What this guide covers
 The guided setup for a new attorney, and what happens when the license is needed.
 
 ## What it is
-Five screens that DELA fills in and you check.
+Five screens that Dela AI fills in and you check.
 
-[[flow: Tell DELA about your firm > Your practice > What does your firm run on? > What would you like off your desk? > Your first document is ready]]
+[[flow: Tell Dela AI about your firm > Your practice > What does your firm run on? > What would you like off your desk? > Your first document is ready]]
 
 ## Why you would use it
 You go from a new account to a first document ready to delegate in a few minutes.
 
 ## How to use it
-1. Describe your firm on the first screen and click **Draft with DELA**.
+1. Describe your firm on the first screen and click **Draft with Dela AI**.
 2. Check **Your practice**, choose your tools on **What does your firm run on?** and continue.
 3. Pick a task under **Three tasks firms like yours hand off first**, or write your own, then click **Write my first document**.
 4. On **Your first document is ready**, choose **Open it**, **Find someone to do this** or **Do this later**.
-5. When you post a gig or message a freelancer, DELA asks for your license in **Add your bar license**. Fill it in and click **Send for the check**.
+5. When you post a gig or message a freelancer, Dela AI asks for your license in **Add your bar license**. Fill it in and click **Send for the check**.
 
 ## The goal
 Your firm is set up, your first document is written, and your gig goes live as soon as your license is verified.
 
 ## Use it to full capacity
 - A gig posted before your license is verified waits as "Ready to go live when your license is verified" and goes live by itself.
-- The firm draft and the first document are free of your DELA actions.
+- The firm draft and the first document are free of your Dela AI actions.
 
 ## Rules and common mistakes
-- DELA never invents facts about your firm. Check every word.
+- Dela AI never invents facts about your firm. Check every word.
 
 ## If something goes wrong
 - **You stopped halfway:** Home offers to continue at the same screen.
@@ -1220,8 +1220,8 @@ You check Work every day, answer invitations quickly and keep proposals flowing.
 - [Write a proposal that wins](help:write-a-proposal)
 - [Ask a question about a gig](help:gig-questions)
 ', 'published', 8) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('words-you-will-see', 'everyone', 'glossary', '{}'::text[], null, '', 'Words you will see in DELA', 'Plain meanings of the words DELA uses: gig, proposal, milestone, engagement, bench, match-ready, DELA actions and more.', '## What this guide covers
-The words used across DELA, in plain English.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('words-you-will-see', 'everyone', 'glossary', '{}'::text[], null, '', 'Words you will see in Dela AI', 'Plain meanings of the words Dela AI uses: gig, proposal, milestone, engagement, bench, match-ready, Dela AI actions and more.', '## What this guide covers
+The words used across Dela AI, in plain English.
 
 ## What it is
 A short glossary. Each word links to its guide where there is one.
@@ -1235,16 +1235,16 @@ Read any screen with confidence.
 3. **Agreement:** the contract for one job, signed by both sides.
 4. **Engagement:** a job in progress after the agreement is signed.
 5. **Milestone:** a paid part of an engagement. See [Pay and review work](help:pay-and-review-milestones).
-6. **DELA''s check:** DELA''s review of delivered work against the agreement.
+6. **Dela AI''s check:** Dela AI''s review of delivered work against the agreement.
 7. **Bench:** a list of trusted freelancers for repeat work. See [Your trusted bench](help:trusted-bench).
 8. **Match-ready:** a freelancer attorneys can find. See [Become match-ready](help:become-match-ready).
-9. **DELA actions:** your monthly allowance for the AI helpers. See [DELA actions and your usage](help:dela-actions-and-usage).
+9. **Dela AI actions:** your monthly allowance for the AI helpers. See [Dela AI actions and your usage](help:dela-actions-and-usage).
 10. **SOP, Workflow, Policy, Playbook:** the four document types. See [The Library and the four document types](help:library-and-document-types).
 11. **RACI:** who is Responsible, Accountable, Consulted and Informed for each step.
 12. **KPI:** a measure of whether a process works.
 
 ## The goal
-No word in DELA is unclear.
+No word in Dela AI is unclear.
 
 ## Use it to full capacity
 - Hover or tap the "?" next to a word on a screen for its meaning in place.
@@ -1253,10 +1253,10 @@ No word in DELA is unclear.
 - Fees and limits are explained in [Fees, minimums and refunds](help:fees-minimums-refunds) and [Plans and limits](help:plans-and-limits).
 
 ## If something goes wrong
-- Ask DELA what a word means.
+- Ask Dela AI what a word means.
 
 ## Related
-- [What DELA is](help:what-is-dela)
+- [What Dela AI is](help:what-is-dela)
 - [Plans and limits](help:plans-and-limits)
 ', 'published', 95) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('working-in-an-agency', 'agency_member', 'article', '{}'::text[], 'agency_team', '', 'For team members: working in an agency', 'As an agency team member you see the agencies you work with, the jobs assigned to you, and you set your weekly hours. Agency money is for the owner.', '## What this guide covers
@@ -1290,7 +1290,7 @@ Your hours are current and your assigned work is on track.
 - [The Work page](help:the-work-page)
 - [Invite your team](help:invite-your-team)
 ', 'published', 34) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('write-a-proposal', 'freelancer', 'article', '{}'::text[], 'flex_gigs', '', 'Write a proposal that wins', 'A proposal sets your price, timing, what is included and left out, and why you are right for the job. DELA can check it before you send.', '## What this guide covers
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('write-a-proposal', 'freelancer', 'article', '{}'::text[], 'flex_gigs', '', 'Write a proposal that wins', 'A proposal sets your price, timing, what is included and left out, and why you are right for the job. Dela AI can check it before you send.', '## What this guide covers
 Each part of the proposal form, the monthly allowance, and changing or withdrawing a proposal.
 
 ## What it is
@@ -1301,7 +1301,7 @@ Attorneys compare proposals side by side. A clear, complete proposal stands out.
 
 ## How to use it
 1. Open the gig from **Work** and scroll to **Your proposal**.
-2. Click **✦ Draft my proposal with DELA** for a first draft of every part except the price and the days, or fill in each part yourself. **✦ Let DELA help with qualifications** drafts that one part.
+2. Click **✦ Draft my proposal with Dela AI** for a first draft of every part except the price and the days, or fill in each part yourself. **✦ Let Dela AI help with qualifications** drafts that one part.
 3. Click **✦ Check my proposal** for a quick check ({num:ai.credits.proposal_check} action).
 4. Click **Save draft** to finish later, or send it.
 
@@ -1325,11 +1325,11 @@ Your proposal is sent, and the attorney has everything needed to choose you.
 - [Start free, subscribe when hired](help:free-until-hired)
 - [Ask a question about a gig](help:gig-questions)
 ', 'published', 11) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('your-firms-tools', 'attorney', 'article', '{}'::text[], 'tool_reading', '', 'Your firm''s tools, and how DELA learns them', 'Tell DELA which software your firm runs on. DELA reads each tool''s public help pages, so its drafts and gigs name the right buttons and steps.', '## What this guide covers
-Adding your tools and what DELA does with them.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('your-firms-tools', 'attorney', 'article', '{}'::text[], 'tool_reading', '', 'Your firm''s tools, and how Dela AI learns them', 'Tell Dela AI which software your firm runs on. Dela AI reads each tool''s public help pages, so its drafts and gigs name the right buttons and steps.', '## What this guide covers
+Adding your tools and what Dela AI does with them.
 
 ## What it is
-The card **Your firm''s tools** on your Profile lists the software your firm uses. For each one, DELA reads the product''s public help pages.
+The card **Your firm''s tools** on your Profile lists the software your firm uses. For each one, Dela AI reads the product''s public help pages.
 
 ## Why you would use it
 Documents and gigs that name the real screens in your tools, so freelancers can follow them.
@@ -1338,7 +1338,7 @@ Documents and gigs that name the real screens in your tools, so freelancers can 
 1. Open your Profile, tab **Firm & verification**, and find **Your firm''s tools**.
 2. Click **Add a tool**, choose it, and click **Add**.
 3. Not listed? Paste the product''s website and click **Add this tool**.
-4. Each tool shows whether DELA has read it. Click **Read again** after a big product update.
+4. Each tool shows whether Dela AI has read it. Click **Read again** after a big product update.
 
 ## The goal
 Every tool your firm uses is listed and read.
@@ -1354,7 +1354,7 @@ Every tool your firm uses is listed and read.
 - **A tool says "Needs you":** open it and follow what it asks.
 
 ## Related
-- [Set up your firm with DELA](help:set-up-your-firm)
+- [Set up your firm with Dela AI](help:set-up-your-firm)
 - [Create a document](help:create-a-document)
 ', 'published', 26) on conflict (slug) do nothing;
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('your-live-profile', 'freelancer', 'article', '{}'::text[], 'profiles', '', 'Your profile and how attorneys see it', 'Your profile is what attorneys read before they invite or hire you. Preview it as they see it, and know what stays private until you are hired.', '## What this guide covers
@@ -1376,7 +1376,7 @@ A clear profile wins invitations and proposals before you say a word.
 A profile that tells an attorney, in one minute, what you do, for whom and at what price.
 
 ## Use it to full capacity
-- Use the "✦" helpers to draft your summary, experience and education. DELA uses only what you give it.
+- Use the "✦" helpers to draft your summary, experience and education. Dela AI uses only what you give it.
 - Add work samples and articles to show your work.
 - Ask past clients for reviews (see [Ask past clients for reviews](help:past-client-reviews)).
 
@@ -1419,7 +1419,7 @@ No card on Home: your workspace is complete.
 - **The email''s step is already done:** Home says so and shows what is next.
 
 ## Related
-- [What DELA is](help:what-is-dela)
+- [What Dela AI is](help:what-is-dela)
 - [Notifications and emails](help:notifications-and-emails)
 ', 'published', 24) on conflict (slug) do nothing;
 

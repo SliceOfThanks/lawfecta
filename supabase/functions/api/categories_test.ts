@@ -196,7 +196,7 @@ Deno.test("Talent: a category finds everyone in it and below it; free words also
   assertEquals([card.verification, card.availability, card.reviews.count, card.photo_url, "photo_file" in card], [(await one("select verification_state v from side_profiles where person_id = $1 and side = 'freelancer'", [fNurse.id])).v, "available", 0, "", false]);
   await pool.query(`update member_profiles set body = body || jsonb_build_object('photo_file', 'profiles/' || person_id || '/photo-' || gen_random_uuid() || '.png') where person_id = $1 and side = 'freelancer'`, [fNurse.id]);
   const withPic = ((await t("category=p39")).body.people as Array<Record<string, any>>).find((p) => p.person_id === fNurse.id)!;
-  assert(String(withPic.photo_url).startsWith("https://storage.test/get/profiles/") && !("photo_file" in withPic), "a DELA photo comes as a signed link");
+  assert(String(withPic.photo_url).startsWith("https://storage.test/get/profiles/") && !("photo_file" in withPic), "a Dela AI photo comes as a signed link");
   assertEquals((await t("category=s99999")).body.reason, "category_gone", "a category that is not on the website is said so");
   assertEquals(ids(await t("category=drop%20table")).length, all.length, "a key that is not a category key is ignored");
   assertEquals((await call("GET", "/talent?category=p39", fNurse.token)).status, 403, "freelancers do not search Talent");
@@ -526,7 +526,7 @@ Deno.test("bookmarks live in the website's own bookmark table: save, list, filte
   favs403 = false;
   // Remove
   assertEquals((await call("POST", "/bookmarks/set", att.token, { person: fFamily.id, on: false })).body.bookmarked, false);
-  assertEquals([favs.length, (await call("GET", "/bookmarks", att.token)).body.people], [2, []], "only DELA's own bookmark row was deleted");
+  assertEquals([favs.length, (await call("GET", "/bookmarks", att.token)).body.people], [2, []], "only Dela AI's own bookmark row was deleted");
   assertEquals((await call("GET", "/bookmarks?notes=1", att.token)).body.notes.items, {}, "with the bookmark gone, its tags and note are not shown");
   assertEquals((await one("select note from bookmark_notes where owner_id = $1 and person_id = $2", [att.id, fFamily.id])).note, "Great with deadlines.", "and they are kept, so they come back if the member bookmarks the freelancer again");
   assertEquals((await call("POST", "/bookmarks/set", att.token, { person: fFamily.id, on: false })).body.duplicate, true);
@@ -619,7 +619,7 @@ Deno.test("the website listing gets categories only when the setting is on", asy
   await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
 });
 
-Deno.test("step 69: community. Discussions inside DELA by audience, articles on the profile, Recent activity on Home", async () => {
+Deno.test("step 69: community. Discussions inside Dela AI by audience, articles on the profile, Recent activity on Home", async () => {
   const get = (path: string, m: M) => call("GET", path, m.token).then((r) => r.body);
   const post = (path: string, m: M, body: Record<string, unknown>) => call("POST", path, m.token, body).then((r) => r.body);
   // Off until the switch is on
@@ -694,7 +694,7 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     const signIn = (plan: string) => pool.query("select dela_audit('member', $1, 'sign_in', 'session', 'test', $2::jsonb, '')", [fNurse.id, JSON.stringify({ side: "freelancer", bd_plan_id: plan, plan_mapped: true })]);
     await signIn("3");
     const teamPlan = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
-    assertEquals([teamPlan.articles_write, teamPlan.articles_min_plan, teamPlan.articles_upgrade], ["", "Plus", "/account/upgrade"], "DELA Plus but website Free: told to upgrade on the website");
+    assertEquals([teamPlan.articles_write, teamPlan.articles_min_plan, teamPlan.articles_upgrade], ["", "Plus", "/account/upgrade"], "Dela AI Plus but website Free: told to upgrade on the website");
     const edFree = await get("/profile", fNurse);
     assertEquals([edFree.articles_on, edFree.articles_write, edFree.articles_min_plan, edFree.articles_upgrade], [true, "", "Plus", "/account/upgrade"], "the editor card follows the website plan too");
     await signIn("7");
@@ -709,7 +709,7 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
       { post_id: "20", data_id: "15", user_id: String(fNurse.bd), post_status: "1", post_title: "Five intake mistakes", post_content: "<p>The first one is skipping the conflict check.</p>", post_live_date: "20261118090000" },
       { post_id: "21", data_id: "7", user_id: String(fFamily.bd), post_status: "1", post_title: "10% off the first project", post_content: "Call 512-555-0199", post_promo: "FIRST10", post_expire_date: "20991231", post_live_date: "20261119090000" },
       { post_id: "22", data_id: "7", user_id: String(fFamily.bd), post_status: "1", post_title: "Expired offer", post_content: "", post_expire_date: "20200101", post_live_date: "20261120090000" },
-      { post_id: "23", data_id: "15", user_id: "424242", post_status: "1", post_title: "From someone not in DELA", post_content: "", post_live_date: "20261120090000" },
+      { post_id: "23", data_id: "15", user_id: "424242", post_status: "1", post_title: "From someone not in Dela AI", post_content: "", post_live_date: "20261120090000" },
       { post_id: "24", data_id: "15", user_id: String(fNone.bd), post_status: "0", post_title: "A draft", post_content: "", post_live_date: "20261120090000" }];
     feedCalls = 0;
     const feed = await get("/community/feed", att);

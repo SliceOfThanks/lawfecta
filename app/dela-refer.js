@@ -13,7 +13,7 @@
     own_code: "You cannot use your own invite code.",
     too_late: "Invites can only be saved by new members, within the first days after joining.",
     already_claimed: "You have already saved who invited you.",
-    pick_a_side: "Pick the side you will use DELA on.",
+    pick_a_side: "Pick the side you will use Dela AI on.",
     blocked: "Refer and earn is not available on your account. Contact the Lawfecta Team.",
     no_code: "Enter the invite code.",
     signed_out: "Your sign in ended. Refresh the page.",
@@ -96,7 +96,7 @@
     if (boot.route !== "here") {
       // The card simply stays out of the way; the page explains
       if (view === "card") return hide();
-      var title = "Refer and earn is coming soon", text = "Soon you can invite people to Lawfecta and earn credit for DELA. We will let you know when it opens.";
+      var title = "Refer and earn is coming soon", text = "Soon you can invite people to Lawfecta and earn credit for Dela AI. We will let you know when it opens.";
       if (conflict) { title = "Two website logins in this browser"; text = D.LOGIN_CONFLICT_TEXT.join(" "); }
       else if (boot.route === "signed_out") { title = "Log in to refer and earn"; text = "Refer and earn is part of your Lawfecta account."; }
       else if (boot.route === "paused") { title = "Refer and earn is paused"; text = boot.message || REASONS.paused; }
@@ -147,7 +147,7 @@
       var btn = h("button", { class: "small", type: "button" }, "Copy link");
       btn.addEventListener("click", function () { copyText(c.link, btn); });
       var mail = "mailto:?subject=" + encodeURIComponent("Join me on Lawfecta") + "&body=" +
-        encodeURIComponent("I use Lawfecta and think you would like it. Join with my link and we both get credit for DELA: " + c.link);
+        encodeURIComponent("I use Lawfecta and think you would like it. Join with my link and we both get credit for Dela AI: " + c.link);
       return h("div", null,
         data.codes.length > 1 ? h("div", { class: "small muted", style: "font-weight:700;margin-top:6px", text: D.SIDE[c.side] + " link" }) : null,
         h("div", { class: "linkbox" }, input, btn, view === "page" ? h("a", { class: "btn small ghost", href: mail, style: "background:transparent;color:var(--brand)" }, "Email it") : null));
@@ -235,7 +235,7 @@
       var head = h("div", { class: "rhead" },
         h("div", { class: "eyebrow", text: "Refer and earn" }),
         h("h2", { text: giveGet() }),
-        h("p", { class: "small", text: "Invite people to Lawfecta. When they stay on a paid plan, you both get credit for DELA." }));
+        h("p", { class: "small", text: "Invite people to Lawfecta. When they stay on a paid plan, you both get credit for Dela AI." }));
       var bodyEl = h("div", { class: "rbody" });
       put(bodyEl, claimBox(false));
       if (data.blocked) bodyEl.appendChild(h("p", { class: "notice bad", text: REASONS.blocked }));
@@ -254,7 +254,7 @@
       wrap.appendChild(h("div", { class: "hero" },
         h("div", { class: "eyebrow", text: "Refer and earn" }),
         h("h2", { text: giveGet() }),
-        h("p", { text: "Share your link with attorneys and freelancers you know. When someone joins with it and stays on a paid plan for " + r.hold_days + " days, you both get credit for DELA." })));
+        h("p", { text: "Share your link with attorneys and freelancers you know. When someone joins with it and stays on a paid plan for " + r.hold_days + " days, you both get credit for Dela AI." })));
       if (data.environment !== "live") wrap.appendChild(h("p", { class: "notice", text: "Staging copy: test data only." }));
       put(wrap, claimBox(true));
       put(wrap, mine());
@@ -271,13 +271,13 @@
       wrap.appendChild(h("div", { class: "card" }, h("h2", { text: "How it works" }), h("ol", { class: "howto" },
         h("li", null, h("i", { text: "1" }), h("span", { text: "Share your link. It opens a page that says you invited them." })),
         h("li", null, h("i", { text: "2" }), h("span", { text: "They join Lawfecta and save your invite on their dashboard." })),
-        h("li", null, h("i", { text: "3" }), h("span", { text: "After " + r.hold_days + " days on a paid plan, you both get credit for DELA plans." })))));
+        h("li", null, h("i", { text: "3" }), h("span", { text: "After " + r.hold_days + " days on a paid plan, you both get credit for Dela AI plans." })))));
 
       wrap.appendChild(h("div", { class: "card" }, h("h2", { text: "Your credit" }),
         h("div", { class: "rstat" },
           h("div", null, h("span", { class: "small muted", text: "Attorney side" }), h("b", { text: D.money(data.credit.attorney || 0) })),
           h("div", null, h("span", { class: "small muted", text: "Freelancer side" }), h("b", { text: D.money(data.credit.freelancer || 0) }))),
-        h("p", { class: "small muted", text: "Credit is ready to use on DELA plans when DELA opens. Credit on each side stays on that side." })));
+        h("p", { class: "small muted", text: "Credit is ready to use on Dela AI plans when Dela AI opens. Credit on each side stays on that side." })));
 
       var list = h("div", { class: "card" }, h("h2", { text: "People you invited" }));
       if (!data.made.length) list.appendChild(h("p", { class: "muted", text: "Nobody yet. When someone saves your invite, they show up here." }));
@@ -291,9 +291,9 @@
       wrap.appendChild(h("div", { class: "card" }, h("h2", { text: "The rules" }), h("ul", { class: "terms" },
         h("li", { text: "Credit is earned when the person you invited has been on a paid Lawfecta plan for " + r.hold_days + " days. If they leave the paid plan before then, the wait starts again." }),
         h("li", { text: "New members save an invite within " + r.claim_window_days + " days of joining. Existing members cannot be referred." }),
-        h("li", { text: "Credit is for DELA plans. It is not cash, it is never paid out, and it cannot be moved to someone else." }),
+        h("li", { text: "Credit is for Dela AI plans. It is not cash, it is never paid out, and it cannot be moved to someone else." }),
         h("li", { text: "Your Attorney side and your Freelancer side each keep their own credit. Up to " + D.money(r.cap_cents) + " of referral credit per side each year." }),
-        h("li", { text: "Unused credit expires " + r.expiry_months + " months after DELA opens." }),
+        h("li", { text: "Unused credit expires " + r.expiry_months + " months after Dela AI opens." }),
         h("li", { text: "You cannot refer yourself or another account of yours. Invites that break the rules are removed, and credit from them is taken back." }),
         h("li", { text: "Rewards are only for inviting people to a Lawfecta membership. They are never for referring a client, a case or any legal matter." }),
         h("li", { text: "Lawfecta may change or end Refer and earn. Credit you already earned stays." }))));
@@ -331,7 +331,7 @@
     var friend = b.ok ? amountFor(b.friend_cents.attorney, b.friend_cents.freelancer) : "";
     var title = b.ok ? b.name + " invited you to Lawfecta" : "Join Lawfecta";
     var text = b.ok
-      ? "Lawfecta connects solo attorneys with freelance legal professionals. Join, then save " + b.name + "'s invite on your dashboard. Once you have been on a paid plan for a while, you get " + friend + " in welcome credit for DELA."
+      ? "Lawfecta connects solo attorneys with freelance legal professionals. Join, then save " + b.name + "'s invite on your dashboard. Once you have been on a paid plan for a while, you get " + friend + " in welcome credit for Dela AI."
       : (ref ? "This invite link is not active, but you can still join Lawfecta." : "Lawfecta connects solo attorneys with freelance legal professionals.");
     var actions = member
       ? h("div", null, h("p", { text: "You are already a Lawfecta member, so this invite is for someone new. You have your own invite links to share." }), h("a", { class: "btn pill-white", href: pagePath }, "Go to Refer and earn"))
@@ -341,7 +341,7 @@
       b.ok ? h("div", { class: "card" }, h("h2", { text: "What happens next" }), h("ol", { class: "howto" },
         h("li", null, h("i", { text: "1" }), h("span", { text: "Join Lawfecta with the button above. This browser remembers your invite." })),
         h("li", null, h("i", { text: "2" }), h("span", { text: "On your dashboard, the Refer and earn card asks who invited you. Pick your side and save." })),
-        h("li", null, h("i", { text: "3" }), h("span", { text: "Stay on a paid plan and you both get credit for DELA." })))) : null));
+        h("li", null, h("i", { text: "3" }), h("span", { text: "Stay on a paid plan and you both get credit for Dela AI." })))) : null));
   }
 
   D.refer = { render: render };

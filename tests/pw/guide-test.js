@@ -115,7 +115,7 @@ async function makeMember(bd, side, plan) {
     await guide(p).getByLabel("By email").check();
 
     // A typed question
-    await guide(p).getByLabel("Ask the DELA guide a question").fill("Should I apply to this one?");
+    await guide(p).getByLabel("Ask the Dela AI guide a question").fill("Should I apply to this one?");
     await guide(p).getByRole("button", { name: "Ask", exact: true }).click();
     t = await waitFor(p, "Start with the first one");
     ok(/Free answers left today: \d+/.test(t), "freelancer: a free answer, and how many are left today");
@@ -126,17 +126,17 @@ async function makeMember(bd, side, plan) {
     t = await text(p);
     ok(!t.includes("new gig fits you"), "freelancer: Not for me hides that gig from the guide");
     await guide(p).getByRole("button", { name: "Pause the guide for a day" }).click();
-    t = await waitFor(p, "Paused. DELA opens it again tomorrow");
+    t = await waitFor(p, "Paused. Dela AI opens it again tomorrow");
     ok(await guide(p).getByRole("button", { name: "Open the guide" }).isVisible(), "freelancer: pausing closes the guide, with a way back");
     await guide(p).getByRole("button", { name: "Open the guide" }).click();
     await p.waitForTimeout(500);
-    ok(!(await text(p)).includes("Paused. DELA opens it again"), "freelancer: Open the guide brings it back");
+    ok(!(await text(p)).includes("Paused. Dela AI opens it again"), "freelancer: Open the guide brings it back");
     await s.ctx.close();
 
     s = await open(browser, "DELA-App", FL, "&tab=home", 390); p = s.page;
     await guide(p).locator(".guide-msg").first().waitFor();
     const clip = await p.evaluate(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelector(".top .brand span"); return b ? b.scrollWidth - b.clientWidth : 0; });
-    ok(clip <= 1, "freelancer: the DELA label in the top bar is not cut off on a phone (" + clip + ")");
+    ok(clip <= 1, "freelancer: the Dela AI label in the top bar is not cut off on a phone (" + clip + ")");
     const w = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: window.innerWidth }));
     ok(w.page <= w.vw + 1, "freelancer: the guide fits a 390-pixel phone (" + w.page + " of " + w.vw + ")");
     await s.ctx.close();
@@ -148,26 +148,26 @@ async function makeMember(bd, side, plan) {
     t = await waitFor(p, "Agency profile", 15000);
     t = await waitFor(p, "Still missing:");
     ok(t.includes("a headline") && t.includes("the states you serve"), "agency owner: the agency profile says what is missing");
-    await dela(p).getByLabel("Tell DELA about your agency").fill("Four paralegals in Austin doing family law discovery and case files for small firms. We use Clio.");
-    await dela(p).getByRole("button", { name: "✦ Let DELA draft it" }).click();
-    await waitFor(p, "DELA filled in the boxes");
-    ok((await dela(p).getByLabel("Headline").inputValue()).includes("Family law support team"), "agency owner: DELA drafts the headline and the rest");
+    await dela(p).getByLabel("Tell Dela AI about your agency").fill("Four paralegals in Austin doing family law discovery and case files for small firms. We use Clio.");
+    await dela(p).getByRole("button", { name: "✦ Let Dela AI draft it" }).click();
+    await waitFor(p, "Dela AI filled in the boxes");
+    ok((await dela(p).getByLabel("Headline").inputValue()).includes("Family law support team"), "agency owner: Dela AI drafts the headline and the rest");
     t = await text(p);
-    ok(!t.includes("DELA asks:") && !t.includes("Still missing:") && t.includes("Complete."), "agency owner: with every box filled, no leftover question or missing line (re-test 2026-11-09)");
+    ok(!t.includes("Dela AI asks:") && !t.includes("Still missing:") && t.includes("Complete."), "agency owner: with every box filled, no leftover question or missing line (re-test 2026-11-09)");
     await dela(p).getByRole("button", { name: "Save the agency profile" }).click();
     t = await waitFor(p, "Saved.");
     ok(t.includes("Complete."), "agency owner: the saved agency profile says Saved. and Complete.");
     // Launch review item 15: the prices DELA drafted are still there after saving (the form shows only title and description)
     const svc = (await sql("select body->'services'->0 as s from agency_profiles order by updated_at desc limit 1"))[0].s;
-    ok(svc && Number(svc.price_min_cents) === 30000 && Number(svc.price_max_cents) === 90000, "agency owner: saving keeps the prices DELA drafted: " + JSON.stringify(svc));
+    ok(svc && Number(svc.price_min_cents) === 30000 && Number(svc.price_max_cents) === 90000, "agency owner: saving keeps the prices Dela AI drafted: " + JSON.stringify(svc));
     await s.ctx.close();
 
     // ---------- Log in as the attorney ----------
     s = await open(browser, "DELA-App", ATT, "&tab=home"); p = s.page;
-    t = await waitFor(p, "First, tell DELA about your firm", 15000);
-    await guide(p).getByRole("button", { name: "Tell DELA about my firm" }).click();
+    t = await waitFor(p, "First, tell Dela AI about your firm", 15000);
+    await guide(p).getByRole("button", { name: "Tell Dela AI about my firm" }).click();
     t = await waitFor(p, "Your firm profile for documents", 10000);
-    ok(t.includes("Help me describe my firm"), "attorney: a new firm is asked about itself first, with DELA's help to describe it");
+    ok(t.includes("Help me describe my firm"), "attorney: a new firm is asked about itself first, with Dela AI's help to describe it");
     await dela(p).getByLabel("Describe your firm", { exact: false }).first().fill("Two attorneys doing family law in Texas; we use Clio.");
     await dela(p).getByRole("button", { name: "✦ Help me describe my firm" }).click();
     await dela(p).getByRole("button", { name: "Use all suggestions" }).click();
@@ -190,7 +190,7 @@ async function makeMember(bd, side, plan) {
     await sql(`insert into playbooks (org_id, title, status, current_version, approved_version, completeness, doc_type, request_id, created_by)
       select dela_side_org(${person(ATT)}, 'attorney'), 'Guide test: Respond to a new inquiry', 'approved', 1, 1, 100, 'sop', 'gpw2', ${person(ATT)} where not exists (select 1 from playbooks where request_id = 'gpw2'); select 1`);
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=home`);
-    t = await waitFor(p, "is approved. DELA can find the steps", 15000);
+    t = await waitFor(p, "is approved. Dela AI can find the steps", 15000);
     await Promise.all([p.waitForURL(/tab=library&pb=/), guide(p).getByRole("button", { name: "Find steps to hand off" }).click()]);
     ok(true, "attorney: an approved playbook leads to handing off steps (opens the document)");
 
@@ -206,7 +206,7 @@ async function makeMember(bd, side, plan) {
     await sql("insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = 1 and not exists (select 1 from staff_roles s where s.person_id = people.id and s.role = 'owner')");
     s = await open(browser, "DELA-Admin", 1, "&tab=control"); p = s.page;
     await dela(p).getByRole("tab", { name: "Overview" }).first().click();
-    t = await waitFor(p, "DELA guide", 15000);
+    t = await waitFor(p, "Dela AI guide", 15000);
     t = await waitFor(p, "Members who saw it");
     ok(t.includes("Gig alerts sent today") && t.includes("Pick a first task"), "owner: the Overview shows the guide's numbers and steps");
     await s.ctx.close();

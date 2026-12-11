@@ -181,7 +181,7 @@ Deno.test("AI is down: nothing saved, credits given back", async () => {
   aiDown = false;
 });
 
-Deno.test("Fix 2026-11-19: an answer DELA cannot read saves nothing and the DELA actions are given back", async () => {
+Deno.test("Fix 2026-11-19: an answer Dela AI cannot read saves nothing and the Dela AI actions are given back", async () => {
   const used = async () => (await pool.query("select coalesce(sum(used),0)::int u, coalesce(sum(reserved),0)::int r from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [owner.id])).rows[0];
   const before = await used();
   aiBroken = true;
@@ -190,7 +190,7 @@ Deno.test("Fix 2026-11-19: an answer DELA cannot read saves nothing and the DELA
   assertEquals([r.body.ok, r.body.reason, r.body.code], [false, "ai_failed", "bad_request"], JSON.stringify(r.body));
   assertEquals((await pool.query("select count(*)::int n from playbooks where request_id = 'c-broken'")).rows[0].n, 0, "nothing saved");
   const after = await used();
-  assertEquals([after.u - before.u, after.r], [0, 0], "no DELA action was used or left reserved for an answer that was thrown away");
+  assertEquals([after.u - before.u, after.r], [0, 0], "no Dela AI action was used or left reserved for an answer that was thrown away");
 });
 
 Deno.test("Fix 2026-11-19: someone who may not create here is refused before the AI runs", async () => {
@@ -198,7 +198,7 @@ Deno.test("Fix 2026-11-19: someone who may not create here is refused before the
   const r = await call("POST", "/playbooks/create", outsider.token, { org_id: org, request_id: "c-outsider", description: "Billing at month end" });
   assertEquals([r.body.ok, r.body.reason], [false, "not_allowed"], JSON.stringify(r.body));
   assertEquals(sent.length, asked, "the AI was not asked");
-  assertEquals((await pool.query("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [outsider.id])).rows[0].u, 0, "and no DELA action was used");
+  assertEquals((await pool.query("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [outsider.id])).rows[0].u, 0, "and no Dela AI action was used");
 });
 
 Deno.test("chat: questions answered, changes become suggestions, review points protected", async () => {
@@ -232,13 +232,13 @@ Deno.test("comments with a suggested change, decided by the author or the admini
   for (const a of ["created_ai", "ai_filled", "approved", "suggestion_made", "suggestion_accepted", "suggestion_rejected"]) assert(actions.includes(a), "activity log has " + a);
 });
 
-Deno.test("a file alone is enough for DELA to draft a playbook (Stacey's test 2026-11-05)", async () => {
+Deno.test("a file alone is enough for Dela AI to draft a playbook (Stacey's test 2026-11-05)", async () => {
   const f = (await pool.query(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, check_state, text_chars, uploaded_by, side, request_id, no_client_info_ticked_at)
     values ($1, gen_random_uuid(), 1, true, 'intake-process.docx', 'docx', 100, 'test/' || gen_random_uuid(), 'ready', 'clear', 40, $2, 'attorney', 'f-only', now()) returning id`, [org, owner.id])).rows[0].id;
   await pool.query("insert into file_texts (file_id, body) values ($1, 'Step 1: run the conflict check. Step 2: send the letter.')", [f]);
   const r = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "c-file-only", description: "", file_ids: [f] });
   assertEquals(r.body.ok, true);
-  assertEquals(r.body.questions.length, 2, "DELA drafted it and asks its questions");
+  assertEquals(r.body.questions.length, 2, "Dela AI drafted it and asks its questions");
   const prompt = String(sent.at(-1).messages.at(-1).content);
   assert(prompt.includes("run the conflict check") && prompt.includes("no description"), "the AI got the file");
   const got = await call("GET", "/playbooks/get?id=" + r.body.id, owner.token);
@@ -366,7 +366,7 @@ Deno.test("export dates use Lawfecta's time zone, not UTC (Stacey's test 2026-11
 
 Deno.test("exports: Word, Markdown, CSV, HTML and PDF, with version and date", async () => {
   const w = await call("POST", "/playbooks/export", owner.token, { id: pb, format: "docx", request_id: "x1" });
-  assert(w.body.name.startsWith("DELA - New client intake - v"), "file name has the title and version");
+  assert(w.body.name.startsWith("Dela AI - New client intake - v"), "file name has the title and version");
   const files = unzipSync(Uint8Array.from(atob(w.body.b64), (ch) => ch.charCodeAt(0)));
   const doc = strFromU8(files["word/document.xml"]);
   assert(doc.includes("New client intake") && doc.includes("Run the conflict check"), "the Word file holds the playbook");
@@ -445,7 +445,7 @@ Deno.test("step 76: the administrator connects the firm's Scribe account, editor
   assertEquals(list.body.ok, true);
   assertEquals(list.body.guides.map((g: any) => g.name), ["File a motion in the court portal", "Open a new matter"]);
   assertEquals([list.body.guides[0].steps, list.body.guides[0].team, list.body.guides[0].description, list.body.total, list.body.more], [3, "Operations", "From draft to filed copy", 2, false]);
-  assert(scribeCalls.at(-1)!.url.includes("type=scribe") && scribeCalls.at(-1)!.key === SCRIBE_KEY, "DELA asks Scribe for guides only, with the firm's key");
+  assert(scribeCalls.at(-1)!.url.includes("type=scribe") && scribeCalls.at(-1)!.key === SCRIBE_KEY, "Dela AI asks Scribe for guides only, with the firm's key");
   assert(scribeCalls.every((c) => c.url.startsWith("https://public-api.scribehow.com/")), "the key only ever goes to Scribe's own address");
   const found = await call("GET", "/scribe/guides" + q + "&q=" + encodeURIComponent("new matter"), editor.token);
   assertEquals([found.body.guides.length, found.body.guides[0].name, found.body.searched], [1, "Open a new matter", true]);
@@ -619,7 +619,7 @@ Deno.test("step 45: a document the member may not read is left out and named, ev
   await pool.query("update settings set value = '3' where key = 'ai.chat_context_documents'");
 });
 
-Deno.test("step 45: DELA's one question comes back apart from the text, and its choices are only words", async () => {
+Deno.test("step 45: Dela AI's one question comes back apart from the text, and its choices are only words", async () => {
   const r = await call("POST", "/ai/chat/send", owner.token, { content: "Please ask me what you need", request_id: "w-ask", chat_id: wsChat, doc_ids: [pb] });
   assertEquals(r.body.ask, { question: "Which matters does this cover?", choices: ["New matters only", "All open matters"] });
   assertEquals(r.body.reply.content, "Here is a start.\n\nWhich matters does this cover?", "the stored answer reads as text, with no CHOICES line");
@@ -630,9 +630,9 @@ Deno.test("step 45: DELA's one question comes back apart from the text, and its 
 Deno.test("step 45: a draft created from a chat stays linked to it, for the chat's owner only", async () => {
   const before = (await pool.query("select saved_at from ai_chats where id = $1", [wsChat])).rows[0].saved_at;
   assertEquals(before, null);
-  const d = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "w-from", description: "Me: How we open a new family law matter\n\nDELA: Here is a start.", from_chat: wsChat });
+  const d = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "w-from", description: "Me: How we open a new family law matter\n\nDela AI: Here is a start.", from_chat: wsChat });
   assertEquals([d.body.ok, d.body.from_chat], [true, true], JSON.stringify(d.body));
-  const again = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "w-from", description: "Me: How we open a new family law matter\n\nDELA: Here is a start.", from_chat: wsChat });
+  const again = await call("POST", "/playbooks/create", owner.token, { org_id: org, request_id: "w-from", description: "Me: How we open a new family law matter\n\nDela AI: Here is a start.", from_chat: wsChat });
   assertEquals(again.body.id, d.body.id, "two clicks make one draft");
   assertEquals((await call("GET", "/ai/chat?id=" + wsChat, owner.token)).body.workspace.drafts.map((x: any) => x.id), [d.body.id], "the chat lists its draft");
   assertEquals((await call("GET", "/playbooks/from-chat?id=" + d.body.id, owner.token)).body.chat?.chat_id, wsChat, "the draft names its chat");
@@ -652,7 +652,7 @@ Deno.test("step 46: guidance reaches the AI only as approved lines, in one marke
     "Firm guidance, approved by the firm's Library administrator:\n- Ask who confirms missing documents.\n\nThis member's own preferences:\n- Numbered steps.\n\n");
 });
 
-Deno.test("step 46: firm guidance is proposed, then approved by the administrator; only then does DELA get it", async () => {
+Deno.test("step 46: firm guidance is proposed, then approved by the administrator; only then does Dela AI get it", async () => {
   // The editor works in the owner's firm from here on: their workspace is the firm, as for firm staff. (Until now the
   // editor was a guest in the owner's Library with a firm of their own.)
   await pool.query("update side_profiles set org_id = $1 where person_id = $2 and side = 'attorney'", [org, editor.id]);

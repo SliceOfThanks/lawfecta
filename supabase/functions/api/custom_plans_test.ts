@@ -116,8 +116,8 @@ Deno.test("never more than the standard fee, and the standard fee again after th
 Deno.test("a website plan linked to it gives the plan at sign-in, and takes it away when the website plan changes", async () => {
   const link = async (b: Record<string, unknown>) => (await call("POST", "/admin/custom-plans/link", owner.token, { code, ...b })).body.data;
   const taken = (await one("select bd_plan_id from plans where bd_plan_id is not null limit 1"))?.bd_plan_id;
-  if (taken) assertEquals((await link({ bd_plan_id: taken, base_code: "att_plus" })).reason, "bd_plan_in_use", "a website plan that already gives a DELA plan is left alone");
-  assertEquals((await link({ bd_plan_id: BD_PLAN, base_code: "fl_plus" })).reason, "bad_plan", "the DELA plan must be of the same side");
+  if (taken) assertEquals((await link({ bd_plan_id: taken, base_code: "att_plus" })).reason, "bd_plan_in_use", "a website plan that already gives a Dela AI plan is left alone");
+  assertEquals((await link({ bd_plan_id: BD_PLAN, base_code: "fl_plus" })).reason, "bad_plan", "the Dela AI plan must be of the same side");
   assertEquals((await call("POST", "/admin/custom-plans/link", support.token, { code, bd_plan_id: BD_PLAN, base_code: "att_plus" })).status, 403);
   const l = await link({ bd_plan_id: BD_PLAN, base_code: "att_plus" });
   assertEquals([l.ok, Number(l.plan.bd_plan_id), l.plan.base_name], [true, BD_PLAN, "Attorney Plus"]);

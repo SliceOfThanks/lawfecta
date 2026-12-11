@@ -61,7 +61,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     let out: unknown = "";
     if (body.response_format && system.includes("legal operations tool")) out = { client_info: false, kinds: [] };
     else if (system.includes("You review messages members send")) out = /privately/i.test(user) ? { off_platform: true, kinds: ["off_platform"], insights: [] } : { off_platform: false, kinds: [], insights: ["Replies quickly"] };
-    else if (system.includes("You read the transcript of one meeting")) out = { summary: "They agreed the intake checklist and a start date.\nThe freelancer sends a proposal.", next_steps: ["Freelancer sends a proposal", "Attorney shares the intake form in DELA"],
+    else if (system.includes("You read the transcript of one meeting")) out = { summary: "They agreed the intake checklist and a start date.\nThe freelancer sends a proposal.", next_steps: ["Freelancer sends a proposal", "Attorney shares the intake form in Dela AI"],
       off_platform: /venmo/i.test(user), kinds: /venmo/i.test(user) ? ["payment_outside"] : [], quote: /venmo/i.test(user) ? "you can just pay me on Venmo" : "" };
     else if (system.includes("suggesting next steps after a meeting")) out = { steps: [{ who: "freelancer", text: "Send a proposal" }, { who: "attorney", text: "Update the gig budget" }] };
     else if (system.includes("drafting a reply for the member")) return Response.json({ model: body.model, choices: [{ message: { content: "Thanks, Monday works for me." } }], usage: { prompt_tokens: 5, completion_tokens: 5 } });
@@ -223,7 +223,7 @@ Deno.test("the room: waits for Vectera without a key; with it, each person gets 
 });
 
 // Step 25 (Stacey 2026-11-13: "Just use VideoSDK"): the room is made on VideoSDK and joined inside DELA
-Deno.test("VideoSDK: a room per meeting, joined inside DELA by the two people only, and signed reports of who joined", async () => {
+Deno.test("VideoSDK: a room per meeting, joined inside Dela AI by the two people only, and signed reports of who joined", async () => {
   const requeue = async () => {
     await pool.query("update meetings set room_status = 'pending', room_ref = '', room_url_attorney = '', room_url_freelancer = '' where id = $1", [meeting]);
     await pool.query("update jobs set status = 'queued', attempts = 0 where kind = 'meeting_tick' and payload->>'meeting_id' = $1 and payload->>'kind' = 'room'", [meeting]);
@@ -261,7 +261,7 @@ Deno.test("VideoSDK: a room per meeting, joined inside DELA by the two people on
   assertEquals((await call("GET", "/meetings/join?id=" + meeting, fl.token)).body.reason, "room_not_open", "the room is closed until shortly before the meeting");
   await pool.query("update meetings set start_at = now() + interval '5 minutes', end_at = now() + interval '35 minutes' where id = $1", [meeting]);
   const mine = (await call("GET", "/meetings?id=" + meeting, fl.token)).body.meetings[0];
-  assertEquals(mine.join_url, "dela:join", "the meeting card gets the mark that the room opens inside DELA");
+  assertEquals(mine.join_url, "dela:join", "the meeting card gets the mark that the room opens inside Dela AI");
   const jf = (await call("GET", "/meetings/join?id=" + meeting, fl.token)).body;
   const ja = (await call("GET", "/meetings/join?id=" + meeting, att.token)).body;
   assertEquals([jf.ok, jf.room, jf.api_key, jf.role, jf.script], [true, "abcd-efgh-ijkl", "vsdk-test-key", "freelancer", "https://sdk.videosdk.live/rtc-js-prebuilt/0.3.43/rtc-js-prebuilt.js"], JSON.stringify(jf));
@@ -285,8 +285,8 @@ Deno.test("VideoSDK: a room per meeting, joined inside DELA by the two people on
   assertEquals((await one("select attendance from meetings where id = $1", [meeting])).attendance, "unverified", "an unknown participant does not count");
   await hook(joined(ja.participant));
   assertEquals((await one("select attendance from meetings where id = $1", [meeting])).attendance, "evidence_received", "both people joined: attendance has evidence");
-  assertEquals((await hook({ webhookType: "participant-joined", data: { meetingId: "no-such-room", participantId: "x" } })).body.ignored, true, "a room DELA does not know is ignored");
-  assertEquals((await hook({ webhookType: "recording-started", data: { meetingId: "abcd-efgh-ijkl" } })).body.ignored, true, "reports DELA did not ask for are ignored");
+  assertEquals((await hook({ webhookType: "participant-joined", data: { meetingId: "no-such-room", participantId: "x" } })).body.ignored, true, "a room Dela AI does not know is ignored");
+  assertEquals((await hook({ webhookType: "recording-started", data: { meetingId: "abcd-efgh-ijkl" } })).body.ignored, true, "reports Dela AI did not ask for are ignored");
   const evs = (await pool.query("select action, actor from meeting_events where meeting_id = $1 and action like 'room_%' order by id", [meeting])).rows as Array<Record<string, any>>;
   assertEquals(evs.map((e) => e.action), ["room_session_started", "room_participant_joined", "room_participant_joined", "room_participant_joined"]);
   assertEquals([evs[1].actor, evs[2].actor, evs[3].actor], [fl.id, null, att.id], "the record says who joined");
@@ -297,7 +297,7 @@ Deno.test("VideoSDK: a room per meeting, joined inside DELA by the two people on
 });
 
 // Step 25 part 2 (Stacey's answers of 2026-11-13): text only, both agree, either stops, 90 days, the AI reads once, the team opens only flagged ones
-Deno.test("transcripts: only with both people's agreement, stopped by either, kept 90 days, read once by DELA's AI, opened by the team only when flagged", async () => {
+Deno.test("transcripts: only with both people's agreement, stopped by either, kept 90 days, read once by Dela AI, opened by the team only when flagged", async () => {
   videosdkKey = "vsdk-test-key"; videosdkSecret = "vsdk-test-secret";
   await pool.query("update meetings set consent_attorney_at = null, consent_freelancer_at = null, start_at = now() - interval '5 minutes', end_at = now() + interval '25 minutes' where id = $1", [meeting]);
   await pool.query("update feature_switches set state = 'everyone' where key = 'ai_generation'");
@@ -340,7 +340,7 @@ Deno.test("transcripts: only with both people's agreement, stopped by either, ke
   await worker(1);
   const kept = await row();
   assertEquals([kept.status, kept.has_body, kept.flag_state], ["collected", true, "open"], JSON.stringify(kept));
-  assert(kept.summary.includes("intake checklist"), "DELA's AI wrote the summary");
+  assert(kept.summary.includes("intake checklist"), "Dela AI wrote the summary");
   const days = (new Date(kept.delete_after).getTime() - Date.now()) / 86400000;
   assert(days > 89 && days < 91, "kept until 90 days after the meeting ends: " + days);
   // Both people read it on the meeting card; they never see the team's flag
@@ -416,7 +416,7 @@ Deno.test("consent, reschedule once with one update, and a late cancel", async (
   assertEquals([c.ok, c.late], [true, true], "within 2 hours counts as late");
 });
 
-Deno.test("follow-up: both confirm they met, attendance is verified and DELA suggests next steps", async () => {
+Deno.test("follow-up: both confirm they met, attendance is verified and Dela AI suggests next steps", async () => {
   const slots = (await call("GET", `/meetings/slots?gig=${gig}&freelancer=${fl.id}&length=45`, att.token)).body.slots as string[];
   const h = (await call("POST", "/meetings/hold", att.token, { gig_id: gig, freelancer: fl.id, start_at: slots[0], length: 45, request_id: "f1" })).body;
   await call("POST", "/meetings/confirm", att.token, { id: h.id });

@@ -53,7 +53,7 @@ The SOP's **Linked checklist** card shows your checklist with its version and nu
 - Attach the same checklist to a gig. See [Add a checklist to a gig](help:add-a-checklist-to-a-gig).
 
 ## Rules and common mistakes
-- **Never put sensitive data in a checklist.** No Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. See [What never goes in DELA](help:sensitive-data).
+- **Never put sensitive data in a checklist.** No Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. See [What never goes in Dela AI](help:sensitive-data).
 - A checklist has a most number of items and a longest item, set by Lawfecta. The page shows both.
 - An SOP cannot be approved while its linked checklist is still a draft.
 - A checklist stays a checklist. Another playbook cannot be turned into one.
@@ -72,4 +72,4 @@ The SOP's **Linked checklist** card shows your checklist with its version and nu
 - [Add a checklist to a gig](help:add-a-checklist-to-a-gig)
 - [Assign work to your team](help:team-work)
 - [Find your way around the Library](help:find-your-way-around-the-library)
-- [What never goes in DELA](help:sensitive-data)
+- [What never goes in Dela AI](help:sensitive-data)

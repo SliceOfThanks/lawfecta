@@ -16,7 +16,7 @@ begin
   perform t_ok((select count(*) from library_area_catalog where default_enabled) = 12, 'all twelve start enabled');
   perform t_ok((select string_agg(key, ',' order by sort) from library_area_catalog) = 'client_intake,matter_management,legal_research_drafting,billing,firm_operations,people_training,marketing,technology_security,discovery_litigation,filings_deadlines,transactions_closings,risk_compliance', 'the twelve in Stacey''s order, the eight older keys kept');
   perform t_ok((select string_agg(label, '|' order by sort) from library_area_catalog) = 'Client intake & engagement|Matter management|Legal research & drafting|Billing & finance|Firm operations|HR & training|Marketing & business development|IT & systems|Discovery & litigation|Filings & deadlines|Transactions & closings|Risk & compliance', 'the twelve names as the screens show them');
-  perform t_ok(not exists (select 1 from library_area_catalog where description = '' or examples = ''), 'every area has a definition and examples for DELA');
+  perform t_ok(not exists (select 1 from library_area_catalog where description = '' or examples = ''), 'every area has a definition and examples for Dela AI');
   perform t_ok((select state from feature_switches where key = 'library_areas') = 'off', 'the switch starts off');
 
   insert into people (bd_member_id, display_name) values (1090901, 'Ana Admin') returning id into own;
@@ -100,7 +100,7 @@ begin
   r := dela_pb_area_set(ed, 'attorney', pb, 'billing', t);
   perform t_ok(r->>'reason' = 'stale' and r->>'area_key' = 'matter_management', 'stale returns the saved area');
   r := dela_pb_area_set(ed, 'attorney', pb, 'billing', null, 'ai');
-  perform t_ok(r->>'reason' = 'manual_kept' and r->>'area_key' = 'matter_management', 'DELA never replaces a person''s choice');
+  perform t_ok(r->>'reason' = 'manual_kept' and r->>'area_key' = 'matter_management', 'Dela AI never replaces a person''s choice');
   -- Fix (AI review 2026-12-09): a carried area (from "New playbook") never replaces an area the playbook has, also with
   -- no change time, and the database itself refuses it (the check runs under the row lock)
   r := dela_pb_area_set(ed, 'attorney', pb, 'billing', null, 'carried');

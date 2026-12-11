@@ -217,7 +217,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     if (system.includes("public profile of a legal support agency")) return dj({ headline: "Family law support team for small Texas firms", summary: "We are a team of paralegals who prepare discovery responses, organize case files and draft documents for attorney review. We work in Clio and Microsoft 365 and answer within one business day.",
       practice_areas: ["Family law"], services: [{ title: "Discovery responses", description: "Drafted and organized for attorney review", price_min_cents: 30000, price_max_cents: 90000 }], tools: ["Clio", "Microsoft 365"], states_served: ["TX"], questions: ["Which counties do you file in?"] });
     // Step 13: the DELA guide answers a typed question and may point at a button on offer
-    if (system.includes("You are the DELA guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
+    if (system.includes("You are the Dela AI guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
     if (system.includes("Suggest a fair settlement")) return dj({ release_cents: 15000, why: "The draft arrived; the exhibit list is still open." });
     if (system.includes("draft a decision")) return dj({ summary: "Half of the final packet was delivered.", terms: ["Deliverables: petition draft; exhibit list"], release_cents: 15000, why: "One of two parts.", note: "Half to each of you." });
     if (system.includes("suggesting what the member")) return Response.json({ model: body.model, choices: [{ message: { content: "- Answer the open question\n- Book a call" } }], usage: { prompt_tokens: 5, completion_tokens: 5 } });
@@ -232,7 +232,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
     // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
     // example: the first two items are "Matter set up", the rest "Intake packet ready for review"
-    if (system.startsWith("You are DELA, helping an attorney turn the freelancer's part of a checklist")) {
+    if (system.startsWith("You are Dela AI, helping an attorney turn the freelancer's part of a checklist")) {
       if (ckMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
       const ids = [...String(body.messages.at(-1).content).matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
       const groups = [{ name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },

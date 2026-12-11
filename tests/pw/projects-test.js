@@ -165,7 +165,7 @@ const G = (n) => "00000000-0000-0000-0000-0000000003" + String(n).padStart(2, "0
     ok(table.bars.includes("1 of 3 milestones accepted") && table.rows.some((r) => r.includes("Avery Collins") && r.includes("1 of 3 accepted") && r.includes("Client two intake")), "each row shows the freelancer, the progress in words and the next milestone: " + table.rows[0]);
     // Step 40: the button names the next step when one waits on the attorney; otherwise it opens the engagement
     ok(table.acts.every((a) => /^(Pay milestone|Review deliverable|Sign agreement|View engagement) > (Pay milestone|Review deliverable|Sign agreement|View engagement): ./.test(a)) && !table.acts.some((a) => a.startsWith("View >")), "each engagement's button names its step and its job: " + table.acts.join(" | "));
-    ok(!t.includes("About projects.") && !t.includes("Ask DELA a question") && t.indexOf("Your gigs (") < t.indexOf("Needs your attention"), "Your gigs is first on the Overview; the About projects note and Home's Ask DELA box are not there (Stacey 2026-11-18)");
+    ok(!t.includes("About projects.") && !t.includes("Ask Dela AI a question") && t.indexOf("Your gigs (") < t.indexOf("Needs your attention"), "Your gigs is first on the Overview; the About projects note and Home's Ask Dela AI box are not there (Stacey 2026-11-18)");
     await dela(p).locator("#pj-tab-engagements").click();
     t = await waitFor(p, "Engagements (4)");
     const eacts = await inShadow(p, (root) => [...root.querySelectorAll("#pj-panel table.pj-table tbody td:last-child button")].map((x) => x.textContent));

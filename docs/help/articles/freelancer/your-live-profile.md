@@ -28,7 +28,7 @@ A clear profile wins invitations and proposals before you say a word.
 A profile that tells an attorney, in one minute, what you do, for whom and at what price.
 
 ## Use it to full capacity
-- Use the "✦" helpers to draft your summary, experience and education. DELA uses only what you give it.
+- Use the "✦" helpers to draft your summary, experience and education. Dela AI uses only what you give it.
 - Add work samples and articles to show your work.
 - Ask past clients for reviews (see [Ask past clients for reviews](help:past-client-reviews)).
 

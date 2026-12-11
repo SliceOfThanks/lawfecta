@@ -153,7 +153,7 @@ Deno.test("an article written on the website before is copied in once, with its 
 });
 
 let artId = "", version = 0, postId = "";
-Deno.test("a draft is kept in DELA only; two clicks make one article; no title is refused", async () => {
+Deno.test("a draft is kept in Dela AI only; two clicks make one article; no title is refused", async () => {
   sent.length = 0;
   assertEquals((await call("POST", "/articles/save", fl.token, { title: "  ", body: BODY, request_id: "d0" })).body.reason, "title_needed");
   const one1 = (await call("POST", "/articles/save", fl.token, { title: "Keeping the calendar", body: BODY + "\nWrite to me at fran@example.com", topic: "Practice Tips", request_id: "d1" })).body;
@@ -165,7 +165,7 @@ Deno.test("a draft is kept in DELA only; two clicks make one article; no title i
   assert(!one1.article.body.includes("fran@example.com"));
 });
 
-Deno.test("publish: a new Community Article on the website, with the HTML DELA built", async () => {
+Deno.test("publish: a new Community Article on the website, with the HTML Dela AI built", async () => {
   const r = (await call("POST", "/articles/save", fl.token, { id: artId, version, title: "Keeping the calendar <b>", body: BODY, topic: "Practice Tips", request_id: "d2", publish: true })).body;
   assert(r.ok && r.published, JSON.stringify(r).slice(0, 300));
   const c = sent.find((x) => x.path === "/api/v2/data_posts/create")!;
@@ -197,7 +197,7 @@ Deno.test("the profile page shows the article with its formatting, picture links
   const a = (p.articles ?? []).find((x: Record<string, string>) => x.title === "Keeping the calendar right");
   assert(a && a.body.includes("!video(") && a.body.includes("## Why the calendar slips"), JSON.stringify(p.articles ?? p).slice(0, 300));
   const old = (p.articles ?? []).find((x: Record<string, string>) => x.title === "Old article from the website");
-  assert(old && old.body.includes("## Part one"), "the copied article shows from DELA's copy too");
+  assert(old && old.body.includes("## Part one"), "the copied article shows from Dela AI's copy too");
 });
 
 Deno.test("pictures: PNG or JPG, public at a long address, only an article's own; too many is refused", async () => {
@@ -315,7 +315,7 @@ Deno.test("a Team change on the website keeps the member's own pictures", async 
   assert(m.body.includes("Deadlines often move") && m.body.includes("![my desk](" + png.ref + ")"), m.body);
 });
 
-Deno.test("the Lawfecta Team changes or hides an article on the website: DELA follows and never puts it back", async () => {
+Deno.test("the Lawfecta Team changes or hides an article on the website: Dela AI follows and never puts it back", async () => {
   const r = (await call("POST", "/articles/save", fl.token, { title: "Team test", body: BODY, request_id: "team", publish: true })).body;
   const post = posts.find((x) => x.post_id === String(r.article.bd_post_id))!;
   post.post_content = "<p>The Team took out a sentence. This is long enough to publish.</p>";
@@ -323,7 +323,7 @@ Deno.test("the Lawfecta Team changes or hides an article on the website: DELA fo
   const shown = (p1.articles ?? []).find((x: Record<string, string>) => x.title === "Team test");
   assert(shown && !shown.body && shown.text.includes("The Team took out"), "the profile shows the website's words: " + JSON.stringify(shown).slice(0, 200));
   const m = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === r.article.id);
-  assertEquals([m.status, m.body], ["published", "The Team took out a sentence. This is long enough to publish."], "DELA takes in the Team's version");
+  assertEquals([m.status, m.body], ["published", "The Team took out a sentence. This is long enough to publish."], "Dela AI takes in the Team's version");
   post.post_status = "0";
   sent.length = 0;
   const pub = (await call("POST", "/articles/save", fl.token, { id: m.id, version: m.version, title: "Team test", body: BODY, request_id: "team2" })).body;
@@ -497,7 +497,7 @@ Deno.test("refusals: the Team changed it while the editor was open, a publish al
   sent.length = 0;
   const w = (await call("POST", "/articles/save", fl.token, { id: r.article.id, version: r.article.version, title: "Open editor", body: BODY + "\nMine.", request_id: "oe2" })).body;
   assertEquals([w.reason, sent.length], ["website_changed", 0], "the Team's version is never overwritten");
-  assert(w.article.body.includes("The Team rewrote"), "DELA now holds the Team's version");
+  assert(w.article.body.includes("The Team rewrote"), "Dela AI now holds the Team's version");
   const d = (await call("POST", "/articles/save", fl.token, { title: "Busy", body: BODY, request_id: "busy" })).body;
   await pool.query("update member_articles set publishing_at = now() where id = $1", [d.article.id]);
   assertEquals((await call("POST", "/articles/state", fl.token, { id: d.article.id, action: "publish" })).body.reason, "publish_busy");
@@ -541,7 +541,7 @@ Deno.test("a member who moved to a plan without articles can still take down and
   }
 });
 
-Deno.test("Publish again checks for sensitive data, even in a version DELA never checked", async () => {
+Deno.test("Publish again checks for sensitive data, even in a version Dela AI never checked", async () => {
   const r = (await call("POST", "/articles/save", fl.token, { title: "Old text", body: BODY, request_id: "old1", publish: true })).body;
   await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "take_down" });
   // As if the text came in from the website (an older article, or a Team version)

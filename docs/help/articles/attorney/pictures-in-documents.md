@@ -7,7 +7,7 @@ kind: article
 switch: document_images
 screen: ""
 sort: 9
-summary: Add screenshots to the steps of an SOP, Workflow or Playbook. DELA finds names and numbers so you can blur them before saving.
+summary: Add screenshots to the steps of an SOP, Workflow or Playbook. Dela AI finds names and numbers so you can blur them before saving.
 ---
 ## What this guide covers
 How to add a picture, mark it up, blur private details, and keep pictures current.
@@ -21,7 +21,7 @@ A picture shows exactly where to click. Freelancers and new staff follow the ste
 ## How to use it
 1. In a document, click **🖼 Add image** on a step, or drop or paste a picture there.
 ![A step with a picture](shot:pictures-in-documents/1.png)
-2. In **Review image**, use **Box** and **Arrow** to point at what matters, and **Blur** to hide anything private. **Blur all flagged** blurs everything DELA found.
+2. In **Review image**, use **Box** and **Arrow** to point at what matters, and **Blur** to hide anything private. **Blur all flagged** blurs everything Dela AI found.
 3. Write a caption saying what to look at.
 4. Tick that the image has no client information, passwords or account numbers, and click **Save image**.
 
@@ -41,4 +41,4 @@ Each step that happens on a screen has a clear, safe picture.
 
 ## Related
 - [The quality check](help:quality-check)
-- [What never goes in DELA](help:sensitive-data)
+- [What never goes in Dela AI](help:sensitive-data)

@@ -14,7 +14,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 .tree ol{margin:4px 0 10px 0} .tree li{margin:2px 0}
 .nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
 .pics li{margin:4px 0}
-</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="37-library-roles.html">Previous</a> &nbsp; <a href="39-export-a-document.html">Next ›</a></span></p><h1>Add pictures to a document safely</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>DELA: Library and documents</span><b>Article title</b><span>Add pictures to a document safely</span><b>Short description</b><span>Add screenshots to the steps of an SOP, Workflow or Playbook. DELA finds names and numbers so you can blur them before saving.</span><b>For</b><span>Attorneys</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
+</style></head><body><main><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="37-library-roles.html">Previous</a> &nbsp; <a href="39-export-a-document.html">Next ›</a></span></p><h1>Add pictures to a document safely</h1><div class="card"><div class="fields"><b>Category</b><span>Attorney FAQs</span><b>Section</b><span>Dela AI: Library and documents</span><b>Article title</b><span>Add pictures to a document safely</span><b>Short description</b><span>Add screenshots to the steps of an SOP, Workflow or Playbook. Dela AI finds names and numbers so you can blur them before saving.</span><b>For</b><span>Attorneys</span></div></div><p><button class="copy" type="button" onclick="copyArticle()">Copy article</button><span class="copied" id="copied" role="status"></span></p><div class="card article" id="article"><h2>What this guide covers</h2>
 <p>How to add a picture, mark it up, blur private details, and keep pictures current.</p>
 <h2>What it is</h2>
 <p>Steps can have pictures, for example a screenshot of the screen where the step happens. Before a picture is saved, the <strong>Review image</strong> window lets you draw a <strong>Box</strong> or an <strong>Arrow</strong> and <strong>Blur</strong> anything private.</p>
@@ -23,7 +23,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <h2>How to use it</h2>
 <ol>
 <li>In a document, click <strong>🖼 Add image</strong> on a step, or drop or paste a picture there.<p><img src="../images/pictures-in-documents-1.png" data-src="https://ojshgsxgsypbywtqhkch.supabase.co/storage/v1/object/public/dela-code/3222ceb6b256eafdfbe42cdaec0ccbe353730f37/docs/images/help/pictures-in-documents/1.png" alt="A step with a picture" width="640"><br><em>A step with a picture</em></p></li>
-<li>In <strong>Review image</strong>, use <strong>Box</strong> and <strong>Arrow</strong> to point at what matters, and <strong>Blur</strong> to hide anything private. <strong>Blur all flagged</strong> blurs everything DELA found.</li>
+<li>In <strong>Review image</strong>, use <strong>Box</strong> and <strong>Arrow</strong> to point at what matters, and <strong>Blur</strong> to hide anything private. <strong>Blur all flagged</strong> blurs everything Dela AI found.</li>
 <li>Write a caption saying what to look at.</li>
 <li>Tick that the image has no client information, passwords or account numbers, and click <strong>Save image</strong>.</li>
 </ol>
@@ -46,7 +46,7 @@ a{color:var(--accent)} h1{font-size:28px;margin:8px 0 4px} .muted{color:var(--mu
 <h2>Related</h2>
 <ul>
 <li><strong>The quality check, RACI, KPIs and review dates</strong></li>
-<li><strong>What never goes in DELA (sensitive data)</strong></li>
+<li><strong>What never goes in Dela AI (sensitive data)</strong></li>
 </ul></div><div class="card"><b>Pictures in this article</b> (upload these in HelpCrunch if a pasted picture does not show)<ul class="pics"><li><a href="../images/pictures-in-documents-1.png" download>pictures-in-documents-1.png</a> (A step with a picture)</li></ul></div><p class="nav"><a href="../index.html">‹ All articles</a><span> <a href="37-library-roles.html">Previous</a> &nbsp; <a href="39-export-a-document.html">Next ›</a></span></p></main><script>
 function copyArticle(){var el=document.getElementById('article').cloneNode(true);el.querySelectorAll('img[data-src]').forEach(function(i){i.setAttribute('src',i.getAttribute('data-src'));i.removeAttribute('data-src');});var shown=document.getElementById('article');var done=function(){document.getElementById('copied').textContent='Copied. Paste it into the HelpCrunch article editor.';};
 try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([el.innerHTML],{type:'text/html'}),'text/plain':new Blob([shown.innerText],{type:'text/plain'})})]).then(done,fallback);return;}}catch(e){}

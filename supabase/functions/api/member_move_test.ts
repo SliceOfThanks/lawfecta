@@ -275,7 +275,7 @@ Deno.test("step 90b: try with three members: made, linked, an example for each a
   assertEquals([pe.plan_code, pe.plan_source], ["att_free", "bd"]);
   const doc = await one("select p.id, p.title, p.status, p.source_ref, p.approved_version, (select v.body from playbook_versions v where v.playbook_id = p.id and v.version = p.current_version) body from playbooks p where p.org_id = $1", [pe.org_id]);
   assertEquals([doc.title, doc.status, doc.source_ref, doc.approved_version], ["New client intake", "draft", "lawfecta_example", null], "one example, a draft, never approved for them");
-  assert(doc.body.steps.length === 7 && doc.body.steps.every((x: any) => x.basis === "proposed"), "every step is DELA's suggestion until the attorney confirms it");
+  assert(doc.body.steps.length === 7 && doc.body.steps.every((x: any) => x.basis === "proposed"), "every step is Dela AI's suggestion until the attorney confirms it");
   assertEquals((await one("select count(*)::int n from people where bd_member_id = $1", [NEW0 + 2])).n, 0, "a freelancer gets no workspace made ahead and no example");
   // The attorney's own page says what the document is
   const token = "ds_test_" + crypto.randomUUID();

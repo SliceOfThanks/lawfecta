@@ -1,6 +1,6 @@
 ---
 slug: draft-an-article-with-dela
-title: Draft a community article with DELA
+title: Draft a community article with Dela AI
 audience: freelancer
 wave: 7
 revised: 13
@@ -8,22 +8,22 @@ kind: article
 switch: fl_writing_help
 screen: ""
 sort: 13
-summary: Give DELA a topic and a few points of your own. It drafts a title and an article you can change and publish.
+summary: Give Dela AI a topic and a few points of your own. It drafts a title and an article you can change and publish.
 ---
 ## What this guide covers
-How to turn your own points into a community article, how to publish it, and what DELA will not write.
+How to turn your own points into a community article, how to publish it, and what Dela AI will not write.
 
 ## What it is
-**✦ Draft an article with DELA** sits in the **Your articles** card on your Profile page. You give a topic and a few points. DELA drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
+**✦ Draft an article with Dela AI** sits in the **Your articles** card on your Profile page. You give a topic and a few points. Dela AI drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
 
 ## Why you would use it
 - Published articles show on your profile under Articles, where attorneys see what you know.
 - Starting from your own points is faster than starting from a blank page.
-- The article stays yours: DELA adds no facts you did not give.
+- The article stays yours: Dela AI adds no facts you did not give.
 
 ## How to use it
 1. Open **Profile** and scroll down to the **Your articles** card.
-2. Click **✦ Draft an article with DELA**.
+2. Click **✦ Draft an article with Dela AI**.
 3. Type a **Topic**, for example how you keep a discovery calendar from slipping.
 4. Under **Your points**, type two to five points in your own words.
 5. Click **Write the draft**. The title and the article show in two boxes.
@@ -35,24 +35,24 @@ Your article is published on the Lawfecta website and shows on your profile unde
 
 ## Use it to full capacity
 - Write about what you do every week: a checklist, a tool you know well, a mistake you see often.
-- Give real points. DELA writes only from them, so three good points make a better article than a long topic.
+- Give real points. Dela AI writes only from them, so three good points make a better article than a long topic.
 - Click **Write it again** after you change your points.
 - A line that starts with ## is a heading. The article editor shows it as a heading.
 
 ## Rules and common mistakes
 - Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it.
 - No client names, client details or sensitive data, in your points or in the article.
-- An article is about how the work is done. It is not legal advice, and DELA will not write it as legal advice.
+- An article is about how the work is done. It is not legal advice, and Dela AI will not write it as legal advice.
 - No contact details or offers to work or pay outside Lawfecta.
-- The draft uses your DELA actions on Lawfecta's AI, and none on your own key.
-- DELA does not keep the draft until you click **Use this draft** and then **Save draft** or **Publish** in the editor.
+- The draft uses your Dela AI actions on Lawfecta's AI, and none on your own key.
+- Dela AI does not keep the draft until you click **Use this draft** and then **Save draft** or **Publish** in the editor.
 
 ## If something goes wrong
-- **"Give DELA a topic and at least two points of your own first":** the points are too short. Add more of your own words.
+- **"Give Dela AI a topic and at least two points of your own first":** the points are too short. Add more of your own words.
 - **The button is not there:** your membership on the Lawfecta website does not include articles yet.
-- **You have used this month's DELA actions:** write the article yourself, add your own AI key in Settings, or wait for the 1st of the month.
+- **You have used this month's Dela AI actions:** write the article yourself, add your own AI key in Settings, or wait for the 1st of the month.
 
 ## Related
-- [Write a community article in DELA](help:write-a-community-article)
+- [Write a community article in Dela AI](help:write-a-community-article)
 - [Your live profile](help:your-live-profile)
-- [DELA actions and your usage](help:dela-actions-and-usage)
+- [Dela AI actions and your usage](help:dela-actions-and-usage)

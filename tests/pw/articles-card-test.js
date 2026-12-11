@@ -85,8 +85,8 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     s = await open(browser, 2604, "", "tab=profile");
     p = s.page;
     t = await waitFor(p, "My articles");
-    ok(t.includes("DELA publishes them on the Lawfecta website") && await attr(p, "#pf-articles-write", "href") === null && await attr(p, "#pf-articles-manage", "id") === null, "editor on: Write an article is a DELA button, no website link");
-    ok(t.includes("How I organize a family law file") && t.includes("Written on the website before DELA had its editor"), "an article written on the website before is in the list");
+    ok(t.includes("Dela AI publishes them on the Lawfecta website") && await attr(p, "#pf-articles-write", "href") === null && await attr(p, "#pf-articles-manage", "id") === null, "editor on: Write an article is a Dela AI button, no website link");
+    ok(t.includes("How I organize a family law file") && t.includes("Written on the website before Dela AI had its editor"), "an article written on the website before is in the list");
     await dela(p).locator("#pf-articles-write").click();
     t = await waitFor(p, "Write an article");
     ok(p.url().includes("write=new"), "the address names the editor");
@@ -146,7 +146,7 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     ok(t.includes("How I organize a family law file") && !t.includes("Held by the Lawfecta Team"), "the article written on the website before is still in the list, not held");
     await dela(p).locator("#pf-articles-see").click();
     t = await waitFor(p, "Editing your profile");
-    ok(await attr(p, "#tp-article-write", "href") === null && t.includes("Manage my articles"), "the profile's Articles tab: DELA buttons");
+    ok(await attr(p, "#tp-article-write", "href") === null && t.includes("Manage my articles"), "the profile's Articles tab: Dela AI buttons");
     await dela(p).locator("#tp-article-write").click();
     t = await waitFor(p, "Write an article");
     ok(await attr(p, "#art-title", "id") === "art-title", "Write an article on the Articles tab opens the editor");

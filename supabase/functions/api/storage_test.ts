@@ -31,7 +31,7 @@ Deno.test("size: a normal answer with content-length is used as it is", async ()
 // Fix (Stacey 2026-12-10): the website keeps listing photos as WEBP, and DELA copies them into the dela-files bucket.
 // The bucket refused image/webp, so the copy failed and attorneys saw only the member's initial on the profile.
 // Every picture type the app writes into dela-files must be one the migrations allow there.
-Deno.test("bucket types: every profile picture type DELA stores is allowed in dela-files", async () => {
+Deno.test("bucket types: every profile picture type Dela AI stores is allowed in dela-files", async () => {
   const dir = new URL("../../migrations/", import.meta.url);
   const names = [];
   for await (const e of Deno.readDir(dir)) if (e.name.endsWith(".sql")) names.push(e.name);

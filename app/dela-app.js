@@ -233,7 +233,7 @@
   function tabsFor() {
     var sw = me.switches || {};
     if (me.side === "attorney") {
-      var a = [["home", "Home", "⌂"], ["delegate", sw.ai_generation ? "Ask DELA" : "Delegate", "✦"]];
+      var a = [["home", "Home", "⌂"], ["delegate", sw.ai_generation ? "Ask Dela AI" : "Delegate", "✦"]];
       if (sw.playbook_library) a.push(["library", "Library", "▥"]);
       if (sw.file_uploads) a.push(["files", "Files", "▤"]);
       a = a.concat([["projects", "Projects", "▣"], ["talent", "Talent", "◌"]]);
@@ -248,7 +248,7 @@
     var f = [["home", "Home", "⌂"]];
     // Step 108: freelancers have no Ask DELA page (Stacey 2026-12-04). An agency that hires keeps it, and the switch
     // fl_ask_page brings it back. DELA's help for a freelancer sits where they work: Profile, proposals, articles, Help.
-    if (askPageOn()) f.push(["ask", "Ask DELA", "✦"]);
+    if (askPageOn()) f.push(["ask", "Ask Dela AI", "✦"]);
     f = f.concat([["profile", "Profile", "☺"], ["work", "Work", "▣"], ["earnings", "Earnings", "$"]]);
     f.push(["notices", "Notifications", "◔"]);
     if (sw.meetings) f.push(["meetings", "Meetings", "◷"]);
@@ -266,7 +266,7 @@
 
   function show(node) { D.clear(app); app.appendChild(node); if (dockEl) D.clear(dockEl); }
   // Stacey 2026-11-12: the name at the top is Lawfecta in the new layout (DELA is the assistant inside it)
-  function brand() { return h("span", { class: "brand" }, D.logo(root), h("span", { text: (me && me.side && (me.switches || {}).new_layout) ? "LAWFECTA" : "DELA" })); }
+  function brand() { return h("span", { class: "brand" }, D.logo(root), h("span", { text: (me && me.side && (me.switches || {}).new_layout) ? "LAWFECTA" : "Dela AI" })); }
 
   // ---------- Screens before sign in ----------
 
@@ -279,14 +279,14 @@
   }
 
   function signedOut(expired) {
-    return frame(expired ? "Your sign in ended" : "Log in to use DELA",
-      expired ? "For your security, DELA signs you out after a while. Refresh the page to keep going." : "DELA is part of your Lawfecta account. Log in, then come back to this page.",
+    return frame(expired ? "Your sign in ended" : "Log in to use Dela AI",
+      expired ? "For your security, Dela AI signs you out after a while. Refresh the page to keep going." : "Dela AI is part of your Lawfecta account. Log in, then come back to this page.",
       expired ? h("button", { onclick: function () { location.reload(); } }, "Refresh") : h("a", { class: "btn", href: loginUrl }, "Log in to Lawfecta"));
   }
 
   function denied(reason) {
     if (reason === "closed") return frame("This account is closed", "Contact the Lawfecta Team if you think this is a mistake.");
-    return frame("DELA is not open for your account yet", "DELA is opening to members in stages. We will let you know as soon as it is ready for you.");
+    return frame("Dela AI is not open for your account yet", "Dela AI is opening to members in stages. We will let you know as soon as it is ready for you.");
   }
 
   // ---------- Signed in ----------
@@ -309,7 +309,7 @@
 
   function header() {
     bar = h("div", { class: "top" }, brand());
-    if (boot.staging || me.environment !== "live") bar.appendChild(h("span", { class: "badge stage", title: "This copy of DELA is in test mode. Test data only.", text: "Test site" }));
+    if (boot.staging || me.environment !== "live") bar.appendChild(h("span", { class: "badge stage", title: "This copy of Dela AI is in test mode. Test data only.", text: "Test site" }));
     bar.appendChild(h("span", { class: "grow" }));
     if ((me.sides || []).length > 1) {
       var seg = h("div", { class: "seg", role: "group", "aria-label": "Switch workspace" });
@@ -436,7 +436,7 @@
   }
   function pageTitle(g) {
     var all = g.main.concat(g.second, g.account, g.foot), hit = all.filter(function (t) { return t[0] === tab; })[0];
-    return hit ? hit[1] : PAGE_NAMES[tab] || "DELA";
+    return hit ? hit[1] : PAGE_NAMES[tab] || "Dela AI";
   }
   // Pages that live inside another menu item, and the row of choices shown at the top of both
   var SUBNAV = { talent: [["talent", "Find talent"], ["services", "Services"], ["promotions", "Promotions"]], library: [["library", "Documents"], ["files", "Files"]], projects: [["projects", "Projects"], ["teamwork", "Team work"]], ai: [["ai", "Settings"], ["subscription", "Subscription"]] };
@@ -469,7 +469,7 @@
   }
   function sidebar(g) {
     var folded = localPref("side.folded");
-    var s = h("nav", { class: "nl-side" + (folded ? " mini" : ""), "aria-label": "DELA sections" });
+    var s = h("nav", { class: "nl-side" + (folded ? " mini" : ""), "aria-label": "Dela AI sections" });
     s.appendChild(h("div", { class: "nl-brand" }, D.logo(root, 32), h("b", { text: "LAWFECTA" })));
     g.main.forEach(function (t) { s.appendChild(navItem(t, folded)); });
     if (g.second.length) { s.appendChild(h("div", { class: "nl-sep" })); g.second.forEach(function (t) { s.appendChild(navItem(t, folded)); }); }
@@ -571,7 +571,7 @@
   // More shows as the open item, and tapping another destination closes the sheet and goes there.
   function openMore(g) {
     if (moreOpen) { closeMore(true); return; }
-    var head = h("b", { tabindex: "-1", text: WORKSPACE[me.side] || "DELA" });
+    var head = h("b", { tabindex: "-1", text: WORKSPACE[me.side] || "Dela AI" });
     var sheet = h("div", { class: "nl-sheet", role: "dialog", "aria-modal": "true", "aria-label": "More" }, h("div", { class: "nl-grab", "aria-hidden": "true" }),
       h("div", { class: "nl-sheethead" }, head, h("button", { class: "nl-x", type: "button", "aria-label": "Close menu", onclick: function () { closeMore(true); } }, icon("close"))));
     // Step 109: a phone has no sidebar, so the DELA actions meter is the first thing in this menu
@@ -608,7 +608,7 @@
     head.focus();
   }
   function bottomBar(g) {
-    var n = h("nav", { class: "nl-bar", "aria-label": "DELA sections" });
+    var n = h("nav", { class: "nl-bar", "aria-label": "Dela AI sections" });
     g.main.forEach(function (t) {
       n.appendChild(h("button", { type: "button", "aria-current": t[0] === tab ? "page" : null, onclick: function () { goTab(t[0]); } }, icon(ICON_FOR[t[0]] || "chev"), h("span", { text: t[1] })));
     });
@@ -619,7 +619,7 @@
   }
   function headerNew(g) {
     bar = h("div", { class: "top" }, brand(), dwCrumb(h("span", { class: "where" }), pageTitle(g)));
-    if (boot.staging || me.environment !== "live") bar.appendChild(h("span", { class: "badge stage", title: "This copy of DELA is in test mode. Test data only.", text: "Test site" }));
+    if (boot.staging || me.environment !== "live") bar.appendChild(h("span", { class: "badge stage", title: "This copy of Dela AI is in test mode. Test data only.", text: "Test site" }));
     bar.appendChild(h("span", { class: "grow" }));
     if ((me.sides || []).length > 1) {
       var seg = h("div", { class: "seg nl-seg", role: "group", "aria-label": "Switch workspace" });
@@ -707,7 +707,7 @@
     // The old bottom bar (switch new_layout off) keeps the items it had: "Meetings" is a menu item of the new layout only,
     // because an eighth item does not fit a narrow phone. The old layout reaches meetings from "Your meetings" in the Inbox.
     var list = tabsFor().filter(function (t) { return t[0] !== "meetings" && t[0] !== "notices"; });
-    var n = h("nav", { class: "nav" + (list.length > 7 ? " many" : ""), "aria-label": "DELA sections" });
+    var n = h("nav", { class: "nav" + (list.length > 7 ? " many" : ""), "aria-label": "Dela AI sections" });
     list.forEach(function (t) {
       n.appendChild(h("button", { "aria-current": t[0] === tab ? "page" : null, onclick: function () { tab = t[0]; draw(); } }, h("i", { "aria-hidden": "true", text: t[2] }), t[1]));
     });
@@ -733,11 +733,11 @@
       return h("tr", null, h("td", { text: D.featLabel(e) }), h("td", { text: D.limitText(e) }));
     });
     return h("div", { class: "card" },
-      h("div", { class: "row" }, h("h2", { text: "Your DELA plan: " + (s ? s.plan_name : "") }), me.claim_trial ? h("span", { class: "badge", text: "Trial" }) : s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
+      h("div", { class: "row" }, h("h2", { text: "Your Dela AI plan: " + (s ? s.plan_name : "") }), me.claim_trial ? h("span", { class: "badge", text: "Trial" }) : s && s.plan_source === "staff_grant" ? h("span", { class: "badge", text: "Set by the Lawfecta Team" }) : null),
       claimTrialNote(me.claim_trial),
       me.trial && me.trial.on && me.trial.active ? h("div", { class: "notice ok", text: "Your free trial gives you Pro features until " + D.date(me.trial.ends_at) + ". After that you keep everything you made, on your own plan." }) : null,
       h("div", { class: "scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "What you get" }), h("th", { text: "Right now" }))), h("tbody", null, rows))),
-      h("p", { class: "muted small", style: "margin-top:10px", text: "Your DELA plan comes from your Lawfecta directory plan. Change or pay for it in your Lawfecta account." }));
+      h("p", { class: "muted small", style: "margin-top:10px", text: "Your Dela AI plan comes from your Lawfecta directory plan. Change or pay for it in your Lawfecta account." }));
   }
 
   function ent(key) { return (me.entitlements || []).filter(function (e) { return e.key === key; })[0]; }
@@ -769,13 +769,13 @@
 
   // ---------- Step 13: the DELA guide, a proactive chat at the top of the Dashboard ----------
   var GUIDE_ERR = {
-    guide_cap: "You used today's free guide answers. Ask DELA on its own page, or come back tomorrow.",
+    guide_cap: "You used today's free guide answers. Ask Dela AI on its own page, or come back tomorrow.",
     looks_like_client_info: "That looks like client details. Leave them out and ask again.",
     ai_off: "The guide cannot answer questions right now. The buttons above still work.",
     ai_failed: "The guide could not answer right now. Try again in a minute.",
     ai_unclear: "The guide could not give a clear answer. Try asking another way.",
     already_answered: "That question was already sent. Type it again to ask once more.",
-    guide_off: "The DELA guide is off right now.",
+    guide_off: "The Dela AI guide is off right now.",
   };
   // ---------- Step 15: Home in the compact workspace ----------
   // One profile box (what is missing, and what still stands between the member and invitations), what needs attention,
@@ -966,7 +966,7 @@
       if (guided) acts.insertBefore(h("button", { class: "blue", type: "button", id: "home-start", onclick: function () {
         if (me.start.dismissed) { me.start.dismissed = false; api.post("/start/step", { reopen: true }).catch(function () { /* the page opens either way */ }); }
         startAuto = true; goTab("start");
-      } }, me.start.started && !me.start.dismissed ? "Continue with DELA: step " + Math.min(me.start.step || 1, me.start.steps || 5) + " of " + (me.start.steps || 5) : att ? "Let DELA set up my firm" : me.start.agency ? "Let DELA set up my agency" : "Let DELA fill in my profile"), acts.firstChild);
+      } }, me.start.started && !me.start.dismissed ? "Continue with Dela AI: step " + Math.min(me.start.step || 1, me.start.steps || 5) + " of " + (me.start.steps || 5) : att ? "Let Dela AI set up my firm" : me.start.agency ? "Let Dela AI set up my agency" : "Let Dela AI fill in my profile"), acts.firstChild);
       // Step 96c: an agency owner who finished the path but skipped a screen is offered that screen here too
       var agSk = !guided && startOn() && me.start && me.start.agency && me.start.done ? (me.start.skipped || []).filter(function (k) { return k >= 2 && k <= 5; }) : [];
       if (agSk.length) {
@@ -1027,13 +1027,13 @@
     if (me.start.done) {
       var nm = START_STEPS_ATT[sk[0] - 1][0];
       var c1 = hcard("One thing left from Get started");
-      c1.appendChild(h("div", { class: "hgap" }, h("p", { text: "You skipped \"" + nm + "\". " + (sk[0] === 3 ? "With your tools, DELA names them in the steps it writes." : sk[0] === 4 ? "One task, and DELA writes the document for it." : "Freelancers and DELA's documents use your practice areas and states.") }),
+      c1.appendChild(h("div", { class: "hgap" }, h("p", { text: "You skipped \"" + nm + "\". " + (sk[0] === 3 ? "With your tools, Dela AI names them in the steps it writes." : sk[0] === 4 ? "One task, and Dela AI writes the document for it." : "Freelancers and Dela AI's documents use your practice areas and states.") }),
         h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start-skipped", onclick: open(sk[0]) }, "Open \"" + nm + "\""))));
       return c1;
     }
-    var c = hcard("Set up your firm with DELA");
-    c.appendChild(h("div", { class: "hgap" }, h("p", { text: "Tell DELA about your firm, tap the tools you use, and get your first document. About three minutes." }),
-      h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start", onclick: open(null) }, me.start.started && !me.start.dismissed ? "Continue with DELA: step " + Math.min(me.start.step || 1, 5) + " of 5" : "Let DELA set up my firm"))));
+    var c = hcard("Set up your firm with Dela AI");
+    c.appendChild(h("div", { class: "hgap" }, h("p", { text: "Tell Dela AI about your firm, tap the tools you use, and get your first document. About three minutes." }),
+      h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start", onclick: open(null) }, me.start.started && !me.start.dismissed ? "Continue with Dela AI: step " + Math.min(me.start.step || 1, 5) + " of 5" : "Let Dela AI set up my firm"))));
     return c;
   }
   function attentionRows(hm) {
@@ -1112,7 +1112,7 @@
         var sub = (x.other_name || "") + (nx ? ". Milestone " + nx.seq + (nx.due_date ? " " + dueWords(nx.due_date, nx.status, true) : "") : "") + ".";
         return hrow({ title: x.gig_title, sub: sub, flag: nx && isOverdue(nx.due_date, nx.status) ? "Overdue" : null, badge: b[0], tone: b[1], go: function () { openGig(x.gig_id); } });
       })));
-    } else inner.appendChild(h("p", { class: "hsub", text: att ? "No active projects yet. Post a gig from Projects, or ask DELA to plan a task." : "No active projects yet." }));
+    } else inner.appendChild(h("p", { class: "hsub", text: att ? "No active projects yet. Post a gig from Projects, or ask Dela AI to plan a task." : "No active projects yet." }));
     return c;
   }
   function statusLine(hm) {
@@ -1144,11 +1144,11 @@
   // (Lawfecta's key, a daily number); they are separate from the DELA actions the Ask DELA page uses.
   function askBox() {
     var att = me.side === "attorney", sw = me.switches || {};
-    var c = hcard("Ask DELA"), inner = h("div", { class: "hgap" });
+    var c = hcard("Ask Dela AI"), inner = h("div", { class: "hgap" });
     c.appendChild(inner);
-    var openAsk = askPageOn() ? h("button", { class: "linkish", type: "button", onclick: function () { goTab(att ? "delegate" : "ask"); } }, "Open Ask DELA") : null;
+    var openAsk = askPageOn() ? h("button", { class: "linkish", type: "button", onclick: function () { goTab(att ? "delegate" : "ask"); } }, "Open Ask Dela AI") : null;
     if (!sw.onboarding_widget) { if (openAsk) inner.appendChild(openAsk); else return null; return c; }
-    inner.appendChild(h("p", { class: "hsub", text: "DELA is getting ready..." }));
+    inner.appendChild(h("p", { class: "hsub", text: "Dela AI is getting ready..." }));
     function mark(kind, step, ref) { return api.post("/guide/mark", { kind: kind, step: step || "", ref: ref || "", request_id: newId() }).catch(function () { return null; }); }
     function drawAsk(g) {
       D.clear(inner);
@@ -1165,7 +1165,7 @@
         })));
       }
       var q = h("input", { type: "text", maxlength: "1000", id: "home-ask-q", placeholder: att ? "For example: What can I delegate this week?" : "For example: How do I get more invitations?" });
-      var qLabel = h("label", { class: "hmini", "for": "home-ask-q", text: "Ask DELA a question" });
+      var qLabel = h("label", { class: "hmini", "for": "home-ask-q", text: "Ask Dela AI a question" });
       var send = h("button", { class: "send", type: "button", "aria-label": "Send" }, icon("send"));
       var answer = h("div", { "aria-live": "polite" });
       var leftText = function (n) { return n > 0 ? n + " free " + (n === 1 ? "answer" : "answers") + " remaining today." : GUIDE_ERR.guide_cap; };
@@ -1193,12 +1193,12 @@
       }
       inner.appendChild(left);
       // The count of DELA actions is said once, in the banner at the top of the page (review item 7)
-      if (g.replies_left > 0) inner.appendChild(h("p", { class: "hsub", text: "Questions asked here are free and do not use your DELA actions." + (att && sw.ai_generation ? " Planning a task uses DELA actions." : "") }));
-      else if (att && sw.ai_generation) inner.appendChild(h("p", { class: "hsub", text: "Planning a task uses DELA actions." }));
+      if (g.replies_left > 0) inner.appendChild(h("p", { class: "hsub", text: "Questions asked here are free and do not use your Dela AI actions." + (att && sw.ai_generation ? " Planning a task uses Dela AI actions." : "") }));
+      else if (att && sw.ai_generation) inner.appendChild(h("p", { class: "hsub", text: "Planning a task uses Dela AI actions." }));
       var links = h("div", { class: "hacts" });
       if (openAsk) links.appendChild(openAsk);
       // Pausing suggestions is a preference: it lives on the Settings page, under "Suggestions and alerts"
-      links.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { tab = "ai"; settingsJump = "set-alerts"; draw(); } }, g.paused ? "DELA suggestions are paused" : "DELA suggestion settings"));
+      links.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { tab = "ai"; settingsJump = "set-alerts"; draw(); } }, g.paused ? "Dela AI suggestions are paused" : "Dela AI suggestion settings"));
       inner.appendChild(links);
     }
     function load() { api.get("/guide").then(drawAsk).catch(function () { drawAsk(null); }); }
@@ -1230,7 +1230,7 @@
   function homeViewKey() { return me.side === "freelancer" && homeLay.view === "agency" ? "agency" : me.side; }
   var HOME_W = {
     attention: { title: "Needs your attention", about: "Signatures, payments, reviews and approvals that wait on you.", icon: "alert", draw: wAttention },
-    delegating: { title: "Things to consider delegating", about: "DELA's suggestions from your approved documents, for you to review.", icon: "swap", draw: wDelegating },
+    delegating: { title: "Things to consider delegating", about: "Dela AI's suggestions from your approved documents, for you to review.", icon: "swap", draw: wDelegating },
     projects: { title: "My projects and milestones", flTitle: "Active work and deadlines", about: "Your active work, gigs and next milestones.", flAbout: "Your active jobs and what is due next.", icon: "projects", draw: wProjects },
     talent: { title: "Proposals and talent matches", about: "New proposals on your gigs and freelancers who fit.", icon: "talent", draw: wTalent },
     spend: { title: "Delegation spend and results", about: "What you paid in a period and what was completed.", icon: "bars", draw: wSpend },
@@ -1238,8 +1238,8 @@
     earnings: { title: "Earnings and payments", about: "What you received, what waits for payout, and what is contracted.", icon: "earnings", draw: wEarnings },
     proposals: { title: "My proposals and invitations", agTitle: "Proposals and sales pipeline", about: "Invitations to answer and where each proposal stands.", icon: "send", draw: wProposals },
     growth: { title: "Business growth insights", about: "How your proposals are doing, and one next step.", icon: "bars", draw: wGrowth },
-    ask: { title: "Ask DELA", about: "Ask a question and see DELA's next step for you.", icon: "ask", draw: wAsk },
-    usage: { title: "Monthly usage", about: "Your DELA actions, storage and plan limits.", flAbout: "What your plan gives you this month.", icon: "bars", draw: wUsage },
+    ask: { title: "Ask Dela AI", about: "Ask a question and see Dela AI's next step for you.", icon: "ask", draw: wAsk },
+    usage: { title: "Monthly usage", about: "Your Dela AI actions, storage and plan limits.", flAbout: "What your plan gives you this month.", icon: "bars", draw: wUsage },
     notifications: { title: "Urgent notifications", about: "Your newest unread updates and alerts.", icon: "bell", draw: wNotices },
     meetings: { title: "Upcoming meetings", about: "Your next scheduled calls and meetings.", icon: "meet", draw: wMeetings },
     messages: { title: "Recent messages", about: "Your latest conversations and unread messages.", icon: "inbox", draw: wMessages },
@@ -1316,10 +1316,10 @@
       var num = function (n) { return Number(n || 0).toLocaleString("en-US"); };
       var act = u.actions, lim = act.limit, p = usagePct(act.used, lim), warn = u.warn_pct || 80;
       var tone = lim && p >= 100 ? "var(--bad)" : lim && p >= warn ? "#d9a400" : "var(--brand)";
-      var said = lim ? num(act.used) + " of " + num(lim) + " DELA actions used this month, " + p + " percent" : num(act.used) + " DELA actions used this month, no limit on your plan";
+      var said = lim ? num(act.used) + " of " + num(lim) + " Dela AI actions used this month, " + p + " percent" : num(act.used) + " Dela AI actions used this month, no limit on your plan";
       var ring = homeRing(lim ? p : 0, tone, num(act.used), lim ? "/ " + num(lim) : "used", said);
       var side = h("div", { class: "usage-side" },
-        h("div", null, h("b", { text: "DELA actions" }), h("div", { class: "hsub", text: lim ? Math.max(lim - act.used, 0) === 0 ? "None left this month" : num(Math.max(lim - act.used, 0)) + " left this month (" + p + "% used)" : "No limit on your plan" }),
+        h("div", null, h("b", { text: "Dela AI actions" }), h("div", { class: "hsub", text: lim ? Math.max(lim - act.used, 0) === 0 ? "None left this month" : num(Math.max(lim - act.used, 0)) + " left this month (" + p + "% used)" : "No limit on your plan" }),
           act.shared ? h("div", { class: "hsub", text: "Shared by your firm" }) : null));
       usageLines(u).filter(function (l) { return l.key !== "actions"; }).forEach(function (l) {
         var q = usagePct(l.used, l.limit);
@@ -1327,7 +1327,7 @@
           l.limit ? h("div", { class: "bar", role: "progressbar", "aria-label": l.label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(q) }, h("span", { style: "width:" + q + "%" + (q >= 100 ? ";background:var(--bad)" : q >= warn ? ";background:#d9a400" : "") })) : null));
       });
       inner.appendChild(h("div", { class: "usage-row" }, ring, side));
-      inner.appendChild(h("p", { class: "hsub", text: "DELA actions reset on " + D.date(u.resets_on) + "." }));
+      inner.appendChild(h("p", { class: "hsub", text: "Dela AI actions reset on " + D.date(u.resets_on) + "." }));
     });
     return homeFoot(c, "View usage details", function () { goTab(NL() ? "subscription" : "usage"); });
   }
@@ -1452,13 +1452,13 @@
     c.appendChild(inner);
     homeLoad(c, inner, function () { return api.get("/home/delegate"); }, function (r) {
       var items = r.items || [];
-      if (!r.documents) { inner.appendChild(h("p", { class: "hsub", text: "Approve a document in the Library to get delegation ideas. DELA only looks at documents you approved." })); return; }
-      if (!items.length) { inner.appendChild(h("p", { class: "hsub", text: r.reviewed ? "No open delegation suggestion right now." : (dwRoute() ? "DELA has not looked at your approved playbooks yet. Open Ask DELA and choose \"Delegation opportunities\" to see what could be handed off." : "DELA has not looked at your approved documents yet. Open one and go to its card \"Automate or delegate\" to see what could be handed off.") })); return; }
+      if (!r.documents) { inner.appendChild(h("p", { class: "hsub", text: "Approve a document in the Library to get delegation ideas. Dela AI only looks at documents you approved." })); return; }
+      if (!items.length) { inner.appendChild(h("p", { class: "hsub", text: r.reviewed ? "No open delegation suggestion right now." : (dwRoute() ? "Dela AI has not looked at your approved playbooks yet. Open Ask Dela AI and choose \"Delegation opportunities\" to see what could be handed off." : "Dela AI has not looked at your approved documents yet. Open one and go to its card \"Automate or delegate\" to see what could be handed off.") })); return; }
       inner.appendChild(h("div", { class: "hl" }, items.map(function (x) {
         var skills = (x.skills || []).slice(0, 2).join(", ");
         return hrow({ title: x.title || "A task to hand off", sub: "From " + (x.doc_id ? x.doc_id + " " : "") + x.playbook_title + (x.why ? ". " + x.why : "") + (skills ? " Skills: " + skills + "." : ""), act: "Review suggestion", go: function () { if (dwRoute()) dwOpen("opportunities", { pb: x.playbook_id, sel: {} }); else homeOpenDoc(x.playbook_id); } });
       })));
-      inner.appendChild(h("p", { class: "hsub", text: "Suggestions from DELA, from your approved documents. Nothing is posted or sent until you review and approve it." }));
+      inner.appendChild(h("p", { class: "hsub", text: "Suggestions from Dela AI, from your approved documents. Nothing is posted or sent until you review and approve it." }));
     });
     return homeFoot(c, "Open the Library", function () { goTab("library"); });
   }
@@ -1536,7 +1536,7 @@
         if (x.attention) parts.push(x.attention + (x.attention === 1 ? " thing to look at" : " things to look at"));
         return hrow({ title: x.title, sub: parts.join(", ") + ".", act: "Open document", go: function () { homeOpenDoc(x.id); } });
       })));
-      inner.appendChild(h("p", { class: "hsub", text: "From each document's own self-check. DELA never changes a document by itself." }));
+      inner.appendChild(h("p", { class: "hsub", text: "From each document's own self-check. Dela AI never changes a document by itself." }));
     });
     return homeFoot(c, "Open the Library", function () { goTab("library"); });
   }
@@ -1713,7 +1713,7 @@
           var asked = recent(t);
           return h("li", null, h("span", { class: "grow" }, h("b", { text: t.name + (t.owner ? " (you)" : "") }), h("span", { class: "hsub", style: "display:block", text: (t.jobs === 1 ? "On 1 job" : "On " + (t.jobs || 0) + " jobs") + " · " + agencyHours(t.weekly_hours) + (asked && !t.owner && (t.weekly_hours === null || t.weekly_hours === undefined) ? " · Asked today" : "") })));
         })));
-        if (!noHours.length && team.length) inner.appendChild(h("p", { class: "hsub", text: "Hours a week across the team: " + team.reduce(function (a, t) { return a + t.weekly_hours; }, 0) + ". DELA does not record hours worked, so it shows no share of capacity used." }));
+        if (!noHours.length && team.length) inner.appendChild(h("p", { class: "hsub", text: "Hours a week across the team: " + team.reduce(function (a, t) { return a + t.weekly_hours; }, 0) + ". Dela AI does not record hours worked, so it shows no share of capacity used." }));
         else if (noHours.length) inner.appendChild(h("p", { class: "hsub", text: noHours.length + " of " + team.length + (noHours.length === 1 ? " has" : " have") + " no weekly hours yet, so no team total is shown." }));
         // One request for everyone without hours (review item 14). Asking one person stays on the Agency page.
         var toAsk = noHours.filter(function (t) { return !t.owner; }), open = toAsk.filter(function (t) { return !recent(t); });
@@ -1730,7 +1730,7 @@
             });
           });
           inner.appendChild(h("div", { class: "hacts" }, askAll));
-          inner.appendChild(h("p", { class: "hsub", text: "Each of them gets a notification in DELA and an email that ask for their hours a week, at most once a day. To ask one person, use Manage team." }));
+          inner.appendChild(h("p", { class: "hsub", text: "Each of them gets a notification in Dela AI and an email that ask for their hours a week, at most once a day. To ask one person, use Manage team." }));
         }
       });
     }
@@ -2030,7 +2030,7 @@
   }
 
   function guideBox() {
-    var box = h("section", { class: "card guide", "aria-label": "DELA guide" }, h("p", { class: "small muted", text: "DELA is getting your next step ready..." }));
+    var box = h("section", { class: "card guide", "aria-label": "Dela AI guide" }, h("p", { class: "small muted", text: "Dela AI is getting your next step ready..." }));
     function mark(kind, step, ref) { return api.post("/guide/mark", { kind: kind, step: step || "", ref: ref || "", request_id: newId() }).catch(function () { return null; }); }
     function act(g, c) {
       if (c.id === "not_for_me") { mark("gig_seen", g.step, c.gig).then(load); return; }
@@ -2064,17 +2064,17 @@
         return h("label", { class: "guide-toggle" }, cb, " " + label);
       }
       return h("details", { class: "guide-alerts" }, h("summary", { text: "New gig alerts" }),
-        h("p", { class: "small muted", text: "When a gig that fits you is posted, DELA can tell you here, by email and in Notices. Turn off any of them." }),
+        h("p", { class: "small muted", text: "When a gig that fits you is posted, Dela AI can tell you here, by email and in Notices. Turn off any of them." }),
         h("div", { class: "row", style: "flex-wrap:wrap;gap:14px" }, toggle("alerts_in_guide", "In this guide"), toggle("alerts_email", "By email"), toggle("alerts_notices", "In Notices")));
     }
     function draw1(g) {
       D.clear(box);
       if (!g.ok || !g.on) { box.remove(); return; }
-      var head = h("div", { class: "row guide-head" }, D.logo(root, 28), h("strong", { class: "grow", text: "DELA guide" }));
+      var head = h("div", { class: "row guide-head" }, D.logo(root, 28), h("strong", { class: "grow", text: "Dela AI guide" }));
       if (g.paused) {
         head.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { mark("resumed", g.step).then(load); } }, "Open the guide"));
         box.appendChild(head);
-        box.appendChild(h("p", { class: "small muted", text: "Paused. DELA opens it again tomorrow, or sooner when something new needs you." }));
+        box.appendChild(h("p", { class: "small muted", text: "Paused. Dela AI opens it again tomorrow, or sooner when something new needs you." }));
         return;
       }
       head.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Pause the guide for a day", onclick: function () { mark("paused", g.step).then(load); } }, "Pause"));
@@ -2083,9 +2083,9 @@
       box.appendChild(choiceButtons(g, g.choices));
       var log = h("div", { class: "guide-log", "aria-live": "polite" });
       box.appendChild(log);
-      var q = h("input", { type: "text", maxlength: "1000", "aria-label": "Ask the DELA guide a question", placeholder: "Ask the DELA guide a question" });
+      var q = h("input", { type: "text", maxlength: "1000", "aria-label": "Ask the Dela AI guide a question", placeholder: "Ask the Dela AI guide a question" });
       var ask = h("button", { class: "ghost small", type: "button" }, "Ask");
-      var left = h("p", { class: "small muted", text: g.replies_left > 0 ? "Free answers left today: " + g.replies_left + ". They do not use your DELA actions." : GUIDE_ERR.guide_cap });
+      var left = h("p", { class: "small muted", text: g.replies_left > 0 ? "Free answers left today: " + g.replies_left + ". They do not use your Dela AI actions." : GUIDE_ERR.guide_cap });
       function send() {
         var text = q.value.trim();
         if (text.length < 2) { q.focus(); return; }
@@ -2096,7 +2096,7 @@
           if (!x.ok) { log.appendChild(h("p", { class: "notice bad small", text: x.message || GUIDE_ERR[x.reason] || failText(x) })); return; }
           q.value = "";
           log.appendChild(h("div", { class: "guide-msg" }, h("p", { text: x.text }), x.choice ? choiceButtons(g, [x.choice]) : null));
-          left.textContent = x.replies_left > 0 ? "Free answers left today: " + x.replies_left + ". They do not use your DELA actions." : GUIDE_ERR.guide_cap;
+          left.textContent = x.replies_left > 0 ? "Free answers left today: " + x.replies_left + ". They do not use your Dela AI actions." : GUIDE_ERR.guide_cap;
         }).catch(function () { ask.disabled = false; log.appendChild(h("p", { class: "notice bad small", text: GUIDE_ERR.ai_failed })); });
       }
       ask.addEventListener("click", send);
@@ -2130,10 +2130,10 @@
       h("div", { class: "hero" },
         h("div", { class: "eyebrow", text: "AI Delegation Center" }),
         h("h2", null, "Plan. Delegate.", h("br"), "Get it done."),
-        h("p", { text: "DELA turns your to-do list into a clear plan and the right people to carry it out." }),
+        h("p", { text: "Dela AI turns your to-do list into a clear plan and the right people to carry it out." }),
         (me.switches || {}).ai_generation
-          ? h("button", { class: "pill-white", onclick: function () { dw.page = "chat"; tab = "delegate"; draw(); } }, "Ask DELA to plan a task")
-          : h("button", { class: "pill-white", disabled: true, title: "Opens in the next DELA update" }, "Start a new delegation (opening soon)")),
+          ? h("button", { class: "pill-white", onclick: function () { dw.page = "chat"; tab = "delegate"; draw(); } }, "Ask Dela AI to plan a task")
+          : h("button", { class: "pill-white", disabled: true, title: "Opens in the next Dela AI update" }, "Start a new delegation (opening soon)")),
       (me.switches || {}).guided_setup && !(me.switches || {}).onboarding_widget ? setupHomeCard() : null,
       h("div", { class: "stats" },
         // Real counts from the server (AI review 0.9.0, payments 3); a tile is left out if its count is missing
@@ -2144,11 +2144,11 @@
         draftTile()),
       h("div", { class: "card" }, h("div", { class: "row" }, h("h2", { text: "Verification" }), h("span", { class: "badge " + ({ verified: "ready", pending: "held", rejected: "bad", expired: "held" }[s.verification_state] || ""), text: VER_BADGE[s.verification_state] || s.verification_state })), h("p", { text: ver }),
         (me.switches || {}).profiles ? h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.verification_state === "verified" ? "Open your profile" : "Set up your profile and verification") : null),
-      h("h2", { style: "margin-top:22px", text: "What DELA will do for you" }),
+      h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
       (me.switches || {}).playbook_library
-        ? h("div", { class: "work" }, h("span", { class: "chip", text: "1" }), h("div", null, h("h3", { text: "Documents" }), h("div", { class: "muted small", text: "Describe a task. DELA asks what it needs and builds a step by step plan you approve." })), h("span", { class: "grow" }),
+        ? h("div", { class: "work" }, h("span", { class: "chip", text: "1" }), h("div", null, h("h3", { text: "Documents" }), h("div", { class: "muted small", text: "Describe a task. Dela AI asks what it needs and builds a step by step plan you approve." })), h("span", { class: "grow" }),
           h("button", { class: "ghost small", onclick: function () { tab = "library"; lib.pb = null; lib.importId = null; draw(); } }, "Open the Library"))
-        : soon(1, "Documents", "Describe a task. DELA asks what it needs and builds a step by step plan you approve."),
+        : soon(1, "Documents", "Describe a task. Dela AI asks what it needs and builds a step by step plan you approve."),
       (me.switches || {}).flex_gigs ? liveRow(2, "Flex Gigs", gigsEnt ? "Post approved work with a budget range. Your plan allows " + (gigsEnt.unlimited ? "unlimited" : gigsEnt.limit) + " open at once." : "Post approved work with a budget range.", "Open Projects", "projects")
         : soon(2, "Flex Gigs", gigsEnt ? "Post approved work with a budget range. Your plan allows " + (gigsEnt.unlimited ? "unlimited" : gigsEnt.limit) + " open at once." : "Post approved work with a budget range."),
       (me.switches || {}).talent_search ? liveRow(3, "Talent", "See available, qualified freelancers and invite them to a gig.", "Open Talent", "talent")
@@ -2187,17 +2187,17 @@
       (me.switches || {}).profiles
         ? h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: ready || "Open your profile to see exactly what is missing." }),
             h("button", { class: "blue small", onclick: function () { tab = "profile"; draw(); } }, s.readiness_state === "match_ready" ? "Open your profile" : "Finish your profile"))
-        : h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: "Opening soon. These are the items attorneys need to see before DELA can match you." }),
+        : h("div", { class: "card" }, h("h2", { text: "Your match checklist" }), h("p", { class: "muted small", text: "Opening soon. These are the items attorneys need to see before Dela AI can match you." }),
             items.map(function (t) { return h("div", { class: "check" }, h("i", { "aria-hidden": "true" }), h("span", { text: t })); })),
-      h("h2", { style: "margin-top:22px", text: "What DELA will do for you" }),
+      h("h2", { style: "margin-top:22px", text: "What Dela AI will do for you" }),
       (me.switches || {}).profiles ? liveRow(1, "Your profile", "Build a strong profile and see exactly what is still missing.", "Open your profile", "profile")
         : soon(1, "Profile Builder and Profile Audit", "Build a strong profile and see exactly what to improve."),
       (me.switches || {}).profiles ? liveRow(2, "Services", "List your services and prices on your profile. Promotions and pitches come in a later update.", "Open your profile", "profile")
         : soon(2, "Services, promotions and pitches", "Publish clear services. Nothing goes live without your approval."),
       (me.switches || {}).flex_gigs ? liveRow(3, "Matches and proposals", "See gigs that fit you, with why, and send proposals with your price, what is included and your schedule.", "Open Work", "work")
         : soon(3, "Matches and proposals", "See work that fits you and send proposals with price, milestones and timeline."),
-      (me.switches || {}).engagements ? liveRow(4, "Active work and payouts", "Deliver milestones, get DELA's check, and track each payout.", "Open Earnings", "earnings")
-        : soon(4, "Active work and payouts", "Deliver milestones, get DELA's check, and track each payout."),
+      (me.switches || {}).engagements ? liveRow(4, "Active work and payouts", "Deliver milestones, get Dela AI's check, and track each payout.", "Open Earnings", "earnings")
+        : soon(4, "Active work and payouts", "Deliver milestones, get Dela AI's check, and track each payout."),
       planCard());
   }
 
@@ -2206,7 +2206,7 @@
   }
 
   var SECTIONS = {
-    delegate: ["Delegate", "Start a delegation, answer DELA's questions, and approve a step by step document. This opens in the next DELA update."],
+    delegate: ["Delegate", "Start a delegation, answer Dela AI's questions, and approve a step by step document. This opens in the next Dela AI update."],
     projects: ["Projects", "Your gigs, proposals, signed engagements and milestones will live here."],
     talent: ["Talent", "Find available, qualified freelancers for legal support, bookkeeping, intake, marketing, IT and more, and keep your trusted bench in one place."],
     profile: ["Profile", "Profile Builder and Profile Audit, your services, promotions and pitches will live here."],
@@ -2217,7 +2217,7 @@
   function noSide() {
     return h("div", { class: "card", style: "max-width:620px" },
       h("h1", { text: "Almost there" }),
-      h("p", { text: "Your Lawfecta plan is not linked to DELA yet, so we do not know whether to open Attorney DELA or Freelancer DELA for you." }),
+      h("p", { text: "Your Lawfecta plan is not linked to Dela AI yet, so we do not know whether to open Attorney Dela AI or Freelancer Dela AI for you." }),
       h("p", { class: "muted", text: "The Lawfecta Team will set this up. If you just changed plans, refresh this page in a minute." }));
   }
 
@@ -2234,7 +2234,7 @@
     no_credit: "your account with the provider is out of credit or has no billing set up.",
     rate_limited: "the provider is busy with too many requests on this key. Wait a minute and try again.",
     provider_down: "the provider is not answering right now. Try again in a few minutes.",
-    model_not_found: "this key cannot use the AI model DELA asked for.",
+    model_not_found: "this key cannot use the AI model Dela AI asked for.",
     refused: "the AI declined to answer this request.",
     too_long: "the message and files are too long for one answer. Attach fewer files or ask about one part.",
     bad_request: "the provider could not handle this request.",
@@ -2313,7 +2313,7 @@
     }
     var c = ai.credits;
     if (!c) return "";
-    return c.unlimited ? "Using Lawfecta's AI." : "Using Lawfecta's AI: " + (c.remaining === null ? c.limit : c.remaining) + " of " + c.limit + " included DELA actions left this month.";
+    return c.unlimited ? "Using Lawfecta's AI." : "Using Lawfecta's AI: " + (c.remaining === null ? c.limit : c.remaining) + " of " + c.limit + " included Dela AI actions left this month.";
   }
 
   function drawChat() {
@@ -2331,7 +2331,7 @@
     D.clear(chatEl);
     var ws = wsOn();
     var head = h("div", { class: "row", style: "margin:18px 0 4px" },
-      h("h1", { style: "margin:0", class: "grow", text: "Ask DELA" }),
+      h("h1", { style: "margin:0", class: "grow", text: "Ask Dela AI" }),
       h("button", { class: "ghost small", id: "chat-new", onclick: function () { chatReset(); drawChat(); if (composerText) composerText.focus(); } }, ws ? "+ New chat" : "New chat"),
       h("button", { class: "ghost small", onclick: function () { tab = "ai"; draw(); } }, setName()));
     chatEl.appendChild(head);
@@ -2343,7 +2343,7 @@
       host.appendChild(h("p", { class: "aw-lead", text: "What would you like to get off your plate?" }));
       host.appendChild(h("p", { class: "muted", style: "margin:2px 0 10px", text: "Describe the work or what keeps going wrong. We'll work through it together. " }, h("span", { id: "chat-credits", text: creditsLine() })));
     } else host.appendChild(h("p", { class: "muted", text: me.side === "attorney"
-      ? "Describe a task you want to hand off, ask for a checklist, or attach a process write-up and ask DELA to turn it into an SOP. " + creditsLine()
+      ? "Describe a task you want to hand off, ask for a checklist, or attach a process write-up and ask Dela AI to turn it into an SOP. " + creditsLine()
       : "Plan your work, draft a checklist or tidy a process. " + creditsLine() }));
     if (chat.list.length) {
       var sel = h("select", { "aria-label": "Earlier chats", onchange: function () { if (sel.value) openChat(sel.value); } },
@@ -2379,13 +2379,13 @@
     var EXAMPLE = "Turn my notes on opening a new matter into a step by step checklist a paralegal can follow.";
     if (fresh) list.appendChild(h("div", { class: "card soft", id: "chat-example" }, h("p", { style: "margin:0 0 6px", text: "Example: \"" + EXAMPLE + "\"" }),
       h("button", { class: "ghost small", type: "button", onclick: function () { if (composerText) { composerText.value = EXAMPLE; composerText.focus(); } } }, "Use this example"),
-      h("p", { class: "small muted", id: "chat-backoffice", style: "margin:8px 0 0", text: "DELA works for the whole back office of a law firm, not only legal support: intake, billing and bookkeeping, HR, IT, marketing and operations." })));
+      h("p", { class: "small muted", id: "chat-backoffice", style: "margin:8px 0 0", text: "Dela AI works for the whole back office of a law firm, not only legal support: intake, billing and bookkeeping, HR, IT, marketing and operations." })));
     chat.messages.forEach(function (m) { list.appendChild(bubble(m)); });
     if (chat.pending && chat.busy) list.appendChild(h("div", { class: "msg user", text: chat.pending.content }));
-    if (chat.busy) list.appendChild(h("div", { class: "msg assistant muted", text: "DELA is checking your message, then answering..." }));
-    if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If DELA had already begun, that answer may still be saved to this chat and count as one DELA action. Sending the same message again picks that answer up." }));
+    if (chat.busy) list.appendChild(h("div", { class: "msg assistant muted", text: "Dela AI is checking your message, then answering..." }));
+    if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
     // The one next question DELA asked: its choices only put words in the message box. Nothing is sent by a choice.
-    if (ws && chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "aw-choices", role: "group", "aria-label": "Suggested answers to DELA's question" },
+    if (ws && chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "aw-choices", role: "group", "aria-label": "Suggested answers to Dela AI's question" },
       h("span", { class: "small muted", text: "Suggested answers (you can also type your own):" }),
       chat.ask.choices.map(function (c) { return h("button", { class: "ghost small", type: "button", onclick: function () { if (composerText) { composerText.value = c; composerText.focus(); D.toast(app, "Added to your message. Nothing is sent until you click Send."); } } }, c); })));
     if (fresh) { host.appendChild(composer()); if (chat.problem) host.appendChild(problemBox(chat.problem)); host.appendChild(list); }
@@ -2405,10 +2405,10 @@
     gig: null, gigNew: null, inv: null,
     // Step 75d: the playbook whose changes are reviewed, and the filter and the chosen item of the decision queue
     chg: null, qf: "all", qsel: null };
-  var DW_MORE = { handoff: "Partial Delegation & Dependencies", gig: "Create a Gig from DELA", preview: "Recipient Review & Acceptance", invite: "Invitation & Sharing Review" };
-  var DW_PAGES = [["chat", "Chat with DELA", "Ask DELA"], ["playbooks", "My playbooks", "My Playbooks Library"], ["opportunities", "Delegation opportunities", "Delegation Opportunities"],
+  var DW_MORE = { handoff: "Partial Delegation & Dependencies", gig: "Create a Gig from Dela AI", preview: "Recipient Review & Acceptance", invite: "Invitation & Sharing Review" };
+  var DW_PAGES = [["chat", "Chat with Dela AI", "Ask Dela AI"], ["playbooks", "My playbooks", "My Playbooks Library"], ["opportunities", "Delegation opportunities", "Delegation Opportunities"],
     ["gigs", "Gig drafts", "Gig Drafts"], ["changes", "Playbook changes", "Playbook Changes & Version Approval"], ["decisions", "Decisions & blockers", "Decisions, Blockers & Work Progress"],
-    ["instructions", "DELA instructions", "DELA Instructions & Firm Context"]];
+    ["instructions", "Dela AI instructions", "Dela AI Instructions & Firm Context"]];
   try {
     var dwQ = new URLSearchParams(location.search), dwWant = dwQ.get("ws"), dwId = function (k) { var v = dwQ.get(k); return v && /^[0-9a-f-]{36}$/.test(v) ? v : null; };
     if (DW_PAGES.some(function (x) { return x[0] === dwWant; })) dw.page = dwWant;
@@ -2427,7 +2427,7 @@
   function dwCrumb(el, plain) {
     D.clear(el);
     if (!dwOnAsk() || !v2() || dw.page === "chat") { el.textContent = plain; return el; }
-    el.appendChild(h("button", { class: "dw-crumb", type: "button", onclick: function () { dwGo("chat"); } }, "Ask DELA"));
+    el.appendChild(h("button", { class: "dw-crumb", type: "button", onclick: function () { dwGo("chat"); } }, "Ask Dela AI"));
     el.appendChild(h("span", { class: "dw-crumb-sep", "aria-hidden": "true", text: " / " }));
     el.appendChild(h("span", { "aria-current": "page", text: dwName(dw.page) }));
     return el;
@@ -2491,7 +2491,7 @@
   function dwNote(text) { return h("p", { class: "dw-note", role: "note" }, h("span", { class: "dw-i", "aria-hidden": "true", text: "i" }), h("span", { text: text })); }
   function dwHead(title, sub, right, ico) {
     return h("div", { class: "dw-head" + (ico ? " dw-head-ask" : "") },
-      dw.page !== "chat" ? h("button", { class: "ghost small dw-back", type: "button", onclick: function () { dwGo("chat"); } }, "← Ask DELA") : null,
+      dw.page !== "chat" ? h("button", { class: "ghost small dw-back", type: "button", onclick: function () { dwGo("chat"); } }, "← Ask Dela AI") : null,
       h("div", { class: "dw-head-row" }, ico ? h("span", { class: "dw-ico", "aria-hidden": "true" }, icon(ico)) : null, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: title }), h("p", { class: "muted dw-sub", text: sub })),
         h("div", { class: "row dw-head-acts", style: "gap:8px;flex-wrap:wrap" }, right || [])));
   }
@@ -2508,7 +2508,7 @@
     if (!w.library && ["playbooks", "opportunities", "handoff", "changes"].indexOf(dw.page) >= 0) dw.page = "chat";
     if (dw.page === "handoff" && !dw.hand) dw.page = "opportunities";
     if ((dw.page === "gig" || dw.page === "preview") && !dw.gig) dw.page = "gigs";
-    var where = app.querySelector(".top .where"); if (where) dwCrumb(where, "Ask DELA");
+    var where = app.querySelector(".top .where"); if (where) dwCrumb(where, "Ask Dela AI");
     // The address names the page, also when the workspace was opened from another part of DELA
     syncAddress();
     if (dw.page === "playbooks") dwPlaybooks();
@@ -2526,18 +2526,18 @@
     var lastM = chat.messages[chat.messages.length - 1];
     if (dw.page === "chat" && lastM && lastM.role === "assistant" && dw.saidN !== chat.id + ":" + chat.messages.length) {
       if (dw.saidN && dw.saidN.split(":")[0] === String(chat.id)) {
-        dwSay("DELA answered. " + lastM.content);
+        dwSay("Dela AI answered. " + lastM.content);
         // The message box no longer follows the screen, so a new answer is brought into view from its top
         var turns = chatEl.querySelectorAll(".dw-turn.ai"), newest = turns[turns.length - 1];
         if (newest && newest.scrollIntoView) { try { newest.scrollIntoView({ block: "nearest" }); } catch (e) { /* older browsers */ } }
       }
       // Step 102: the first answer of a new chat is said too, so the line does not stay on "checking" (check 44)
-      else if (dwLive.textContent.indexOf("DELA is checking") === 0) dwSay("DELA answered. " + lastM.content);
+      else if (dwLive.textContent.indexOf("Dela AI is checking") === 0) dwSay("Dela AI answered. " + lastM.content);
       dw.saidN = chat.id + ":" + chat.messages.length;
     }
-    else if (dw.page === "chat" && chat.busy) dwSay("DELA is checking your message, then answering.");
+    else if (dw.page === "chat" && chat.busy) dwSay("Dela AI is checking your message, then answering.");
     // Step 102: the line never stays on "checking" once DELA has answered or stopped the message (check 44)
-    else if (dw.page === "chat" && !chat.busy && dwLive.textContent.indexOf("DELA is checking") === 0) dwSay(chat.problem ? "DELA did not send your message. Read the note under the message box." : "");
+    else if (dw.page === "chat" && !chat.busy && dwLive.textContent.indexOf("Dela AI is checking") === 0) dwSay(chat.problem ? "Dela AI did not send your message. Read the note under the message box." : "");
     dwFocusBack(); setTimeout(dwFocusBack, 350); setTimeout(dwFocusBack, 1200);
   }
   // Screen 1, as Stacey's mockup of 2026-11-23 draws it ("needs to be done EXACTLY (colors & all)"; step 77). A new chat
@@ -2628,14 +2628,14 @@
     function paint() {
       D.clear(list);
       var words = q.trim().toLowerCase(), sel = chat.docs.slice();
-      count.textContent = sel.length + " of " + max + " selected. DELA reads only the playbooks selected here.";
+      count.textContent = sel.length + " of " + max + " selected. Dela AI reads only the playbooks selected here.";
       if (words) {
         var hits = all.filter(function (d) { return (d.title + " " + (d.doc_id || "")).toLowerCase().indexOf(words) >= 0; });
         group(hits.length + (hits.length === 1 ? " playbook fits" : " playbooks fit"), hits.slice(0, 20), "No playbook has those words in its name. Try fewer letters.");
         if (hits.length > 20) list.appendChild(h("p", { class: "hsub", text: "Showing the first 20. Type more of the name to narrow it." }));
         return;
       }
-      group("Selected for this chat", sel, "None selected. DELA answers from general knowledge and your firm profile.");
+      group("Selected for this chat", sel, "None selected. Dela AI answers from general knowledge and your firm profile.");
       var rest = all.filter(function (d) { return !isSel(d); }).sort(function (a, b) { return String(b.updated_at || "").localeCompare(String(a.updated_at || "")); });
       group("Changed most recently", rest.slice(0, 5), all.length ? "Every playbook is selected." : "No playbooks yet.");
       if (rest.length > 5) list.appendChild(h("p", { class: "hsub", id: "dw-src-more", text: (rest.length - 5) + " more. Type part of a name in the search box to find an older one." }));
@@ -2650,7 +2650,7 @@
     var dlg = h("div", { class: "dw-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "dw-src-h", id: "dw-src" },
       h("div", { class: "row", style: "align-items:flex-start;gap:12px" }, h("h2", { class: "grow", id: "dw-src-h", style: "margin:0", text: "Sources for this conversation" }),
         h("button", { class: "ghost small", type: "button", "aria-label": "Close the source list", onclick: close }, icon("close"))),
-      h("p", { class: "hsub", style: "margin:6px 0 12px", text: "Choose the playbooks DELA may read for this chat. Approved playbooks give their approved version. A draft is used only if you select it here, and DELA is told it is a draft." }),
+      h("p", { class: "hsub", style: "margin:6px 0 12px", text: "Choose the playbooks Dela AI may read for this chat. Approved playbooks give their approved version. A draft is used only if you select it here, and Dela AI is told it is a draft." }),
       search, count, list,
       h("div", { class: "row", style: "gap:8px;margin-top:12px;flex-wrap:wrap" },
         w.library ? h("button", { class: "ghost", type: "button", id: "aw-add", onclick: function () { if (back.parentNode) back.parentNode.removeChild(back); dwGo("playbooks"); } }, "Open My playbooks") : null,
@@ -2713,8 +2713,8 @@
       acts.push(h("button", { class: "linkish dw-correct", type: "button", id: "dw-correct", onclick: function () {
         if (!composerText) return;
         if (!composerText.value.trim()) { composerText.value = "That is not quite right. Correction: "; chatDraft(composerText.value); }
-        composerText.focus(); D.toast(app, "Write what DELA got wrong and click Send. This corrects this chat only; it changes no playbook and no instruction.");
-      } }, icon("pencil"), "Correct DELA's understanding"));
+        composerText.focus(); D.toast(app, "Write what Dela AI got wrong and click Send. This corrects this chat only; it changes no playbook and no instruction.");
+      } }, icon("pencil"), "Correct Dela AI's understanding"));
       card.appendChild(h("div", { class: "dw-ans-acts", role: "group", "aria-label": "Next steps for this answer" }, acts));
     }
     return h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), card);
@@ -2770,7 +2770,7 @@
         panel.appendChild(h("button", { class: "dw-item", type: "button", id: p[0] === "instructions" ? "dw-instr" : null, onclick: function () { close(); if (p[0] === "opportunities") { dw.pb = null; dw.sel = {}; } if (p[0] === "changes") dw.chg = null; dwGo(p[0]); } }, p[1]));
       });
     } });
-    chatEl.appendChild(dwHead("Ask DELA", "Your delegation partner for processes, playbooks and getting work done.", [pages,
+    chatEl.appendChild(dwHead("Ask Dela AI", "Your delegation partner for processes, playbooks and getting work done.", [pages,
       h("button", { class: (fresh ? "ghost" : "blue") + " small dw-newchat", id: "chat-new", type: "button", onclick: function () { chatReset(); drawChat(); if (composerText) composerText.focus(); } }, icon("plus"), "New chat")], "sparkles"));
 
     // "Conversation context" stays small: one line on a new chat, the selected playbooks once a chat has started.
@@ -2781,7 +2781,7 @@
       h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-ctx-h", text: "Conversation context" })));
     if (fresh) ctx.appendChild(h("p", { class: "dw-ctx-line", id: "dw-ctx-line", text: line }));
     else {
-      ctx.appendChild(h("p", { class: "dw-ctx-line", id: "dw-ctx-line", text: nSel ? "The sources DELA can use for this conversation." : "No playbook is selected. DELA answers from general knowledge" + (w.firm ? " and your firm profile." : ".") }));
+      ctx.appendChild(h("p", { class: "dw-ctx-line", id: "dw-ctx-line", text: nSel ? "The sources Dela AI can use for this conversation." : "No playbook is selected. Dela AI answers from general knowledge" + (w.firm ? " and your firm profile." : ".") }));
       chat.docs.slice(0, 4).forEach(function (d) {
         ctx.appendChild(h("div", { class: "dw-ctx on dw-srcsel" }, icon("book"),
           h("span", { class: "dw-start-t" }, h("b", { text: d.title }), h("span", { class: "hsub", text: (d.approved ? "Version " + d.version : "Draft, not approved") + " · Selected" })),
@@ -2799,7 +2799,7 @@
     var soonP = soon.length ? h("p", { class: "notice", role: "status", text: soon.length + (soon.length === 1 ? " chat is" : " chats are") + " due to be deleted soon: " + soon.map(function (c) { return c.title + " (" + D.date(c.delete_at) + ")"; }).join(", ") + ". Open a chat and click \"Save to library\" to keep it." }) : null;
 
     if (fresh) {
-      var box0 = h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "Your message to DELA" }, composer());
+      var box0 = h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "Your message to Dela AI" }, composer());
       var starts = [];
       if (w.library && sw.automate_delegate) starts.push(["dw-start-deleg", "c-blue", "target", "Find work to delegate", "See which tasks from your workflows may be a good fit for support.", function () { dw.pb = null; dw.sel = {}; dwGo("opportunities"); }]);
       if (w.library) starts.push(["dw-start-create", "c-teal", "book", "Create a playbook", "Turn a repeatable process into a clear, reusable playbook.", dwCreate]);
@@ -2831,10 +2831,10 @@
     chat.messages.forEach(function (m, k) { if (m.role === "assistant" && m.source !== "") lastA = k; });
     chat.messages.forEach(function (m, k) { list.appendChild(dwBubble(m, k === lastA && !chat.busy && !chat.pending)); });
     if (chat.pending && chat.busy) list.appendChild(dwBubble({ role: "user", content: chat.pending.content }, false));
-    if (chat.busy) list.appendChild(h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), h("div", { class: "dw-ans muted", text: "DELA is checking your message, then answering..." })));
-    if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If DELA had already begun, that answer may still be saved to this chat and count as one DELA action. Sending the same message again picks that answer up." }));
+    if (chat.busy) list.appendChild(h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), h("div", { class: "dw-ans muted", text: "Dela AI is checking your message, then answering..." })));
+    if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
     // "A useful next question": the choices only put words in the message box. Nothing is sent by a choice.
-    if (chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "dw-ask aw-choices", role: "group", "aria-label": "Suggested answers to DELA's question" },
+    if (chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "dw-ask aw-choices", role: "group", "aria-label": "Suggested answers to Dela AI's question" },
       h("b", { class: "dw-ask-h", text: "A useful next question" }),
       h("span", { class: "small muted", text: "Suggested answers (you can also type your own):" }),
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, chat.ask.choices.map(function (c) { return h("button", { class: "ghost small", type: "button", onclick: function () { if (composerText) { composerText.value = c; composerText.focus(); D.toast(app, "Added to your message. Nothing is sent until you click Send."); } } }, c); }))));
@@ -2850,8 +2850,8 @@
     side.push(h("section", { class: "card dw-next", id: "aw-next", "aria-labelledby": "dw-next-h" },
       h("div", { class: "dw-ctx-top" }, icon("bulb"), h("h2", { id: "dw-next-h", text: "What happens next?" })),
       h("p", { id: "dw-next-p", text: named ? "Review the suggested tasks, adjust as needed, and prepare a gig draft for your review. Nothing is published or shared until you decide to proceed."
-        : nSel ? "Ask a follow-up, or ask DELA which steps of the selected playbook someone else could do. Nothing is published or shared until you decide to proceed."
-        : "Ask a follow-up, or click \"Manage sources\" and select a playbook so DELA answers from your own process. Suggestions are not approvals, and nothing is shared until you decide." })));
+        : nSel ? "Ask a follow-up, or ask Dela AI which steps of the selected playbook someone else could do. Nothing is published or shared until you decide to proceed."
+        : "Ask a follow-up, or click \"Manage sources\" and select a playbook so Dela AI answers from your own process. Suggestions are not approvals, and nothing is shared until you decide." })));
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-2" }, box, h("div", { class: "dw-side" }, side))));
   }
   // Screen 2: My Playbooks. The firm's Library documents in one table, and what is selected for DELA.
@@ -2866,7 +2866,7 @@
   function dwCreate() { lib.fromChat = null; lib.dwCreate = true; goTab("library"); }
   function dwPlaybooks() {
     var w = chat.ws || {};
-    chatEl.appendChild(dwHead("My Playbooks", "Find approved processes, resume drafts, and choose which source material DELA may use.", [
+    chatEl.appendChild(dwHead("My Playbooks", "Find approved processes, resume drafts, and choose which source material Dela AI may use.", [
       h("button", { class: "blue small", type: "button", id: "dw-create", onclick: dwCreate }, "+ Create playbook")]));
     var pills = h("div", { class: "pills", role: "group", "aria-label": "Show" }, [["all", "All playbooks"], ["approved", "Approved"], ["draft", "Drafts"], ["in_review", "In review"], ["archived", "Archived"]].map(function (f) {
       return h("button", { type: "button", "aria-pressed": String(dw.f === f[0]), onclick: function () { dw.f = f[0]; drawChat(); } }, f[1]);
@@ -2887,16 +2887,16 @@
         if (dw.f !== "all" && st !== dw.f) return false;
         return !q || [p.title, p.purpose, p.summary, p.owner_role, p.doc_id].join(" ").toLowerCase().indexOf(q) >= 0;
       });
-      if (!rows.length) { body.appendChild(h("p", { class: "muted", id: "dw-pb-none", style: "margin:12px 0", text: !all.length ? "No playbooks yet. Click \"+ Create playbook\", or describe a process to DELA." : "No playbook fits. Try another filter or fewer words." })); return; }
+      if (!rows.length) { body.appendChild(h("p", { class: "muted", id: "dw-pb-none", style: "margin:12px 0", text: !all.length ? "No playbooks yet. Click \"+ Create playbook\", or describe a process to Dela AI." : "No playbook fits. Try another filter or fewer words." })); return; }
       var tb = h("tbody");
       rows.forEach(function (p) {
         var st = dwPbState(p), tag = DW_ST[st], hasApproved = !!p.approved_version;
         var label = st === "approved" ? "Open" : st === "in_review" ? "Review" : st === "archived" ? "Open" : "Continue";
         var avail = (w.docs || []).filter(function (d) { return d.id === p.id; })[0], on = chat.docs.some(function (d) { return d.id === p.id; });
-        var pick = avail ? h("button", { class: "linkish", type: "button", "aria-pressed": String(on), "aria-label": (on ? "Remove " : "Select ") + p.title + (on ? " from DELA's working context" : " for DELA"), onclick: function () {
+        var pick = avail ? h("button", { class: "linkish", type: "button", "aria-pressed": String(on), "aria-label": (on ? "Remove " : "Select ") + p.title + (on ? " from Dela AI's working context" : " for Dela AI"), onclick: function () {
           if (on) chat.docs = chat.docs.filter(function (d) { return d.id !== p.id; }); else if (!dwPickDoc(avail)) return;
           drawChat();
-        } }, on ? "Selected for DELA" : "Select for DELA") : null;
+        } }, on ? "Selected for Dela AI" : "Select for Dela AI") : null;
         tb.appendChild(h("tr", null,
           h("th", { scope: "row" }, h("b", { text: (p.doc_id ? p.doc_id + " " : "") + p.title }), h("div", { class: "hsub", text: p.purpose || p.summary || (DOC_KIND[p.doc_type] || "Document") })),
           h("td", { "data-label": "Owner role", text: p.owner_role || "Not assigned" }),
@@ -2910,21 +2910,21 @@
       body.appendChild(h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;margin-top:12px" }, h("span", { class: "hsub grow", text: plural(rows.length, "playbook") + " shown. The same records as in your Library." }),
         h("button", { class: "ghost small", type: "button", id: "dw-open-lib", onclick: function () {
           // The versions and history of the playbook selected for DELA; with none selected, say how to get there
-          if (!chat.docs.length) { D.toast(app, "Select a playbook for DELA first. Its versions and history then open here.", true); return; }
+          if (!chat.docs.length) { D.toast(app, "Select a playbook for Dela AI first. Its versions and history then open here.", true); return; }
           lib.pb = { playbook: { id: chat.docs[0].id } }; lib.view = "versions"; lib.importId = null; tab = "library"; draw(); window.scrollTo(0, 0);
         } }, "View versions & history")));
     }
     search.addEventListener("input", function () { dw.q = search.value; paint(); });
     if (dw.lib) paint(); else dwLoadLib(function () { if (dw.page === "playbooks" && body.parentNode) paint(); });
     // The right column
-    var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for DELA" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA uses only the playbooks you choose here. A draft is marked as a draft, and DELA never treats it as the firm's approved process." }));
-    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for DELA\" on a playbook; a draft stays marked as a draft." }));
+    var sel = h("section", { class: "card", id: "dw-selected" }, h("h2", { text: "Selected for Dela AI" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "Dela AI uses only the playbooks you choose here. A draft is marked as a draft, and Dela AI never treats it as the firm's approved process." }));
+    if (!chat.docs.length) sel.appendChild(h("p", { class: "hsub", id: "dw-sel-none", style: "margin:0 0 10px", text: "None selected. In the table, click \"Select for Dela AI\" on a playbook; a draft stays marked as a draft." }));
     chat.docs.forEach(function (d) {
       sel.appendChild(h("div", { class: "dw-ctx on" }, h("div", { class: "row", style: "gap:8px" }, h("b", { class: "grow", text: d.title + (d.approved ? " (v" + d.version + ")" : "") }), dwTag("Selected", "ready")), h("span", { class: "hsub", text: chatDocLine(d) })));
     });
     sel.appendChild(h("button", { class: "blue dw-wide", type: "button", id: "dw-chat-about", onclick: function () { dwGo("chat"); if (composerText) composerText.focus(); } }, chat.docs.length === 1 ? "Chat about this playbook" : chat.docs.length ? "Chat about these playbooks" : "Back to the chat"));
-    var none = h("section", { class: "card" }, h("h2", { text: "Don't have an approved playbook?" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "Start with a conversation. DELA can help create an editable draft, even if the process is not fully defined." }),
-      h("button", { class: "ghost dw-wide", type: "button", id: "dw-describe", onclick: function () { chatReset(); dwGo("chat"); if (composerText) composerText.focus(); } }, "Describe a process to DELA"));
+    var none = h("section", { class: "card" }, h("h2", { text: "Don't have an approved playbook?" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "Start with a conversation. Dela AI can help create an editable draft, even if the process is not fully defined." }),
+      h("button", { class: "ghost dw-wide", type: "button", id: "dw-describe", onclick: function () { chatReset(); dwGo("chat"); if (composerText) composerText.focus(); } }, "Describe a process to Dela AI"));
     chatEl.appendChild(dwCols([tableCard], [sel, none, dwNote("Drafts and proposed changes are not approved instructions. Approval belongs to the playbook's author or the Library administrator.")]));
   }
   // Screen 3 (step 75b): Delegation Opportunities. With no playbook chosen it lists the approved ones; with one, it
@@ -2936,7 +2936,7 @@
       chatEl.appendChild(dwHead("Delegation Opportunities", "Review candidate tasks from an approved playbook. Select only what you want to delegate.", []));
       var list = (w.docs || []).filter(function (d) { return d.approved && d.doc_type !== "policy"; });
       var pick = h("section", { class: "card" }, h("h2", { text: "Choose a playbook to review" }));
-      if (!list.length) pick.appendChild(h("p", { class: "muted", id: "dw-opp-none", style: "margin:0", text: "No approved playbook yet. DELA suggests tasks to hand off only from an approved SOP, workflow or playbook." }));
+      if (!list.length) pick.appendChild(h("p", { class: "muted", id: "dw-opp-none", style: "margin:0", text: "No approved playbook yet. Dela AI suggests tasks to hand off only from an approved SOP, workflow or playbook." }));
       else pick.appendChild(h("ul", { class: "aw-docs" }, list.map(function (d) {
         return h("li", { class: "aw-row" }, h("span", { class: "aw-row-t" }, h("b", { text: (d.doc_id ? d.doc_id + " " : "") + d.title }), h("span", { class: "hsub", text: chatDocLine(d) })),
           h("button", { class: "ghost small", type: "button", "aria-label": "Review opportunities in " + d.title, onclick: function () { dw.pb = d.id; dw.sel = {}; dwGo("opportunities"); } }, "Review opportunities"));
@@ -2952,7 +2952,7 @@
       h("button", { class: "ghost small", type: "button", id: "dw-refine", onclick: function () {
         var d = (w.docs || []).filter(function (x) { return x.id === pid; })[0]; if (d) dwPickDoc(d);
         dwGo("chat"); if (composerText) { composerText.value = "Go through the tasks I could delegate from \"" + (title || "this playbook") + "\" with me. Ask me one question first."; composerText.focus(); }
-      } }, "Refine with DELA")]));
+      } }, "Refine with Dela AI")]));
     void headSub;
     var main = h("div", { id: "dw-opp-main" }, h("p", { class: "muted", text: "Loading..." })), side = h("div", { class: "dw-side", id: "dw-opp-side" });
     chatEl.appendChild(h("div", { class: "dw-wrap" }, h("div", { class: "dw-cols" }, h("div", { class: "dw-main" }, main), side)));
@@ -2964,7 +2964,7 @@
         var st = rs[0] || {}, ds = rs[1] && rs[1].ok && rs[1].on ? rs[1] : null;
         D.clear(main); D.clear(side);
         if (!st.ok || !st.on || !st.can_run || !st.approved || st.doc_type === "policy") {
-          main.appendChild(h("section", { class: "card" }, h("p", { class: "notice", id: "dw-opp-cannot", style: "margin:0", text: !st.ok ? autoErr(st) : !st.approved ? "This playbook is not approved yet. DELA suggests tasks only from an approved version." : st.doc_type === "policy" ? "A policy has no steps to hand over." : "Delegation opportunities are not open for your account or your place in this Library." })));
+          main.appendChild(h("section", { class: "card" }, h("p", { class: "notice", id: "dw-opp-cannot", style: "margin:0", text: !st.ok ? autoErr(st) : !st.approved ? "This playbook is not approved yet. Dela AI suggests tasks only from an approved version." : st.doc_type === "policy" ? "A policy has no steps to hand over." : "Delegation opportunities are not open for your account or your place in this Library." })));
           return;
         }
         var stepOf = {}; ((ds && ds.steps) || []).forEach(function (x) { stepOf[x.no] = x; });
@@ -2977,13 +2977,13 @@
           var mins = h("input", { type: "number", min: "1", max: "6000", step: "1", "aria-label": "How long does it take each time?", placeholder: "Minutes (optional)" });
           var go = h("button", { class: "blue", type: "button", id: "dw-opp-find" }, "Find tasks to delegate");
           go.addEventListener("click", function () {
-            go.disabled = true; go.textContent = "DELA is reviewing the steps...";
+            go.disabled = true; go.textContent = "Dela AI is reviewing the steps...";
             api.post("/automate/review", { playbook_id: pid, frequency: freq.value, minutes: mins.value ? Number(mins.value) : null }).then(function (x) { if (!x.ok) throw x; load(); })
               .catch(function (e) { go.disabled = false; go.textContent = "Find tasks to delegate"; tell(e && e.reason ? autoErr(e) : D.errorText(e && e.message), true); });
           });
-          main.appendChild(h("section", { class: "card", id: "dw-opp-first" }, h("h2", { text: "DELA has not reviewed this version yet" }),
-            h("p", { class: "hsub", style: "margin:0 0 10px", text: (st.out_of_date ? "The last review was for an older version. " : "") + "DELA reads the approved steps once and suggests which ones could be handed to someone else. It uses one DELA action (or your own AI key)." }),
-            h("div", { class: "row", style: "flex-wrap:wrap" }, field("How often does this run?", freq), field("How long does it take each time?", mins, "In minutes. Leave both empty and DELA estimates.")), go));
+          main.appendChild(h("section", { class: "card", id: "dw-opp-first" }, h("h2", { text: "Dela AI has not reviewed this version yet" }),
+            h("p", { class: "hsub", style: "margin:0 0 10px", text: (st.out_of_date ? "The last review was for an older version. " : "") + "Dela AI reads the approved steps once and suggests which ones could be handed to someone else. It uses one Dela AI action (or your own AI key)." }),
+            h("div", { class: "row", style: "flex-wrap:wrap" }, field("How often does this run?", freq), field("How long does it take each time?", mins, "In minutes. Leave both empty and Dela AI estimates.")), go));
           side.appendChild(dwNote("Recommendations only. Nothing is handed over until you choose the tasks and post or assign the work."));
           return;
         }
@@ -2991,12 +2991,12 @@
         var handedBy = function (r) { return dels.filter(function (d) { return d.kind !== "setup" && (d.rec_id === r.id || (r.steps || []).every(function (n) { return (d.steps || []).indexOf(n) >= 0; })); })[0]; };
         var tasks = recs.filter(function (r) { return r.kind === "delegate"; });
         Object.keys(dw.sel).forEach(function (k) { var r = tasks.filter(function (x) { return x.id === k; })[0]; if (!r || handedBy(r)) delete dw.sel[k]; });
-        if (!tasks.length) main.appendChild(h("section", { class: "card" }, h("p", { class: "muted", id: "dw-opp-empty", style: "margin:0", text: "DELA found no task in this version that could be handed over." })));
+        if (!tasks.length) main.appendChild(h("section", { class: "card" }, h("p", { class: "muted", id: "dw-opp-empty", style: "margin:0", text: "Dela AI found no task in this version that could be handed over." })));
         tasks.forEach(function (r) {
           var done = handedBy(r), on = !!dw.sel[r.id], first = stepOf[(r.steps || [])[0]] || {};
           var cb = h("input", { type: "checkbox", checked: on, disabled: !!done, "aria-label": "Select the task: " + r.title });
           cb.addEventListener("change", function () { if (cb.checked) dw.sel[r.id] = true; else delete dw.sel[r.id]; load(); });
-          var why = h("div", { class: "hsub dw-why", id: "dw-why-" + r.id }, h("span", { text: sentence(r.why) + "Estimated time saved: " + hoursText(r.hours_month) + (t.estimated ? " (estimated by DELA)." : " (from your numbers).") + ((r.skills || []).length ? " Skills: " + r.skills.join(", ") + "." : "") }));
+          var why = h("div", { class: "hsub dw-why", id: "dw-why-" + r.id }, h("span", { text: sentence(r.why) + "Estimated time saved: " + hoursText(r.hours_month) + (t.estimated ? " (estimated by Dela AI)." : " (from your numbers).") + ((r.skills || []).length ? " Skills: " + r.skills.join(", ") + "." : "") }));
           why.hidden = !dw.why[r.id];
           var whyB = h("button", { class: "ghost small", type: "button", "aria-expanded": String(!!dw.why[r.id]), "aria-controls": "dw-why-" + r.id, "aria-label": "Why this task: " + r.title }, "Why this task?");
           whyB.addEventListener("click", function () { dw.why[r.id] = !dw.why[r.id]; why.hidden = !dw.why[r.id]; whyB.setAttribute("aria-expanded", String(!!dw.why[r.id])); });
@@ -3049,8 +3049,8 @@
           return h("div", { class: "dw-line" }, h("span", { class: "grow" }, h("b", { text: d.title }), h("span", { class: "hsub", style: "display:block", text: stepsText(d.steps) + (d.gig_id ? (d.gig_status && d.gig_status !== "draft" ? " · gig posted" : " · gig drafted, not posted") : " · in preparation") })),
             h("button", { class: "ghost small", type: "button", "aria-label": "Open the handoff " + d.title, onclick: function () { dw.hand = d.id; dwGo("handoff"); } }, "Open"));
         })));
-        side.appendChild(h("section", { class: "card" }, h("h2", { text: "Why these recommendations?" }), h("p", { class: "hsub", style: "margin:0", text: "Each suggestion connects to a step of the approved playbook. DELA suggests; your firm decides who does the work, and the supervising attorney stays accountable for every step." })));
-        side.appendChild(dwNote("Recommendations only. Time saved is an estimate. DELA makes no promise about a freelancer's qualifications or about compliance."));
+        side.appendChild(h("section", { class: "card" }, h("h2", { text: "Why these recommendations?" }), h("p", { class: "hsub", style: "margin:0", text: "Each suggestion connects to a step of the approved playbook. Dela AI suggests; your firm decides who does the work, and the supervising attorney stays accountable for every step." })));
+        side.appendChild(dwNote("Recommendations only. Time saved is an estimate. Dela AI makes no promise about a freelancer's qualifications or about compliance."));
         dwFocusBack();
       }).catch(function (e) { D.clear(main); main.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
     }
@@ -3171,11 +3171,11 @@
         nx.appendChild(h("p", { class: "hsub", style: "margin:0 0 10px", text: "The gig draft exists. Review what the freelancer will see there before you post it." }));
         nx.appendChild(h("button", { class: "ghost dw-wide", type: "button", id: "dw-hand-gig", onclick: function () { dw.gig = d.gig_id; dwGo("gig"); } }, "Open the gig draft"));
       } else {
-        nx.appendChild(h("p", { class: "hsub", style: "margin:0 0 10px", text: "Have DELA draft a step-by-step guide for just this part, approve it, then prepare a gig draft for a freelancer. Nothing is posted from here." }));
+        nx.appendChild(h("p", { class: "hsub", style: "margin:0 0 10px", text: "Have Dela AI draft a step-by-step guide for just this part, approve it, then prepare a gig draft for a freelancer. Nothing is posted from here." }));
         // 1. the instructions for the part
         nx.appendChild(h("div", { class: "dw-line" }, h("span", { class: "grow" }, h("b", { text: "1. Step-by-step guide for this part" }), h("span", { class: "hsub", style: "display:block", text: !sop ? "Not drafted yet" : (sop.doc_id ? sop.doc_id + " " : "") + sop.title + (sop.status === "approved" ? "" : sop.blocking ? " · " + plural(sop.blocking, "thing") + " to fix" : " · ready to approve") })),
           dwTag(!sop ? "Missing" : sop.status === "approved" ? "Approved" : "Draft", sop && sop.status === "approved" ? "ready" : "held")));
-        if (!sop) nx.appendChild(h("button", { class: "blue dw-wide", type: "button", id: "dw-sop-draft", onclick: function (ev) { ev.target.disabled = true; ev.target.setAttribute("data-busy", "Draft the guide"); ev.target.textContent = "DELA is drafting..."; post("/automate/delegation/sop", {}, "DELA drafted the guide for just these steps."); } }, "Draft the guide"));
+        if (!sop) nx.appendChild(h("button", { class: "blue dw-wide", type: "button", id: "dw-sop-draft", onclick: function (ev) { ev.target.disabled = true; ev.target.setAttribute("data-busy", "Draft the guide"); ev.target.textContent = "Dela AI is drafting..."; post("/automate/delegation/sop", {}, "Dela AI drafted the guide for just these steps."); } }, "Draft the guide"));
         else {
           nx.appendChild(h("button", { class: "ghost dw-wide", type: "button", id: "dw-sop-open", onclick: function () { openDocFromChat(sop.id); } }, "Open the guide"));
           if (sop.status !== "approved") nx.appendChild(v.can_approve ? dwConfirm({ id: "dw-sop-approve", label: "Approve the guide", cls: "blue dw-wide", disabled: !!sop.blocking, ask: "Approve this guide? It becomes the approved wording a freelancer works from, and the selection of steps is then fixed.", yes: "Yes, approve it",
@@ -3190,7 +3190,7 @@
           nx.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Budget from (USD)", bmin), field("Budget to (USD)", bmax), field("Work deadline (optional)", dl)));
           var mk = h("button", { class: "blue dw-wide", type: "button", id: "dw-gig-make" }, "Prepare gig draft");
           mk.addEventListener("click", function () {
-            mk.disabled = true; mk.textContent = "DELA is writing the freelancer-facing version...";
+            mk.disabled = true; mk.textContent = "Dela AI is writing the freelancer-facing version...";
             api.post("/automate/delegation/gig", { id: id, budget_min: bmin.value, budget_max: bmax.value, deadline: dl.value }).then(function (x) { if (!x.ok) throw x; return api.get("/automate/delegation?id=" + encodeURIComponent(id)); })
               .then(function (y) { render(y, "The gig draft is prepared. It is not posted."); }).catch(function (e) { mk.disabled = false; mk.textContent = "Prepare gig draft"; fail(e); });
           });
@@ -3227,7 +3227,7 @@
   // Screen 6: Create a Gig from DELA
   function dwGigDraft() {
     var id = dw.gig, tagHost = h("span");
-    chatEl.appendChild(dwHead("Create a Gig from DELA", "Turn selected work into an editable freelancer-facing draft. Nothing is posted until you review it and post it yourself.", [tagHost]));
+    chatEl.appendChild(dwHead("Create a Gig from Dela AI", "Turn selected work into an editable freelancer-facing draft. Nothing is posted until you review it and post it yourself.", [tagHost]));
     var host = h("div"); chatEl.appendChild(host);
     dwGigLoad(id, host, function (r) {
       var g = r.gig, p = g.public || {}, draft = g.status === "draft", note = dw.gigNew; dw.gigNew = null;
@@ -3270,14 +3270,14 @@
       }
       var lbl = function (text, el, hint) { return h("div", { class: "gs-field" }, h("label", { "for": el.id, class: "gs-label", text: text }), el, hint ? h("span", { class: "hsub", text: hint }) : null); };
       var kind = h("input", { id: "dw-g-kind", readOnly: true, value: g.kind === "monthly" ? "Monthly" : "One-off" });
-      var form = h("section", { class: "card", id: "dw-gig-form" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Gig draft" }), note === "ai" ? dwTag("DELA-proposed content", "pink") : null),
+      var form = h("section", { class: "card", id: "dw-gig-form" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Gig draft" }), note === "ai" ? dwTag("Dela AI-proposed content", "pink") : null),
         lbl("Gig title", f.title), lbl("Description", f.task, "Two or three sentences: what the freelancer will do."),
         h("div", { class: "dw-two" }, lbl("Engagement type", kind, "Chosen when the draft was made."), h("div", { class: "gs-field" }, h("span", { class: "gs-label", text: "Budget (USD)" }), h("div", { class: "row", style: "gap:8px" }, h("label", { class: "sr", "for": "dw-g-bmin", text: "Budget from (USD)" }), f.bmin, h("span", { class: "hsub", text: "to" }), h("label", { class: "sr", "for": "dw-g-bmax", text: "Budget to (USD)" }), f.bmax),
-          h("span", { class: "hsub", text: "You set it. DELA never fills in an amount by itself." }))),
+          h("span", { class: "hsub", text: "You set it. Dela AI never fills in an amount by itself." }))),
         lbl("Expected deliverables", f.outcome, "What done looks like."),
         h("div", { class: "dw-two" }, lbl("Required skills", f.skills, "Separated by commas."), lbl("Work deadline", f.deadline)),
         aiNotice(),
-        dwNote("DELA can suggest structure, but you verify the scope, the privacy, the payment terms and what is published. A value that is missing stays empty."), say);
+        dwNote("Dela AI can suggest structure, but you verify the scope, the privacy, the payment terms and what is published. A value that is missing stays empty."), say);
       // Leaving the form saves it first, so nothing typed is lost
       var leave = function (go) { return function () { save().then(function (ok) { if (ok) go(); }); }; };
       var back = dw.hand ? h("button", { class: "ghost", type: "button", id: "dw-g-back", onclick: leave(function () { dwGo("handoff"); }) }, "Back to selected work") : h("button", { class: "ghost", type: "button", id: "dw-g-back", onclick: leave(function () { dwGo("gigs"); }) }, "Back to gig drafts");
@@ -3305,7 +3305,7 @@
       fill();
       if (!gigs.fee) api.get("/gigs").then(function (x) { if (x && x.ok) { gigs.fee = x.fee || null; fill(); } }).catch(function () {});
       host.appendChild(dwCols([form, acts], [src, before]));
-      if (note) tell(note === "ai" ? "DELA wrote this draft from your playbook. Read it and change anything that is not right. Nothing is posted." : "This draft was filled in from your playbook. Read it and change anything that is not right. Nothing is posted.");
+      if (note) tell(note === "ai" ? "Dela AI wrote this draft from your playbook. Read it and change anything that is not right. Nothing is posted." : "This draft was filled in from your playbook. Read it and change anything that is not right. Nothing is posted.");
     });
   }
   // Screen 9: Recipient Review & Acceptance. What the freelancer gets, read-only for the firm.
@@ -3515,10 +3515,10 @@
             dwWithPb(P, function () { return docDiffView(sg, ["Before · current wording", "After · proposed wording"]); }),
             sg.removes_review ? dwNote("This change removes an attorney decision. Only the Library administrator can apply it.") : null,
             h("div", { class: "row dw-acts", style: "gap:8px;flex-wrap:wrap;margin-top:10px" },
-              h("button", { class: "ghost small", type: "button", "aria-label": "Ask DELA to refine: " + (sg.note || "this change"), onclick: function () {
+              h("button", { class: "ghost small", type: "button", "aria-label": "Ask Dela AI to refine: " + (sg.note || "this change"), onclick: function () {
                 var d = ((chat.ws || {}).docs || []).filter(function (x) { return x.id === pid; })[0]; if (d) dwPickDoc(d);
                 dwGo("chat"); if (composerText) { composerText.value = "Help me improve this proposed change to \"" + pb.title + "\": " + (sg.note || "the suggested edit") + ". Ask me one question first."; composerText.focus(); }
-              } }, "Ask DELA to refine"), h("span", { class: "grow" }),
+              } }, "Ask Dela AI to refine"), h("span", { class: "grow" }),
               canApply ? h("button", { class: "blue small", type: "button", "aria-label": "Apply to draft: " + (sg.note || "this change"), onclick: act(true) }, "Apply to draft") : null,
               mayEdit ? h("button", { class: "ghost small", type: "button", "aria-label": "Reject: " + (sg.note || "this change"), onclick: act(false) }, "Reject") : null)));
         });
@@ -3570,7 +3570,7 @@
     Promise.all([ok(api.get("/home")), ok(api.get("/workflow")), (me.switches || {}).team_assignments ? ok(api.get("/team-work")) : Promise.resolve(null), ok(api.get("/ai/rules"))]).then(function (rs) {
       if (dw.page !== "decisions" || !main.parentNode) return;
       var items = [], hm = rs[0] || {}, wf = rs[1] || {}, tw = rs[2] || {}, R = rs[3] || {};
-      var missing = [!rs[0] ? "gigs and payments" : "", !rs[1] ? "playbooks in work" : "", (me.switches || {}).team_assignments && !rs[2] ? "team work" : "", !rs[3] ? "DELA instructions" : ""].filter(Boolean);
+      var missing = [!rs[0] ? "gigs and payments" : "", !rs[1] ? "playbooks in work" : "", (me.switches || {}).team_assignments && !rs[2] ? "team work" : "", !rs[3] ? "Dela AI instructions" : ""].filter(Boolean);
       var add = function (state, title, related, resolver, next, actLabel, go, extra) { items.push(Object.assign({ key: state + "|" + title + "|" + related + "|" + ((extra || {}).id || ""), state: state, title: title, related: related, resolver: resolver, next: next, actLabel: actLabel, go: go }, extra || {})); };
       (hm.attention || []).forEach(function (x) {
         if (x.kind === "review") add("review", "Milestone " + x.seq + " was delivered", x.gig_title, "You", "Read the delivery and accept it or request changes" + (x.review_due_at ? " by " + shortDate(x.review_due_at) : "") + ".", "Review delivery", function () { openGig(x.gig_id); }, { id: x.gig_id + ":" + x.seq });
@@ -3596,7 +3596,7 @@
         else if (a.status === "done") add("accepted", "Team work was accepted", a.title, "Nobody: it is done", "Nothing more to do.", "Open the assignment", go, { team: a.id, id: a.id });
       });
       ((R.ok && R.rules) || []).filter(function (x) { return x.scope === "firm" && x.status === "proposed"; }).forEach(function (x) {
-        add("decision", "A DELA instruction is proposed", x.body, R.can_approve ? "You" : "The Library administrator", "Approve it or decline it. DELA does not follow it until it is approved.", "Open DELA instructions", function () { chat.rulesTab = "firm"; dw.ruleF = "proposed"; dwGo("instructions"); }, { id: x.id });
+        add("decision", "A Dela AI instruction is proposed", x.body, R.can_approve ? "You" : "The Library administrator", "Approve it or decline it. Dela AI does not follow it until it is approved.", "Open Dela AI instructions", function () { chat.rulesTab = "firm"; dw.ruleF = "proposed"; dwGo("instructions"); }, { id: x.id });
       });
       var openItems = items.filter(function (i) { return i.state !== "accepted"; }), wfBox = wfList();
       function paint() {
@@ -3638,7 +3638,7 @@
           det.appendChild(h("button", { class: "blue dw-wide", type: "button", id: "dw-q-go", onclick: cur.go }, cur.actLabel));
         }
         side.appendChild(det);
-        side.appendChild(dwNote("Work is marked completed, accepted or paid only by the recorded action of the person who may do it. DELA's suggestions cannot stand in for an approval."));
+        side.appendChild(dwNote("Work is marked completed, accepted or paid only by the recorded action of the person who may do it. Dela AI's suggestions cannot stand in for an approval."));
         dwFocusBack();
         // On a narrow screen the details sit under the queue: bring them into view when a line is chosen (C6)
         if (dw.qsel && det.getBoundingClientRect && det.getBoundingClientRect().top > (window.innerHeight || 800) - 120) { try { det.scrollIntoView({ block: "center" }); } catch (e) { /* older browsers */ } }
@@ -3662,27 +3662,27 @@
           dwTag("Draft", "held"), h("button", { class: "ghost small", type: "button", "aria-label": "Continue the draft " + (g.title || ""), onclick: function () { dw.gig = g.id; dw.hand = null; dwGo("gig"); } }, "Continue"));
       })));
     }).catch(function (e) { D.clear(body); body.appendChild(h("p", { class: "notice bad", role: "alert", text: D.errorText(e.message) })); });
-    chatEl.appendChild(dwCols([card], [h("section", { class: "card" }, h("h2", { text: "Before posting" }), h("p", { class: "hsub", style: "margin:0", text: "You confirm the budget, the scope and what the freelancer will see. DELA can suggest the wording; it never posts for you." })),
+    chatEl.appendChild(dwCols([card], [h("section", { class: "card" }, h("h2", { text: "Before posting" }), h("p", { class: "hsub", style: "margin:0", text: "You confirm the budget, the scope and what the freelancer will see. Dela AI can suggest the wording; it never posts for you." })),
       dwNote("Saving a draft and posting a gig are separate actions. A draft is seen by nobody outside your firm.")]));
   }
   // Screen 5: DELA instructions and firm context, as its own page
   function dwInstructions() {
     var R = chat.rules, w = chat.ws || {};
-    chatEl.appendChild(dwHead("DELA Instructions & Firm Context", "Set how DELA should interpret firm procedures. Corrections stay proposed until accepted by someone with the right authority.", [
+    chatEl.appendChild(dwHead("Dela AI Instructions & Firm Context", "Set how Dela AI should interpret firm procedures. Corrections stay proposed until accepted by someone with the right authority.", [
       R && !R.can_propose && R.has_firm && chat.rulesTab === "firm" ? null : h("button", { class: "blue small", type: "button", id: "dw-propose", onclick: function () { if (chat.rulesTab !== "firm" && chat.rulesTab !== "personal") { chat.rulesTab = R && R.has_firm ? "firm" : "personal"; drawChat(); } var t = chatEl.querySelector("#rule-new"); if (t) t.focus(); } }, "+ Propose instruction")]));
     var main = h("div");
     rulesView(main);
     var how = h("section", { class: "card", id: "dw-how" }, h("h2", { text: "How context is used" }),
       h("div", { class: "dw-ctx" }, h("b", { text: "Personal" }), h("span", { class: "hsub", text: "Your own preferences. They apply to your chats only." })),
       h("div", { class: "dw-ctx" }, h("b", { text: "Firm" }), h("span", { class: "hsub", text: "Approved firm guidance and the firm profile. They apply to everyone in your firm." })),
-      h("div", { class: "dw-ctx" }, h("b", { text: "Assignment" }), h("span", { class: "hsub", text: "Facts of one piece of work. DELA uses them inside that work only." })),
+      h("div", { class: "dw-ctx" }, h("b", { text: "Assignment" }), h("span", { class: "hsub", text: "Facts of one piece of work. Dela AI uses them inside that work only." })),
       dwNote("A correction in a conversation is not automatically an approved firm rule. Each line shows its scope, who proposed it and who approved it."));
     var waitN = ((R && R.rules) || []).filter(function (x) { return x.scope === "firm" && x.status === "proposed"; }).length;
     var miss = h("section", { class: "card", id: "dw-missing" }, h("h2", { text: "Missing or conflicting information" }),
-      h("p", { class: "hsub", style: "margin:0 0 10px", text: "If a request conflicts with firm guidance, DELA shows the conflict and asks the person with the authority to resolve it." + (R ? " " + (waitN ? waitN + (waitN === 1 ? " proposal waits" : " proposals wait") + " for a decision." : "No proposal waits for a decision.") : "") }),
+      h("p", { class: "hsub", style: "margin:0 0 10px", text: "If a request conflicts with firm guidance, Dela AI shows the conflict and asks the person with the authority to resolve it." + (R ? " " + (waitN ? waitN + (waitN === 1 ? " proposal waits" : " proposals wait") + " for a decision." : "No proposal waits for a decision.") : "") }),
       h("button", { class: "ghost dw-wide", type: "button", id: "dw-unresolved", onclick: function () { chat.rulesTab = "firm"; dw.ruleF = "proposed"; drawChat(); } }, "View unresolved decisions"));
     var side = [how, miss];
-    if (w.library && !w.firm) side.push(h("section", { class: "card" }, h("h2", { text: "Firm profile" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA does not know your roles or systems yet." }), h("button", { class: "ghost dw-wide", type: "button", onclick: function () { goTab("library"); } }, "Add it in the Library")));
+    if (w.library && !w.firm) side.push(h("section", { class: "card" }, h("h2", { text: "Firm profile" }), h("p", { class: "hsub", style: "margin:0 0 10px", text: "Dela AI does not know your roles or systems yet." }), h("button", { class: "ghost dw-wide", type: "button", onclick: function () { goTab("library"); } }, "Add it in the Library")));
     chatEl.appendChild(dwCols([main], side));
   }
   // Step 45: "What DELA is using". The firm profile, the Library documents chosen for this chat, the drafts started from
@@ -3691,13 +3691,13 @@
   var DOC_KIND = { sop: "SOP", workflow: "Workflow", playbook: "Playbook", policy: "Policy" };
   function chatDocLine(d) { return (DOC_KIND[d.doc_type] || "Document") + " · " + (d.approved ? "Approved, version " + d.version : "Draft, not approved"); }
   function chatTranscript() {
-    return chat.messages.filter(function (m) { return m.role === "user" || (m.role === "assistant" && m.source !== ""); }).map(function (m) { return (m.role === "user" ? "Me: " : "DELA: ") + m.content; }).join("\n\n").slice(0, 20000);
+    return chat.messages.filter(function (m) { return m.role === "user" || (m.role === "assistant" && m.source !== ""); }).map(function (m) { return (m.role === "user" ? "Me: " : "Dela AI: ") + m.content; }).join("\n\n").slice(0, 20000);
   }
   function openDocFromChat(id) { lib2Forget(); tab = "library"; lib.importId = null; lib.pb = { playbook: { id: id } }; lib.view = "read"; draw(); }
   // Step 60, the DELA workflow (Stacey's diagram, 2026-11-19): seven steps and the loop back. The path says
   // "playbook", as her diagram does (Stacey 2026-11-19: Use "playbook"); the rest of DELA keeps "document". Each document of the
   // firm stands at one of them. The facts come from the server; this turns them into the path and one next action.
-  var WF = [["Talk to DELA", "Describe what you need"], ["Clarify", "DELA asks what matters"], ["Build the playbook", "Organize the instructions"], ["Review", "Check and approve the instructions"],
+  var WF = [["Talk to Dela AI", "Describe what you need"], ["Clarify", "Dela AI asks what matters"], ["Build the playbook", "Organize the instructions"], ["Review", "Check and approve the instructions"],
     ["Prepare the handoff", "Choose the work and the recipient"], ["Confirm and do the work", "Resolve access, scope and blockers"], ["Review the result", "Accept it or request changes"]];
   function wfRead(it) {
     var gigable = it.doc_type === "sop" || it.doc_type === "workflow", e = it.eng, at = 4, next = null, note = "", saved = false, n;
@@ -3707,7 +3707,7 @@
     if (!it.approved) {
       at = it.status === "in_review" ? 3 : 2;
       next = [it.status === "in_review" ? "Review and approve" : "Continue the draft", openDoc];
-      note = it.newcomer === "gaps" ? "DELA found gaps a newcomer would hit. Answer them under \"Can someone new follow this?\"." : it.newcomer === "ready" ? "Marked \"Ready for someone new\"." : "";
+      note = it.newcomer === "gaps" ? "Dela AI found gaps a newcomer would hit. Answer them under \"Can someone new follow this?\"." : it.newcomer === "ready" ? "Marked \"Ready for someone new\"." : "";
     } else if (!gigable) {
       at = 7; saved = true; next = ["Open the document", openDoc];
       note = "Saved for future use. A Policy or a Playbook guides the work; it is not handed over as a gig.";
@@ -3733,7 +3733,7 @@
   }
   function wfStrip(it) {
     var w = wfRead(it), WORD = { done: "done", now: "you are here", next: "next, when you need it", todo: "not yet", skip: "started in the Library", na: "does not apply" };
-    var ol = h("ol", { class: "wf", "aria-label": "The DELA workflow" });
+    var ol = h("ol", { class: "wf", "aria-label": "The Dela AI workflow" });
     WF.forEach(function (st, i) {
       var k = w.state(i);
       ol.appendChild(h("li", { class: "wf-step wf-" + k, "aria-current": k === "now" ? "step" : null },
@@ -3774,7 +3774,7 @@
   }
   function wfCard(it) {
     var w = wfRead(it);
-    return h("div", { class: "card wf-card", id: "wf-card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "The DELA workflow" }), h("span", { class: "badge", id: "wf-where", text: wfWhere(it) })),
+    return h("div", { class: "card wf-card", id: "wf-card" }, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "The Dela AI workflow" }), h("span", { class: "badge", id: "wf-where", text: wfWhere(it) })),
       wfStrip(it),
       h("ul", { class: "wf-facts", id: "wf-facts", "aria-label": "Where this stands, fact by fact", style: "list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0" }, wfFacts(it).map(function (x) {
         return h("li", { class: "badge" + (x[2] ? " ready" : " held"), style: "font-weight:400" }, h("b", { text: x[0] + ": " }), x[1]);
@@ -3799,7 +3799,7 @@
     api.get("/workflow").then(function (r) {
       D.clear(box); box.removeAttribute("role");
       var items = (r && r.ok && r.on && r.items) || [];
-      if (!items.length) { box.appendChild(h("p", { class: "hsub", style: "margin:0", text: "Nothing in motion yet. Tell DELA what you would like off your plate, and it starts here." })); return; }
+      if (!items.length) { box.appendChild(h("p", { class: "hsub", style: "margin:0", text: "Nothing in motion yet. Tell Dela AI what you would like off your plate, and it starts here." })); return; }
       // What waits on the attorney comes first: submitted work, things still needed, proposals, notes, then drafts
       var weight = function (it) { var e = it.eng || {}; return (e.submitted ? 50 : 0) + (e.needs ? 40 : 0) + (it.proposals ? 30 : 0) + (it.feedback_open ? 20 : 0) + (!it.approved ? 10 : 0) + (it.gig_draft ? 5 : 0); };
       items = items.slice().sort(function (a, b) { return weight(b) - weight(a); });
@@ -3816,13 +3816,13 @@
   }
   function workspacePanel() {
     var w = chat.ws || {}, max = w.max || 3, side = h("div", { class: "aw-side" });
-    var c = h("section", { class: "card", id: "aw-using" }, h("h2", { text: "What DELA is using" }),
-      h("p", { class: "hsub", style: "margin:0 0 10px", text: "DELA reads only what is listed here. Naming a document in your message does not attach it." }));
+    var c = h("section", { class: "card", id: "aw-using" }, h("h2", { text: "What Dela AI is using" }),
+      h("p", { class: "hsub", style: "margin:0 0 10px", text: "Dela AI reads only what is listed here. Naming a document in your message does not attach it." }));
     if (w.library) c.appendChild(h("div", { class: "aw-row", id: "aw-firm" }, h("span", { class: "aw-row-t" }, h("b", { text: "Firm profile for documents" }),
-      h("span", { class: "hsub", text: w.firm ? "Used in every answer: your roles, systems, practice areas and jurisdictions." : "No firm profile yet, so DELA does not know your roles or systems." })),
+      h("span", { class: "hsub", text: w.firm ? "Used in every answer: your roles, systems, practice areas and jurisdictions." : "No firm profile yet, so Dela AI does not know your roles or systems." })),
       w.firm ? h("span", { class: "badge ready", text: "In use" }) : h("button", { class: "ghost small", type: "button", onclick: function () { goTab("library"); } }, "Add it in the Library")));
     c.appendChild(h("h3", { class: "aw-h3", text: "Documents (" + chat.docs.length + " of " + max + ")" }));
-    if (!chat.docs.length) c.appendChild(h("p", { class: "hsub", id: "aw-nodocs", style: "margin:0 0 8px", text: w.library ? "None chosen. DELA answers from general knowledge and your profile, not from your firm's documents." : "Your account has no Library, so there are no documents to choose." }));
+    if (!chat.docs.length) c.appendChild(h("p", { class: "hsub", id: "aw-nodocs", style: "margin:0 0 8px", text: w.library ? "None chosen. Dela AI answers from general knowledge and your profile, not from your firm's documents." : "Your account has no Library, so there are no documents to choose." }));
     else c.appendChild(h("ul", { class: "aw-docs" }, chat.docs.map(function (d) {
       return h("li", { class: "aw-row" }, h("span", { class: "aw-row-t" }, h("b", { text: (d.doc_id ? d.doc_id + " " : "") + d.title }), h("span", { class: "hsub", text: chatDocLine(d) })),
         h("button", { class: "ghost small aw-x", type: "button", "aria-label": "Remove " + d.title + " from this chat", onclick: function () { chat.docs = chat.docs.filter(function (x) { return x.id !== d.id; }); drawChat(); } }, "Remove"));
@@ -3848,14 +3848,14 @@
     }
     side.appendChild(c);
     // Step 46: how the firm told DELA to work, and the way to change it
-    var R = chat.rules, rc = h("section", { class: "card", id: "aw-rules" }, h("h2", { text: "DELA instructions" }));
+    var R = chat.rules, rc = h("section", { class: "card", id: "aw-rules" }, h("h2", { text: "Dela AI instructions" }));
     if (!R) { rc.appendChild(h("p", { class: "hsub", style: "margin:0 0 8px", text: "Loading..." })); loadRules(); }
     else {
       var appr = (R.rules || []).filter(function (x) { return x.status === "approved"; }), fN = appr.filter(function (x) { return x.scope === "firm"; }).length, pN = appr.length - fN;
       var waitN = (R.rules || []).filter(function (x) { return x.scope === "firm" && x.status === "proposed"; }).length;
-      rc.appendChild(h("p", { class: "hsub", id: "aw-rules-sum", style: "margin:0 0 8px", text: !R.has_firm ? "Tell DELA how you like to work. Your account has no firm Library, so there is no firm guidance here." :
+      rc.appendChild(h("p", { class: "hsub", id: "aw-rules-sum", style: "margin:0 0 8px", text: !R.has_firm ? "Tell Dela AI how you like to work. Your account has no firm Library, so there is no firm guidance here." :
         (fN ? plural(fN, "line") + " of firm guidance in use" : "No firm guidance yet") + (pN ? ", " + plural(pN, "preference") + " of your own" : "") + "." + (waitN ? " " + waitN + (waitN === 1 ? " proposal waits" : " proposals wait") + " for the Library administrator." : "") }));
-      if (R.has_firm) rc.appendChild(h("button", { class: "ghost small", type: "button", id: "aw-rules-open", onclick: function () { chat.view = "rules"; chat.rulesSay = null; drawChat(); } }, chat.view === "rules" ? "Shown at the left" : "Open DELA instructions"));
+      if (R.has_firm) rc.appendChild(h("button", { class: "ghost small", type: "button", id: "aw-rules-open", onclick: function () { chat.view = "rules"; chat.rulesSay = null; drawChat(); } }, chat.view === "rules" ? "Shown at the left" : "Open Dela AI instructions"));
     }
     side.appendChild(rc);
     if (chat.drafts.length) side.appendChild(h("section", { class: "card", id: "aw-drafts" }, h("h2", { text: "Drafts from this chat" }), h("ul", { class: "aw-docs" }, chat.drafts.map(function (d) {
@@ -3882,7 +3882,7 @@
   // Step 46: DELA instructions (docs/briefs/step-46-dela-instructions.md). Firm guidance is proposed here and takes
   // effect only when the Library administrator approves it. A preference is the person's own. Nothing on this screen
   // changes a document, a gig or a payment.
-  var RULE_ERR = { workspace_off: "DELA instructions are not open for your account yet.", no_firm: "Your account has no firm Library, so there is no firm guidance to add to.", not_allowed: "You can read this guidance. Someone who may comment in the Library can propose a line.",
+  var RULE_ERR = { workspace_off: "Dela AI instructions are not open for your account yet.", no_firm: "Your account has no firm Library, so there is no firm guidance to add to.", not_allowed: "You can read this guidance. Someone who may comment in the Library can propose a line.",
     rule_too_short: "Write at least a few words.", rule_too_long: "Keep it to 300 characters.", rules_full: "The limit is reached. Retire a line first.", proposals_full: "Too many proposals are waiting. Ask the Library administrator to decide some first.",
     administrator_only: "Only the Library administrator can do that.", not_found: "That line is no longer there." };
   function ruleErr(r) { return r && RULE_ERR[r.reason] ? RULE_ERR[r.reason] : D.errorText(r && (r.reason || r.message)); }
@@ -3894,8 +3894,8 @@
     var R = chat.rules, V = v2();
     if (!V) {
       host.appendChild(h("div", { class: "row", style: "margin:4px 0 8px" }, h("button", { class: "ghost small", type: "button", id: "rules-back", onclick: function () { chat.view = "chat"; drawChat(); } }, "← Back to the chat")));
-      host.appendChild(h("h2", { id: "rules-h", tabindex: "-1", style: "margin:0 0 4px", text: "DELA instructions" }));
-      host.appendChild(h("p", { class: "muted", style: "margin:0 0 12px", text: "Tell DELA how your firm works. Firm guidance applies to everyone in your firm, once the Library administrator approves it. Your preferences apply to your own chats only. DELA follows both in Ask DELA; they never change a document, a gig or a payment." }));
+      host.appendChild(h("h2", { id: "rules-h", tabindex: "-1", style: "margin:0 0 4px", text: "Dela AI instructions" }));
+      host.appendChild(h("p", { class: "muted", style: "margin:0 0 12px", text: "Tell Dela AI how your firm works. Firm guidance applies to everyone in your firm, once the Library administrator approves it. Your preferences apply to your own chats only. Dela AI follows both in Ask Dela AI; they never change a document, a gig or a payment." }));
     }
     if (V && R && !R.has_firm && chat.rulesTab === "firm") chat.rulesTab = "personal";
     if (!R) { host.appendChild(h("p", { class: "muted", text: "Loading..." })); loadRules(); return; }
@@ -3906,7 +3906,7 @@
     var TABS = [["firm", "Firm guidance (" + live(firm).length + ")"], ["personal", "My preferences (" + live(mine).length + ")"], ["history", "Change history"]];
     // Step 75a (mockup 5): a fourth tab, and no firm tab for an account with no firm Library
     if (V) { TABS.splice(2, 0, ["assignment", "Assignment context"]); if (!R.has_firm) TABS.shift(); }
-    host.appendChild(h("div", { class: "pills", role: V ? "group" : "tablist", "aria-label": "DELA instructions" }, TABS.map(function (t) {
+    host.appendChild(h("div", { class: "pills", role: V ? "group" : "tablist", "aria-label": "Dela AI instructions" }, TABS.map(function (t) {
       var on = String(chat.rulesTab === t[0]);
       return h("button", V ? { type: "button", id: "rules-tab-" + t[0], "aria-pressed": on, onclick: function () { chat.rulesTab = t[0]; chat.rulesSay = null; drawChat(); } }
         : { role: "tab", type: "button", id: "rules-tab-" + t[0], "aria-selected": on, onclick: function () { chat.rulesTab = t[0]; chat.rulesSay = null; drawChat(); } }, t[1]);
@@ -3919,11 +3919,11 @@
       var b = RULE_BADGE[x.status] || [x.status, ""], acts = [];
       if (!history) {
         if (x.scope === "firm" && x.status === "proposed" && R.can_approve) {
-          acts.push(h("button", { class: "blue small", type: "button", "aria-label": "Approve: " + x.body, onclick: function () { act(x.id, "approve", "Approved. DELA follows it from the next message, for everyone in your firm."); } }, "Approve"));
-          acts.push(h("button", { class: "ghost small", type: "button", "aria-label": "Do not approve: " + x.body, onclick: function () { act(x.id, "reject", "Not approved. DELA does not use it."); } }, "Do not approve"));
+          acts.push(h("button", { class: "blue small", type: "button", "aria-label": "Approve: " + x.body, onclick: function () { act(x.id, "approve", "Approved. Dela AI follows it from the next message, for everyone in your firm."); } }, "Approve"));
+          acts.push(h("button", { class: "ghost small", type: "button", "aria-label": "Do not approve: " + x.body, onclick: function () { act(x.id, "reject", "Not approved. Dela AI does not use it."); } }, "Do not approve"));
         }
         if (x.scope === "firm" && x.status === "proposed" && x.mine && !R.can_approve) acts.push(h("button", { class: "ghost small", type: "button", "aria-label": "Withdraw: " + x.body, onclick: function () { act(x.id, "withdraw", "Withdrawn."); } }, "Withdraw"));
-        if (x.status === "approved" && (x.scope === "personal" || R.can_approve)) acts.push(h("button", { class: "ghost small", type: "button", "aria-label": (x.scope === "personal" ? "Remove: " : "Retire: ") + x.body, onclick: function () { act(x.id, "retire", x.scope === "personal" ? "Removed. DELA no longer uses it." : "Retired. DELA no longer uses it. It stays in the change history."); } }, x.scope === "personal" ? "Remove" : "Retire"));
+        if (x.status === "approved" && (x.scope === "personal" || R.can_approve)) acts.push(h("button", { class: "ghost small", type: "button", "aria-label": (x.scope === "personal" ? "Remove: " : "Retire: ") + x.body, onclick: function () { act(x.id, "retire", x.scope === "personal" ? "Removed. Dela AI no longer uses it." : "Retired. Dela AI no longer uses it. It stays in the change history."); } }, x.scope === "personal" ? "Remove" : "Retire"));
       }
       var who = (V && !history ? (x.scope === "firm" ? "Scope: Firm · " : "Scope: You · ") : "") + "Proposed by " + (x.mine ? "you" : x.proposed_by || "a team member") + " on " + D.date(x.created_at) +
         (x.decided_at && x.scope === "firm" ? (x.status === "rejected" ? ". Not approved by " : ". Approved by ") + (x.decided_by || "the administrator") + " on " + D.date(x.decided_at) : "") +
@@ -3935,7 +3935,7 @@
     host.appendChild(card);
     if (V && chat.rulesTab === "assignment") {
       card.appendChild(h("h2", { style: "margin:0 0 6px", text: "Assignment context" }));
-      card.appendChild(h("p", { class: "hsub", style: "margin:0", text: "The facts of one piece of work: the steps handed over, what the recipient needs before starting, and the points where the attorney decides. DELA uses them inside that work only, never in another chat or for another firm." }));
+      card.appendChild(h("p", { class: "hsub", style: "margin:0", text: "The facts of one piece of work: the steps handed over, what the recipient needs before starting, and the points where the attorney decides. Dela AI uses them inside that work only, never in another chat or for another firm." }));
       var wl = wfList(); if (wl) host.appendChild(wl);
       else card.appendChild(h("p", { class: "muted", style: "margin:8px 0 0", text: "No work in motion to show here." }));
       return;
@@ -3955,7 +3955,7 @@
       if (dw.ruleF !== "all") list = list.filter(function (x) { return x.status === dw.ruleF; });
     }
     card.appendChild(h(V ? "h2" : "h3", { style: "margin:0 0 6px", text: isFirm ? "Firm guidance" : "My preferences" }));
-    card.appendChild(h("p", { class: "hsub", style: "margin:0 0 8px", text: isFirm ? "What DELA follows for everyone in your firm. A proposed line is not in use until the Library administrator approves it. Up to " + R.max + " lines in use." : "What DELA follows in your own chats only. When a preference disagrees with firm guidance, firm guidance wins." }));
+    card.appendChild(h("p", { class: "hsub", style: "margin:0 0 8px", text: isFirm ? "What Dela AI follows for everyone in your firm. A proposed line is not in use until the Library administrator approves it. Up to " + R.max + " lines in use." : "What Dela AI follows in your own chats only. When a preference disagrees with firm guidance, firm guidance wins." }));
     if (!list.length) card.appendChild(h("p", { class: "muted", id: "rules-empty", style: "margin:0 0 8px", text: V && isFirm && dw.ruleF !== "all" ? "Nothing with this status." : isFirm ? "No firm guidance yet." : "No preferences yet." }));
     else card.appendChild(h("ul", { class: "aw-docs" }, list.map(function (x) { return row(x, false); })));
     if (isFirm && !R.can_propose) { card.appendChild(h("p", { class: "hsub", style: "margin:8px 0 0", text: RULE_ERR.not_allowed })); return; }
@@ -3975,22 +3975,22 @@
         D.clear(reviewBox);
         reviewBox.appendChild(h("b", { text: "Check your proposal before you send it" }));
         reviewBox.appendChild(h("p", { style: "margin:6px 0", text: "\u201c" + ta.value.trim() + "\u201d" }));
-        reviewBox.appendChild(h("p", { class: "hsub", style: "margin:0", text: "Scope: everyone in your firm, in Ask DELA. It is a proposal: DELA does not follow it until the Library administrator approves it. It changes no playbook, gig or payment." }));
+        reviewBox.appendChild(h("p", { class: "hsub", style: "margin:0", text: "Scope: everyone in your firm, in Ask Dela AI. It is a proposal: Dela AI does not follow it until the Library administrator approves it. It changes no playbook, gig or payment." }));
         reviewBox.hidden = false; editB.hidden = false; go.textContent = "Send proposal"; go.focus(); return;
       }
       go.disabled = true;
       api.post("/ai/rules/propose", { scope: isFirm ? "firm" : "personal", body: ta.value, confirm_no_client_info: go.getAttribute("data-confirmed") === "1" }).then(function (x) {
         if (!x || !x.ok) throw x || {};
-        chat.rulesSay = { text: isFirm ? "Proposed. DELA does not follow it until the Library administrator approves it." : "Saved. DELA follows it in your chats from the next message." };
+        chat.rulesSay = { text: isFirm ? "Proposed. Dela AI does not follow it until the Library administrator approves it." : "Saved. Dela AI follows it in your chats from the next message." };
         return loadRules();
       }).catch(function (e) {
         go.disabled = false;
-        var t = e && (e.reason === "looks_like_client_info" || e.reason === "sensitive_data" || e.reason === "maybe_sensitive") ? "This looks like it holds client or sensitive information. An instruction for DELA should describe how to work, with no names, numbers or passwords. Reword it and try again." : ruleErr(e);
+        var t = e && (e.reason === "looks_like_client_info" || e.reason === "sensitive_data" || e.reason === "maybe_sensitive") ? "This looks like it holds client or sensitive information. An instruction for Dela AI should describe how to work, with no names, numbers or passwords. Reword it and try again." : ruleErr(e);
         say.textContent = t; say.className = "notice small bad"; say.hidden = false; ta.focus();
       });
     });
-    card.appendChild(h("div", { class: "gs-field", style: "margin-top:12px" }, h("label", { "for": "rule-new", class: "gs-label", text: isFirm ? "What should DELA do differently?" : "What should DELA do differently for you?" }), aiNotice(), ta,
-      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("span", { class: "hsub grow", id: "rule-help", text: isFirm ? "For example: \"For intake work, ask who confirms missing documents before preparing a handoff.\" This creates a proposal. It does not change how DELA works until the administrator approves it." : "For example: \"Give me checklists as numbered steps, no longer than ten.\"" }), count),
+    card.appendChild(h("div", { class: "gs-field", style: "margin-top:12px" }, h("label", { "for": "rule-new", class: "gs-label", text: isFirm ? "What should Dela AI do differently?" : "What should Dela AI do differently for you?" }), aiNotice(), ta,
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("span", { class: "hsub grow", id: "rule-help", text: isFirm ? "For example: \"For intake work, ask who confirms missing documents before preparing a handoff.\" This creates a proposal. It does not change how Dela AI works until the administrator approves it." : "For example: \"Give me checklists as numbered steps, no longer than ten.\"" }), count),
       reviewBox, h("div", { class: "row", style: "margin-top:8px;gap:8px" }, V ? h("span", { class: "hsub grow", text: isFirm ? "This will create a proposal, not automatically change firm policy." : "" }) : null, editB, go)));
   }
 
@@ -4045,11 +4045,11 @@
       var sw = me.switches || {}, lw = (chat.ws || {}).library && me.side === "attorney";
       ta.id = "dw-msg";
       var going = !!(chat.messages.length || chat.pending || chat.busy);
-      ta.setAttribute("placeholder", going ? "Ask a follow-up or describe the next step..." : "Tell DELA what you need help with...");
+      ta.setAttribute("placeholder", going ? "Ask a follow-up or describe the next step..." : "Tell Dela AI what you need help with...");
       var autoLab = mic ? h("label", { "for": "dela-auto-send", class: "small dw-auto", style: "display:none" }, auto, "Send when I stop talking") : null;
       if (mic) {
         mic.className = "ghost dw-talk"; mic.id = "dw-cap-talk"; micLabel(mic, false);
-        mic.setAttribute("aria-label", "Talk: say it and DELA writes it into the box");
+        mic.setAttribute("aria-label", "Talk: say it and Dela AI writes it into the box");
         if (window.MutationObserver) new MutationObserver(function () { autoLab.style.display = mic.getAttribute("aria-pressed") === "true" ? "" : "none"; }).observe(mic, { attributes: true, attributeFilter: ["aria-pressed"] });
       }
       var improve = helperButton("improve_request", "Improve my request", function () { return { text: ta.value }; }, { field: function (x) { return x.field === "request" ? ta : null; }, toast: "Added to your message. Nothing is sent until you click Send." });
@@ -4106,7 +4106,7 @@
       var adds = function () {
         return [
           lw ? ["dw-add-source", "book", "Add a playbook as a source", "Pick from recent ones or search all of them.", function () { dwSources("dw-add"); }] : null,
-          shotIn ? ["dw-add-shot", "image", "Upload screenshots", "PNG or JPG. DELA sees them, and they go into the playbook draft.", function () { shotIn.click(); }] : null,
+          shotIn ? ["dw-add-shot", "image", "Upload screenshots", "PNG or JPG. Dela AI sees them, and they go into the playbook draft.", function () { shotIn.click(); }] : null,
           attachRow ? ["dw-add-file", "files", chat.picking ? "Close files" : "Attach a file", "Choose a file from your Files page.", function () { chat.picking = !chat.picking; drawChat(); }] : null,
           lw && sw.scribe_import ? ["dw-cap-scribe", "doc", "Import from Scribe", "Bring in a guide you made with Scribe.", function () { lib.startScribe = true; lib.pb = null; lib.importId = null; goTab("library"); window.scrollTo(0, 0); }] : null].filter(Boolean);
       };
@@ -4207,7 +4207,7 @@
       if (!r.ok) { chat.problem = r; chatAnswerDraw(); return; }
       chat.messages.push({ role: "user", content: p.content, files: p.files });
       chat.messages.push({ role: "assistant", content: r.reply.content, source: r.reply.source, meta: r.reply.meta || null });
-      if (r.cut) chat.messages.push({ role: "assistant", content: "Note: the attached files or documents were long, so DELA read only the first part of them.", source: "" });
+      if (r.cut) chat.messages.push({ role: "assistant", content: "Note: the attached files or documents were long, so Dela AI read only the first part of them.", source: "" });
       // Step 45: what the server really used, and the one question DELA asked
       if (r.context) {
         var usedIds = (r.context.docs || []).map(function (d) { return d.id; });
@@ -4219,8 +4219,8 @@
       // answer the count is read again: in the line under the heading, in the sidebar meter (step 109), and in the old
       // layout's line at the foot of the page.
       api.get("/ai").then(function (x) { if (x) { chat.ai = x; var cl = app.querySelector("#chat-credits"); if (cl) cl.textContent = creditsLine(); } }).catch(function () { /* the next page load shows it */ });
-      loadUsage(true).then(function (u) { paintUsage(u); var mt = app.querySelector(".usage-meter a"); if (mt && u && u.actions && u.actions.limit !== null) mt.textContent = "DELA actions: " + u.actions.used + " of " + u.actions.limit + " this month";
-        var bn = app.querySelector(".usage-banner .grow"); if (bn && u && u.actions && u.actions.limit) bn.textContent = bn.textContent.split("You've used ").map(function (part, i) { return i && part.indexOf(" DELA actions this month.") > 0 && part.indexOf(" DELA actions this month.") < 24 ? u.actions.used + " of " + u.actions.limit + part.slice(part.indexOf(" DELA actions this month.")) : part; }).join("You've used "); });
+      loadUsage(true).then(function (u) { paintUsage(u); var mt = app.querySelector(".usage-meter a"); if (mt && u && u.actions && u.actions.limit !== null) mt.textContent = "Dela AI actions: " + u.actions.used + " of " + u.actions.limit + " this month";
+        var bn = app.querySelector(".usage-banner .grow"); if (bn && u && u.actions && u.actions.limit) bn.textContent = bn.textContent.split("You've used ").map(function (part, i) { return i && part.indexOf(" Dela AI actions this month.") > 0 && part.indexOf(" Dela AI actions this month.") < 24 ? u.actions.used + " of " + u.actions.limit + part.slice(part.indexOf(" Dela AI actions this month.")) : part; }).join("You've used "); });
       chat.pending = null;
       chat.attach = [];
       chat.picking = false;
@@ -4235,13 +4235,13 @@
     var box = h("div", { class: "problem", role: "alert" });
     function btn(label, fn, cls) { return h("button", { class: (cls || "ghost") + " small", onclick: fn }, label); }
     var fix = btn("Fix my key", function () { tab = "ai"; draw(); });
-    var once = ai.backup_credits !== false ? btn("Use Lawfecta's DELA actions this time", function () { send({ lawfecta_once: true, retry: true }); }, "blue") : null;
+    var once = ai.backup_credits !== false ? btn("Use Lawfecta's Dela AI actions this time", function () { send({ lawfecta_once: true, retry: true }); }, "blue") : null;
     if (pr.reason === "sensitive_data") {
       // Sensitive data never goes, so there is no "send anyway" (step 9c)
       box.appendChild(h("p", { text: pr.message || D.errorText("sensitive_data") }));
       box.appendChild(h("div", { class: "row" }, btn("Edit my message", function () { chat.problem = null; drawChat(); if (composerText) composerText.focus(); })));
     } else if (pr.reason === "looks_like_client_info") {
-      box.appendChild(h("p", { text: ciNote(pr, "This message may include " + kindsText(pr.kinds) + ". Confidential client information does not belong in DELA. Please replace names and numbers with placeholders such as [Client Name] or [Case Number].") }));
+      box.appendChild(h("p", { text: ciNote(pr, "This message may include " + kindsText(pr.kinds) + ". Confidential client information does not belong in Dela AI. Please replace names and numbers with placeholders such as [Client Name] or [Case Number].") }));
       box.appendChild(h("div", { class: "row" }, btn("Edit my message", function () { chat.problem = null; drawChat(); if (composerText) composerText.focus(); }),
         btn(pr.rule === "ai" ? "Continue" : pr.rule ? "Send anyway" : "Send anyway, it has no client information", function () { send({ confirm_no_client_info: true, remember: pr.rule === "ai" }); })));
     } else if (pr.reason === "ai_failed" && pr.source !== "lawfecta") {
@@ -4249,7 +4249,7 @@
       box.appendChild(h("p", { text: "Your " + providerName(k.provider) + " key did not work: " + (KEY_PROBLEM[pr.code] || "the provider refused the request.") + " Nothing was sent with Lawfecta's key." }));
       box.appendChild(h("div", { class: "row" }, btn("Try again", function () { send({ retry: true }); }), fix, once));
     } else if (pr.reason === "ai_failed") {
-      box.appendChild(h("p", { text: "DELA's AI could not answer: " + (KEY_PROBLEM[pr.code] || "something went wrong.") + " No DELA actions were used." }));
+      box.appendChild(h("p", { text: "Dela AI could not answer: " + (KEY_PROBLEM[pr.code] || "something went wrong.") + " No Dela AI actions were used." }));
       box.appendChild(h("div", { class: "row" }, btn("Try again", function () { send({ retry: true }); })));
     } else if (pr.reason === "no_key" || pr.reason === "key_unreadable") {
       box.appendChild(h("p", { text: D.errorText(pr.reason) }));
@@ -4349,7 +4349,7 @@
     if (r.reason === "ai_failed" && r.source !== "lawfecta") return "Your key could not turn speech into text: " + (KEY_PROBLEM[r.code] || "the provider refused it.") + " You can type instead.";
     if (r.reason === "ai_failed") return "Speech to text did not work: " + (KEY_PROBLEM[r.code] || "something went wrong.") + " You can type instead.";
     if (r.reason === "too_long") return "That recording was too long. Keep each one under " + ((chat.ai && chat.ai.voice_max_seconds) || 120) + " seconds.";
-    if (r.reason === "no_credits_left") return "Talking uses your included DELA actions, and they are used up this month. You can type instead.";
+    if (r.reason === "no_credits_left") return "Talking uses your included Dela AI actions, and they are used up this month. You can type instead.";
     return D.errorText(r.reason || "server_error");
   }
 
@@ -4364,7 +4364,7 @@
     box.appendChild(acct);
     if (settingsJump === "set-account") { settingsJump = null; setTimeout(function () { acct.scrollIntoView({ block: "start" }); var hd = acct.querySelector("h2"); if (hd) { hd.setAttribute("tabindex", "-1"); hd.focus({ preventScroll: true }); } }, 60); }
     if (ap.on) {
-      var card = h("div", { class: "card", id: "set-appearance" }, h("h2", { text: "Appearance" }), h("p", { class: "small muted", text: "How DELA looks for you, on every device you sign in on." }));
+      var card = h("div", { class: "card", id: "set-appearance" }, h("h2", { text: "Appearance" }), h("p", { class: "small muted", text: "How Dela AI looks for you, on every device you sign in on." }));
       var group = h("div", { class: "pills", role: "group", "aria-label": "Appearance" });
       [["device", "Match my device"], ["light", "Light"], ["dark", "Dark"]].forEach(function (o) {
         group.appendChild(h("button", { type: "button", "aria-pressed": String(ap.mode === o[0]), onclick: function () {
@@ -4383,7 +4383,7 @@
           D.clear(sug);
           sug.appendChild(h("h2", { text: "Suggestions and alerts" }));
           if (!g.ok || !g.on) { sug.appendChild(h("p", { class: "small muted", text: "Nothing to set here yet." })); return; }
-          sug.appendChild(h("p", { class: "small", text: g.paused ? "DELA's suggestions on Home are paused. They come back tomorrow, or sooner when something new needs you." : "DELA suggests your next step on Home. Pausing hides the suggestions for a day." }));
+          sug.appendChild(h("p", { class: "small", text: g.paused ? "Dela AI's suggestions on Home are paused. They come back tomorrow, or sooner when something new needs you." : "Dela AI suggests your next step on Home. Pausing hides the suggestions for a day." }));
           sug.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/guide/mark", { kind: g.paused ? "resumed" : "paused", step: g.step || "", ref: "", request_id: newId() }).then(load).catch(function () {}); } }, g.paused ? "Resume suggestions" : "Pause suggestions"));
           if (me.side === "freelancer" && g.alerts_on) {
             var pr = g.prefs || {};
@@ -4393,7 +4393,7 @@
               return h("label", { class: "guide-toggle" }, cb, " " + label);
             };
             sug.appendChild(h("h3", { style: "margin-top:14px", text: "New gig alerts" }));
-            sug.appendChild(h("p", { class: "small muted", text: "When a gig that fits you is posted, DELA can tell you on Home, by email and in Notices. Turn off any of them." }));
+            sug.appendChild(h("p", { class: "small muted", text: "When a gig that fits you is posted, Dela AI can tell you on Home, by email and in Notices. Turn off any of them." }));
             sug.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;gap:14px" }, toggle("alerts_in_guide", "On Home"), toggle("alerts_email", "By email"), toggle("alerts_notices", "In Notices")));
             // The email choice below wins: with reminder and alert emails off, no gig alert is emailed
             sug.appendChild(h("p", { class: "small notice", id: "alerts-email-note", hidden: emailsOff !== true, text: "Reminder and alert emails are off, so gig alerts are not emailed. Turn them on in the card \"Emails\" below." }));
@@ -4580,7 +4580,7 @@
     var arts = hc.list.articles || [];
     if (hc.q) {
       el.appendChild(h("h2", { class: "hc-h", id: "hc-results", text: arts.length ? arts.length + (arts.length === 1 ? " guide" : " guides") + " for \"" + hc.q + "\"" : "No guides match \"" + hc.q + "\"" }));
-      if (!arts.length) el.appendChild(h("p", { class: "hsub", text: "Try fewer or other words, or ask DELA." }));
+      if (!arts.length) el.appendChild(h("p", { class: "hsub", text: "Try fewer or other words, or ask Dela AI." }));
       else el.appendChild(h("div", { class: "card" }, h("div", { class: "hl", id: "hc-list" }, arts.map(function (a) { return hrow({ title: a.title, sub: a.summary, go: function () { hcOpen(a.slug); } }); }))));
     } else {
       HC_GROUPS.forEach(function (g) {
@@ -4595,23 +4595,23 @@
   }
   // Step 108: "Ask DELA how something works" at the top of the Help Center. The same free answers as Home's Ask DELA
   // card (the guide: Lawfecta's key, a daily number, answered from these guides); no DELA actions are used.
-  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask DELA is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with DELA\" on your Profile, \"✦ Draft my proposal with DELA\" on a gig, and \"✦ Draft an article with DELA\" under \"Your articles\" on your Profile." }); }
+  function hcMovedNote() { return h("p", { class: "notice", id: "hc-moved", role: "status", text: "Ask Dela AI is now built into the places where you work. Ask how something works in the box below. For writing help, use \"✦ Write with Dela AI\" on your Profile, \"✦ Draft my proposal with Dela AI\" on a gig, and \"✦ Draft an article with Dela AI\" under \"Your articles\" on your Profile." }); }
   function hcAskCard() {
-    var card = h("div", { class: "card", id: "hc-ask", hidden: true }, h("h2", { text: "Ask DELA how something works" }));
+    var card = h("div", { class: "card", id: "hc-ask", hidden: true }, h("h2", { text: "Ask Dela AI how something works" }));
     api.get("/guide").then(function (g) {
       if (!g || !g.ok || !g.on || tab !== "help") return;
       card.hidden = false;
       var q = h("input", { type: "text", maxlength: "1000", id: "hc-ask-q", style: "width:100%", placeholder: me.side === "attorney" ? "For example: How do I invite a freelancer to a gig?" : "For example: How do I send a proposal?" });
       var send = h("button", { class: "blue", type: "button", id: "hc-ask-send" }, "Ask");
       var answer = h("div", { id: "hc-ask-answer", "aria-live": "polite" });
-      var leftText = function (n) { return n > 0 ? n + " free " + (n === 1 ? "answer" : "answers") + " remaining today. Questions asked here do not use your DELA actions." : GUIDE_ERR.guide_cap; };
+      var leftText = function (n) { return n > 0 ? n + " free " + (n === 1 ? "answer" : "answers") + " remaining today. Questions asked here do not use your Dela AI actions." : GUIDE_ERR.guide_cap; };
       var left = h("p", { class: "small muted", id: "hc-ask-left", style: "margin:8px 0 0", text: leftText(g.replies_left) });
       function ask() {
         if (send.disabled) return; // one question at a time: a second Enter does not use a second free answer
         var text = q.value.trim();
         D.clear(answer);
         if (text.length < 2) { q.focus(); return; }
-        send.disabled = true; send.textContent = "DELA is answering...";
+        send.disabled = true; send.textContent = "Dela AI is answering...";
         api.post("/guide/say", { text: text, request_id: newId() }).then(function (x) {
           send.disabled = false; send.textContent = "Ask";
           if (!x.ok) { answer.appendChild(h("p", { class: "notice bad small", style: "margin:8px 0 0", text: x.message || GUIDE_ERR[x.reason] || failText(x) })); if (x.reason === "guide_cap") left.textContent = GUIDE_ERR.guide_cap; return; }
@@ -4625,7 +4625,7 @@
       }
       send.addEventListener("click", ask);
       q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ask(); } });
-      card.appendChild(h("label", { class: "small muted", "for": "hc-ask-q", style: "display:block;margin:0 0 6px", text: "Type a question in your own words. DELA answers from the Lawfecta guides. Never enter sensitive data." }));
+      card.appendChild(h("label", { class: "small muted", "for": "hc-ask-q", style: "display:block;margin:0 0 6px", text: "Type a question in your own words. Dela AI answers from the Lawfecta guides. Never enter sensitive data." }));
       card.appendChild(h("div", { class: "row", style: "gap:8px" }, q, send));
       card.appendChild(answer);
       card.appendChild(left);
@@ -4680,20 +4680,20 @@
   function helpLinks() {
     var sw = me.switches || {}, att = me.side === "attorney";
     var el = h("div", null), list = h("div", { class: "hl" });
-    if (askPageOn()) list.appendChild(hrow({ title: "Ask DELA", sub: "Ask how something in DELA works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
+    if (askPageOn()) list.appendChild(hrow({ title: "Ask Dela AI", sub: "Ask how something in Dela AI works, or get help with a task.", go: function () { goTab(att ? "delegate" : "ask"); } }));
     if (att && sw.guided_setup) list.appendChild(hrow({ title: "See all setup steps", sub: "The six steps of getting set up, with what is done and what is left.", go: function () { goTab("setup"); } }));
     if (sw.profiles) list.appendChild(hrow({ title: "Your profile", sub: att ? "Firm details, license verification and your profile." : "Your profile, the LinkedIn check and your availability.", go: function () { goProfile(null); } }));
     hcChat.helpWithout = !hcHere();
     if (hcHere()) list.appendChild(hrow({ title: "Chat with support", sub: "Opens a chat with the Lawfecta Team. " + HC_REMIND, go: supportChat }));
     list.appendChild(h("a", { class: "hrow", href: "/security#contact", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "Contact the Lawfecta Team" }), h("span", { class: "sub", text: "Opens the contact form on the Security page." })), icon("chev")));
-    list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How DELA keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
+    list.appendChild(h("a", { class: "hrow", href: "/security", style: "text-decoration:none" }, h("span", { class: "what" }, h("b", { text: "How Dela AI keeps your information safe" }), h("span", { class: "sub", text: "The Security page." })), icon("chev")));
     if (helpOn()) el.appendChild(h("h2", { class: "hc-h", text: "More help" }));
     el.appendChild(h("div", { class: "card" }, list));
     // The sensitive data rule is always readable here, also after the notice was dismissed on other pages (Stacey's
     // notice instructions of 2026-11-17: the guidance stays available from a stable Help link after dismissal)
-    if (me.notice) el.appendChild(h("div", { class: "card", id: "help-sensitive" }, h("h2", { text: "Sensitive data: what never goes in DELA" }),
+    if (me.notice) el.appendChild(h("div", { class: "card", id: "help-sensitive" }, h("h2", { text: "Sensitive data: what never goes in Dela AI" }),
       h("p", { text: String(me.notice) }),
-      h("p", { class: "small muted", text: "This rule always applies. Closing the blue notice on a page only hides the reminder; DELA still checks what you type and upload." })));
+      h("p", { class: "small muted", text: "This rule always applies. Closing the blue notice on a page only hides the reminder; Dela AI still checks what you type and upload." })));
     return el;
   }
 
@@ -4722,8 +4722,8 @@
     else { aiEl.appendChild(D.accountCard(me)); if (settingsJump === "set-account") settingsJump = null; }
     var c = ai.credits;
     var radios = h("div", null,
-      choice("lawfecta", "Use Lawfecta's AI", c ? (c.unlimited ? "Included with your plan." : "Included with your plan: " + (c.remaining === null ? c.limit : c.remaining) + " of " + c.limit + " DELA actions left this month. DELA actions reset on the 1st of each month (Pacific time).") : "Included with your plan."),
-      choice("own_key", "Use my own key", ai.byok_on ? "Your OpenAI or Claude account pays for the AI. Your included DELA actions stay as a backup you can choose to use." : "Opens soon."));
+      choice("lawfecta", "Use Lawfecta's AI", c ? (c.unlimited ? "Included with your plan." : "Included with your plan: " + (c.remaining === null ? c.limit : c.remaining) + " of " + c.limit + " Dela AI actions left this month. Dela AI actions reset on the 1st of each month (Pacific time).") : "Included with your plan."),
+      choice("own_key", "Use my own key", ai.byok_on ? "Your OpenAI or Claude account pays for the AI. Your included Dela AI actions stay as a backup you can choose to use." : "Opens soon."));
     function choice(v, label, sub) {
       var r = h("input", { type: "radio", name: "dela-ai-mode", value: v, checked: ai.mode === v, disabled: v === "own_key" && !ai.byok_on });
       r.addEventListener("change", function () {
@@ -4731,7 +4731,7 @@
       });
       return h("label", { style: "display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:10px 0" }, r, h("span", null, h("b", { text: label }), h("br"), h("span", { class: "small muted", text: sub })));
     }
-    aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "Which AI DELA uses" }), radios,
+    aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "Which AI model Dela AI uses" }), radios,
       ai.lawfecta_ready === false ? h("p", { class: "small muted", text: "Lawfecta's AI is still being set up." }) : null));
     // Step 63: the steps to get a key, opened from Home's question or from "Show me the steps to get a key"
     if (keyAsk.guide && !ai.own_key) aiEl.appendChild(keyGuideCard(ai, keyAsk.guide));
@@ -4751,14 +4751,14 @@
         h("div", null, "AI tasks on your key", h("b", { text: String(u.own_tasks || 0) })),
         h("div", null, "Text read and written on your key", h("b", { text: ((u.own_input_tokens || 0) + (u.own_output_tokens || 0)).toLocaleString("en-US") + " tokens" })),
         h("div", null, "AI tasks on Lawfecta's AI", h("b", { text: String(u.lawfecta_tasks || 0) })),
-        h("div", null, "Included DELA actions used", h("b", { text: String(ai.credits && !ai.credits.unlimited ? (ai.credits.used || 0) + (ai.credits.reserved || 0) : u.lawfecta_credits || 0) }))),
+        h("div", null, "Included Dela AI actions used", h("b", { text: String(ai.credits && !ai.credits.unlimited ? (ai.credits.used || 0) + (ai.credits.reserved || 0) : u.lawfecta_credits || 0) }))),
       h("p", { class: "small muted", style: "margin-top:10px", text: "Your provider's billing page shows the exact cost of what ran on your key." })));
     aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "Talking to the AI" }),
       h("p", { text: ai.voice_on ? "Press Talk in any AI chat, say what you need, and press Stop. Your words appear in the box so you can fix them before you press Send. Recordings are turned into text and not kept." : "Talking to the AI opens soon." }),
-      ai.voice_on ? h("p", { class: "small muted", text: "Each recording can be up to " + ai.voice_max_seconds + " seconds. Claude keys cannot turn speech into text, so members on a Claude key use Lawfecta's speech to text, which uses included DELA actions. OpenAI keys handle it themselves." }) : null));
+      ai.voice_on ? h("p", { class: "small muted", text: "Each recording can be up to " + ai.voice_max_seconds + " seconds. Claude keys cannot turn speech into text, so members on a Claude key use Lawfecta's speech to text, which uses included Dela AI actions. OpenAI keys handle it themselves." }) : null));
     if ((me.switches || {}).profiles) {
-      aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "What DELA knows about you" }),
-        h("p", { text: "DELA's AI reads your own " + D.SIDE[me.side] + " profile (headline, practice areas, where you practice, your tech tools and services) to tailor its answers, for example by naming your own tools in document steps. It never reads other members' profiles." }),
+      aiEl.appendChild(h("div", { class: "card" }, h("h2", { text: "What Dela AI knows about you" }),
+        h("p", { text: "Dela AI reads your own " + D.SIDE[me.side] + " profile (headline, practice areas, where you practice, your tech tools and services) to tailor its answers, for example by naming your own tools in document steps. It never reads other members' profiles." }),
         h("button", { class: "ghost small", onclick: function () { tab = "profile"; draw(); } }, "Open your profile")));
     }
     if ((me.switches || {}).member_insights) aiEl.appendChild(insightsCard());
@@ -4805,27 +4805,27 @@
     openai: { name: "OpenAI (ChatGPT)", starts: "sk-", steps: [
       ["Open OpenAI's developer site", "Sign in with the same email you use for ChatGPT.", "https://platform.openai.com/api-keys", "Open platform.openai.com"],
       ["Add a way to pay", "A ChatGPT Plus, Team or Pro subscription does not include this. The key is billed on its own, by use. In the left menu choose \"Billing\", add a card and buy the smallest credit OpenAI offers: that is enough to start, and ordinary use costs cents a day. You can set a monthly limit there.", "https://platform.openai.com/settings/organization/billing/overview", "Open Billing"],
-      ["Create the key", "In the left menu choose \"API keys\", then \"Create new secret key\". Name it DELA and choose \"Create secret key\".", "https://platform.openai.com/api-keys", "Open API keys"],
+      ["Create the key", "In the left menu choose \"API keys\", then \"Create new secret key\". Name it Dela AI and choose \"Create secret key\".", "https://platform.openai.com/api-keys", "Open API keys"],
       ["Copy it now", "OpenAI shows the key once. Choose \"Copy\". It starts with sk-.", "", ""],
       ["Paste it below", "Paste the key in the \"Your key\" box under these steps and choose \"Save and test\".", "", ""]] },
     anthropic: { name: "Claude (Anthropic)", starts: "sk-ant-", steps: [
       ["Open the Claude Console", "This is Anthropic's site for keys. Sign in, or create a Console account with your email. It is separate from the Claude chat app.", "https://console.anthropic.com/settings/keys", "Open console.anthropic.com"],
       ["Add credit", "A Claude Pro, Max or Team subscription does not include this. The key is billed on its own, by use. Choose \"Settings\", then \"Billing\", and buy the smallest credit Anthropic offers: that is enough to start, and ordinary use costs cents a day.", "https://console.anthropic.com/settings/billing", "Open Billing"],
-      ["Create the key", "Choose \"Settings\", then \"API keys\", then \"Create Key\". Name it DELA and choose \"Add\".", "https://console.anthropic.com/settings/keys", "Open API keys"],
+      ["Create the key", "Choose \"Settings\", then \"API keys\", then \"Create Key\". Name it Dela AI and choose \"Add\".", "https://console.anthropic.com/settings/keys", "Open API keys"],
       ["Copy it now", "The Console shows the key once. Choose \"Copy Key\". It starts with sk-ant-.", "", ""],
       ["Paste it below", "Paste the key in the \"Your key\" box under these steps and choose \"Save and test\".", "", ""]] }
   };
   function keyAskAnswer(a) { return api.post("/ai/key-ask", { answer: a }).then(function (r) { if (r && r.ok === false) throw new Error(r.reason); me.key_ask = false; }); }
   function keyAskCard() {
     var card = h("div", { class: "card", id: "key-ask", role: "region", "aria-label": "Your own AI account" }, h("h2", { style: "margin-top:0", text: "Do you already use ChatGPT or Claude?" }),
-      h("p", { text: "DELA can run on your own OpenAI (ChatGPT) or Anthropic (Claude) account. They bill you for the AI at their prices, and your included DELA actions stay as a backup. If you do not use either, DELA uses Lawfecta's AI and you have nothing to set up." }));
+      h("p", { text: "Dela AI can run on your own OpenAI (ChatGPT) or Anthropic (Claude) account. They bill you for the AI at their prices, and your included Dela AI actions stay as a backup. If you do not use either, Dela AI uses Lawfecta's AI and you have nothing to set up." }));
     var go = function (prov) { return function () { keyAskAnswer(prov).then(function () { keyAsk.guide = prov; tab = "ai"; draw(); }).catch(function (e) { D.toast(app, D.errorText(e.message)); }); }; };
     card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" },
       h("button", { class: "ghost small", type: "button", id: "key-ask-openai", onclick: go("openai") }, "Yes, ChatGPT"),
       h("button", { class: "ghost small", type: "button", id: "key-ask-anthropic", onclick: go("anthropic") }, "Yes, Claude"),
-      h("button", { class: "blue small", type: "button", id: "key-ask-none", onclick: function () { keyAskAnswer("none").then(function () { draw(); D.toast(app, "DELA uses Lawfecta's AI. You can add your own key any time in Settings."); }).catch(function (e) { D.toast(app, D.errorText(e.message)); }); } }, "No, use Lawfecta's AI"),
+      h("button", { class: "blue small", type: "button", id: "key-ask-none", onclick: function () { keyAskAnswer("none").then(function () { draw(); D.toast(app, "Dela AI uses Lawfecta's AI. You can add your own key any time in Settings."); }).catch(function (e) { D.toast(app, D.errorText(e.message)); }); } }, "No, use Lawfecta's AI"),
       h("button", { class: "ghost small", type: "button", id: "key-ask-later", onclick: function () { keyAsk.hide = true; draw(); } }, "Not now")));
-    card.appendChild(h("p", { class: "small muted", style: "margin-bottom:0", text: "Using both? Choose the one you want DELA to use. You can change it in Settings." }));
+    card.appendChild(h("p", { class: "small muted", style: "margin-bottom:0", text: "Using both? Choose the one you want Dela AI to use. You can change it in Settings." }));
     return card;
   }
   // The steps to get a key, with the box to paste it. Shown in Settings.
@@ -4833,7 +4833,7 @@
     var g = KEY_GUIDE[prov] || KEY_GUIDE.openai;
     var card = h("div", { class: "card", id: "key-guide" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Get your " + g.name + " key" }),
       h("button", { class: "ghost small", type: "button", id: "key-guide-close", onclick: function () { keyAsk.guide = null; loadAi(); } }, "Close")));
-    card.appendChild(h("p", { class: "small muted", text: "A key lets DELA use your " + g.name + " account. It takes about 5 minutes. Each link opens in a new tab, so this page stays open." }));
+    card.appendChild(h("p", { class: "small muted", text: "A key lets Dela AI use your " + g.name + " account. It takes about 5 minutes. Each link opens in a new tab, so this page stays open." }));
     card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;margin-bottom:6px" }, ["openai", "anthropic"].map(function (k) {
       return h("button", { class: (k === prov ? "blue" : "ghost") + " small", type: "button", "aria-pressed": String(k === prov), onclick: function () { keyAsk.guide = k; loadAi(); } }, KEY_GUIDE[k].name);
     })));
@@ -4866,7 +4866,7 @@
       msg.textContent = "Testing the key with " + providerName(prov.value) + "...";
       api.post("/ai/key", { provider: prov.value, key: key.value, scope: scope, use_for: use.value, request_id: id }).then(function (r) {
         save.disabled = false;
-        if (r.ok) { key.value = ""; keyAsk.guide = null; me.key_ask = false; loadAi(); D.toast(app, "Key saved. DELA will use it from now on."); return; }
+        if (r.ok) { key.value = ""; keyAsk.guide = null; me.key_ask = false; loadAi(); D.toast(app, "Key saved. Dela AI will use it from now on."); return; }
         if (r.reason === "wrong_provider") msg.textContent = "That looks like a " + providerName(r.looks_like) + " key. Choose " + providerName(r.looks_like) + " above, or paste your " + providerName(prov.value) + " key.";
         else if (r.reason === "key_test_failed") msg.textContent = "The key did not work: " + (KEY_PROBLEM[r.code] || "the provider refused it.") + " It was not saved.";
         else msg.textContent = D.errorText(r.reason);
@@ -4877,7 +4877,7 @@
       h("label", { text: "Provider" }), prov, help,
       h("label", { text: "Your key" }), key,
       h("label", { text: "Use it for" }), use,
-      h("p", { class: "small muted", text: "DELA tests the key, then stores it encrypted. It is used only to run your requests, and the Lawfecta Team cannot see it. Only the last 4 characters are shown." }),
+      h("p", { class: "small muted", text: "Dela AI tests the key, then stores it encrypted. It is used only to run your requests, and the Lawfecta Team cannot see it. Only the last 4 characters are shown." }),
       h("div", { class: "row" }, save), msg);
   }
 
@@ -4889,7 +4889,7 @@
   function openLiveProfile() { prof.live = true; prof.preview = true; talentTab = "overview"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); }
   var profEl = null;
   var READY_WORDS = {
-    attorney: { incomplete: "A few profile items are still needed.", verification_pending: "Your profile is complete. Your license check is next.", match_ready: "You are verified. You can post work and hire on DELA.", restricted: "Some actions are paused on your account. Contact the Lawfecta Team." },
+    attorney: { incomplete: "A few profile items are still needed.", verification_pending: "Your profile is complete. Your license check is next.", match_ready: "You are verified. You can post work and hire on Dela AI.", restricted: "Some actions are paused on your account. Contact the Lawfecta Team." },
     freelancer: { incomplete: "A few profile items are still needed before attorneys can be matched with you.", verification_pending: "Your profile is complete. Your LinkedIn check is next.", availability_stale: "Confirm your availability so attorneys know you can take work.", unavailable: "You are marked as not taking new work.", match_ready: "You are match-ready. Attorneys can find and invite you.", restricted: "Matching is paused on your account. Contact the Lawfecta Team." },
   };
   var STATE_BADGE = { incomplete: "Not complete", verification_pending: "Waiting for a check", match_ready: "Ready", availability_stale: "Availability out of date", unavailable: "Not taking work", restricted: "Paused" };
@@ -5011,27 +5011,27 @@
   // "Write with DELA" under a box: DELA writes or improves just that box from a few facts (Stacey 2026-11-05)
   function writeWithDela(key, label, el) {
     var wrap = h("div", { style: "margin-top:6px" });
-    var open = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Write with DELA");
+    var open = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Write with Dela AI");
     open.addEventListener("click", function () {
       if (wrap.childNodes.length > 1) { wrap.removeChild(wrap.lastChild); return; }
-      var notes = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Facts for DELA about your " + label.toLowerCase(), placeholder: "A few facts for DELA, for example where you worked, for how long, what you did. Leave empty to improve what the box says now." });
+      var notes = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Facts for Dela AI about your " + label.toLowerCase(), placeholder: "A few facts for Dela AI, for example where you worked, for how long, what you did. Leave empty to improve what the box says now." });
       var msg = h("div", { role: "status", class: "small" });
       var go = h("button", { class: "blue small", type: "button" }, "Write it");
       function run(confirmed) {
-        go.disabled = true; msg.textContent = "DELA is writing...";
+        go.disabled = true; msg.textContent = "Dela AI is writing...";
         api.post("/profile/draft", { field: key, notes: notes.value, body: prof.body, confirm_no_client_info: confirmed === true }).then(function (x) {
           go.disabled = false;
           if (x.reason === "looks_like_client_info") { msg.textContent = ""; if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) run(true); return; }
-          if (x.reason === "tell_us_more") { msg.textContent = "Tell DELA a few facts first, or write a little in the box for DELA to improve."; return; }
+          if (x.reason === "tell_us_more") { msg.textContent = "Tell Dela AI a few facts first, or write a little in the box for Dela AI to improve."; return; }
           if (!x.ok) { msg.textContent = failText(x); return; }
           prof.body[key] = x.text; el.value = x.text; prof.dirty = true; el.dispatchEvent(new Event("input"));
-          msg.textContent = "DELA wrote this from your facts. Check it, change anything, then click Save." + (x.questions && x.questions.length ? " DELA asks: " + x.questions.join(" ") : "");
+          msg.textContent = "Dela AI wrote this from your facts. Check it, change anything, then click Save." + (x.questions && x.questions.length ? " Dela AI asks: " + x.questions.join(" ") : "");
           // Michelle's sign-up test (2026-12-04): tools named in the experience go to "Tools you use", never in the experience text
-          if (key === "experience" && Array.isArray(x.software)) { prof.body.software = x.software; prof.body.software_none = false; drawProfile(); D.toast(app, "DELA wrote your experience and put the tools you named under \"Tools you use\". Check both, then click Save."); }
+          if (key === "experience" && Array.isArray(x.software)) { prof.body.software = x.software; prof.body.software_none = false; drawProfile(); D.toast(app, "Dela AI wrote your experience and put the tools you named under \"Tools you use\". Check both, then click Save."); }
         }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e.message); });
       }
       go.addEventListener("click", function () { run(false); });
-      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "DELA uses only the facts you give and what your profile says. It never invents a qualification. Uses DELA actions like Ask DELA." }), notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg));
+      wrap.appendChild(h("div", { class: "helpbox" }, h("p", { class: "small", style: "margin:0 0 6px", text: "Dela AI uses only the facts you give and what your profile says. It never invents a qualification. Uses Dela AI actions like Ask Dela AI." }), notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg));
     });
     wrap.appendChild(open);
     return wrap;
@@ -5059,7 +5059,7 @@
     // Step 67: what DELA took out of the profile on the last save stays on the page until the next one
     if (prof.removedNote) profEl.appendChild(h("div", { class: "notice bad", id: "pf-removed", role: "alert", text: prof.removedNote }));
     profEl.appendChild(h("div", { class: "pf-head" }, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: att ? "Profile and verification" : "Your profile" }),
-      h("p", { class: "muted", style: "margin:2px 0 0", text: att ? "This is your Attorney profile. It is used for verification, agreements and DELA's own work. Save each section as you go." : "Edit what attorneys see. Save each section as you go." })),
+      h("p", { class: "muted", style: "margin:2px 0 0", text: att ? "This is your Attorney profile. It is used for verification, agreements and Dela AI's own work. Save each section as you go." : "Edit what attorneys see. Save each section as you go." })),
       att ? null : h("button", { class: "ghost", type: "button", id: "prof-live", onclick: openLiveProfile }, icon("eye"), " Preview profile")));
     // The readiness line: one state for each of the three parts, and the full list one click away
     var steps = readinessSteps(st), partDone = function (g) { var x = steps.filter(function (s) { return s.group === g; }); return x.length ? x.every(function (s) { return s.done; }) : null; };
@@ -5193,7 +5193,7 @@
           : h("span", { text: " " + (paused ? "The Lawfecta Team has paused matching on your account." : why.length ? "Reason: " + why.join("; ") + "." : "Finish the steps below.") + " Everything you save here, your picture included, is kept and shows to attorneys as soon as you are match-ready." })));
     }
     card.appendChild(h("details", { class: "ready-what" }, h("summary", { style: "cursor:pointer;font-weight:700", text: att ? "What \"ready to post and hire\" means" : "What \"match-ready\" means" }),
-      h("p", { class: "small", text: att ? "You can post gigs, contact freelancers and hire when two things are true: every required profile item is filled, and the Lawfecta Team has verified your bar license. Until then you can still use Ask DELA, documents, files and the recorder."
+      h("p", { class: "small", text: att ? "You can post gigs, contact freelancers and hire when two things are true: every required profile item is filled, and the Lawfecta Team has verified your bar license. Until then you can still use Ask Dela AI, documents, files and the recorder."
         : "Attorneys can find you on Talent, see you in gig matches and invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's check has passed, and you confirmed in the last " + (st.availability_days || 14) + " days that you can take work. If any one lapses, you drop out of Talent until it is fixed. Work you already have is not affected." })));
     var GROUPS = att ? [["profile", "1. Your profile"], ["check", "2. The Lawfecta Team's check"]] : [["profile", "1. Your profile"], ["check", "2. The Lawfecta Team's check"], ["avail", "3. Your availability"]];
     // Stacey 2026-11-19: the list of steps folds away. It starts open while steps are left and folded once all are
@@ -5214,7 +5214,7 @@
           !s.done && s.doWord ? h("button", { class: "linkish small", type: "button", "aria-label": s.doWord + ": " + s.label, onclick: function () { jump(s.jump); } }, s.doWord) : null);
       })));
     });
-    if (me.side === "attorney" && st.verification !== "verified") card.appendChild(h("p", { class: "small muted", style: "margin-top:8px", text: "You can use Ask DELA, documents, files and the recorder before you are verified. Posting work and hiring need a verified license." }));
+    if (me.side === "attorney" && st.verification !== "verified") card.appendChild(h("p", { class: "small muted", style: "margin-top:8px", text: "You can use Ask Dela AI, documents, files and the recorder before you are verified. Posting work and hiring need a verified license." }));
     // What the firm still needs for paid work, at the top (step 8b Part C, R09)
     var fmiss = me.side === "attorney" ? ((((prof.data.firm || {}).eligibility) || {}).missing_for_paid_work || []) : [];
     if (fmiss.length) {
@@ -5229,7 +5229,7 @@
   // lines, the help links it used, "Read again" and "Remove". Tools are added here too, from the list or by website.
   function firmToolsCard() {
     var card = h("div", { class: "card", id: "firm-tools" }, h("h2", { id: "ft-h", text: "Your firm's tools" }),
-      h("p", { class: "small muted", text: "DELA reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps and your gigs ask for the right tools. It never asks for your logins to these tools." }));
+      h("p", { class: "small muted", text: "Dela AI reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps and your gigs ask for the right tools. It never asks for your logins to these tools." }));
     var list = h("div", { id: "ft-list", "aria-live": "polite" }, h("p", { class: "muted", text: "Loading your tools..." }));
     var foot = h("div", { id: "ft-foot" });
     card.appendChild(list); card.appendChild(foot);
@@ -5245,9 +5245,9 @@
         var c = h("div", { class: "ft-tool", id: "ft-tool-" + i, "data-tool": t.name });
         c.appendChild(h("div", { class: "row" }, h("h3", { class: "grow", text: t.name }), t.read_state === "done" ? h("span", { class: "badge ready", text: "Complete" }) : t.read_state === "needs_you" && t.note === "blocked" ? h("span", { class: "badge", text: "The Team adds it" }) : t.read_state === "needs_you" ? h("span", { class: "badge held", text: "Needs you" }) : t.read_state === "reading" ? h("span", { class: "badge", text: "Reading" }) : h("span", { class: "badge", text: "Not read yet" })));
         if (t.read_state === "done" && (t.lines || []).length) c.appendChild(h("ul", { class: "ft-lines" }, t.lines.slice(0, 3).map(function (l) { return h("li", { text: l }); })));
-        if (t.read_state === "done" && t.from_team) c.appendChild(h("p", { class: "small muted ft-team", text: TEAM_WORDS + ". " + t.name + "'s help site cannot be read, so the Lawfecta Team added what DELA needs to know." }));
-        else c.appendChild(h("p", { class: "small", style: "margin:6px 0", text: t.read_state === "not_read" ? "Not read yet. Click \"Read again\" to have DELA read its help pages." : toolLine(t) }));
-        if ((t.links || []).length && !t.from_team) c.appendChild(h("div", { class: "small" }, h("span", { text: "Help pages DELA used: " }), h("ul", { class: "ft-links" }, t.links.slice(0, 8).map(function (l) {
+        if (t.read_state === "done" && t.from_team) c.appendChild(h("p", { class: "small muted ft-team", text: TEAM_WORDS + ". " + t.name + "'s help site cannot be read, so the Lawfecta Team added what Dela AI needs to know." }));
+        else c.appendChild(h("p", { class: "small", style: "margin:6px 0", text: t.read_state === "not_read" ? "Not read yet. Click \"Read again\" to have Dela AI read its help pages." : toolLine(t) }));
+        if ((t.links || []).length && !t.from_team) c.appendChild(h("div", { class: "small" }, h("span", { text: "Help pages Dela AI used: " }), h("ul", { class: "ft-links" }, t.links.slice(0, 8).map(function (l) {
           return h("li", null, h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.title || l.url, "aria-label": (l.title || l.url) + " (" + t.name + " help, opens in a new tab)" }));
         }))));
         if ((t.team_sources || []).length) c.appendChild(h("div", { class: "small ft-team-sources" }, h("span", { text: TEAM_WORDS + ": " }), h("ul", { class: "ft-links" }, t.team_sources.slice(0, 10).map(function (x) {
@@ -5262,7 +5262,7 @@
             again.disabled = true; say.textContent = "Starting...";
             api.post("/tools/read", { id: t.id, request_id: newId() }).then(function (r) {
               if (!r || r.ok === false) { again.disabled = false; say.textContent = r && r.reason === "reading_off" ? "Reading is not turned on for your account." : attWords(r); return; }
-              paint(r.view || view, "ft-again-" + i); D.toast(app, "DELA is reading " + t.name + "'s help pages"); watch();
+              paint(r.view || view, "ft-again-" + i); D.toast(app, "Dela AI is reading " + t.name + "'s help pages"); watch();
             }).catch(function (e) { again.disabled = false; say.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
           });
           rm.addEventListener("click", function () {
@@ -5279,7 +5279,7 @@
       });
       if (edit) {
         var have = tools.map(function (t) { return String(t.name).toLowerCase(); });
-        var sel = h("select", { id: "ft-add-select", "aria-label": "Add a tool from DELA's list" }, [h("option", { value: "", text: "Choose a tool" })].concat(((prof.data || {}).tech_tools || []).filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; }).map(function (n) { return h("option", { value: n, text: n }); })));
+        var sel = h("select", { id: "ft-add-select", "aria-label": "Add a tool from Dela AI's list" }, [h("option", { value: "", text: "Choose a tool" })].concat(((prof.data || {}).tech_tools || []).filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; }).map(function (n) { return h("option", { value: n, text: n }); })));
         var add = h("button", { class: "ghost small", type: "button", id: "ft-add" }, "Add");
         var url = h("input", { type: "url", id: "ft-url", maxlength: "500", placeholder: "https://www.example.com", "aria-label": "Product website" });
         var nm = h("input", { type: "text", id: "ft-name", maxlength: "60", "aria-label": "Its name (optional)" });
@@ -5289,8 +5289,8 @@
           btn.disabled = true; msg.textContent = "Adding...";
           api.post("/tools/add", body).then(function (r) {
             btn.disabled = false;
-            if (!r || r.ok === false) { msg.textContent = r && r.reason === "too_many_tools" ? "That is the most tools DELA keeps for a firm (" + r.max + "). Remove one first." : r && r.reason === "paste_its_website" ? "That tool is not in DELA's list. Paste its website instead." : attWords(r); return; }
-            paint(r.view || view, body.url ? "ft-url" : "ft-add-select"); D.toast(app, r.duplicate ? "That tool is already on your list" : "Added. DELA is reading its help pages."); watch();
+            if (!r || r.ok === false) { msg.textContent = r && r.reason === "too_many_tools" ? "That is the most tools Dela AI keeps for a firm (" + r.max + "). Remove one first." : r && r.reason === "paste_its_website" ? "That tool is not in Dela AI's list. Paste its website instead." : attWords(r); return; }
+            paint(r.view || view, body.url ? "ft-url" : "ft-add-select"); D.toast(app, r.duplicate ? "That tool is already on your list" : "Added. Dela AI is reading its help pages."); watch();
           }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
         };
         add.addEventListener("click", function () { if (!sel.value) { msg.textContent = "Choose a tool first."; sel.focus(); return; } send({ name: sel.value }, add); });
@@ -5300,7 +5300,7 @@
         foot.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, field("Not listed? The product's website", url), field("Its name (optional)", nm), h("div", { style: "align-self:flex-end" }, addUrl)));
         foot.appendChild(msg);
       } else foot.appendChild(h("p", { class: "small muted", text: "Only the firm's owner or a manager can change the firm's tools." }));
-      if (typeof v.free_left === "number") foot.appendChild(h("p", { class: "small muted", id: "ft-free", text: v.free_left > 0 ? "Readings left that do not use your DELA actions: " + v.free_left + "." : "Your firm's free readings are used. \"Read again\" uses DELA actions." }));
+      if (typeof v.free_left === "number") foot.appendChild(h("p", { class: "small muted", id: "ft-free", text: v.free_left > 0 ? "Readings left that do not use your Dela AI actions: " + v.free_left + "." : "Your firm's free readings are used. \"Read again\" uses Dela AI actions." }));
       if (focusId) { var fx = card.querySelector("#" + focusId); if (fx) fx.focus(); }
     };
     var watch = function () { if (view && toolsBusy(view.tools)) toolsWatch(function (v) { if (card.isConnected) paint(v); }); };
@@ -5393,7 +5393,7 @@
     });
     return h("details", { open: !(prof.data.licenses || []).length },
       h("summary", { style: "cursor:pointer;font-weight:700;margin:8px 0", text: "Add a license" }),
-      countries.length > 1 ? field("Country", country) : h("p", { class: "small muted", text: "For now we check US licenses. Attorneys elsewhere can keep their profile and use DELA's planning tools." }),
+      countries.length > 1 ? field("Country", country) : h("p", { class: "small muted", text: "For now we check US licenses. Attorneys elsewhere can keep their profile and use Dela AI's planning tools." }),
       field("State that issued the license", region), field("Bar number", num), field("Name exactly as on the state bar record", name),
       h("div", { style: "margin:10px 0" }, h("label", { text: "How to show the license is yours" }),
         h("label", { style: "font-weight:400;display:flex;gap:8px;margin:6px 0" }, mEmail, h("span", { text: "Confirm an email (on my bar record or at my firm's domain)" })),
@@ -5405,7 +5405,7 @@
     var r = prof.data, set = r.settings, li = r.linkedin;
     var card = h("div", { class: "card" }, h("h2", { text: "LinkedIn check" }));
     if (!set.verification_on) { card.appendChild(h("p", { text: "LinkedIn checks open soon." })); return card; }
-    card.appendChild(h("p", { class: "small muted", text: "The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport." }));
+    card.appendChild(h("p", { class: "small muted", text: "The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport." }));
     if (li) {
       card.appendChild(h("div", { class: "row" }, h("span", { class: "grow small", text: li.url }), h("span", { class: "badge " + (li.status === "verified" ? "ready" : li.status === "pending" ? "held" : "bad"), text: LIC_WORDS[li.status] || li.status })));
       if (li.reason) card.appendChild(h("p", { class: "notice", text: li.reason }));
@@ -5564,7 +5564,7 @@
       card.appendChild(field("Time zone", tzp.main));
       card.appendChild(tzp.box);
       card.appendChild(textIn("hours", "Usual hours", { help: "When you usually work, with your time zone.", placeholder: "Weekdays 9 to 5 Central" }));
-      card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. DELA uses it for matching." }));
+      card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. Dela AI uses it for matching." }));
       card.appendChild(textIn("states_excluded", "States you will not work for", { list: true, help: "Two-letter states where you will not take work, for example because of licensing rules. Leave empty if none.", hint: "Leave empty if none. Separate them with commas." }));
       if (need("linkedin")) card.appendChild(textIn("linkedin", "LinkedIn profile address", { required: true, placeholder: "linkedin.com/in/your-name" }));
       var ack = h("input", { type: "checkbox", checked: !!b.acknowledged });
@@ -5582,7 +5582,7 @@
     var toListing = !!r.sync_on && r.listing_here !== false;
     if (r.sync_on) {
       card.appendChild(h("p", { id: "pf-dir-line", style: "margin:0 0 6px", text: toListing ? "Every save updates your directory listing." : "Your directory listing is updated from your " + (side === "attorney" ? "Freelancer" : "Attorney") + " workspace." }));
-      var bdw = toListing ? { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "DELA is not allowed to change listings yet." : r.bd_error) + " Your profile is saved." }[r.bd_state] : "";
+      var bdw = toListing ? { waiting: "Your listing is being updated.", done: "Your listing was updated " + D.dateTime(r.bd_synced_at) + ".", failed: "Your listing could not be updated: " + (r.bd_error === "not_allowed" ? "Dela AI is not allowed to change listings yet." : r.bd_error) + " Your profile is saved." }[r.bd_state] : "";
       if (bdw) card.appendChild(h("p", { class: "small muted", text: bdw }));
       // Step 116 (Stacey 2026-12-11): with profile_two_way the form and the public page reflect one another
       if (toListing) card.appendChild(h("p", { class: "small muted", id: "pf-two-way", text: r.two_way ? "This form and your public page always match: a change saved in either place shows in the other. After you clear a box and save, check your public page, and tell the Lawfecta Team in Help if it is still there." : "Clearing a box here does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help." }));
@@ -5660,8 +5660,8 @@
       prof.body.software = picked.concat(other.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean));
       prof.dirty = true;
     });
-    return h("div", null, field("Tech tools you use" + (required ? "" : " (optional)"), box, "Open a group to choose the tools you use. DELA's AI uses them to tailor its answers, for example by naming your own tools in document steps.",
-      "Choose every tool you use day to day. Attorneys can search for freelancers by tool, and DELA names your tools in document steps."), other);
+    return h("div", null, field("Tech tools you use" + (required ? "" : " (optional)"), box, "Open a group to choose the tools you use. Dela AI uses them to tailor its answers, for example by naming your own tools in document steps.",
+      "Choose every tool you use day to day. Attorneys can search for freelancers by tool, and Dela AI names your tools in document steps."), other);
   }
 
   function servicesEditor(required) {
@@ -5696,11 +5696,11 @@
   }
 
   function draftHelper() {
-    var notes = h("textarea", { rows: 4, style: "width:100%", "aria-label": "Tell DELA about your work", placeholder: "A few sentences: what you do, for whom, for how long, the tools you use." });
+    var notes = h("textarea", { rows: 4, style: "width:100%", "aria-label": "Tell Dela AI about your work", placeholder: "A few sentences: what you do, for whom, for how long, the tools you use." });
     var msg = h("div", { role: "status", class: "small" });
-    var go = h("button", { class: "ghost small" }, "Draft with DELA");
+    var go = h("button", { class: "ghost small" }, "Draft with Dela AI");
     function run(confirmed) {
-      go.disabled = true; msg.textContent = "DELA is writing...";
+      go.disabled = true; msg.textContent = "Dela AI is writing...";
       api.post("/profile/draft", { notes: notes.value, body: prof.body, confirm_no_client_info: confirmed === true }).then(function (x) {
         go.disabled = false;
         if (x.reason === "looks_like_client_info") { msg.textContent = ""; if (confirm(ciNote(x, "This may include client information. Click OK if it is not."))) run(true); return; }
@@ -5713,13 +5713,13 @@
         if (d.services && d.services.length && me.side === "freelancer" && !prof.body.services.length) prof.body.services = d.services;
         prof.dirty = true;
         drawProfile();
-        D.toast(app, "DELA filled in a draft. Check it, then Save.");
-        if (x.questions && x.questions.length) setTimeout(function () { D.toast(app, "DELA asks: " + x.questions.join(" ")); }, 600);
+        D.toast(app, "Dela AI filled in a draft. Check it, then Save.");
+        if (x.questions && x.questions.length) setTimeout(function () { D.toast(app, "Dela AI asks: " + x.questions.join(" ")); }, 600);
       }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e.message); });
     }
     go.addEventListener("click", function () { run(false); });
-    return h("details", { style: "margin-top:12px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: me.side === "freelancer" ? "Let DELA draft your headline, summary and services" : "Let DELA draft your headline and summary" }),
-      h("p", { class: "small muted", text: "DELA uses only what you write here and in the form. It does not invent qualifications. Uses DELA actions like Ask DELA." }), notes, h("div", { class: "row" }, go), msg);
+    return h("details", { style: "margin-top:12px" }, h("summary", { style: "cursor:pointer;font-weight:700", text: me.side === "freelancer" ? "Let Dela AI draft your headline, summary and services" : "Let Dela AI draft your headline and summary" }),
+      h("p", { class: "small muted", text: "Dela AI uses only what you write here and in the form. It does not invent qualifications. Uses Dela AI actions like Ask Dela AI." }), notes, h("div", { class: "row" }, go), msg);
   }
 
   // Step 101: promotions and articles the Lawfecta Team prepared when this member's listing was claimed. They go on the
@@ -5757,13 +5757,13 @@
   function manageArticles() { artEd.open = false; artEd.isDirty = null; artEd.ask = null; artAddress(""); window.onbeforeunload = null; prof.live = false; prof.preview = false; prof.tab = "public"; if (tab === "profile") draw(); else goTab("profile");
     setTimeout(function () { var el = app.querySelector("#sec-articles"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 600); }
   function closeArticleEditor() { artEd.id = ""; artEd.seed = null; manageArticles(); }
-  var ART_ERR = { feature_off: "Writing articles in DELA is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",
+  var ART_ERR = { feature_off: "Writing articles in Dela AI is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",
     title_needed: "Give the article a title.", article_too_short: "Write a little more before you publish: at least a few sentences.",
-    website_failed: "Saved in DELA. The Lawfecta website did not answer, so the website does not show this version yet. Click Publish again in a few minutes.",
+    website_failed: "Saved in Dela AI. The Lawfecta website did not answer, so the website does not show this version yet. Click Publish again in a few minutes.",
     take_down_failed: "The Lawfecta website did not answer, so the article is still up. Try again in a few minutes.",
-    publish_busy: "DELA is already sending this article to the website. Wait a minute, then look at your list again.",
-    held_by_team: "The Lawfecta Team took this article down or changed it on the website, so it cannot be published from DELA. Ask the Lawfecta Team if you have questions.",
-    website_changed: "The Lawfecta Team changed this article on the website. DELA now shows their version: open it, check it, then publish your changes.",
+    publish_busy: "Dela AI is already sending this article to the website. Wait a minute, then look at your list again.",
+    held_by_team: "The Lawfecta Team took this article down or changed it on the website, so it cannot be published from Dela AI. Ask the Lawfecta Team if you have questions.",
+    website_changed: "The Lawfecta Team changed this article on the website. Dela AI now shows their version: open it, check it, then publish your changes.",
     too_many_uploads: "You have uploaded the most pictures allowed today. Try again tomorrow.",
     version_conflict: "This article changed somewhere else. Go back to your profile and open it again.", not_found: "This article is not there any more." };
   // A size limit as people read it: 5 MB, 2.5 MB, 500 KB
@@ -5819,7 +5819,7 @@
         yes.addEventListener("click", function () { act("delete", yes); });
         acts.appendChild(del); acts.appendChild(sure);
         list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: a.title || "Untitled" }), " ", st[0] ? h("span", { class: "badge " + st[1], text: st[0] }) : null,
-          h("div", { class: "small muted", text: (a.status === "published" && a.published_at ? "Published " + D.date(a.published_at) : "Changed " + D.date(a.updated_at)) + (a.imported ? ". Written on the website before DELA had its editor." : "") }),
+          h("div", { class: "small muted", text: (a.status === "published" && a.published_at ? "Published " + D.date(a.published_at) : "Changed " + D.date(a.updated_at)) + (a.imported ? ". Written on the website before Dela AI had its editor." : "") }),
           a.status === "held" ? h("div", { class: "small muted", text: "The Lawfecta Team took this article down or is reviewing it on the website. Only the Team can put it back up." }) : null,
           a.website_error ? h("div", { class: "small", style: "color:var(--bad,#b42318)", text: "The last change did not reach the Lawfecta website. Click Edit, then Publish changes, to try again." }) : null, msg), acts));
       });
@@ -5840,7 +5840,7 @@
       var req = newId(), saving = false;
       el.appendChild(h("h1", { style: "margin:0 0 4px", text: a.id ? "Edit article" : "Write an article" }));
       el.appendChild(h("p", { class: "muted", style: "margin:0 0 10px", text: a.status === "published" ? "This article is published on the Lawfecta website and on your profile under Articles. Your changes show there when you click \"Publish changes\"."
-        : "Write it here. \"Publish\" puts it on the Lawfecta website and on your profile under Articles. \"Save draft\" keeps it in DELA only." }));
+        : "Write it here. \"Publish\" puts it on the Lawfecta website and on your profile under Articles. \"Save draft\" keeps it in Dela AI only." }));
       var card = h("div", { class: "card" });
       var title = h("input", { type: "text", id: "art-title", maxlength: "200", style: "width:100%", value: a.title || "", placeholder: "For example: How I keep a discovery calendar from slipping" });
       card.appendChild(h("label", { "for": "art-title", text: "Title" })); card.appendChild(title);
@@ -5895,8 +5895,8 @@
           if (y.article) { a = y.article; artEd.id = a.id; artAddress(a.id); req = newId(); }
           if (!y.ok) { say(artErr(y)); return; }
           dirty = false; artEd.data = null;
-          var removed = y.removed ? " DELA removed " + y.removed.words + " from it. Contact details are against the Terms of Service." : "";
-          D.toast(app, (y.published ? "Published. It shows on your profile under Articles and on the Lawfecta website." : "Draft saved in DELA. It is not published.") + removed, !!y.removed);
+          var removed = y.removed ? " Dela AI removed " + y.removed.words + " from it. Contact details are against the Terms of Service." : "";
+          D.toast(app, (y.published ? "Published. It shows on your profile under Articles and on the Lawfecta website." : "Draft saved in Dela AI. It is not published.") + removed, !!y.removed);
           closeArticleEditor();
         }).catch(function (e) { saving = false; pub.disabled = false; if (draft) draft.disabled = false; say(D.errorText(e.message)); });
       };
@@ -5933,7 +5933,7 @@
     var see = h("button", { class: "ghost small", type: "button", id: "pf-articles-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "articles"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my articles on my profile");
     // Step 114: write and manage articles in DELA itself
     if (r.articles_write && artEditorOn()) {
-      card.lastChild.textContent = "Write community articles to show attorneys what you know. DELA publishes them on the Lawfecta website and on your profile under Articles. Do not include confidential client information.";
+      card.lastChild.textContent = "Write community articles to show attorneys what you know. Dela AI publishes them on the Lawfecta website and on your profile under Articles. Do not include confidential client information.";
       articlesCardDela(r, card, see);
       if ((me.switches || {}).fl_writing_help && (me.switches || {}).ai_generation) card.appendChild(articleDraftBox());
       return card;
@@ -5942,7 +5942,7 @@
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
         h("a", { class: "btn small blue", id: "pf-articles-write", href: r.articles_write, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
         r.articles_manage ? h("a", { class: "btn small ghost", id: "pf-articles-manage", href: r.articles_manage, target: "_blank", rel: "noopener" }, "Manage my articles") : null, see));
-      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
+      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to Dela AI\" at the top brings you back." }));
       // Step 108: DELA drafts the article here; the member pastes it into the website's form
       if ((me.switches || {}).fl_writing_help && (me.switches || {}).ai_generation && me.side === "freelancer") card.appendChild(articleDraftBox());
     } else {
@@ -5955,9 +5955,9 @@
   // Step 108: "Draft an article with DELA". A topic and a few points become a title and an article in two boxes the
   // member can change and copy. DELA keeps nothing and publishes nothing.
   function articleDraftBox() {
-    var AD_ERR = { feature_off: "This is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.", tell_us_more: "Give DELA a topic and at least two points of your own first.", no_credits_left: "You have used this month's DELA actions." };
+    var AD_ERR = { feature_off: "This is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.", tell_us_more: "Give Dela AI a topic and at least two points of your own first.", no_credits_left: "You have used this month's Dela AI actions." };
     var wrap = h("div", { id: "pf-article-draft", style: "margin-top:10px" });
-    var open = h("button", { class: "ghost small ai-btn", type: "button", id: "pf-article-open", "aria-expanded": "false" }, "✦ Draft an article with DELA");
+    var open = h("button", { class: "ghost small ai-btn", type: "button", id: "pf-article-open", "aria-expanded": "false" }, "✦ Draft an article with Dela AI");
     var panel = h("div", { class: "helpbox", id: "pf-article-panel", hidden: true, style: "margin-top:6px" });
     var topic = h("input", { type: "text", id: "pf-article-topic", maxlength: "200", style: "width:100%", placeholder: "For example: How I keep a discovery calendar from slipping" });
     var notes = h("textarea", { id: "pf-article-notes", rows: 4, maxlength: "3000", style: "width:100%", placeholder: "Two to five points in your own words: what you do, the tools you use, a mistake you see often. No client names." });
@@ -5971,13 +5971,13 @@
       try { navigator.clipboard.writeText(el.value).then(done, function () { el.focus(); el.select(); D.toast(app, "Select the text and copy it", true); }); } catch (e) { el.focus(); el.select(); D.toast(app, "Select the text and copy it", true); }
     }
     function run(confirmed) {
-      go.disabled = true; D.clear(msg); msg.textContent = "DELA is writing...";
+      go.disabled = true; D.clear(msg); msg.textContent = "Dela AI is writing...";
       api.post("/articles/draft", { topic: topic.value, notes: notes.value, confirm_no_client_info: confirmed === true }).then(function (x) {
         go.disabled = false; D.clear(msg);
         if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information. Click OK only if it is not."))) run(true); return; }
         if (!x.ok) { msg.appendChild(h("p", { class: "notice bad", style: "margin:0", text: AD_ERR[x.reason] || failText(x) })); return; }
         title.value = x.title; body.value = x.body; out.hidden = false; go.textContent = "Write it again";
-        msg.appendChild(h("p", { style: "margin:0", text: "DELA wrote this from your points and your profile. It is your article: check every word and change anything. Nothing is published until " + (artEditorOn() ? "you click Publish in the article editor." : "you add it on the Lawfecta website.") }));
+        msg.appendChild(h("p", { style: "margin:0", text: "Dela AI wrote this from your points and your profile. It is your article: check every word and change anything. Nothing is published until " + (artEditorOn() ? "you click Publish in the article editor." : "you add it on the Lawfecta website.") }));
         if ((x.questions || []).length) msg.appendChild(h("p", { class: "muted", style: "margin:4px 0 0", text: "It would be stronger with: " + x.questions.join(" ") }));
         title.focus();
       }).catch(function (e) { go.disabled = false; D.clear(msg); msg.appendChild(h("p", { class: "notice bad", style: "margin:0", text: D.errorText(e && e.message) })); });
@@ -5997,7 +5997,7 @@
       h("button", { class: "ghost small", type: "button", id: "pf-article-copy-body", onclick: function () { copy(body, "Article"); } }, "Copy article")));
     out.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Then click \"Write an article on the Lawfecta website\" above and paste the title and the article into its form. A line that starts with ## is a heading: make it a heading there." }));
     }
-    panel.appendChild(h("p", { class: "small", style: "margin:0 0 6px", text: "Give DELA a topic and a few points of your own. DELA writes about how the work is done and uses only your points and your profile. It never gives legal advice and never adds facts you did not give. Never enter sensitive data or client information. Uses your DELA actions on Lawfecta's AI (none on your own key)." }));
+    panel.appendChild(h("p", { class: "small", style: "margin:0 0 6px", text: "Give Dela AI a topic and a few points of your own. Dela AI writes about how the work is done and uses only your points and your profile. It never gives legal advice and never adds facts you did not give. Never enter sensitive data or client information. Uses your Dela AI actions on Lawfecta's AI (none on your own key)." }));
     panel.appendChild(h("label", { "for": "pf-article-topic", text: "Topic" })); panel.appendChild(topic);
     panel.appendChild(h("label", { "for": "pf-article-notes", style: "margin-top:8px;display:block", text: "Your points" })); panel.appendChild(notes);
     panel.appendChild(h("div", { class: "row", style: "margin-top:6px" }, go)); panel.appendChild(msg); panel.appendChild(out);
@@ -6044,7 +6044,7 @@
       if (d.status === "held") row.appendChild(h("button", { class: "ghost small", onclick: function () { if (confirm("Confirm this document has no confidential client information?")) docAct(d.id, "confirm"); } }, "It has no client information"));
       if (d.status !== "uploading" && d.status !== "checking") row.appendChild(h("button", { class: "danger small", onclick: function () { if (confirm("Remove \"" + d.name + "\"?")) docAct(d.id, "remove"); } }, "Remove"));
       card.appendChild(row);
-      if (d.status === "held" && d.check_reasons && d.check_reasons.length) card.appendChild(h("p", { class: "small notice", text: "DELA thinks it may include client information (" + d.check_reasons.join(", ").split("_").join(" ") + ")." }));
+      if (d.status === "held" && d.check_reasons && d.check_reasons.length) card.appendChild(h("p", { class: "small notice", text: "Dela AI thinks it may include client information (" + d.check_reasons.join(", ").split("_").join(" ") + ")." }));
     });
     return card;
   }
@@ -6136,15 +6136,15 @@
   // ---------- DELA in ChatGPT and Claude (connector) ----------
 
   var CONNECT_CAN = {
-    attorney: ["See your name, workspace, plan and DELA actions left", "Read your profile and where your verification stands", "List and read the documents in your library", "Save new document drafts and suggest changes (you accept changes here, on the DELA website)", "Have DELA's AI draft a document, using your DELA actions or your own key", "Export a document as text, a web page or a checklist"],
-    freelancer: ["See your name, workspace, plan and DELA actions left", "Read your profile and what is missing to be match-ready"],
+    attorney: ["See your name, workspace, plan and Dela AI actions left", "Read your profile and where your verification stands", "List and read the documents in your library", "Save new document drafts and suggest changes (you accept changes here, on the Dela AI website)", "Have Dela AI draft a document, using your Dela AI actions or your own key", "Export a document as text, a web page or a checklist"],
+    freelancer: ["See your name, workspace, plan and Dela AI actions left", "Read your profile and what is missing to be match-ready"],
   };
   var CONNECT_CANNOT = "It cannot pay, hire, sign, send messages, delete anything or see your passwords or AI keys.";
-  var CONNECT_ERR = { not_on_team: "Only the owner and people with the team role \"growth\" can approve the Lawfecta Team connector. Your account has neither.", team_connector_off: "The Lawfecta Team connector is switched off.", request_expired: "This connection request ran out or was already answered. Start again from ChatGPT or Claude.", connector_off: "DELA in ChatGPT and Claude is not open for your account yet.", not_in_plan: "Your plan does not include the ChatGPT and Claude connector.", on_hold: "Some actions are paused on your account. Contact the Lawfecta Team." };
+  var CONNECT_ERR = { not_on_team: "Only the owner and people with the team role \"growth\" can approve the Lawfecta Team connector. Your account has neither.", team_connector_off: "The Lawfecta Team connector is switched off.", request_expired: "This connection request ran out or was already answered. Start again from ChatGPT or Claude.", connector_off: "Dela AI in ChatGPT and Claude is not open for your account yet.", not_in_plan: "Your plan does not include the ChatGPT and Claude connector.", on_hold: "Some actions are paused on your account. Contact the Lawfecta Team." };
 
   // What a connected assistant can access, change and never see, and how to disconnect (UX review C01)
   function connectExplain(box, side, who, approving) {
-    if (!approving) box.appendChild(h("h1", { text: "Connect DELA to ChatGPT or Claude" }));
+    if (!approving) box.appendChild(h("h1", { text: "Connect Dela AI to ChatGPT or Claude" }));
     var can = CONNECT_CAN[side] || [];
     var changes = can.filter(function (t) { return /^(Save|Have|Draft|Suggest|Answer|Add)/.test(t); }), reads = can.filter(function (t) { return changes.indexOf(t) < 0; });
     box.appendChild(h("h2", { text: "What " + who + " can access" }));
@@ -6153,10 +6153,10 @@
     box.appendChild(changes.length ? h("ul", null, changes.map(function (t) { return h("li", { text: t }); })) : h("p", { text: "Nothing. It can only read." }));
     box.appendChild(h("h2", { text: "What stays private" }));
     box.appendChild(h("p", { text: CONNECT_CANNOT }));
-    box.appendChild(h("h2", { text: "What leaves DELA" }));
-    box.appendChild(h("p", { text: "What " + who + " reads from DELA is processed by " + (who === "ChatGPT" ? "OpenAI" : who === "Claude" ? "Anthropic" : "OpenAI (ChatGPT) or Anthropic (Claude)") + " under your own account with them, and their terms apply to it. Disconnecting stops new reading right away, but it cannot recall what was already read." }));
+    box.appendChild(h("h2", { text: "What leaves Dela AI" }));
+    box.appendChild(h("p", { text: "What " + who + " reads from Dela AI is processed by " + (who === "ChatGPT" ? "OpenAI" : who === "Claude" ? "Anthropic" : "OpenAI (ChatGPT) or Anthropic (Claude)") + " under your own account with them, and their terms apply to it. Disconnecting stops new reading right away, but it cannot recall what was already read." }));
     box.appendChild(h("h2", { text: "How to disconnect" }));
-    box.appendChild(h("p", { text: "Open " + setName() + ", find the card \"Use DELA in ChatGPT and Claude\" and click \"Disconnect\". It stops working right away." }));
+    box.appendChild(h("p", { text: "Open " + setName() + ", find the card \"Use Dela AI in ChatGPT and Claude\" and click \"Disconnect\". It stops working right away." }));
   }
 
   // The page ChatGPT or Claude sends a member to when they connect DELA (/dela?tab=connect&req=...)
@@ -6164,10 +6164,10 @@
     var box = h("div", { class: "card", style: "max-width:620px;margin:0 auto" }, h("p", { class: "muted", text: "Loading..." }));
     var req = "";
     try { req = new URLSearchParams(location.search).get("req") || ""; } catch (e) { req = ""; }
-    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add DELA there. It brings you back to this page to approve. The steps are in " + setName() + "." })); box.appendChild(h("button", { onclick: function () { tab = "ai"; draw(); } }, "Open " + setName())); return box; }
+    if (!req) { D.clear(box); connectExplain(box, me.side, "ChatGPT or Claude"); box.appendChild(h("p", { text: "To connect: open ChatGPT or Claude and add Dela AI there. It brings you back to this page to approve. The steps are in " + setName() + "." })); box.appendChild(h("button", { onclick: function () { tab = "ai"; draw(); } }, "Open " + setName())); return box; }
     api.get("/oauth/request?req=" + encodeURIComponent(req)).then(function (r) {
       D.clear(box);
-      if (!r.ok) { box.appendChild(h("h1", { text: "Connect DELA" })); box.appendChild(h("p", { class: "notice bad", text: CONNECT_ERR[r.reason] || D.errorText(r.reason) })); return; }
+      if (!r.ok) { box.appendChild(h("h1", { text: "Connect Dela AI" })); box.appendChild(h("p", { class: "notice bad", text: CONNECT_ERR[r.reason] || D.errorText(r.reason) })); return; }
       // Step 82: the Lawfecta Team connector has its own approval, for the owner and the role "growth" only
       if (r.kind === "admin") {
         var may = r.on && !!r.role, say = h("p", { role: "status", class: "small" }), tb;
@@ -6193,11 +6193,11 @@
         box.appendChild(say);
         return;
       }
-      box.appendChild(h("h1", { text: r.client_name + " wants to connect to DELA" }));
+      box.appendChild(h("h1", { text: r.client_name + " wants to connect to Dela AI" }));
       box.appendChild(h("p", { text: "It will use your " + D.SIDE[r.side] + " workspace" + ((me.sides || []).length > 1 ? ". To connect your other workspace instead, switch workspaces at the top of this page first." : ".") }));
       box.appendChild(h("p", { class: "small muted", text: "After you choose, you go back to " + r.redirect_host + "." }));
       connectExplain(box, r.side, r.client_name, true);
-      box.appendChild(h("p", { class: "notice", role: "note", text: "Never enter sensitive data in DELA, and that includes what you type in ChatGPT or Claude for DELA: " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }));
+      box.appendChild(h("p", { class: "notice", role: "note", text: "Never enter sensitive data in Dela AI, and that includes what you type in ChatGPT or Claude for Dela AI: " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }));
       if (!r.on || !r.plan_ok) { box.appendChild(h("p", { class: "notice bad", text: CONNECT_ERR[!r.on ? "connector_off" : "not_in_plan"] })); }
       var msg = h("p", { role: "status", class: "small" });
       function decide(yes) {
@@ -6218,30 +6218,30 @@
 
   // In AI settings: the address to paste into ChatGPT or Claude, the steps, and the apps connected now
   function connectionsCard() {
-    var card = h("div", { class: "card" }, h("h2", { text: "Use DELA in ChatGPT and Claude" }), h("p", { class: "muted small", text: "Loading..." }));
+    var card = h("div", { class: "card" }, h("h2", { text: "Use Dela AI in ChatGPT and Claude" }), h("p", { class: "muted small", text: "Loading..." }));
     api.get("/connections").then(function (r) {
       D.clear(card);
-      card.appendChild(h("h2", { text: "Use DELA in ChatGPT and Claude" }));
-      if (!r.on && !r.connections.length) { card.appendChild(h("p", { text: "Opens soon. You will be able to read and draft your DELA documents from ChatGPT or Claude." })); return; }
-      card.appendChild(h("p", { text: me.side === "attorney" ? "Read your documents, save drafts and suggest changes from ChatGPT or Claude. Changes wait for you here before they count." : "Connect ChatGPT or Claude to your DELA freelancer workspace. More freelancer tools come in a later update." }));
-      var addr = h("input", { type: "text", readonly: true, value: r.url, "aria-label": "DELA connector address", style: "width:100%" });
-      card.appendChild(h("label", { text: "DELA connector address" }));
+      card.appendChild(h("h2", { text: "Use Dela AI in ChatGPT and Claude" }));
+      if (!r.on && !r.connections.length) { card.appendChild(h("p", { text: "Opens soon. You will be able to read and draft your Dela AI documents from ChatGPT or Claude." })); return; }
+      card.appendChild(h("p", { text: me.side === "attorney" ? "Read your documents, save drafts and suggest changes from ChatGPT or Claude. Changes wait for you here before they count." : "Connect ChatGPT or Claude to your Dela AI freelancer workspace. More freelancer tools come in a later update." }));
+      var addr = h("input", { type: "text", readonly: true, value: r.url, "aria-label": "Dela AI connector address", style: "width:100%" });
+      card.appendChild(h("label", { text: "Dela AI connector address" }));
       card.appendChild(h("div", { class: "row" }, addr, h("button", { class: "ghost small", onclick: function () {
         addr.select();
         var done = function () { D.toast(app, "Address copied"); };
         if (navigator.clipboard) navigator.clipboard.writeText(r.url).then(done, function () { document.execCommand("copy"); done(); }); else { document.execCommand("copy"); done(); }
       } }, "Copy")));
       card.appendChild(h("h3", { text: "In Claude" }));
-      card.appendChild(h("ol", null, ["Open claude.ai, then Settings, then Connectors.", "Click Add custom connector. Name it Lawfecta DELA and paste the address above. Click Add.", "Click Connect next to Lawfecta DELA. This page opens: click Approve."].map(function (t) { return h("li", { text: t }); })));
+      card.appendChild(h("ol", null, ["Open claude.ai, then Settings, then Connectors.", "Click Add custom connector. Name it Lawfecta Dela AI and paste the address above. Click Add.", "Click Connect next to Lawfecta Dela AI. This page opens: click Approve."].map(function (t) { return h("li", { text: t }); })));
       card.appendChild(h("h3", { text: "In ChatGPT" }));
-      card.appendChild(h("ol", null, ["Open chatgpt.com, then Settings, then Apps and Connectors. If you do not see a Create button, turn on Developer mode under Advanced settings.", "Click Create. Name it Lawfecta DELA, paste the address above, choose OAuth for sign in, and click Create.", "ChatGPT opens this page: click Approve."].map(function (t) { return h("li", { text: t }); })));
+      card.appendChild(h("ol", null, ["Open chatgpt.com, then Settings, then Apps and Connectors. If you do not see a Create button, turn on Developer mode under Advanced settings.", "Click Create. Name it Lawfecta Dela AI, paste the address above, choose OAuth for sign in, and click Create.", "ChatGPT opens this page: click Approve."].map(function (t) { return h("li", { text: t }); })));
       card.appendChild(h("p", { class: "small muted", text: "Menu names in ChatGPT and Claude change from time to time. Look for Connectors or Apps. Some ChatGPT and Claude plans do not allow custom connectors." }));
       card.appendChild(h("h3", { text: "Connected now" }));
       if (!r.connections.length) card.appendChild(h("p", { class: "muted small", text: "Nothing connected yet." }));
       else card.appendChild(h("ul", { class: "list" }, r.connections.map(function (c) {
         return h("li", { class: "row" }, h("span", { class: "grow" }, h("b", { text: c.client_name }), h("span", { class: "small muted", text: " " + D.SIDE[c.side] + " workspace, connected " + D.date(c.created_at) + ", last used " + D.date(c.last_used_at) })),
           h("button", { class: "danger small", onclick: function () {
-            if (!confirm("Disconnect " + c.client_name + "? It stops working with DELA right away. You can connect it again later.")) return;
+            if (!confirm("Disconnect " + c.client_name + "? It stops working with Dela AI right away. You can connect it again later.")) return;
             api.post("/connections/disconnect", { id: c.id }).then(function (x) { if (x.ok === false) throw new Error(x.reason); D.toast(app, "Disconnected"); card.replaceWith(connectionsCard()); }).catch(err);
           } }, "Disconnect"));
       })));
@@ -6287,7 +6287,7 @@
     var d = fileState.data;
     D.clear(filesEl);
     filesEl.appendChild(h("h1", { text: "Files" }));
-    filesEl.appendChild(h("p", { class: "muted", text: "Keep your process documents, templates, forms and checklists here, and ask DELA about them. Files belong to your firm and only your firm can open them." }));
+    filesEl.appendChild(h("p", { class: "muted", text: "Keep your process documents, templates, forms and checklists here, and ask Dela AI about them. Files belong to your firm and only your firm can open them." }));
     var pct = d.limit_bytes ? Math.min(100, Math.round(d.used_bytes * 100 / d.limit_bytes)) : 0;
     filesEl.appendChild(h("div", { class: "card" },
       h("div", { class: "row" }, h("b", { class: "grow", text: "Storage: " + mbText(d.used_bytes) + " of " + mbText(d.limit_bytes) + " used" }), h("span", { class: "small muted", text: "Files in the trash count until it empties after " + d.trash_days + " days." })),
@@ -6318,14 +6318,14 @@
     var badge = h("span", { class: "badge " + (f.status === "ready" ? "ready" : f.status === "held" ? "held" : f.status === "refused" ? "bad" : ""), text: STATUS_WORDS[f.status] || f.status });
     var info = [];
     if (f.status === "held") info.push(h("div", { class: "small", style: "margin-top:4px", text: "It may contain " + kindsText(f.check_reasons) + ". The AI will not use it until you check it." }));
-    if (f.from_job) info.push(h("div", { class: "small muted", style: "margin-top:4px", text: "Saved from a job. DELA's AI never reads files from a job." }));
-    if (f.status === "refused") info.push(h("div", { class: "small", style: "margin-top:4px", text: (REFUSE_WORDS[f.refuse_reason] || "It could not be accepted.") + " DELA did not keep it." }));
+    if (f.from_job) info.push(h("div", { class: "small muted", style: "margin-top:4px", text: "Saved from a job. Dela AI never reads files from a job." }));
+    if (f.status === "refused") info.push(h("div", { class: "small", style: "margin-top:4px", text: (REFUSE_WORDS[f.refuse_reason] || "It could not be accepted.") + " Dela AI did not keep it." }));
     if (f.status === "ready" && !f.has_text && f.ext !== "png" && f.ext !== "jpg") info.push(h("div", { class: "small muted", style: "margin-top:4px", text: "No readable text was found, so the AI cannot read it." }));
     function act(label, fn, cls) { return h("button", { class: (cls || "ghost") + " small", onclick: fn }, label); }
     var acts = [];
     if (f.status === "ready" || f.status === "held") acts.push(act("Open", function () { openFile(f, false); }));
     if (f.status === "ready" && f.ext !== "png" && f.ext !== "jpg") acts.push(act("Download", function () { openFile(f, true); }));
-    if (f.status === "ready" && !f.from_job && askPageOn()) acts.push(act("Ask DELA", function () { dw.page = "chat"; chat.attach = [{ id: f.id, name: f.name }]; chat.picking = false; tab = "delegate"; draw(); }, "blue"));
+    if (f.status === "ready" && !f.from_job && askPageOn()) acts.push(act("Ask Dela AI", function () { dw.page = "chat"; chat.attach = [{ id: f.id, name: f.name }]; chat.picking = false; tab = "delegate"; draw(); }, "blue"));
     if (f.status === "held") {
       acts.push(act("It has no client information", function () {
         if (!confirm("Confirm that \"" + f.name + "\" has no confidential client information. You are responsible for what you upload.")) return;
@@ -6410,7 +6410,7 @@
     var list = h("div", null, fileState.uploading.map(function (u) { return h("p", { class: "small", text: u.name + ": " + u.text }); }));
     return h("div", { class: "card" }, h("h2", { text: "Add files" }), notice(),
       h("label", { style: "display:flex;gap:8px;align-items:flex-start;font-weight:600" }, tick, h("span", { text: "These files have no sensitive data (no " + SENSITIVE_KINDS + ")." })),
-      h("p", { class: "small muted", text: "PDF, Word (.docx), text, Markdown, PNG or JPG, up to " + d.max_mb_per_file + " MB each. DELA checks each file. A file that looks like it has client information is held until you check it." }),
+      h("p", { class: "small muted", text: "PDF, Word (.docx), text, Markdown, PNG or JPG, up to " + d.max_mb_per_file + " MB each. Dela AI checks each file. A file that looks like it has client information is held until you check it." }),
       h("div", { class: "row" }, input, go), list);
   }
 
@@ -6472,8 +6472,8 @@
     ["tools", "Tools", "list"], ["deliverables", "Deliverables", "text"],
   ];
   var TAG_WORDS = { keep: "Keep (attorney)", delegate: "Delegate", automate: "Automate" };
-  var ACTION_WORDS = { created: "Created", created_ai: "First draft by DELA", created_file: "Drafted by DELA from a file", created_scribe: "Built from a Scribe guide", edited: "Edited",
-    ai_filled: "DELA filled in answers", sent_for_review: "Sent for review", approved: "Approved", suggestion_made: "Suggested a change", suggestion_accepted: "Accepted a suggestion",
+  var ACTION_WORDS = { created: "Created", created_ai: "First draft by Dela AI", created_file: "Drafted by Dela AI from a file", created_scribe: "Built from a Scribe guide", edited: "Edited",
+    ai_filled: "Dela AI filled in answers", sent_for_review: "Sent for review", approved: "Approved", suggestion_made: "Suggested a change", suggestion_accepted: "Accepted a suggestion",
     suggestion_rejected: "Rejected a suggestion", comment_added: "Commented", restored: "Restored an earlier version", exported: "Exported", archived: "Archived", unarchived: "Brought back from the archive",
     deleted: "Moved to the trash", restored_from_trash: "Restored from the trash", file_attached: "Attached a file", file_removed: "Removed a file" };
   // Step 61: the author or the administrator approves, and decides the changes people suggest in comments
@@ -6494,9 +6494,9 @@
     if (r.reason === "screenshot_held") return "A screenshot is waiting for your client information check. Confirm it has no client information, or untick it, then build again.";
     if (r.reason === "library_off") return "The document library is not open for your account yet.";
     if (r.reason === "import_off") return "Import from Scribe is not open for your account yet.";
-    if (r.reason === "image_host_not_allowed") return "DELA only fetches screenshots from Scribe's own image addresses. This one was skipped: " + (r.host || "") + ".";
+    if (r.reason === "image_host_not_allowed") return "Dela AI only fetches screenshots from Scribe's own image addresses. This one was skipped: " + (r.host || "") + ".";
     if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta") return "Your own AI key did not work: " + (KEY_PROBLEM[r.code] || "the provider refused it.") + " Nothing ran on Lawfecta's AI. Open " + setName() + " to fix it.";
-    if (r.reason === "ai_failed") return "DELA's AI could not finish: " + (KEY_PROBLEM[r.code] || "something went wrong.") + " No DELA actions were used. Please try again.";
+    if (r.reason === "ai_failed") return "Dela AI could not finish: " + (KEY_PROBLEM[r.code] || "something went wrong.") + " No Dela AI actions were used. Please try again.";
     return D.errorText(r.reason || "server_error");
   }
   function pbFail(e) {
@@ -6616,7 +6616,7 @@
   // Coming back from a document keeps the search, the category, the status and the scroll position.
   lib.ws = { q: "", cat: "all", st: "all", scroll: null, more: null };
   var WS_STATES = [["all", "All"], ["ready", "Ready to use"], ["draft", "Draft"], ["review", "Needs your review"]];
-  var READY_TIP = "Approved by your firm. DELA checks how it is written, not whether it is legally correct.";
+  var READY_TIP = "Approved by your firm. Dela AI checks how it is written, not whether it is legally correct.";
   function wsGo(fn) { lib.ws.scroll = window.pageYOffset || 0; fn(); }
   // The status and the one action for a card (the two tables in the brief, answer B5)
   function cardState(p, L) {
@@ -6669,7 +6669,7 @@
       h("div", { class: "row", style: "flex-wrap:wrap" },
         L.scribe_on ? h("button", { class: "ghost", type: "button", onclick: startScribe }, "From a Scribe guide") : null,
         h("button", { class: "ghost", type: "button", onclick: newPlaybook }, "From a file or text you already have")),
-      h("p", { class: "small muted", text: "DELA turns it into a draft. Nothing is ready to use until someone approves it." })));
+      h("p", { class: "small muted", text: "Dela AI turns it into a draft. Nothing is ready to use until someone approves it." })));
     var q = h("input", { type: "search", class: "lib-find", "aria-label": "Find a document", placeholder: "Find a document by name, purpose or ID", value: ws.q });
     libEl.appendChild(h("div", { class: "lib-search" }, q));
     // Categories that have documents, in the lifecycle order, plus documents not grouped yet
@@ -6735,7 +6735,7 @@
     if (can(3)) {
       var want = h("textarea", { rows: 3, style: "width:100%", "aria-label": "What would you like to document?", placeholder: "For example: how we check for conflicts before accepting a new client" });
       libEl.appendChild(h("div", { class: "card soft lib-help", id: "lib-help" }, h("h2", { text: "Not sure where to start?" }),
-        h("p", { class: "small muted", text: "Describe the process in a sentence. DELA suggests how to structure it, asks a few questions and drafts it for you. The draft is yours to edit, and it is never the working version until someone approves it." }),
+        h("p", { class: "small muted", text: "Describe the process in a sentence. Dela AI suggests how to structure it, asks a few questions and drafts it for you. The draft is yours to edit, and it is never the working version until someone approves it." }),
         aiNotice(), want,
         h("div", { class: "row", style: "margin-top:8px;flex-wrap:wrap" },
           h("button", { class: "blue", type: "button", onclick: function () { DOC.flow = { what: want.value }; if (L.standard) newDocument(); else newPlaybook(); } }, "✦ Help me create a document"),
@@ -6891,7 +6891,7 @@
   }
   // Why a file was left out of a draft, in plain words for the line after the draft is made
   var L2_SKIP = { source_gone: "no longer available", source_held: "waiting for a check for client information", source_not_ready: "still being checked",
-    source_other_area: "not in the chosen area", source_unreadable: "DELA could not read any text in it", source_not_usable: "saved from a job, and DELA does not use those" };
+    source_other_area: "not in the chosen area", source_unreadable: "Dela AI could not read any text in it", source_not_usable: "saved from a job, and Dela AI does not use those" };
   // Where a search matched, in words
   var L2_WHERE = { title: "Found in the title", id: "Found in the ID", area: "Found in the area", purpose: "Found in the purpose", content: "Found in the text", name: "Found in the file name" };
   // What a drafting request adds with the switch on: the area chosen on "New playbook" and, for Draft with DELA, its files
@@ -6928,7 +6928,7 @@
     d.picks.forEach(function (p) { names[p.id] = p.name; });
     if (np) (r.sources_skipped || []).forEach(function (x) { np.gone[x.id] = x.reason; });
     var msg = r.reason === "too_many_sources" ? "Choose fewer source files. One draft can use up to " + (r.max || lib2SrcMax()) + "."
-      : r.reason === "source_gone" ? "DELA cannot use any of the source files you chose, and there is nothing else to draft from. Nothing was used from your DELA actions."
+      : r.reason === "source_gone" ? "Dela AI cannot use any of the source files you chose, and there is nothing else to draft from. Nothing was used from your Dela AI actions."
       : D.errorText(r.reason);
     D.clear(host);
     host.appendChild(h("div", { class: "lib2 lib2-note lib2-refused", id: "lib2-src-refused", role: "alert" }, h("p", { text: msg }),
@@ -6955,11 +6955,11 @@
     var notes = h("div"), listHost = h("div"), limit = h("p", { class: "lib2-meta lib2-limit", id: "lib2-src-limit" }), moreHost = h("div");
     var body = h("div", { id: "lib2-src-body" }, notes, listHost, limit, moreHost);
     wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-title", text: "Playbook title" }), title,
-      h("p", { class: "lib2-meta", id: "lib2-np-title-help", text: "Optional. DELA uses it to suggest files, and you can change it on the next page." })));
+      h("p", { class: "lib2-meta", id: "lib2-np-title-help", text: "Optional. Dela AI uses it to suggest files, and you can change it on the next page." })));
     wrap.appendChild(h("div", { class: "lib2-field" }, h("label", { for: "lib2-np-area", text: "Area" }), sel));
     // library.source_max 0 turns source files off: no file picker (the area and the title stay)
     if (max > 0) wrap.appendChild(h("fieldset", { class: "lib2-src", id: "lib2-src", "aria-describedby": "lib2-src-help" }, h("legend", { text: "Source files (optional)" }),
-      h("p", { class: "lib2-meta", id: "lib2-src-help", text: "For Draft with DELA: choose up to " + max + " files from this area for DELA to draft from. You can also draft without files." }),
+      h("p", { class: "lib2-meta", id: "lib2-src-help", text: "For Draft with Dela AI: choose up to " + max + " files from this area for Dela AI to draft from. You can also draft without files." }),
       aiNotice(), say, body));
 
     function announce(t) { say.textContent = ""; setTimeout(function () { say.textContent = t; }, 60); }
@@ -7130,10 +7130,10 @@
   // Why a file on its page cannot be used in a draft ("" when it can). The server checks again when DELA drafts.
   function lib2FileWhy(f) {
     var a = f.area_key ? lib2Area(f.area_key) : null;
-    if (f.status === "held" || f.check_state === "flagged") return "This file is waiting for a check for client information, so DELA cannot draft from it yet.";
+    if (f.status === "held" || f.check_state === "flagged") return "This file is waiting for a check for client information, so Dela AI cannot draft from it yet.";
     if (f.status === "checking" || f.status === "uploading") return "This file is still being checked. Try again in a minute.";
     if (f.status !== "ready") return "This file cannot be used in a draft.";
-    if (!f.has_text) return "DELA could not read any text in this file, so it cannot draft from it.";
+    if (!f.has_text) return "Dela AI could not read any text in this file, so it cannot draft from it.";
     if (!f.area_key) return "To use this file in a draft, choose its area first.";
     if (!a || !a.enabled) return "This file's area is turned off, so it cannot be used in a draft. Choose another area for it, or ask your Library administrator to turn the area on.";
     return "";
@@ -7349,7 +7349,7 @@
         var folder = f.folder_id ? (fileState.data.folders || []).filter(function (x) { return x.id === f.folder_id; })[0] : null;
         var meta = [showArea && f.area_key ? lib2Label(f.area_key) : null, folder ? folder.name : null, "Added " + D.date(f.created_at)].filter(Boolean).join(" · ");
         var attn = L2_FILE_ATTN[f.status];
-        var next = f.status === "held" ? "Open it to check it." : f.status === "refused" ? (REFUSE_WORDS[f.refuse_reason] || "It could not be accepted.") + " DELA did not keep it." : "";
+        var next = f.status === "held" ? "Open it to check it." : f.status === "refused" ? (REFUSE_WORDS[f.refuse_reason] || "It could not be accepted.") + " Dela AI did not keep it." : "";
         return h("li", null, h("button", { type: "button", class: "lib2-row", "data-id": f.id, onclick: function () { lib2Open(f.id, function () { if (open) open(); ar.page = "file"; ar.fileId = f.id; lib2Redraw("#lib2-page-h"); }); } },
           h("span", { class: "lib2-ico" }, icon("doc")),
           h("span", { class: "lib2-rt" }, h("span", { class: "lib2-title", text: f.name }), h("span", { class: "lib2-meta", text: meta }), next ? h("span", { class: "lib2-meta", text: next }) : null),
@@ -7459,7 +7459,7 @@
         if (lib2SrcOn()) { if (!ar.np) lib2NpStart(); main.appendChild(lib2SourcesForm()); }
         else if (a && a.enabled) main.appendChild(h("p", { class: "lib2-sub", text: "It goes in " + a.label + ". You can change the area on the playbook." }));
         main.appendChild(h("ul", { class: "lib2-choices" },
-          choice("lib2-draft", "sparkles", "Draft with DELA", "Describe the process and add source files.", function () { lib2Start(function () { if (L.standard) newDocument(); else newPlaybook(); }, true); }),
+          choice("lib2-draft", "sparkles", "Draft with Dela AI", "Describe the process and add source files.", function () { lib2Start(function () { if (L.standard) newDocument(); else newPlaybook(); }, true); }),
           choice("lib2-import", "upload", "Import a guide", "Start with an existing document or Scribe guide.", function () { ar.page = "import"; lib2Redraw("#lib2-page-h"); }),
           choice("lib2-record", "video", "Record a process", "Walk through the task on screen.", function () { lib2Start(recordView); }),
           // Step 109c: a checklist written by hand (switch library_checklists)
@@ -7468,7 +7468,7 @@
       function importPage() {
         main.appendChild(backTo("Other ways to start", function () { ar.page = "new"; lib2Redraw("#lib2-import"); }));
         main.appendChild(h("h2", { class: "lib2-h2 lib2-page", id: "lib2-page-h", tabindex: "-1", text: "Import a guide" }));
-        main.appendChild(h("p", { class: "lib2-sub", text: "DELA turns it into a draft playbook. Nothing is ready to use until someone approves it." }));
+        main.appendChild(h("p", { class: "lib2-sub", text: "Dela AI turns it into a draft playbook. Nothing is ready to use until someone approves it." }));
         main.appendChild(h("ul", { class: "lib2-choices" },
           L.scribe_on ? choice("lib2-scribe", "upload", "From a Scribe guide", "Use a guide you made in Scribe, with its steps and screenshots.", function () { lib2Start(startScribe); }) : null,
           choice("lib2-from-file", "doc", "From a file or text you already have", "Paste the text, or choose a file you uploaded.", function () { lib2Start(newPlaybook); })));
@@ -7511,7 +7511,7 @@
             ar.np = lib2NpFresh(f.area_key, [{ id: f.id, name: f.name, ext: f.ext, kind: lib2FileType(f), cue: "" }]);
             ar.tab = "playbooks"; ar.page = "new"; ar.upload = false;
             lib2Redraw("#lib2-page-h");
-            lib2Say(f.name + " is chosen for Draft with DELA, in " + lib2Label(f.area_key) + ".");
+            lib2Say(f.name + " is chosen for Draft with Dela AI, in " + lib2Label(f.area_key) + ".");
           } }, "Use in a draft"));
         }
         paintUse();
@@ -7583,8 +7583,8 @@
     // DELA was unsure: the areas it hesitated between (only enabled ones), asked as one question
     var unsure = src && !row.area_key && row.area_method === "ai" && dela.method === "ai" && !dela.key ? (dela.options || []).filter(function (k) { var x = lib2Area(k); return x && x.enabled; }) : [];
     var line = h("div", { class: "lib2 lib2-arealine", id: "lib2-arealine" });
-    var badge = byDela ? h("span", { class: "lib2-badge lib2-ai", id: "lib2-area-ai", text: "Suggested by DELA" }) : null;
-    var whyBox = byDela && why ? h("details", { class: "lib2-why", id: "lib2-area-why" }, h("summary", { text: "Why DELA suggested it" }), h("p", { text: why })) : null;
+    var badge = byDela ? h("span", { class: "lib2-badge lib2-ai", id: "lib2-area-ai", text: "Suggested by Dela AI" }) : null;
+    var whyBox = byDela && why ? h("details", { class: "lib2-why", id: "lib2-area-why" }, h("summary", { text: "Why Dela AI suggested it" }), h("p", { text: why })) : null;
     if (!edit) line.appendChild(h("p", { class: "lib2-areatext" }, h("span", { class: "lib2-k", text: "Area: " }), h("span", { text: row.area_key ? lib2Label(row.area_key) : "Not chosen yet" }), badge ? " " : null, badge));
     else {
       var opts = (L.areas || []).filter(function (a) { return a.enabled || a.key === row.area_key; });
@@ -7622,7 +7622,7 @@
       if (unsure.length) {
         line.appendChild(h("div", { class: "lib2-ask", id: "lib2-ask", role: "group", "aria-labelledby": "lib2-ask-h" },
           h("p", { class: "lib2-k", id: "lib2-ask-h", text: "Which area fits this playbook?" }),
-          h("p", { class: "lib2-meta", text: "DELA is not sure where this belongs: " + unsure.map(lib2Label).join(" or ") + "." }),
+          h("p", { class: "lib2-meta", text: "Dela AI is not sure where this belongs: " + unsure.map(lib2Label).join(" or ") + "." }),
           h("div", { class: "lib2-askbtns" }, unsure.map(function (k) {
             return h("button", { type: "button", class: "lib2-btn", id: "lib2-ask-" + k, onclick: function () { save(k); } }, lib2Label(k));
           }), h("button", { type: "button", class: "lib2-link", id: "lib2-ask-other", onclick: function () {
@@ -7631,7 +7631,7 @@
       } else if (src && !row.area_key && ["manual", "carried", "migrated"].indexOf(row.area_method) < 0) {
         // No area and no question (DELA was not asked, could not answer, or the member asks again): ask DELA now. Not
         // when a person cleared the area by hand: DELA never replaces a person's choice, so the button could only say no.
-        var ask = h("button", { type: "button", class: "lib2-link", id: "lib2-ask-dela" }, "Ask DELA to suggest an area");
+        var ask = h("button", { type: "button", class: "lib2-link", id: "lib2-ask-dela" }, "Ask Dela AI to suggest an area");
         var askCi = h("div", { id: "lib2-ask-ci" });
         // Each answer handled (shown, or dropped because a person chose meanwhile) is counted on the Library, so a check
         // can wait for it
@@ -7639,14 +7639,14 @@
         var askDela = function (confirmed) {
           var gen = ar.areaGen, pid = P.id;
           D.clear(askCi);
-          ask.disabled = true; ask.textContent = "DELA is looking at the playbook...";
+          ask.disabled = true; ask.textContent = "Dela AI is looking at the playbook...";
           api.post("/playbooks/area-suggest", { id: pid, request_id: newId(), confirm_no_client_info: confirmed === true }).then(function (r) {
             handled();
             // A person chose an area while DELA was working: their choice stays and the late answer is not shown
             if (ar.areaGen !== gen || !lib.pb || !lib.pb.playbook || lib.pb.playbook.id !== pid) return;
             // The playbook's text may hold client information: ask first, as every other request to DELA does
             if (r && r.reason === "looks_like_client_info") {
-              ask.disabled = false; ask.textContent = "Ask DELA to suggest an area";
+              ask.disabled = false; ask.textContent = "Ask Dela AI to suggest an area";
               askCi.appendChild(h("div", { class: "problem", id: "lib2-ask-ci-note", role: "alert" }, h("p", { text: ciNote(r, "This playbook may include " + kindsText(r.kinds) + ". Use placeholders such as [Client Name] instead.") }),
                 h("button", { type: "button", class: "ghost small", id: "lib2-ask-anyway", onclick: function () { askDela(true); } }, "Ask anyway, it has no client information")));
               var any = askCi.querySelector("#lib2-ask-anyway"); if (any) any.focus();
@@ -7656,12 +7656,12 @@
               row.area_key = r.area.key; row.area_method = r.area.method || "ai";
               if (r.updated_at) { P.updated_at = r.updated_at; row.updated_at = r.updated_at; }
               ar.pbSrc = { id: pid, data: Object.assign({}, info, { area: r.area }) };
-              lib2Decorate({ say: r.area.key ? "DELA suggested " + lib2Label(r.area.key) : "DELA is not sure where this belongs. Choose an area.", focus: true });
+              lib2Decorate({ say: r.area.key ? "Dela AI suggested " + lib2Label(r.area.key) : "Dela AI is not sure where this belongs. Choose an area.", focus: true });
               return;
             }
             var no = (r && r.reason) || "server_error";
             if (no === "manual_kept") { lib2Fetch(P.org_id, function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === pid) lib2Decorate({ say: D.errorText(no), focus: true }); }).catch(function () {}); return; }
-            lib2Decorate({ err: no === "ai_failed" ? "DELA could not suggest an area just now. Choose one from the list." : no === "sensitive_data" && r.message ? r.message : D.errorText(no), focus: true });
+            lib2Decorate({ err: no === "ai_failed" ? "Dela AI could not suggest an area just now. Choose one from the list." : no === "sensitive_data" && r.message ? r.message : D.errorText(no), focus: true });
           }).catch(function (e) { handled(); if (ar.areaGen === gen) lib2Decorate({ err: D.errorText(e.message), focus: true }); });
         };
         ask.addEventListener("click", function () { askDela(false); });
@@ -7678,7 +7678,7 @@
     // Step 109b: what the draft just made used and left out, under the area
     var sd = src && ar.srcDone && ar.srcDone.id === P.id ? ar.srcDone : null;
     if (sd) line.parentNode.insertBefore(h("div", { class: "lib2 lib2-note lib2-srcdone", id: "lib2-srcdone" },
-      h("p", { text: sd.used.length ? "DELA drafted from " + sd.used.join(", ") + "." : "DELA did not use any of the files you chose." }),
+      h("p", { text: sd.used.length ? "Dela AI drafted from " + sd.used.join(", ") + "." : "Dela AI did not use any of the files you chose." }),
       sd.skipped.length ? h("p", { class: "lib2-k", text: "Left out:" }) : null,
       sd.skipped.length ? h("ul", null, sd.skipped.map(function (x) { return h("li", { text: x.name + " (" + (L2_SKIP[x.reason] || D.errorText(x.reason)) + ")" }); })) : null), line.nextSibling);
     // Step 109b: the "Sources" card, at the end of the page, on the reading views
@@ -7692,7 +7692,7 @@
     var ar = lib.ar;
     return h("section", { class: "lib2 lib2-srccard", id: "lib2-sources", "aria-labelledby": "lib2-sources-h" },
       h("h2", { class: "lib2-h2", id: "lib2-sources-h", text: "Sources" }),
-      h("p", { class: "lib2-meta", text: "The files DELA drafted this playbook from." }),
+      h("p", { class: "lib2-meta", text: "The files Dela AI drafted this playbook from." }),
       h("ul", { class: "lib2-srclist" }, info.sources.map(function (x) {
         var name = x.id && x.available && lib2Filed() ? h("button", { type: "button", class: "lib2-link", "data-file": x.id, onclick: function () {
           ar.tab = "files"; ar.page = "file"; ar.fileId = x.id; ar.focusId = null; lib2Back();
@@ -7774,7 +7774,7 @@
     var micOk = ai.voice_on && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder;
     var auto = h("input", { type: "checkbox" });
     var mic = micOk ? h("button", { class: "mic small", type: "button", onclick: function () { toggleMic(mic, ta, status, auto); } }, "● Talk") : null;
-    var go = h("button", { class: "blue" }, "Draft it with DELA");
+    var go = h("button", { class: "blue" }, "Draft it with Dela AI");
     var blank = h("button", { class: "ghost" }, "Start blank");
     var problem = h("div");
     var req = newId(), attempt = 0;
@@ -7782,7 +7782,7 @@
       extra = extra || {};
       D.clear(problem);
       go.disabled = true;
-      status.textContent = "DELA is drafting your document...";
+      status.textContent = "Dela AI is drafting your document...";
       api.post("/playbooks/create", Object.assign({ org_id: lib.org, request_id: req, title: title.value, description: ta.value, file_ids: files, attempt: attempt, from_chat: DOC.chat ? DOC.chat.id : undefined,
         lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: extra.confirm === true }, lib2DraftFields(true))).then(function (r) {
         go.disabled = false;
@@ -7795,7 +7795,7 @@
           } else {
             problem.appendChild(h("div", { class: "problem" }, h("p", { text: failText(r) }),
               r.reason === "ai_failed" ? h("div", { class: "row" }, h("button", { class: "ghost small", onclick: function () { attempt++; send(); } }, "Try again"),
-                r.source !== "lawfecta" && ai.backup_credits !== false ? h("button", { class: "blue small", onclick: function () { attempt++; send({ lawfecta_once: true }); } }, "Use Lawfecta's DELA actions this time") : null) : null));
+                r.source !== "lawfecta" && ai.backup_credits !== false ? h("button", { class: "blue small", onclick: function () { attempt++; send({ lawfecta_once: true }); } }, "Use Lawfecta's Dela AI actions this time") : null) : null));
           }
           return;
         }
@@ -7842,10 +7842,10 @@
           if (r.status === "ready") {
             if (files.indexOf(r.file_id) < 0) files.push(r.file_id);
             D.clear(upWrap);
-            upWrap.appendChild(h("p", { class: "small ok", text: "✓ " + f.name + " is ready. DELA will draft from it." }));
-          } else if (r.status === "held") { say.className = "small bad"; say.textContent = "DELA is holding this file because it may include client information. Check it on the Files page."; }
+            upWrap.appendChild(h("p", { class: "small ok", text: "✓ " + f.name + " is ready. Dela AI will draft from it." }));
+          } else if (r.status === "held") { say.className = "small bad"; say.textContent = "Dela AI is holding this file because it may include client information. Check it on the Files page."; }
           else if (r.status === "refused") { say.className = "small bad"; say.textContent = "This file was not accepted. Use a Word file, PDF or text file."; }
-          else { say.textContent = "DELA is still checking the file. Try again in a moment."; }
+          else { say.textContent = "Dela AI is still checking the file. Try again in a moment."; }
         }).catch(function (e) { go2.disabled = false; say.className = "small bad"; say.textContent = D.errorText(e.message); });
       } }, "Upload");
       upWrap.appendChild(h("div", { class: "pick" }, input,
@@ -7869,7 +7869,7 @@
   }
 
   function suggestMissing() {
-    var out = h("div", { class: "card" }, h("p", { class: "muted", text: "DELA is looking at your library..." }));
+    var out = h("div", { class: "card" }, h("p", { class: "muted", text: "Dela AI is looking at your library..." }));
     libEl.insertBefore(out, libEl.children[3] || null);
     api.post("/playbooks/missing", { org_id: lib.org, request_id: newId() }).then(function (r) {
       D.clear(out);
@@ -7895,7 +7895,7 @@
             h("button", { class: "danger small", onclick: function () { teamSet(m.bd_member_id, "remove"); } }, "Remove"));
         })),
         h("h3", { style: "margin-top:14px", text: "Add someone" }),
-        h("p", { class: "small muted", text: "They need a Lawfecta account and must have opened DELA once. Find their BD member ID in their Lawfecta profile." }),
+        h("p", { class: "small muted", text: "They need a Lawfecta account and must have opened Dela AI once. Find their BD member ID in their Lawfecta profile." }),
         h("div", { class: "row" }, bd, role, h("button", { class: "blue small", onclick: function () { teamSet(bd.value, role.value); } }, "Add")));
       // Step 109a: the firm's Library areas
       if (lib2On() && lib.data && lib.data.list && lib.data.list.areas_on && lib.data.list.role === "administrator") drawer.appendChild(lib2AreasCard());
@@ -8572,18 +8572,18 @@
         if (!f.miles.disabled) {
           var sg = h("button", { class: "ghost small ai-btn", type: "button", id: "ck-gig-suggest" }, "✦ Suggest milestones from the checklist");
           sg.addEventListener("click", function () {
-            err.hidden = true; busy(true); sg.textContent = "DELA is grouping the items...";
+            err.hidden = true; busy(true); sg.textContent = "Dela AI is grouping the items...";
             api.post("/gigs/checklist/suggest-milestones", { gig_id: g.id, request_id: newId(), expected: c.updated_at }).then(ckOk).then(function (x) {
               data().checklist = x.checklist;
               CKS.gigSugg = { gig: g.id, ms: x.milestones.map(function (m) { return { title: m.title, deliverables: m.deliverables || "", ids: m.item_ids.slice() }; }) };
               // Someone changed the checklist while DELA worked: the grouping came back but is not saved yet; the panel's
               // "Use these milestones" saves it against the checklist as it is now
               if (x.saved === false) CKS.gigSugg.unsaved = true;
-              paint("#ck-sugg-h", "DELA suggested " + plural(x.milestones.length, "milestone") + "." + (x.saved === false ? " Someone changed this checklist while DELA was working, so the grouping is not saved yet." : ""));
+              paint("#ck-sugg-h", "Dela AI suggested " + plural(x.milestones.length, "milestone") + "." + (x.saved === false ? " Someone changed this checklist while Dela AI was working, so the grouping is not saved yet." : ""));
             }).catch(function (e) { fail(e, "#ck-gig-suggest"); });
           });
           acts.appendChild(sg);
-          acts.appendChild(h("span", { class: "ck-meta", text: "Uses DELA actions on Lawfecta's AI, the same as DELA's gig draft (none on your own AI key). Only the freelancer's items are sent." }));
+          acts.appendChild(h("span", { class: "ck-meta", text: "Uses Dela AI actions on Lawfecta's AI, the same as Dela AI's gig draft (none on your own AI key). Only the freelancer's items are sent." }));
         }
         acts.appendChild(h("button", { class: "ghost small", type: "button", id: "ck-gig-remove", onclick: function () {
           if (!confirm("Remove the checklist from this gig? The checklist stays in your Library.")) return;
@@ -8604,8 +8604,8 @@
       var p = h("div", { class: "ck-sugg soft", id: "ck-gig-sugg", role: "group", "aria-labelledby": "ck-sugg-h" },
         h("div", { class: "row", style: "align-items:center" }, D.aiLabel(), h("span", { class: "grow" })),
         h("h3", { class: "ck-h3", id: "ck-sugg-h", tabindex: "-1", text: "Suggested milestones" }),
-        h("p", { class: "ck-meta", text: "DELA grouped the freelancer's items around a deliverable or a handoff. Move any item, then click \"Use these milestones\". Nothing changes in the gig's milestones until you do." }),
-        S.unsaved ? h("p", { class: "ck-warn", id: "ck-sugg-unsaved", text: "Someone changed this checklist while DELA was working, so DELA's grouping is not saved yet. The checklist above is the saved one. Check the grouping below, then click \"Use these milestones\" to save it." }) : null);
+        h("p", { class: "ck-meta", text: "Dela AI grouped the freelancer's items around a deliverable or a handoff. Move any item, then click \"Use these milestones\". Nothing changes in the gig's milestones until you do." }),
+        S.unsaved ? h("p", { class: "ck-warn", id: "ck-sugg-unsaved", text: "Someone changed this checklist while Dela AI was working, so Dela AI's grouping is not saved yet. The checklist above is the saved one. Check the grouping below, then click \"Use these milestones\" to save it." }) : null);
       S.ms.forEach(function (m, i) {
         p.appendChild(h("section", { class: "ck-ms", id: "ck-sugg-" + (i + 1), "aria-labelledby": "ck-sugg-h-" + (i + 1) }, h("h4", { id: "ck-sugg-h-" + (i + 1), text: "Milestone " + (i + 1) + ": " + m.title }),
           m.deliverables ? h("p", { class: "ck-meta", text: m.deliverables }) : null,
@@ -8634,7 +8634,7 @@
         err.hidden = true; busy(true);
         api.post("/gigs/checklist/update", { gig_id: g.id, items: items, expected: cl().updated_at }).then(ckOk).then(function (x) {
           data().checklist = x.checklist; CKS.gigSugg = null;
-          CKS.gigFlash = { gig: g.id, text: "DELA's milestones are in the gig's milestone list, and each checklist item is under its milestone. The gig is saved." };
+          CKS.gigFlash = { gig: g.id, text: "Dela AI's milestones are in the gig's milestone list, and each checklist item is under its milestone. The gig is saved." };
           busy(false); paint();
           f.save();
         }).catch(function (e) { fail(e, "#ck-sugg-use"); });
@@ -8737,7 +8737,7 @@
           .catch(function (e) { mv.disabled = false; mv.textContent = "Move to the current format"; pbFail(e); });
       });
       libEl.appendChild(h("div", { class: "notice", role: "note", id: "pb-older", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px" },
-        h("span", { class: "grow" }, h("b", { text: "This document is in DELA's older format. " }), h("span", { text: "Move it to the current format to change it on the page, as it will read. The version you see now stays in \"Versions\"" + (P.approved_version ? ", and the approved version stays in use until you approve the new one." : ".") })), mv));
+        h("span", { class: "grow" }, h("b", { text: "This document is in Dela AI's older format. " }), h("span", { text: "Move it to the current format to change it on the page, as it will read. The version you see now stays in \"Versions\"" + (P.approved_version ? ", and the approved version stays in use until you approve the new one." : ".") })), mv));
     }
     libEl.appendChild(h("div", { class: "row", style: "margin:8px 0 4px" }, h("h1", { class: "grow", style: "margin:0", text: P.title }),
       h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), text: PB_STATUS[P.status] })));
@@ -8751,7 +8751,7 @@
         P.status === "approved" && me.side === "attorney" && (me.switches || {}).flex_gigs && can(4) ? h("button", { class: "blue small", onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig") : null,
         canApprove() && (P.status === "draft" || P.status === "in_review") ? h("button", { class: "blue small", disabled: P.completeness < 100, title: P.completeness < 100 ? "Fill in every required part first" : "", onclick: function () { status("approve", "Approved"); } }, "Approve") : null),
       h("div", { class: "bar" }, h("span", { style: "width:" + P.completeness + "%" + (P.completeness === 100 ? ";background:var(--ok)" : "") })),
-      P.missing.length ? h("p", { class: "small", style: "margin:6px 0 0", text: "Still missing: " + P.missing.join(", ") + "." }) : h("p", { class: "small", style: "margin:6px 0 0", text: "Every required part is filled." + ((lib.questions || []).length ? " DELA still has " + lib.questions.length + (lib.questions.length === 1 ? " question" : " questions") + " for you below: check its guesses before you approve." : "") }));
+      P.missing.length ? h("p", { class: "small", style: "margin:6px 0 0", text: "Still missing: " + P.missing.join(", ") + "." }) : h("p", { class: "small", style: "margin:6px 0 0", text: "Every required part is filled." + ((lib.questions || []).length ? " Dela AI still has " + lib.questions.length + (lib.questions.length === 1 ? " question" : " questions") + " for you below: check its guesses before you approve." : "") }));
     libEl.appendChild(pctBar);
     if (lib.questions && lib.questions.length && can(3)) libEl.appendChild(questionsCard());
     var views = [["read", "Read"], ["edit", "Edit"], ["chat", "Chat"], ["suggestions", "Suggested edits (" + lib.pb.suggestions.length + ")"], ["comments", "Comments (" + lib.pb.comments.filter(function (c) { return !c.resolved; }).length + ")"],
@@ -8818,7 +8818,7 @@
     var attempt = 0;
     function send(extra) {
       btn.disabled = true;
-      status.textContent = "DELA is updating the document...";
+      status.textContent = "Dela AI is updating the document...";
       api.post("/playbooks/fill", { id: lib.pb.playbook.id, answers: ta.value, attempt: attempt, lawfecta_once: !!(extra && extra.once), confirm_no_client_info: !!(extra && extra.confirm) }).then(function (r) {
         btn.disabled = false;
         status.textContent = "";
@@ -8832,7 +8832,7 @@
       }).catch(function (e) { btn.disabled = false; status.textContent = ""; pbFail(e); });
     }
     btn.addEventListener("click", function () { if (ta.value.trim()) send(); });
-    return h("div", { class: "card", style: "border-color:var(--blue)" }, h("h2", { text: "DELA's questions" }),
+    return h("div", { class: "card", style: "border-color:var(--blue)" }, h("h2", { text: "Dela AI's questions" }),
       h("ol", null, lib.questions.map(function (q) { return h("li", { text: q }); })), aiNotice(), ta,
       h("div", { class: "row", style: "margin-top:8px" }, mic, btn, h("button", { class: "ghost small", onclick: function () { lib.questions = []; drawPlaybook(); } }, "Not now"), status));
   }
@@ -8951,7 +8951,7 @@
     var list = h("div", { class: "chat" });
     function drawLog() {
       D.clear(list);
-      if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). DELA proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
+      if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). Dela AI proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
       log.forEach(function (m) { list.appendChild(h("div", { class: "msg " + m.role, text: m.text })); });
     }
     drawLog();
@@ -8970,13 +8970,13 @@
       if (!text) return;
       req = req || newId();
       btn.disabled = true;
-      status.textContent = "DELA is thinking...";
+      status.textContent = "Dela AI is thinking...";
       api.post("/playbooks/chat", { id: id, message: text, request_id: req, attempt: attempt, lawfecta_once: extra.once === true, confirm_no_client_info: extra.confirm === true }).then(function (r) {
         btn.disabled = false;
         status.textContent = "";
         if (!r.ok) {
           if (r.reason === "looks_like_client_info" && confirm(ciNote(r, "This may include " + kindsText(r.kinds) + ". Send anyway? Only if it has no client information."))) { send({ confirm: true }); return; }
-          if (r.reason === "ai_failed" && r.source !== "lawfecta" && confirm(failText(r) + " Use Lawfecta's DELA actions this time?")) { attempt++; send({ once: true }); return; }
+          if (r.reason === "ai_failed" && r.source !== "lawfecta" && confirm(failText(r) + " Use Lawfecta's Dela AI actions this time?")) { attempt++; send({ once: true }); return; }
           attempt++;
           D.toast(app, failText(r), true);
           return;
@@ -9016,9 +9016,9 @@
       var mayDecide = sg.removes_review ? can(4) : sg.kind === "comment" ? canApprove() : can(3);
       var stale = sg.kind === "ai" && sg.base_version !== lib.pb.playbook.version;
       area.appendChild(h("div", { class: "card" },
-        h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0", text: (sg.kind === "ai" ? "From DELA chat: " : "From " + sg.by + ": ") + (sg.note || "Suggested change") }), sg.removes_review ? h("span", { class: "badge bad", text: "Removes an attorney review point" }) : null),
+        h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0", text: (sg.kind === "ai" ? "From Dela AI chat: " : "From " + sg.by + ": ") + (sg.note || "Suggested change") }), sg.removes_review ? h("span", { class: "badge bad", text: "Removes an attorney review point" }) : null),
         h("div", { class: "small muted", text: D.dateTime(sg.at) + " | made from version " + sg.base_version }),
-        stale ? h("p", { class: "notice", text: "The document changed after this was suggested, so it cannot be applied as it is. Ask DELA again in Chat." }) : null,
+        stale ? h("p", { class: "notice", text: "The document changed after this was suggested, so it cannot be applied as it is. Ask Dela AI again in Chat." }) : null,
         changes.length ? h("ul", null, changes.map(function (c) { return h("li", null, h("b", { text: c[0] + ": " }), c[1]); })) : h("p", { class: "muted", text: "No visible change." }),
         mayDecide ? h("div", { class: "row" },
           h("button", { class: "blue small", disabled: stale, onclick: function () { decide(sg.id, true); } }, "Accept"),
@@ -9053,7 +9053,7 @@
   function activityView(area) {
     area.appendChild(h("div", { class: "card" }, h("p", { class: "small muted", text: "Every event on this document, newest first. Nobody can edit or delete these lines." }),
       h("ul", { class: "list" }, lib.pb.activity.map(function (a) {
-        return h("li", null, h("b", { text: ACTION_WORDS[a.action] || a.action.split("_").join(" ") }), " by " + (a.by || "DELA") + (a.version ? ", version " + a.version : "") +
+        return h("li", null, h("b", { text: ACTION_WORDS[a.action] || a.action.split("_").join(" ") }), " by " + (a.by || "Dela AI") + (a.version ? ", version " + a.version : "") +
           (a.detail && a.detail.format ? " (" + a.detail.format + ")" : ""), h("div", { class: "small muted", text: D.dateTime(a.at) }));
       }))));
   }
@@ -9084,7 +9084,7 @@
         // Step 80c: a version in the current format reads as the document reads; an older one keeps its older layout
         if (r.blocks) docBlocksInto(inner, r.blocks);
         else {
-          if (lib.pb.body && lib.pb.body.schema === 2) inner.appendChild(h("p", { class: "notice", role: "note", id: "ver-older", text: "This version is in DELA's older format. If you restore it, DELA moves its words to the current format and saves them as a new version." }));
+          if (lib.pb.body && lib.pb.body.schema === 2) inner.appendChild(h("p", { class: "notice", role: "note", id: "ver-older", text: "This version is in Dela AI's older format. If you restore it, Dela AI moves its words to the current format and saves them as a new version." }));
           olderRead(inner, r.version.body);
         }
         showDrawer(drawer);
@@ -9218,11 +9218,11 @@
     scribe_plan: "Scribe says this account's plan does not include the connection. You can still import an exported file below.",
     scribe_busy: "Scribe is answering slowly right now. Wait a minute and try again.",
     scribe_monthly: "This Scribe account has used its connection limit for the month. You can still import an exported file below.",
-    scribe_down: "DELA could not reach Scribe. Try again in a few minutes, or import an exported file below.",
+    scribe_down: "Dela AI could not reach Scribe. Try again in a few minutes, or import an exported file below.",
     scribe_not_found: "Scribe could not find that guide. It may have been deleted or moved to a team this key cannot read.",
     scribe_not_connected: "No Scribe account is connected to this Library.",
     scribe_key_unreadable: "The saved Scribe key could not be read. Ask the Library's administrator to disconnect and connect again.",
-    scribe_not_a_guide: "That is a Scribe page with no steps. DELA imports step by step guides.",
+    scribe_not_a_guide: "That is a Scribe page with no steps. Dela AI imports step by step guides.",
     administrator_only: "Only this Library's administrator can connect or disconnect the firm's Scribe account.",
     no_steps: "This guide has no steps to import."
   };
@@ -9253,14 +9253,14 @@
     var acct = h("div", { id: "scribe-acct" });
     D.clear(libEl);
     libEl.appendChild(h("div", { class: "card" }, h("h2", { text: "Import a guide from Scribe" }),
-      h("p", { class: "small muted", text: "DELA reads the steps and screenshots, then shows them on a review screen where you check screenshots for client information, blur parts, fix steps and add why each step matters. Then DELA builds the document." }),
+      h("p", { class: "small muted", text: "Dela AI reads the steps and screenshots, then shows them on a review screen where you check screenshots for client information, blur parts, fix steps and add why each step matters. Then Dela AI builds the document." }),
       notice(),
       h("label", { style: "display:flex;gap:8px;align-items:flex-start;font-weight:600" }, tick, h("span", { text: "This guide and its screenshots have no confidential client information." })),
       h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "ghost", onclick: drawLibrary }, "Cancel"))));
     libEl.appendChild(acct);
     libEl.appendChild(h("div", { class: "card", id: "scribe-file" }, h("h3", { id: "scribe-file-h", text: "From an exported file" }),
       h("ol", null, h("li", { text: "In Scribe, open the guide." }), h("li", { text: "Click Share, then the Export tab." }), h("li", { text: "Click Export next to HTML (or Markdown) and save the file." }), h("li", { text: "Choose that file below." })),
-      h("p", { class: "small muted", text: "Free Scribe accounts: open the guide's share page, press Ctrl+P (Cmd+P on a Mac), choose Save as PDF, upload it on the Files page, and ask DELA to turn it into a document." }),
+      h("p", { class: "small muted", text: "Free Scribe accounts: open the guide's share page, press Ctrl+P (Cmd+P on a Mac), choose Save as PDF, upload it on the Files page, and ask Dela AI to turn it into a document." }),
       h("div", { class: "row" }, input, go), status));
     api.get("/scribe/state?org_id=" + org).then(function (st) { if (st && st.on && lib.org === org && acct.isConnected) scribeAccount(acct, st, tick, org); }).catch(function () {});
   }
@@ -9300,10 +9300,10 @@
           .catch(function (e) { connect.disabled = false; say.textContent = scribeSay(e) + " Nothing was saved."; key.focus(); });
       });
       card.appendChild(h("p", { class: "small muted", text: "Connect once, then pick any guide from a list. No exporting." }));
-      card.appendChild(h("ol", null, h("li", { text: "In Scribe, open Settings, then Developer Access." }), h("li", { text: "Create a key for the teams whose guides DELA may read. Scribe shows the key one time." }), h("li", { text: "Copy the key and paste it below." })));
+      card.appendChild(h("ol", null, h("li", { text: "In Scribe, open Settings, then Developer Access." }), h("li", { text: "Create a key for the teams whose guides Dela AI may read. Scribe shows the key one time." }), h("li", { text: "Copy the key and paste it below." })));
       card.appendChild(h("label", { for: "scribe-key", text: "Scribe key" }));
       card.appendChild(key);
-      card.appendChild(h("p", { class: "small muted", id: "scribe-key-help", text: "DELA can only read guides with this key. It cannot change anything in Scribe. The key is stored encrypted, and DELA never shows it again. Scribe offers this connection on some paid plans only." }));
+      card.appendChild(h("p", { class: "small muted", id: "scribe-key-help", text: "Dela AI can only read guides with this key. It cannot change anything in Scribe. The key is stored encrypted, and Dela AI never shows it again. Scribe offers this connection on some paid plans only." }));
       card.appendChild(h("div", { class: "row" }, connect));
       card.appendChild(say);
       return;
@@ -9311,7 +9311,7 @@
     var c = st.connection || {};
     card.appendChild(h("p", { class: "small", id: "scribe-connected", style: "margin:0 0 8px" },
       h("span", { class: "badge", text: c.status === "failed" ? "Needs attention" : "Connected" }),
-      " Key ending in " + (c.last4 || "") + (c.added_by ? ", added by " + c.added_by : "") + (c.added_at ? " on " + D.date(c.added_at) : "") + ". DELA can read guides and cannot change anything in Scribe."));
+      " Key ending in " + (c.last4 || "") + (c.added_by ? ", added by " + c.added_by : "") + (c.added_at ? " on " + D.date(c.added_at) : "") + ". Dela AI can read guides and cannot change anything in Scribe."));
     if (st.may_manage) {
       var askOff = h("div", { class: "row", id: "scribe-off-ask", style: "display:none" });
       var off = h("button", { class: "ghost small", type: "button", id: "scribe-disconnect" }, "Disconnect");
@@ -9369,7 +9369,7 @@
       api.get("/scribe/guide?org_id=" + org + "&id=" + encodeURIComponent(g.id)).then(okOr).then(function (r) {
         var guide = { title: r.title || g.name, steps: r.steps || [] };
         return importImages(guide, say).then(function (steps) { return saveImported(org, guide.title, steps); }).then(function (saved) {
-          if (r.cut) D.toast(app, "This guide has " + r.total_steps + " steps. DELA brought in the first " + guide.steps.length + ".");
+          if (r.cut) D.toast(app, "This guide has " + r.total_steps + " steps. Dela AI brought in the first " + guide.steps.length + ".");
           openImport(saved.id);
         });
       }).catch(function (e) { busy = false; b.disabled = false; say.textContent = scribeSay(e); });
@@ -9479,11 +9479,11 @@
           h("button", { class: "danger small", onclick: function () { imp.steps.splice(i, 1); saveImport().then(drawImport).catch(pbFail); } }, "Remove step"))));
     });
     if (imp.source === "recorder") { var rp = h("div"); libEl.appendChild(rp); recorderPanel(rp); }
-    var ctx = h("textarea", { style: "width:100%;min-height:70px", placeholder: "Anything else DELA should know: who does this, what starts it, what done looks like, where an attorney must check." });
+    var ctx = h("textarea", { style: "width:100%;min-height:70px", placeholder: "Anything else Dela AI should know: who does this, what starts it, what done looks like, where an attorney must check." });
     var btn = h("button", { class: "big" }, "Build my document");
     var attempt = 0;
     btn.addEventListener("click", function () {
-      if (!confirm("Check your screenshots for client information before DELA builds your document. Build it now?")) return;
+      if (!confirm("Check your screenshots for client information before Dela AI builds your document. Build it now?")) return;
       build({});
     });
     function build(extra) {
@@ -9695,7 +9695,7 @@
         var blob = new Blob(blobs, { type: (r.mime || "video/webm").split(";")[0] });
         var a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "DELA - " + r.title.replace(/[^A-Za-z0-9 ._-]+/g, " ").trim() + " - " + String(r.created_at).slice(0, 10) + ".webm";
+        a.download = "Dela AI - " + r.title.replace(/[^A-Za-z0-9 ._-]+/g, " ").trim() + " - " + String(r.created_at).slice(0, 10) + ".webm";
         document.body.appendChild(a);
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -9740,7 +9740,7 @@
         return navigator.mediaDevices.enumerateDevices();
       }).then(function (ds) {
         ds.filter(function (d) { return d.kind === "audioinput"; }).forEach(function (d, i) { micSel.appendChild(h("option", { value: d.deviceId, text: d.label || "Microphone " + (i + 1) })); });
-      }).catch(function () { status.textContent = "DELA could not use a microphone. Allow the microphone for this site (the icon left of the web address), then reload. You can still record without talking, but the steps will be less clear."; });
+      }).catch(function () { status.textContent = "Dela AI could not use a microphone. Allow the microphone for this site (the icon left of the web address), then reload. You can still record without talking, but the steps will be less clear."; });
     }
     var upload = h("input", { type: "file", "aria-label": "Choose a video file", accept: "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov", style: "display:none" });
     upload.addEventListener("change", function () { if (upload.files[0]) uploadRecording(upload.files[0], name.value, st, status, !!(st.consented || consent.checked)); });
@@ -9751,8 +9751,8 @@
     });
     D.clear(libEl);
     libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", onclick: function () { if (probe) probe.getTracks().forEach(function (t) { t.stop(); }); drawLibrary(); } }, "← Library")));
-    libEl.appendChild(h("div", { class: "hero navy" }, h("span", { class: "badge", style: "background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)", text: "DELA RECORDER" }),
-      h("h2", { text: "Record a process" }), h("p", { text: "Do the task the way you always do and talk through each step. DELA turns it into a document you can hand off." })));
+    libEl.appendChild(h("div", { class: "hero navy" }, h("span", { class: "badge", style: "background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)", text: "Dela AI RECORDER" }),
+      h("h2", { text: "Record a process" }), h("p", { text: "Do the task the way you always do and talk through each step. Dela AI turns it into a document you can hand off." })));
     var card = h("div", { class: "card" }, h("label", { text: "Process name" }), name);
     if (can) {
       card.appendChild(h("label", { text: "Microphone" }));
@@ -9760,11 +9760,11 @@
       card.appendChild(meter);
       if (!st.consented) card.appendChild(h("label", { style: "display:flex;gap:8px;align-items:flex-start;font-weight:600;margin-top:12px" }, consent, h("span", { text: st.consent_text })));
       card.appendChild(h("div", { class: "notice", style: "border-color:#e8c97a;background:#fff3d6;color:#5a3d00" }, h("b", { text: "💡 Before you start" }),
-        h("ul", { style: "margin:6px 0 0" }, h("li", { text: "Close email and chat windows you don't need." }), h("li", { text: "Keep the whole process on one screen." }), h("li", { text: "Say out loud what you are doing and why." }), h("li", { text: "For the beta, record a practice run or non-client work. Confidential client information does not belong in DELA." }))));
+        h("ul", { style: "margin:6px 0 0" }, h("li", { text: "Close email and chat windows you don't need." }), h("li", { text: "Keep the whole process on one screen." }), h("li", { text: "Say out loud what you are doing and why." }), h("li", { text: "For the beta, record a practice run or non-client work. Confidential client information does not belong in Dela AI." }))));
       card.appendChild(h("p", { class: "small", text: "Your plan allows recordings up to " + st.max_minutes + " minutes." }));
       card.appendChild(h("div", { class: "row" }, start, upBtn, upload));
     } else {
-      card.appendChild(h("p", { class: "notice", text: "Screen recording isn't available in this browser. Open DELA in Chrome, Edge, Firefox or Safari on a computer, or upload a recording you made elsewhere." }));
+      card.appendChild(h("p", { class: "notice", text: "Screen recording isn't available in this browser. Open Dela AI in Chrome, Edge, Firefox or Safari on a computer, or upload a recording you made elsewhere." }));
       if (!st.consented) card.appendChild(h("label", { style: "display:flex;gap:8px;align-items:flex-start;font-weight:600;margin-top:12px" }, consent, h("span", { text: st.consent_text })));
       card.appendChild(h("div", { class: "row" }, upBtn, upload));
     }
@@ -9818,7 +9818,7 @@
       if (display) display.getTracks().forEach(function (t) { t.stop(); });
       if (mic) mic.getTracks().forEach(function (t) { t.stop(); });
       status.className = "problem";
-      status.textContent = e && e.reason === "not_whole_screen" ? "DELA needs your entire screen so it can follow you between programs. Click Start recording again and choose Entire Screen."
+      status.textContent = e && e.reason === "not_whole_screen" ? "Dela AI needs your entire screen so it can follow you between programs. Click Start recording again and choose Entire Screen."
         : e && e.name === "NotAllowedError" ? screenHelp() : e && e.reason ? failText(e) : "Recording could not start. Please try again.";
     });
   }
@@ -9900,7 +9900,7 @@
     }
     var bar = h("div", { class: "card", style: "position:sticky;top:64px;z-index:4;border:2px solid #d23b62" });
     bar.appendChild(controls(document));
-    var warnEl = h("p", { class: "notice", style: "display:none", text: "2 minutes left. DELA stops and saves at " + st.max_minutes + " minutes." });
+    var warnEl = h("p", { class: "notice", style: "display:none", text: "2 minutes left. Dela AI stops and saves at " + st.max_minutes + " minutes." });
     D.clear(libEl);
     libEl.appendChild(h("h1", { text: "Recording: " + title }));
     libEl.appendChild(bar);
@@ -9971,7 +9971,7 @@
     var v = document.createElement("video");
     v.preload = "auto";
     v.src = URL.createObjectURL(file);
-    v.onerror = function () { status.textContent = "This browser cannot open that video. Try an MP4 or WebM file, or open DELA in Chrome."; };
+    v.onerror = function () { status.textContent = "This browser cannot open that video. Try an MP4 or WebM file, or open Dela AI in Chrome."; };
     v.onloadedmetadata = function () {
       if (v.duration > st.max_minutes * 60 + 5) { status.textContent = "That recording is longer than your plan's " + st.max_minutes + " minutes."; return; }
       if (!v.captureStream && !v.mozCaptureStream) { status.textContent = "Uploading a recording needs Chrome, Edge or Firefox on a computer."; return; }
@@ -10059,13 +10059,13 @@
     gig_needs_task: "Describe the task in the public version first.", deadline_past: "The deadline is in the past. Choose a later date.",
     gig_closed: "This gig is closed.", gig_not_open: "This gig is not open for that now.", no_more_extensions: "This gig was already extended once.",
     freelancer_not_available: "This freelancer is not available for this gig right now.", proposal_needs_price: "Enter your total price.",
-    check_in_progress: "This freelancer's LinkedIn check is still with the Lawfecta Team. You can choose the proposal once it has passed; DELA tells you when it does.",
-    team_check_in_progress: "A LinkedIn check for someone this agency named is still with the Lawfecta Team. You can choose the proposal once every check has passed; DELA tells you when it does.",
+    check_in_progress: "This freelancer's LinkedIn check is still with the Lawfecta Team. You can choose the proposal once it has passed; Dela AI tells you when it does.",
+    team_check_in_progress: "A LinkedIn check for someone this agency named is still with the Lawfecta Team. You can choose the proposal once every check has passed; Dela AI tells you when it does.",
     team_check_not_passed: "A LinkedIn check for someone this agency named did not pass, so this proposal cannot be chosen unless a new check passes.",
     proposal_needs_included: "Say what your price includes.", proposal_needs_schedule: "Say when you would deliver, or how many days you need.",
     too_many_proposals: "You have sent a lot of proposals in a short time. Try again later.", proposal_withdrawn: "You withdrew your proposal for this gig.",
     already_sent: "This proposal was already sent.", proposal_not_available: "This proposal can no longer be chosen.", talent_off: "Talent search is not open for your account yet.",
-    changed_elsewhere: "Someone saved this gig while you were working. Reload it, then make your change again.", budget_too_high: "That budget is higher than DELA accepts.",
+    changed_elsewhere: "Someone saved this gig while you were working. Reload it, then make your change again.", budget_too_high: "That budget is higher than Dela AI accepts.",
     needs_reconfirm: "The freelancer needs to confirm this proposal first, because the gig changed a lot or the proposal is older than its actionable days. Click \"Ask to confirm\".",
     sensitive_job: "This job is marked as involving sensitive data, so files cannot be uploaded or shared here. Use a secure document link instead.",
     pick_team: "Choose at least one person in \"Who will do this work\".", team_member_not_ready: "One of the people you chose cannot be named yet (their profile or LinkedIn check is not ready), or is not on your agency's team.",
@@ -10151,7 +10151,7 @@
       var notes = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Anything freelancers should know (optional)", placeholder: "Anything freelancers should know (optional). No client information." });
       var bmin = h("input", { type: "number", min: "0", step: "1", "aria-label": "Budget from ($)", placeholder: String((r.min_budget_cents || 0) / 100) });
       var bmax = h("input", { type: "number", min: "0", step: "1", "aria-label": "Budget to ($)" });
-      var go = h("button", { class: "blue", type: "button" }, "Draft the gig with DELA");
+      var go = h("button", { class: "blue", type: "button" }, "Draft the gig with Dela AI");
       var req = newId();
       // One-off or Monthly (Step 7c answer 1): a monthly gig's budget is the monthly price
       var kOne = h("input", { type: "radio", name: "gig_kind", value: "one_off", checked: true }), kMon = h("input", { type: "radio", name: "gig_kind", value: "monthly" });
@@ -10173,10 +10173,10 @@
         if (!pick.value) { D.toast(app, "Choose an approved SOP or Workflow first.", true); return; }
         var chosen = r.playbooks.filter(function (p) { return p.id === pick.value; })[0] || {};
         gigImageWarning(chosen.images || 0, function () {
-          go.disabled = true; go.textContent = "DELA is writing the public version...";
+          go.disabled = true; go.textContent = "Dela AI is writing the public version...";
           api.post("/gigs/draft", { playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(gigOk).then(function (x) {
             gigs.newFrom = null; gigs.linkTo = null; gigLink(x.id, "projects");
-          }).catch(function (x) { go.disabled = false; go.textContent = "Draft the gig with DELA"; gigFail(x); });
+          }).catch(function (x) { go.disabled = false; go.textContent = "Draft the gig with Dela AI"; gigFail(x); });
         }, function () { tab = "library"; lib.pb = null; draw(); setTimeout(function () { openPlaybook(chosen.id, "read"); }, 50); });
       });
       // The new gig form opens on request once there is work to manage (UX review P01); it starts open with no gigs yet
@@ -10185,7 +10185,7 @@
         h("button", { class: "blue small", type: "button", onclick: function () { gigs.formOpen = true; draw(); } }, "Start a new gig")),
         h("p", { class: "small muted", style: "margin:6px 0 0", text: "Turn an approved SOP or Workflow into a Flex Gig. One-off or monthly." })));
       return (h("div", { class: "card", id: "new-gig-card" }, h("h2", { text: "Post a new gig" }),
-        h("p", { class: "small muted", text: "DELA writes a public version of the document for freelancers. You check it, set the budget (at least " + D.money(r.min_budget_cents) + ") and the deadline, then post. Open gigs on your plan: " + (al.unlimited ? "no cap" : (al.used || 0) + " of " + al.limit + " in use") + "." }),
+        h("p", { class: "small muted", text: "Dela AI writes a public version of the document for freelancers. You check it, set the budget (at least " + D.money(r.min_budget_cents) + ") and the deadline, then post. Open gigs on your plan: " + (al.unlimited ? "no cap" : (al.used || 0) + " of " + al.limit + " in use") + "." }),
         gigs.linkTo ? h("p", { class: "notice", text: "Linked to: " + gigs.linkTo.title + ". Whoever you hire is listed on the attorney's \"Who's working on this\", as your subcontractor. Share with them only what their part needs." },
           " ", h("button", { class: "ghost small", type: "button", onclick: function () { gigs.linkTo = null; draw(); } }, "Do not link")) : null,
         kindRow, field("Document", pick), notes, h("div", { class: "row" }, field("Budget from ($)", bmin), field("Budget to ($)", bmax)), feeNote, h("div", { class: "row" }, go)));
@@ -10199,7 +10199,7 @@
       el.appendChild(h("h1", { text: "Projects" }));
       if (!r.ok) { el.appendChild(h("p", { class: "notice", text: gigErr(r) })); return; }
       var e = r.eligibility || {}, al = r.allowance || {};
-      el.appendChild(h("p", { class: "muted", text: "Post approved work as a Flex Gig. DELA finds freelancers who fit, you compare proposals side by side, and you choose one. Signing and funding come next." }));
+      el.appendChild(h("p", { class: "muted", text: "Post approved work as a Flex Gig. Dela AI finds freelancers who fit, you compare proposals side by side, and you choose one. Signing and funding come next." }));
       if (!e.can_post) el.appendChild(h("p", { class: "notice", text: r.agency ? "Your agency cannot post yet. You can still draft gigs. Open the Agency page to see what is missing." : "Posting work and hiring need a verified license. You can still draft gigs. Open Profile and verification from your account menu." }));
       if (gigs.pendingInvite) el.appendChild(h("p", { class: "notice", id: "gig-for" }, "You are creating a gig for " + gigs.pendingInvite.name + ". Post it, and the invitation to " + gigs.pendingInvite.name + " opens next. ",
         h("a", { href: "#", onclick: function (e) { e.preventDefault(); gigs.pendingInvite = null; draw(); }, text: "Not for a specific freelancer" }), "."));
@@ -10253,7 +10253,7 @@
   // 3 are the draft gig's own page (gigDetails). Nothing is posted until the attorney confirms on step 3. Every
   // amount comes from the api (the minimum budget and the fee rule); nothing is saved before DELA writes the draft,
   // and the page never says it was. ----------
-  var GIG_STEPS = ["Set up your gig", "Review DELA draft", "Review & post"];
+  var GIG_STEPS = ["Set up your gig", "Review Dela AI draft", "Review & post"];
   function gigStepper(at) {
     return h("ol", { class: "gs-steps", "aria-label": "Steps to post a gig" }, GIG_STEPS.map(function (name, i) {
       var n = i + 1;
@@ -10303,7 +10303,7 @@
       var errOf = function (id) { return h("p", { class: "gs-err", id: id, role: "alert", hidden: true }); };
       var setErr = function (box, input, text) { box.textContent = text || ""; box.hidden = !text; if (input) { if (text) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); } };
       // Choose the work
-      var c1 = h("div", { class: "gs-sec" }), t1 = D.helpTip("DELA uses the approved version of the document to write the gig. Freelancers you invite or hire see their part of the document, with their name as a watermark.", "About choosing a document");
+      var c1 = h("div", { class: "gs-sec" }), t1 = D.helpTip("Dela AI uses the approved version of the document to write the gig. Freelancers you invite or hire see their part of the document, with their name as a watermark.", "About choosing a document");
       c1.appendChild(h("div", { class: "row", style: "gap:8px;align-items:center" }, h("h2", { text: "Choose the work" }), t1[0])); c1.appendChild(t1[1]);
       var pick = h("select", { id: "gs-doc", "aria-describedby": "gs-doc-help gs-doc-err" }, [h("option", { value: "", text: docs.length ? "Select an approved SOP or workflow" : "No approved SOPs or workflows yet" })].concat(docs.map(function (d) {
         return h("option", { value: d.id, text: (d.doc_id ? d.doc_id + " " : "") + d.title, selected: (w.doc || gigs.newFrom) === d.id });
@@ -10325,7 +10325,7 @@
           stepPick.el.addEventListener("change", function () { w.steps = stepPick.chosen(); w.stepsDoc = forDoc; });
           stepsHost.appendChild(stepPick.el);
           stepsHost.appendChild(h("p", { class: "hsub", style: "margin:6px 0 0", text: "Untick the steps your firm keeps. The freelancer gets the ticked steps, with what happens just before and just after them." }));
-          var nc = { ready: ["notice ok", "This document is marked \"Ready for someone new\"."], gaps: ["notice", "DELA found gaps a newcomer would hit in this document. Open it with \"Preview document\" and answer them under \"Can someone new follow this?\" before you hand it over."],
+          var nc = { ready: ["notice ok", "This document is marked \"Ready for someone new\"."], gaps: ["notice", "Dela AI found gaps a newcomer would hit in this document. Open it with \"Preview document\" and answer them under \"Can someone new follow this?\" before you hand it over."],
             not_checked: ["hsub", "This document has not been checked for someone new yet. \"Preview document\" opens it, where \"Check as someone new\" runs the check."] }[x.newcomer];
           if (nc) stepsHost.appendChild(h("p", { class: nc[0], id: "gs-newcomer", style: "margin:8px 0 0", text: nc[1] }));
         }).catch(function () { if (stepsFor === forDoc) D.clear(stepsHost); });
@@ -10336,7 +10336,7 @@
       c1.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("div", { class: "grow", style: "min-width:220px" }, pick), preview));
       c1.appendChild(docErr);
       c1.appendChild(stepsHost);
-      c1.appendChild(h("p", { class: "hsub", id: "gs-doc-help", style: "margin:6px 0 0", text: docs.length ? "DELA uses this document to draft the gig. Only approved documents are listed. \"Preview document\" opens it in a new tab." : "A gig starts from an approved SOP or Workflow, and you have none yet." }));
+      c1.appendChild(h("p", { class: "hsub", id: "gs-doc-help", style: "margin:6px 0 0", text: docs.length ? "Dela AI uses this document to draft the gig. Only approved documents are listed. \"Preview document\" opens it in a new tab." : "A gig starts from an approved SOP or Workflow, and you have none yet." }));
       if (!docs.length && sw.playbook_library) c1.appendChild(h("div", { class: "hacts", style: "margin-top:8px" }, h("button", { class: "ghost small", type: "button", onclick: function () { gigs.wiz = null; goTab("library"); } }, "Open the Library to create or approve one")));
       syncDoc();
       form.appendChild(c1);
@@ -10375,7 +10375,7 @@
       c3.appendChild(h("div", { class: "gs-field", style: "margin-top:14px" }, h("label", { "for": "gs-notes", class: "gs-label", text: "Additional details (optional)" }), notes,
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("span", { class: "hsub grow", id: "gs-notes-help", text: "Required software, skills or delivery expectations. For example: \"Must know Clio. Deliver as a Word file.\"" }), count)));
       c3.appendChild(h("div", { class: "gs-protect", role: "note" }, h("b", { text: "Protect client information: " }),
-        h("span", { text: "Do not include client names, confidential case details, account numbers or passwords. Read DELA's draft before it is shared with freelancers." })));
+        h("span", { text: "Do not include client names, confidential case details, account numbers or passwords. Read Dela AI's draft before it is shared with freelancers." })));
       form.appendChild(c3);
       // The type decides the words of the budget, whether there is a deadline, and the words of the estimate
       var paintCost = function () {
@@ -10390,7 +10390,7 @@
       // Actions
       var status = h("p", { class: "hsub", id: "gs-status", role: "status", "aria-live": "polite", style: "margin:8px 0 0" });
       var formErr = errOf("gs-form-err");
-      var go = h("button", { class: "blue", type: "button", id: "gs-draft" }, "Draft with DELA");
+      var go = h("button", { class: "blue", type: "button", id: "gs-draft" }, "Draft with Dela AI");
       var back2 = h("button", { class: "ghost", type: "button", id: "gs-back2", onclick: function () { leave(true); } }, "Back to Projects");
       var req = newId();
       function validate() {
@@ -10416,7 +10416,7 @@
         if (stepNos && !stepNos.length) { setErr(formErr, null, "Tick at least one step to hand over."); var fs = stepsHost.querySelector("input:not([disabled])"); if (fs) fs.focus(); return; }
         var chosen = docs.filter(function (d) { return d.id === pick.value; })[0] || {};
         gigImageWarning(chosen.images || 0, function () {
-          go.disabled = true; back2.disabled = true; status.textContent = "DELA is writing the description. This can take a moment. Nothing is posted.";
+          go.disabled = true; back2.disabled = true; status.textContent = "Dela AI is writing the description. This can take a moment. Nothing is posted.";
           api.post("/gigs/draft", { steps: stepNos && stepNos.length < stepPick.all() ? stepNos : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value || bmin.value, deadline: kMon.checked ? undefined : deadline.value || undefined, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(function (x) {
             if (!x || !x.ok) throw x || {};
             gigs.newFrom = null; gigs.linkTo = null; gigs.wiz = null; gigs.wizKept = null; gigs.wstep = 2; gigs.wtop = true; gigs.wnew = x.source === "ai" ? "ai" : "doc";
@@ -10426,15 +10426,15 @@
             gigLink(x.id, "projects");
           }).catch(function (x) {
             go.disabled = false; back2.disabled = false; status.textContent = ""; req = newId();
-            setErr(formErr, null, (x && x.reason === "looks_like_client_info" ? "The additional details may include client information. Use placeholders instead." : x && x.reason ? gigErr(x) : "DELA could not write the draft just now. Check your connection and try again.") + " What you entered is still here.");
+            setErr(formErr, null, (x && x.reason === "looks_like_client_info" ? "The additional details may include client information. Use placeholders instead." : x && x.reason ? gigErr(x) : "Dela AI could not write the draft just now. Check your connection and try again.") + " What you entered is still here.");
           });
         }, function () { gigs.wiz = null; tab = "library"; lib.pb = null; draw(); setTimeout(function () { openPlaybook(chosen.id, "read"); }, 50); });
       });
       // How many DELA actions a draft uses comes from the server's setting; with AI drafting off it uses none
-      var da = r.draft_actions, uses = typeof da === "number" ? (da > 0 ? "Drafting uses " + plural(da, "DELA action") + " from your plan." : "This draft uses no DELA actions.") : sw.ai_generation ? "Drafting uses DELA actions from your plan." : "";
+      var da = r.draft_actions, uses = typeof da === "number" ? (da > 0 ? "Drafting uses " + plural(da, "Dela AI action") + " from your plan." : "This draft uses no Dela AI actions.") : sw.ai_generation ? "Drafting uses Dela AI actions from your plan." : "";
       form.appendChild(h("div", { class: "gs-sec gs-acts" }, formErr, h("div", { class: "row", style: "gap:10px 16px;flex-wrap:wrap;align-items:center" }, back2,
-        h("p", { class: "hsub gs-acts-note", id: "gs-acts-note" }, h("span", { style: "display:block", text: "Nothing is posted until you review and post. DELA writes a draft you can edit." }), uses ? h("span", { style: "display:block", id: "gs-uses", text: uses }) : null), go), status));
-      el.appendChild(h("p", { class: "hsub", style: "margin:0 4px 16px" }, "Nothing is saved on this step. Your entries are kept while you stay in DELA; a saved draft starts when DELA writes it. Open gigs on your plan: " + (al.unlimited ? "no cap" : (al.used || 0) + " of " + al.limit + " in use") + ". ",
+        h("p", { class: "hsub gs-acts-note", id: "gs-acts-note" }, h("span", { style: "display:block", text: "Nothing is posted until you review and post. Dela AI writes a draft you can edit." }), uses ? h("span", { style: "display:block", id: "gs-uses", text: uses }) : null), go), status));
+      el.appendChild(h("p", { class: "hsub", style: "margin:0 4px 16px" }, "Nothing is saved on this step. Your entries are kept while you stay in Dela AI; a saved draft starts when Dela AI writes it. Open gigs on your plan: " + (al.unlimited ? "no cap" : (al.used || 0) + " of " + al.limit + " in use") + ". ",
         h("button", { class: "linkish", type: "button", id: "gs-cancel", onclick: function () { gigs.wiz = {}; gigs.wizKept = null; gigs.newFrom = null; draw(); window.scrollTo(0, 0); } }, "Clear the form")));
     }).catch(function (e) { D.clear(el); el.appendChild(h("h1", { text: "Post a New Gig" })); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); el.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { leave(true); } }, "← Back to Projects")); });
   }
@@ -10548,7 +10548,7 @@
       var ng = h("details", { class: "dmenu pj-new" }, ngSum, ngPanel);
       ng.addEventListener("keydown", function (e) { if (e.key === "Escape" && ng.open) { e.stopPropagation(); ng.open = false; ngSum.focus(); } });
       [["From an approved document", function () { gigs.wiz = gigs.wiz || gigs.wizKept || {}; draw(); }],
-        sw.ai_generation && me.side === "attorney" ? ["Plan a task with Ask DELA", function () { goTab("delegate"); }] : null,
+        sw.ai_generation && me.side === "attorney" ? ["Plan a task with Ask Dela AI", function () { goTab("delegate"); }] : null,
         sw.playbook_library ? ["Create a document first", function () { goTab("library"); }] : null].filter(Boolean).forEach(function (o) {
         var b = h("button", { class: "menu-item", type: "button" }, o[0]);
         b.addEventListener("click", function () { ng.open = false; o[1](); });
@@ -10805,7 +10805,7 @@
       var n = /^\d+$/.test(m[1]) ? Number(m[1]) : NUM_WORDS[m[1].toLowerCase()];
       var per = m[2].toLowerCase();
       var fits = deltas.some(function (x) { return per === "month" ? x.d === n : x.d >= n * 4 && x.d <= n * 5; });
-      if (!fits) out = "Check this before approving: the note says \"" + m[0] + "\", but " + (deltas.length ? deltas.map(function (x) { return x.task + " goes from " + x.from + " to " + x.to + " each month"; }).join("; ") : "no monthly quantity changes in the table") + ". DELA does not decide which one is meant. Ask the other person, and approve only if the table is what you both mean.";
+      if (!fits) out = "Check this before approving: the note says \"" + m[0] + "\", but " + (deltas.length ? deltas.map(function (x) { return x.task + " goes from " + x.from + " to " + x.to + " each month"; }).join("; ") : "no monthly quantity changes in the table") + ". Dela AI does not decide which one is meant. Ask the other person, and approve only if the table is what you both mean.";
     }
     return out;
   }
@@ -10844,15 +10844,15 @@
       // Step 96c: an agency's gig waits for the agency's checks instead
       var glAg = me.side === "freelancer";
       // QA review S1: the check needs the member first (decided "Not verified" or "More needed", or "Ask for a change")
-      var glNeeds = gl && gl.state === "waiting" && gl.blocked ? { license: ["Waiting for your license. ", "The Lawfecta Team could not verify your license yet, so this gig cannot go live. Open your license check to see what the Team needs. Once your license is verified, DELA posts this gig by itself and tells you. "],
-        linkedin: ["Waiting for your agency's checks. ", "The Lawfecta Team could not pass your own LinkedIn check yet, so this gig cannot go live. Open your LinkedIn check to see what the Team needs. Once your agency's checks are done, DELA posts this gig by itself and tells you. "],
-        business: ["Waiting for your agency's checks. ", "The Lawfecta Team asked for a change to your agency's business details, so this gig cannot go live. Open the Agency page to see the Team's note. Once your agency's checks are done, DELA posts this gig by itself and tells you. "] }[gl.blocked] : null;
+      var glNeeds = gl && gl.state === "waiting" && gl.blocked ? { license: ["Waiting for your license. ", "The Lawfecta Team could not verify your license yet, so this gig cannot go live. Open your license check to see what the Team needs. Once your license is verified, Dela AI posts this gig by itself and tells you. "],
+        linkedin: ["Waiting for your agency's checks. ", "The Lawfecta Team could not pass your own LinkedIn check yet, so this gig cannot go live. Open your LinkedIn check to see what the Team needs. Once your agency's checks are done, Dela AI posts this gig by itself and tells you. "],
+        business: ["Waiting for your agency's checks. ", "The Lawfecta Team asked for a change to your agency's business details, so this gig cannot go live. Open the Agency page to see the Team's note. Once your agency's checks are done, Dela AI posts this gig by itself and tells you. "] }[gl.blocked] : null;
       if (glNeeds && g.status === "draft") el.appendChild(h("div", { class: "notice", id: "gig-go-live", role: "status" },
         h("b", { text: glNeeds[0] }), h("span", { text: glNeeds[1] }),
         h("button", { class: "linkish", type: "button", id: "gig-go-live-fix", onclick: function () { if (gl.blocked === "business") { goTab("agency"); return; } nudge.want = gl.blocked; nudge.side = gl.blocked === "license" ? "attorney" : "freelancer"; goTab("home"); } }, gl.blocked === "business" ? "Open the Agency page" : gl.blocked === "license" ? "Open my license check" : "Open my LinkedIn check"), " ",
         h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
       else if (gl && gl.state === "waiting" && g.status === "draft") el.appendChild(h("div", { class: "notice ok", id: "gig-go-live", role: "status" },
-        h("b", { text: glAg ? "Ready to go live when your agency's checks are done. " : "Ready to go live when your license is verified. " }), h("span", { text: glAg ? "The Lawfecta Team checks your agency's business name and state, and your own LinkedIn check must pass. DELA posts this gig by itself as soon as both are done, and tells you. You can still edit it until then. " : "The Lawfecta Team checks your license on the state bar's website. DELA posts this gig by itself as soon as it is verified, and tells you. You can still edit it until then. " }),
+        h("b", { text: glAg ? "Ready to go live when your agency's checks are done. " : "Ready to go live when your license is verified. " }), h("span", { text: glAg ? "The Lawfecta Team checks your agency's business name and state, and your own LinkedIn check must pass. Dela AI posts this gig by itself as soon as both are done, and tells you. You can still edit it until then. " : "The Lawfecta Team checks your license on the state bar's website. Dela AI posts this gig by itself as soon as it is verified, and tells you. You can still edit it until then. " }),
         h("button", { class: "linkish", type: "button", id: "gig-go-live-stop", onclick: function () { api.post("/gigs/wait", { id: g.id, on: false }).then(gigOk).then(function () { draw(); D.toast(app, "It will not go live by itself. Post it yourself when you are ready."); }).catch(gigFail); } }, "Do not post it by itself")));
       if (gl && gl.state === "failed" && g.status === "draft") el.appendChild(h("p", { class: "notice", id: "gig-go-live-failed", text: (glAg ? "Your agency's checks are done" : "Your license is verified") + ", but this gig could not go live by itself (" + gigErr({ reason: gl.last_reason }) + "). Check it and click \"Post the gig\"." }));
       if (g.paused_by_team) el.appendChild(h("p", { class: "notice bad", text: "The Lawfecta Team paused this gig while they check it. Freelancers cannot send proposals until it opens again." }));
@@ -10879,10 +10879,10 @@
     included: "Included", excluded: "Not included", schedule: "Schedule", price: "Price", quantity: "Included each month", turnaround: "Turnaround", exclusions: "Not included", days: "Days to deliver",
     qualifications: "Qualifications", message: "Note", other: "In general", step: "Step", purpose: "Purpose", scope: "Scope", request: "Your request",
     body: "Your review", compose: "Your message", size: "Firm size", practice_areas: "Practice areas", jurisdictions: "Jurisdictions", practice_area: "Practice area", skill: "Skill", tool: "Tech tool", state: "State" };
-  var HELPER_ERR = { helpers_off: "DELA's checks are not on for your account yet.", need_two_proposals: "Compare needs at least two proposals.", no_tasks: "Add at least one task first.",
-    not_monthly: "This is not a monthly engagement.", no_credits_left: "You have used this month's DELA actions.", no_steps: "Add at least one step first.",
+  var HELPER_ERR = { helpers_off: "Dela AI's checks are not on for your account yet.", need_two_proposals: "Compare needs at least two proposals.", no_tasks: "Add at least one task first.",
+    not_monthly: "This is not a monthly engagement.", no_credits_left: "You have used this month's Dela AI actions.", no_steps: "Add at least one step first.",
     nothing_to_explain: "Every check passed, so there is nothing to explain.", no_text: "Type a few words first.", ratings_first: "Choose your ratings first.",
-    notes_first: "For a low rating, write your own notes in Your review first. DELA only tidies what you wrote.", notes_needed: "Write your own notes in Your review first. DELA only tidies what you wrote." };
+    notes_first: "For a low rating, write your own notes in Your review first. Dela AI only tidies what you wrote.", notes_needed: "Write your own notes in Your review first. Dela AI only tidies what you wrote." };
   function helperButton(key, label, getBody, opts) {
     opts = opts || {};
     var wrap = h("div", { class: "helper", "data-helper": key, style: "margin:8px 0" });
@@ -10891,10 +10891,10 @@
       var n = (info.credits || {})[key] || 1;
       var btn = h("button", { class: "ghost small ai-btn", type: "button" }, label);
       var out = h("div", { class: "soft", style: "margin-top:6px;padding:10px 12px;border-radius:12px", hidden: true, role: "status" });
-      wrap.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;align-items:center;gap:8px" }, btn, h("span", { class: "small muted", text: "Uses " + n + " DELA action" + (n === 1 ? "" : "s") + " on Lawfecta's AI (none on your own key)." })));
+      wrap.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;align-items:center;gap:8px" }, btn, h("span", { class: "small muted", text: "Uses " + n + " Dela AI action" + (n === 1 ? "" : "s") + " on Lawfecta's AI (none on your own key)." })));
       wrap.appendChild(out);
       function run(confirmed) {
-        btn.disabled = true; var was = btn.textContent; btn.textContent = "DELA is checking...";
+        btn.disabled = true; var was = btn.textContent; btn.textContent = "Dela AI is checking...";
         api.post("/helpers/run", Object.assign({ helper: key, confirm_no_client_info: confirmed === true }, getBody())).then(function (x) {
           btn.disabled = false; btn.textContent = was;
           if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information (" + kindsText(x.kinds) + "). Use placeholders instead. Click OK only if it is not client information."))) run(true); return; }
@@ -10916,7 +10916,7 @@
   }
   // Findings: what DELA flagged, where, and a suggestion that fills the form only when the member clicks
   function helperFindings(out, list, opts) {
-    if (!list.length) { out.appendChild(h("p", { style: "margin:0", text: "DELA found nothing to flag." })); return; }
+    if (!list.length) { out.appendChild(h("p", { style: "margin:0", text: "Dela AI found nothing to flag." })); return; }
     var ul = h("ul", { class: "list", style: "margin:0" });
     var applyAll = [];
     // MVP re-test 2026-11-09: when every suggestion gives the same reason, say it once
@@ -11004,7 +11004,7 @@
       // Step 71: a step the firm keeps, right before a step handed over, is a prerequisite: its result is on the list below
       (gp.prereqs || []).forEach(function (q) {
         var line = h("p", { class: "notice", role: "note", style: "margin:0 0 6px" }, h("b", { text: "Step " + (q.no + 1) + " builds on step " + q.no + ", which you keep. " }),
-          "Step " + q.no + ": \"" + (q.text.length > 120 ? q.text.slice(0, 120) + "..." : q.text) + "\". DELA added its result to \"What the freelancer needs before starting\" below. Mark it \"Supplied\" when it is ready" + (draft ? ", or hand step " + q.no + " over too." : "."));
+          "Step " + q.no + ": \"" + (q.text.length > 120 ? q.text.slice(0, 120) + "..." : q.text) + "\". Dela AI added its result to \"What the freelancer needs before starting\" below. Mark it \"Supplied\" when it is ready" + (draft ? ", or hand step " + q.no + " over too." : "."));
         line.className += " ho-prereq";
         if (draft && (gp.eligible || []).indexOf(q.no) >= 0) {
           var add = h("button", { class: "ghost small", type: "button", style: "margin-left:6px" }, "Hand over step " + q.no + " too");
@@ -11120,19 +11120,19 @@
         if (focus) { var hd = (n === 2 ? step2 : step3).querySelector("h2"); if (hd) { hd.setAttribute("tabindex", "-1"); hd.focus(); } }
       };
       body.appendChild(stepHost);
-      if (newNote) body.appendChild(h("p", { class: "notice ok", role: "status", text: newNote === "ai" ? "DELA wrote this draft from your document. Read it and change anything that is not right. Nothing is posted yet." : "This draft was filled in from your document. Read it and change anything that is not right. Nothing is posted yet." }));
+      if (newNote) body.appendChild(h("p", { class: "notice ok", role: "status", text: newNote === "ai" ? "Dela AI wrote this draft from your document. Read it and change anything that is not right. Nothing is posted yet." : "This draft was filled in from your document. Read it and change anything that is not right. Nothing is posted yet." }));
       body.appendChild(step2); body.appendChild(step3);
     }
     step2.appendChild(h("div", { class: "card" }, h("h2", { text: wizard ? "What freelancers will read" : "Public version" }),
       h("p", { class: "small muted", text: "Matched freelancers read this before they spend a proposal. Invited and hired freelancers also see their part of the document (an SOP, or a workflow's steps for the freelancer role), with their name as a watermark. No client information." + (g.status === "open" ? " Changing the budget or the work tells applicants; a big change asks them to confirm their proposals." : "") }),
       field("Title", f.title), field("The task", f.task, "Two or three sentences: what the freelancer will do."), field("What done looks like", f.outcome), field("Steps, one per line", f.steps),
-      field("Tools", f.tools, "Separated by commas. DELA matches freelancers who use them."), field("Skills", f.skills, "Separated by commas."),
-      catsOn ? h("div", { style: "margin:8px 0" }, h("label", { text: "Category" }), h("p", { class: "small muted", style: "margin:0 0 4px", text: "The kind of work, from Lawfecta's categories. DELA matches freelancers who work in it. It starts with the document's categories." }),
+      field("Tools", f.tools, "Separated by commas. Dela AI matches freelancers who use them."), field("Skills", f.skills, "Separated by commas."),
+      catsOn ? h("div", { style: "margin:8px 0" }, h("label", { text: "Category" }), h("p", { class: "small muted", style: "margin:0 0 4px", text: "The kind of work, from Lawfecta's categories. Dela AI matches freelancers who work in it. It starts with the document's categories." }),
         catField(gigCats, editable, function () {}, "gig")) : null,
       h("div", { class: "row" }, field("Practice area", f.area, catsOn ? "Only for legal work. Leave empty for bookkeeping, marketing, IT and the like." : ""), field("State", f.state)), field("Usual time", f.timing)));
     step3.appendChild(h("div", { class: "card" }, h("h2", { text: "Budget, deadline and milestones" }),
       h("div", { class: "row" }, field("Budget from ($)", f.bmin), field("Budget to ($)", f.bmax), field("Deadline", f.deadline)),
-      field("Milestones (private)", f.miles, "For example: First version, then Final version. Freelancers see milestones only after you hire them; DELA sets the final milestones with the agreement.")));
+      field("Milestones (private)", f.miles, "For example: First version, then Final version. Freelancers see milestones only after you hire them; Dela AI sets the final milestones with the agreement.")));
     // Step 109c: the gig's checklist, next to its milestones (switch library_checklists)
     var ckCard = r.checklist && r.checklist.full && ckOn() ? ckGigCard(r, g, { miles: f.miles, save: function () { save(); } }) : null;
     if (ckCard) step3.appendChild(ckCard.el);
@@ -11232,14 +11232,14 @@
 
   function gigMatches(body, r) {
     var g = r.gig;
-    if (g.status === "draft") { body.appendChild(h("p", { class: "notice", text: "Post the gig first. DELA then finds freelancers who fit." })); return; }
+    if (g.status === "draft") { body.appendChild(h("p", { class: "notice", text: "Post the gig first. Dela AI then finds freelancers who fit." })); return; }
     if (g.client_kind === "agency") body.appendChild(agencyBenchInvite(g));
     var box = h("div", { class: "card" }, h("p", { class: "muted", text: "Loading matches..." }));
     body.appendChild(box);
     api.get("/gigs/matches?id=" + g.id + "&refresh=1").then(function (x) {
       D.clear(box);
       box.appendChild(h("h2", { text: "Freelancers who fit" }));
-      box.appendChild(h("p", { class: "small muted", text: "Only match-ready freelancers who confirmed their availability" + ((r.rules || {}).availability_days ? " in the last " + r.rules.availability_days + " days" : " recently") + ", work in this practice area and do not exclude this state. DELA shows fewer people rather than inactive ones. Inviting someone lets them see the full document and send a proposal that does not use their monthly allowance." }));
+      box.appendChild(h("p", { class: "small muted", text: "Only match-ready freelancers who confirmed their availability" + ((r.rules || {}).availability_days ? " in the last " + r.rules.availability_days + " days" : " recently") + ", work in this practice area and do not exclude this state. Dela AI shows fewer people rather than inactive ones. Inviting someone lets them see the full document and send a proposal that does not use their monthly allowance." }));
       if (!x.ok) { box.appendChild(h("p", { class: "notice", text: gigErr(x) })); return; }
       if (!x.matches.length) box.appendChild(h("div", null, h("p", { class: "muted", text: "No one fits yet. Check back soon, widen the practice area or tools, or search in Talent." }),
         h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { tab = "talent"; gigs.id = null; draw(); } }, "Search Talent"),
@@ -11299,7 +11299,7 @@
           } }, "Ask to confirm"));
           else if (p.status === "sent" && p.check) act.appendChild(h("span", { class: "small muted", text: p.check === "in_progress" ? "You can choose it once the check has passed." : "It cannot be chosen unless a new check passes." }));
           else if (p.status === "sent") act.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
-            if (!confirm("Choose " + p.name + "'s proposal (" + D.money(p.price_cents) + ")? DELA starts a draft agreement, closes the gig and tells the others politely.")) return;
+            if (!confirm("Choose " + p.name + "'s proposal (" + D.money(p.price_cents) + ")? Dela AI starts a draft agreement, closes the gig and tells the others politely.")) return;
             api.post("/proposals/select", { id: p.id }).then(gigOk).then(function (y) { draw(); D.toast(app, y && y.plan_needed ? "Chosen. The freelancer starts their subscription and signs first; you are not charged until you have both signed." : "Chosen. The draft agreement is waiting for signing and funding."); }).catch(gigFail);
           } }, "Choose"));
           else act.appendChild(h("span", { class: "badge " + propTone(p.status), text: PROP_STATUS[p.status] }));
@@ -11307,7 +11307,7 @@
           return h("tr", null,
             h("td", { "data-label": "Freelancer" }, p.agency ? agencyOnProposal(p.agency) : null, p.agency ? h("div", { class: "small muted", text: "Sent by " + p.name }) : h("b", { text: p.name }), p.invited ? h("div", { class: "small muted", text: "Invited" }) : null,
               x.hire_gate_on ? h("div", null, h("span", { class: "badge" + (p.ready_to_start ? " ready" : ""), title: p.ready_to_start ? "This freelancer has a subscription and can sign at once." : "This freelancer joins for free and starts a subscription when hired. They do that before signing; you are not charged until you have both signed.", text: p.ready_to_start ? "Ready to start" : "Subscribes when hired" })) : null,
-              p.check ? h("div", null, h("span", { class: "badge " + (p.check === "in_progress" ? "held" : "bad"), title: p.agency ? (p.check === "in_progress" ? "The Lawfecta Team is checking the LinkedIn profile of someone this agency named. DELA tells you when it is done." : "The LinkedIn check of someone this agency named did not pass.") : p.check === "in_progress" ? "The Lawfecta Team is checking this freelancer's LinkedIn profile. DELA tells you when it is done." : "This freelancer's LinkedIn check did not pass.", text: p.check === "in_progress" ? "LinkedIn check in progress" : "LinkedIn check not passed" })) : null,
+              p.check ? h("div", null, h("span", { class: "badge " + (p.check === "in_progress" ? "held" : "bad"), title: p.agency ? (p.check === "in_progress" ? "The Lawfecta Team is checking the LinkedIn profile of someone this agency named. Dela AI tells you when it is done." : "The LinkedIn check of someone this agency named did not pass.") : p.check === "in_progress" ? "The Lawfecta Team is checking this freelancer's LinkedIn profile. Dela AI tells you when it is done." : "This freelancer's LinkedIn check did not pass.", text: p.check === "in_progress" ? "LinkedIn check in progress" : "LinkedIn check not passed" })) : null,
               p.headline ? h("div", { class: "small", text: p.headline }) : null, (p.match_reasons || []).length ? h("div", { class: "small muted", text: p.match_reasons.join(" | ") }) : null),
             h("td", { "data-label": "Price" }, h("b", { text: D.money(p.price_cents) }), h("div", null, h("span", { class: "badge " + lab[0], text: lab[1] }))),
             h("td", { "data-label": "Includes", text: p.included }), h("td", { "data-label": "Leaves out", text: p.excluded || "Not specified. Confirm before signing." }),
@@ -11320,7 +11320,7 @@
         (y.proposals || []).forEach(function (c) {
           out.appendChild(h("div", { style: "margin:6px 0;padding-top:6px;border-top:1px solid var(--line)" }, h("b", { text: names[c.id] || "A proposal" }),
             h("p", { style: "margin:4px 0", text: c.covers }),
-            h("p", { class: "small", style: "margin:2px 0", text: "Not said: " + (c.missing.length ? c.missing.join("; ") : "nothing DELA noticed") }),
+            h("p", { class: "small", style: "margin:2px 0", text: "Not said: " + (c.missing.length ? c.missing.join("; ") : "nothing Dela AI noticed") }),
             c.ask.length ? h("p", { class: "small", style: "margin:2px 0", text: "You could ask: " + c.ask.join(" ") }) : null));
         });
       } }));
@@ -11635,7 +11635,7 @@
       var keepPrices = function (list) { (list || []).forEach(function (x) { if (x && x.title && (x.price_min_cents || x.price_max_cents)) priceBy[String(x.title).trim().toLowerCase()] = { min: x.price_min_cents, max: x.price_max_cents }; }); };
       keepPrices(b.services);
       svc.value = (b.services || []).map(function (x) { return x.title + (x.description ? " | " + x.description : ""); }).join("\n");
-      var notes = h("textarea", { "aria-label": "Tell DELA about your agency", rows: 3, style: "width:100%", placeholder: "A few lines: what your team does, practice areas, states, tools, how you work. No client names or details." });
+      var notes = h("textarea", { "aria-label": "Tell Dela AI about your agency", rows: 3, style: "width:100%", placeholder: "A few lines: what your team does, practice areas, states, tools, how you work. No client names or details." });
       // The same five checks as dela_agency_profile_missing, from the boxes as they are now
       function liveMissing() {
         var k = [];
@@ -11647,14 +11647,14 @@
         showMissing(k);
       }
       [head, sum, areas, svc, states].forEach(function (el) { el.addEventListener("input", liveMissing); });
-      var draftBtn = h("button", { class: "ai-btn small", type: "button" }, "✦ Let DELA draft it");
+      var draftBtn = h("button", { class: "ai-btn small", type: "button" }, "✦ Let Dela AI draft it");
       var qs = h("div", { "aria-live": "polite" });
       draftBtn.addEventListener("click", function () {
-        if (notes.value.trim().length < 20) { D.toast(app, "Tell DELA a little more about your agency first.", true); notes.focus(); return; }
+        if (notes.value.trim().length < 20) { D.toast(app, "Tell Dela AI a little more about your agency first.", true); notes.focus(); return; }
         draftBtn.disabled = true;
         api.post("/agency/profile/draft", { notes: notes.value }).then(function (x) {
           draftBtn.disabled = false;
-          if (!x.ok) { D.toast(app, x.message || (x.reason === "tell_us_more" ? "Tell DELA a little more about your agency first." : failText(x)), true); return; }
+          if (!x.ok) { D.toast(app, x.message || (x.reason === "tell_us_more" ? "Tell Dela AI a little more about your agency first." : failText(x)), true); return; }
           var d = x.draft || {};
           if (d.headline) head.value = d.headline;
           if (d.summary) sum.value = d.summary;
@@ -11666,11 +11666,11 @@
           D.clear(qs);
           var EMPTY_WORDS = { headline: "Headline", summary: "Summary", practice_areas: "Practice areas", services: "Services", tools: "Tools you use", states_served: "States you serve" };
           var empty = (x.empty || []).map(function (k) { return EMPTY_WORDS[k] || k; });
-          qs.appendChild(h("p", { class: "small", text: "DELA filled in the boxes. Check every word, then click Save the agency profile." }));
+          qs.appendChild(h("p", { class: "small", text: "Dela AI filled in the boxes. Check every word, then click Save the agency profile." }));
           if (empty.length) qs.appendChild(h("p", { class: "notice", text: "Still empty: " + empty.join(", ") + ". Add " + (empty.length === 1 ? "it" : "them") + ", then save." }));
-          if (empty.length) (x.questions || []).forEach(function (q) { qs.appendChild(h("p", { class: "small muted", text: "DELA asks: " + q })); });
+          if (empty.length) (x.questions || []).forEach(function (q) { qs.appendChild(h("p", { class: "small muted", text: "Dela AI asks: " + q })); });
           liveMissing();
-        }).catch(function () { draftBtn.disabled = false; D.toast(app, "DELA could not draft it right now. Try again in a minute.", true); });
+        }).catch(function () { draftBtn.disabled = false; D.toast(app, "Dela AI could not draft it right now. Try again in a minute.", true); });
       });
       var save = h("button", { class: "blue small", type: "button" }, "Save the agency profile");
       save.addEventListener("click", function () {
@@ -11688,7 +11688,7 @@
           card.replaceWith(agencyProfileCard(true));
         }).catch(function () { save.disabled = false; D.toast(app, "Not saved. Try again.", true); });
       });
-      card.appendChild(h("div", { class: "card soft" }, field("Tell DELA about your agency", notes, "DELA drafts the profile from this. It uses DELA actions, like other drafts."), h("div", { class: "row" }, draftBtn), qs));
+      card.appendChild(h("div", { class: "card soft" }, field("Tell Dela AI about your agency", notes, "Dela AI drafts the profile from this. It uses Dela AI actions, like other drafts."), h("div", { class: "row" }, draftBtn), qs));
       [field("Headline", head), field("Summary", sum), field("Practice areas", areas), field("Services", svc, "One per line. Add a short description after a | if you like."), field("Tools you use", tools), field("States you serve", states)].forEach(function (n) { card.appendChild(n); });
       card.appendChild(h("div", { class: "row", style: "margin-top:8px" }, save));
     }).catch(function () { D.clear(card); card.appendChild(h("h2", { text: "Agency profile" })); card.appendChild(h("p", { class: "small muted", text: "The agency profile could not load." })); });
@@ -11729,7 +11729,7 @@
   // ---------- Step 62: Members, for the Lawfecta Team (Stacey 2026-11-20: manage users inside DELA, like the website's back end) ----------
   var mem = { q: "", filter: "all", offset: 0, bd: null, plans: null };
   var MEM_FILTERS = [["all", "Everyone"], ["attorney", "Attorneys"], ["freelancer", "Freelancers"], ["access", "On the access list"], ["no_access", "Not on the access list"], ["hold", "On hold"], ["closed", "Closed accounts"], ["team", "Lawfecta Team"]];
-  var MEM_ERR = { not_found: "No member has that ID in DELA yet. A member appears here after they open DELA once, or after you add them to the access list.", reason_needed: "Write the reason first (at least 5 letters). It is kept on the member's record.",
+  var MEM_ERR = { not_found: "No member has that ID in Dela AI yet. A member appears here after they open Dela AI once, or after you add them to the access list.", reason_needed: "Write the reason first (at least 5 letters). It is kept on the member's record.",
     not_yourself: "You cannot close your own account.", team_member: "This person is on the Lawfecta Team. Remove them from the Team in the admin area first.", bad_plan: "That plan does not fit that workspace.",
     bad_member_id: "The member ID is a number, as the website shows it.", forbidden: "Only the owner can do that.", bad_status: "That did not work. Reload the page and try again." };
   var MEM_ACT = { account_closed: "Closed the account", account_reopened: "Reopened the account", side_granted: "Gave a workspace and plan", side_released: "Put the plan back on the website's plan", hold_placed: "Placed a hold", hold_released: "Released a hold",
@@ -11742,7 +11742,7 @@
     if ((p.staff || []).length) b.push(h("span", { class: "badge", text: "Lawfecta Team" }));
     if (p.on_hold) b.push(h("span", { class: "badge held", text: "On hold" }));
     // While DELA is open to every member, the access list decides nothing, so it is only named for the people on it
-    if (mode === "everyone") { if (p.access) b.push(h("span", { class: "badge", title: "On the access list. It decides who gets in only when DELA is not open to everyone.", text: "On the access list" })); }
+    if (mode === "everyone") { if (p.access) b.push(h("span", { class: "badge", title: "On the access list. It decides who gets in only when Dela AI is not open to everyone.", text: "On the access list" })); }
     else b.push(h("span", { class: "badge" + (p.access || (p.staff || []).length ? " ready" : ""), text: p.access ? "Access list" : (p.staff || []).length ? "Team access" : "No access" }));
     if (!b.length) b.push(h("span", { class: "small muted", text: "Active" }));
     return h("div", { class: "row", style: "flex-wrap:wrap;gap:4px" }, b);
@@ -11753,7 +11753,7 @@
     api.get("/admin/members?q=" + encodeURIComponent(mem.q) + "&filter=" + mem.filter + "&offset=" + mem.offset).then(memData).then(function (v) {
       D.clear(el);
       el.appendChild(h("h1", { text: "Members" }));
-      el.appendChild(h("p", { class: "muted", style: "margin-top:0", text: "Everyone who has opened DELA or was added to it. Only the Lawfecta Team sees this page." + (v.access_mode === "everyone" ? " DELA is open to every member of the website." : " DELA opens only for people on the access list and the Lawfecta Team.") }));
+      el.appendChild(h("p", { class: "muted", style: "margin-top:0", text: "Everyone who has opened Dela AI or was added to it. Only the Lawfecta Team sees this page." + (v.access_mode === "everyone" ? " Dela AI is open to every member of the website." : " Dela AI opens only for people on the access list and the Lawfecta Team.") }));
       var q = h("input", { id: "mem-q", type: "search", value: mem.q, placeholder: "Name, email or member ID", "aria-label": "Search members", style: "flex:1;min-width:180px" });
       var f = h("select", { id: "mem-filter", "aria-label": "Show" }, MEM_FILTERS.map(function (x) { return h("option", { value: x[0], selected: x[0] === mem.filter, text: x[1] }); }));
       var go = function () { mem.q = q.value.trim(); mem.filter = f.value; mem.offset = 0; draw(); };
@@ -11761,7 +11761,7 @@
       f.addEventListener("change", go);
       el.appendChild(h("div", { class: "card" }, h("div", { class: "row", style: "flex-wrap:wrap" }, q, f, h("button", { class: "blue small", type: "button", id: "mem-search", onclick: go }, "Search")),
         v.owner ? memAddForm() : null));
-      if (!v.people.length) el.appendChild(h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0", id: "mem-none", text: mem.q || mem.filter !== "all" ? "Nobody matches. Change the search or choose \"Everyone\"." : "Nobody has opened DELA yet." })));
+      if (!v.people.length) el.appendChild(h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0", id: "mem-none", text: mem.q || mem.filter !== "all" ? "Nobody matches. Change the search or choose \"Everyone\"." : "Nobody has opened Dela AI yet." })));
       else el.appendChild(h("div", { class: "card scroll" }, h("table", { id: "mem-table" },
         h("thead", null, h("tr", null, h("th", { text: "Member" }), h("th", { text: "Workspaces and plans" }), h("th", { text: "Status" }), h("th", { text: "Last seen" }), h("th", null, h("span", { class: "sr", text: "Open" })))),
         h("tbody", null, v.people.map(function (p) {
@@ -11784,7 +11784,7 @@
     var id = h("input", { id: "mem-add-id", inputmode: "numeric", placeholder: "Member ID", "aria-label": "Member ID to add", style: "width:130px" });
     var note = h("input", { id: "mem-add-note", placeholder: "Note (who this is)", "aria-label": "Note", maxlength: "200", style: "flex:1;min-width:160px" });
     return h("details", { id: "mem-add", style: "margin-top:10px" }, h("summary", { text: "Add someone to the access list" }),
-      h("p", { class: "small muted", text: "Use the member ID from the website's member list. They can open DELA from their next visit." }),
+      h("p", { class: "small muted", text: "Use the member ID from the website's member list. They can open Dela AI from their next visit." }),
       h("div", { class: "row", style: "flex-wrap:wrap" }, id, note, h("button", { class: "blue small", type: "button", onclick: function () {
         api.post("/admin/access/grant", { bd_member_id: id.value.trim(), channel: "access", note: note.value.trim() }).then(memData).then(function () { mem.q = id.value.trim(); mem.filter = "all"; mem.offset = 0; draw(); D.toast(app, "Added to the access list"); }).catch(memFail);
       } }, "Add")));
@@ -11803,11 +11803,11 @@
         : "You can read this page. Changes are for the owner; holds are for support and finance." }));
       el.appendChild(h("div", { class: "card", id: "mem-account" }, h("h2", { text: "Account" }), h("div", { class: "kv" },
         h("div", null, "Member ID (website)", h("b", { text: String(p.bd_member_id) })), h("div", null, "Email", h("b", { style: "font-size:15px;word-break:break-all", text: p.email || "Not known yet" })),
-        h("div", null, "First opened DELA", h("b", { text: p.first_seen_at ? D.date(p.first_seen_at) : "Never" })), h("div", null, "Last seen", h("b", { text: p.last_seen_at ? D.dateTime(p.last_seen_at) : "Never" })),
-        h("div", null, "Can open DELA now", h("b", { text: p.may_open ? "Yes" : p.status === "closed" ? "No, the account is closed" : "No, not on the access list" })),
-        h("div", null, "Made in DELA", h("b", { style: "font-size:15px", text: v.counts.documents + " documents, " + v.counts.gigs + " gigs" })),
+        h("div", null, "First opened Dela AI", h("b", { text: p.first_seen_at ? D.date(p.first_seen_at) : "Never" })), h("div", null, "Last seen", h("b", { text: p.last_seen_at ? D.dateTime(p.last_seen_at) : "Never" })),
+        h("div", null, "Can open Dela AI now", h("b", { text: p.may_open ? "Yes" : p.status === "closed" ? "No, the account is closed" : "No, not on the access list" })),
+        h("div", null, "Made in Dela AI", h("b", { style: "font-size:15px", text: v.counts.documents + " documents, " + v.counts.gigs + " gigs" })),
         h("div", { id: "mem-violations" }, "Contact details removed from their profile", h("b", { style: "font-size:15px", text: v.counts.profile_violations ? v.counts.profile_violations + (v.counts.profile_violations === 1 ? " time" : " times") + ", last on " + D.date(v.counts.last_violation_at) : "Never" }))),
-        h("p", { class: "small muted", style: "margin-bottom:0", text: "Name, email, password and the website plan are kept on the website. Change them in the website's member list; DELA picks them up at the member's next visit." })));
+        h("p", { class: "small muted", style: "margin-bottom:0", text: "Name, email, password and the website plan are kept on the website. Change them in the website's member list; Dela AI picks them up at the member's next visit." })));
       // Workspaces and plans
       var sel = h("select", { id: "mem-plan", "aria-label": "Workspace and plan to give" }, h("option", { value: "", text: "Choose a workspace and plan" }), plans.map(function (pl) { return h("option", { value: pl.side + ":" + pl.code, text: D.SIDE[pl.side] + ": " + pl.name }); }));
       el.appendChild(h("div", { class: "card", id: "mem-sides" }, h("h2", { text: "Workspaces and plans" }),
@@ -11823,9 +11823,9 @@
         own ? h("p", { class: "small muted", style: "margin-bottom:0", text: "A plan given here stays until you put the member back on the website plan. It charges nothing and changes nothing on the website." }) : null));
       // Access
       var note = h("input", { id: "mem-access-note", placeholder: "Note (who this is)", "aria-label": "Note", maxlength: "200", style: "flex:1;min-width:160px" });
-      el.appendChild(h("div", { class: "card", id: "mem-access" }, h("h2", { text: "Access to DELA" }),
-        h("p", { text: v.access ? "On the access list since " + D.date(v.access.granted_at) + (v.access.note ? ". Note: " + v.access.note : ".") : (p.staff || []).length ? "On the Lawfecta Team, so DELA opens without the access list." : "Not on the access list." }),
-        v.access_mode === "everyone" ? h("p", { class: "small muted", id: "mem-access-mode", text: "DELA is open to every member of the website right now, so this list does not decide who gets in. It matters again if DELA is set back to \"access list only\"." }) : null,
+      el.appendChild(h("div", { class: "card", id: "mem-access" }, h("h2", { text: "Access to Dela AI" }),
+        h("p", { text: v.access ? "On the access list since " + D.date(v.access.granted_at) + (v.access.note ? ". Note: " + v.access.note : ".") : (p.staff || []).length ? "On the Lawfecta Team, so Dela AI opens without the access list." : "Not on the access list." }),
+        v.access_mode === "everyone" ? h("p", { class: "small muted", id: "mem-access-mode", text: "Dela AI is open to every member of the website right now, so this list does not decide who gets in. It matters again if Dela AI is set back to \"access list only\"." }) : null,
         !own ? null : v.access ? h("button", { class: "ghost small", type: "button", id: "mem-access-remove", onclick: function () { post("/admin/access/revoke", { id: v.access.id }, "Removed from the access list. They are signed out."); } }, "Remove from the access list")
           : h("div", { class: "row", style: "flex-wrap:wrap" }, note, h("button", { class: "blue small", type: "button", id: "mem-access-add", onclick: function () { post("/admin/access/grant", { bd_member_id: bd, channel: "access", note: note.value.trim() }, "Added to the access list"); } }, "Add to the access list"))));
       // Holds
@@ -11847,11 +11847,11 @@
       // Close or reopen (owner)
       if (own && !v.self) {
         var reason = h("input", { id: "mem-close-why", placeholder: "Reason (kept on the member's record)", "aria-label": "Reason for closing the account", maxlength: "500", style: "flex:1;min-width:200px" });
-        el.appendChild(h("div", { class: "card", id: "mem-close" }, h("h2", { text: p.status === "closed" ? "This DELA account is closed" : "Close this DELA account" }),
+        el.appendChild(h("div", { class: "card", id: "mem-close" }, h("h2", { text: p.status === "closed" ? "This Dela AI account is closed" : "Close this Dela AI account" }),
           p.status === "closed"
-            ? h("div", null, h("p", { text: "The member cannot open DELA. Nothing was deleted: their documents, gigs, agreements and payment history are kept. Reopening lets them in again at their next visit." }),
+            ? h("div", null, h("p", { text: "The member cannot open Dela AI. Nothing was deleted: their documents, gigs, agreements and payment history are kept. Reopening lets them in again at their next visit." }),
                 h("button", { class: "blue small", type: "button", id: "mem-reopen", onclick: function () { post("/admin/members/status", { bd_member_id: bd, status: "active" }, "Account reopened"); } }, "Reopen this account"))
-            : h("div", null, h("p", { text: "Closing signs the member out at once and keeps them out of DELA until you reopen the account. Nothing is deleted, and their website account, plan and billing are not touched. Open engagements and payments stay as they are, so settle those first." }),
+            : h("div", null, h("p", { text: "Closing signs the member out at once and keeps them out of Dela AI until you reopen the account. Nothing is deleted, and their website account, plan and billing are not touched. Open engagements and payments stay as they are, so settle those first." }),
                 h("div", { class: "row", style: "flex-wrap:wrap" }, reason, h("button", { class: "ghost small", type: "button", id: "mem-close-go", onclick: function () {
                   post("/admin/members/status", { bd_member_id: bd, status: "closed", reason: reason.value.trim() }, "Account closed. The member is signed out.");
                 } }, "Close this account")))));
@@ -12023,7 +12023,7 @@
   function comFail(e) { var r = e && (e.reason || e.message); D.toast(app, (e && e.note) || COM_ERR[r] || "That did not work. Try again.", true); }
   function comOk(r) { if (!r || r.ok === false || r.error) { var e = new Error((r && (r.reason || r.error)) || "no"); e.reason = r && (r.reason || r.error); e.note = r && r.message; throw e; } return r; }
   function comWho(a) { return (a.name || "A member") + (a.team ? "" : a.side === "attorney" ? ", attorney" : ", freelancer"); }
-  function comRemovedNote(r) { return r && r.removed ? " DELA removed " + r.removed.words + " from it: contact details stay out of Community." : ""; }
+  function comRemovedNote(r) { return r && r.removed ? " Dela AI removed " + r.removed.words + " from it: contact details stay out of Community." : ""; }
   // ---------- Step 83: the master pages (Stacey 2026-11-24): Services and Promotions under Talent, the Blog in Community ----------
   // Whose cards show: the freelancers who show in Talent search. Names are a first name and last initial, as everywhere.
   var mq = { services: { category: "", q: "", unit: "", max: "", sort: "" }, promotions: { category: "", q: "", sort: "" }, blog: { topic: "" } };
@@ -12061,8 +12061,8 @@
       h("div", { class: "grow", style: "min-width:0" }, h("b", { text: x.name || "A Lawfecta freelancer" }), x.headline ? h("div", { class: "small muted mp-clip", text: x.headline }) : null, more || null));
   }
   function mpRefreshed(r) {
-    if (!r.fetched_at) return h("p", { class: "small muted mp-fresh", role: "note", text: "DELA could not read these from the Lawfecta website yet. It tries again by itself." });
-    return h("p", { class: "small muted mp-fresh", role: "note", text: "Last read from the Lawfecta website " + D.dateTime(r.fetched_at) + "." + (r.website_ok === false ? " The website did not answer the last time DELA asked, so this may be out of date." : "") });
+    if (!r.fetched_at) return h("p", { class: "small muted mp-fresh", role: "note", text: "Dela AI could not read these from the Lawfecta website yet. It tries again by itself." });
+    return h("p", { class: "small muted mp-fresh", role: "note", text: "Last read from the Lawfecta website " + D.dateTime(r.fetched_at) + "." + (r.website_ok === false ? " The website did not answer the last time Dela AI asked, so this may be out of date." : "") });
   }
   function mpDay(d) { try { return new Date(String(d) + "T12:00:00").toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }); } catch (e) { return String(d || ""); } }
   // One page of cards with "Load more": the next cards are added under the ones already shown
@@ -12367,7 +12367,7 @@
     });
     body.appendChild(h("details", { class: "card", id: "com-new" }, h("summary", { text: "Start a topic in " + cur.name }),
       h("label", { for: "com-title", text: "Title" }), title, h("label", { for: "com-text", text: "Message" }), text,
-      h("p", { class: "small muted", text: "No email addresses, phone numbers, links or client information. DELA takes contact details out before posting." }),
+      h("p", { class: "small muted", text: "No email addresses, phone numbers, links or client information. Dela AI takes contact details out before posting." }),
       h("div", { class: "row" }, send)));
     var list = h("div", { class: "card", id: "com-topics" }, h("p", { class: "muted", text: "Loading..." }));
     body.appendChild(list);
@@ -12457,7 +12457,7 @@
   function contactRemovedText(x) {
     var r = x && x.removed;
     if (!r) return "";
-    return "Saved, but DELA removed " + (r.words || "contact details") + " from: " + (r.fields || []).join(", ") + ". Contact details in a profile are against the Terms of Service. " +
+    return "Saved, but Dela AI removed " + (r.words || "contact details") + " from: " + (r.fields || []).join(", ") + ". Contact details in a profile are against the Terms of Service. " +
       (r.count >= 2 ? "This is not the first time: your account may be suspended or removed." : "A second time may lead to your account being suspended or removed.");
   }
   function agencyView() {
@@ -12720,7 +12720,7 @@
   // Off on Live until counsel approves (switch auto_repeat_hiring): the card then says "Coming soon".
   var STANDING_WORDS = { proposed: "Waiting for the freelancer", active: "Active", needs_review: "Needs review", ending: "Ending after open jobs", ended: "Ended", declined: "Declined" };
   var STANDING_ERR = { needs_completed_gig: "A standing arrangement opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.", standing_off: "Standing arrangements are not open for your account yet.", standing_paid_plans_only: "Standing arrangements are part of the paid attorney plans (Plus, Pro and Business).",
-    owners_and_managers_only: "Only the firm's owner or a manager can set up or change a standing arrangement.", cap_required: "Set a monthly spend cap. DELA does not save an arrangement without one.",
+    owners_and_managers_only: "Only the firm's owner or a manager can set up or change a standing arrangement.", cap_required: "Set a monthly spend cap. Dela AI does not save an arrangement without one.",
     price_over_cap: "The price per job cannot be more than the monthly cap.", price_too_low: "The price per job is below the smallest engagement allowed.", bad_end_date: "Pick an end date within 12 months.",
     docs_required: "Choose at least one approved SOP or Workflow.", doc_not_approved: "Only approved SOPs and Workflows can be covered.", freelancer_not_verified: "This freelancer is not verified right now.",
     sign_needs_name_and_consent: "Type your full name and tick the box.", standing_not_active: "This arrangement is not active, so it cannot hire right now.", on_hold: "A hold on one of the accounts stops hiring right now.",
@@ -12738,7 +12738,7 @@
       if (!st.on) { m.body.appendChild(h("p", { text: "Standing arrangements are coming soon." })); m.foot.appendChild(h("button", { class: "ghost", type: "button", onclick: m.close }, "Close")); return; }
       if (!st.can_create) { m.body.appendChild(h("p", { class: "notice", text: STANDING_ERR.standing_paid_plans_only + " " + STANDING_ERR.owners_and_managers_only })); m.foot.appendChild(h("button", { class: "ghost", type: "button", onclick: m.close }, "Close")); return; }
       var df = st.defaults || {};
-      m.body.appendChild(h("p", { class: "small", text: "Hire " + personName + " again for the same work without a new proposal each time. You both sign once. Inside these limits you hire in one click and DELA charges your saved card at once (with no saved card, the Stripe payment page opens). Anything outside them becomes a normal gig draft." }));
+      m.body.appendChild(h("p", { class: "small", text: "Hire " + personName + " again for the same work without a new proposal each time. You both sign once. Inside these limits you hire in one click and Dela AI charges your saved card at once (with no saved card, the Stripe payment page opens). Anything outside them becomes a normal gig draft." }));
       var docs = (st.docs || []).map(function (d) { var c = h("input", { type: "checkbox", value: d.playbook_id }); return { c: c, el: h("label", { style: "display:flex;gap:8px;font-weight:400" }, c, h("span", { text: (d.doc_id ? d.doc_id + " " : "") + d.title + " (version " + d.version + ")" })) }; });
       m.body.appendChild(h("b", { text: "Documents covered (approved SOPs and Workflows)" }));
       if (!docs.length) m.body.appendChild(h("p", { class: "muted small", text: "No approved SOPs or Workflows yet." }));
@@ -12938,7 +12938,7 @@
       function drawPicked() {
         D.clear(picked);
         var list = keys.filter(function (k) { return idx.byKey[k]; });
-        if (!list.length) picked.appendChild(h("span", { class: "small muted", text: edit ? "None yet. Pick the kind of work, so DELA matches freelancers who do it." : "None" }));
+        if (!list.length) picked.appendChild(h("span", { class: "small muted", text: edit ? "None yet. Pick the kind of work, so Dela AI matches freelancers who do it." : "None" }));
         list.forEach(function (k) {
           picked.appendChild(h("span", { class: "cat-chip", title: catPathText(idx, k) }, h("span", { text: idx.path(k).join(" › ") }),
             edit ? h("button", { type: "button", "aria-label": "Remove " + idx.byKey[k].name, onclick: function () { keys.splice(keys.indexOf(k), 1); drawPicked(); onChange(); } }, "×") : null));
@@ -13524,18 +13524,18 @@
     // DELA's help is optional: an accordion that stays as the attorney left it. Opening it or typing uses nothing; only
     // "Suggest filters" uses an action. The suggestions are chips to check; nothing is searched until they are applied.
     if ((me.switches || {}).ai_helpers) {
-      var help = h("section", { id: "talent-help", class: "talent-help", "aria-label": "Find a freelancer with DELA" });
+      var help = h("section", { id: "talent-help", class: "talent-help", "aria-label": "Find a freelancer with Dela AI" });
       form.parentNode.insertBefore(help, results);
       var drawHelp = function (info) {
         D.clear(help);
         var n = ((info || {}).credits || {}).find_fit || 1, ownKey = !!(info || {}).own_key;
-        var costWhy = ownKey ? "\"Suggest filters\" runs on your own AI key, so it uses no DELA action." : "\"Suggest filters\" uses " + n + " DELA action" + (n === 1 ? "" : "s") + ". No DELA action is used if you connect your own AI key.";
+        var costWhy = ownKey ? "\"Suggest filters\" runs on your own AI key, so it uses no Dela AI action." : "\"Suggest filters\" uses " + n + " Dela AI action" + (n === 1 ? "" : "s") + ". No Dela AI action is used if you connect your own AI key.";
         var tgl = h("button", { type: "button", class: "talent-help-btn", "aria-expanded": String(talentHelp.open), "aria-controls": "talent-help-panel" },
           h("span", { class: "talent-help-ico", "aria-hidden": "true", text: "✦" }),
-          h("span", { class: "grow" }, h("b", { text: "Find a freelancer with DELA" }), h("span", { class: "small muted", style: "display:block", text: "Use DELA to describe your project and get suggested search filters." })),
+          h("span", { class: "grow" }, h("b", { text: "Find a freelancer with Dela AI" }), h("span", { class: "small muted", style: "display:block", text: "Use Dela AI to describe your project and get suggested search filters." })),
           // Stacey's mockup of 2026-11-16: a short label. On the member's own AI key it says so, and no DELA action is used.
           h("span", { class: "small talent-cost", id: "talent-help-cost", title: ownKey ? costWhy : costWhy + " Opening this and typing use nothing." },
-            ownKey ? "Your own AI key" : n + " DELA action" + (n === 1 ? "" : "s"), h("span", { class: "talent-cost-i", "aria-hidden": "true", text: "i" })),
+            ownKey ? "Your own AI key" : n + " Dela AI action" + (n === 1 ? "" : "s"), h("span", { class: "talent-cost-i", "aria-hidden": "true", text: "i" })),
           h("span", { class: "talent-help-caret", "aria-hidden": "true", text: talentHelp.open ? "▴" : "▾" }));
         tgl.addEventListener("click", function () { talentHelp.open = !talentHelp.open; drawHelp(info); var b2 = help.querySelector(".talent-help-btn"); if (b2) b2.focus(); });
         help.appendChild(h("h2", { class: "talent-help-h" }, tgl));
@@ -13557,8 +13557,8 @@
           D.clear(out);
           if (talentHelp.error) { out.appendChild(h("p", { class: "notice bad", style: "margin:0", text: talentHelp.error })); return; }
           if (!talentHelp.chips) return;
-          if (!talentHelp.chips.length) { out.appendChild(h("p", { class: "small", text: "DELA found no filters to suggest. Add a little more about the work, or use the filters above." })); return; }
-          out.appendChild(h("div", { class: "row", style: "gap:8px;align-items:center" }, h("b", { class: "grow", text: "DELA suggested filters" }),
+          if (!talentHelp.chips.length) { out.appendChild(h("p", { class: "small", text: "Dela AI found no filters to suggest. Add a little more about the work, or use the filters above." })); return; }
+          out.appendChild(h("div", { class: "row", style: "gap:8px;align-items:center" }, h("b", { class: "grow", text: "Dela AI suggested filters" }),
             h("button", { class: "talent-clear", type: "button", onclick: function () { talentHelp.chips = null; drawChips(); } }, "Clear all suggestions")));
           out.appendChild(h("p", { class: "small muted", style: "margin:2px 0 6px", text: "Review or remove the suggestions below. Nothing is searched until you apply them." }));
           out.appendChild(h("div", { class: "cat-picked" }, talentHelp.chips.map(function (c, ci) {
@@ -13586,7 +13586,7 @@
         }
         function suggest(confirmed) {
           if (!task.value.trim()) { talentHelp.error = "Type a few words about the work first."; talentHelp.chips = null; drawChips(); task.focus(); return; }
-          btn.disabled = true; btn.textContent = "DELA is checking...";
+          btn.disabled = true; btn.textContent = "Dela AI is checking...";
           api.post("/helpers/run", { helper: "find_fit", confirm_no_client_info: confirmed === true, text: task.value }).then(function (x) {
             btn.disabled = false; btn.textContent = "✦ Suggest filters";
             if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information (" + kindsText(x.kinds) + "). Use placeholders instead. Click OK only if it is not client information."))) suggest(true); return; }
@@ -14067,7 +14067,7 @@
           (me.switches || {}).meetings ? h("button", { class: "ghost small", type: "button", onclick: function () { talk.meeting = null; tab = "meetings"; draw(); } }, "Your meetings") : null));
       }
       if (g.milestones && g.milestones.length) el.appendChild(h("div", { class: "card" }, h("h2", { text: "Milestones" }), h("ol", null, g.milestones.map(function (m) { return h("li", { text: m.title }); })),
-        h("p", { class: "small muted", text: "DELA finalizes the milestones with the agreement. You review and sign before any work starts." })));
+        h("p", { class: "small muted", text: "Dela AI finalizes the milestones with the agreement. You review and sign before any work starts." })));
       if (r.playbook) el.appendChild(h("div", { class: "card watermarked", "data-watermark": r.watermark || "" }, h("h2", { text: "The work handed to you" }), h("p", { class: "small muted", text: r.watermark }), r.playbook.gig_view ? partLine(r.playbook.part, true) : null, r.playbook.gig_view ? docGigView(r.playbook, g.id) : playbookPlain(r.playbook)));
       if (r.handoff && r.handoff.on && (r.handoff.inputs || []).length) el.appendChild(h("div", { class: "card", id: "needs-card" }, h("h2", { text: "What you need before you start" }),
         h("p", { class: "small muted", text: "The attorney lists what you must have to begin. If something is missing after you are hired, say so here." }), needsList(r.handoff.inputs, r.access === "hired" ? "hired" : "invited", function () { draw(); })));
@@ -14116,7 +14116,7 @@
       c.appendChild(h("p", { class: "small", text: "Includes: " + mine.included }));
       var mpf = (me.home || {}).profile || {};
       if (mine.status === "sent" && mpf.verification === "pending") c.appendChild(h("p", { class: "small", id: "prop-checking-sent", text: "The attorney sees \"LinkedIn check in progress\" and can choose your proposal once the check has passed, usually within " + checkDaysText() + "." }));
-      if (mine.status === "held") c.appendChild(h("p", { class: "notice", text: "DELA is holding your proposal for a quick check by the Lawfecta Team, because it may plan contact or payment outside Lawfecta." }));
+      if (mine.status === "held") c.appendChild(h("p", { class: "notice", text: "Dela AI is holding your proposal for a quick check by the Lawfecta Team, because it may plan contact or payment outside Lawfecta." }));
       var act = h("div", { class: "row" });
       if (mine.status === "sent" && (mine.needs_reconfirm || mine.scope_version < g.scope_version)) act.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
         api.post("/proposals/reconfirm", { gig_id: g.id }).then(gigOk).then(function () { draw(); D.toast(app, "Confirmed. The attorney can choose it now."); }).catch(gigFail);
@@ -14180,10 +14180,10 @@
     function body() { return { gig_id: g.id, agency_org: agencyPick.org, team: agencyPick.org ? agencyPick.team.map(function (e) { return { person_id: e.person_id, role: (e.box ? e.box.value : e.role || "").trim() }; }) : [], price: f.price.value, days_to_deliver: f.days.value ? Number(f.days.value) : null, included: f.included.value, excluded: f.excluded.value, schedule: f.schedule.value, qualifications: f.quals.value, message: f.message.value }; }
     var invited = r.access === "invited", al = r.allowance || {};
     c.appendChild(h("p", { class: "small muted", text: (invited ? "You were invited, so this proposal does not use your allowance. " : allowanceText(al) + " ") + "Milestones are set after hiring. Keep everything on Lawfecta." }));
-    var help = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Let DELA help with qualifications");
+    var help = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Let Dela AI help with qualifications");
     help.addEventListener("click", function () {
       help.disabled = true;
-      api.post("/proposals/help", { gig_id: g.id }).then(gigOk).then(function (x) { help.disabled = false; f.quals.value = x.qualifications; if (!f.included.value) f.included.value = x.included; D.toast(app, "DELA drafted this from your profile. Check it before sending."); }).catch(function (e) { help.disabled = false; gigFail(e); });
+      api.post("/proposals/help", { gig_id: g.id }).then(gigOk).then(function (x) { help.disabled = false; f.quals.value = x.qualifications; if (!f.included.value) f.included.value = x.included; D.toast(app, "Dela AI drafted this from your profile. Check it before sending."); }).catch(function (e) { help.disabled = false; gigFail(e); });
     });
     c.appendChild(agencyBox);
     // Step 108: DELA drafts every box but the price and the days, from the gig and the freelancer's own profile. Only
@@ -14193,7 +14193,7 @@
     c.appendChild(field("What your price includes", f.included));
     c.appendChild(field("What it leaves out", f.excluded, "Say it plainly, so the attorney compares complete proposals."));
     c.appendChild(field("Schedule", f.schedule));
-    c.appendChild(field("Your relevant qualifications", f.quals, "From your profile. DELA never invents qualifications.", null, help));
+    c.appendChild(field("Your relevant qualifications", f.quals, "From your profile. Dela AI never invents qualifications.", null, help));
     c.appendChild(field("Note to the attorney (optional)", f.message));
     c.appendChild(helperButton("proposal_check", "✦ Check my proposal", function () {
       return { gig_id: g.id, proposal: { price: f.price.value, days: f.days.value, included: f.included.value, excluded: f.excluded.value, schedule: f.schedule.value, qualifications: f.quals.value, message: f.message.value } };
@@ -14232,13 +14232,13 @@
 
   // Step 108: "Draft my proposal with DELA" (docs/briefs/step-108-freelancer-ai-in-place.md)
   function proposalDraftBox(g, f) {
-    var PD_ERR = { feature_off: "This is not on for your account yet.", gig_not_open: "This gig is not taking proposals.", no_credits_left: "You have used this month's DELA actions. You can still write the proposal yourself." };
+    var PD_ERR = { feature_off: "This is not on for your account yet.", gig_not_open: "This gig is not taking proposals.", no_credits_left: "You have used this month's Dela AI actions. You can still write the proposal yourself." };
     var BOXES = [["included", "What your price includes", f.included], ["excluded", "What it leaves out", f.excluded], ["schedule", "Schedule", f.schedule], ["qualifications", "Your relevant qualifications", f.quals], ["message", "Note to the attorney", f.message]];
-    var notes = h("textarea", { rows: 2, id: "prop-draft-notes", style: "width:100%", "aria-label": "Anything DELA should know for this proposal (optional)", placeholder: "Optional. For example: I have done this exact task for two family law firms, and I can start Monday." });
-    var go = h("button", { class: "ghost small ai-btn", type: "button", id: "prop-draft-go" }, "✦ Draft my proposal with DELA");
+    var notes = h("textarea", { rows: 2, id: "prop-draft-notes", style: "width:100%", "aria-label": "Anything Dela AI should know for this proposal (optional)", placeholder: "Optional. For example: I have done this exact task for two family law firms, and I can start Monday." });
+    var go = h("button", { class: "ghost small ai-btn", type: "button", id: "prop-draft-go" }, "✦ Draft my proposal with Dela AI");
     var msg = h("div", { id: "prop-draft-msg", role: "status", class: "small", style: "margin-top:6px" });
     function run(confirmed) {
-      go.disabled = true; D.clear(msg); msg.textContent = "DELA is writing...";
+      go.disabled = true; D.clear(msg); msg.textContent = "Dela AI is writing...";
       api.post("/proposals/help", { gig_id: g.id, full: true, notes: notes.value, confirm_no_client_info: confirmed === true }).then(function (x) {
         go.disabled = false; D.clear(msg);
         if (x.reason === "looks_like_client_info") { if (confirm(ciNote(x, "This may include client information (" + kindsText(x.kinds) + "). Use placeholders instead. Click OK only if it is not client information."))) run(true); return; }
@@ -14249,27 +14249,27 @@
           if (!x[b[0]]) { empty.push(b[1]); return; }
           b[2].value = x[b[0]]; b[2].dispatchEvent(new Event("input")); filled.push(b[1]);
         });
-        var say = filled.length ? "DELA drafted: " + filled.join(", ") + ". Check every word before you send. " : "DELA did not change anything. ";
+        var say = filled.length ? "Dela AI drafted: " + filled.join(", ") + ". Check every word before you send. " : "Dela AI did not change anything. ";
         if (kept.length) say += "Left as you wrote " + (kept.length === 1 ? "it" : "them") + ": " + kept.join(", ") + ". ";
-        if (empty.length) say += "DELA could not write: " + empty.join(", ") + ". ";
+        if (empty.length) say += "Dela AI could not write: " + empty.join(", ") + ". ";
         say += "The price and the days are yours to set. Nothing is saved or sent.";
         msg.appendChild(h("p", { style: "margin:0", text: say }));
-        if ((x.questions || []).length) msg.appendChild(h("p", { class: "muted", style: "margin:4px 0 0", text: "DELA asks: " + x.questions.join(" ") }));
+        if ((x.questions || []).length) msg.appendChild(h("p", { class: "muted", style: "margin:4px 0 0", text: "Dela AI asks: " + x.questions.join(" ") }));
       }).catch(function (e) { go.disabled = false; D.clear(msg); msg.appendChild(h("p", { class: "notice bad", style: "margin:0", text: D.errorText(e && e.message) })); });
     }
     go.addEventListener("click", function () { run(false); });
     return h("div", { class: "helpbox", id: "prop-draft", style: "margin:8px 0" },
-      h("p", { class: "small", style: "margin:0 0 6px", text: "Let DELA write a first draft from this gig and your profile. It fills only the boxes that are empty, never the price or the days, and never invents a qualification. Never enter sensitive data or client information. Uses your DELA actions on Lawfecta's AI (none on your own key)." }),
+      h("p", { class: "small", style: "margin:0 0 6px", text: "Let Dela AI write a first draft from this gig and your profile. It fills only the boxes that are empty, never the price or the days, and never invents a qualification. Never enter sensitive data or client information. Uses your Dela AI actions on Lawfecta's AI (none on your own key)." }),
       notes, h("div", { class: "row", style: "margin-top:6px" }, go), msg);
   }
 
   // ---------- What DELA has learned about you ----------
   function insightsCard() {
-    var card = h("div", { class: "card" }, h("h2", { text: "What DELA has learned about you" }), h("p", { class: "muted small", text: "Loading..." }));
+    var card = h("div", { class: "card" }, h("h2", { text: "What Dela AI has learned about you" }), h("p", { class: "muted small", text: "Loading..." }));
     api.get("/insights").then(function (r) {
       D.clear(card);
-      card.appendChild(h("h2", { text: "What DELA has learned about you" }));
-      card.appendChild(h("p", { class: "small muted", text: "DELA notes useful facts about how you work from what you send on gigs, to help you better. It never keeps sensitive data. Removing a fact means DELA stops using it in its answers from now on; it does not change anything you already sent." }));
+      card.appendChild(h("h2", { text: "What Dela AI has learned about you" }));
+      card.appendChild(h("p", { class: "small muted", text: "Dela AI notes useful facts about how you work from what you send on gigs, to help you better. It never keeps sensitive data. Removing a fact means Dela AI stops using it in its answers from now on; it does not change anything you already sent." }));
       if (!r.on) { card.appendChild(h("p", { class: "muted", text: "This is not open for your account yet." })); return; }
       if (!r.items.length) card.appendChild(h("p", { class: "muted", text: "Nothing yet." }));
       // Where each fact came from and when (step 8b Part C, R12)
@@ -14298,13 +14298,13 @@
     chat_off: "Messages are not open for your account yet.", meetings_off: "Booking is not open for your account yet.", blocked: "This conversation is blocked.",
     thread_closed: "This conversation closed 30 days after the gig closed.", bench_ended: "This bench conversation is closed, because the freelancer is no longer on the bench.",
     project_closed: "This engagement is complete, so its conversation is read only. Use your bench conversation to keep in touch.", bench_no_files: "A bench conversation does not share files. Share files on a gig.", too_many_messages: "You are sending messages very fast. Wait a moment.",
-    edit_time_over: "A message can be edited or removed for 15 minutes after it is sent.", reply_parent_gone: "That message is no longer there, so the reply was not sent.", edit_needs_check: "That edit looks like contact details or payment outside Lawfecta. Send it as a new message instead, so DELA can check it.",
+    edit_time_over: "A message can be edited or removed for 15 minutes after it is sent.", reply_parent_gone: "That message is no longer there, so the reply was not sent.", edit_needs_check: "That edit looks like contact details or payment outside Lawfecta. Send it as a new message instead, so Dela AI can check it.",
     time_taken: "Someone just took that time. Choose another.", same_time: "That is the meeting's current time. Choose a different time.", hold_expired: "The time was held for 10 minutes and ran out. Choose a time again.",
     intro_calls_off: "Calls before a gig are not open right now.", intro_call_booked: "An introductory call with this freelancer is already booked. Open Your meetings to change or cancel it.",
     limit_reached: "You have booked the most introductory calls allowed in one day. Try again tomorrow.", attorneys_only: "Only the attorney can book the first call. You can change its time once it is booked.",
     not_available: "This freelancer is not available for meetings right now.", not_yet: "You can confirm the meeting once it has started.",
     bad_timezone: "Choose your time zone.", choose_a_length: "Choose at least one meeting length.", bad_hours: "Check the hours: each day needs a start before its end.",
-    assistant_off: "DELA's help in messages is not open for your account yet.", nothing_to_summarize: "There are no messages yet.",
+    assistant_off: "Dela AI's help in messages is not open for your account yet.", nothing_to_summarize: "There are no messages yet.",
   };
   function talkErr(r) { return (r && TALK_ERR[r.reason]) || gigErr(r); }
   function talkFail(e) { D.toast(app, e && e.reason ? talkErr(e) : D.errorText(e && e.message ? e.message : String(e)), true); }
@@ -14372,7 +14372,7 @@
       var x = h("button", { type: "button", class: "notice-x", "aria-label": "Close the privacy notice" }, h("span", { "aria-hidden": "true", text: "×" }));
       x.addEventListener("click", function () { set(false); btn.focus(); });
       holder.appendChild(h("div", { class: "notice info", role: "note" }, h("span", { class: "notice-i", "aria-hidden": "true", text: "i" }),
-        h("div", { class: "notice-words", text: String(me.notice || "Never enter sensitive data in DELA. Keep it in your own storage and add a secure link to the job.") }), x));
+        h("div", { class: "notice-words", text: String(me.notice || "Never enter sensitive data in Dela AI. Keep it in your own storage and add a secure link to the job.") }), x));
     }
     btn.addEventListener("click", function () { set(holder.hidden); });
     return { btn: btn, holder: holder };
@@ -14699,9 +14699,9 @@
       function showDraftFlag(f) {
         if (!f || !ta.value.trim() || !sayEl.hidden) { draftFlag.hidden = true; return; }
         var what = f.kinds && f.kinds.length ? " (" + kindsText(f.kinds) + ")" : "";
-        draftFlag.textContent = f.kind === "stop" ? "Before you send: this draft looks like it has sensitive data" + what + ". DELA will not send it. Take that part out."
+        draftFlag.textContent = f.kind === "stop" ? "Before you send: this draft looks like it has sensitive data" + what + ". Dela AI will not send it. Take that part out."
           : f.kind === "hold" ? "Before you send: this draft looks like it plans contact or payment outside Lawfecta. A message like this is held for the Lawfecta Team to check. Keep everything on Lawfecta."
-          : "Before you send: this draft may include client information" + what + ". DELA will ask you to confirm when you click Send.";
+          : "Before you send: this draft may include client information" + what + ". Dela AI will ask you to confirm when you click Send.";
         draftFlag.className = f.kind === "ask" ? "notice" : "notice bad";
         draftFlag.hidden = false;
       }
@@ -14913,7 +14913,7 @@
   // where they are read for off-platform talk, and nothing is recorded.
   var meetingRoomOpen = false, meetingRoomTimer = null;
   var TRANSCRIBE_LABEL = "Transcribe this meeting (no video or audio is kept)";
-  var TRANSCRIBE_AI = "DELA's AI reads the transcript to write a summary and next steps, and to check for payment talk outside Lawfecta.";
+  var TRANSCRIBE_AI = "Dela AI reads the transcript to write a summary and next steps, and to check for payment talk outside Lawfecta.";
   function closeMeetingRoom() {
     if (meetingRoomTimer) { clearInterval(meetingRoomTimer); meetingRoomTimer = null; }
     var layer = document.getElementById("dela-meeting-layer");
@@ -14940,12 +14940,12 @@
       var words = mk("div", "flex:1 1 260px;min-width:0");
       words.appendChild(mk("div", "font:700 15px/1.3 " + FONT + ";overflow:hidden;text-overflow:ellipsis;white-space:nowrap", "Lawfecta meeting: " + (m.other_name || "") + (r.title ? " | " + r.title : "")));
       words.appendChild(mk("div", "font:400 13px/1.35 " + FONT + ";opacity:.9", "Keep all work, contact and payment on Lawfecta."));
-      words.appendChild(mk("div", "font:400 13px/1.35 " + FONT + ";opacity:.9", "To share links or files, use your DELA messages."));
+      words.appendChild(mk("div", "font:400 13px/1.35 " + FONT + ";opacity:.9", "To share links or files, use your Dela AI messages."));
       var trState = mk("span", "font:700 13px/1.3 " + FONT + ";padding:6px 10px;border-radius:999px;background:#2a3350;color:#fff");
       trState.id = "dela-transcript-state"; trState.setAttribute("role", "status");
       var BTN = "border:0;border-radius:8px;padding:10px 14px;font:700 14px " + FONT + ";cursor:pointer;min-height:44px";
       var stopBtn = mk("button", BTN + ";background:#fbeef2;color:#8b2146", "Stop transcript"); stopBtn.type = "button"; stopBtn.hidden = true;
-      var leave = mk("button", BTN + ";background:#fff;color:#192031", "Leave and go back to DELA"); leave.type = "button";
+      var leave = mk("button", BTN + ";background:#fff;color:#192031", "Leave and go back to Dela AI"); leave.type = "button";
       leave.addEventListener("click", closeMeetingRoom);
       bar.appendChild(words); bar.appendChild(trState); bar.appendChild(stopBtn); bar.appendChild(leave);
       var room = mk("div", "flex:1 1 auto;min-height:0;position:relative;overflow:auto"); room.id = "dela-meeting-room";
@@ -14979,7 +14979,7 @@
             joinScreen: { visible: true, title: "Lawfecta meeting", meetingUrl: "" },
             permissions: { askToJoin: false, toggleParticipantWebcam: false, toggleParticipantMic: false, toggleParticipantMode: false, toggleParticipantScreenshare: false,
               removeParticipant: false, endMeeting: false, drawOnWhiteboard: false, toggleWhiteboard: false, toggleRecording: false, toggleLivestream: false, canCreatePoll: false, changeLayout: true, pin: true },
-            leftScreen: { actionButton: { label: "Back to DELA", href: location.href } }
+            leftScreen: { actionButton: { label: "Back to Dela AI", href: location.href } }
           });
         } catch (e) { closeMeetingRoom(); D.toast(app, "The meeting room could not start. Reload the page and try again.", true); }
       };
@@ -15088,7 +15088,7 @@
       // "Meeting room not connected yet", which read as if the meeting service was missing. That text is now kept for the
       // case where the service really is not connected.
       else if (m.room_status === "pending") c.appendChild(h("p", { class: "small muted", id: "room-setting-up", text: "Your meeting room is being set up. This takes about a minute. \"Join the meeting\" appears here shortly before the meeting starts." }));
-      else if (m.room_status === "failed") c.appendChild(h("p", { class: "small muted", id: "room-failed", text: "Your meeting room could not be set up yet. DELA keeps trying and the Lawfecta Team has been told. \"Join the meeting\" appears here once the room is ready." }));
+      else if (m.room_status === "failed") c.appendChild(h("p", { class: "small muted", id: "room-failed", text: "Your meeting room could not be set up yet. Dela AI keeps trying and the Lawfecta Team has been told. \"Join the meeting\" appears here once the room is ready." }));
       else if (m.room_status !== "ready") c.appendChild(h("p", { class: "small muted", text: "Meeting room not connected yet. The link appears here once Lawfecta's meeting service is connected, and you both get it before the meeting." }));
       else c.appendChild(h("p", { class: "small muted", text: "The room opens at " + timeLabel(m.join_opens_at) + " on " + dayLabel(m.join_opens_at) + "." }));
       // Stacey 2026-12-10: the transcript tick box is only on "Before you join", where it is required to start the meeting
@@ -15110,7 +15110,7 @@
     var tr = m.transcript;
     if (tr && tr.status !== "starting" && tr.status !== "running" && tr.status !== "failed") {
       var tb = h("div", { class: "soft", id: "transcript-" + m.id, style: "margin-top:10px;padding:10px 12px;border-radius:12px" }, h("h3", { style: "margin:0 0 4px", text: "Transcript" }));
-      if (tr.summary) { tb.appendChild(h("p", { class: "small muted", style: "margin:0", text: "Summary by DELA's AI" })); lineList(tr.summary).forEach(function (l) { tb.appendChild(h("p", { style: "margin:4px 0", text: l })); }); }
+      if (tr.summary) { tb.appendChild(h("p", { class: "small muted", style: "margin:0", text: "Summary by Dela AI" })); lineList(tr.summary).forEach(function (l) { tb.appendChild(h("p", { style: "margin:4px 0", text: l })); }); }
       if ((tr.steps || []).length) { tb.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Next steps" })); tb.appendChild(h("ul", { class: "tp-lines" }, tr.steps.map(function (x) { return h("li", { text: x }); }))); }
       if (tr.has_text) {
         var trOut = h("div", { hidden: true, style: "white-space:pre-wrap;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;background:var(--card)", tabindex: "0", "aria-label": "Transcript text" });
@@ -15161,7 +15161,7 @@
       if (!m.my_followup) {
         var met = h("select", { "aria-label": "Did the meeting happen?" }, h("option", { value: "", text: "Choose what happened", selected: true }), h("option", { value: "yes", text: "We met" }), h("option", { value: "no", text: "They did not come" }));
         var sum = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Short summary", placeholder: "What you agreed, next steps, any change to the work or price. No client information." });
-        c.appendChild(h("div", { class: "helpbox" }, h("p", { style: "margin:0 0 6px", text: "Did the meeting happen? Tell DELA within " + confirmHours + " hours. DELA suggests next steps from both summaries." }), met, sum,
+        c.appendChild(h("div", { class: "helpbox" }, h("p", { style: "margin:0 0 6px", text: "Did the meeting happen? Tell Dela AI within " + confirmHours + " hours. Dela AI suggests next steps from both summaries." }), met, sum,
           h("button", { class: "blue small", type: "button", onclick: function () {
             // Step 8b Part C: nothing is chosen for the member; they pick what happened first
             if (!met.value) { D.toast(app, "Choose what happened first.", true); met.focus(); return; }
@@ -15171,7 +15171,7 @@
             }).catch(talkFail);
           } }, "Send")));
       } else c.appendChild(h("p", { class: "small muted", text: "You said: " + (m.my_followup.met ? "we met" : "they did not come") + (m.their_followup_in ? ". The other person answered too." : ". Waiting for the other person.") }));
-      if ((m.next_steps || []).length) c.appendChild(h("div", { class: "helpbox" }, h("b", { text: "DELA suggests" }), h("ul", null, m.next_steps.map(function (s) { return h("li", { text: (s.who === "attorney" ? "Attorney: " : "Freelancer: ") + s.text }); })),
+      if ((m.next_steps || []).length) c.appendChild(h("div", { class: "helpbox" }, h("b", { text: "Dela AI suggests" }), h("ul", null, m.next_steps.map(function (s) { return h("li", { text: (s.who === "attorney" ? "Attorney: " : "Freelancer: ") + s.text }); })),
         h("p", { class: "small muted", style: "margin:0", text: "Suggestions only. Nothing changes until one of you changes it." })));
     }
     if (m.status === "canceled" && m.cancel_reason) c.appendChild(h("p", { class: "small muted", text: "Reason: " + m.cancel_reason + (m.late ? " (late)" : "") }));
@@ -15302,14 +15302,14 @@
   var AG_STATUS = { draft: "Draft", sent: "Draft", signing: "Waiting for signatures", signed: "Signed: waiting for the first payment", active: "Active", completed: "Complete", canceled: "Canceled", disputed: "In dispute", paused: "Paused by the Lawfecta Team" };
   var MS_STATUS = { pending: "Not paid yet", awaiting_funding: "Waiting for payment", funded: "Paid: ready to start", in_progress: "In progress", submitted: "Submitted", changes_requested: "Changes requested",
     accepted: "Accepted", refunded: "Refunded", canceled: "Canceled", disputed: "In dispute" };
-  var SUB_STATUS = { checking: "DELA is checking it", failed: "Did not pass DELA's check", human_review: "With a Lawfecta reviewer", with_attorney: "With the attorney for review", accepted: "Accepted", changes_requested: "Changes requested" };
+  var SUB_STATUS = { checking: "Dela AI is checking it", failed: "Did not pass Dela AI's check", human_review: "With a Lawfecta reviewer", with_attorney: "With the attorney for review", accepted: "Accepted", changes_requested: "Changes requested" };
   var ENG_ERR = {
     engagements_off: "Agreements are not open for your account yet.", not_current_version: "There is a newer version of the agreement. Reload it and read the new version before signing.",
     plan_needed: "Start your subscription first. Being on Lawfecta is free until you are hired; to accept a job you need a paid plan. Reload this page after subscribing.",
     sign_needs_name_and_consent: "Type your full name and tick the box to sign.", sign_time_over: "The time to sign this agreement is over.",
     firm_details_missing: "Before you sign, add your firm's signatory, billing address and notice email in Profile, under \"Firm details\".",
     milestone_count: "Use between 1 and the most milestones allowed.", milestone_too_small: "Each milestone needs a title and at least the smallest amount.",
-    total_too_small: "The total is below the smallest engagement.", too_long: "A due date is further out than DELA allows.", paid_milestone_fixed: "A milestone that is already paid cannot change its amount.",
+    total_too_small: "The total is below the smallest engagement.", too_long: "A due date is further out than Dela AI allows.", paid_milestone_fixed: "A milestone that is already paid cannot change its amount.",
     agreement_closed: "This agreement is closed.", payments_not_set_up: "Payments are not set up on this site yet, so nothing can be charged here. The Lawfecta Team is adding Stripe.", test_account: "This is a test account. Test accounts cannot pay or set up payouts.", funding_off: "Milestone payments are not open for your account yet.",
     not_signed: "Both of you sign first.", previous_not_accepted: "The previous milestone needs to be accepted first.", nothing_to_pay: "Nothing is due right now.",
     in_dispute: "A dispute is open on this engagement, so this waits until it is settled.", payment_failed: "The payment did not go through.", payout_email_missing: "Your account has no email address yet, and Stripe needs one to pay you. Sign out, sign in again on the Lawfecta site, and try once more.", payout_setup_failed: "Stripe could not start payout setup right now. Nothing is wrong with your account, and the Lawfecta Team has been told. Please try again tomorrow.", on_hold: "Some actions are paused on your account. Contact the Lawfecta Team.",
@@ -15322,7 +15322,7 @@
     split_amount: "The amount to the freelancer must be from zero up to the milestone amount.", split_must_equal: "The two parts must add up to the milestone amount.", dispute_closed: "This dispute is closed.",
     bad_link: "Paste a full secure link that starts with https://.", name_the_link: "Say what the link is.", too_many_links: "You added the most links allowed (20).", own_offer: "You cannot accept your own offer.",
     offer_not_open: "That offer is no longer open. Look at the latest offer.", chargeback_open: "A bank review of a payment on this engagement is open, so the dispute waits until it ends.",
-    dispute_center_off: "The new dispute tools are not open for your account yet.", helpers_off: "DELA's AI help is not open for your account yet.", ai_unclear: "DELA could not give a clear answer. Try again.",
+    dispute_center_off: "The new dispute tools are not open for your account yet.", helpers_off: "Dela AI help is not open for your account yet.", ai_unclear: "Dela AI could not give a clear answer. Try again.",
     freelancers_only: "Only the freelancer can do that.", changed_elsewhere: "The other person changed the agreement while you were working. Reload it, then make your change again.",
   };
   function engErr(r) {
@@ -15360,7 +15360,7 @@
     recurring_consent_needed: "Tick the box that lets Lawfecta charge your payment method each month. Without it, a monthly engagement cannot start.",
     use_monthly_cancel: "A monthly engagement is canceled from its Monthly engagement card: \"Review cancellation\" or \"Ask to end now\".", use_monthly_terms: "A monthly agreement changes through its Monthly terms (before signing) or \"Request a change\" (after).", use_change_request: "Both of you signed. Use \"Request a change\" for next month.",
     other_side_approves: "The other person approves this.", nothing_to_undo: "There is nothing to undo.", too_late: "The cancellation date has passed.",
-    monthly_delivery_use_dispute: "With One monthly delivery, agree on an amount with the other person, or open a dispute below. DELA never makes up a daily rate.",
+    monthly_delivery_use_dispute: "With One monthly delivery, agree on an amount with the other person, or open a dispute below. Dela AI never makes up a daily rate.",
     not_started_use_cancel: "Month 1 is not paid yet. Cancel the agreement instead.", not_completed: "Only a completed engagement can be made monthly.", recurring_off: "Monthly engagements are not open for your account yet.",
     test_site_only: "This only works on the test site.", not_running: "This monthly engagement is not running.", canceled: "This month was canceled with the engagement.",
   };
@@ -15435,7 +15435,7 @@
     if (nx.status === "draft") card.appendChild(h("p", { class: "small", text: "Month " + nx.n + "'s tasks are drafted. They open once it is paid on " + D.date(nx.bill_on) + "." }));
     if (nx.status === "failed" && t.status !== "ended") {
       card.appendChild(h("p", { class: "notice bad", text: "The payment for month " + nx.n + " did not go through, so new work is paused." + (att ? "" : " Do not start month " + nx.n + "'s tasks.") +
-        (nx.next_retry_on ? " DELA tries again on " + D.date(nx.next_retry_on) + "." : "") + " It ends on " + D.date(nx.ends_if_unpaid) + " if it stays unpaid." }));
+        (nx.next_retry_on ? " Dela AI tries again on " + D.date(nx.next_retry_on) + "." : "") + " It ends on " + D.date(nx.ends_if_unpaid) + " if it stays unpaid." }));
       if (att) card.appendChild(h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: function () {
         api.post("/engagements/pay", { id: a.id, use_checkout: true }).then(engOk).then(function (x) { if (x.url) location.href = x.url; else { cardSay("monthly", "Paid. Month " + nx.n + " is open."); engReload(); } }).catch(function (e) { cardSay("monthly", monthlyErr(e), true); });
       } }, "Pay now")));
@@ -15663,12 +15663,12 @@
       else if (toReview) steps = ["You review milestone " + toReview.seq + ", then accept it or ask for changes.", "Accepting releases " + D.money(toReview.amount_cents) + " to the freelancer.",
         due ? (a.saved_payment ? "Milestone " + due.seq + " is charged to your saved payment method. The accept step shows the amount first." : "You review and pay milestone " + due.seq + ".") : "With every milestone accepted, the engagement is complete."];
       else if (due && !open) steps = ["You review and pay milestone " + due.seq + ".", "The freelancer starts the work.", "You review the deliverable when it is submitted, then accept it or ask for changes."];
-      else if (open) steps = ["The freelancer does the work and submits it.", "DELA checks the submission against the agreed checklist.", "You review it, then accept it or ask for changes."];
+      else if (open) steps = ["The freelancer does the work and submits it.", "Dela AI checks the submission against the agreed checklist.", "You review it, then accept it or ask for changes."];
     } else if (a.status === "signed" || a.status === "active") {
       var ready = ms.filter(function (m) { return m.status === "funded" || m.status === "in_progress" || m.status === "changes_requested"; })[0];
       var sub = ms.filter(function (m) { return m.status === "submitted"; })[0];
       if (ready) steps = [ready.status === "funded" ? "You start milestone " + ready.seq + "." : ready.status === "changes_requested" ? "You make the requested changes to milestone " + ready.seq + "." : "You finish milestone " + ready.seq + ".",
-        "You submit it with a completion statement.", "DELA checks it against the agreed checklist, then the " + other + " reviews it.", "After acceptance, your part is paid out to your payout account."];
+        "You submit it with a completion statement.", "Dela AI checks it against the agreed checklist, then the " + other + " reviews it.", "After acceptance, your part is paid out to your payout account."];
       else if (sub) steps = ["The " + other + " reviews milestone " + sub.seq + ".", "After acceptance, your part is paid out to your payout account."];
       else steps = ["The " + other + " pays the next milestone.", "You start it once it is paid."];
     }
@@ -15758,7 +15758,7 @@
     storage_full: "Your firm's storage is full.", wrong_type: "The file is not what its name says, so it was not accepted.", active_content: "The file has macros, formulas or other active content, so it was not accepted.",
     damaged: "The file could not be read.", virus_found: "The virus scan found a problem with this file, so it was not accepted.", virus_scan_failed: "The virus scan did not finish. Try again.",
     virus_scan_not_set_up: "Uploads are off until the virus scanner is set up.", sensitive_job: "This job is marked as involving sensitive data, so files cannot be uploaded. Use a secure document link instead.",
-    share_expired: "Access to this file has ended.", view_only: "This file is view only.", pdf_protected: "This PDF is password protected, so DELA cannot show it. Ask for an unprotected copy.",
+    share_expired: "Access to this file has ended.", view_only: "This file is view only.", pdf_protected: "This PDF is password protected, so Dela AI cannot show it. Ask for an unprotected copy.",
     link_expired: "This link has expired.", link_not_https: "Use a secure link that starts with https.", link_has_login: "Remove the user name or password from the link.",
     bad_link: "That does not look like a link.", too_many_links: "This job has the most links allowed. Remove one first.", not_allowed: "Only the attorney can do that.",
     hiring_attorney_only: "Only the hiring attorney can add or remove people.", not_in_firm: "That person is not in your firm.", no_open_dispute: "There is no open dispute.",
@@ -15811,7 +15811,7 @@
     confStatusEl = h("p", { class: "notice small conf-status", role: "status", "aria-live": "polite", hidden: "hidden" });
     if (confLast && Date.now() - confLast.at < 120000) { confStatusEl.textContent = confLast.text; confStatusEl.className = "notice small conf-status" + (confLast.bad ? " bad" : " ok"); confStatusEl.hidden = false; }
     body.appendChild(confStatusEl);
-    body.appendChild(h("p", { class: "small muted", role: "note", text: "Client names, case facts, case numbers, court papers and contracts are allowed here. Never upload medical records, ID documents, account numbers, logins or biometric data: share those with a secure link from your own storage. DELA's AI never reads anything here." }));
+    body.appendChild(h("p", { class: "small muted", role: "note", text: "Client names, case facts, case numbers, court papers and contracts are allowed here. Never upload medical records, ID documents, account numbers, logins or biometric data: share those with a secure link from your own storage. Dela AI never reads anything here." }));
     if (v.login_needed) { body.appendChild(confCodeBox(reload, v.login_hours)); return; }
     if (v.ack_needed) {
       var ack = h("input", { type: "checkbox" });
@@ -15847,7 +15847,7 @@
     }
     // Secure document links
     var links = h("div", { class: "conf-section" }, h("h3", { text: "Secure document links" }),
-      h("p", { class: "small muted", text: "Sensitive documents must be shared using a link from your own storage (Google Drive, Dropbox, OneDrive, Box, ShareFile, Clio, NetDocuments). Do not upload them here. DELA never opens these links. When a link expires, turn off sharing in your own storage too." }));
+      h("p", { class: "small muted", text: "Sensitive documents must be shared using a link from your own storage (Google Drive, Dropbox, OneDrive, Box, ShareFile, Clio, NetDocuments). Do not upload them here. Dela AI never opens these links. When a link expires, turn off sharing in your own storage too." }));
     body.appendChild(links);
     if (att && !st.ended) links.appendChild(confLinkForm(a.id, v, reload));
     if (!v.links.length) links.appendChild(h("p", { class: "small muted", text: "No links yet." }));
@@ -15905,7 +15905,7 @@
     }
   }
   function confCodeBox(reload, hours) {
-    var box = h("div", null, h("p", { text: "For your security, DELA emails you a 6-digit code before it opens this area. Once you enter it, it works for " + (hours || 12) + " hours." }));
+    var box = h("div", null, h("p", { text: "For your security, Dela AI emails you a 6-digit code before it opens this area. Once you enter it, it works for " + (hours || 12) + " hours." }));
     var code = h("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", "aria-label": "6-digit code", placeholder: "6-digit code", style: "max-width:140px" });
     var openB = h("button", { class: "blue small", type: "button" }, "Open");
     var sendB = h("button", { class: "ghost small", type: "button" }, "Email me a code");
@@ -16067,7 +16067,7 @@
     box.appendChild(hd);
     o.lines.forEach(function (l) { box.appendChild(egLine(l[0], egMoney(r, l[1]))); });
     box.appendChild(egLine("Total charged now", egMoney(r, total), "strong"));
-    var how = h("p", { class: "small", id: "eg-review-how", style: "margin:10px 0 0", text: a.saved_payment ? "Paid with your saved payment method. Checking which one..." : "You pay on Stripe's secure page. DELA never sees your card or bank details." + (r.stripe_test ? TEST_CARD_NOTE : "") });
+    var how = h("p", { class: "small", id: "eg-review-how", style: "margin:10px 0 0", text: a.saved_payment ? "Paid with your saved payment method. Checking which one..." : "You pay on Stripe's secure page. Dela AI never sees your card or bank details." + (r.stripe_test ? TEST_CARD_NOTE : "") });
     box.appendChild(how);
     box.appendChild(h("p", { class: "small", style: "margin:6px 0 0", text: o.after }));
     if (o.extra) box.appendChild(o.extra);
@@ -16291,7 +16291,7 @@
     return h("div", null,
       h("p", { text: (theirSigned ? "The other person signed version " + a.version + ". " : "") + "Read the agreement below. If it is right, sign it here. If not, propose changes." }),
       commitmentSummary(r, false),
-      field("Your full name", name, "Your typed name is your signature. DELA records it with the time, this version and its fingerprint."),
+      field("Your full name", name, "Your typed name is your signature. Dela AI records it with the time, this version and its fingerprint."),
       h("label", { style: "display:flex;gap:8px;font-weight:400;margin:8px 0" }, ok, h("span", { text: "I have read version " + a.version + " of this agreement and I sign it electronically." })),
       rec ? h("label", { style: "display:flex;gap:8px;font-weight:400;margin:8px 0" }, rec, h("span", { text: "Charge this payment method each month on my billing day until I or the freelancer cancel." })) : null,
       h("div", { class: "row" }, go));
@@ -16341,7 +16341,7 @@
     if (r.role === "attorney" && !r.monthly && ["signing", "signed", "active"].indexOf(agSt) >= 0) c.appendChild(helperButton("acceptance_criteria", "✦ Improve acceptance criteria", function () { return { agreement_id: r.agreement.id }; }, {
       render: function (out, y) {
         var ms = y.milestones || [];
-        if (!ms.length) { out.appendChild(h("p", { style: "margin:0", text: "DELA found nothing to improve." })); return; }
+        if (!ms.length) { out.appendChild(h("p", { style: "margin:0", text: "Dela AI found nothing to improve." })); return; }
         ms.forEach(function (m) { out.appendChild(h("div", { style: "margin:6px 0" }, h("b", { text: "Milestone " + m.seq + ": " }), h("span", { text: m.deliverables }), m.why ? h("div", { class: "small muted", text: m.why }) : null)); });
         out.appendChild(h("p", { class: "small", text: "Using them starts a new version of the agreement. Both of you sign it before it applies." }));
         function useIt() { eng.suggestDeliverables = {}; ms.forEach(function (m) { eng.suggestDeliverables[m.seq] = m.deliverables; }); eng.editing = true; draw(); }
@@ -16350,8 +16350,8 @@
     c.appendChild(h("h3", null, D.term("Fees", "platform_fee")));
     c.appendChild(h("ul", null, (r.fee_lines || []).map(function (l) { return h("li", { text: l }); })));
     if (["draft", "sent", "signing"].indexOf((r.agreement || {}).status) < 0) c.appendChild(h("p", { class: "small muted", text: "These are the amounts agreed at signing. What was actually paid, refunded and paid out is listed under Payments and on each milestone." }));
-    var rub = h("details", null, h("summary", { text: "Completion checklist (how DELA checks each milestone)" }),
-      h("p", { class: "small muted", text: "Agreed at signing. A score of " + ((b.limits || {}).pass_score || 90) + " or more with every required item met passes, then the attorney reviews it. DELA's check is not a legal review." }));
+    var rub = h("details", null, h("summary", { text: "Completion checklist (how Dela AI checks each milestone)" }),
+      h("p", { class: "small muted", text: "Agreed at signing. A score of " + ((b.limits || {}).pass_score || 90) + " or more with every required item met passes, then the attorney reviews it. Dela AI's check is not a legal review." }));
     (b.rubric || []).forEach(function (x) {
       rub.appendChild(h("p", { style: "margin:8px 0 2px;font-weight:700", text: "Milestone " + x.milestone_seq }));
       rub.appendChild(h("ul", null, (x.criteria || []).map(function (k) { return h("li", { text: k.text + " (" + k.weight + (k.required ? ", required" : "") + ")" }); })));
@@ -16361,7 +16361,7 @@
     var hist = h("details", null, h("summary", { text: "Versions and signatures" }));
     (r.versions || []).forEach(function (v) {
       var sig = (r.signatures || []).filter(function (s) { return s.version === v.version; }).map(function (s) { return (s.role === "attorney" ? "Attorney" : "Freelancer") + ": " + s.typed_name + ", " + D.dateTime(s.signed_at); });
-      hist.appendChild(h("p", { class: "small", text: "Version " + v.version + " (" + (v.by_me ? "you" : v.version === 1 ? "DELA" : "the other person") + ", " + D.dateTime(v.created_at) + ")" + (v.note ? ": " + v.note : "") + ". Fingerprint " + String(v.hash).slice(0, 12) + (sig.length ? ". Signed by " + sig.join("; ") : ". Not signed") }));
+      hist.appendChild(h("p", { class: "small", text: "Version " + v.version + " (" + (v.by_me ? "you" : v.version === 1 ? "Dela AI" : "the other person") + ", " + D.dateTime(v.created_at) + ")" + (v.note ? ": " + v.note : "") + ". Fingerprint " + String(v.hash).slice(0, 12) + (sig.length ? ". Signed by " + sig.join("; ") : ". Not signed") }));
     });
     c.appendChild(hist);
     return c;
@@ -16385,7 +16385,7 @@
     }
     var sugg = eng.suggestDeliverables || null; eng.suggestDeliverables = null;
     (b.milestones || []).forEach(function (m) { row(sugg && sugg[m.seq] ? Object.assign({}, m, { deliverables: sugg[m.seq] }) : m); });
-    if (sugg) c.appendChild(h("p", { class: "notice", text: "DELA's suggested deliverables are filled in below. Check them, then send the new version; nothing changes until you both sign." }));
+    if (sugg) c.appendChild(h("p", { class: "notice", text: "Dela AI's suggested deliverables are filled in below. Check them, then send the new version; nothing changes until you both sign." }));
     var s = b.scope || {};
     var inc = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Included" }), exc = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Not included" }), sch = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Schedule" });
     inc.value = s.included || ""; exc.value = s.excluded || ""; sch.value = s.schedule || "";
@@ -16456,7 +16456,7 @@
 
   function submissionBlock(r, m, s) {
     var b = h("div", { style: "border-top:1px solid var(--line);margin-top:8px;padding-top:8px" },
-      h("p", { class: "small" }, h("b", { text: "Submission " + s.n + ": " }), SUB_STATUS[s.status] || s.status, s.score !== null && s.score !== undefined ? " | DELA's score " + s.score + " of 100" : ""),
+      h("p", { class: "small" }, h("b", { text: "Submission " + s.n + ": " }), SUB_STATUS[s.status] || s.status, s.score !== null && s.score !== undefined ? " | Dela AI's score " + s.score + " of 100" : ""),
       h("p", { class: "small", style: "white-space:pre-wrap", text: s.statement }));
     (s.files || []).forEach(function (f) {
       if (f.gone) { b.appendChild(h("div", { class: "small muted", text: f.name + ": deleted after the time limit" })); return; }
@@ -16466,16 +16466,16 @@
           D.openTab(function () { return api.get("/deliverables/file?submission=" + s.id + "&file=" + f.file_id).then(engOk).then(function (x) { return x.url; }); }, engFail);
         } }, "Open"));
       if (r.role === "attorney" && !f.saved) row.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
-        api.post("/deliverables/save", { submission_id: s.id, file_id: f.file_id }).then(engOk).then(function () { engReload("Saved to your Files page. DELA's AI never reads files from a job."); }).catch(engFail);
+        api.post("/deliverables/save", { submission_id: s.id, file_id: f.file_id }).then(engOk).then(function () { engReload("Saved to your Files page. Dela AI never reads files from a job."); }).catch(engFail);
       } }, "Save to library"));
       b.appendChild(row);
     });
     if ((s.findings || []).length) {
-      var d = h("details", { open: s.status === "failed" }, h("summary", { text: "DELA's check, point by point" }));
+      var d = h("details", { open: s.status === "failed" }, h("summary", { text: "Dela AI's check, point by point" }));
       d.appendChild(h("ul", null, s.findings.map(function (f) {
         return h("li", { class: "small" }, h("b", { text: (f.met === "yes" ? "Met" : f.met === "no" ? "Missing" : "Could not tell") + (f.required ? " (required)" : "") + ": " }), f.text + (f.evidence ? ". Evidence: " + f.evidence : "") + (f.note ? ". " + f.note : ""));
       })));
-      d.appendChild(h("p", { class: "small muted", text: "DELA checks the submission against the agreed rubric. It does not decide whether legal work is correct; the attorney does." }));
+      d.appendChild(h("p", { class: "small muted", text: "Dela AI checks the submission against the agreed rubric. It does not decide whether legal work is correct; the attorney does." }));
       b.appendChild(d);
     }
     // Step 109c: the checklist items still open when this was submitted (a warning; it never blocked the submission)
@@ -16485,7 +16485,7 @@
     if (s.human_note) b.appendChild(h("p", { class: "small", text: "Lawfecta reviewer: " + s.human_note }));
     if (s.decision_note) b.appendChild(h("p", { class: "small", text: "Attorney: " + s.decision_note }));
     if (r.role === "freelancer" && s.status === "failed") b.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
-      if (!confirm("Ask a Lawfecta reviewer to look at it instead of DELA? The target is 5 business days.")) return;
+      if (!confirm("Ask a Lawfecta reviewer to look at it instead of Dela AI? The target is 5 business days.")) return;
       api.post("/milestones/human", { id: s.id }).then(engOk).then(function () { engReload("Sent to a Lawfecta reviewer."); }).catch(engFail);
     } }, "Ask for a human review"));
     if (r.role === "attorney" && s.status === "with_attorney") {
@@ -16549,15 +16549,15 @@
       });
       pick.value = "";
     });
-    var go = h("button", { class: "blue small", type: "button" }, "Submit for DELA's check");
+    var go = h("button", { class: "blue small", type: "button" }, "Submit for Dela AI's check");
     // Step 109c: required checklist items of this milestone still open: a warning first, never a block
     var warn = h("div", { class: "ck ck-warn", id: "eg-ck-warn-" + m.seq, role: "alert", hidden: true });
     function send() {
-      go.disabled = true; go.textContent = "DELA is checking it...";
+      go.disabled = true; go.textContent = "Dela AI is checking it...";
       api.post("/milestones/submit", { milestone_id: m.id, statement: st.value, files: files, request_id: req }).then(engOk).then(function (x) {
         var ckw = ckOn() && (x.checklist_warning || []).length ? " The attorney also sees the checklist items you left open." : "";
-        engReload((x.status === "with_attorney" ? "It passed DELA's check and is with the attorney." : x.status === "failed" ? "It did not pass DELA's check yet. See each point below." : "Sent to a Lawfecta reviewer, because DELA could not check it.") + ckw);
-      }).catch(function (e) { go.disabled = false; go.textContent = "Submit for DELA's check"; engFail(e); });
+        engReload((x.status === "with_attorney" ? "It passed Dela AI's check and is with the attorney." : x.status === "failed" ? "It did not pass Dela AI's check yet. See each point below." : "Sent to a Lawfecta reviewer, because Dela AI could not check it.") + ckw);
+      }).catch(function (e) { go.disabled = false; go.textContent = "Submit for Dela AI's check"; engFail(e); });
     }
     go.addEventListener("click", function () {
       var open = r ? ckOpenFor(r, m) : [];
@@ -16577,9 +16577,9 @@
       ckFocus(warn.querySelector("#eg-ck-warn-go-" + m.seq));
     });
     return h("div", { style: "border-top:1px solid var(--line);margin-top:8px;padding-top:8px" }, h("h3", { text: "Submit this milestone" }),
-      field("Completion statement", st, "Say what you did and anything still open. The attorney and DELA read this."),
+      field("Completion statement", st, "Say what you did and anything still open. The attorney and Dela AI read this."),
       h("label", { style: "display:flex;gap:8px;font-weight:400;margin:6px 0" }, tick, h("span", { text: "These files contain no medical records, ID documents, account numbers, logins or biometric data." })),
-      h("p", { class: "small muted", style: "margin:0 0 6px", text: "DELA's check reads your notes and checklist, never the files; the attorney reviews the files. Files uploaded on a job are deleted after a set time unless the attorney saves them to the firm's library." }),
+      h("p", { class: "small muted", style: "margin:0 0 6px", text: "Dela AI's check reads your notes and checklist, never the files; the attorney reviews the files. Files uploaded on a job are deleted after a set time unless the attorney saves them to the firm's library." }),
       field("Files (optional)", pick), list, h("div", { class: "row" }, go), warn);
   }
 
@@ -16713,7 +16713,7 @@
     return box;
   }
   function disputeAi(d, r, kind, out, use) {
-    D.clear(out); out.appendChild(h("p", { class: "small muted", text: "DELA is reading both sides..." }));
+    D.clear(out); out.appendChild(h("p", { class: "small muted", text: "Dela AI is reading both sides..." }));
     api.post("/disputes/ai", { id: d.id, agreement_id: r.agreement.id, kind: kind }).then(engOk).then(function (x) {
       D.clear(out);
       var p = h("div", { class: "soft", style: "margin-top:8px" }, D.aiLabel());
@@ -16725,7 +16725,7 @@
         p.appendChild(h("p", { text: "Suggested: " + D.money(x.release_cents) + " to the freelancer and " + D.money(x.refund_cents) + " back to the attorney. " + (x.why || "") }));
         if (use) p.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { use(x); } }, "Use suggestion"));
       }
-      p.appendChild(h("p", { class: "small muted", text: x.note + (x.credits ? " Used " + x.credits + " DELA action" + (x.credits === 1 ? "" : "s") + "." : "") }));
+      p.appendChild(h("p", { class: "small muted", text: x.note + (x.credits ? " Used " + x.credits + " Dela AI action" + (x.credits === 1 ? "" : "s") + "." : "") }));
       out.appendChild(p);
     }).catch(function (e) { D.clear(out); engFail(e); });
   }
@@ -16814,7 +16814,7 @@
       }).catch(function (e) { chk.disabled = false; engFail(e); });
     } }, "Check my payout status"));
     c.appendChild(note);
-    if (!short) c.appendChild(h("p", { class: "small muted", text: "You enter your bank details on Stripe's secure page. DELA never sees them." }));
+    if (!short) c.appendChild(h("p", { class: "small muted", text: "You enter your bank details on Stripe's secure page. Dela AI never sees them." }));
     return c;
   }
 
@@ -16904,8 +16904,8 @@
     appeal_time_over: "The time to appeal is over.", past_reviews_off: "Reviews from past clients are not open for your account yet.", bad_email: "Check the email address.",
     name_needed: "Type their name.", not_yourself: "Ask someone else: you cannot review yourself.", opted_out: "This person asked not to get review requests.",
     bench_off: "The bench is not open for your account yet.", firm_bench_business_only: "A firm bench comes with the Business plan.", owner_or_manager_only: "Only the firm owner or a manager can add to the firm bench.",
-    webhooks_off: "Webhooks are not open for your account yet.", https_only: "Use an address that starts with https://", private_address: "That address points inside a private network, so DELA cannot send to it.",
-    address_not_found: "DELA could not find that address. Check it.", port_not_allowed: "Use the standard https port (no :number in the address).", bad_url: "Check the address.",
+    webhooks_off: "Webhooks are not open for your account yet.", https_only: "Use an address that starts with https://", private_address: "That address points inside a private network, so Dela AI cannot send to it.",
+    address_not_found: "Dela AI could not find that address. Check it.", port_not_allowed: "Use the standard https port (no :number in the address).", bad_url: "Check the address.",
     choose_events: "Choose at least one event.", not_set_up: "Webhooks are not set up on this site yet.", link_not_valid: "This link is not valid.", link_expired: "This link has expired.",
     already_reviewed: "Thank you. This review was already sent.", bad_state: "Use the two-letter state of your license, for example TX.", bad_bar_number: "Check your bar number (letters, numbers and dashes).",
     confirm_needed: "Tick the box to confirm.", project_closed: "This engagement is complete, so its conversation is read only. Use your bench conversation to keep in touch.",
@@ -17110,7 +17110,7 @@
       D.clear(box);
       if (!b.on) { box.appendChild(h("p", { class: "notice", text: REV_ERR.bench_off })); return; }
       if ((b.suggestions || []).length) {
-        var sc = h("div", { class: "card" }, h("h2", { text: "DELA suggests from your bench" }));
+        var sc = h("div", { class: "card" }, h("h2", { text: "Dela AI suggests from your bench" }));
         b.suggestions.forEach(function (s) {
           sc.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;margin:6px 0" }, h("div", { class: "grow" }, h("b", { text: s.name }), h("div", { class: "small", text: (s.gig_title ? "For the gig \"" + s.gig_title + "\": " : s.playbook_title ? "For the document \"" + s.playbook_title + "\": " : "") + s.reason })),
             s.gig_id ? h("button", { class: "blue small", type: "button", onclick: function () {
@@ -17202,7 +17202,7 @@
     var box = h("div", { style: "border-top:1px solid var(--line);margin-top:10px;padding-top:6px" }, h("h3", { text: "Ask a past client for a review" }));
     c.appendChild(box);
     api.get("/reviews/past").then(function (p) {
-      box.appendChild(h("p", { class: "small muted", text: "For attorneys you worked for outside Lawfecta. DELA sends a short, neutral email; you cannot add a message, and there is no reward for reviewing. They confirm they are an attorney with their state and bar number. Up to " + p.per_month + " requests a month and " + p.max_total + " in total (used: " + p.used_this_month + " this month, " + p.used_total + " in total)." }));
+      box.appendChild(h("p", { class: "small muted", text: "For attorneys you worked for outside Lawfecta. Dela AI sends a short, neutral email; you cannot add a message, and there is no reward for reviewing. They confirm they are an attorney with their state and bar number. Up to " + p.per_month + " requests a month and " + p.max_total + " in total (used: " + p.used_this_month + " this month, " + p.used_total + " in total)." }));
       var name = h("input", { "aria-label": "Their name", placeholder: "Their name" }), email = h("input", { type: "email", "aria-label": "Their email", placeholder: "Their work email" });
       box.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, name, email, h("button", { class: "blue small", type: "button", onclick: function () {
         api.post("/reviews/past/request", { name: name.value, email: email.value }).then(engOk).then(function () { engReload("Request sent to " + email.value + "."); }).catch(revFail);
@@ -17228,7 +17228,7 @@
       api.get("/webhooks").then(function (w) {
         D.clear(c);
         c.appendChild(h("h2", { text: "Webhooks" }));
-        c.appendChild(h("p", { class: "small muted", text: "Send DELA events to your own tools (for example Zapier, Make or your own server). Each notice holds only an ID, the state, the time and a link back to DELA that needs your login: never document text, messages, files, card, bank or identity details. Each notice is signed so your system can check it came from DELA. Your plan allows " + (w.limit === null ? "any number of" : w.limit) + (w.limit === 1 ? " endpoint." : " endpoints.") }));
+        c.appendChild(h("p", { class: "small muted", text: "Send Dela AI events to your own tools (for example Zapier, Make or your own server). Each notice holds only an ID, the state, the time and a link back to Dela AI that needs your login: never document text, messages, files, card, bank or identity details. Each notice is signed so your system can check it came from Dela AI. Your plan allows " + (w.limit === null ? "any number of" : w.limit) + (w.limit === 1 ? " endpoint." : " endpoints.") }));
         (w.endpoints || []).forEach(function (e) {
           var STATUS = { active: e.over_limit ? "Over your plan's limit: not sending" : "Active", paused: e.paused_reason === "failures" ? "Paused after " + e.failures + " failed deliveries" : "Paused" };
           var box = h("div", { class: "card", style: "padding:10px;margin:6px 0" }, h("div", { class: "row" }, h("b", { class: "grow", style: "overflow-wrap:anywhere", text: e.url }), h("span", { class: "badge " + (e.status === "active" && !e.over_limit ? "ready" : "held"), text: STATUS[e.status] || e.status })),
@@ -17240,7 +17240,7 @@
             api.post("/webhooks/change", { id: e.id, action: action }).then(engOk).then(function (x) { if (x.secret) secretShown(x.secret); else D.toast(app, done); load(); }).catch(revFail);
           } }, label); }
           if (e.status === "active") row.appendChild(h("button", { class: "blue small", type: "button", onclick: function () {
-            api.post("/webhooks/test", { id: e.id }).then(engOk).then(function (x) { D.toast(app, x.sent ? "Test notice delivered (" + x.code + ")." : "The test notice did not arrive: " + String(x.error || x.code || "").split("_").join(" ") + ". DELA tries again later.", !x.sent); load(); }).catch(revFail);
+            api.post("/webhooks/test", { id: e.id }).then(engOk).then(function (x) { D.toast(app, x.sent ? "Test notice delivered (" + x.code + ")." : "The test notice did not arrive: " + String(x.error || x.code || "").split("_").join(" ") + ". Dela AI tries again later.", !x.sent); load(); }).catch(revFail);
           } }, "Send a test"));
           row.appendChild(e.status === "active" ? act("pause", "Pause", "Paused") : act("resume", "Resume", "Resumed"));
           row.appendChild(act("rotate", "Change the secret", ""));
@@ -17261,7 +17261,7 @@
         var url = h("input", { "aria-label": "Endpoint address (https)", style: "width:100%", placeholder: "Your https address" });
         var picks = (w.events || []).map(function (ev) { var cb = h("input", { type: "checkbox", value: ev, "aria-label": WH_WORDS[ev] || ev }); return [cb, h("label", { style: "display:flex;gap:6px;font-weight:400" }, cb, h("span", { text: WH_WORDS[ev] || ev }))]; });
         var req = newId();
-        c.appendChild(h("details", { open: !(w.endpoints || []).length }, h("summary", { text: "Add an endpoint" }), field("Address", url, "It must start with https://. DELA does not send to private network addresses."),
+        c.appendChild(h("details", { open: !(w.endpoints || []).length }, h("summary", { text: "Add an endpoint" }), field("Address", url, "It must start with https://. Dela AI does not send to private network addresses."),
           h("div", { style: "columns:2;margin:6px 0" }, picks.map(function (x) { return x[1]; })),
           h("button", { class: "blue small", type: "button", onclick: function () {
             api.post("/webhooks/add", { url: url.value, events: picks.filter(function (x) { return x[0].checked; }).map(function (x) { return x[0].value; }), request_id: req }).then(engOk).then(function (x) {
@@ -17271,7 +17271,7 @@
       }).catch(function (e) { D.clear(c); c.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
     }
     function secretShown(s) {
-      var el = h("div", { class: "drawer", role: "dialog", "aria-label": "Signing secret" }, h("h2", { text: "Your signing secret" }), h("p", { text: "Copy it now and store it in your own system. DELA will not show it again." }),
+      var el = h("div", { class: "drawer", role: "dialog", "aria-label": "Signing secret" }, h("h2", { text: "Your signing secret" }), h("p", { text: "Copy it now and store it in your own system. Dela AI will not show it again." }),
         h("input", { value: s, readonly: true, style: "width:100%", "aria-label": "Signing secret" }),
         h("p", { class: "small muted", text: "Each notice has a DELA-Signature header: t=time,v1=HMAC-SHA256 of \"time.body\" with this secret. Ignore notices older than 5 minutes, and use the DELA-Event-Id header to skip repeats." }),
         h("button", { class: "blue small", type: "button", onclick: function () { try { navigator.clipboard.writeText(s); D.toast(app, "Copied"); } catch (e) { /* select it by hand */ } } }, "Copy"));
@@ -17317,12 +17317,12 @@
   var DOC_TYPE_WORDS = { policy: "Policy", workflow: "Workflow", sop: "SOP", playbook: "Playbook", checklist: "Checklist" };
   var DOC_ERR = {
     checks_failing: "This is blocked until every step has exactly one Accountable (A) and every judgment step is flagged \"Attorney decides\". See the quality panel.",
-    firm_profile_needed: "Fill in your firm profile first. DELA asks it once.", documents_off: "The document standard is not open for your account yet.", name_needed: "Give the process a name.",
+    firm_profile_needed: "Fill in your firm profile first. Dela AI asks it once.", documents_off: "The document standard is not open for your account yet.", name_needed: "Give the process a name.",
     choose_firm_size: "Choose your firm size.", attorney_role_needed: "Keep at least one attorney role.", not_in_firm: "That person is not in your firm. Choose a firm member or type an email.",
     bad_email: "Check the email address.", owner_or_manager_only: "Only the firm owner or a manager can change the firm profile.", type_not_for_gigs: "Only SOPs and Workflows can become a Flex Gig. Attach Policies and Playbooks to a gig as reference instead.",
     no_freelancer_steps: "No step in this workflow has the freelancer role as R (Responsible), so there is nothing to hand over. Set R for the freelancer role in the RACI grid.",
-    reference_policies_and_playbooks: "Only Policies and Playbooks can be attached as reference.", not_a_document: "This is an older playbook. DELA converts it to a document soon.",
-    fix_by_hand: "DELA cannot fix this one for you. Change it in the document.", waiting_for_attorney: "The work waits for the attorney's decision on a step. Submit after they approve it.",
+    reference_policies_and_playbooks: "Only Policies and Playbooks can be attached as reference.", not_a_document: "This is an older playbook. Dela AI converts it to a document soon.",
+    fix_by_hand: "Dela AI cannot fix this one for you. Change it in the document.", waiting_for_attorney: "The work waits for the attorney's decision on a step. Submit after they approve it.",
     attorney_decision_needed: "Every \"Attorney decides\" step needs the attorney's approval before the last milestone is submitted.",
   };
 
@@ -17380,11 +17380,11 @@
       }).catch(function (e) { go.disabled = false; pbFail(e); });
     });
     host.appendChild(h("div", { class: "card" }, h("h2", { text: "Your firm profile for documents" }),
-      h("p", { class: "small muted", text: "DELA uses these facts in every document, so you enter them once. Roles, never people's names, go in documents; who holds each role gets its review reminders." }),
+      h("p", { class: "small muted", text: "Dela AI uses these facts in every document, so you enter them once. Roles, never people's names, go in documents; who holds each role gets its review reminders." }),
       f.can_edit === false ? h("p", { class: "notice", text: DOC_ERR.owner_or_manager_only }) : null,
       f.can_edit === false ? null : (function () {
         var desc = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Describe your firm", placeholder: "For example: three attorneys doing family law in Texas state courts; we use Clio and Microsoft 365" });
-        return h("div", null, field("Describe your firm (optional)", desc, "A sentence or two. DELA fills in the boxes below from it; you check them and save."),
+        return h("div", null, field("Describe your firm (optional)", desc, "A sentence or two. Dela AI fills in the boxes below from it; you check them and save."),
           helperButton("describe_firm", "✦ Help me describe my firm", function () { return { text: desc.value }; }, { field: function (x) {
             if (x.field === "size") return size; if (x.field === "practice_areas") return areas; if (x.field === "jurisdictions") return juris;
             return String(x.field).indexOf("sys:") === 0 ? sys[x.field.slice(4)] || null : null; } }));
@@ -17399,7 +17399,7 @@
     libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", onclick: loadLibrary }, "← Library")));
     libEl.appendChild(h("h1", { text: "New document" }));
     // Step 45: started from "Create a draft from this chat". The notice stays on every step of the flow.
-    if (DOC.chat) libEl.appendChild(h("p", { class: "notice", id: "doc-from-chat", role: "note" }, "From your chat \"" + DOC.chat.title + "\". DELA drafts from the chat. On the \"About this process\" step, the chat is in the box \"What you described, and anything you already have (optional)\", where you can take out anything DELA should not use. The draft stays linked to the chat. Nothing is approved or shared. ",
+    if (DOC.chat) libEl.appendChild(h("p", { class: "notice", id: "doc-from-chat", role: "note" }, "From your chat \"" + DOC.chat.title + "\". Dela AI drafts from the chat. On the \"About this process\" step, the chat is in the box \"What you described, and anything you already have (optional)\", where you can take out anything Dela AI should not use. The draft stays linked to the chat. Nothing is approved or shared. ",
       h("button", { class: "linkish", type: "button", onclick: function () { DOC.chat = null; newDocument(); } }, "Do not use the chat")));
     var host = h("div", null, h("p", { class: "muted", text: "Loading..." }));
     libEl.appendChild(host);
@@ -17431,9 +17431,9 @@
         var others = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:8px", hidden: true }, ["sop", "workflow", "playbook", "policy"].filter(function (t) { return t !== sg.type; }).map(function (t) {
           return h("button", { class: "ghost small", type: "button", title: st.types[t].line, onclick: function () { use(t, null, sg); } }, st.types[t].label);
         }));
-        out.appendChild(h("div", { class: "card soft", id: "lib-suggest" }, h("h3", { style: "margin-top:0", text: "DELA suggests: " + sg.label }),
+        out.appendChild(h("div", { class: "card soft", id: "lib-suggest" }, h("h3", { style: "margin-top:0", text: "Dela AI suggests: " + sg.label }),
           h("p", { text: sg.reason }),
-          starter ? h("p", { class: "small", text: "It matches a common process, \"" + starter.title + "\", so DELA starts from it." }) : null,
+          starter ? h("p", { class: "small", text: "It matches a common process, \"" + starter.title + "\", so Dela AI starts from it." }) : null,
           h("p", { class: "small muted", text: "Category: " + sg.group + "." }),
           h("div", { class: "row", style: "flex-wrap:wrap" },
             h("button", { class: "blue", type: "button", onclick: function () { use(sg.type, starter, sg); } }, "Use this"),
@@ -17485,7 +17485,7 @@
     var timing = h("input", { "aria-label": "Deadline or time target", style: "width:100%", placeholder: "For example: within 1 business day of the request" });
     var att = h("textarea", { rows: 2, style: "width:100%", "aria-label": "Steps the attorney must decide or approve" });
     var wrong = h("textarea", { rows: 2, style: "width:100%", "aria-label": "What goes wrong today (optional)" });
-    var paste = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Paste an existing checklist, email or old SOP (optional)", placeholder: "DELA removes client names, case numbers, passwords and account numbers before drafting." });
+    var paste = h("textarea", { rows: 3, style: "width:100%", "aria-label": "Paste an existing checklist, email or old SOP (optional)", placeholder: "Dela AI removes client names, case numbers, passwords and account numbers before drafting." });
     // From "What would you like to document?": the description goes with the answers, so DELA drafts from it
     if (flow.describe) paste.value = flow.describe;
     if (DOC.chat) { paste.value = DOC.chat.text; paste.rows = 8; }
@@ -17501,14 +17501,14 @@
         if (!fileWrap.children.length) fileWrap.appendChild(h("span", { class: "muted", text: "No ready files. Upload on the Files page first." }));
       }).catch(pbFail);
     } }, "Use a file from your Files");
-    var go = h("button", { class: "blue", type: "button" }, "Draft it with DELA");
+    var go = h("button", { class: "blue", type: "button" }, "Draft it with Dela AI");
     var status = h("span", { class: "small muted", role: "status" });
     var srcProb = h("div");
     var req = newId();
     var picked = function (box) { return [].slice.call(box.querySelectorAll("input:checked")).map(function (x) { return x.value; }); };
     go.addEventListener("click", function () {
       if (!name.value.trim()) { D.toast(app, DOC_ERR.name_needed, true); return; }
-      go.disabled = true; status.textContent = "DELA is drafting to your firm's standard and checking its own work. This takes about a minute.";
+      go.disabled = true; status.textContent = "Dela AI is drafting to your firm's standard and checking its own work. This takes about a minute.";
       api.post("/documents/draft", Object.assign({ org_id: lib.org, type: flow.type, type_agreed: !!flow.agreed, starter_id: s0.id || "", lifecycle: s0.lifecycle || flow.lifecycle || "", request_id: req, file_ids: files, text: paste.value, from_chat: DOC.chat ? DOC.chat.id : undefined,
         answers: { name: name.value, trigger: trig.value, done: done.value, roles: picked(rolesBox), systems: picked(sysBox), timing: timing.value, attorney_steps: att.value, problems: wrong.value } }, lib2DraftFields(true))).then(function (r) {
         go.disabled = false; status.textContent = "";
@@ -17526,7 +17526,7 @@
     host.appendChild(h("div", { class: "card" }, h("h2", { text: "About this process" }),
       h("p", { class: "small muted", text: "Only the name is needed. Anything you skip shows in the quality panel, so you can add it later." }), aiNotice(),
       field("Process name", name), field("What starts it", trig), field("What done looks like", done), field("Which roles touch it", rolesBox), field("Which systems it uses", sysBox),
-      field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, DELA adds a field for the rule's link and a date to verify it."),
+      field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, Dela AI adds a field for the rule's link and a date to verify it."),
       field("Steps you must personally decide or approve", att), field("What goes wrong today (optional)", wrong),
       h("details", { open: !!(flow.describe || DOC.chat) }, h("summary", { text: flow.describe || DOC.chat ? "What you described, and anything you already have (optional)" : "Rewrite something you already have (optional)" }), paste, h("div", { class: "row" }, pickFiles), fileWrap),
       lib2DraftLine(), srcProb,
@@ -17572,8 +17572,8 @@
   var auto = { open: null };
   var FREQ_WORDS = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", quarterly: "Quarterly" };
   var AUTO_ERR = {
-    automate_off: "Automate or delegate is not open for your account yet.", not_approved: "Approve this document first. DELA reviews the approved version.",
-    no_steps: "This document has no numbered steps for DELA to review. Automate or delegate works on SOPs and Workflows with steps.",
+    automate_off: "Automate or delegate is not open for your account yet.", not_approved: "Approve this document first. Dela AI reviews the approved version.",
+    no_steps: "This document has no numbered steps for Dela AI to review. Automate or delegate works on SOPs and Workflows with steps.",
     not_allowed: "Only the document's administrators and editors can do that.", bad_minutes: "Type how long it takes as minutes, from 1 to 6000.",
     steps_not_delegable: "Choose some steps, not all of them, and none that need an attorney's decision or legal judgment.",
     attorney_approves: "An attorney approves the SOP and posts the gig. Ask the supervising attorney to open this page.",
@@ -17600,7 +17600,7 @@
       card.removeChild(card.lastChild);
       if (r.on === false) { card.remove(); return; }
       if (!r.ok) { card.appendChild(h("p", { class: "muted", role: "status", text: "The suggestions could not be loaded for this document (" + (r.reason || "no answer") + ")." })); return; }
-      card.appendChild(h("p", { class: "small muted", text: "DELA matched this document's practice area and the tools its steps name with match-ready freelancers. Start a chat to ask about fit, or turn the document into a gig and invite them. Nobody is hired here." }));
+      card.appendChild(h("p", { class: "small muted", text: "Dela AI matched this document's practice area and the tools its steps name with match-ready freelancers. Start a chat to ask about fit, or turn the document into a gig and invite them. Nobody is hired here." }));
       if (!r.people.length) { card.appendChild(h("p", { class: "muted", text: "No match-ready freelancer fits this document yet. Search Talent for a wider look." })); card.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { goTab("talent"); } }, "Search Talent")); return; }
       r.people.forEach(function (p) {
         var chat = h("button", { class: "blue small", type: "button" }, "Start a chat");
@@ -17625,35 +17625,35 @@
           return h("option", { value: k, text: FREQ_WORDS[k], selected: st.review && st.review.frequency === k });
         })));
         var mins = h("input", { type: "number", min: "1", max: "6000", step: "1", "aria-label": "How long does it take each time?", placeholder: "Minutes (optional)", value: st.review && st.review.minutes ? String(st.review.minutes) : "" });
-        var boxes = h("div", { class: "row", style: "flex-wrap:wrap" }, field("How often does this run?", freq), field("How long does it take each time?", mins, "In minutes. Leave both empty and DELA estimates."));
+        var boxes = h("div", { class: "row", style: "flex-wrap:wrap" }, field("How often does this run?", freq), field("How long does it take each time?", mins, "In minutes. Leave both empty and Dela AI estimates."));
         if (!st.review) {
           if (st.dismissed) { card.remove(); return; }
-          card.appendChild(h("p", { text: "DELA can find steps in this document to automate or hand to a freelancer." }));
+          card.appendChild(h("p", { text: "Dela AI can find steps in this document to automate or hand to a freelancer." }));
           if (st.out_of_date) card.appendChild(h("p", { class: "small muted", text: "The last review was for an older version. This approved version needs its own review." }));
           card.appendChild(boxes);
           var go = h("button", { class: "blue", type: "button" }, "✦ Find what to automate or delegate");
           go.addEventListener("click", function () {
-            go.disabled = true; go.textContent = "DELA is reviewing the steps...";
+            go.disabled = true; go.textContent = "Dela AI is reviewing the steps...";
             api.post("/automate/review", { playbook_id: pid, frequency: freq.value, minutes: mins.value ? Number(mins.value) : null }).then(function (x) {
               if (!x.ok) throw x;
-              cardSay("automate", (x.review.recommendations || []).length ? "DELA found " + x.review.recommendations.length + " to look at." : "DELA found nothing to automate or delegate in this document.");
+              cardSay("automate", (x.review.recommendations || []).length ? "Dela AI found " + x.review.recommendations.length + " to look at." : "Dela AI found nothing to automate or delegate in this document.");
               load();
             }).catch(function (e) { go.disabled = false; go.textContent = "✦ Find what to automate or delegate"; cardSay("automate", e && e.reason ? autoErr(e) : D.errorText(e && e.message), true); });
           });
           card.appendChild(h("div", { class: "row" }, go, h("a", { href: "#", class: "small", style: "margin-left:12px", onclick: function (ev) {
             ev.preventDefault(); api.post("/automate/dismiss", { playbook_id: pid, dismissed: true }).then(function () { card.remove(); }).catch(gigFail);
           } }, "Dismiss")));
-          card.appendChild(h("p", { class: "small muted", text: "Each review uses " + (me.side === "attorney" ? "your" : "the") + " DELA actions (or your own AI key) once for this approved version." }));
+          card.appendChild(h("p", { class: "small muted", text: "Each review uses " + (me.side === "attorney" ? "your" : "the") + " Dela AI actions (or your own AI key) once for this approved version." }));
         } else {
           var t = st.review.time || {};
-          card.appendChild(h("p", { class: "small muted", text: "DELA reviewed version " + st.review.version + ". " + (t.estimated ? "Time saved is estimated by DELA" + (t.frequency ? " (" + (FREQ_WORDS[t.frequency] || "").toLowerCase() + ", about " + t.minutes + " minutes each time)" : "") + ". Add your own numbers for a better estimate." : "Time saved uses your answers.") }));
+          card.appendChild(h("p", { class: "small muted", text: "Dela AI reviewed version " + st.review.version + ". " + (t.estimated ? "Time saved is estimated by Dela AI" + (t.frequency ? " (" + (FREQ_WORDS[t.frequency] || "").toLowerCase() + ", about " + t.minutes + " minutes each time)" : "") + ". Add your own numbers for a better estimate." : "Time saved uses your answers.") }));
           var upd = h("button", { class: "ghost small", type: "button" }, "Update time saved");
           upd.addEventListener("click", function () {
             api.post("/automate/review", { playbook_id: pid, frequency: freq.value, minutes: mins.value ? Number(mins.value) : null }).then(function (x) { if (!x.ok) throw x; cardSay("automate", "Time saved updated."); load(); })
               .catch(function (e) { cardSay("automate", autoErr(e), true); });
           });
           card.appendChild(h("div", { class: "row", style: "flex-wrap:wrap;align-items:flex-end" }, boxes, upd));
-          if (!(st.review.recommendations || []).length) card.appendChild(h("p", { class: "muted", text: "DELA found nothing to automate or delegate in this version." }));
+          if (!(st.review.recommendations || []).length) card.appendChild(h("p", { class: "muted", text: "Dela AI found nothing to automate or delegate in this version." }));
           else {
             // One line that says where things stand (UX review D02)
             var recs = st.review.recommendations, handed = recs.filter(function (x) { return (st.delegations || []).some(function (d) { return d.rec_id === x.id; }); }).length;
@@ -17664,7 +17664,7 @@
               h("div", { class: "row" }, h("span", { class: "badge " + (r.kind === "delegate" ? "ready" : ""), text: r.kind === "delegate" ? "Delegate" : "Automate" }), h("b", { class: "grow", text: " " + r.title }),
                 r.partner ? h("span", { class: "badge", text: "Lawfecta partner" }) : null),
               h("div", { class: "small", text: stepsText(r.steps) + (r.why ? ". " + r.why : "") }),
-              h("div", { class: "small", text: "Estimated time saved: " + hoursText(r.hours_month) + (t.estimated ? " (estimated by DELA)" : " (from your numbers)") }));
+              h("div", { class: "small", text: "Estimated time saved: " + hoursText(r.hours_month) + (t.estimated ? " (estimated by Dela AI)" : " (from your numbers)") }));
             if (r.kind === "automate") row.appendChild(h("div", { class: "small", text: "Tool: " + r.tool + ". " + (r.in_firm ? "Already in your firm profile. " : "") + sentence(r.what_it_does) + (r.in_firm ? "" : sentence(r.tool_description)) }));
             else if ((r.skills || []).length) row.appendChild(h("div", { class: "small muted", text: "Skills: " + r.skills.join(", ") }));
             var acts = h("div", { class: "row", style: "margin-top:6px;flex-wrap:wrap" });
@@ -17752,7 +17752,7 @@
       // 2. The SOP
       var s2 = h("div");
       if (sop) s2.appendChild(h("p", { class: "small", text: "SOP: " + (sop.doc_id ? sop.doc_id + " " : "") + sop.title + " (" + (sop.status === "approved" ? "approved" : "draft") + "). It links back to " + (v.parent ? v.parent.title : "the document") + ", and the supervising attorney stays Accountable (A) on every step." }));
-      s2.appendChild(h("div", { class: "row" }, !sop ? h("button", { class: "blue small", type: "button", onclick: function () { post("/automate/delegation/sop", {}, "DELA drafted the SOP for just these steps."); } }, "Draft the SOP for these steps") : null,
+      s2.appendChild(h("div", { class: "row" }, !sop ? h("button", { class: "blue small", type: "button", onclick: function () { post("/automate/delegation/sop", {}, "Dela AI drafted the SOP for just these steps."); } }, "Draft the SOP for these steps") : null,
         sop ? h("button", { class: "ghost small", type: "button", onclick: function () { openPlaybook(sop.id); } }, "Open the SOP") : null));
       box.appendChild(section(2, "The SOP for just this task", stage, s2));
       // 3. KPIs
@@ -17765,7 +17765,7 @@
       done.value = k.done || "";
       var locked3 = sop && sop.status === "approved";
       [days, acc, chk, done].forEach(function (x) { x.disabled = locked3; });
-      var s3 = h("div", null, h("p", { class: "small muted", text: "These become the SOP's quality check and the rubric DELA's milestone check scores the gig against. No client information." }),
+      var s3 = h("div", null, h("p", { class: "small muted", text: "These become the SOP's quality check and the rubric Dela AI's milestone check scores the gig against. No client information." }),
         h("div", { class: "row" }, field("Turnaround (business days)", days), field("Accuracy target (%)", acc)), field("Quality checklist, one per line", chk), field("What done means", done));
       if (!locked3) s3.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
         var body = { kpis: { turnaround_days: Number(days.value), accuracy_pct: Number(acc.value), checklist: lines(chk.value), done: done.value }, stage: Math.max(stage, 4) };
@@ -17778,13 +17778,13 @@
       // 4. Self-check and approval
       var s4 = h("div");
       if (!sop) s4.appendChild(h("p", { class: "small muted", text: "Draft the SOP first (step 2)." }));
-      else if (sop.status === "approved") s4.appendChild(h("p", { class: "small", text: "Approved. DELA's self-check passed." }));
+      else if (sop.status === "approved") s4.appendChild(h("p", { class: "small", text: "Approved. Dela AI's self-check passed." }));
       else {
-        s4.appendChild(h("p", { class: "small", text: sop.blocking ? "DELA's self-check found " + sop.blocking + (sop.blocking === 1 ? " thing" : " things") + " to fix. Open the SOP to fix them." : "DELA's self-check passes." }));
+        s4.appendChild(h("p", { class: "small", text: sop.blocking ? "Dela AI's self-check found " + sop.blocking + (sop.blocking === 1 ? " thing" : " things") + " to fix. Open the SOP to fix them." : "Dela AI's self-check passes." }));
         if (v.can_approve) s4.appendChild(h("button", { class: "blue small", type: "button", onclick: function () { post("/automate/delegation/approve", {}, "The SOP is approved."); } }, "Approve the SOP"));
         else s4.appendChild(h("p", { class: "small muted", text: "An attorney approves the SOP and posts the gig." }));
       }
-      box.appendChild(section(4, "DELA's self-check and your approval", stage, s4));
+      box.appendChild(section(4, "Dela AI's self-check and your approval", stage, s4));
       // 5. The gig
       var b = v.budget || {}, s5 = h("div");
       var bmin = h("input", { type: "number", min: "0", step: "1", "aria-label": "Budget from ($)", value: String(Math.round((b.low_cents || 0) / 100)) });
@@ -17801,7 +17801,7 @@
         s5.appendChild(h("div", { class: "row" }, field("Budget from ($)", bmin), field("Budget to ($)", bmax), field("Deadline", dl)));
         var mk = h("button", { class: "blue small", type: "button" }, "Draft the gig");
         mk.addEventListener("click", function () {
-          mk.disabled = true; mk.textContent = "DELA is writing the public version...";
+          mk.disabled = true; mk.textContent = "Dela AI is writing the public version...";
           api.post("/automate/delegation/gig", { id: id, budget_min: bmin.value, budget_max: bmax.value, deadline: dl.value }).then(function (x) { if (!x.ok) throw x; gigLink(x.gig_id, "projects"); })
             .catch(function (e) { mk.disabled = false; mk.textContent = "Draft the gig"; fail(e); });
         });
@@ -17821,9 +17821,9 @@
   var setup = { open: null };
   var SETUP_STEPS = [
     ["profile", "Your profile and verification", "Your license and firm details, so you can hire."],
-    ["firm", "Teach DELA about your firm", "Practice areas, the systems you use and your roles. DELA reads this each time it writes for you, only for your firm."],
+    ["firm", "Teach Dela AI about your firm", "Practice areas, the systems you use and your roles. Dela AI reads this each time it writes for you, only for your firm."],
     ["playbook", "Your first document", "Import from Scribe, record a process, or start from a starter document. Then approve it."],
-    ["automate", "✦ Find what to automate or delegate", "DELA reviews an approved document and suggests steps to automate or hand to a freelancer."],
+    ["automate", "✦ Find what to automate or delegate", "Dela AI reviews an approved document and suggests steps to automate or hand to a freelancer."],
     ["gig", "Post your first gig", "From the delegated SOP, or any approved SOP or Workflow."],
     ["invite", "Invite freelancers", "From your gig's matches."],
   ];
@@ -17954,7 +17954,7 @@
       if (json === s.base && s.restored) { s.restored = null; var rn = libEl && libEl.querySelector("#dp-restored"); if (rn) rn.remove(); }
       if (s.stale) dpStaleBar();
       if (s.again) { s.again = false; dpKeep(); }
-    }).catch(function () { s.busy = false; dpSay("Not saved yet. DELA will try again when you type.", true); });
+    }).catch(function () { s.busy = false; dpSay("Not saved yet. Dela AI will try again when you type.", true); });
   }
   // Make what is on the screen a version. Resolves when there is nothing left to save.
   function dpCommit(note) {
@@ -18646,8 +18646,8 @@
       var all = !ro && nProp ? h("button", { class: "ghost small", type: "button", id: "basis-confirm-all", style: "margin-left:6px" }, "Confirm all " + nProp + (nProp === 1 ? " suggestion" : " suggestions")) : null;
       if (all) all.addEventListener("click", function () { d.steps.forEach(function (x) { if (x.basis === "proposed") x.basis = "said"; }); dpChanged(); });
       box.appendChild(h("p", { class: "notice", role: "note", id: "basis-summary" },
-        (nProp ? nProp + (nProp === 1 ? " " + word + " is" : " " + word + "s are") + " DELA's own suggestion that nobody at the firm has confirmed. " : "") +
-        (nUnk ? nUnk + (nUnk === 1 ? " " + word + " has" : " " + word + "s have") + " something DELA could not know. " : "") +
+        (nProp ? nProp + (nProp === 1 ? " " + word + " is" : " " + word + "s are") + " Dela AI's own suggestion that nobody at the firm has confirmed. " : "") +
+        (nUnk ? nUnk + (nUnk === 1 ? " " + word + " has" : " " + word + "s have") + " something Dela AI could not know. " : "") +
         (ro ? "Each one carries a tag." : "Read each one. Changing its words, or clicking \"Confirm\" on it, confirms it."), all));
     }
     var add = function (at) {
@@ -18852,7 +18852,7 @@
     var pr = lib.pb && lib.pb.prepared, P = lib.pb && lib.pb.playbook;
     if (!pr || !pr.prepared || !P) return null;
     var box = h("div", { class: "notice", role: "note", id: "doc-prepared" }, h("b", { text: "Prepared for you by Lawfecta from your public website" + (pr.source_host ? " (" + pr.source_host + ")" : "") + ". " }),
-      h("span", { text: "Check every step before you use it. Each step is marked \"DELA's suggestion\" until you confirm it, and nothing here is in use until you approve it. Change anything, or move it to the trash if it is not for you." }));
+      h("span", { text: "Check every step before you use it. Each step is marked \"Dela AI's suggestion\" until you confirm it, and nothing here is in use until you approve it. Change anything, or move it to the trash if it is not for you." }));
     if (pr.gig_suggested && (me.switches || {}).flex_gigs && can(4)) box.appendChild(h("div", { class: "row", style: "margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center" }, h("span", { text: "You approved it. To have a freelancer do this work, start a gig from it:" }),
       h("button", { class: "blue small", type: "button", id: "doc-prepared-gig", onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig")));
     return box;
@@ -18883,7 +18883,7 @@
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
     // Step 90b: an example Lawfecta put in the Library of a member who moved from the old website
     if (lib.pb.example && P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-example" }, h("b", { text: "Example from Lawfecta. " }),
-      h("span", { text: "Change it to fit your firm, or delete it. Each step is marked \"DELA's suggestion\" until you confirm it, and nothing here is in use until you approve it." })));
+      h("span", { text: "Change it to fit your firm, or delete it. Each step is marked \"Dela AI's suggestion\" until you confirm it, and nothing here is in use until you approve it." })));
     libEl.appendChild(h("div", { id: "dp-stale" }));
     if (s.restored && !s.stale) libEl.appendChild(h("p", { class: "notice", role: "status", id: "dp-restored" }, "Your changes from " + D.date(s.restored) + ", " + dpTime(s.restored) + " are back in the document. They become a version when you click Save or leave the document. ",
       h("button", { class: "linkish", type: "button", onclick: function () { api.post("/playbooks/working/discard", { id: P.id }).then(function () { lib.doc = null; lib.dp = null; openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Drop them")));
@@ -18893,7 +18893,7 @@
     else if (P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
       AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first change makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
-    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "DELA thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
+    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; dpThen(function () { changeType(t); }); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
       h("button", { class: "ghost small", type: "button", onclick: function () { lib.suggested = null; dpRedraw(); } }, "Keep " + DOC_TYPE_WORDS[d.type])));
     (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", text: n })); });
@@ -18948,7 +18948,7 @@
       if ((me.switches || {}).gig_categories && (d.type === "sop" || d.type === "workflow")) {
         var docCats = (lib.pb.categories || []).slice(), catNote = h("span", { class: "small muted", role: "status" });
         pd.appendChild(h("div", { class: "card", id: "doc-cats-card" }, h("h3", { style: "margin-top:0", text: "Category" }),
-          h("p", { class: "small muted", style: "margin-top:0", text: "The kind of work this document describes. A gig made from it starts with these, and DELA matches freelancers who work in them." }),
+          h("p", { class: "small muted", style: "margin-top:0", text: "The kind of work this document describes. A gig made from it starts with these, and Dela AI matches freelancers who work in them." }),
           catField(docCats, can(3), function () {
             catNote.textContent = "Saving...";
             api.post("/playbooks/categories", { id: P.id, categories: docCats }).then(function (x) { if (!x || !x.ok) { catNote.textContent = failText(x || {}); return; } lib.pb.categories = x.categories; catNote.textContent = "Saved"; }).catch(function () { catNote.textContent = "Not saved. Try again."; });
@@ -18959,7 +18959,7 @@
       pd.appendChild(changeLogCard());
       if (edit) {
         var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
-        pd.appendChild(h("div", { class: "card" }, h("h3", { style: "margin-top:0", text: "Type" }), P.converted ? h("p", { class: "small", text: "DELA moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
+        pd.appendChild(h("div", { class: "card" }, h("h3", { style: "margin-top:0", text: "Type" }), P.converted ? h("p", { class: "small", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
           h("div", { class: "row" }, tsel, h("button", { class: "ghost small", type: "button", onclick: function () { if (tsel.value !== d.type) dpThen(function () { changeType(tsel.value); }); } }, "Change type"),
             P.converted ? h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right") : null)));
       }
@@ -19016,11 +19016,11 @@
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first save makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     if (P.converted) {
       var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
-      libEl.appendChild(h("div", { class: "notice ok" }, h("p", { style: "margin:0 0 6px", text: "DELA moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }),
+      libEl.appendChild(h("div", { class: "notice ok" }, h("p", { style: "margin:0 0 6px", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }),
         h("div", { class: "row" }, tsel, h("button", { class: "blue small", type: "button", onclick: function () { changeType(tsel.value); } }, "Change type"),
           h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right"))));
     }
-    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "DELA thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
+    if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; changeType(t); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
       h("button", { class: "ghost small", type: "button", onclick: function () { lib.suggested = null; drawDocument(); } }, "Keep " + DOC_TYPE_WORDS[d.type])));
     (lib.docNotices || []).forEach(function (n) { libEl.appendChild(h("p", { class: "notice ok", text: n })); });
@@ -19038,7 +19038,7 @@
     if ((me.switches || {}).gig_categories && (d.type === "sop" || d.type === "workflow") && lib.view !== "approved") {
       var docCats = (lib.pb.categories || []).slice(), catNote = h("span", { class: "small muted", role: "status" });
       libEl.appendChild(h("div", { class: "card", id: "doc-cats-card" }, h("h2", { style: "margin-top:0", text: "Category" }),
-        h("p", { class: "small muted", style: "margin-top:0", text: "The kind of work this document describes, from Lawfecta's categories. A gig made from it starts with these, and DELA matches freelancers who work in them." }),
+        h("p", { class: "small muted", style: "margin-top:0", text: "The kind of work this document describes, from Lawfecta's categories. A gig made from it starts with these, and Dela AI matches freelancers who work in them." }),
         catField(docCats, can(3), function () {
           catNote.textContent = "Saving...";
           api.post("/playbooks/categories", { id: P.id, categories: docCats }).then(function (x) {
@@ -19154,7 +19154,7 @@
     // The document itself, laid out as the export (no boxes, no Save buttons)
     if (AV.older) {
       // Fix (Stacey 2026-12-10): an approved version saved in the older format shows word for word, in its older layout
-      area.appendChild(h("p", { class: "notice", role: "note", id: "approved-older", text: "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version." }));
+      area.appendChild(h("p", { class: "notice", role: "note", id: "approved-older", text: "This approved version is in Dela AI's older format. The draft holds its words in the current format. Approve the draft to replace this version." }));
       var old = h("div", { id: "approved-body" });
       olderRead(old, AV.body);
       area.appendChild(old);
@@ -19196,7 +19196,7 @@
       var acts = [];
       if (fb.can_handle) {
         if (n.status === "open") {
-          var ask = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Ask DELA to suggest an edit");
+          var ask = h("button", { class: "ghost small ai-btn", type: "button" }, "✦ Ask Dela AI to suggest an edit");
           ask.addEventListener("click", function () {
             lib.chatSeed = "A freelancer who did this work said" + (n.step_no ? " about step " + n.step_no : "") + ": \"" + n.body + "\" Suggest an edit that makes this clear to someone new to the firm. Change nothing else.";
             lib.view = "chat"; openPlaybook(P.id, "chat");
@@ -19253,7 +19253,7 @@
     var card = h("div", { class: "card", id: "newcomer-card" });
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "Can someone new follow this?" }),
       !ck ? null : h("span", { class: "badge " + (ck.ready ? "ready" : "held"), id: "newcomer-badge", text: ck.ready ? "Ready for someone new" : list.length + (list.length === 1 ? " gap for someone new" : " gaps for someone new") })));
-    card.appendChild(h("p", { class: "small muted", text: "DELA reads this version as a freelancer who has never worked with your firm and lists what they would not know. It blocks nothing, and it does not confirm the document is legally correct. Each check uses a DELA action (or your own AI key)." }));
+    card.appendChild(h("p", { class: "small muted", text: "Dela AI reads this version as a freelancer who has never worked with your firm and lists what they would not know. It blocks nothing, and it does not confirm the document is legally correct. Each check uses a Dela AI action (or your own AI key)." }));
     if (!ck && st.out_of_date) card.appendChild(h("p", { class: "small", text: "This version has not been checked yet. An earlier version was." }));
     if (ck && ck.summary) card.appendChild(h("p", { id: "newcomer-summary", text: ck.summary }));
     var msg = h("p", { class: "small", role: "status", id: "newcomer-msg", style: "margin:6px 0 0" }), boxes = [];
@@ -19278,7 +19278,7 @@
     var runLabel = ck ? "✦ Check again" : "✦ Check as someone new";
     var run = h("button", { class: list.length ? "ghost small ai-btn" : "blue small ai-btn", type: "button", id: "newcomer-run" }, runLabel);
     run.addEventListener("click", function () {
-      run.disabled = true; run.textContent = "DELA is reading it as someone new..."; msg.textContent = "";
+      run.disabled = true; run.textContent = "Dela AI is reading it as someone new..."; msg.textContent = "";
       api.post("/documents/newcomer", { id: P.id }).then(function (r) { if (!r.ok) throw r; lib.doc = null; openPlaybook(P.id, lib.view); loadUsage(); })
         .catch(function (x) { fail(x, run, runLabel); });
     });
@@ -19287,7 +19287,7 @@
       var send = function (confirmed) {
         var answers = boxes.map(function (b, i) { return { i: i, text: b.value.trim() }; }).filter(function (a) { return a.text; });
         if (!answers.length) { msg.textContent = "Answer at least one question first."; return; }
-        fill.disabled = true; fill.textContent = "DELA is adding them..."; msg.textContent = ""; again.style.display = "none";
+        fill.disabled = true; fill.textContent = "Dela AI is adding them..."; msg.textContent = ""; again.style.display = "none";
         api.post("/documents/newcomer/fill", { id: P.id, answers: answers, confirm_no_client_info: confirmed === true }).then(function (r) {
           if (!r.ok) throw r;
           lib.doc = null; lib.docNotices = (r.notices || []).concat(["Your answers are in a new draft. Read it, then run the check again."]);
@@ -19342,7 +19342,7 @@
     if (openItems.length) qp.appendChild(helperButton("explain_findings", "✦ Explain these findings", function () { return { playbook_id: P.id }; }, { render: function (out, y) {
       var byId = {}; openItems.forEach(function (it) { byId[it.id] = it; });
       (y.items || []).forEach(function (x) { var it = byId[x.id]; if (it) out.appendChild(h("div", { style: "margin:6px 0" }, h("b", { text: it.label + ": " }), h("span", { text: x.explain }))); });
-      if (!(y.items || []).length) out.appendChild(h("p", { style: "margin:0", text: "DELA could not explain these. Read each item's own note above." }));
+      if (!(y.items || []).length) out.appendChild(h("p", { style: "margin:0", text: "Dela AI could not explain these. Read each item's own note above." }));
     } }));
     var draftEx = !!(lib.pb.approved && P.status !== "approved");
     var ex = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:6px" }, h("span", { class: "small", text: draftEx ? "Export this draft (marked DRAFT on every page): " : "Export: " }),
@@ -19472,7 +19472,7 @@
   }
 
   // Step 72: where a step comes from, said on the step. The firm confirms a suggestion by editing the step or choosing "Confirmed by the firm".
-  var BASIS = { said: ["Confirmed by the firm", "ready"], source: ["From a file or an approved document", "ready"], proposed: ["DELA's suggestion", "held"], unknown: ["Not known yet", "bad"] };
+  var BASIS = { said: ["Confirmed by the firm", "ready"], source: ["From a file or an approved document", "ready"], proposed: ["Dela AI's suggestion", "held"], unknown: ["Not known yet", "bad"] };
   function stepsEditor(d, ro) {
     var wf = d.type === "workflow";
     var box = h("div");
@@ -19481,8 +19481,8 @@
       var all = !ro && nProp ? h("button", { class: "ghost small", type: "button", id: "basis-confirm-all", style: "margin-left:6px" }, "Confirm all " + nProp + (nProp === 1 ? " suggestion" : " suggestions")) : null;
       if (all) all.addEventListener("click", function () { d.steps.forEach(function (x) { if (x.basis === "proposed") x.basis = "said"; }); drawDocument(); D.toast(app, "Marked as confirmed. Save to keep it."); });
       box.appendChild(h("p", { class: "notice", role: "note", id: "basis-summary" },
-        (nProp ? nProp + (nProp === 1 ? " step is" : " steps are") + " DELA's own suggestion that nobody at the firm has confirmed. " : "") +
-        (nUnk ? nUnk + (nUnk === 1 ? " step has" : " steps have") + " something DELA could not know. " : "") +
+        (nProp ? nProp + (nProp === 1 ? " step is" : " steps are") + " Dela AI's own suggestion that nobody at the firm has confirmed. " : "") +
+        (nUnk ? nUnk + (nUnk === 1 ? " step has" : " steps have") + " something Dela AI could not know. " : "") +
         (ro ? "Each one carries a tag. Open the draft to confirm or change them." : "Read each one. Changing a step's words, or choosing \"Confirmed by the firm\" on it, confirms it."), all));
     }
     var anyImg = (d.steps || []).some(function (x) { return (x.images || []).length; }) || Object.keys(d.section_images || {}).some(function (k) { return d.section_images[k].length; });
@@ -19654,7 +19654,7 @@
     var P0 = lib.pb.playbook || {};
     // Step 75: with the workspace on, proposed changes are compared and decided on one page in Ask DELA
     if (dwRoute()) {
-      area.appendChild(h("div", { class: "card", id: "sg-moved" }, h("p", { style: "margin:0 0 10px", text: plural(list.length, "proposed change") + (list.length === 1 ? " waits" : " wait") + ". Compare the wording before and after, and apply or reject each one, on the page \"Playbook Changes & Version Approval\" in Ask DELA." }),
+      area.appendChild(h("div", { class: "card", id: "sg-moved" }, h("p", { style: "margin:0 0 10px", text: plural(list.length, "proposed change") + (list.length === 1 ? " waits" : " wait") + ". Compare the wording before and after, and apply or reject each one, on the page \"Playbook Changes & Version Approval\" in Ask Dela AI." }),
         h("button", { class: "blue small", type: "button", id: "sg-open-dw", onclick: function () { dwOpen("changes", { chg: P0.id }); } }, "Review changes")));
       return;
     }
@@ -19759,7 +19759,7 @@
   Object.assign(DOC_ERR, {
     images_off: "Images are not open for your account yet.", policy_text_only: "Policies stay text only, so they have no images.", image_type: "Use a PNG or JPG image.",
     caption_needed: "Add a caption: what should the reader look at?", confirm_needed: "Tick the box to confirm the image has no client information, passwords or account numbers.",
-    image_refused: "That file is not a real PNG or JPG image, so DELA did not keep it.", images_review_needed: "This document is due for review. In \"Check images\", mark every image \"Still current\" or replace it, then approve.",
+    image_refused: "That file is not a real PNG or JPG image, so Dela AI did not keep it.", images_review_needed: "This document is due for review. In \"Check images\", mark every image \"Still current\" or replace it, then approve.",
     image_closed: "Images are hidden now that this engagement has ended.", fix_in_image_window: "Open the image to fix it.", storage_full: "Your firm's storage is full. Remove files you no longer need, or upgrade your plan.",
   });
   function imgCfg() { return (lib.pb && lib.pb.image_settings) || { on: false, max_mb: 5, per_step: 3, caption_max: 120, max_width_px: 2400 }; }
@@ -19863,7 +19863,7 @@
           dpOn() ? imgMoveSelect(list, i, onChange) : null) : null;
         var fig = h("figure", { class: "img-fig" + (edit ? " editable" : ""), draggable: edit && list.length > 1 ? "true" : "false", tabindex: edit ? "0" : null, "data-i": String(i) },
           tools, img, h("figcaption", { text: im.caption || (edit ? "No caption yet" : "") }),
-          fact.held ? h("p", { class: "small bad", text: "DELA's check thinks this image may show client information. Click Edit to blur it or confirm it shows none." }) : !fact.confirmed && fact.source ? h("p", { class: "small bad", text: "No client-data check yet. Click Edit to confirm it." }) : fact.source === "import" ? h("p", { class: "small muted", text: "Confirmed at import" }) : null);
+          fact.held ? h("p", { class: "small bad", text: "Dela AI's check thinks this image may show client information. Click Edit to blur it or confirm it shows none." }) : !fact.confirmed && fact.source ? h("p", { class: "small bad", text: "No client-data check yet. Click Edit to confirm it." }) : fact.source === "import" ? h("p", { class: "small muted", text: "Confirmed at import" }) : null);
         img.addEventListener("click", function () { if (img.src) imgFull(img.src, im.caption); });
         fig.addEventListener("click", function () { fig.classList.toggle("show-tools"); });
         fig.addEventListener("dragstart", function (e) { e.dataTransfer.setData("text/x-dela-img", String(i)); e.dataTransfer.effectAllowed = "move"; imgDrag = { list: list, i: i }; });
@@ -20008,7 +20008,7 @@
     toolsRow.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { var x = ops.pop(); if (x && x.flag !== undefined) delete blurred[x.flag]; paint(); } }, "Undo"));
     var flagBar = h("div", { class: "img-flagbar", hidden: true });
     var status = h("p", { class: "small muted", role: "status", style: "margin:4px 0" });
-    var heldNote = fact.held ? h("p", { class: "notice bad", text: "DELA's check thinks this image may show client information. Blur it, or confirm below that it shows none." }) : null;
+    var heldNote = fact.held ? h("p", { class: "notice bad", text: "Dela AI's check thinks this image may show client information. Blur it, or confirm below that it shows none." }) : null;
     var cap = h("input", { maxlength: String(cfg.caption_max), style: "width:100%", "aria-label": "Caption (what should the reader look at?)", value: o.existing ? o.existing.caption : o.caption || "" });
     var tick = h("input", { type: "checkbox", "aria-label": "This image contains no client information, passwords or account numbers." });
     var save = h("button", { class: "blue", type: "button", disabled: true }, "Save image");
@@ -20090,9 +20090,9 @@
         loadOcr().then(function (T) { return T.recognize(base, "eng", OCR_OPTS); }).then(function (res) {
           var words = ((res && res.data && res.data.words) || []).filter(function (w) { return w && w.bbox && w.text; });
           flags = ocrFlags(words);
-          status.textContent = flags.length ? "" : "DELA did not find anything that looks like client information. Check the image yourself before you save.";
+          status.textContent = flags.length ? "" : "Dela AI did not find anything that looks like client information. Check the image yourself before you save.";
           paint();
-        }).catch(function () { status.textContent = "DELA could not read the text in this image. Check it yourself for client information before you save."; });
+        }).catch(function () { status.textContent = "Dela AI could not read the text in this image. Check it yourself for client information before you save."; });
       };
       pic.onerror = function () { status.textContent = "This image could not be opened. Use a PNG or JPG image."; };
       pic.src = src;
@@ -20119,7 +20119,7 @@
         m.close();
         D.toast(app, o.inline ? "Saving the picture. It appears in the text in a few seconds." : "Saving the image. It appears under the step in a few seconds.");
         uploadDocImage(blob, jpeg ? "Screenshot.jpg" : "Screenshot.png", caption, flags.length, Object.keys(blurred).length, o.progress, !!o.inline).then(function (r) {
-          if (r.held) D.toast(app, "Saved. DELA's check thinks this image may show client information, so the document is blocked until you blur it or confirm it shows none.", true);
+          if (r.held) D.toast(app, "Saved. Dela AI's check thinks this image may show client information, so the document is blocked until you blur it or confirm it shows none.", true);
           else D.toast(app, "Image saved");
           o.onSaved(r.id, caption, { confirmed: !r.held, held: !!r.held });
         }).catch(function (e) { D.toast(app, imgErrText(e), true); });
@@ -20232,21 +20232,21 @@
   // goes. Built from the Ask DELA page's own parts (header, blue band, tinted cards, tags, the one dark red button).
   // The profile is saved through /profile/save, so every profile rule applies unchanged.
   var START_STEPS = [
-    ["Tell DELA about your work", "Paste your LinkedIn About or your resume, or write a few lines. DELA writes your profile from it."],
+    ["Tell Dela AI about your work", "Paste your LinkedIn About or your resume, or write a few lines. Dela AI writes your profile from it."],
     ["What you do", "Attorneys read this first. Check every word. Click anything to change it."],
     ["Your services and prices", "Attorneys search and compare by what you do and what it costs."],
-    ["When you can work", "This is how DELA matches you to work that fits your week."],
+    ["When you can work", "This is how Dela AI matches you to work that fits your week."],
     ["Get verified, and you are ready", "One check by the Lawfecta Team, and attorneys can find you."]];
   // Step 96b: the attorney's five screens (docs/briefs/step-96b-attorney-path.md)
   var START_STEPS_ATT = [
-    ["Tell DELA about your firm", "Write two or three sentences, or paste your firm's About text. DELA fills in the next screens from it."],
-    ["Your practice", "Freelancers and DELA's documents use these. You answer once: they show on your Profile and in your Library."],
-    ["What does your firm run on?", "Tap the tools you use. DELA names them in the steps it writes for your firm."],
-    ["What would you like off your desk?", "Pick one task. DELA writes the document for it now, with your own tools in the steps."],
+    ["Tell Dela AI about your firm", "Write two or three sentences, or paste your firm's About text. Dela AI fills in the next screens from it."],
+    ["Your practice", "Freelancers and Dela AI's documents use these. You answer once: they show on your Profile and in your Library."],
+    ["What does your firm run on?", "Tap the tools you use. Dela AI names them in the steps it writes for your firm."],
+    ["What would you like off your desk?", "Pick one task. Dela AI writes the document for it now, with your own tools in the steps."],
     ["Your first document is ready", "Read it, then choose what happens next."]];
   // Step 96c: the agency owner's six screens (docs/briefs/step-96c-agency-path.md)
   var START_STEPS_AG = [
-    ["Tell DELA about your agency", "Your agency's name and state, and a few lines about your team. DELA writes your agency's profile and your own from it."],
+    ["Tell Dela AI about your agency", "Your agency's name and state, and a few lines about your team. Dela AI writes your agency's profile and your own from it."],
     ["What your agency does", "Attorneys read this first on your agency's proposals. Check every word. Click anything to change it."],
     ["Your agency's services", "Attorneys compare agencies by what the team does and what it costs."],
     ["You, the owner", "Your own short profile, written from the same words, so nothing is typed twice."],
@@ -20511,13 +20511,13 @@
     var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(Math.max(ta.scrollHeight + 2, 60), 520) + "px"; };
     ta.addEventListener("input", function () { start.body[key] = ta.value; grow(); startTouch(); });
     setTimeout(grow, 0);
-    var again = o.field ? h("button", { class: "linkish st-ai", type: "button", id: id + "-ai" }, icon("sparkles"), " Rewrite with DELA") : null;
+    var again = o.field ? h("button", { class: "linkish st-ai", type: "button", id: id + "-ai" }, icon("sparkles"), " Rewrite with Dela AI") : null;
     if (again) again.addEventListener("click", function () {
       again.disabled = true;
       var was = again.lastChild ? again.lastChild.textContent : "";
-      if (again.lastChild) again.lastChild.textContent = " DELA is rewriting...";
+      if (again.lastChild) again.lastChild.textContent = " Dela AI is rewriting...";
       var back = function () { if (again.lastChild) again.lastChild.textContent = was; };
-      dwSay("DELA is rewriting " + label.toLowerCase() + ".");
+      dwSay("Dela AI is rewriting " + label.toLowerCase() + ".");
       api.post("/profile/draft", { field: o.field, notes: "", body: start.body }).then(function (r) {
         again.disabled = false; back();
         if (!r || r.ok === false) { D.toast(app, D.errorText(r && r.reason ? r.reason : "ai_failed"), true); return; }
@@ -20538,7 +20538,7 @@
         var un = h("button", { class: "linkish st-unrewrite", type: "button", id: id + "-undo" }, "Undo the rewrite");
         un.addEventListener("click", function () { ta.value = before; start.body[key] = before; if (key === "experience" && Array.isArray(r.software)) { start.body.software = toolsBefore; start.body.software_none = noneBefore; redrawTools(); } grow(); startTouch(); un.parentNode.removeChild(un); ta.focus(); dwSay("Your own text is back."); });
         again.parentNode.appendChild(un);
-        dwSay("DELA rewrote " + label.toLowerCase() + ". Check every word.");
+        dwSay("Dela AI rewrote " + label.toLowerCase() + ". Check every word.");
       }).catch(function (e) { again.disabled = false; back(); D.toast(app, D.errorText(e && e.message ? e.message : "ai_failed"), true); });
     });
     return h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: id, text: label }), again), ta, o.hint ? h("p", { class: "hsub st-hint", text: o.hint }) : null);
@@ -20703,13 +20703,13 @@
       // A second draft replaces what the member has already checked or changed: say so before it happens
       if ((b.headline || b.summary) && !start.redraft) {
         start.redraft = true;
-        status.textContent = "Your profile already has text. Drafting again replaces the headline, summary, experience, practice areas, tools and services on the next screens" + (start.freeLeft > 0 ? "." : ", and uses one DELA action.") + " Click \"Draft my profile\" again to go ahead.";
+        status.textContent = "Your profile already has text. Drafting again replaces the headline, summary, experience, practice areas, tools and services on the next screens" + (start.freeLeft > 0 ? "." : ", and uses one Dela AI action.") + " Click \"Draft my profile\" again to go ahead.";
         return;
       }
       start.redraft = false;
       start.busy = true;
       go.setAttribute("aria-busy", "true");
-      status.textContent = "DELA is reading what you wrote and drafting your profile. This takes up to a minute.";
+      status.textContent = "Dela AI is reading what you wrote and drafting your profile. This takes up to a minute.";
       api.post("/start/draft", { notes: notes.value, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
         start.busy = false; go.removeAttribute("aria-busy");
         // The member has moved on, or the page was left: nothing is changed under them
@@ -20722,7 +20722,7 @@
         start.freeLeft = Number(r.free_drafts_left) || 0;
         startApplyDraft(r.draft || {});
         start.confirm = false;
-        dwSay("DELA drafted your profile. Check every word on the next screens.");
+        dwSay("Dela AI drafted your profile. Check every word on the next screens.");
         startGo(2);
       }).catch(function (e) { start.busy = false; go.removeAttribute("aria-busy"); wrong(D.errorText(e && e.message ? e.message : "ai_failed")); });
     });
@@ -20732,7 +20732,7 @@
     return h("div", { class: "dw-first" },
       h("div", { class: "dw-first-top" },
         h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: START_STEPS[0][0] }), h("p", { text: START_STEPS[0][1] })), dwHeroArt()),
-        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What DELA writes for you" })),
+        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What Dela AI writes for you" })),
           h("ul", { class: "st-list" }, ["Your headline and summary", "Your practice areas and tools", "The services attorneys can hire you for", "Your experience, in a few lines"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
           h("p", { class: "hsub", text: "You check every word before attorneys see it." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your work" },
@@ -20740,7 +20740,7 @@
         startPhoto(),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your work" }), notes,
           start.notesFromListing ? h("p", { class: "hsub muted", id: "st-notes-from", text: "Your About text from your profile. Edit it, or draft your profile from it." }) : null,
-          h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: DELA takes contact details out of a profile." }),
+          h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details, and never ID numbers, account numbers or passwords. No phone number, email or links either: Dela AI takes contact details out of a profile." }),
           status,
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2); } }, "Skip this and fill in each screen myself")))),
       h("h2", { class: "dw-start-h", id: "st-ways-h", text: "Not sure where to start?" }),
@@ -20762,7 +20762,7 @@
     var tools = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool");
     none.addEventListener("change", function () { b.software_none = none.checked; if (none.checked) { b.software = []; var cur = (start.el && start.el.querySelector("#st-tools-add")) ? start.el.querySelector("#st-tools-add").closest(".st-part") : tools; var nt = startTags("st-tools", "Tools you use", "software", start.lists.tools, "Add a tool"); if (cur && cur.parentNode) cur.parentNode.replaceChild(nt, cur); tools = nt; } startTouch(); });
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
-      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("DELA could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" ") )) : null,
+      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("Dela AI could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" ") )) : null,
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-headline", text: "Headline" })), head),
       startArea("st-summary", "Summary", "summary", { rows: 5, field: "summary", ph: "Two or three sentences: what you do, for whom, and how you work." }),
       startArea("st-experience", "Experience", "experience", { rows: 4, field: "experience", ph: "One role or fact per line, newest first." }),
@@ -20823,7 +20823,7 @@
           return h("label", { class: "st-check" }, agree, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." }));
         })(),
         h("p", { class: "notice st-note", id: "st-agree-msg", role: "alert", hidden: true, text: "Tick the agreement to finish. Attorneys only see freelancers who have agreed to it." })),
-      dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport."),
+      dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. We never ask for ID documents or a passport."),
       h("p", { class: "hsub", text: "Clicking \"Finish\" saves your profile, asks for the check, and marks you as available for new work." }));
   }
   // A LinkedIn profile address in the one form the check accepts: https, the site, /in/ and the name. "" when it is not one.
@@ -20885,14 +20885,14 @@
         h("div", { class: "st-foot" }, h("button", { class: "blue dw-send st-go", type: "button", id: "st-see-gigs", onclick: function () { goTab("work"); } }, "See open gigs"),
           h("button", { class: "ghost", type: "button", id: "st-see-profile", onclick: function () { goTab("profile"); } }, miss.length ? "Finish my profile" : "See my profile")))),
       h("div", { class: "dw-side" }, h("section", { class: "card dw-next", "aria-labelledby": "st-next-h" }, h("h2", { id: "st-next-h", text: "What happens next?" }),
-        h("ul", { class: "st-list" }, [check === "verified" ? "Attorneys can see you in Talent now." : "Attorneys see you in Talent once your LinkedIn check has passed.", (me.checks || {}).send_while_checking && check !== "verified" ? "You can send proposals now. The attorney sees that your LinkedIn check is in progress." : null, "DELA shows you gigs that fit under Work.", "Sending proposals is free. A paid plan is needed only when you accept a job.", "Add a photo and your meeting hours on your Profile when you have a minute."].filter(Boolean).map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
+        h("ul", { class: "st-list" }, [check === "verified" ? "Attorneys can see you in Talent now." : "Attorneys see you in Talent once your LinkedIn check has passed.", (me.checks || {}).send_while_checking && check !== "verified" ? "You can send proposals now. The attorney sees that your LinkedIn check is in progress." : null, "Dela AI shows you gigs that fit under Work.", "Sending proposals is free. A paid plan is needed only when you accept a job.", "Add a photo and your meeting hours on your Profile when you have a minute."].filter(Boolean).map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })))));
   }
   function startDraw() {
     var el = start.el;
     if (!el) return;
     D.clear(el);
     el.appendChild(h("div", { class: "dw-head dw-head-ask" }, h("div", { class: "dw-head-row" }, h("span", { class: "dw-ico", "aria-hidden": "true" }, icon(start.att ? "library" : "profile")),
-      h("div", { class: "grow" }, h("h1", { style: "margin:0", text: "Get started" }), h("p", { class: "muted dw-sub", text: start.ag ? "Six short screens. DELA writes your agency's profile and your own from the same words; you check and continue." : start.att ? "Five short screens. DELA sets up your firm and writes your first document; you check and continue." : "Five short screens. DELA fills them in; you check and continue." })),
+      h("div", { class: "grow" }, h("h1", { style: "margin:0", text: "Get started" }), h("p", { class: "muted dw-sub", text: start.ag ? "Six short screens. Dela AI writes your agency's profile and your own from the same words; you check and continue." : start.att ? "Five short screens. Dela AI sets up your firm and writes your first document; you check and continue." : "Five short screens. Dela AI fills them in; you check and continue." })),
       h("div", { class: "row dw-head-acts", style: "gap:8px;flex-wrap:wrap" }, start.loaded && !start.done ? h("button", { class: "ghost", type: "button", id: "st-own", onclick: startOwn }, start.ag ? "I will set up my agency myself" : "I will fill in my profile myself") : null))));
     if (start.failed) { el.appendChild(h("p", { class: "notice", role: "alert", id: "st-failed", text: start.failed })); el.appendChild(h("button", { class: "blue", type: "button", onclick: function () { goTab("profile"); } }, "Open my Profile")); return; }
     if (start.step >= 6 && !start.ag) { el.appendChild(startDone()); if (start.focus) { start.focus = false; var hd = el.querySelector("#st-h"); if (hd) hd.focus(); } return; }
@@ -20948,7 +20948,7 @@
   }
   function attTool(name) { return start.tools.some(function (t) { return t.name.toLowerCase() === String(name).toLowerCase(); }); }
   var TOOL_ERR = { https_only: "Use the product's https address, for example https://www.example.com.", private_address: "That address is inside a private network. Paste the product's public website.",
-    tool_not_found: "DELA could not find that website. Check the address.", bad_url: "That does not look like a website address.", port_not_allowed: "Use the product's usual website address, without a port number.",
+    tool_not_found: "Dela AI could not find that website. Check the address.", bad_url: "That does not look like a website address.", port_not_allowed: "Use the product's usual website address, without a port number.",
     owner_or_manager_only: "Only the firm's owner or a manager can change the firm's tools." };
   function attWords(r) { return (r && (r.note || r.message)) || TOOL_ERR[r && r.reason] || D.errorText(r && r.reason ? r.reason : "server_error"); }
   // Save the tools, and with them the firm profile for documents. Resolves true when saved.
@@ -20977,30 +20977,30 @@
   // Shown on the path (screens 3 to 5) and on the Profile page ("Your firm's tools"). The reading runs on the server;
   // the page asks how it is going every few seconds while a tool is being read.
   var TOOL_NOTE = {
-    no_help_pages: "DELA could not find help pages for this one. Paste a link to its help site.",
-    help_unreachable: "DELA could not open that help site. Check the link, or paste another one.",
-    firm_cap: "DELA has read as many help pages as it can for your firm today. Click \"Read again\" tomorrow.",
-    free_used: "Your firm's free readings are used. Click \"Read again\" to read this one with your DELA actions.",
-    ai_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.", read_failed: "DELA could not finish its note this time. Click \"Read again\" in a few minutes.",
-    own_key_failed: "Your own AI key did not work, so DELA did not write its note. Check your key on the AI keys page, then click \"Read again\"."
+    no_help_pages: "Dela AI could not find help pages for this one. Paste a link to its help site.",
+    help_unreachable: "Dela AI could not open that help site. Check the link, or paste another one.",
+    firm_cap: "Dela AI has read as many help pages as it can for your firm today. Click \"Read again\" tomorrow.",
+    free_used: "Your firm's free readings are used. Click \"Read again\" to read this one with your Dela AI actions.",
+    ai_failed: "Dela AI could not finish its note this time. Click \"Read again\" in a few minutes.", read_failed: "Dela AI could not finish its note this time. Click \"Read again\" in a few minutes.",
+    own_key_failed: "Your own AI key did not work, so Dela AI did not write its note. Check your key on the AI keys page, then click \"Read again\"."
   };
   // Step 96b-3: a help site that turns automatic readers away, and a note from the Lawfecta Team's materials
   var TEAM_WORDS = "From the Lawfecta Team's materials";
-  function blockedLine(name) { return name + "'s help site does not let automatic readers in. The Lawfecta Team adds what DELA needs to know about it."; }
+  function blockedLine(name) { return name + "'s help site does not let automatic readers in. The Lawfecta Team adds what Dela AI needs to know about it."; }
   function toolsBusy(list) { return (list || []).some(function (t) { return t.read_state === "reading"; }); }
   function toolCovers(c) { c = (c || []).slice(0, 3); return c.length <= 1 ? c.join("") : c.slice(0, -1).join(", ") + " and " + c[c.length - 1]; }
   function toolLine(t) {
-    if (t.read_state === "reading") return "DELA is reading " + t.name + "'s help pages...";
-    if (t.read_state === "done" && t.from_team) return ((t.covers || []).length ? "Done: DELA knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: DELA knows how " + t.name + " works.") + " " + TEAM_WORDS + ".";
-    if (t.read_state === "done") return (t.covers || []).length ? "Done: DELA knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: DELA read " + t.name + "'s help pages.";
+    if (t.read_state === "reading") return "Dela AI is reading " + t.name + "'s help pages...";
+    if (t.read_state === "done" && t.from_team) return ((t.covers || []).length ? "Done: Dela AI knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: Dela AI knows how " + t.name + " works.") + " " + TEAM_WORDS + ".";
+    if (t.read_state === "done") return (t.covers || []).length ? "Done: Dela AI knows how " + t.name + " handles " + toolCovers(t.covers) + "." : "Done: Dela AI read " + t.name + "'s help pages.";
     if (t.read_state === "needs_you" && t.note === "blocked") return blockedLine(t.name);
-    if (t.read_state === "needs_you") return TOOL_NOTE[t.note] || (t.note ? "DELA could not read this one: " + D.errorText(t.note) : TOOL_NOTE.no_help_pages);
-    return start.reading ? "DELA reads this one when you click \"Continue\"." : "Not read yet.";
+    if (t.read_state === "needs_you") return TOOL_NOTE[t.note] || (t.note ? "Dela AI could not read this one: " + D.errorText(t.note) : TOOL_NOTE.no_help_pages);
+    return start.reading ? "Dela AI reads this one when you click \"Continue\"." : "Not read yet.";
   }
   function toolTag(t) { return t.read_state === "done" ? dwTag("Complete", "ready") : t.read_state === "needs_you" && t.note === "blocked" ? dwTag("The Team adds it", "off") : t.read_state === "needs_you" ? dwTag("Needs you", "held") : t.read_state === "reading" ? dwTag("Reading", "dw-blue") : dwTag("Not read yet", "off"); }
   function toolsSummary(list) {
     var d = (list || []).filter(function (t) { return t.read_state === "done"; }).length, n = (list || []).filter(function (t) { return t.read_state === "needs_you"; }).length, r = (list || []).filter(function (t) { return t.read_state === "reading"; }).length;
-    return [d ? "DELA learned " + d + (d === 1 ? " tool" : " tools") : "", r ? r + " still being read" : "", n ? n + " " + (n === 1 ? "needs" : "need") + " you" : ""].filter(Boolean).join("; ") + (d || r || n ? "." : "");
+    return [d ? "Dela AI learned " + d + (d === 1 ? " tool" : " tools") : "", r ? r + " still being read" : "", n ? n + " " + (n === 1 ? "needs" : "need") + " you" : ""].filter(Boolean).join("; ") + (d || r || n ? "." : "");
   }
   var toolPoll = { timer: null, until: 0 };
   function toolsWatch(seen) {
@@ -21034,14 +21034,14 @@
       api.post("/tools/help", { id: t.id, url: inp.value, request_id: newId() }).then(function (r) {
         go.disabled = false;
         if (!r || r.ok === false) { msg.textContent = r && r.reason === "free_used" ? TOOL_NOTE.free_used : attWords(r); inp.focus(); return; }
-        msg.textContent = "DELA is reading " + t.name + "'s help pages...";
+        msg.textContent = "Dela AI is reading " + t.name + "'s help pages...";
         after(r.view);
       }).catch(function (e) { go.disabled = false; msg.textContent = D.errorText(e && e.message ? e.message : "server_error"); });
     });
     return h("div", { class: "st-two tl-help" }, h("div", { class: "grow" }, inp), h("div", null, go), msg);
   }
   function startToolsBox() {
-    var box = h("section", { class: "card st-card", id: "st-reading", "aria-labelledby": "st-reading-h" }, h("h3", { class: "st-tgroup", id: "st-reading-h", text: "What DELA is learning about your tools" }));
+    var box = h("section", { class: "card st-card", id: "st-reading", "aria-labelledby": "st-reading-h" }, h("h3", { class: "st-tgroup", id: "st-reading-h", text: "What Dela AI is learning about your tools" }));
     var list = h("ul", { class: "st-status", id: "st-reading-list" });
     (start.toolList || []).forEach(function (t, i) {
       var li = h("li", { "data-tool": t.name }, h("div", { class: "grow" }, h("b", { text: t.name }), h("span", { class: "tl-line", text: toolLine(t) })), toolTag(t));
@@ -21049,7 +21049,7 @@
       if (t.read_state === "needs_you" && (t.note === "no_help_pages" || t.note === "help_unreachable")) list.appendChild(h("li", { class: "tl-help-row" }, toolHelpBox(t, i, "st", function (v) { if (v) startToolsSeen(v); toolsWatch(startToolsSeen); })));
     });
     box.appendChild(list);
-    box.appendChild(h("p", { class: "hsub", text: "DELA reads public help pages only, and keeps its own short note and the links. Change the list later on your Profile, under \"Your firm's tools\"." }));
+    box.appendChild(h("p", { class: "hsub", text: "Dela AI reads public help pages only, and keeps its own short note and the links. Change the list later on your Profile, under \"Your firm's tools\"." }));
     return box;
   }
   function attScreen1() {
@@ -21064,7 +21064,7 @@
     notes.value = start.notes;
     notes.addEventListener("input", function () { start.notes = notes.value; });
     var status = h("p", { class: "hsub", id: "st-draft-status", role: "status" });
-    var go = h("button", { class: "blue dw-send st-go", type: "button", id: "st-draft" }, icon("sparkles"), " Draft with DELA");
+    var go = h("button", { class: "blue dw-send st-go", type: "button", id: "st-draft" }, icon("sparkles"), " Draft with Dela AI");
     go.addEventListener("click", function () {
       if (go.disabled) return;
       // Step 96b-2 (decision 5): with the reading on, the firm's website is read too, so a website alone is enough
@@ -21072,15 +21072,15 @@
       if (notes.value.trim().length < 20 && !site) { status.textContent = "Write or paste a little more first: two or three sentences are enough."; notes.focus(); return; }
       if (start.busy) return;
       go.disabled = true; start.busy = true;
-      status.textContent = site ? "DELA is reading what you wrote and your firm's website, and setting up your firm. This takes up to a minute." : "DELA is reading what you wrote and setting up your firm. This takes up to a minute.";
+      status.textContent = site ? "Dela AI is reading what you wrote and your firm's website, and setting up your firm. This takes up to a minute." : "Dela AI is reading what you wrote and setting up your firm. This takes up to a minute.";
       api.post("/start/draft", { notes: notes.value, website: site || undefined, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
         go.disabled = false; start.busy = false;
         if (start.step !== 1 || !start.el || !start.el.contains(go)) return;
         // Pasted website text often holds a phone number or an email, which reads like client details: a second click says it has none
-        if (r && r.ok === false && r.reason === "looks_like_client_info") { start.confirm = true; status.textContent = attWords(r) + " If it has no client information, click \"Draft with DELA\" again."; return; }
+        if (r && r.ok === false && r.reason === "looks_like_client_info") { start.confirm = true; status.textContent = attWords(r) + " If it has no client information, click \"Draft with Dela AI\" again."; return; }
         start.confirm = false;
-        if (!r || r.ok === false) { status.textContent = r && r.reason === "site_not_read" ? "DELA could not open your firm's website. Check the address, or write two or three sentences in the box instead." : r && r.reason === "tell_us_more" ? "Write or paste a little more first: two or three sentences are enough." : attWords(r); return; }
-        if (site && r.site_read === false) dwSay("DELA could not open your firm's website, so it used what you wrote.");
+        if (!r || r.ok === false) { status.textContent = r && r.reason === "site_not_read" ? "Dela AI could not open your firm's website. Check the address, or write two or three sentences in the box instead." : r && r.reason === "tell_us_more" ? "Write or paste a little more first: two or three sentences are enough." : attWords(r); return; }
+        if (site && r.site_read === false) dwSay("Dela AI could not open your firm's website, so it used what you wrote.");
         var d = r.draft || {};
         ["firm_name", "city", "state", "headline", "summary"].forEach(function (k) { if (d[k] && !b[k]) b[k] = d[k]; });
         if ((d.practice_areas || []).length) b.practice_areas = d.practice_areas;
@@ -21090,7 +21090,7 @@
         b.software = start.tools.map(function (t) { return t.name; }).concat(start.unlisted).slice(0, (me.limits || {}).software_max || 30);
         start.questions = d.questions || [];
         status.textContent = "";
-        dwSay("DELA filled in your firm. Check every word on the next screens.");
+        dwSay("Dela AI filled in your firm. Check every word on the next screens.");
         startGo(2, "next");
       }).catch(function (e) { go.disabled = false; start.busy = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
     });
@@ -21101,13 +21101,13 @@
     return h("div", { class: "dw-first" },
       h("div", { class: "dw-first-top" },
         h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: M[0] }), h("p", { text: M[1] })), dwHeroArt()),
-        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What DELA sets up for you" })),
+        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What Dela AI sets up for you" })),
           h("ul", { class: "st-list" }, ["Your practice areas and where you are licensed", "The tools your firm runs on", "Three tasks you could hand off", "Your first document, ready to read"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
           h("p", { class: "hsub", text: "Your bar license is checked later: before you post a gig, write to a freelancer or book a call." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your firm" },
         h("div", { class: "st-two" }, field("First name", first), field("Last name", last)),
         h("div", { class: "st-two" }, field("Firm name", firmName), field("City", city)),
-        h("div", { class: "st-two" }, field("State", state), field("Firm website (optional)", website, me.tool_reading ? "DELA reads your website's home page too, when you click \"Draft with DELA\"." : "DELA does not open your website yet. Paste its About text in the box below instead.")),
+        h("div", { class: "st-two" }, field("State", state), field("Firm website (optional)", website, me.tool_reading ? "Dela AI reads your website's home page too, when you click \"Draft with Dela AI\"." : "Dela AI does not open your website yet. Paste its About text in the box below instead.")),
         h("div", { class: "dw-composer" }, h("label", { for: "st-notes", class: "st-label", text: "About your firm" }), notes,
           h("p", { class: "hsub", id: "st-notes-hint", text: "No client names or case details. Never type Social Security numbers, account numbers or passwords." }),
           h("div", { class: "row dw-composer-row" }, go, h("button", { class: "linkish", type: "button", id: "st-skip-draft", onclick: function () { startGo(2, "next"); } }, "Skip this and fill in each screen myself")),
@@ -21139,7 +21139,7 @@
     head.addEventListener("input", function () { b.headline = head.value; startTouch(); });
     var where = (start.lists.regions || []).concat(["Federal courts"]);
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
-      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("DELA could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" "))) : null,
+      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("Dela AI could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" "))) : null,
       startTags("st-areas", "Practice areas", "practice_areas", start.lists.areas, "Add a practice area"),
       startTags("st-juris", "Where you are licensed or practice", "jurisdictions", where, "Add a state", "Two-letter state codes. Your license itself is checked later, when you first post a gig."),
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", id: "st-size-h", text: "How many people work at your firm?" })), sizes),
@@ -21165,7 +21165,7 @@
       })));
       if (!start.tools.length) chosen.appendChild(h("p", { class: "st-empty", text: "None yet. Tap the tools your firm uses below." }));
       D.clear(seen);
-      if (start.unlisted.length) seen.appendChild(dwNote("DELA also saw " + start.unlisted.join(", ") + " in what you wrote. Paste " + (start.unlisted.length === 1 ? "its" : "each one's") + " website here to add " + (start.unlisted.length === 1 ? "it." : "them.")));
+      if (start.unlisted.length) seen.appendChild(dwNote("Dela AI also saw " + start.unlisted.join(", ") + " in what you wrote. Paste " + (start.unlisted.length === 1 ? "its" : "each one's") + " website here to add " + (start.unlisted.length === 1 ? "it." : "them.")));
     };
     var paintGroups = function () {
       D.clear(groupsBox);
@@ -21179,14 +21179,14 @@
           var on = attTool(t);
           return h("button", { type: "button", class: "st-pick", "data-tool": t, "aria-pressed": String(on), onclick: function () {
             if (attTool(t)) start.tools = start.tools.filter(function (y) { return y.name.toLowerCase() !== t.toLowerCase(); });
-            else if (start.tools.length >= max) { start.note = "That is the most tools DELA keeps for a firm (" + max + "). Remove one first."; startStatus(); return; }
+            else if (start.tools.length >= max) { start.note = "That is the most tools Dela AI keeps for a firm (" + max + "). Remove one first."; startStatus(); return; }
             else start.tools.push({ name: t, url: "", source: "catalog" });
             keep(); paintChosen(); paintGroups(); dwSay(t + (attTool(t) ? " added." : " removed."));
             var again = groupsBox.querySelector("[data-tool='" + t.replace(/'/g, "") + "']"); if (again) again.focus();
           } }, t);
         })));
       });
-      if (!any) groupsBox.appendChild(h("p", { class: "st-empty", id: "st-tool-none", text: "No tool in DELA's list has that name. Paste its website below to add it." }));
+      if (!any) groupsBox.appendChild(h("p", { class: "st-empty", id: "st-tool-none", text: "No tool in Dela AI's list has that name. Paste its website below to add it." }));
     };
     search.addEventListener("input", function () { q = search.value; paintGroups(); });
     var url = h("input", { id: "st-tool-url", type: "url", class: "st-in", maxlength: "500", placeholder: "https://www.example.com" });
@@ -21199,7 +21199,7 @@
     url.addEventListener("input", function () { msg.textContent = /^http:[/][/]/i.test(url.value.trim()) ? TOOL_ERR.https_only : ""; });
     add.addEventListener("click", function () {
       if (!url.value.trim()) { msg.textContent = "Paste the product's website first."; url.focus(); return; }
-      if (start.tools.length >= max) { msg.textContent = "That is the most tools DELA keeps for a firm (" + max + "). Remove one first."; return; }
+      if (start.tools.length >= max) { msg.textContent = "That is the most tools Dela AI keeps for a firm (" + max + "). Remove one first."; return; }
       add.disabled = true; msg.textContent = "Checking the address...";
       api.post("/start/tools/check", { url: url.value, name: nm.value }).then(function (r) {
         add.disabled = false;
@@ -21218,10 +21218,10 @@
     wrap.appendChild(groupsBox);
     wrap.appendChild(h("div", { class: "st-part", id: "st-tool-paste" }, h("h3", { class: "st-tgroup", text: "Not listed? Paste the product's website" }),
       seen,
-      h("div", { class: "st-two" }, field("Product website", url), field("Its name (optional)", nm, "DELA reads a name from the address if you leave this empty.")),
+      h("div", { class: "st-two" }, field("Product website", url), field("Its name (optional)", nm, "Dela AI reads a name from the address if you leave this empty.")),
       h("div", { class: "row" }, add), msg));
-    wrap.appendChild(dwNote(start.reading ? "When you click \"Continue\", DELA reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps. It never asks for your logins to these tools."
-      : "DELA keeps each tool's name, and the link for one you paste. It never asks for your logins to these tools."));
+    wrap.appendChild(dwNote(start.reading ? "When you click \"Continue\", Dela AI reads each tool's public help pages and keeps a short note with the links it used, so your documents name the real steps. It never asks for your logins to these tools."
+      : "Dela AI keeps each tool's name, and the link for one you paste. It never asks for your logins to these tools."));
     return wrap;
   }
   function attScreen4() {
@@ -21246,7 +21246,7 @@
     box.appendChild(cards);
     box.appendChild(h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-task", text: "Or write your own task" })), task));
     box.appendChild(h("p", { class: "hsub", id: "st-doc-status", role: "status" }));
-    box.appendChild(dwNote(start.freeDocs > 0 ? "Free: this first document does not use your monthly DELA actions." : "This document uses DELA actions like any other draft."));
+    box.appendChild(dwNote(start.freeDocs > 0 ? "Free: this first document does not use your monthly Dela AI actions." : "This document uses Dela AI actions like any other draft."));
     if (start.doc) box.appendChild(h("p", { class: "hsub", text: "You already have a first document: \"" + start.doc.title + "\". Writing another one adds it to your Library." }));
     return box;
   }
@@ -21259,7 +21259,7 @@
     if (!start.req) start.req = newId();
     var stop = function (t) { start.busy = false; if (go) go.disabled = false; say(t); };
     var write = function (again) {
-      say("DELA is writing your first document, with your tools in the steps. This takes up to a minute.");
+      say("Dela AI is writing your first document, with your tools in the steps. This takes up to a minute.");
       api.post("/start/document", { request_id: start.req, starter_id: start.pick ? start.pick.id : "", task: start.pick ? "" : start.task }).then(function (r) {
         // The tools screen was skipped, so the firm profile the document needs was never made: make it now, once
         if (r && r.ok === false && r.reason === "firm_profile_needed" && !again) {
@@ -21285,7 +21285,7 @@
     var wait = function () {
       if (!start.el || !start.el.contains(status)) { start.busy = false; return; }
       if (!start.reading || !toolsBusy(start.toolList) || Date.now() >= waitUntil) { write(false); return; }
-      say("DELA is finishing reading your tools' help pages, so the steps can name the real menus. This takes up to a minute. Your document is written right after.");
+      say("Dela AI is finishing reading your tools' help pages, so the steps can name the real menus. This takes up to a minute. Your document is written right after.");
       api.get("/tools").then(function (v) { if (v && v.on) { start.toolList = v.tools || []; startToolsSeenQuiet(); } setTimeout(wait, 3000); }).catch(function () { write(false); });
     };
     wait();
@@ -21482,7 +21482,7 @@
       if (notes.value.trim().length < 20) { status.textContent = "Write or paste a little more first: two or three sentences about your team are enough."; notes.focus(); return; }
       if (start.busy) return;
       go.disabled = true; start.busy = true;
-      status.textContent = "DELA is reading what you wrote and drafting your agency's profile and your own. This takes up to a minute.";
+      status.textContent = "Dela AI is reading what you wrote and drafting your agency's profile and your own. This takes up to a minute.";
       api.post("/start/draft", { notes: notes.value, name: start.agName, state: start.agState, confirm_no_client_info: start.confirm || undefined }).then(function (r) {
         go.disabled = false; start.busy = false;
         if (start.step !== 1 || !start.el || !start.el.contains(go)) return;
@@ -21500,18 +21500,18 @@
         if (r.agency) start.agFacts = r.agency;
         start.questions = d.questions || [];
         start.confirm = false;
-        dwSay("DELA drafted your agency's profile and your own. Check every word on the next screens.");
+        dwSay("Dela AI drafted your agency's profile and your own. Check every word on the next screens.");
         startGo(2, "next");
       }).catch(function (e) { go.disabled = false; start.busy = false; status.textContent = D.errorText(e && e.message ? e.message : "ai_failed"); });
     });
     var ways = [["st-way-team", "c-blue", "pencil", "Describe my team in my own words", "Who is on the team, what you do as a unit, for which firms, the states and the tools.", ""],
       ["st-way-about", "c-teal", "doc", "Paste my agency's About text", "Copy the About text from your agency's website and paste it here.", "Paste the About text from your agency's website here."],
-      ["st-way-linkedin", "c-peach", "profile", "Paste my LinkedIn About", "Your own LinkedIn About section works too. DELA writes both profiles from it.", "Paste your LinkedIn About section here."]];
+      ["st-way-linkedin", "c-peach", "profile", "Paste my LinkedIn About", "Your own LinkedIn About section works too. Dela AI writes both profiles from it.", "Paste your LinkedIn About section here."]];
     var M = START_STEPS_AG[0];
     return h("div", { class: "dw-first" },
       h("div", { class: "dw-first-top" },
         h("section", { class: "dw-hero", "aria-labelledby": "st-h" }, h("div", { class: "dw-hero-t" }, h("h2", { id: "st-h", tabindex: "-1", text: M[0] }), h("p", { text: M[1] })), dwHeroArt()),
-        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What DELA writes for you" })),
+        h("section", { class: "card dw-ctxcard", "aria-labelledby": "st-what-h" }, h("div", { class: "dw-ctx-top" }, icon("list"), h("h2", { id: "st-what-h", text: "What Dela AI writes for you" })),
           h("ul", { class: "st-list" }, ["Your agency's headline and summary", "Its practice areas, states and tools", "The services attorneys can hire your agency for", "Your own short profile, from the same words"].map(function (t) { return h("li", null, icon("check"), h("span", { text: t })); })),
           h("p", { class: "hsub", text: "You check every word before attorneys see it. Your business details are asked later, when you first post a gig or send an agency proposal." }))),
       h("section", { class: "card dw-chat-card dw-fresh", "aria-label": "About your agency" },
@@ -21544,14 +21544,14 @@
     var miss = h("p", { class: "hsub", id: "st-ag-missing" });
     setTimeout(agMissPaint, 0);
     return h("section", { class: "card st-card", "aria-labelledby": "st-h" },
-      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("DELA could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" "))) : null,
+      (start.questions || []).length ? h("div", { class: "st-qs", id: "st-questions" }, dwNote("Dela AI could not tell these from what you wrote. Add them where they fit: " + start.questions.join(" "))) : null,
       miss,
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-ag-headline", text: "Headline" })), head),
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-ag-summary", text: "Summary" })), sum,
-        h("p", { class: "hsub st-hint", id: "st-ag-summary-hint", text: "No client names or case details. DELA takes phone numbers, emails and links out of a profile." })),
+        h("p", { class: "hsub st-hint", id: "st-ag-summary-hint", text: "No client names or case details. Dela AI takes phone numbers, emails and links out of a profile." })),
       startTags("st-ag-areas", "Practice areas", "practice_areas", start.lists.areas, "Add a practice area", null, a, agTouch),
       startTags("st-ag-states", "States you serve", "states_served", start.states, "Add a state", null, a, agTouch),
-      startTags("st-ag-tools", "Tools your team uses", "tools", start.lists.tools, "Add a tool", "Attorneys and DELA's matching look for these.", a, agTouch));
+      startTags("st-ag-tools", "Tools your team uses", "tools", start.lists.tools, "Add a tool", "Attorneys and Dela AI's matching look for these.", a, agTouch));
   }
   function agScreen3() {
     var wrap = h("div", { id: "st-ag-svcs", class: "st-svcs" });
@@ -21601,7 +21601,7 @@
     li.addEventListener("input", function () { b.linkedin = li.value.trim(); startTouch(); });
     var chk = (start.linkedin || {}).status || "";
     var sec = h("section", { class: "card st-card", "aria-labelledby": "st-h" },
-      dwNote("DELA wrote your own profile from the same words. Attorneys see it when they open your name on a proposal. Your practice areas, tools and services are the agency's; change them on your Profile if yours differ."),
+      dwNote("Dela AI wrote your own profile from the same words. Attorneys see it when they open your name on a proposal. Your practice areas, tools and services are the agency's; change them on your Profile if yours differ."),
       h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("label", { for: "st-headline", text: "Your headline" })), head),
       startArea("st-summary", "About you", "summary", { rows: 4, field: "summary", ph: "Two or three sentences about you: your role, your years of experience, how you lead the team." }),
       startArea("st-experience", "Experience", "experience", { rows: 3, field: "experience", ph: "One role or fact per line, newest first." }));
@@ -21614,7 +21614,7 @@
     sec.appendChild(h("div", { class: "st-part" }, h("div", { class: "st-part-h" }, h("span", { class: "st-label", text: "The agreement" })),
       h("label", { class: "st-check" }, agree, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." }))));
     sec.appendChild(field("Your LinkedIn profile address", li, chk === "verified" ? "Your LinkedIn check has passed." : chk === "pending" || chk === "needs_more" ? "Your LinkedIn check is with the Lawfecta Team." : "Open your own LinkedIn profile and copy the address from the top of the browser. Your agency's gigs go live once your own check has passed."));
-    sec.appendChild(dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your DELA profile, and that LinkedIn shows its verified badge. DELA asks for the check when you click \"Finish\" on the next screen."));
+    sec.appendChild(dwNote("The Lawfecta Team checks that the name on your LinkedIn profile matches your Dela AI profile, and that LinkedIn shows its verified badge. Dela AI asks for the check when you click \"Finish\" on the next screen."));
     return sec;
   }
   var AG_TEAM_WHY = { not_a_freelancer: "No freelancer account on Lawfecta uses this email yet. Ask them to join, then invite them on the Agency page.", already_on_team: "Already on your team.",
@@ -21662,7 +21662,7 @@
         var t = rs[1];
         if (t && t.ok === false) {
           stop(); start.teamOut = null;
-          start.note = t.reason === "bad_email" ? "DELA found no email address in the box. Separate them with commas or new lines." : D.errorText(t.reason);
+          start.note = t.reason === "bad_email" ? "Dela AI found no email address in the box. Separate them with commas or new lines." : D.errorText(t.reason);
           startStatus(); return null;
         }
         if (t) { start.teamOut = t; start.team = (t.results || []).filter(function (x) { return !x.ok; }).map(function (x) { return x.email; }).join(", "); }
@@ -21757,9 +21757,9 @@
         h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start-skipped", onclick: open(sk[0]) }, "Open \"" + nm + "\""))));
       return c1;
     }
-    var c = hcard("Set up your agency with DELA");
-    c.appendChild(h("div", { class: "hgap" }, h("p", { text: "Tell DELA about your agency once. DELA writes your agency's profile and your own, and you invite your team. About four minutes." }),
-      h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start", onclick: open(null) }, me.start.started && !me.start.dismissed ? "Continue with DELA: step " + Math.min(me.start.step || 1, 6) + " of 6" : "Let DELA set up my agency"))));
+    var c = hcard("Set up your agency with Dela AI");
+    c.appendChild(h("div", { class: "hgap" }, h("p", { text: "Tell Dela AI about your agency once. Dela AI writes your agency's profile and your own, and you invite your team. About four minutes." }),
+      h("div", { class: "hacts" }, h("button", { class: "blue", type: "button", id: "home-start", onclick: open(null) }, me.start.started && !me.start.dismissed ? "Continue with Dela AI: step " + Math.min(me.start.step || 1, 6) + " of 6" : "Let Dela AI set up my agency"))));
     return c;
   }
   // The agency's client details (who signs, the billing address, the email for notices) are not all there yet
@@ -21842,7 +21842,7 @@
     };
     var wait = function () {
       api.post("/gigs/wait", { id: g.id }).then(function (w) {
-        if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your agency's checks are done. DELA posts it by itself and tells you."); after(); return; }
+        if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your agency's checks are done. Dela AI posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "business_details_needed") { ask(); return; }
         if (w && w.reason === "owner_check_needed") { postRefused("Ask for your own LinkedIn check first: open Get started, screen 4 \"You, the owner\", and paste your LinkedIn address."); return; }
@@ -21943,7 +21943,7 @@
   function gigLicenseFlow(g, after) {
     var wait = function () {
       return api.post("/gigs/wait", { id: g.id }).then(function (w) {
-        if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your license is verified. DELA posts it by itself and tells you."); after(); return; }
+        if (w && w.ok && w.waiting) { D.toast(app, "Ready to go live when your license is verified. Dela AI posts it by itself and tells you."); after(); return; }
         if (w && w.ok && w.live) { after(); return; }
         if (w && w.reason === "license_needed") { ask(); return; }
         if (w && w.reason === "profile_incomplete") { postRefused("Finish your profile first: open Profile and fill in what is missing. Then post the gig."); return; }
@@ -21979,7 +21979,7 @@
     // The Inbox shows the notice itself, at the top of the list and of a conversation (step 30)
     var noNotice = ["home", "files", "projects", "talent", "work", "earnings", "profile", "ai", "help", "usage", "subscription", "inbox", "start"];
     if (me.notice && noNotice.indexOf(tab) < 0) main.appendChild(D.infoNotice(String(me.notice), "sensitive"));
-    if (me.pause && me.pause.all) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "DELA is paused for members right now. You can still use it because you are on the Lawfecta Team." }));
+    if (me.pause && me.pause.all) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Dela AI is paused for members right now. You can still use it because you are on the Lawfecta Team." }));
     if (me.on_hold) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Some actions are paused on your account. Contact the Lawfecta Team." }));
     var subRow = me.side ? subNav() : null;
     if (subRow) main.appendChild(subRow);
@@ -22063,7 +22063,7 @@
   function usageLines(u) {
     return [
       { key: "playbooks", label: "Saved documents", used: u.playbooks.used, limit: u.playbooks.limit, text: u.playbooks.limit === null ? u.playbooks.used + " saved (no limit on your plan)" : u.playbooks.used + " of " + u.playbooks.limit + " saved" },
-      { key: "actions", label: "DELA actions this month", used: u.actions.used, limit: u.actions.limit, text: u.actions.limit === null ? u.actions.used + " used (no limit)" : u.actions.used + " of " + u.actions.limit + " this month" + (u.actions.shared ? ", shared by your firm" : "") },
+      { key: "actions", label: "Dela AI actions this month", used: u.actions.used, limit: u.actions.limit, text: u.actions.limit === null ? u.actions.used + " used (no limit)" : u.actions.used + " of " + u.actions.limit + " this month" + (u.actions.shared ? ", shared by your firm" : "") },
       { key: "storage", label: "Storage", used: u.storage.used_bytes, limit: u.storage.limit_bytes, text: u.storage.limit_bytes === null ? gbText(u.storage.used_bytes) + " used" : gbText(u.storage.used_bytes) + " of " + gbText(u.storage.limit_bytes) + " used" }
     ];
   }
@@ -22075,7 +22075,7 @@
       if (!u) return;
       var near = usageLines(u).filter(function (l) { return l.limit && usagePct(l.used, l.limit) >= (u.warn_pct || 80); });
       if (!near.length) return;
-      var words = near.map(function (l) { return l.key === "actions" ? "You've used " + u.actions.used + " of " + u.actions.limit + " DELA actions this month." : l.key === "playbooks" ? "You've saved " + u.playbooks.used + " of " + u.playbooks.limit + " documents." : "You've used " + gbText(u.storage.used_bytes) + " of " + gbText(u.storage.limit_bytes) + " of storage."; }).join(" ");
+      var words = near.map(function (l) { return l.key === "actions" ? "You've used " + u.actions.used + " of " + u.actions.limit + " Dela AI actions this month." : l.key === "playbooks" ? "You've saved " + u.playbooks.used + " of " + u.playbooks.limit + " documents." : "You've used " + gbText(u.storage.used_bytes) + " of " + gbText(u.storage.limit_bytes) + " of storage."; }).join(" ");
       host.insertBefore(h("div", { class: "notice warn usage-banner", role: "status", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff7d6;border-color:#e6c84f" },
         h("span", { class: "grow", text: words }), upgradeButton(u)), host.firstChild);
     });
@@ -22084,7 +22084,7 @@
     loadUsage().then(function (u) {
       if (!u || u.actions.limit === null) return;
       host.appendChild(h("p", { class: "small muted usage-meter", style: "text-align:center;margin:18px 0 4px" },
-        h("a", { href: "#", onclick: function (e) { e.preventDefault(); if (NL()) { subTab = "usage"; goTab("subscription"); } else { tab = "usage"; draw(); } }, text: "DELA actions: " + u.actions.used + " of " + u.actions.limit + " this month" })));
+        h("a", { href: "#", onclick: function (e) { e.preventDefault(); if (NL()) { subTab = "usage"; goTab("subscription"); } else { tab = "usage"; draw(); } }, text: "Dela AI actions: " + u.actions.used + " of " + u.actions.limit + " this month" })));
     });
   }
   // ---------- Step 109: DELA actions in the sidebar (docs/briefs/step-109-usage-in-sidebar.md) ----------
@@ -22135,7 +22135,7 @@
     var act = u.actions, p = usagePct(act.used, act.limit), warn = typeof u.warn_pct === "number" ? u.warn_pct : null;
     var tone = p >= 100 ? "var(--bad)" : warn !== null && p >= warn ? "#d9a400" : "var(--brand)";
     var count = num(act.used) + " of " + num(act.limit) + " this month";
-    var said = "DELA actions: " + count + " (" + p + "% used)";
+    var said = "Dela AI actions: " + count + " (" + p + "% used)";
     D.clear(b);
     b.removeAttribute("hidden");
     b.setAttribute("data-tip", said);
@@ -22143,8 +22143,8 @@
     b.setAttribute("aria-label", said + (act.shared ? ", shared by your firm" : "") + ". Open Usage & Limits");
     var ring = homeRing(p, tone, p + "%", "", "");
     ring.removeAttribute("role"); ring.removeAttribute("aria-label"); ring.setAttribute("aria-hidden", "true");
-    b.appendChild(h("span", { class: "u-top" }, h("span", { text: "DELA actions" }), h("span", { class: "u-pct", text: p + "% used" })));
-    b.appendChild(h("span", { class: "bar", role: "progressbar", "aria-label": "DELA actions used this month", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, h("span", { style: "width:" + p + "%;background:" + tone })));
+    b.appendChild(h("span", { class: "u-top" }, h("span", { text: "Dela AI actions" }), h("span", { class: "u-pct", text: p + "% used" })));
+    b.appendChild(h("span", { class: "bar", role: "progressbar", "aria-label": "Dela AI actions used this month", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, h("span", { style: "width:" + p + "%;background:" + tone })));
     b.appendChild(h("span", { class: "u-sub", text: act.used >= act.limit ? "None left this month" : count }));
     b.appendChild(ring);
   }
@@ -22156,7 +22156,7 @@
       if (e.kind !== "quota" || !e.enabled || e.unlimited || !(e.limit > 0) || e.unit === "MB" || e.unit === "seats") return;
       if (att && u && (e.key === "ai.runs" || e.key === "att.playbooks_saved")) return;
       var used = (e.used || 0) + (e.reserved || 0);
-      lines.push({ key: e.key, period: e.period, label: e.key === "ai.runs" ? "DELA actions this month" : e.label, used: used, limit: e.limit, text: used + " of " + e.limit + (e.period === "month" ? " this month" : "") + (e.shared ? ", shared by your firm" : "") });
+      lines.push({ key: e.key, period: e.period, label: e.key === "ai.runs" ? "Dela AI actions this month" : e.label, used: used, limit: e.limit, text: used + " of " + e.limit + (e.period === "month" ? " this month" : "") + (e.shared ? ", shared by your firm" : "") });
     });
     return lines;
   }
@@ -22201,7 +22201,7 @@
       var num = function (n) { return Number(n || 0).toLocaleString("en-US"); };
       var act = near.filter(function (l) { return l.key === "actions" || l.key === "ai.runs"; })[0], rest = near.filter(function (l) { return l !== act; });
       var full = rest.filter(function (l) { return l.used >= l.limit; }).length;
-      var words = (act ? "You have used " + num(act.used) + " of your " + num(act.limit) + " DELA actions this month." : "") +
+      var words = (act ? "You have used " + num(act.used) + " of your " + num(act.limit) + " Dela AI actions this month." : "") +
         (rest.length ? (act ? " " : "") + (full ? "You have reached a limit of your plan: " : "You are close to a limit of your plan: ") + rest.map(function (l) { return l.label + ", " + l.text; }).join("; ") + "." : "");
       var bar = h("div", { class: "notice warn usage-banner limit-banner", role: "status", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
         h("span", { class: "grow", text: words }),
@@ -22220,7 +22220,7 @@
   function isExportKey(k) { return k === "exports" || k === "att.exports"; }
   // What reaching a limit means, in the member's words
   function limitMeans(key) {
-    if (key === "actions" || key === "ai.runs") return "At the limit, DELA's AI stops until the reset date. Actions on your own AI key do not count.";
+    if (key === "actions" || key === "ai.runs") return "At the limit, Dela AI stops until the reset date. Actions on your own AI key do not count.";
     if (key === "playbooks" || key === "att.playbooks_saved") return "At the limit, new documents cannot be saved. The ones you have stay, and you can still view, export and assign them.";
     if (key === "storage" || key === "storage.mb") return "At the limit, new uploads are refused until you delete files or move to a plan with more space.";
     if (key === "att.gigs_active") return "This counts gigs that are open at the same time, not how many you post in a month. Close or fill one to post another.";
@@ -22252,8 +22252,8 @@
         return h("tr", null, h("th", { scope: "row", text: x[0] }), h("td", { text: x[1] }), h("td", { text: x[2] }));
       })))));
     if (!up) m.body.appendChild(h("p", { class: "notice", text: me.side === "attorney" ? "On a lower plan, documents above its limit become read-only. Nothing is deleted: you can still view, export and assign them. Open gigs, engagements and payments are not affected." : "On a lower plan, anything above a lower limit stays, but you cannot add more until you are under it. Engagements and payouts are not affected." }));
-    m.body.appendChild(h("p", { class: "small", text: "Memberships are billed by the Lawfecta website, not by DELA. The website shows the date the change starts, the exact charge and any credit for unused time before you confirm there. Nothing is charged by continuing from here." }));
-    if (r.plan_source === "staff_grant" && !r.claim_trial) m.body.appendChild(h("p", { class: "notice", text: "Your DELA plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
+    m.body.appendChild(h("p", { class: "small", text: "Memberships are billed by the Lawfecta website, not by Dela AI. The website shows the date the change starts, the exact charge and any credit for unused time before you confirm there. Nothing is charged by continuing from here." }));
+    if (r.plan_source === "staff_grant" && !r.claim_trial) m.body.appendChild(h("p", { class: "notice", text: "Your Dela AI plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
     m.body.appendChild(h("p", { class: "small muted", text: "After you finish on the website, come back and reload this page to see your plan." }));
     var go = h("a", { class: "btn blue", href: r.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener", onclick: function () { setTimeout(close, 0); } }, "Continue to the Lawfecta website");
     m.foot.appendChild(go);
@@ -22328,8 +22328,8 @@
               : cur ? (cur.fee_bps / 100) + "%" : "See your agreements"],
             ["What you are billed", billedText()],
             ["Next renewal", bill.ok && bill.membership && bill.membership.next_due ? D.date(bill.membership.next_due) : bill.ok ? "No renewal date on record" : "Could not be loaded just now"]]));
-          c.appendChild(h("p", { class: "small muted", text: "The published price is the plan's list price. What you are billed and the renewal date come from the Lawfecta website's billing for your account; DELA never estimates them." }));
-          if (staff) c.appendChild(h("p", { class: "notice", id: "sub-staff", text: "The Lawfecta Team set this plan on your DELA account. It can differ from your website membership, and you are billed only what \"What you are billed\" shows. To change a plan the team set, contact the Lawfecta Team from Help." }));
+          c.appendChild(h("p", { class: "small muted", text: "The published price is the plan's list price. What you are billed and the renewal date come from the Lawfecta website's billing for your account; Dela AI never estimates them." }));
+          if (staff) c.appendChild(h("p", { class: "notice", id: "sub-staff", text: "The Lawfecta Team set this plan on your Dela AI account. It can differ from your website membership, and you are billed only what \"What you are billed\" shows. To change a plan the team set, contact the Lawfecta Team from Help." }));
           if (me.trial && me.trial.on && me.trial.active) c.appendChild(h("div", { class: "notice ok", text: "Your free trial gives you Pro features until " + D.date(me.trial.ends_at) + ". After that you keep everything you made, on your own plan." }));
           c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, manageLink("blue"), h("button", { class: "ghost small", type: "button", onclick: function () { go("billing"); } }, "View billing history")));
           panel.appendChild(c);
@@ -22401,7 +22401,7 @@
         },
         billing: function () {
           var c = h("section", { class: "card", id: "sub-billing" }, h("h2", { text: "Your membership billing" }),
-            h("p", { class: "small muted", text: "Memberships are billed by the Lawfecta website. This is what the website has on record for your account. DELA never charges your card for a membership." }));
+            h("p", { class: "small muted", text: "Memberships are billed by the Lawfecta website. This is what the website has on record for your account. Dela AI never charges your card for a membership." }));
           if (!bill.ok) c.appendChild(h("p", { class: "notice", role: "alert", text: "Your billing details could not be loaded just now. Try again in a minute, or open the Lawfecta website." }));
           else if (!bill.membership && !(bill.invoices || []).length) c.appendChild(h("p", { id: "sub-nobill", text: "The Lawfecta website has no paid membership and no invoices on record for your account." + (staff ? " Your plan was set by the Lawfecta Team, so nothing is billed for it here." : "") }));
           else {
@@ -22443,7 +22443,7 @@
         card.appendChild(h("div", { style: "margin:14px 0" }, h("div", { class: "row" }, h("b", { class: "grow" }, l.key === "actions" ? D.term(l.label, "dela_actions") : l.key === "playbooks" && (u.locked_ids || []).length ? D.term(l.label, "read_only") : l.label), h("span", { class: "small", text: l.text })),
           l.limit ? h("div", { class: "bar", role: "progressbar", "aria-label": l.label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, h("span", { style: "width:" + p + "%" + (p >= 100 ? ";background:var(--bad)" : p >= (u.warn_pct || 80) ? ";background:#d9a400" : "") })) : null));
       });
-      card.appendChild(h("p", { class: "small muted", text: "DELA actions reset on " + D.date(u.resets_on) + ". A larger task, such as drafting a whole document, uses more than a short answer. Actions on your own AI key do not count. Viewing, exporting and assigning documents, messaging freelancers, posting gigs, hiring and paying are never limited." }));
+      card.appendChild(h("p", { class: "small muted", text: "Dela AI actions reset on " + D.date(u.resets_on) + ". A larger task, such as drafting a whole document, uses more than a short answer. Actions on your own AI key do not count. Viewing, exporting and assigning documents, messaging freelancers, posting gigs, hiring and paying are never limited." }));
       if ((u.locked_ids || []).length) card.appendChild(h("p", { class: "notice", text: "🔒 " + u.locked_ids.length + (u.locked_ids.length === 1 ? " document is" : " documents are") + " read-only because your plan saves fewer documents. You can still view, export and assign them. Upgrade to edit them, or archive others to make room." }));
       el.appendChild(card);
     });
@@ -22457,7 +22457,7 @@
         : kind === "playbooks" ? "You've saved " + (u ? u.playbooks.used + " of " + u.playbooks.limit : "all your") + " documents on " + (u ? u.plan.replace("Attorney ", "") : "your plan") + "." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to save more." : "")
         : kind === "read_only" ? "This document is read-only on your plan. Upgrade to edit it. You can still view, export and assign it."
         : kind === "storage" ? "Your storage is full. Delete files or upgrade for more space."
-        : "You've used this month's DELA actions. They reset on " + (u ? D.date(u.resets_on) : "the 1st of next month") + ", or upgrade for more.";
+        : "You've used this month's Dela AI actions. They reset on " + (u ? D.date(u.resets_on) : "the 1st of next month") + ", or upgrade for more.";
       m.body.appendChild(h("p", { text: text }));
       m.foot.appendChild(upgradeButton(u));
       m.foot.appendChild(h("button", { class: "ghost", type: "button", onclick: m.close }, "Not now"));
@@ -22480,7 +22480,7 @@
     var hasOther = (me.sides || []).some(function (x) { return x.side === other; });
     var who = ((me.person || {}).name ? " (" + me.person.name + ")" : "");
     return h("div", { class: "card", id: "wrong-side" }, h("h2", { text: "This page is for " + other + "s" }),
-      h("p", { text: "This page is on the " + other + " workspace of DELA. You are signed in as " + (me.side === "attorney" ? "an attorney" : "a freelancer") + who + "." +
+      h("p", { text: "This page is on the " + other + " workspace of Dela AI. You are signed in as " + (me.side === "attorney" ? "an attorney" : "a freelancer") + who + "." +
         (hasOther ? " Switch workspaces to open it." : " To use it, sign out and sign in with your " + other + " account.") }),
       h("div", { class: "row", style: "flex-wrap:wrap" },
         hasOther ? h("button", { class: "blue small", type: "button", onclick: function () { switchSide(other, t); } }, "Switch to the " + other + " workspace") : null,
@@ -22518,7 +22518,7 @@
   // It opens on this page's address, keeping the website's own parameters and replacing DELA's.
   var NOTICE_TABS = { home: "Open Home", projects: "Open Projects", work: "Open Work", library: "Open the Library", files: "Open Files", talent: "Open Talent",
     inbox: "Open Inbox", meetings: "Open Meetings", profile: "Open your profile", earnings: "Open Earnings", ai: "Open AI settings", agency: "Open Agency",
-    delegate: "Open Ask DELA", setup: "Open Get set up", connect: "Open the connection page",
+    delegate: "Open Ask Dela AI", setup: "Open Get set up", connect: "Open the connection page",
     subscription: "Open Subscription", community: "Open Community", teamwork: "Open Team work" };
   var NOTICE_KEYS = ["tab", "gig", "view", "pb", "thread", "meeting", "bench", "paid", "payout", "next", "side", "topic", "assignment"];
   // Step 98: a Team notice opens its page in the admin area (the address names the page and, when there is one, the item)
@@ -22659,7 +22659,7 @@
         })));
         if (items.length > 2) actBox.appendChild(h("button", { class: "ghost small", type: "button", id: "notices-all-actions", style: "width:100%;justify-content:center", onclick: function () { openNoticesPage("action"); } }, "See all " + items.length + " pending actions →"));
         var openWork = h("button", { class: "linkish", type: "button", onclick: function () { closeDrawer(); tab = me.side === "attorney" ? "projects" : "work"; gigs.id = null; draw(); } }, me.side === "attorney" ? "Open Projects" : "Open Work");
-        if (items.failed) actBox.appendChild(h("p", { class: "notice", id: "notices-check-failed", role: "status" }, "DELA could not check all your work just now, so something may still wait on you. ", openWork));
+        if (items.failed) actBox.appendChild(h("p", { class: "notice", id: "notices-check-failed", role: "status" }, "Dela AI could not check all your work just now, so something may still wait on you. ", openWork));
         else if (!items.length) actBox.appendChild(h("p", { class: "muted small" }, "Nothing waits on you right now. ", me.side === "attorney" ? openWork : null));
         // Six things in all: what is not used by actions goes to updates
         drawUpdates(Math.max(2, 6 - Math.min(items.length, 2)));
@@ -22726,7 +22726,7 @@
         D.clear(bulk); D.clear(list); D.clear(foot);
         // What needs the member: the live list, each with its own button. These cannot be dismissed; they go when done.
         if (noticeState.f === "action") {
-          if (acts.failed) list.appendChild(h("p", { class: "notice", role: "status", text: "DELA could not check all your work just now, so something may still wait on you." }));
+          if (acts.failed) list.appendChild(h("p", { class: "notice", role: "status", text: "Dela AI could not check all your work just now, so something may still wait on you." }));
           if (!acts.length && !acts.failed) list.appendChild(h("p", { class: "muted", id: "notices-none", text: "Nothing waits on you right now." }));
           acts.forEach(function (x) {
             list.appendChild(h("div", { class: "notice-row" }, h("span", { class: "notice-main" }, h("span", { class: "notice-title", text: x.text })), h("span", { class: "notice-tag action", text: "Needs action" }),
@@ -22824,7 +22824,7 @@
     window.addEventListener("focus", whoCheck);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) whoCheck(); });
   }
-  else if (boot.route === "paused") show(frame("DELA is paused for a moment", boot.message || "Please try again soon."));
+  else if (boot.route === "paused") show(frame("Dela AI is paused for a moment", boot.message || "Please try again soon."));
   else if (boot.route === "denied") show(denied(boot.reason));
   else { if (boot.route === "signed_out") D.whoForget(); show(signedOut(false)); }
 })();

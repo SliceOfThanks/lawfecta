@@ -7,13 +7,13 @@ kind: article
 switch: file_uploads
 screen: files
 sort: 13
-summary: Keep the files DELA and your documents work from: folders, versions and a 30-day trash, with storage set by your plan.
+summary: Keep the files Dela AI and your documents work from: folders, versions and a 30-day trash, with storage set by your plan.
 ---
 ## What this guide covers
 How to upload, organize and use files, and how storage works.
 
 ## What it is
-**Files** sits in the Library. Ask DELA can read files you keep here.
+**Files** sits in the Library. Ask Dela AI can read files you keep here.
 
 ## Why you would use it
 Templates, forms and reference files sit next to the processes that use them.
@@ -30,7 +30,7 @@ Templates, forms and reference files sit next to the processes that use them.
 The files your firm works from are in one place, organized and current.
 
 ## Use it to full capacity
-- Click **Ask DELA** on a file to have DELA read it.
+- Click **Ask Dela AI** on a file to have Dela AI read it.
 - Search files by name at the top.
 
 ## Rules and common mistakes
@@ -41,5 +41,5 @@ The files your firm works from are in one place, organized and current.
 - **Upload refused:** check the file type, the tick box and your storage.
 
 ## Related
-- [What never goes in DELA](help:sensitive-data)
-- [Ask DELA](help:ask-dela)
+- [What never goes in Dela AI](help:sensitive-data)
+- [Ask Dela AI](help:ask-dela)
