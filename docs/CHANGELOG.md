@@ -35,6 +35,7 @@ What is new:
 - Videos. Click "Add video", paste a YouTube, Vimeo or Loom link and click "Add video" again. The video plays in the article on your profile and on the website.
 - Publish or keep a draft. "Publish" puts the article on the Lawfecta website and on your profile under Articles. "Save draft" keeps it in DELA only, for later.
 - Your list of articles. Under "My articles" in the same card, each article shows "Published", "Draft", "Taken down" or "Held by the Lawfecta Team". "Edit" opens it again; on a published article the button is "Publish changes", and the website is updated at once. "Take down" hides a published article and its pictures from your profile and the website; "Publish again" brings it back. "Delete" asks on the page itself ("Yes, delete" or "Keep it"), then takes the article off the website and off your list and removes its pictures.
+- Your words are safe. If you click "Cancel", "← Back to your profile" or another page in the menu with changes that are not saved, a yellow box asks "Leave without saving?" with "Keep writing" and "Leave without saving".
 - Articles you wrote on the website before are in your list too, so you can change them in DELA.
 - "Draft an article with DELA" now has "Use this draft", which opens DELA's draft straight in the editor. No more copying and pasting into the website's form.
 - On your profile's Articles tab, the buttons are now "Write an article" and "Manage my articles", and both open DELA's own pages.
@@ -44,7 +45,7 @@ Things to know:
 - An article can have up to 10 pictures and 5 videos and up to 20,000 characters. It needs at least 40 characters to be published. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
 - Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Sensitive data (ID numbers, account numbers, health details, logins) is never published, even if you confirm. A possible client name or case detail asks you to check first.
 - Links in the text are not offered. Videos come only from YouTube, Vimeo or Loom.
-- While an article is a draft or taken down, only you see its pictures.
+- While an article is a draft or taken down, only you see its pictures. After you take an article down, a picture someone already opened can take up to a minute to disappear everywhere.
 - If the Lawfecta Team hides or changes your article on the website, DELA shows "Held by the Lawfecta Team" or takes in their version. Only the Team can put a held article back up.
 - You can take down or delete your own article at any time, even if your membership no longer includes writing articles. Lawfecta keeps a copy of a deleted article's words so the Team can bring it back if you deleted it by mistake.
 - Attorneys see no change.
