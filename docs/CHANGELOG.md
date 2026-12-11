@@ -23,6 +23,35 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 114 · Write your community articles in DELA
+For: freelancers (and agency owners on their freelancer side) whose membership on the Lawfecta website includes community articles
+Where: Live (www.lawfecta.co), turned on first for the test accounts and the Lawfecta Team ("Access list"), then for everyone
+
+Summary: Freelancers now write, format and publish community articles on a page inside DELA. Before, the Articles buttons opened the website's own member pages in a new tab. The new editor works like the profile editor: bold, italic, headings, lists, pictures and videos. DELA puts the article on the Lawfecta website and on your profile under Articles.
+
+What is new:
+- The article editor. On the Profile page (https://www.lawfecta.co/dela?tab=profile), scroll to the "Your articles" card near the bottom and click "Write an article". Type a "Title", choose a topic under "Topic (optional)" if you like, and write in the big box. The bar above it has "B" (bold), "I" (italic), "Heading", "Subheading", "• List", "1. List" and "Plain". Click "Preview" to see how it will look. Why it helps: you never leave DELA, and the article looks the way you made it.
+- Pictures. Click where the picture should go, then "Add picture", and choose a PNG or JPG. Type what the picture shows in the box under the bar, for people who cannot see it. DELA removes hidden details from each picture, such as the place where a phone photo was taken, because the article is public.
+- Videos. Click "Add video", paste a YouTube, Vimeo or Loom link and click "Add video" again. The video plays in the article on your profile and on the website.
+- Publish or keep a draft. "Publish" puts the article on the Lawfecta website and on your profile under Articles. "Save draft" keeps it in DELA only, for later.
+- Your list of articles. Under "My articles" in the same card, each article shows "Published", "Draft", "Taken down" or "Held by the Lawfecta Team". "Edit" opens it again; on a published article the button is "Publish changes", and the website is updated at once. "Take down" hides a published article and its pictures from your profile and the website; "Publish again" brings it back. "Delete" asks on the page itself ("Yes, delete" or "Keep it"), then takes the article off the website and off your list and removes its pictures.
+- Articles you wrote on the website before are in your list too, so you can change them in DELA.
+- "Draft an article with DELA" now has "Use this draft", which opens DELA's draft straight in the editor. No more copying and pasting into the website's form.
+- On your profile's Articles tab, the buttons are now "Write an article" and "Manage my articles", and both open DELA's own pages.
+
+Things to know:
+- Writing articles comes with some memberships on the Lawfecta website. Without one, the card says which membership adds it, with an upgrade button.
+- An article can have up to 10 pictures and 5 videos and up to 20,000 characters. It needs at least 40 characters to be published. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
+- Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Sensitive data (ID numbers, account numbers, health details, logins) is never published, even if you confirm. A possible client name or case detail asks you to check first.
+- Links in the text are not offered. Videos come only from YouTube, Vimeo or Loom.
+- While an article is a draft or taken down, only you see its pictures.
+- If the Lawfecta Team hides or changes your article on the website, DELA shows "Held by the Lawfecta Team" or takes in their version. Only the Team can put a held article back up.
+- You can take down or delete your own article at any time, even if your membership no longer includes writing articles. Lawfecta keeps a copy of a deleted article's words so the Team can bring it back if you deleted it by mistake.
+- Attorneys see no change.
+
+Help Center: "Write a community article in DELA" (new, https://www.lawfecta.co/dela?tab=help&article=write-a-community-article) and "Draft a community article with DELA" (revised, https://www.lawfecta.co/dela?tab=help&article=draft-an-article-with-dela)
+
+
 ## 2026-12-10 · Version step 112 (fix) · A playbook under "Ready to use" opens on its approved version
 For: attorneys
 Where: Live (www.lawfecta.co)
