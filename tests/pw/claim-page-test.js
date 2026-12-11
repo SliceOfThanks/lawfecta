@@ -65,7 +65,7 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
   ok((await root().evaluate((h) => h.shadowRoot.querySelector("#cl-listing-line").textContent)) === "Jane Para, Austin, TX", "Fix (check 101 final): the claim card names the listing and its place");
   ok(!(await root().evaluate((h) => h.shadowRoot.querySelector("#cl-claim").classList.contains("blue"))), "Fix (check 101 final): the claim button is the dark red main button, not blue");
   await click("#tp-tab-services"); await page.waitForTimeout(150);
-  ok((await text()).includes("Discovery responses") && (await text()).includes("WELCOME10"), "the Services tab shows services and promotions");
+  ok((await text()).includes("Discovery responses") && (await text()).includes("WELCOME10") && !(await q("#tp-tab-promotions")), "the Services tab shows services and promotions (the claim page has no step 112 Promotions tab)");
   await click("#tp-tab-reviews"); await page.waitForTimeout(150);
   ok((await text()).includes("Reviews from attorneys show here after your first completed job"), "no example reviews: the Reviews tab says how reviews come");
   await page.screenshot({ path: path.join(SHOTS, "claim-page-profile.png"), fullPage: true });

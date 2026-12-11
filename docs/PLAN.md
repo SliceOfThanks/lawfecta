@@ -34,6 +34,9 @@ Listing photo shows by itself, Get started fills from the listing, tools out of 
 
 ## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas (a4e3964). Step 109b (DELA suggests the area, source files, search inside files) RELEASED behind library_sources (0e488d4, api 207, migrations 0235 and 0237). Both switches on "Access list". Step 109c (checklists, runs, gig checklists and milestones from a checklist) built, in its review fix round, not released. After 109c: ONE ChatGPT check for the whole new Library. Needs work later: older tests that leave switches on, an index for dela_lib_search. Waiting on Stacey: the Decision Sheet numbers named in STATUS (109b), and whether the "only Stacey pushes to Live" rule in CLAUDE.md is rewritten.
 
+## Newest (2026-12-10): step 112, promotions on the Profile and a Promotions tab (built and tested, not released)
+Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the website connector's report of the Promotion add and list pages. Then release (code, api, migrations 0290 and 0291), switch fl_promotions to "Access list", and a check file for the owner account. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
+
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).
 
