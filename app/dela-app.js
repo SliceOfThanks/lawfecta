@@ -5555,6 +5555,29 @@
     var card = { appendChild: function (n) { if (n) cur.appendChild(n); return n; } };
     sec("basics");
     card.appendChild(h("p", { class: "notice", role: "note", text: "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members. Do not include confidential client information, client names or case details." }));
+    // Stacey 2026-12-11: "add back the Fill from my Lawfecta listing until I reinstruct to remove it" (removed in
+    // step 115 the same day). It fills only empty boxes from the listing; nothing is saved until the member saves.
+    var fill = h("button", { class: "ghost small", id: "pf-fill" }, "Fill from my Lawfecta listing");
+    fill.addEventListener("click", function () {
+      fill.disabled = true;
+      api.get("/profile/from-directory").then(function (x) {
+        fill.disabled = false;
+        if (!x.ok) { D.toast(app, D.errorText(x.reason), true); return; }
+        var n = 0;
+        Object.keys(x.fields).forEach(function (k) {
+          var v = x.fields[k], cur = prof.body[k];
+          var empty = cur === null || cur === undefined || cur === "" || (Array.isArray(cur) && !cur.length);
+          // The photo always follows the listing; it counts only when it changed
+          // Asking for the listing again also lets its photo come back after "Use the default picture" (step 107)
+          if (k === "photo_url") { if (cur !== v) { prof.body[k] = v; n++; } if (v && prof.body.photo_listing_off) { prof.body.photo_listing_off = false; n++; } }
+          else if (empty) { prof.body[k] = v; n++; }
+        });
+        prof.dirty = true;
+        drawProfile();
+        D.toast(app, n ? "Filled " + n + (n === 1 ? " item" : " items") + " from your listing. Check " + (n === 1 ? "it" : "them") + ", then save." : "Your listing had nothing new to add: the boxes it fills are already filled here.");
+      }).catch(function (e) { fill.disabled = false; err(e); });
+    });
+    card.appendChild(h("div", { class: "row" }, fill, h("span", { class: "small muted", text: "Fills only empty boxes. Nothing is saved until you save." })));
     // Step 116: boxes that were changed on the public page since the form was last open
     if (r.two_way && (r.listing_pulled || []).length) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-pulled", text: "Updated from your public page: " + r.listing_pulled.join(", ") + ". These boxes were changed on your public page, so the form now shows the same. Never put ID numbers, account numbers, health details or passwords in your profile." }));
     if (r.two_way && r.listing_held) card.appendChild(h("p", { class: "notice", role: "status", id: "pf-held", text: "A change on your public page was not copied into this form, because it looks like it holds sensitive or client information. Open your public page and take it out." }));

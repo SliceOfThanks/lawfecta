@@ -88,8 +88,16 @@ async function waitFor(page, words, ms) {
     ok(await dela(p).locator("#prof-areas > summary").innerText() === "Practice areas (0 selected)" && await label(p, "Find a practice area").count() === 1, "practice areas are folded, with a count and a search box");
     // Step 115 (Stacey 2026-12-11): one profile. No "Fill from my Lawfecta listing" button, no tick box, no "DELA only" save
     t = await text(p);
-    ok(!t.includes("Fill from my Lawfecta listing") && !t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Directory updates"), "the attorney's profile form has no fill button, no listing tick box and no DELA-only save");
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Directory updates"), "the attorney's profile form has no listing tick box and no DELA-only save");
     ok(!t.includes("4111"), "nothing from the listing reaches the page");
+    // Stacey 2026-12-11: the button "Fill from my Lawfecta listing" is back until she says to remove it
+    await click(p, "Fill from my Lawfecta listing");
+    await waitFor(p, "Filled");
+    ok(await label(p, "First name").inputValue() === "Lia" && await label(p, "Firm name").inputValue() === "Listing Law", "the form fills from the Lawfecta listing");
+    await label(p, "City").fill("");
+    await click(p, "Fill from my Lawfecta listing");
+    await waitFor(p, "Filled 1 item from your listing.");
+    ok(await label(p, "City").inputValue() === "Dallas" && !(await text(p)).includes("Also update my Lawfecta directory listing"), "filling again fills only the empty box, and its words do not name the old tick box");
     await label(p, "First name").fill("Lia");
     await label(p, "Last name").fill("Listing");
     await label(p, "Firm name").fill("Listing Law");
@@ -394,7 +402,7 @@ async function waitFor(page, words, ms) {
       ok((await text(q)).includes("You leave Talent search and gig matches until you choose one of the other two. Work you already have is not affected."), "the help mark says what the choice does");
       await q.keyboard.press("Escape");
       ok(await label(q, "First name").isVisible() && await label(q, "Summary").isHidden() && await label(q, "City").isHidden(), "one section shows at a time: Basics first");
-      ok(v.includes("Visibility & publishing") && !v.includes("Directory updates") && !v.includes("Fill from my Lawfecta listing") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
+      ok(v.includes("Visibility & publishing") && !v.includes("Directory updates") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
       // Stacey 2026-11-19: "make the profile form page warmer too"
       const warm = await q.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, cs = (sel) => getComputedStyle(r.querySelector(sel));
         return { strip: cs(".pf-ready").backgroundImage, tab: cs("#pf-tab-public").backgroundColor, nav: cs("#pf-nav-basics").backgroundColor, tag: cs(".pf-sec-h .badge").backgroundColor, navMarks: r.querySelectorAll(".pf-nav button svg.ic").length, eye: !!r.querySelector("#prof-live svg.ic"), h1: parseFloat(cs(".pf-head h1").fontSize) }; });
@@ -508,7 +516,7 @@ async function waitFor(page, words, ms) {
     // (as on a profile that stopped in sign-up) no longer keeps a save from the listing.
     await sql("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = 2501); select 1");
     t = await text(p);
-    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Your choice is remembered") && !t.includes("Fill from my Lawfecta listing"), "no tick box, no \"Save to DELA only\", no fill button");
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Your choice is remembered"), "no tick box, no \"Save to DELA only\"");
     ok(await dela(p).getByRole("button", { name: "Save and update my directory listing", exact: true }).count() === 1 && await dela(p).getByRole("checkbox", { name: /directory listing/ }).count() === 0, "the one save button reads \"Save and update my directory listing\"");
     const dirNote = await dela(p).locator("#directory-fields").innerText();
     ok(dirNote.includes("These boxes also change on your directory listing:") && dirNote.includes("First name"), "it lists the boxes that change on the listing: " + dirNote);
