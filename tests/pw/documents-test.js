@@ -164,6 +164,10 @@ async function makeMember(bd, side, plan) {
     await click(p, "Save and continue");
     await waitFor(p, "Choose your firm size");
     ok(true, "the firm profile needs a firm size");
+    // Fix (step 113 test, 2026-12-11): the reason stays next to the button after the passing message is gone
+    await p.waitForTimeout(6500);
+    const why = await dela(p).locator("#firm-save-why").evaluate((e) => !e.hidden ? e.textContent : "");
+    ok(why === "Choose your firm size.", "the reason a save failed stays next to Save and continue (" + why + ")");
     await dela(p).getByLabel("Firm size").selectOption("2-5");
     await dela(p).getByLabel("Practice areas").fill("Family law");
     await dela(p).getByLabel("Practice management systems").fill("Clio").catch(() => {});
