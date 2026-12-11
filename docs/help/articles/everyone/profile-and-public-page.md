@@ -3,6 +3,7 @@ slug: profile-and-public-page
 title: Your profile form and your public page always match
 audience: everyone
 wave: 14
+revised: 20
 kind: article
 switch: profile_two_way
 screen: ""
@@ -40,7 +41,8 @@ One profile that reads the same everywhere, without extra work.
 - If you change your About, Experience or Education on your public page, the form takes the new words, and the bold text and pictures in that box on the form are replaced by them.
 - Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens.
 - For freelancers and agencies, your phone, website, LinkedIn address and booking link are never shown on your public page.
-- Your photo and your categories follow their own rules and are not changed by this.
+- For freelancers and agencies, your categories match too. The categories on your public page load into the form when it opens, and a change you save on the form shows on your public page with its top category. A public page with no categories never empties the categories on your form.
+- Your photo follows its own rules and is not changed by this.
 - Your profile is public. Do not include confidential client information, client names or case details.
 
 ## If something goes wrong

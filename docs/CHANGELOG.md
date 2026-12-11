@@ -23,6 +23,29 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Version step 117 · Your categories now match between your profile form and your public page
+For: freelancers and agencies
+Where: Live (www.lawfecta.co)
+
+Summary: The categories you pick on your profile form and the categories on your public directory page are now the same list. You pick them once.
+
+What changed:
+- Your categories load into the form by themselves. When you open Profile (https://www.lawfecta.co/dela?tab=profile) and click "Services & skills", the line "Lawfecta categories" already holds the sub categories and sub sub categories that are on your public directory page. You do not click anything to load them.
+- A change you save on the form shows on your public page. Add or remove a category under "Lawfecta categories", then click "Save and update my directory listing" at the bottom of the form. Your public page gets the same categories, with the top category above your first pick.
+- A change made on your public page shows in the form. The next time you open Profile, a line at the top of the form reads "Updated from your public page: Categories".
+- Nothing is lost the first time. If your public page and your form held different categories, the form now holds both sets. Remove the ones you do not want and save.
+
+Why it helps: attorneys find you by category in Talent and in the directory. Both now show the same categories, and you keep one list.
+
+Things to know:
+- A public page with no categories never empties the categories on your form.
+- Removing every category on the form does not empty your public page. Ask the Lawfecta Team in Help if you want no categories at all.
+- Your public page shows one top category: the one above your first pick. All your picks still show as sub categories.
+- Attorneys have no categories on their profile, so nothing changes for them.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
 For: both (attorneys, freelancers and agencies)
 Where: Live (www.lawfecta.co)

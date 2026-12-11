@@ -8,6 +8,14 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 
+## Step 117, 2026-12-11: a freelancer's categories match between the profile form and the public page. RELEASE_LINE_117
+- Stacey 2026-12-11: "IF THIS MEANS TOP CAT, SUB, AND SUBSUB CHANGED IN FORMS BOXES AND FRONT END - yes load the categories into the form automatically". Brief docs/briefs/step-117-categories-two-way.md.
+- Server (supabase/functions/api/app.ts): listingNow reads the listing's services into categories for the Freelancer side (listingCategories, dela_categories_clean); listingPull takes them (first match: the page's categories are added to the form's; later: the page's set when it changed since the snapshot; an empty page never empties DELA); bdProfilePush holds the categories back when they never matched and the page holds other ones, and keeps categories in the snapshot.
+- Setting bd.push_categories turned ON by migration 0275 on her words (off since step 17). Help article profile-and-public-page revised (wave 20, migration 0276). Numbers 0275/0276 and wave 20 were chosen to stay clear of other chats (0268, 0280, 0281; waves 15 and 18 are taken).
+- Tests: supabase/functions/api/profiles_test.ts "step 117", categories_test.ts (setting on by default). The two-tabs check in the step 116 test failed once locally and passed on the next runs (a timing check; watch it).
+- Not done: emptying the public page's categories from the form; a browser test (the page code did not change); proof that the real website accepts the category values (PILOT_CHECKS 117-1, 117-2).
+- Check file: docs/tests/step-117-categories-two-way-chatgpt-prompt.md (test freelancer only). Hand-off: docs/handoff/release-step117-categories-two-way.md.
+
 ## Step 116b, 2026-12-11: "Fill from my Lawfecta listing" is back, and profile_two_way is on for Everyone. RELEASED (code_version ab8c6c0, release record 20, health ok; page code only, api function stays 217; GitHub Tests run 48825763882 passed)
 - Stacey 2026-12-11: "done, and yes turn it on for everyone - add back the Fill from my Lawfecta listing until i reinstruct to remove it". Do NOT remove the button again without her word.
 - Seen on the real site before the switch: the test freelancer (2397) opened the form at 16:25 UTC and DELA stored the real public page in bd_snapshot (first name, last name, country; the rest empty). profile_two_way set to "everyone" at about 16:40 UTC by Claude on her word.

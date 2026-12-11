@@ -906,6 +906,80 @@ Deno.test("step 116: the form and the public page reflect one another", async ()
   }
 });
 
+Deno.test("step 117: a freelancer's categories match between the form and the public page", async () => {
+  const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way')")).rows;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way')");
+  await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, slug, sort, active) values ('p900', 'top', 900, 'p900', null, 'Paralegal Services', 'paralegal-services-117', 1, true), ('s9001', 'sub', 9001, 'p900', null, 'Family Law', 'family-law-117', 1, true), ('s9002', 'sub', 9002, 'p900', 's9001', 'Discovery Support', 'discovery-support-117', 2, true) on conflict (key) do nothing");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  const cats = (v: unknown) => (v as string[]).slice().sort();
+  try {
+    // Never matched, no categories in DELA: the form opens with the public page's categories
+    await pool.query("update member_profiles set body = body - 'categories', bd_snapshot = null, bd_state = 'none' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.services = "9001,9002,77777";
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(cats(cur.body.categories), ["s9001", "s9002"], "only categories DELA knows");
+    assert(cur.listing_pulled.includes("Categories"));
+    // A change saved in the form goes to the public page: its top category and its sub categories
+    let r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9002"] }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(put, "the save is sent");
+    const sent = new URLSearchParams(put.body);
+    assertEquals([sent.get("profession_id"), sent.get("services")], ["900", "9002"]);
+    const snap = async () => (await pool.query("select bd_snapshot s from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].s;
+    assertEquals((await snap()).categories, ["s9002"]);
+    assertEquals((await call("GET", "/profile", fl.token)).body.listing_pulled, [], "nothing changed, nothing taken");
+    // The categories are changed on the public page: the form shows them the next time it opens
+    bdEdits.services = "9001";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.categories, cur.listing_pulled], [["s9001"], ["Categories"]]);
+    // A public page without categories never empties the ones in DELA
+    bdEdits.services = "";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.categories, cur.listing_pulled], [["s9001"], []]);
+    // A profile matched before step 117 (no categories remembered): DELA's own categories stay
+    await pool.query("update member_profiles set bd_snapshot = bd_snapshot - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.services = "9002";
+    // A save made before the form opened does not replace the page's other categories
+    cur = (await call("GET", "/profile", fl.token)).body;
+    const ver = (await pool.query("select version v from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].v;
+    await pool.query("update member_profiles set bd_snapshot = bd_snapshot - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9001"], city: "Austin" }, version: ver })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const held = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(held, "the other boxes are sent");
+    assertEquals([new URLSearchParams(held.body).get("services"), bdEdits.services], [null, "9002"]);
+    // The form then opens with both, and the next save sends both
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cats(cur.body.categories), cur.listing_pulled], [["s9001", "s9002"], ["Categories"]]);
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, city: "Dallas" }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    await worker(1);
+    assertEquals(bdEdits.services.split(",").sort(), ["9001", "9002"]);
+    cur = (await call("GET", "/profile", fl.token)).body;
+    // With the setting off nothing about categories is sent
+    await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9001"] }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put2 = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assertEquals(put2 ? new URLSearchParams(put2.body).get("services") : null, null);
+  } finally {
+    await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    bdKeeps = false;
+    for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("update member_profiles set body = body - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    await pool.query("delete from bd_categories where key in ('s9002', 's9001', 'p900')");
+  }
+});
+
 Deno.test("teardown", async () => {
   await pool.end();
 });
