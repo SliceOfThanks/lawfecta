@@ -1,4 +1,4 @@
-You are checking DELA on the Lawfecta site, www.lawfecta.co. This covers two steps. Step 118a: in Ask DELA, DELA builds a playbook with the attorney as a conversation. It asks about what is missing, one question at a time, and the button "Generate playbook now" writes the playbook at any point. Step 119a: an open document shows an outline at the left, Ask DELA at the right, four stages above it and a full screen. The test uses one login. Type only the made-up details in the steps.
+You are checking DELA on the Lawfecta site, www.lawfecta.co. This covers three steps. Step 118a: in Ask DELA, DELA builds a playbook with the attorney as a conversation. It asks about what is missing, one question at a time, and the button "Generate playbook now" writes the playbook at any point. Step 119a: an open document shows an outline at the left, Ask DELA at the right, four stages above it and a full screen. Step 121: the card "Can someone new follow this?" runs an independent review, by a reviewer that is given only the document's own words. The test uses one login. Type only the made-up details in the steps.
 
 Login (I log in for you; ask me when the group starts):
 - the owner: stacey@lawfecta.com
@@ -91,7 +91,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 
 17. Find: the card "Ask DELA" at the right. Under its heading is a row of three tabs: "Chat", "Review", "Checklist". "Chat" is dark red with a line under it.
     Do: click the tab "Review".
-    Expect: the card now shows a small heading "Suggested edits" with either the words "No suggestions waiting." or a list of suggested changes. Under it there may be a card "Can someone new follow this?" with a button "✦ Check as someone new". Click nothing in it.
+    Expect: the card now shows a small heading "Suggested edits" with either the words "No suggestions waiting." or a list of suggested changes. Under it is a card "Can someone new follow this?" with the small label "Independent review". Click nothing in it yet.
     Do: click the tab "Checklist".
     Expect: the card now shows the quality panel of this document: a list of what is missing or must be fixed, and buttons such as "Send for review" or "Approve". Click none of those buttons.
     Do: click the tab "Chat".
@@ -109,20 +109,54 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Do: click "Exit full screen".
     Expect: the left menu and the top bar are back, and the button reads "Full screen" again.
 
-20. Find: the heading "Purpose" in the document, near its top. Under it is one or two sentences of text.
+20. Find: the card "Ask DELA" at the right.
+    Do: click the tab "Review".
+    Find: the card "Can someone new follow this?" in that tab, under "Suggested edits". It has the small label "Independent review".
+    Expect: the words "Not reviewed yet". A part named "What the reviewer is given" that lists: this document's own text, who it is written for, and a line that starts "Never given: your firm profile". A box "Written for" that shows "Not stated". A dark red button "Run independent review".
+
+21. Find: the same card, the box "Written for".
+    Do: choose "Paralegal" in the box, then click "Run independent review" twice quickly.
+    Wait up to 60 seconds. The button reads "The reviewer is reading the document..." while it works.
+    Expect: one result, not two. At the top of the card one of these labels: "Needs essential information", "Needs clarification" or "Ready for attorney review". Under it a line that starts "Blocking:" with four counts. Under that, zero or more findings. Each finding shows a severity label, a bold title, a line that starts "In:" with a section name, either a quoted sentence from the document or the words "Nothing in this part of the document covers this.", and a line that starts "A new person would ask:". The button now reads "Review again". There is no score out of 100 anywhere on the card. Write the label and the "Blocking:" line in your report.
+    If there are no findings at all, write "no findings" for steps 22 to 24 and go to step 25.
+
+22. Find: the first finding in the card.
+    Do: click its outlined button "Go to section".
+    Expect: the document in the middle moves to the section the finding names (for a finding "In: Steps, step 1", the heading "Steps" comes into view). Nothing in the document changes.
+
+23. Find: the first finding again.
+    Do: click its button "Ask DELA to help fix this".
+    Expect: the card "Ask DELA" switches to the tab "Chat". The message box at the bottom holds a message that starts "A new person could not follow this part of the document". Nothing was sent.
+    Do: select all the text in that message box and delete it. Do not click "Send". Then click the tab "Review".
+
+24. Find: the last finding in the card "Can someone new follow this?".
+    Do: click its outlined button "Does not apply". A small box "Why this does not apply" opens. Leave it empty and click "Save reason".
+    Expect: the words "Say in a few words why it does not apply." Nothing else changes.
+    Do: type in that box: Our freelancers get this in the welcome folder. Then click "Save reason".
+    Expect: that finding leaves the list. At the bottom of the findings there is a line "Set aside (1)". Click it: the finding is there with the words "Set aside as not applying: Our freelancers get this in the welcome folder."
+
+25. Find: the heading "Scope" in the document (or, if there is none, the heading "Purpose"). Under it is a line of text.
+    Do: click at the end of that text and type one space and the words: The office manager approves every closing.
+    Wait 5 seconds without clicking.
+    Find: the card "Can someone new follow this?" on the tab "Review".
+    Do: click its button. It reads "Save and review" or "Review again".
+    Wait up to 60 seconds.
+    Expect: a new result with a label and a "Blocking:" line, and the words "Out of date" are not on the card. The document itself was not changed by the review: the sentence you typed is still there and nothing else was added. Near the top of the page the document still says it is a draft (the review approves nothing).
+
+26. Find: the heading "Purpose" in the document, near its top. Under it is one or two sentences of text.
     Do: click at the end of that text and type one space and the word: Checked.
     Wait 5 seconds without clicking.
     Expect: in the top row of the page, to the right of the words "Version 1" (or another version number), small grey words that start with "Saved". The card "Outline" and the card "Ask DELA" are still there.
 
-21. Find: the top row of the page, the outlined button "← Library" at the far left.
+27. Find: the top row of the page, the outlined button "← Library" at the far left.
     Do: click "Full screen" in the line with the four labels, then click "← Library".
     Expect: the Library page shows, and the left menu and the top bar are back.
 
-22. Go to: https://www.lawfecta.co/dela?tab=delegate
+28. Go to: https://www.lawfecta.co/dela?tab=delegate
     Find: the button "Chats & pages" at the top right of the page. Click it. In the list that opens, click the chat whose name starts with "I want a playbook for how we close".
     Expect: the conversation from steps 3, 8 and 9 is back, the card "Your playbook so far" shows again, and at the right there is a card "Drafts from this chat" that lists the document from step 12, once (the double click wrote one document, not two).
 
-23. Find: the left menu, the small box "DELA actions" just above "Settings".
-    Expect: the count is higher than in step 10 (writing the playbook and the question in step 16 count). Write what it shows.
+29. Find: the left menu, the small box "DELA actions" just above "Settings".
+    Expect: the count is higher than in step 10 (writing the playbook, the question in step 16 and the reviews in steps 21 and 25 count). Write what it shows.
 
 Sign out: click the round button with initials at the far right of the top bar, then "Sign out".
