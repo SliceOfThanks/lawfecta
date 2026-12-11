@@ -6160,6 +6160,15 @@
   function can(n) { return lib.pb ? (RANK[lib.pb.role] || 0) >= n : (lib.data && lib.data.list ? (RANK[lib.data.list.role] || 0) >= n : false); }
   function failText(r) {
     if (r.reason === "sensitive_data" && r.message) return r.message;
+    // Step 109e: Library invitations (before DOC_ERR, so these words win)
+    if (r.reason === "already_on_team") return "That person already has access to this Library.";
+    if (r.reason === "too_many_invites") return "You have " + r.waiting + " invitations waiting. Cancel one before you send another.";
+    if (r.reason === "invite_expired") return "This invitation has expired. Ask the firm to send a new one.";
+    if (r.reason === "invite_used") return "This invitation was already used.";
+    if (r.reason === "invite_canceled") return "The firm canceled this invitation.";
+    if (r.reason === "own_library") return "This is your own Library.";
+    if (r.reason === "already_member") return "You already have access to this Library.";
+    if (r.reason === "not_waiting") return "This invitation is no longer waiting.";
     if (DOC_ERR[r.reason]) return DOC_ERR[r.reason];
     if (r.reason === "playbook_limit") return "Your library is full: " + r.count + " of " + r.limit + " documents. Archive or delete one you no longer need, or upgrade your plan for more.";
     if (r.reason === "changed") return "Someone saved a newer version while you were working. Your changes were not saved. Reload the document, then make your change again.";
@@ -6169,16 +6178,6 @@
     if (r.reason === "not_allowed") return "Your role in this library does not allow that.";
     if (r.reason === "no_seat") return "Every seat on this plan is in use (" + r.seats + "). Editors need a seat. Add them as a commenter or viewer, or add seats on the Business plan.";
     if (r.reason === "no_guest_place") return "This library already has " + r.guests + " commenters and viewers, the most allowed.";
-    // Step 109e: Library invitations
-    if (r.reason === "bad_email") return "That does not look like an email address.";
-    if (r.reason === "already_on_team") return "That person already has access to this Library.";
-    if (r.reason === "too_many_invites") return "You have " + r.waiting + " invitations waiting. Cancel one before you send another.";
-    if (r.reason === "invite_expired") return "This invitation has expired. Ask the firm to send a new one.";
-    if (r.reason === "invite_used") return "This invitation was already used.";
-    if (r.reason === "invite_canceled") return "The firm canceled this invitation.";
-    if (r.reason === "own_library") return "This is your own Library.";
-    if (r.reason === "already_member") return "You already have access to this Library.";
-    if (r.reason === "not_waiting") return "This invitation is no longer waiting.";
     if (r.reason === "screenshot_held") return "A screenshot is waiting for your client information check. Confirm it has no client information, or untick it, then build again.";
     if (r.reason === "library_off") return "The document library is not open for your account yet.";
     if (r.reason === "import_off") return "Import from Scribe is not open for your account yet.";
@@ -7647,7 +7646,8 @@
       var role = h("select", { id: "lib-inv-role" }, TEAM_ROLES.map(function (r) { return h("option", { value: r, text: ROLE_WORDS[r] }); }));
       var err = h("p", { class: "problem", id: "lib-inv-err", role: "alert", hidden: true });
       var send = h("button", { class: "blue small", type: "button", id: "lib-inv-send" }, "Send invite");
-      var say = function (e) { err.textContent = e && e.reason ? failText(e) : D.errorText(e && e.message); err.hidden = false; };
+      // The documents' "Check the email address." (DOC_ERR) stays for the other screens; here the brief's sentence
+      var say = function (e) { err.textContent = e && e.reason === "bad_email" ? "That does not look like an email address." : e && e.reason ? failText(e) : D.errorText(e && e.message); err.hidden = false; };
       send.addEventListener("click", function () {
         var v = email.value.trim();
         err.hidden = true;
@@ -7756,9 +7756,10 @@
             if (!r || r.ok === false) throw r || {};
             libInvDone(); card.remove();
             if (!yes) { D.toast(app, "Declined"); return; }
-            D.toast(app, "You now have access");
             lib.org = r.org_id || lib.org; lib.pb = null; lib.importId = null; lib.data = null; lib.ar.area = "all"; lib.ar.page = "list"; lib.ar.more = null; lib.ar.miss = null;
             if (tab === "library") draw(); else if ((me.switches || {}).playbook_library && canHire()) goTab("library");
+            // After the page is drawn again, so the message stays on screen
+            D.toast(app, "You now have access");
           }).catch(function (e) { libInv.busy = false; acc.disabled = dec.disabled = false; err.textContent = e && e.reason ? failText(e) : D.errorText(e && e.message); err.hidden = false; });
         };
         acc.addEventListener("click", function () { answer(true); });

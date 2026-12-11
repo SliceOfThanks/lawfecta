@@ -627,7 +627,8 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
       t = await $(p, "#lib-invite").innerText();
       await waitFor(p, "invited you to its Library as Viewer");
       t = await $(p, "#lib-invite").innerText();
-      ok(t.includes("Library invitation") && t.includes("invited you to its Library as Viewer. Invited by Ava Areas."), "the Library invitation card names the firm, the role and who invited: " + t);
+      const inviter = (await sql(`select display_name from people where bd_member_id = ${ATT}`))[0].display_name;
+      ok(t.includes("Library invitation") && t.includes("invited you to its Library as Viewer. Invited by " + inviter + "."), "the Library invitation card names the firm, the role and who invited: " + t);
       ok(await dela(p).getByRole("button", { name: "Accept", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Decline", exact: true }).count() === 1, "with Accept and Decline");
       await click(p, "Accept");
       await waitFor(p, "You now have access");
