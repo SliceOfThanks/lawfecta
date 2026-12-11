@@ -708,21 +708,19 @@ Deno.test("step 69: community. Discussions inside DELA by audience, articles on 
     assertEquals((await get("/profile", fNurse)).promotions_on, false, "switch off: no promotions card");
     assertEquals((await get("/freelancers/profile?person=" + fNurse.id, fNurse)).promotions_own, undefined, "switch off: no promotion links on the own profile");
     await pool.query("update feature_switches set state = 'everyone' where key = 'fl_promotions'");
-    await pool.query("update settings set value = '\"/account/promotions/add\"' where key = 'bd.promotions_write_path'");
     let pe = await get("/profile", fNurse);
     assertEquals([pe.promotions_on, pe.promotions_write, pe.promotions_min_plan, pe.promotions_upgrade], [true, "", "Pro", "/account/upgrade"], "Free in DELA, Plus on the website: told Pro adds promotions");
     await pool.query("update side_profiles set plan_code = 'fl_pro' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
     assertEquals((await get("/profile", fNurse)).promotions_write, "", "DELA Pro but the website plan is Plus (7): the website would refuse, so no button");
     await signIn("8");
     pe = await get("/profile", fNurse);
-    assertEquals([pe.promotions_write, pe.promotions_manage, pe.promotions_min_plan], ["/account/promotions/add", "", ""], "Pro on both: the add page; the manage address is still empty, so no manage link");
+    assertEquals([pe.promotions_write, pe.promotions_manage, pe.promotions_min_plan], ["/account/promotions/add", "/account/promotions/view", ""], "Pro on both: the website's add and list pages");
     const own = await get("/freelancers/profile?person=" + fNurse.id, fNurse);
     assertEquals([own.promotions_own, own.promotions_write], [true, "/account/promotions/add"], "the own profile page gets the same link for its Promotions tab");
     const other = await get("/freelancers/profile?person=" + fNurse.id, att);
     assertEquals([other.promotions_own, other.promotions_write], [undefined, undefined], "an attorney viewing the profile gets no links");
     assertEquals((await get("/profile", att)).promotions_on, false, "no promotions card for an attorney");
     await pool.query("update feature_switches set state = 'off' where key = 'fl_promotions'");
-    await pool.query("update settings set value = '\"\"' where key = 'bd.promotions_write_path'");
     await pool.query("update side_profiles set plan_code = 'fl_free' where person_id = $1 and side = 'freelancer'", [fNurse.id]);
 
     // Recent activity: read from the website once, kept, people without a DELA workspace left out, freelancers see articles only

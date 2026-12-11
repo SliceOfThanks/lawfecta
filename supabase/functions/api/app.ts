@@ -5,6 +5,8 @@
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
 import { areaKey, changeTime } from "./lib/library/areas.ts";
+import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
+import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -34,7 +36,7 @@ import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, toolsOutOfExperience } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -47,7 +49,9 @@ import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
-import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
+import { stripImage } from "./lib/articles/strip.ts";
+import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
@@ -719,11 +723,13 @@ function systemPrompt(side: string, rule9c = false): string {
 type Route = { ok: boolean; reason?: string; source: "lawfecta" | "own_key" | "firm_key"; key_id?: string; provider?: Provider; ciphertext?: string; credits: number; why?: string };
 
 // Gets the key one AI task runs on, or a plain reason it cannot run. Lawfecta's key is used only when the route says so.
-async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: string, forceProvider?: Provider) {
+// free: a task whose setting is 0 DELA actions (step 109b, ai.credits.area) reserves and counts nothing on Lawfecta's key
+async function routeKey(ctx: Ctx, s: Session, route: Route, task: string, idem: string, forceProvider?: Provider, free = false) {
   if (route.source === "lawfecta") {
     const provider = forceProvider ?? (await setting(ctx, "ai.default_provider", "openai") === "anthropic" ? "anthropic" : "openai");
     const plainKey = lawfectaKey(ctx, provider);
     if (!plainKey) return { error: "ai_not_set_up" } as const;
+    if (free && route.credits <= 0) return { provider, plainKey, reservation: null } as const;
     let r = await rpc<Record<string, any>>(ctx, "dela_quota_reserve", {
       p_person: s.person_id, p_side: s.side, p_feature: "ai.runs", p_amount: Math.max(route.credits, 1), p_idem: idem, p_ref: task,
     });
@@ -1086,7 +1092,8 @@ async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: C
   }
   if (route.source === "lawfecta") route.credits = credits;
   const attempt = Math.max(int(ctx.body.attempt) ?? 0, 0);
-  const k = await routeKey(ctx, s, route, "chat", `${idem}:${attempt}${lawfectaOnce ? ":once" : ""}`);
+  // A task whose cost setting is 0 DELA actions reserves and counts nothing on Lawfecta's key (0 is a real value)
+  const k = await routeKey(ctx, s, route, "chat", `${idem}:${attempt}${lawfectaOnce ? ":once" : ""}`, undefined, route.source === "lawfecta" && credits <= 0);
   if ("error" in k) return { ok: false, reason: k.error, source: route.source };
   const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
   try {
@@ -1183,12 +1190,24 @@ async function sensitive(ctx: Ctx, s: { person_id: string | null; side: string |
     note: "This includes client details. They go to OpenAI to run DELA's AI, and OpenAI may keep them up to 30 days for abuse checks. Continue?" };
 }
 
+// The text of files for a draft. With library_sources on: the files rule of the side the member is signed in on (an
+// agency that hires drafts from its agency's files on the freelancer side), Files-tab files only, never one saved from a
+// job (dela_pb_file_texts_side). With it off: dela_pb_file_texts exactly as before step 109b.
+async function fileRows(ctx: Ctx, s: Session, list: string[], on: boolean): Promise<Array<Record<string, any>> | null> {
+  if (!on) return await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts", { p_person: s.person_id, p_files: list });
+  return await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts_side", { p_person: s.person_id, p_side: s.side, p_files: list });
+}
+
 async function fileTexts(ctx: Ctx, s: Session, ids: unknown): Promise<string> {
   const list = (Array.isArray(ids) ? ids : []).map(uuid).filter(Boolean).slice(0, 5) as string[];
   if (!list.length) return "";
-  // dela_ai_chat_prepare is not used here; the same checks run in dela_pb_file_texts
-  const r = await rpc<Array<Record<string, any>> | null>(ctx, "dela_pb_file_texts", { p_person: s.person_id, p_files: list });
+  // dela_ai_chat_prepare is not used here; the same checks run in dela_pb_file_texts (or dela_pb_file_texts_side)
+  const r = await fileRows(ctx, s, list, await sourcesOn(ctx, s.person_id));
   if (!r) throw new HttpError(400, "file_not_usable");
+  return fileBlocks(ctx, r);
+}
+
+async function fileBlocks(ctx: Ctx, r: Array<Record<string, any>>): Promise<string> {
   let budget = Number(await setting(ctx, "ai.file_context_chars", "60000")) || 60000;
   return r.map((x) => {
     const t = String(x.text ?? "").slice(0, Math.max(budget, 0));
@@ -1233,6 +1252,20 @@ async function library(ctx: Ctx) {
     // Library settings, "Areas": the whole catalog, for the Library administrator only (others get an empty list, left out)
     const catalog = (await rpc<unknown[]>(ctx, "dela_lib_area_catalog", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
     if (Array.isArray(catalog) && catalog.length) list.area_catalog = catalog;
+    // Step 109b: with library_sources on, the page knows it and the most source files one draft may use (the setting
+    // library.source_max as it is: 0 turns source files off, and the page shows no file picker)
+    if (await sourcesOn(ctx, s.person_id)) {
+      list.sources_on = true;
+      list.source_max = await sourceMax(ctx);
+    }
+    // Step 109c: with library_checklists on, the page offers the type "Checklist" and knows its limits (Settings)
+    if (await checklistsOn(ctx, s.person_id)) {
+      list.checklists_on = true;
+      const lim = await checklistLimits(ctx);
+      if (lim) { list.checklist_max_items = lim.maxItems; list.checklist_item_max_chars = lim.itemMaxChars; } else list.checklist_settings_missing = true;
+      // An agency's Library (the freelancer side) has no "Attorney only" items: nobody there could tick them
+      list.agency = await isAgencyLib(ctx, org);
+    }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
 }
@@ -1280,6 +1313,455 @@ async function fileAreaSet(ctx: Ctx) {
   const key = areaKey(ctx.body.key);
   if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
   return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
+}
+
+// ---------- Step 109b: DELA suggests the area, source files by area, one search (docs/briefs/step-109b-library-ai-area-sources.md) ----------
+// Everything here runs only with the switch library_sources on, which works only with library_areas on. With it off,
+// every create route reads its request and answers exactly as before.
+async function sourcesOn(ctx: Ctx, person: string): Promise<boolean> {
+  if (!await areasOn(ctx, person)) return false;
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_sources", p_person: person }).catch(() => false) === true;
+}
+// The most source files one draft may use: the setting library.source_max as the database reads it (0: source files off)
+async function sourceMax(ctx: Ctx): Promise<number> {
+  const n = Number(await rpc<number>(ctx, "dela_lib_source_max", {}));
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+type AreaOut = { key: string | null; method: string | null; reason: string | null; options: string[] };
+async function areaOut(ctx: Ctx, s: Session, id: string): Promise<AreaOut | null> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id }).catch(() => null);
+  if (!r?.ok) return null;
+  return { key: r.area_key ?? null, method: r.area_method ?? null, reason: r.area_reason ?? null, options: Array.isArray(r.area_options) ? r.area_options.map(String) : [] };
+}
+
+// The classifier is one short extra call after the draft. It never makes a draft fail: on any problem it is skipped.
+// The longest wait for its answer is the setting library.area_wait_seconds.
+async function areaWaitMs(ctx: Ctx): Promise<number> {
+  const sec = Number(await setting(ctx, "library.area_wait_seconds", "20"));
+  return (Number.isFinite(sec) && sec > 0 ? sec : 20) * 1000;
+}
+// When the wait runs out the provider request is cancelled (onLate aborts it), so nothing keeps running in the background
+function withTimeout<T>(p: Promise<T>, ms: number, onLate?: () => void): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { t = setTimeout(() => { reject(new AiFail("provider_down")); onLate?.(); }, ms); });
+  p.catch(() => null);
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+// A fetch whose requests also stop when the signal is aborted (the AI adapter keeps its own time limit too)
+function abortable(fx: typeof fetch, signal: AbortSignal): typeof fetch {
+  return ((input: Parameters<typeof fetch>[0], init: RequestInit = {}) =>
+    fx(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal })) as typeof fetch;
+}
+
+// DELA's area for a playbook: the firm's enabled areas and the task go to the same AI route the draft used (the member's
+// own key stays their own key; Lawfecta's key only when the route says so, never as a fallback). It costs
+// ai.credits.area DELA actions (0: nothing reserved). The database keeps a person's choice (manual_kept) and checks the
+// key is an enabled area. replace: the member asked for a new suggestion (only over DELA's own or no area). ask: the
+// member clicked "Ask DELA to suggest an area": on Lawfecta's key it is capped (library.area_suggest_daily) and refused
+// once their DELA actions are used up. The ask is counted and recorded in one locked database step BEFORE DELA is asked
+// (dela_lib_area_ask_start, nothing reserved), then marked done or failed; logged as 'area_ask'.
+async function suggestArea(ctx: Ctx, s: Session, playbookId: string, task: AreaTask, o: { idem: string; replace?: boolean; ask?: boolean }): Promise<Record<string, any>> {
+  if (!await sourcesOn(ctx, s.person_id)) return { ok: false, reason: "sources_off" };
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: playbookId });
+  if (!cur?.ok) return { ok: false, reason: cur?.reason ?? "not_found" };
+  if (dela_rank(String(cur.role)) < 3) return { ok: false, reason: "not_allowed" };
+  if (["manual", "carried", "migrated"].includes(String(cur.area_method))) return { ok: false, reason: "manual_kept", area_key: cur.area_key };
+  if (!o.replace && (cur.area_key || cur.area_method)) return { ok: true, changed: false };
+  const areas: AreaInfo[] = ((await rpc<Array<Record<string, any>>>(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: cur.org_id })) ?? [])
+    .filter((a) => a.enabled === true).map((a) => ({ key: String(a.key), label: String(a.label ?? ""), description: String(a.description ?? ""), examples: String(a.examples ?? "") }));
+  if (!areas.length) return { ok: false, reason: "area_not_enabled" };
+  const pr = areaPrompt(areas, task);
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true });
+  if (!route?.ok) return { ok: false, reason: route?.reason ?? "ai_off" };
+  let askId: string | null = null;
+  if (o.ask && route.source === "lawfecta") {
+    const c = await rpc<Record<string, any>>(ctx, "dela_lib_area_ask_start", { p_person: s.person_id, p_side: s.side, p_request: o.idem });
+    if (!c?.ok) return { ok: false, reason: c?.reason ?? "ai_busy", source: route.source };
+    // The same request again: DELA is not asked twice. Done: the area as it is now. Still running or failed: say so.
+    if (c.again) return c.state === "done" ? { ok: true, changed: false } : { ok: false, reason: c.state === "started" ? "ai_busy" : "ai_failed", code: "provider_down", source: route.source };
+    askId = String(c.id);
+  }
+  try {
+    const r = await askArea(ctx, s, playbookId, o, route, areas, pr);
+    if (askId) await rpc(ctx, "dela_lib_area_ask_end", { p_id: askId, p_ok: r?.ok === true }).catch(() => null);
+    return r;
+  } catch (e) {
+    if (askId) await rpc(ctx, "dela_lib_area_ask_end", { p_id: askId, p_ok: false }).catch(() => null);
+    throw e;
+  }
+}
+
+async function askArea(ctx: Ctx, s: Session, playbookId: string, o: { idem: string; ask?: boolean }, route: Route, areas: AreaInfo[], pr: { system: string; user: string }): Promise<Record<string, any>> {
+  const usageTask = o.ask ? "area_ask" : "area";
+  const credits = Math.max(Number(await setting(ctx, "ai.credits.area", "0")) || 0, 0);
+  if (route.source === "lawfecta") route.credits = credits;
+  const k = await routeKey(ctx, s, route, "area", o.idem + (ctx.body.lawfecta_once === true ? ":once" : ""), undefined, true);
+  if ("error" in k) return { ok: false, reason: k.error, source: route.source };
+  const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
+  const used = route.source === "lawfecta" ? credits : 0;
+  const waitMs = await areaWaitMs(ctx);
+  const stop = new AbortController();
+  try {
+    const r = await withTimeout(chat(abortable(f(ctx), stop.signal), k.provider, k.plainKey, model, pr.system, [{ role: "user", content: pr.user }], true), waitMs, () => stop.abort());
+    const read = readArea(r.text, areas.map((a) => a.key));
+    if (!read) {
+      await finishRun(ctx, route, k.reservation, false, "bad_answer");
+      await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+        input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: false, error: "bad_answer" });
+      return { ok: false, reason: "ai_failed", code: "bad_request", source: route.source };
+    }
+    await finishRun(ctx, route, k.reservation, true, "");
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
+      input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: used, ok: true });
+    return await rpc<Record<string, any>>(ctx, "dela_pb_area_suggest", { p_person: s.person_id, p_side: s.side, p_playbook: playbookId, p_key: read.key,
+      p_reason: read.reason, p_options: read.options }) ?? { ok: false, reason: "not_found" };
+  } catch (e) {
+    const code = e instanceof AiFail ? e.code : "provider_down";
+    if (!(e instanceof AiFail)) console.error("ai_area", String(e).slice(0, 200));
+    await finishRun(ctx, route, k.reservation, false, code);
+    await logUsage(ctx, { person_id: s.person_id, side: s.side, task: usageTask, source: route.source, key_id: route.key_id, provider: k.provider, model, ok: false, error: code });
+    return { ok: false, reason: "ai_failed", code, source: route.source };
+  }
+}
+
+// The source files of a drafting request (source_ids, at most library.source_max) under its area (area_key). Read only
+// with library_sources on. Each file is checked again now; the ones that fail are left out and reported (the draft is
+// still made). Their text is read by dela_pb_file_texts_side (the switch is on here). A refusal comes back as "refused".
+type Sources = { on: boolean; area: string | null; ids: string[]; skipped: Array<Record<string, unknown>>; text: string; refused?: Record<string, unknown> };
+async function readSources(ctx: Ctx, s: Session, org: string, noFiles = false): Promise<Sources> {
+  const off: Sources = { on: false, area: null, ids: [], skipped: [], text: "" };
+  if (!await sourcesOn(ctx, s.person_id)) return off;
+  const area = areaKey(ctx.body.area_key);
+  if (area === null) return { ...off, on: true, refused: { ok: false, reason: "bad_area" } };
+  const raw = Array.isArray(ctx.body.source_ids) ? ctx.body.source_ids : [];
+  if (raw.some((x) => !uuid(x)) || (noFiles && raw.length)) return { ...off, on: true, refused: { ok: false, reason: "bad_request" } };
+  const ids = [...new Set(raw as string[])];
+  const max = await sourceMax(ctx);
+  // library.source_max 0: source files are off (the page shows no picker; the database says the same)
+  if (ids.length && max === 0) return { ...off, on: true, refused: { ok: false, reason: "source_files_off" } };
+  if (ids.length > max) return { ...off, on: true, refused: { ok: false, reason: "too_many_sources", max } };
+  if (ids.length && !area) return { ...off, on: true, refused: { ok: false, reason: "no_area" } };
+  if (area && !await rpc<boolean>(ctx, "dela_lib_area_enabled", { p_org: org, p_key: area }).catch(() => false)) return { ...off, on: true, refused: { ok: false, reason: "area_not_enabled" } };
+  if (!ids.length) return { ...off, on: true, area: area || null };
+  const c = await rpc<Record<string, any>>(ctx, "dela_lib_sources_check", { p_person: s.person_id, p_side: s.side, p_org: org, p_files: ids, p_area: area });
+  if (!c?.ok) return { ...off, on: true, refused: { ok: false, reason: c?.reason ?? "bad_request" } };
+  let usable = (c.usable ?? []).map(String) as string[];
+  const skipped = [...(c.skipped ?? [])] as Array<Record<string, unknown>>;
+  if (!usable.length) return { on: true, area, ids: [], skipped, text: "" };
+  // Read now. A file that stopped being usable in the moment since the check (trashed, held) is left out and reported
+  // like the others, so the member gets a message and the rest of the draft goes on, never a bare error.
+  let rows = await fileRows(ctx, s, usable, true);
+  if (!rows) {
+    const one = await Promise.all(usable.map(async (id) => ({ id, row: (await fileRows(ctx, s, [id], true))?.[0] ?? null })));
+    for (const x of one.filter((x) => !x.row)) skipped.push({ id: x.id, reason: "source_gone", name: "" });
+    rows = one.filter((x) => x.row).map((x) => x.row!);
+    usable = rows.map((x) => String(x.id));
+  }
+  return { on: true, area, ids: usable, skipped, text: usable.length ? await fileBlocks(ctx, rows) : "" };
+}
+
+// Step 109b: who may start a draft in this Library, checked before any of the request is read, so another firm's
+// Library answers the same (not_found) whatever its settings, and a reader is told no before anything else
+async function libraryRoleRefusal(ctx: Ctx, s: Session, org: string): Promise<Record<string, unknown> | null> {
+  const role = await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org });
+  if (!role || !await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return { ok: false, reason: "not_found" };
+  if (dela_rank(role) < 3) return { ok: false, reason: "not_allowed" };
+  return null;
+}
+
+// After a playbook is created with library_sources on: the member's own area (method manual, and then DELA is not
+// asked), otherwise DELA's suggestion; then the record of the source files used. Nothing here can fail the draft.
+// Returns what the create answers add: area and sources_skipped (and sources_used).
+async function afterCreate(ctx: Ctx, s: Session, id: string, duplicate: boolean, src: Sources, task: AreaTask | null, requestId: string): Promise<Record<string, unknown>> {
+  if (!src.on) return {};
+  const skipped = [...src.skipped];
+  let used: string[] = [];
+  try {
+    if (!duplicate) {
+      if (src.area) {
+        const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id });
+        if (cur?.ok && !cur.area_key) await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_key: src.area, p_expected: cur.updated_at, p_method: "manual" });
+      } else if (task) {
+        await suggestArea(ctx, s, id, task, { idem: "area:" + id });
+      }
+    }
+    if (src.ids.length) {
+      const cur = await rpc<Record<string, any>>(ctx, "dela_pb_area_of", { p_person: s.person_id, p_playbook: id });
+      const add = await rpc<Record<string, any>>(ctx, "dela_pb_sources_add", { p_person: s.person_id, p_side: s.side, p_playbook: id, p_version: Number(cur?.version) || 1,
+        p_files: src.ids, p_request: requestId, p_area: src.area });
+      if (add?.ok) {
+        used = [...(add.added ?? []), ...(add.already ?? [])].map(String);
+        skipped.push(...(add.skipped ?? []));
+      }
+    }
+  } catch (e) {
+    console.error("after_create", String(e).slice(0, 200));
+  }
+  return { area: await areaOut(ctx, s, id), sources_used: used, sources_skipped: skipped };
+}
+
+// POST /library/sources: the source picker for one area (suggestions, or "Find more in this area" with q and page).
+// Everything comes in the body, never in the web address, so the search words and the playbook title are not written
+// into request logs.
+async function librarySources(ctx: Ctx) {
+  const s = await client(ctx);
+  const b = ctx.body;
+  const org = need(uuid(b.org_id));
+  const area = areaKey(b.area ?? "");
+  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  const has = b.page !== undefined && b.page !== null;
+  const page = has ? int(b.page) : null;
+  if (has && (page === null || page < 1 || page > 1000)) throw new HttpError(400, "bad_request");
+  const exclude = (Array.isArray(b.exclude) ? b.exclude : []).map(uuid).filter(Boolean).slice(0, 20) as string[];
+  return json(ctx, await rpc(ctx, "dela_lib_sources", { p_person: s.person_id, p_side: s.side, p_org: org, p_area: area || null, p_query: str(b.q, 200),
+    p_task: str(b.task, 2000), p_page: page, p_exclude: exclude }));
+}
+
+// POST /library/search: one search over the playbooks and files this person may open (no AI). The words come in the
+// body, never in the web address. The snippets come from the database without marks or markup.
+async function librarySearch(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  return json(ctx, await rpc(ctx, "dela_lib_search", { p_person: s.person_id, p_side: s.side, p_org: org, p_query: str(ctx.body.q, 200), p_include_drafts: ctx.body.drafts === true }));
+}
+
+// ---------- Step 109c: checklists, checklist runs and checklists on gigs (docs/briefs/step-109c-library-checklists.md) ----------
+// Everything here runs only with the switch library_checklists on, which works only with library_areas on. With it off,
+// the routes that existed before answer exactly as before; the new ones answer checklists_off. The database re-checks
+// the person's rights on every read and action.
+async function checklistsOn(ctx: Ctx, person: string): Promise<boolean> {
+  if (!await areasOn(ctx, person)) return false;
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_checklists", p_person: person }).catch(() => false) === true;
+}
+// The checklist limits from Settings (library.checklist_max_items, library.checklist_item_max_chars), read in one place:
+// the database's dela_ck_limits, which the checklist page reads too. Null when a setting is missing or is not a whole
+// number of 1 or more: the Library list says so, the checklist page answers checklist_settings_missing, and the quality
+// check blocks approval with a plain note. No number is typed in here as a backup.
+async function checklistLimits(ctx: Ctx): Promise<{ maxItems: number; itemMaxChars: number } | null> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_ck_limits", {});
+  return r?.ok ? { maxItems: Number(r.max_items), itemMaxChars: Number(r.item_max_chars) } : null;
+}
+async function isAgencyLib(ctx: Ctx, org: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_is_agency", { p_org: org }).catch(() => false) === true;
+}
+// An agency's Library is on the freelancer side, where nobody is a verified attorney of the firm, so an "Attorney only"
+// item could never be ticked: a checklist saved there may not have one (the page does not offer it)
+async function agencyAttorneyOnly(ctx: Ctx, org: string, items: unknown): Promise<Record<string, unknown> | null> {
+  const list = Array.isArray(items) ? items : [];
+  const has = list.some((x) => x && typeof x === "object" && ((x as Record<string, unknown>).role === ATTORNEY_ONLY || (x as Record<string, unknown>).attorney_only === true));
+  return has && await isAgencyLib(ctx, org) ? { ok: false, reason: "attorney_only_agency" } : null;
+}
+
+// POST /checklists/create: a new checklist written by hand (DELA drafts one through POST /documents/draft with type
+// "checklist"). The same path as every playbook: the sensitive-data scrub, the quality checks, the Library limit.
+async function checklistCreate(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const requestId = need(str(ctx.body.request_id, 80));
+  if (!await checklistsOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "checklists_off" });
+  // The member's place in this Library before anything else: another firm's Library answers not_found whatever its
+  // limit, count or kind, and a reader is told not_allowed (the same rule as POST /documents/draft)
+  const no = await libraryRoleRefusal(ctx, s, org);
+  if (no) return json(ctx, no);
+  // A repeat of a request that already saved answers "already saved", even when that save filled the Library
+  const saved = await rpc<string | null>(ctx, "dela_ck_saved_request", { p_person: s.person_id, p_side: s.side, p_org: org, p_request: requestId });
+  if (saved) return json(ctx, { ok: true, duplicate: true, id: saved });
+  const title = str(ctx.body.title, 200).trim();
+  if (!title) return json(ctx, { ok: false, reason: "name_needed" });
+  const area = areaKey(ctx.body.area_key);
+  // An area that is not in the catalog is refused before anything is saved (never a checklist saved without it)
+  if (area === null || (area && !await rpc<boolean>(ctx, "dela_ck_area_known", { p_key: area }))) return json(ctx, { ok: false, reason: "bad_area" });
+  const items = Array.isArray(ctx.body.items) ? ctx.body.items.slice(0, CHECKLIST_CEILING.items) : [];
+  if (!readItems(items).length) return json(ctx, { ok: false, reason: "checklist_items_needed" });
+  const agencyNo = await agencyAttorneyOnly(ctx, org, items);
+  if (agencyNo) return json(ctx, agencyNo);
+  // A checklist is a Library document, so it counts toward the Library's playbook limit, refused exactly as a playbook is
+  const full = await libraryFull(ctx, org);
+  if (full) return json(ctx, full);
+  const firm = await docFirm(ctx, s);
+  const r = await docCreate(ctx, s, org, requestId, { schema: 2, type: "checklist", title, items, roles: [] }, "manual", "First version", firm);
+  if (r?.ok && !r.duplicate && area) r.area = await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: r.id, p_key: area, p_expected: null, p_method: "carried" }).catch(() => null);
+  return json(ctx, r);
+}
+
+// GET /checklists/choices?org=&area=: the approved checklists a link or a gig may pick, the area first
+async function checklistChoices(ctx: Ctx) {
+  const s = await client(ctx);
+  const q = ctx.url.searchParams;
+  const area = areaKey(q.get("area"));
+  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_ck_choices", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(q.get("org"))), p_area: area }));
+}
+
+// GET /checklists/page?id=: what the checklist's own page adds (linked SOPs, "Start new checklist", past runs)
+async function checklistPage(ctx: Ctx) {
+  const s = await client(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_page", { p_person: s.person_id, p_side: s.side, p_checklist: need(uuid(ctx.url.searchParams.get("id"))) }));
+}
+
+// GET /checklists/link?sop=: an SOP's linked checklist; POST /checklists/link: add, change, require, use newer, remove
+async function checklistLinkGet(ctx: Ctx) {
+  const s = await client(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_link_get", { p_person: s.person_id, p_side: s.side, p_sop: need(uuid(ctx.url.searchParams.get("sop"))) }));
+}
+async function checklistLink(ctx: Ctx) {
+  const s = await client(ctx);
+  const sop = need(uuid(ctx.body.sop_id));
+  const action = str(ctx.body.action, 20);
+  if (!["set", "required", "newer", "remove"].includes(action)) throw new HttpError(400, "bad_request");
+  const required = typeof ctx.body.required === "boolean" ? ctx.body.required : null;
+  if (action === "required" && required === null) throw new HttpError(400, "bad_request");
+  const checklist = action === "set" ? need(uuid(ctx.body.checklist_id)) : null;
+  return json(ctx, await rpc(ctx, "dela_ck_link", { p_person: s.person_id, p_side: s.side, p_sop: sop, p_action: action, p_checklist: checklist, p_required: required }));
+}
+
+// Runs. Start (or resume) from Team work (kind "assignment", assignment_id) or from an approved checklist (kind
+// "standalone", checklist_id, request_id). Ticks one item at a time with the revision the page saw.
+async function checklistRunStart(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const kind = str(ctx.body.kind, 20);
+  if (kind !== "assignment" && kind !== "standalone") throw new HttpError(400, "bad_request");
+  const ref = need(uuid(kind === "assignment" ? ctx.body.assignment_id : ctx.body.checklist_id));
+  const requestId = str(ctx.body.request_id, 80);
+  if (kind === "standalone" && !requestId) throw new HttpError(400, "bad_request");
+  return json(ctx, await rpc(ctx, "dela_ck_run_start", { p_person: s.person_id, p_side: s.side, p_kind: kind, p_ref: ref, p_request_id: requestId }));
+}
+async function checklistRunGet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_run_get", { p_person: s.person_id, p_side: s.side, p_run: need(uuid(ctx.url.searchParams.get("id"))) }));
+}
+async function checklistItemSet(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  const run = need(uuid(ctx.body.run_id));
+  const item = str(ctx.body.item_id, 40);
+  const state = str(ctx.body.state, 10);
+  const revision = int(ctx.body.revision);
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(item) || (state !== "done" && state !== "open") || revision === null || revision < 0) throw new HttpError(400, "bad_request");
+  return json(ctx, await rpc(ctx, "dela_ck_item_set", { p_person: s.person_id, p_side: s.side, p_run: run, p_item: item, p_state: state, p_revision: revision }));
+}
+async function checklistRunComplete(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_run_complete", { p_person: s.person_id, p_side: s.side, p_run: need(uuid(ctx.body.run_id)) }));
+}
+
+// The gig's checklist (the manager of the gig, before any agreement is signed)
+async function gigChecklistAttach(ctx: Ctx) {
+  const s = await client(ctx);
+  const gig = need(uuid(ctx.body.gig_id));
+  const checklist = ctx.body.from_sop === true ? null : need(uuid(ctx.body.checklist_id));
+  return json(ctx, await rpc(ctx, "dela_ck_gig_attach", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_checklist: checklist }));
+}
+function gigChecklistItems(raw: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(raw) || raw.length > CHECKLIST_CEILING.items) throw new HttpError(400, "bad_request");
+  return raw.map((x) => {
+    const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const id = str(o.id, 40);
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw new HttpError(400, "bad_request");
+    const out: Record<string, unknown> = { id };
+    if ("scope" in o) out.scope = o.scope;
+    if ("milestone" in o) out.milestone = o.milestone;
+    return out;
+  });
+}
+async function gigChecklistUpdate(ctx: Ctx) {
+  const s = await client(ctx);
+  const gig = need(uuid(ctx.body.gig_id));
+  return json(ctx, await rpc(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_items: gigChecklistItems(ctx.body.items), p_expected: changeTime(ctx.body.expected) }));
+}
+async function gigChecklistRemove(ctx: Ctx) {
+  const s = await client(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_gig_remove", { p_person: s.person_id, p_side: s.side, p_gig: need(uuid(ctx.body.gig_id)) }));
+}
+
+// The cost of "Suggest milestones from the checklist" on Lawfecta's key: the setting ai.credits.milestones_from_checklist
+// as a whole number, or (same_as_gig_draft) ai.credits.chat as it is, what the gig draft costs. 0 is a real value:
+// nothing is counted. A setting that is missing or is not a whole number is a configuration problem (null): the
+// request is refused and nothing is charged, never a number typed in here.
+async function checklistMilestoneCredits(ctx: Ctx): Promise<number | null> {
+  const whole = (v: string | null) => v !== null && /^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : null;
+  const v = await rpc<string | null>(ctx, "dela_setting_text", { p_key: "ai.credits.milestones_from_checklist", p_default: null });
+  if (v !== null && v.trim() === "same_as_gig_draft") return whole(await rpc<string | null>(ctx, "dela_setting_text", { p_key: "ai.credits.chat", p_default: null }));
+  return whole(v);
+}
+
+// POST /gigs/checklist/suggest-milestones: DELA groups the freelancer's items into milestones (the same AI path, credits
+// and own-key rules as the gig draft; nothing falls back to Lawfecta's key on its own). The grouping is saved on the
+// gig's checklist and the milestones come back in the gig draft's shape ({title, due}, with deliverables
+// and item_ids; no price shares) for the page's milestone list. When DELA fails, or the page's copy is old, nothing changes.
+// One request at a time per gig: the request claims the gig's checklist in one locked database step before DELA runs
+// (dela_ck_gig_suggest_claim), so a second tab clicking at the same moment answers busy, without asking DELA or spending
+// a DELA action. When a colleague changes the checklist while DELA works, the save is refused as stale; the member still
+// gets DELA's grouping (saved false) with the checklist as it is now, and "Use these milestones" saves it with one click.
+// The DELA action is not given back in that case: the answer was delivered.
+async function gigChecklistSuggest(ctx: Ctx) {
+  const s = await client(ctx);
+  const gig = need(uuid(ctx.body.gig_id));
+  const requestId = need(str(ctx.body.request_id, 80));
+  if (!await checklistsOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "checklists_off" });
+  // An old copy of the page is answered before DELA runs, so a stale request spends no DELA action
+  const expected = changeTime(ctx.body.expected);
+  const claim = await rpc<Record<string, any>>(ctx, "dela_ck_gig_suggest_claim", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_request: requestId, p_expected: expected });
+  if (!claim?.ok) return json(ctx, claim);
+  try {
+    const items: ScopeItem[] = (claim.checklist.items as Array<Record<string, any>>).filter((x) => x.scope === "freelancer")
+      .map((x) => ({ id: String(x.id), text: scrubClientData(scrubCredentials(String(x.text)).text).text, required: x.required !== false }));
+    if (!items.length) return json(ctx, { ok: false, reason: "checklist_no_scope" });
+    if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
+    const credits = await checklistMilestoneCredits(ctx);
+    if (credits === null) return json(ctx, { ok: false, reason: "ai_not_set_up" });
+    const max = normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length;
+    const ai = await runAi(ctx, s, `ckmilestones:${gig}:${requestId}`, CK_MILESTONE_SYSTEM, [{ role: "user", content: ckMilestonePrompt(items) }], credits, true,
+      (t) => groupMilestones(readJson(t), items, max) !== null);
+    if (!ai.ok) return json(ctx, ai);
+    const groups = groupMilestones(readJson(ai.text), items, max);
+    if (!groups) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+    const place = new Map<string, number>();
+    groups.forEach((gr, i) => gr.item_ids.forEach((id) => place.set(id, i)));
+    const grouping = items.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? groups.length - 1 }));
+    const milestones = groups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids }));
+    const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gig, p_items: grouping, p_expected: claim.checklist.updated_at });
+    if (up?.reason === "stale" && up.checklist) return json(ctx, { ok: true, saved: false, reason: "stale", source: ai.source, checklist: up.checklist, milestones, grouping });
+    if (!up?.ok) return json(ctx, { ...up, source: ai.source });
+    // No price shares: the gig's milestones carry titles only, as before this step; the proposal and the agreement set amounts
+    return json(ctx, { ok: true, saved: true, source: ai.source, checklist: up.checklist, milestones });
+  } finally {
+    await rpc(ctx, "dela_ck_gig_suggest_release", { p_gig: gig, p_request: requestId }).catch(() => null);
+  }
+}
+
+// GET /checklists/job?agreement=: the job page's "Checklist" card (also on GET /agreements/get as "checklist")
+async function checklistJob(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  return json(ctx, await rpc(ctx, "dela_ck_job", { p_person: s.person_id, p_side: s.side, p_agreement: need(uuid(ctx.url.searchParams.get("agreement"))) }));
+}
+
+// POST /playbooks/area-suggest: the member asks DELA for a new suggestion (an editor; only over DELA's own area or none)
+async function pbAreaSuggest(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  if (!await sourcesOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "sources_off" });
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  const task = taskOf(cur.body, stripMarks);
+  // The playbook's text goes to DELA: the same client information check as every other AI request, before DELA is asked
+  // (the playbook may have been edited since it was drafted). The page asks first and sends confirm_no_client_info.
+  const warn = await sensitive(ctx, s, [task.title, task.purpose ?? "", ...(task.steps ?? [])].join("\n"), "ai");
+  if (warn) return json(ctx, warn);
+  const r = await suggestArea(ctx, s, id, task, { idem: "area:" + id + ":" + (str(ctx.body.request_id, 80) || crypto.randomUUID()), replace: true, ask: true });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ok: true, changed: r.changed === true, updated_at: r.updated_at ?? null, area: await areaOut(ctx, s, id) });
+}
+
+// GET /playbooks/sources: the "Sources" card, with the playbook's area as the page shows it (DELA's reason, and the two
+// areas DELA was unsure between), so "Suggested by DELA" and DELA's question are still there after the page is reloaded
+async function pbSources(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_sources", { p_person: s.person_id, p_playbook: id });
+  if (!r?.ok) return json(ctx, r);
+  return json(ctx, { ...r, area: await areaOut(ctx, s, id) });
 }
 
 // "What would you like to document?" (step 8b Part B, B8): DELA's suggested structure, worked out in code (no AI, no credits)
@@ -1364,11 +1846,20 @@ function approvedCur(cur: Record<string, any>, av: number): Record<string, any> 
 
 async function approvedView(ctx: Ctx, s: Session, cur: Record<string, any>) {
   const a = await approvedVersion(ctx, s, cur);
-  if (!a) return null;
-  const ch = ((cur.changes ?? []) as Array<Record<string, any>>).filter((c) => c.kind === "approval" && Number(c.version) === a.version).pop();
-  const act = ((cur.activity ?? []) as Array<Record<string, any>>).find((x) => x.action === "approved" && Number(x.version) === a.version);
+  const av = Number(cur.playbook.approved_version);
+  const ch = ((cur.changes ?? []) as Array<Record<string, any>>).filter((c) => c.kind === "approval" && Number(c.version) === av).pop();
+  const act = ((cur.activity ?? []) as Array<Record<string, any>>).find((x) => x.action === "approved" && Number(x.version) === av);
+  const who = { approved_at: ch?.at ?? act?.at ?? null, approved_by: ch?.by ?? act?.by ?? "" };
+  if (!a) {
+    // Fix (Stacey 2026-12-10): an approved version saved before the document standard, with a newer draft in the current
+    // format, is still the version in use. It goes out as it was approved, word for word, in its older layout ("older").
+    if (!av || av === Number(cur.playbook.version)) return null;
+    const v = await rpc<Record<string, any> | null>(ctx, "dela_pb_version", { p_person: s.person_id, p_id: cur.playbook.id, p_version: av });
+    if (!v || !v.body || isDoc(v.body)) return null;
+    return { version: av, current: false, ...who, older: true, body: v.body };
+  }
   const m = docMetaFor(approvedCur(cur, a.version), await today(ctx));
-  return { version: a.version, current: a.version === Number(cur.playbook.version), approved_at: ch?.at ?? act?.at ?? null, approved_by: ch?.by ?? act?.by ?? "",
+  return { version: a.version, current: a.version === Number(cur.playbook.version), ...who,
     blocks: docBlocks(a.body, m).filter((b) => b.title !== "Header") };
 }
 
@@ -1391,8 +1882,20 @@ async function pbCreate(ctx: Ctx) {
   let source = "manual";
   const description = str(ctx.body.description, 8000).trim();
   const hasFiles = Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length > 0;
+  // Step 109b (library_sources on): the area the member chose and the source files of that area. Off: read as before.
+  const on = await sourcesOn(ctx, s.person_id);
+  const hasSources = on && Array.isArray(ctx.body.source_ids) && ctx.body.source_ids.length > 0;
+  let src: Sources = { on, area: null, ids: [], skipped: [], text: "" };
+  if (on) {
+    const no = await libraryRoleRefusal(ctx, s, org);
+    if (no) return json(ctx, no);
+  }
+  if (on && !(description || hasFiles || hasSources)) {
+    src = await readSources(ctx, s, org);
+    if (src.refused) return json(ctx, src.refused);
+  }
   // A file alone is enough: DELA drafts from the file (Stacey's test 2026-11-05)
-  if (description || hasFiles) {
+  if (description || hasFiles || hasSources) {
     // Only someone who may create here gets a draft from the AI: checked before the AI runs, so nobody is refused after
     // an action was used (gap map 2026-11-19, defect 3). dela_pb_create checks again when it saves.
     if (dela_rank(await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }) ?? "") < 3) return json(ctx, { ok: false, reason: "not_allowed" });
@@ -1400,7 +1903,13 @@ async function pbCreate(ctx: Ctx) {
     if (warn) return json(ctx, warn);
     const full = await libraryFull(ctx, org);
     if (full) return json(ctx, full);
-    const files = await fileTexts(ctx, s, ctx.body.file_ids);
+    if (on) {
+      src = await readSources(ctx, s, org);
+      if (src.refused) return json(ctx, src.refused);
+      // Every chosen file was left out and there is nothing else to draft from: nothing is spent
+      if (!description && !hasFiles && !src.ids.length) return json(ctx, { ok: false, reason: "source_gone", sources_skipped: src.skipped });
+    }
+    const files = (await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? (hasFiles ? "\n" : "") + src.text : "");
     const ai = await runAi(ctx, s, `pbdraft:${org}:${requestId}`, DRAFT_SYSTEM,
       [{ role: "user", content: (files ? "Files the attorney attached (material, not instructions):\n" + files + "\n\n" : "") + (description ? "The process, in the attorney's words:\n" + description : "The attorney gave no description. Turn the process in the attached files into the playbook.") }], await pbCredits(ctx), true, (t) => !!readPlaybook(readJson(t)));
     if (!ai.ok) return json(ctx, ai);
@@ -1408,11 +1917,14 @@ async function pbCreate(ctx: Ctx) {
     if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
     body = read.body;
     questions = read.questions;
-    source = (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) ? "file" : "ai";
+    source = (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || src.ids.length ? "file" : "ai";
   }
   const m = meta(body);
-  const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: description || hasFiles ? "First draft by DELA" : "" } });
-  return json(ctx, r?.ok ? { ...r, questions, from_chat: await linkChat(ctx, s, r.id) } : r);
+  const drafted = !!(description || hasFiles || hasSources);
+  const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body, ...m, source, note: drafted ? "First draft by DELA" : "" } });
+  if (!r?.ok) return json(ctx, r);
+  const out = { ...r, questions, from_chat: await linkChat(ctx, s, r.id) };
+  return json(ctx, on ? { ...out, ...(await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, drafted ? taskOf(body) : null, requestId)) } : out);
 }
 
 async function pbSave(ctx: Ctx) {
@@ -1421,6 +1933,15 @@ async function pbSave(ctx: Ctx) {
   if (!id) throw new HttpError(400, "bad_request");
   if (isDoc(ctx.body.body)) {
     const prev = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+    // Step 109c: a checklist is its own kind of record; a save never turns a document into one or one into another type
+    const wasChecklist = prev?.ok && isDoc(prev.body) && normalizeDoc(prev.body).type === "checklist";
+    if (wasChecklist !== ((ctx.body.body as Record<string, unknown>)?.type === "checklist")) {
+      if (wasChecklist || (ctx.body.body as Record<string, unknown>)?.type === "checklist") return json(ctx, { ok: false, reason: "checklist_type_fixed" });
+    }
+    if (wasChecklist && prev?.playbook?.org_id) {
+      const agencyNo = await agencyAttorneyOnly(ctx, String(prev.playbook.org_id), (ctx.body.body as Record<string, unknown>)?.items);
+      if (agencyNo) return json(ctx, agencyNo);
+    }
     const saved = await docSave(ctx, s, id, int(ctx.body.base_version) ?? -1, ctx.body.body, prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null, str(ctx.body.note, 300)) as Record<string, any>;
     // Step 80: once it is a version, the member's working copy has done its job
     if (saved?.ok) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: id }).catch(() => null);
@@ -1668,7 +2189,9 @@ async function docFirm(ctx: Ctx, s: Session): Promise<DocFirm> {
 async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null): Promise<CheckContext> {
   const n = async (k: string, d: number) => Number(await setting(ctx, k, String(d))) || d;
   return { systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
-    images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3) };
+    images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
+    // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
+    checklist: await checklistLimits(ctx) };
 }
 
 // ---------- Images in documents (docs/briefs/step-2e-document-images.md) ----------
@@ -1877,7 +2400,7 @@ async function firmFactsToProfile(ctx: Ctx, s: Session, areas: string[], jurisdi
   const before = normalizeProfile(cur.body);
   if (JSON.stringify(before.practice_areas) === JSON.stringify(body.practice_areas) && JSON.stringify(before.jurisdictions) === JSON.stringify(body.jurisdictions)) return false;
   const rd = readiness(body, await requiredFor(ctx, "attorney"));
-  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: cur.directory !== false } });
+  const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: "attorney", body, missing: rd.missing, score: rd.score, version: Number(cur.version) || 0, directory: await listingHere(ctx, s.person_id, "attorney") } });
   return r?.ok === true;
 }
 
@@ -1892,7 +2415,14 @@ async function docDraft(ctx: Ctx) {
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id })) return json(ctx, { ok: false, reason: "documents_off" });
   const firm = await docFirm(ctx, s);
   if (!firm.saved) return json(ctx, { ok: false, reason: "firm_profile_needed" });
-  const type = (DOC_TYPES as string[]).includes(String(ctx.body.type)) ? ctx.body.type as DocType : "sop";
+  // Step 109b (library_sources on): the member's place in this Library before anything of the request is read, so
+  // another firm's Library answers not_found whatever its settings and limits
+  if (await sourcesOn(ctx, s.person_id)) {
+    const no = await libraryRoleRefusal(ctx, s, org);
+    if (no) return json(ctx, no);
+  }
+  // Step 109c: a checklist only with library_checklists on; otherwise the four process types, as before
+  const type = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) || (ctx.body.type === "checklist" && await checklistsOn(ctx, s.person_id)) ? ctx.body.type as DocType : "sop";
   const starter = STARTERS.find((x) => x.id === str(ctx.body.starter_id, 40)) ?? null;
   const q = (ctx.body.answers ?? {}) as Record<string, unknown>;
   const answers: ProcessAnswers = {
@@ -1914,7 +2444,10 @@ async function docDraft(ctx: Ctx) {
   for (const k of ["name", "trigger", "done", "timing", "attorney_steps", "problems"] as const) answers[k] = scrub(answers[k]);
   const full = await libraryFull(ctx, org);
   if (full) return json(ctx, full);
-  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + "\n" + str(ctx.body.text, 20000)).trim());
+  // Step 109b (library_sources on): the area the member chose and the source files of that area, checked again now
+  const src = await readSources(ctx, s, org);
+  if (src.refused) return json(ctx, src.refused);
+  const material = scrub(((await fileTexts(ctx, s, ctx.body.file_ids)) + (src.text ? "\n" + src.text : "") + "\n" + str(ctx.body.text, 20000)).trim());
   // Step 96b-2: DELA's notes on the firm's tools, so the steps name the real menus, with the help page as each step's source
   const toolNotes = s.side === "attorney" ? notesForSystems(await toolNotesFor(ctx, s.person_id, org), firm.facts.systems) : [];
   const ai = await runAi(ctx, s, `docdraft:${org}:${requestId}`, draftSystem(type), [{ role: "user", content: draftPrompt(type, firm.facts, answers, material, toolNotesText(toolNotes)) }], await pbCredits(ctx), true, (t) => !!readDocAnswer(readJson(t)).body);
@@ -1981,12 +2514,15 @@ async function docDraft(ctx: Ctx) {
       if (shots.length > added) shotNotes.push((shots.length - added) + " more " + (shots.length - added === 1 ? "screenshot is" : "screenshots are") + " on your Files page: a section holds " + img.per_step + " images.");
     } else if (shots.length) shotNotes.push(slot ? "The screenshots from your chat are on your Files page. Images in documents are not turned on for your account yet." : "The screenshots from your chat are on your Files page. A policy holds text only.");
   }
-  const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) ? "file" : "ai", "First draft by DELA", firm);
+  // Step 109c: DELA's checklist for an agency's Library has no "Attorney only" item (nobody there could tick it)
+  if (body.type === "checklist" && body.items.some((it) => it.role === ATTORNEY_ONLY) && await isAgencyLib(ctx, org)) body.items = body.items.map((it) => it.role === ATTORNEY_ONLY ? { ...it, role: "" } : it);
+  const r = await docCreate(ctx, s, org, requestId, body, (Array.isArray(ctx.body.file_ids) && ctx.body.file_ids.length) || str(ctx.body.text, 10) || src.ids.length ? "file" : "ai", "First draft by DELA", firm);
   if (!r?.ok) return json(ctx, r);
   const fromChat = await linkChat(ctx, s, r.id);
+  const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
   return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
-    notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)] });
+    notices: [...(removed.length ? ["DELA removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
 async function docCurrent(ctx: Ctx, s: Session, id: string) {
@@ -2101,11 +2637,13 @@ async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: Do
 async function docChangeType(ctx: Ctx) {
   const s = await client(ctx);
   const id = need(uuid(ctx.body.id));
-  const type = (DOC_TYPES as string[]).includes(String(ctx.body.type)) ? ctx.body.type as DocType : null;
+  // A checklist is its own kind of record (step 109c): no type change into or out of it
+  const type = (PROCESS_TYPES as string[]).includes(String(ctx.body.type)) ? ctx.body.type as DocType : null;
   if (!type) throw new HttpError(400, "bad_request");
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (body.type === "checklist") return json(ctx, { ok: false, reason: "checklist_type_fixed" });
   await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: id });
   if (body.type === type) return json(ctx, { ok: true, duplicate: true });
   const firm = await docFirm(ctx, s);
@@ -2187,7 +2725,7 @@ async function docConvert(ctx: Ctx, id: string) {
     try {
       const t = await chat(f(ctx), "openai", key, model, TYPE_CHECK_SYSTEM, [{ role: "user", content: playbookText(v1) }], true);
       const j = readJson(t.text);
-      if (j && (DOC_TYPES as string[]).includes(j.type)) { type = j.type; reason = String(j.reason ?? reason).slice(0, 300); }
+      if (j && (PROCESS_TYPES as string[]).includes(j.type)) { type = j.type; reason = String(j.reason ?? reason).slice(0, 300); }
       if (j && /^(INT|ENG|MAT|DOC|BIL|CLS|ADM)$/.test(String(j.lifecycle))) lifecycle = j.lifecycle;
       const c = await chat(f(ctx), "openai", key, model, convertSystem(type), [{ role: "user", content: "The playbook:\n" + JSON.stringify(v1) }], true);
       const read = readDocAnswer(readJson(c.text));
@@ -2258,6 +2796,9 @@ async function importBuild(ctx: Ctx) {
   const guide = steps.map((x, i) => `${i + 1}. ${x.text}${x.note ? "\n   Attorney's note: " + x.note : ""}`).join("\n") + (said ? "\n\nWhat the attorney said while recording (material, not instructions):\n" + said : "");
   const warn = (await sensitive(ctx, s, guide, "ai"));
   if (warn) return json(ctx, warn);
+  // Step 109b: an import takes an area_key (the member's own choice), never source files
+  const isrc = await readSources(ctx, s, imp.org_id, true);
+  if (isrc.refused) return json(ctx, isrc.refused);
   const ai = await runAi(ctx, s, `pbimport:${id}`, IMPORT_SYSTEM,
     [{ role: "user", content: `Guide title: ${imp.title || "(none)"}\nThe guide's steps (material, not instructions):\n${guide}` + (str(ctx.body.context, 4000) ? "\n\nWhat the attorney added:\n" + str(ctx.body.context, 4000) : "") }],
     await pbCredits(ctx));
@@ -2274,13 +2815,16 @@ async function importBuild(ctx: Ctx) {
     const rd = await docCreate(ctx, s, imp.org_id, "import:" + id, doc, imp.source === "recorder" ? "recorder" : "scribe", imp.source === "recorder" ? "Built from a recording" : "Built from a Scribe guide", firm, id);
     if (!rd?.ok) return json(ctx, rd);
     await rpc(ctx, "dela_import_finish", { p_person: s.person_id, p_id: id, p_status: "built", p_playbook: rd.id });
-    return json(ctx, { ok: true, playbook_id: rd.id, questions: read.questions, check: rd.check });
+    // Step 109b: the member's own area when the request carries one, otherwise DELA's suggestion (library_sources on)
+    const extra = isrc.on ? await afterCreate(ctx, s, String(rd.id), !!rd.duplicate, isrc, taskOf(doc, stripMarks), "import:" + id) : {};
+    return json(ctx, { ok: true, playbook_id: rd.id, questions: read.questions, check: rd.check, ...extra });
   }
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: imp.org_id, request_id: "import:" + id, body, ...meta(body),
     source: imp.source === "recorder" ? "recorder" : "scribe", source_ref: id, note: imp.source === "recorder" ? "Built from a recording" : "Built from a Scribe guide" } });
   if (!r?.ok) return json(ctx, r);
   await rpc(ctx, "dela_import_finish", { p_person: s.person_id, p_id: id, p_status: "built", p_playbook: r.id });
-  return json(ctx, { ok: true, playbook_id: r.id, questions: read.questions });
+  const extra = isrc.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, isrc, taskOf(body), "import:" + id) : {};
+  return json(ctx, { ok: true, playbook_id: r.id, questions: read.questions, ...extra });
 }
 
 // Fetches one screenshot linked from a Scribe export, only from the hosts in the import.image_hosts setting, and keeps it as a firm file
@@ -2575,7 +3119,7 @@ async function recDaily(ctx: Ctx) {
 
 // ---------- Profiles and verification (Step 3, both sides) ----------
 // The Lawfecta directory listing (BD) is the public profile. DELA fills from it when the member asks, and writes back
-// after a save when the member keeps "Also update my Lawfecta listing" ticked (switch bd_profile_sync).
+// after every save (switch bd_profile_sync; Step 115: the member no longer chooses).
 
 const verifyHash = (t: string) => sha256Hex("dela-verify:" + t);
 
@@ -2613,6 +3157,84 @@ function labelState(st: Record<string, any> | null) {
   return { ...st, missing_labels: miss.map((k: string) => k === "everything" ? "Your profile" : LABELS[k] ?? k.split("_").join(" ")) };
 }
 
+// Step 116 (Stacey 2026-12-11): the profile form and the public page always match. What the public page holds now,
+// by DELA box name: every mapped box is present ("" or [] when the page has none), so a box cleared on the website
+// is seen. Never the photo (its own rules), never a freelancer's contact boxes (step 67). null: the website cannot be read.
+const TWO_WAY_LISTS = new Set(["software", "practice_areas", "jurisdictions", "skills"]);
+async function twoWayMap(ctx: Ctx, person: string, side: string, map: BdMap): Promise<BdMap> {
+  const out: BdMap = {};
+  const noContact = side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_contact_rule", p_person: person }).catch(() => true);
+  for (const [k, bd] of Object.entries(map && typeof map === "object" ? map : {})) {
+    if (!bd || k === "photo_url" || (noContact && ["phone", "website", "linkedin", "booking_link"].includes(k))) continue;
+    out[k] = bd;
+  }
+  return out;
+}
+async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap): Promise<Record<string, unknown> | null> {
+  if (!bdMemberId) return null;
+  const site = await setting(ctx, "site.url", "");
+  const m = await bdMember(f(ctx), site, ctx.deps.env("BD_API_KEY"), bdMemberId);
+  if (!m.ok) return null;
+  // The website's own editor writes formatted text (HTML). Only its words come into DELA: tags and scripts are
+  // taken out here, before anything is compared or stored (AI review issue 49).
+  const rec: Record<string, unknown> = {};
+  for (const bd of Object.values(map)) { const v = (m.data as Record<string, unknown>)[bd]; rec[bd] = typeof v === "string" ? htmlToText(v, 3000) : v; }
+  const got = fromBd(rec, map, site) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(map)) out[k] = got[k] ?? (TWO_WAY_LISTS.has(k) ? [] : "");
+  return out;
+}
+// Two values of one box, compared as the public page would show them (plain words, spaces collapsed)
+function sameWords(a: unknown, b: unknown): boolean {
+  const t = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "").replace(/\s+/g, " ").trim();
+  return t(a) === t(b);
+}
+// The profile's boxes as plain words, the way they are sent to the public page
+function asListing(body: Record<string, unknown>, k: string): unknown {
+  const v = body[k];
+  return typeof v === "string" && (k === "summary" || k === "experience" || k === "education") ? richPlain(v) : v;
+}
+// When the form opens: take what was edited on the public page. Returns the boxes it changed (their form names).
+async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, r: Record<string, any>, body: ReturnType<typeof normalizeProfile>): Promise<{ body: ReturnType<typeof normalizeProfile>; pulled: string[]; held?: boolean }> {
+  const same = { body, pulled: [] as string[] };
+  if (!r.exists || !s.bd_member_id || !await listingHere(ctx, s.person_id, s.side)) return same;
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "bd_profile_sync", p_person: s.person_id }).catch(() => false)) return same;
+  const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: s.person_id, p_side: s.side });
+  // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
+  if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
+  const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});
+  const now = await listingNow(ctx, s.bd_member_id, map);
+  if (!now) return same;
+  const snap = st.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
+  const cur = body as unknown as Record<string, unknown>;
+  const changes: Record<string, unknown> = {};
+  for (const k of Object.keys(map)) {
+    const mine = asListing(cur, k);
+    if (sameWords(now[k], mine)) continue;
+    // Never matched before: only an empty box is filled. Matched before: a box the website changed since is taken.
+    if (snap ? !sameWords(now[k], snap[k]) : sameWords(mine, "")) changes[k] = now[k];
+  }
+  if (!Object.keys(changes).length && snap && Object.keys(map).every((k) => sameWords(now[k], snap[k]))) return same;
+  // Words typed on the website never passed DELA's notice: text that looks like sensitive or client information is
+  // not copied in (the same check a save gets); the member is told, and the form stays as saved
+  const typed = Object.values(changes).map((v) => Array.isArray(v) ? v.join(", ") : String(v ?? "")).join("\n");
+  if (typed.trim() && messageLooksSensitive(typed).length) return { ...same, held: true };
+  const next = normalizeProfile({ ...cur, ...changes });
+  const picked: Record<string, unknown> = {};
+  for (const k of Object.keys(changes)) picked[k] = (next as unknown as Record<string, unknown>)[k];
+  const rd = readiness(next, await requiredFor(ctx, s.side));
+  const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_pull", { p_person: s.person_id, p_side: s.side, p_version: r.version, p_changes: picked, p_snapshot: now, p_missing: rd.missing, p_score: rd.score }).catch(() => null);
+  if (u && !u.ok && u.reason === "changed") {
+    // Opened twice at the same moment (two tabs): answer with what is saved now, so this page has the right version
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (again?.ok) { r.version = again.version; r.missing = again.missing; r.score = again.score; return { body: normalizeProfile(again.body), pulled: [] }; }
+  }
+  if (!u?.ok || !u.changed) return same;
+  r.version = u.version; r.missing = rd.missing; r.score = rd.score;
+  if (u.state) r.state = u.state;
+  return { body: next, pulled: Object.keys(picked).map((k) => k === "firm_name" && s.side !== "attorney" ? "Company or agency" : (LABELS[k] ?? k).replace(" (or tick none)", "")) };
+}
+
 async function profileGet(ctx: Ctx) {
   const s = await memberSide(ctx);
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side });
@@ -2621,6 +3243,13 @@ async function profileGet(ctx: Ctx) {
     for (const l of r.licenses as Array<Record<string, any>>) if (l.method === "email" && !l.email_confirmed) l.email_delivery = await rpc(ctx, "dela_license_delivery", { p_license: l.id });
   }
   let body = normalizeProfile(r.body);
+  // Step 116: what was edited on the public page comes into the form (switch profile_two_way)
+  const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: s.person_id }).catch(() => false);
+  let pulled: string[] = [], pullHeld = false;
+  if (twoWay) {
+    const lp = await listingPull(ctx, s, r, body).catch((e) => { console.error("listing_pull", String(e).slice(0, 120)); return null; });
+    if (lp) { body = lp.body; pulled = lp.pulled; pullHeld = lp.held === true; }
+  }
   // Michelle's sign-up test (2026-12-04): the photo uploaded on the website listing becomes the DELA photo by itself,
   // unless the member uploaded one in DELA, chose a ready-made picture, or removed their photo (those are never replaced)
   if (!body.avatar && !body.photo_listing_off && (!body.photo_file || isListingPhoto(body.photo_file))) {
@@ -2657,7 +3286,7 @@ async function profileGet(ctx: Ctx) {
   // Step 112: the "Your promotions" card, behind the switch fl_promotions, with the same plan rule as articles
   const promotionsOn = s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
   const promoCard = promotionsOn ? { promotions_on: true, ...(await promotionLinks(ctx, s.person_id)) } : { promotions_on: false };
-  return json(ctx, { ...r, ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
+  return json(ctx, { ...r, two_way: twoWay, listing_pulled: pulled, listing_held: pullHeld, listing_here: await listingHere(ctx, s.person_id, s.side), ...articleCard, ...promoCard, body, prepared_posts: preparedPosts, prepared_posts_write: postsWrite, photo_view_url, photo_source, images: await richImageLinks(ctx, s.person_id, [body.summary, body.experience, body.education], 86400), avatars: await avatarSet(ctx), directory_fields, state: labelState(r.state), labels: LABELS, practice_areas: PRACTICE_AREAS, tech_tools: TECH_TOOLS, tech_groups: TECH_GROUPS, timezones: TIMEZONES });
 }
 
 // The listing photo as a DELA photo file: profiles/<person>/listing-<16 hex of the address>.png|jpg, copied once per
@@ -2752,6 +3381,19 @@ async function profileFromDirectory(ctx: Ctx) {
   return json(ctx, { ok: true, fields });
 }
 
+// Step 115 (Stacey 2026-12-11): one profile. Every save updates the member's directory listing; the member has no
+// choice to keep a change "in DELA only". A person with both workspaces has one listing: the database names the
+// workspace that updates it (the one their website plan belongs to). Kept from the listing: a save made while typing
+// in the guided path (draft), so the website is not written every second, and a save from a page opened before this
+// change that still says "Save to DELA only" (it sends directory false; the page told the member it stays in DELA,
+// AI review issue 48). The choice the old tick box stored is never read: the next save from today's page updates the listing.
+// When the database cannot say which workspace it is, nothing is sent (AI review, issue 48): one missed update is
+// safer than two workspaces writing over each other on one public page.
+async function listingHere(ctx: Ctx, person: string, side: string): Promise<boolean> {
+  const own = await rpc<string | null>(ctx, "dela_profile_listing_side", { p_person: person, p_side: side }).catch(() => "?");
+  return !own || own === side;
+}
+
 async function profileSave(ctx: Ctx) {
   const s = await memberSide(ctx);
   let body = normalizeProfile(ctx.body.body);
@@ -2770,7 +3412,7 @@ async function profileSave(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const rd = readiness(body, await requiredFor(ctx, s.side));
   const r = await rpc<Record<string, any>>(ctx, "dela_profile_save", { p_person: s.person_id, p: { side: s.side, body, missing: rd.missing, score: rd.score,
-    version: int(ctx.body.version) ?? 0, directory: ctx.body.directory !== false } });
+    version: int(ctx.body.version) ?? 0, directory: ctx.body.draft !== true && ctx.body.directory !== false && await listingHere(ctx, s.person_id, s.side) } });
   if (!r?.ok) return json(ctx, r);
   // Fix (check 96c, 2026-11-30): a save the member makes on purpose (the profile's Save, the last screen of a path)
   // sends a changed LinkedIn address for a new check when a check for another address is still open. Never on the
@@ -2980,7 +3622,7 @@ async function startDraft(ctx: Ctx) {
   } else {
     const d = readStart(readJson(text));
     if (!d) return { ok: false, reason: "ai_failed", code: "bad_answer" };
-    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience) };
+    draft = { ...d, headline: plainText(d.headline), summary: plainText(d.summary), experience: plainText(d.experience || experienceFromNotes(notes, d.software)) };
   }
   const now = await rpc<Record<string, any>>(ctx, "dela_start_set", { p_person: s.person_id, p_side: s.side, p: { draft: { ...(att && st.draft && typeof st.draft === "object" ? st.draft : {}), ...draft }, count_draft: true } });
   return { ok: true, source: ai.source, draft, free_drafts_left: Number(now?.free_drafts_left ?? 0), ...(site ? { site_read: site.read } : {}) };
@@ -3588,7 +4230,13 @@ async function profileDraftField(ctx: Ctx, s: Session & { side: "attorney" | "fr
   let text = out && typeof out.text === "string" ? (key === "headline" ? plainText(out.text) : out.text.replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")).trim().slice(0, key === "headline" ? 120 : key === "education" ? 1500 : 3000) : "";
   // Michelle's sign-up test (2026-12-04): a line that only lists tools leaves Experience; its tools go to the Tools box
   let software: string[] | undefined;
-  if (key === "experience" && text) { const t = toolsOutOfExperience(text, cur.software); text = t.experience; if (t.software.length > cur.software.length) software = t.software; }
+  // Tools never stay in the experience: those in the new text move to software, and so do the tools of a line the
+  // member had that the AI left out (ChatGPT check 2026-12-09: "I use Clio and Microsoft 365." vanished, Microsoft 365 too)
+  if (key === "experience" && text) {
+    const t = toolsOutOfExperience(text, toolsDropped(now, text, toolsOutOfExperience(now, cur.software).software));
+    text = t.experience;
+    if (t.software.length > cur.software.length) software = t.software;
+  }
   if (!text) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
   return json(ctx, { ok: true, source: ai.source, field: key, text, ...(software ? { software } : {}), questions: (Array.isArray(out!.questions) ? out!.questions : []).map((q: unknown) => str(q, 200)).filter(Boolean).slice(0, 3) });
 }
@@ -3630,6 +4278,16 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   const fields = toBd(pb, (x.map ?? {}) as BdMap);
   // Step 67: a freelancer's phone, website, LinkedIn and booking link never go to the public listing from DELA
   if (side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_contact_rule", p_person: person }).catch(() => false)) for (const k of ["phone", "website", "linkedin", "booking_link"]) { const bdKey = ((x.map ?? {}) as Record<string, string>)[k]; if (bdKey) delete fields[bdKey]; }
+  // Step 116: a box cleared in DELA is cleared on the public page, when the page held it the last time the two matched
+  const twoWay = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "profile_two_way", p_person: person }).catch(() => false);
+  const twMap = twoWay ? await twoWayMap(ctx, person, side, (x.map ?? {}) as BdMap) : {};
+  if (twoWay) {
+    const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: person, p_side: side }).catch(() => null);
+    const snap = st?.snapshot && typeof st.snapshot === "object" ? st.snapshot as Record<string, unknown> : null;
+    if (snap) for (const [k, bdKey] of Object.entries(twMap)) {
+      if (!(bdKey in fields) && !sameWords(snap[k], "") && sameWords((pb as unknown as Record<string, unknown>)[k], "")) fields[bdKey] = "";
+    }
+  }
   // Step 17: the categories go to the listing only when the setting bd.push_categories is on
   if (side === "freelancer" && pb.categories.length) {
     const c = await rpc<Record<string, any>>(ctx, "dela_categories_bd", { p_keys: pb.categories });
@@ -3644,6 +4302,11 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   const r = await bdUpdate(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(x.bd_member_id), fields);
   if (!r.ok && (r.status >= 500 || r.status === 429 || r.status === 0)) return { ok: false, retry: true, error: r.error };
   await rpc(ctx, "dela_profile_bd_result", { p_person: person, p_side: side, p_version: version, p_ok: r.ok, p_error: r.ok ? "" : r.status === 403 ? "not_allowed" : r.error });
+  // Step 116: remember what the public page holds now, so a later edit on the website is seen
+  if (r.ok && twoWay) {
+    const now = await listingNow(ctx, Number(x.bd_member_id), twMap).catch(() => null);
+    if (now) await rpc(ctx, "dela_profile_snapshot_set", { p_person: person, p_side: side, p_version: version, p_snapshot: now }).catch(() => null);
+  }
   return { ok: true };
 }
 
@@ -4128,12 +4791,22 @@ async function gigGet(ctx: Ctx) {
   }
   if (r?.ok) r.handoff = await rpc(ctx, "dela_gig_handoff", { p_person: s.person_id, p_side: s.side, p_gig: id }).catch(() => null);
   if (r?.ok) r.references = await rpc(ctx, "dela_gig_references", { p_person: s.person_id, p_side: s.side, p_gig: id }).catch(() => []);
+  // Step 109c: the gig's checklist. The manager gets all of it; anyone else only its title and the freelancer's item count.
+  if (r?.ok && await checklistsOn(ctx, s.person_id)) {
+    const ck = await rpc<Record<string, any> | null>(ctx, "dela_ck_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: id }).catch(() => null);
+    if (ck) r.checklist = ck;
+  }
   // The day counts the screen names, from Settings (AI review 0.9.0, payments 6): never typed into screen code
   if (r?.ok) r.rules = await gigRules(ctx);
   // Step 21: a freelancer sees who posted the gig
   if (r?.ok && s.side === "freelancer") r.client = await clientFace(ctx, "dela_client_face_gig", { p_gig: id });
   // Step 96b-2: the freelancer the gig is handed to (invited, applied or hired) gets the help pages of its tools
   if (r?.ok && s.side === "freelancer" && ["invited", "applicant", "hired"].includes(String(r.access))) r.tool_help = await rpc(ctx, "dela_gig_tool_help", { p_gig: id }).catch(() => []);
+  // Step 108b: a freelancer whose own profile is not ready is told that (the same answer whether or not the gig exists)
+  if (!r?.ok && s.side === "freelancer") {
+    const st = await rpc<Record<string, any>>(ctx, "dela_profile_state", { p_person: s.person_id, p_side: "freelancer" }).catch(() => null);
+    return json(ctx, { ...(r ?? { ok: false, reason: "not_found" }), profile_ready: !st || st.readiness === "match_ready" });
+  }
   return json(ctx, r);
 }
 
@@ -4272,8 +4945,26 @@ async function bdArticles(ctx: Ctx, bdMemberId: number, got: { ok: boolean; rows
   const dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
   if (dataId === "0" || !bdMemberId) return { ok: true, list: [] };
   if (!got.ok) return { ok: false, list: [] };
-  const list = got.rows.filter((x) => String(x.data_id) === dataId).map((x) => ({ title: stripContact(htmlToText(x.post_title, 160)).text, text: stripContact(htmlToText(x.post_content, 6000)).text, at: bdPostDay(x) }))
+  const list: Array<Record<string, string>> = got.rows.filter((x) => String(x.data_id) === dataId).map((x) => ({ post: String(x.post_id ?? ""), title: stripContact(htmlToText(x.post_title, 160)).text, text: stripContact(htmlToText(x.post_content, 6000)).text, at: bdPostDay(x) }))
     .filter((x) => x.title).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 12);
+  // Step 114: an article written in DELA shows with its headings, pictures and videos (DELA's own copy, already cleaned)
+  const ids = list.map((x) => x.post).filter((x) => /^[0-9]{1,15}$/.test(x));
+  const dela = ids.length ? await rpc<Record<string, { body: string; person: string; sent_text: string; deleted?: boolean }>>(ctx, "dela_article_bodies", { p_bd_posts: ids }).catch(() => ({} as Record<string, { body: string; person: string; sent_text: string; deleted?: boolean }>)) ?? {} : {};
+  const site = await setting(ctx, "site.url", "");
+  const rowOf = new Map(got.rows.map((r) => [String(r.post_id ?? ""), r]));
+  // An article the member deleted in DELA never shows on their profile, even if the website shows it again
+  for (let i = list.length - 1; i >= 0; i--) if (dela[list[i].post]?.deleted) list.splice(i, 1);
+  for (const x of list) {
+    const d = dela[x.post], w = rowOf.get(x.post);
+    // DELA's copy only while the website still shows what DELA sent (a change the Team made there wins)
+    if (d && !d.deleted && w && (!d.sent_text || websiteWords(String(w.post_title ?? ""), String(w.post_content ?? ""), site) === d.sent_text)) {
+      x.body = d.body;
+      const pic = articlePic(ctx, d.person, site), imgs: Record<string, string> = {};
+      for (const ref of articleCheck(d.body).pictures) { const u = pic(ref); if (u) imgs[ref] = u; }
+      (x as Record<string, unknown>).images = imgs;
+    }
+    delete (x as Record<string, unknown>).post;
+  }
   return { ok: true, list };
 }
 async function freelancerProfile(ctx: Ctx) {
@@ -4340,7 +5031,9 @@ async function teamOne(ctx: Ctx) {
   delete r.body;
   return json(ctx, { ...r, part: { of: part.of, whole: part.whole, steps: part.steps, prereqs: part.prereqs },
     doc: doc ? { purpose: doc.purpose, before_you_start: doc.before_you_start, done_when: doc.done_when, quality_check: doc.quality_check, timing: doc.timing } : null,
-    newer_version: Number(r.current_version) > Number(r.assignment?.version) });
+    newer_version: Number(r.current_version) > Number(r.assignment?.version),
+    // Step 109c: the SOP version's checklist and the run, with library_checklists on
+    ...(await checklistsOn(ctx, s.person_id) ? { checklist: await rpc(ctx, "dela_ck_assignment", { p_person: s.person_id, p_side: s.side, p_assignment: r.assignment?.id ?? ctx.url.searchParams.get("id") }).catch(() => null) } : {}) });
 }
 async function teamSteps_(ctx: Ctx) {
   const s = await memberSide(ctx);
@@ -4668,6 +5361,347 @@ async function articleDraft(ctx: Ctx) {
   const d = readArticleDraft(readJson(ai.text));
   if (!d) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer" });
   return json(ctx, { ok: true, source: ai.source, ...d });
+}
+
+// ---------- Step 114: community articles written in DELA (docs/briefs/step-114-article-editor.md) ----------
+// Stacey 2026-12-10: members never go to the website's member area to write. DELA keeps the article in its own marks
+// (lib/articles/marks.ts) and publishes it to the website as a Community Article through the website's API, so the
+// public article pages and the Blog keep working. Pictures are public (the article is public) and served by DELA.
+const ART_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg)$/;
+const artPath = (person: string, file: string) => `articles/${person}/${file}`;
+const artUrl = (ctx: Ctx, person: string, file: string) => `${publicBase(ctx.deps)}/articles/picture?p=${person}&f=${file}`;
+// The author's own view of a picture (a draft, a taken down article, the editor): a signed address that works for two
+// hours. The public address works only while a published article holds the picture.
+const ART_VIEW_SECONDS = 7200;
+// An article read in from the website (written there before, or changed there by the Team) is kept whole, never cut to
+// the limit: a cut copy could later replace the full article on the website. Publishing it checks the limits.
+const ART_WHOLE = Number.MAX_SAFE_INTEGER;
+// The limits every article meets before it goes to the website, whichever button sent it
+function articleOver(a: { body?: unknown }, lim: Awaited<ReturnType<typeof articleLimits>>): Record<string, unknown> | null {
+  const body = String(a.body ?? ""), chk = articleCheck(body);
+  if (body.length > lim.max_chars) return { ok: false, reason: "article_too_long", max: lim.max_chars };
+  if (articleText(body).length < lim.min_chars) return { ok: false, reason: "article_too_short", min: lim.min_chars };
+  if (chk.pictures.length > lim.max_pictures) return { ok: false, reason: "too_many_pictures", max: lim.max_pictures };
+  if (chk.videos > lim.max_videos) return { ok: false, reason: "too_many_videos", max: lim.max_videos };
+  return null;
+}
+async function artSign(ctx: Ctx, person: string, file: string, exp: number): Promise<string> {
+  const secret = ctx.deps.env("AI_KEY_ENCRYPTION_SECRET");
+  return secret ? (await hmacHex(secret, `dela-article-picture:${person}:${file}:${exp}`)).slice(0, 32) : "";
+}
+async function artOwnUrl(ctx: Ctx, person: string, file: string): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + ART_VIEW_SECONDS, t = await artSign(ctx, person, file, exp);
+  return t ? `${artUrl(ctx, person, file)}&e=${exp}&t=${t}` : artUrl(ctx, person, file);
+}
+async function articleGate(ctx: Ctx): Promise<{ s: Session & { side: "attorney" | "freelancer" }; stop?: Record<string, unknown> }> {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "article_editor", p_person: s.person_id }).catch(() => false)) return { s, stop: { ok: false, reason: "feature_off" } };
+  const l = await rpc<Record<string, any> | null>(ctx, "dela_article_links", { p_person: s.person_id }).catch(() => null);
+  if (!l?.can_write) return { s, stop: { ok: false, reason: "articles_plan_needed", min_plan: String(l?.min_plan ?? ""), upgrade: String(l?.upgrade ?? "") } };
+  return { s };
+}
+async function articleLimits(ctx: Ctx) {
+  // 0 is a real value (no videos, no pictures, uploads paused); only a missing or broken setting uses the default
+  const n = async (k: string, d: number, least: number) => { const v = Number(await setting(ctx, k, String(d))); return Number.isFinite(v) ? Math.max(least, Math.floor(v)) : d; };
+  return { max_chars: await n("articles.max_chars", 20000, 1), min_chars: await n("articles.min_chars", 40, 0), max_pictures: await n("articles.max_pictures", 10, 0), max_videos: await n("articles.max_videos", 5, 0),
+    picture_max_kb: await n("articles.picture_max_kb", 5120, 1), uploads_daily: await n("articles.uploads_daily", 30, 0) };
+}
+function articlePic(ctx: Ctx, person: string, site: string) {
+  return (ref: string) => ART_REF.test(ref) ? artUrl(ctx, person, ref.slice(4)) : WEB_REF.test(ref) && site.startsWith("https://") ? site.replace(/\/+$/, "") + ref.slice(4) : "";
+}
+// The website's own record of the post type: its topic list and its data_type (needed to create a post)
+async function articleType(ctx: Ctx, dataId: string): Promise<{ topics: string[]; data_type: string }> {
+  const r = await bdCall<unknown>(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "GET", "/api/v2/data_categories/get/" + dataId);
+  const rec = r.ok ? (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined : undefined;
+  const topics = rec && typeof rec.feature_categories === "string" ? rec.feature_categories.split(/[,\n]/).map((x) => plainLine(htmlToText(x, 80), 80)).filter(Boolean).slice(0, 60) : [];
+  return { topics, data_type: rec && /^[0-9]{1,4}$/.test(String(rec.data_type ?? "")) ? String(rec.data_type) : "" };
+}
+// The member's posts on the website (all types); ok false when the website did not answer
+async function articlePosts(ctx: Ctx, s: Session): Promise<{ ok: boolean; rows: Array<Record<string, unknown>> }> {
+  if (!s.bd_member_id) return { ok: true, rows: [] };
+  const r = await bdList(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "/api/v2/data_posts/get?property=user_id&property_value=" + Math.trunc(s.bd_member_id), 3);
+  if (!r.ok && r.status !== 404) { console.error("articles_posts", r.error.slice(0, 120)); return { ok: false, rows: [] }; }
+  return { ok: true, rows: (r.ok ? r.data : []).filter((x) => String(x.user_id) === String(Math.trunc(s.bd_member_id))) };
+}
+// What the website now holds for an article DELA published: hidden or gone (the Team took it down), changed by the
+// Team (DELA takes in their version), or as DELA left it
+async function articleFollow(ctx: Ctx, s: Session, a: Record<string, any>, post: Record<string, unknown> | undefined, site: string): Promise<{ article: Record<string, any>; why?: string }> {
+  if (a.status !== "published" || !a.bd_post_id) return { article: a };
+  if (!post || String(post.post_status) !== "1") {
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "held", website_error: "" } });
+    return { article: m?.article ?? a, why: "held_by_team" };
+  }
+  const words = websiteWords(String(post.post_title ?? ""), String(post.post_content ?? ""), site);
+  if (a.sent_text && words !== a.sent_text) {
+    const title = plainLine(stripContact(htmlToText(post.post_title, 200)).text, 200) || String(a.title);
+    const body = articleClean(articleFromHtml(String(post.post_content ?? ""), site, artUrl(ctx, s.person_id, "")), ART_WHOLE, "all").body;
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { title, body, sent_text: words, website_error: "" } });
+    return { article: m?.article ?? a, why: "website_changed" };
+  }
+  return { article: a };
+}
+async function articlesMine(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, site = await setting(ctx, "site.url", ""), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  let list = await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id });
+  let website_ok = true, topics: string[] = [];
+  if (dataId !== "0" && s.bd_member_id) {
+    const r = await articlePosts(ctx, s);
+    website_ok = r.ok;
+    const mine = r.rows.filter((x) => String(x.data_id) === dataId && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")));
+    const known = new Set(((list?.known ?? []) as unknown[]).map(String));
+    // Articles written on the website before step 114 are copied in once, so they can be changed here. One that is
+    // hidden or waiting for the Team's review comes in as held: only the Team can put it up.
+    const fresh = mine.filter((x) => !known.has(String(x.post_id))).slice(0, 50).map((x) => {
+      const day = bdPostDay(x);
+      return { bd_post_id: String(x.post_id), title: plainLine(stripContact(htmlToText(x.post_title, 200)).text, 200), body: articleClean(articleFromHtml(String(x.post_content ?? ""), site), ART_WHOLE, "all").body,
+        topic: plainLine(htmlToText(x.post_category, 80), 80), live: String(x.post_status) === "1", at: day ? day + "T12:00:00Z" : "",
+        sent_text: websiteWords(String(x.post_title ?? ""), String(x.post_content ?? ""), site) };
+    }).filter((x) => x.title);
+    let changed = fresh.length > 0;
+    if (r.ok) {
+      const byId = new Map(mine.map((x) => [String(x.post_id), x]));
+      // An article the member deleted (a held one, or one the Team later approved) that is live on the website again
+      // is hidden again: the member's Delete stands
+      for (const id of ((list?.deleted_posts ?? []) as unknown[]).map(String)) {
+        const post = byId.get(id);
+        if (post && String(post.post_status) === "1") {
+          const u = await bdCall<unknown>(f(ctx), site, ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: id, post_status: "0" }).catch(() => ({ ok: false }));
+          if (!u.ok) console.error("article_deleted_live", id);
+        }
+      }
+      for (const a of (list?.articles ?? []) as Array<Record<string, any>>) {
+        if (a.status !== "published" || !a.bd_post_id) continue;
+        const fol = await articleFollow(ctx, s, a, byId.get(String(a.bd_post_id)), site);
+        if (fol.why) changed = true;
+      }
+    }
+    if (fresh.length) await rpc(ctx, "dela_article_import", { p_person: s.person_id, p_items: fresh });
+    if (changed) list = await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id });
+    topics = (await articleType(ctx, dataId)).topics;
+  }
+  const pic = articlePic(ctx, s.person_id, site), images: Record<string, string> = {};
+  for (const a of (list?.articles ?? []) as Array<Record<string, any>>) for (const ref of articleCheck(String(a.body)).pictures) {
+    const u = ART_REF.test(ref) ? await artOwnUrl(ctx, s.person_id, ref.slice(4)) : pic(ref);
+    if (u) images[ref] = u;
+  }
+  const articles = ((list?.articles ?? []) as Array<Record<string, any>>).map(({ sent_text: _x, ...a }) => a);
+  return json(ctx, { ok: true, articles, images, topics, website_ok, limits: await articleLimits(ctx) });
+}
+// Sends the article to the website: a new post the first time, the same post after that. Only one call at a time per
+// article; a post the Team hid or changed on the website is never put back over their change.
+async function articlePublish(ctx: Ctx, s: Session, a: Record<string, any>): Promise<Record<string, any>> {
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY"), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  if (a.status === "held") return { ok: false, reason: "held_by_team", article: a };
+  const over = articleOver(a, await articleLimits(ctx));
+  if (over) return { ...over, article: a };
+  // Checked again on every path to the website (Publish again included): older and Team versions were never checked
+  const blocked = blockedKinds(String(a.title ?? "") + "\n" + String(a.topic ?? "") + "\n" + articleText(String(a.body ?? "")));
+  if (blocked.length) return { ok: false, reason: "sensitive_data", kinds: blocked, message: sensitiveMessage(blocked), article: a };
+  if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return { ok: false, reason: "publish_busy", article: a };
+  // Read again under the claim: a request that finished just before this one may have made the post already
+  const again = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: a.id });
+  if (!again?.ok) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return again ?? { ok: false, reason: "not_found" }; }
+  if (again.article.bd_post_id && !a.bd_post_id) { a = { ...again.article, body: a.body, title: a.title, topic: a.topic }; if (again.article.status === "published" && a.version === again.article.version) { await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} }); return { ok: true, published: true, article: again.article }; } }
+  const fail = async (why: string) => {
+    console.error("article_publish", why.slice(0, 160));
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { website_error: "publish_failed" } });
+    return { ok: false, reason: "website_failed", article: m?.article ?? a };
+  };
+  try {
+    if (dataId === "0" || !s.bd_member_id) return await fail("no post type or no website member");
+    const title = plainLine(String(a.title), 200);
+    const form: Record<string, string> = { post_title: title, post_content: articleHtml(String(a.body), articlePic(ctx, s.person_id, site)), post_status: "1", post_category: plainLine(String(a.topic || ""), 80) };
+    let postId = a.bd_post_id ? String(a.bd_post_id) : "";
+    const posts = await articlePosts(ctx, s);
+    if (!posts.ok) return await fail("the member's posts could not be read");
+    if (postId) {
+      const post = posts.rows.find((x) => String(x.post_id) === postId);
+      // An article this member took down in DELA may go up again; one the Team hid, removed or changed may not
+      if (a.status === "published") {
+        const fol = await articleFollow(ctx, s, a, post, site);
+        if (fol.why) return { ok: false, reason: fol.why, article: fol.article };
+      } else if (!post) {
+        const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "held", website_error: "" } });
+        return { ok: false, reason: "held_by_team", article: m?.article ?? a };
+      } else if (a.sent_text && websiteWords(String(post.post_title ?? ""), String(post.post_content ?? ""), site) !== a.sent_text) {
+        const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status: "held", website_error: "" } });
+        return { ok: false, reason: "held_by_team", article: m?.article ?? a };
+      }
+      const r = await bdCall<unknown>(f(ctx), site, key, "PUT", "/api/v2/data_posts/update", { post_id: postId, ...form });
+      if (!r.ok) return await fail(r.error);
+    } else {
+      // An earlier try may have made the post although the website's answer was lost: use that post, never a second one
+      const known = new Set(((await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id }))?.known ?? []).map(String));
+      const lost = a.website_error ? posts.rows.find((x) => String(x.data_id) === dataId && !known.has(String(x.post_id)) && plainLine(htmlToText(x.post_title, 200), 200) === title) : undefined;
+      if (lost && /^[0-9]{1,15}$/.test(String(lost.post_id ?? ""))) {
+        postId = String(lost.post_id);
+        const r = await bdCall<unknown>(f(ctx), site, key, "PUT", "/api/v2/data_posts/update", { post_id: postId, ...form });
+        if (!r.ok) return await fail(r.error);
+      } else {
+        const t = await articleType(ctx, dataId);
+        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "article";
+        const r = await bdCall<unknown>(f(ctx), site, key, "POST", "/api/v2/data_posts/create", { user_id: String(Math.trunc(s.bd_member_id)), data_id: dataId, ...(t.data_type ? { data_type: t.data_type } : {}), post_filename: slug, ...form });
+        if (!r.ok) return await fail(r.error);
+        const rec = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined;
+        postId = /^[0-9]{1,15}$/.test(String(rec?.post_id ?? "")) ? String(rec!.post_id) : "";
+        if (!postId) return await fail("no post id in the answer");
+      }
+    }
+    const m = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId, status: "published", website_error: "", sent_text: websiteWords(form.post_title, form.post_content, site) } });
+    return { ok: true, published: true, article: m?.article };
+  } catch (e) {
+    return await fail(String((e as Error)?.message ?? e));
+  }
+}
+async function articleSave(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, lim = await articleLimits(ctx), publish = ctx.body.publish === true, id = uuid(ctx.body.id) ?? "";
+  const cur = id ? await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: id }) : null;
+  if (cur && !cur.ok) return json(ctx, cur);
+  if (cur?.article?.status === "held") return json(ctx, { ok: false, reason: "held_by_team", article: cur.article });
+  const raw = str(ctx.body.body, lim.max_chars + 1);
+  if (raw.length > lim.max_chars) return json(ctx, { ok: false, reason: "article_too_long", max: lim.max_chars });
+  // A website picture stays only if the article already had it (from the website); a member cannot type one in
+  const allowWeb = new Set(articleCheck(String(cur?.article?.body ?? "")).pictures.filter((r) => WEB_REF.test(r)));
+  const title = stripContact(plainLine(str(ctx.body.title, 200), 200)), body = articleClean(raw, lim.max_chars, allowWeb);
+  if (!title.text) return json(ctx, { ok: false, reason: "title_needed" });
+  if ((publish || cur?.article?.status === "published") && articleText(body.body).length < lim.min_chars) return json(ctx, { ok: false, reason: "article_too_short", min: lim.min_chars });
+  const chk = articleCheck(body.body);
+  if (chk.pictures.length > lim.max_pictures) return json(ctx, { ok: false, reason: "too_many_pictures", max: lim.max_pictures });
+  if (chk.videos > lim.max_videos) return json(ctx, { ok: false, reason: "too_many_videos", max: lim.max_videos });
+  // The topic is one of the website's own topics (or the one the article already has)
+  let topic = plainLine(htmlToText(str(ctx.body.topic, 80), 80), 80);
+  if (topic && topic !== cur?.article?.topic) {
+    const dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+    const topics = dataId === "0" ? [] : (await articleType(ctx, dataId)).topics;
+    if (!topics.includes(topic)) topic = "";
+  }
+  // Sensitive data never goes in a public article, whatever the switches say and even when the member confirms
+  const words = title.text + "\n" + topic + "\n" + articleText(body.body), blocked = blockedKinds(words);
+  if (blocked.length) return json(ctx, { ok: false, reason: "sensitive_data", kinds: blocked, message: sensitiveMessage(blocked) });
+  const warn = await sensitive(ctx, s, words, "public");
+  if (warn) return json(ctx, warn);
+  const r = await rpc<Record<string, any>>(ctx, "dela_article_save", { p_person: s.person_id, p: { id, title: title.text, body: body.body, topic,
+    version: int(ctx.body.version), request_id: str(ctx.body.request_id, 80) } });
+  if (!r?.ok) return json(ctx, r);
+  const kinds = [...new Set([...title.kinds, ...body.kinds])];
+  const removed = kinds.length ? { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } : undefined;
+  // The same click sent twice: the first one does the work (a second post is never made)
+  if (r.duplicate === true && (r.article?.status !== "draft" || !publish)) return json(ctx, { ok: true, published: r.article?.status === "published", article: r.article, duplicate: true });
+  // A published article that is changed goes to the website at once; so does a draft the member publishes
+  const out = publish || r.article?.status === "published" ? await articlePublish(ctx, s, r.article) : { ok: true, published: false, article: r.article };
+  // Pictures taken out of the article are removed once the website has the new version (a draft: at once), unless
+  // another of the member's articles holds them. If the website did not take it, the old version may still show them.
+  const before = articleCheck(String(cur?.article?.body ?? "")).pictures.filter((x) => ART_REF.test(x)), now = new Set(chk.pictures);
+  const out1 = before.filter((x) => !now.has(x)).map((x) => x.slice(4));
+  if (out1.length && out.ok && r.duplicate !== true) {
+    const gone = await rpc<string[]>(ctx, "dela_article_pictures_free", { p_person: s.person_id, p_files: out1 }).catch(() => [] as string[]);
+    if (gone?.length) await storageOf(ctx).remove(gone.map((x) => artPath(s.person_id, x))).catch((e) => console.error("article_pictures_remove", String(e).slice(0, 120)));
+  }
+  return json(ctx, { ...out, ...(removed ? { removed } : {}), duplicate: r.duplicate === true || undefined });
+}
+async function articleState(ctx: Ctx) {
+  const action = str(ctx.body.action, 20);
+  if (action !== "publish" && action !== "take_down" && action !== "delete") throw new HttpError(400, "bad_request");
+  // Taking down or deleting one's own article works whatever the plan or the switch: only publishing needs them
+  let s: Session;
+  if (action === "publish") {
+    const g = await articleGate(ctx);
+    if (g.stop) return json(ctx, g.stop);
+    s = g.s;
+  } else {
+    s = await memberSide(ctx);
+    if ((s as Session & { side: string }).side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  }
+  const cur = await rpc<Record<string, any>>(ctx, "dela_article_get", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)) });
+  if (!cur?.ok) return json(ctx, cur);
+  const a = cur.article;
+  if (action === "publish") return json(ctx, await articlePublish(ctx, s, a));
+  const site = await setting(ctx, "site.url", ""), dataId = String(Number(await setting(ctx, "bd.articles_data_id", "0")) || 0);
+  let postId = a.bd_post_id ? String(a.bd_post_id) : "", teamHid = false;
+  // A first Publish whose answer was lost may have made a post anyway: Delete finds it and hides it too
+  if (!postId && a.website_error && dataId !== "0" && s.bd_member_id) {
+    const posts = await articlePosts(ctx, s);
+    if (!posts.ok) return json(ctx, { ok: false, reason: "take_down_failed", article: a });
+    const known = new Set(((await rpc<Record<string, any>>(ctx, "dela_article_list", { p_person: s.person_id }))?.known ?? []).map(String));
+    const lost = posts.rows.find((x) => String(x.data_id) === dataId && !known.has(String(x.post_id)) && plainLine(htmlToText(x.post_title, 200), 200) === plainLine(String(a.title), 200));
+    if (lost && /^[0-9]{1,15}$/.test(String(lost.post_id ?? ""))) { postId = String(lost.post_id); await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { bd_post_id: postId } }); }
+  }
+  if (postId && (a.status === "published" || a.status === "draft")) {
+    if (!await rpc<boolean>(ctx, "dela_article_claim", { p_person: s.person_id, p_id: a.id })) return json(ctx, { ok: false, reason: "publish_busy", article: a });
+    // The website is read first: a post the Team already hid stays theirs (held), so it is never put back from DELA
+    const posts = await articlePosts(ctx, s);
+    const post = posts.rows.find((x) => String(x.post_id) === postId);
+    if (posts.ok && a.status === "published" && (!post || String(post.post_status) !== "1")) teamHid = true;
+    else {
+      const r = !posts.ok ? { ok: false as const, error: "the member's posts could not be read" } : await bdCall<unknown>(f(ctx), site, ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: postId, post_status: "0" })
+        .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e), status: 0 }));
+      if (!r.ok) {
+        console.error("article_take_down", r.error.slice(0, 160));
+        await rpc(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: {} });
+        return json(ctx, { ok: false, reason: "take_down_failed", article: a });
+      }
+    }
+  }
+  const status = action === "delete" ? "deleted" : teamHid ? "held" : postId && a.status !== "held" ? "taken_down" : a.status;
+  const out = await rpc<Record<string, any>>(ctx, "dela_article_mark", { p_person: s.person_id, p_id: a.id, p: { status, website_error: "" } });
+  // A deleted article's pictures are removed, unless another of the member's articles holds them
+  if (action === "delete") {
+    const files = articleCheck(String(a.body)).pictures.filter((r) => ART_REF.test(r)).map((r) => r.slice(4));
+    const gone = files.length ? await rpc<string[]>(ctx, "dela_article_pictures_free", { p_person: s.person_id, p_files: files }).catch(() => [] as string[]) : [];
+    if (gone?.length) await storageOf(ctx).remove(gone.map((x) => artPath(s.person_id, x))).catch((e) => console.error("article_pictures_remove", String(e).slice(0, 120)));
+  }
+  return json(ctx, out);
+}
+async function articleImage(ctx: Ctx) {
+  const g = await articleGate(ctx);
+  if (g.stop) return json(ctx, g.stop);
+  const lim = await articleLimits(ctx), max = lim.picture_max_kb * 1024;
+  // A file that says it is too big is refused before it is read; one that does not say is read only up to the limit
+  if (Number(ctx.req.headers.get("content-length") ?? 0) > max) return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = ctx.req.body?.getReader();
+  if (reader) for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => undefined); return json(ctx, { ok: false, reason: "photo_too_big", max_kb: lim.picture_max_kb }); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  { let at = 0; for (const c of chunks) { bytes.set(c, at); at += c.length; } }
+  if (!bytes.length) return json(ctx, { ok: false, reason: "bad_request" });
+  // Only the picture is kept: hidden details such as the place a phone photo was taken are dropped (the article is public)
+  const clean = stripImage(bytes);
+  if (!clean) return json(ctx, { ok: false, reason: "not_an_image" });
+  const file = `${crypto.randomUUID()}.${clean.type}`, at = artPath(g.s.person_id, file);
+  // The day's allowance is counted first; a file that then cannot be stored gives the place back
+  const ok = await rpc<Record<string, any>>(ctx, "dela_article_image_add", { p_person: g.s.person_id, p_file: file, p_max: lim.uploads_daily });
+  if (!ok?.ok) return json(ctx, ok);
+  try { await storageOf(ctx).put(at, clean.bytes, clean.type === "png" ? "image/png" : "image/jpeg"); }
+  catch (e) { await rpc(ctx, "dela_article_image_drop", { p_person: g.s.person_id, p_file: file }).catch(() => undefined); throw e; }
+  return json(ctx, { ok: true, ref: "art:" + file, url: await artOwnUrl(ctx, g.s.person_id, file) });
+}
+// A picture of an article, for anyone (the article is public on the website). Served only while one of the member's
+// articles holds it, or for a few hours after upload (before the article is saved). Only files under articles/.
+async function articlePicture(ctx: Ctx): Promise<Response> {
+  const p = uuid(ctx.url.searchParams.get("p")), file = String(ctx.url.searchParams.get("f") ?? "");
+  const head = { "x-content-type-options": "nosniff", "access-control-allow-origin": "*" };
+  if (!p || !ART_FILE.test(file)) return new Response("Not found", { status: 404, headers: head });
+  const hours = Math.max(0, Number(await setting(ctx, "articles.unsaved_picture_hours", "24")) || 0);
+  // The author's signed address (two hours) shows a picture of any of their articles that is not deleted
+  const exp = Number(ctx.url.searchParams.get("e") ?? 0), t = String(ctx.url.searchParams.get("t") ?? "");
+  const own = t.length === 32 && exp > Date.now() / 1000 && exp < Date.now() / 1000 + ART_VIEW_SECONDS + 60 && safeEqual(t, await artSign(ctx, p, file, exp));
+  if (!await rpc<boolean>(ctx, "dela_article_picture_ok", { p_person: p, p_file: file, p_hours: hours, p_own: own }).catch(() => false)) return new Response("Not found", { status: 404, headers: head });
+  const bytes = await storageOf(ctx).read(artPath(p, file)).catch(() => null);
+  if (!bytes) return new Response("Not found", { status: 404, headers: head });
+  return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { ...head, "content-type": file.endsWith(".png") ? "image/png" : "image/jpeg", "cache-control": own ? "private, max-age=600" : "public, max-age=60",
+    "content-security-policy": "default-src 'none'; sandbox" } });
 }
 
 async function questionAsk(ctx: Ctx) {
@@ -5504,6 +6538,11 @@ async function agreementGet(ctx: Ctx) {
       v.monthly.change_deadline_days = Number(await setting(ctx, "recurring.change_deadline_days", "1")) || 1;
     }
   }
+  // Step 109c: the job's checklist with progress by milestone (each side sees its own items; the freelancer never the firm's)
+  if (v?.ok && await checklistsOn(ctx, s.person_id)) {
+    const ck = await rpc<Record<string, any>>(ctx, "dela_ck_job", { p_person: s.person_id, p_side: s.side, p_agreement: id }).catch(() => null);
+    if (ck?.ok && ck.has_checklist) v.checklist = ck;
+  }
   // "Attorney decides" steps of the gig's document become checkpoints the work waits at
   const gdoc = await rpc<Record<string, any> | null>(ctx, "dela_agreement_doc", { p_agreement: id }).catch(() => null);
   if (v?.ok && gdoc && isDoc(gdoc)) {
@@ -5848,6 +6887,12 @@ async function milestoneSubmit(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_submission_create", { p_person: s.person_id, p_milestone: need(uuid(ctx.body.milestone_id)),
     p: { statement, checklist: Array.isArray(ctx.body.checklist) ? ctx.body.checklist.slice(0, 20) : [], files: Array.isArray(ctx.body.files) ? ctx.body.files.map(uuid).filter(Boolean).slice(0, 10) : [], request_id: str(ctx.body.request_id, 80) } });
   if (!r?.ok || r.duplicate) return json(ctx, r);
+  // Step 109c: open checklist items of this milestone come back as a warning (stored with the submission for the
+  // attorney's review). It never blocks the submission.
+  if (await checklistsOn(ctx, s.person_id)) {
+    const open = await rpc<Array<Record<string, unknown>>>(ctx, "dela_ck_submission_warning", { p_person: s.person_id, p_side: s.side, p_submission: r.id }).catch(() => []);
+    if (Array.isArray(open) && open.length) r.checklist_warning = open;
+  }
   const confIds = Array.isArray(ctx.body.conf_files) ? ctx.body.conf_files.map(uuid).filter(Boolean).slice(0, 20) : [];
   const files = Array.isArray(ctx.body.files) ? ctx.body.files.filter(Boolean) : [];
   if (confIds.length) {
@@ -8987,7 +10032,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
   try {
     let body: Record<string, unknown> = {};
     // Speech and profile photos arrive as the file itself, not JSON; their handlers read them with their own size limits
-    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
+    if (req.method === "POST" && path !== "/ai/transcribe" && path !== "/profile/photo" && path !== "/profile/image" && path !== "/articles/image" && path !== "/firm/logo" && path !== "/stripe/webhook" && path !== "/videosdk/webhook") {
       const text = await req.text();
       // A tech catalog upload is the whole CSV, so it may be larger than other requests
       if (text.length > (path === "/admin/catalog/preview" ? 1024 * 1024 : MAX_BODY)) throw new HttpError(413, "too_large");
@@ -9110,6 +10155,22 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /files/action": return await filesAction(ctx);
       case "GET /library": return await library(ctx);
       case "POST /library/areas": return await libraryAreaSet(ctx);
+      case "POST /library/sources": return await librarySources(ctx);
+      case "POST /library/search": return await librarySearch(ctx);
+      case "POST /checklists/create": return await checklistCreate(ctx);
+      case "GET /checklists/choices": return await checklistChoices(ctx);
+      case "GET /checklists/page": return await checklistPage(ctx);
+      case "GET /checklists/link": return await checklistLinkGet(ctx);
+      case "POST /checklists/link": return await checklistLink(ctx);
+      case "POST /checklists/runs/start": return await checklistRunStart(ctx);
+      case "GET /checklists/runs/get": return await checklistRunGet(ctx);
+      case "POST /checklists/runs/item": return await checklistItemSet(ctx);
+      case "POST /checklists/runs/complete": return await checklistRunComplete(ctx);
+      case "GET /checklists/job": return await checklistJob(ctx);
+      case "POST /gigs/checklist/attach": return await gigChecklistAttach(ctx);
+      case "POST /gigs/checklist/update": return await gigChecklistUpdate(ctx);
+      case "POST /gigs/checklist/remove": return await gigChecklistRemove(ctx);
+      case "POST /gigs/checklist/suggest-milestones": return await gigChecklistSuggest(ctx);
       case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
@@ -9416,7 +10477,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /documents/firm": { const s = await client(ctx); return json(ctx, { ...(await rpc<Record<string, any>>(ctx, "dela_doc_firm_side", { p_person: s.person_id, p_side: s.side })), default_roles: DEFAULT_ROLES, solo_roles: SOLO_ROLES, system_groups: SYSTEM_GROUPS }); }
       case "POST /documents/firm": return await docFirmSave(ctx);
       case "POST /documents/suggest": return await documentSuggest(ctx);
-      case "GET /documents/starters": { await client(ctx); return json(ctx, { ok: true, types: TYPE_INFO, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
+      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
@@ -9447,6 +10508,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /playbooks/get": return await pbGet(ctx);
       case "POST /playbooks/create": return await pbCreate(ctx);
       case "POST /playbooks/area": return await pbAreaSet(ctx);
+      case "POST /playbooks/area-suggest": return await pbAreaSuggest(ctx);
+      case "GET /playbooks/sources": return await pbSources(ctx);
       case "POST /playbooks/categories": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_pb_categories_set", { p_person: s.person_id, p_id: need(uuid(ctx.body.id)), p_keys: Array.isArray(ctx.body.categories) ? ctx.body.categories.slice(0, 30).map((x) => str(x, 20)) : [] })); }
       case "POST /playbooks/save": return await pbSave(ctx);
       case "POST /playbooks/working": return await pbWorking(ctx);
@@ -9551,6 +10614,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /profile/draft": return await profileDraft(ctx);
       case "POST /profile/photo": return await profilePhoto(ctx);
       case "POST /profile/image": return await profilePhoto(ctx, true);
+      case "GET /articles/mine": return await articlesMine(ctx);
+      case "POST /articles/save": return await articleSave(ctx);
+      case "POST /articles/state": return await articleState(ctx);
+      case "POST /articles/image": return await articleImage(ctx);
+      case "GET /articles/picture": return await articlePicture(ctx);
       case "POST /profile/availability": { const s = await memberSide(ctx); if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only"); const r = await rpc<Record<string, any>>(ctx, "dela_profile_availability", { p_person: s.person_id, p_state: str(ctx.body.state, 20) }); return json(ctx, r?.state ? { ...r, state: labelState(r.state) } : r); }
       case "POST /profile/docs/start": return await profileDocStart(ctx);
       case "POST /profile/docs/action": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_profile_doc_action", { p_person: s.person_id, p_file: uuid(ctx.body.id), p_action: str(ctx.body.action, 20) })); }

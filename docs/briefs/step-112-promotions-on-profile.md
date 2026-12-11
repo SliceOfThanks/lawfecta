@@ -1,7 +1,7 @@
 # Feature brief: promotions on the Profile and a Promotions tab
 
 Step: 112   Spec references: step 18 part 2 (the full profile page, setting bd.promotions_data_id), step 83 (the Promotions page for attorneys), 0210 (article writing, the same pattern)
-Status: questions answered by Claude (acceleration mode), built and tested, waiting on the website addresses before release
+Status: questions answered by Claude (acceleration mode), built and tested; website addresses reported by the website connector 2026-12-11
 
 ## Who
 Freelancers and agency owners (the freelancer side). Adding a promotion: Freelancer Pro and Business in DELA, on a website plan that allows the Promotion post type (Pro 8, Agency Business 9, and the lifetime plans 10 and 11). Free and Plus see which plan adds promotions. Attorneys read promotions; they never get the card or the add button.
@@ -22,7 +22,7 @@ Any time. A promotion shows on the profile when DELA reads the website (each tim
 Promotions give attorneys a reason to invite a freelancer now, and the attorney Promotions page (step 83) only has offers if freelancers can find where to add them. Today the only way in was the website dashboard, which members no longer see (DELA-No-Website-Dashboard).
 
 ## How it could go wrong
-- A wrong website address: the two addresses ship empty and their buttons stay hidden until the website connector reports them; with no address the card says "Adding a promotion from here is being set up" and still offers "See my promotions on my profile".
+- A wrong website address: the addresses come from the website connector's read-only report of 2026-12-11 (/account/promotions/add, /account/promotions/view). If a setting is emptied, its button hides; with neither address the card says "Adding a promotion from here is being set up" and still offers "See my promotions on my profile".
 - A member on DELA Pro given by the Team but on a website plan that refuses promotions (Free 3, Plus 7): the last sign-in's website plan is checked (bd.promotions_no_bd_plans), so they get the upgrade note, not a button that fails on the website.
 - An attorney seeing an empty tab: the tab is filtered out unless there is a current promotion or the member is editing their own page.
 - The website does not answer: the member sees "The promotions could not be read from the website just now." in the tab; attorneys see no tab.
@@ -30,12 +30,12 @@ Promotions give attorneys a reason to invite a freelancer now, and the attorney 
 - Two sides: the card and links exist only on the freelancer side; an attorney session never gets them (tested).
 
 ## Help article
-"Add a promotion to your profile" (docs/help/articles/freelancer/add-a-promotion.md), audience freelancer, switch fl_promotions, wave 13 (migration 0251_help_promotions.sql).
+"Add a promotion to your profile" (docs/help/articles/freelancer/add-a-promotion.md), audience freelancer, switch fl_promotions, wave 22 (migration 0291_help_promotions.sql).
 
 ## Settings and switches it uses
 - Switch fl_promotions (off until release, then "Access list", then "Everyone" after Stacey's check).
-- bd.promotions_write_path and bd.promotions_manage_path (empty until the website connector reports them).
-- bd.promotions_plans ["fl_pro", "fl_business"]; bd.promotions_no_bd_plans [3, 7, 5, 12, 13, 14]; bd.promotions_data_id 7 (step 18); usage.upgrade_url.
+- bd.promotions_write_path /account/promotions/add and bd.promotions_manage_path /account/promotions/view (website connector 2026-12-11).
+- bd.promotions_plans ["fl_pro", "fl_business"]; bd.promotions_no_bd_plans [3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17] (connector 2026-12-11; plans 8, 9, 10, 11, 18 and 19 may publish); bd.promotions_data_id 7 (step 18); usage.upgrade_url.
 
 ## Questions to make it better (answered by Claude, acceleration mode; Stacey may ask for a revision)
 1. Add the promotion inside DELA or on the website? Answer: on the website, like articles. The website already has the Promotion post type, its plan rules and its expiry; a DELA copy would be a second source of truth.
@@ -45,7 +45,7 @@ Promotions give attorneys a reason to invite a freelancer now, and the attorney 
 5. Keep promotions inside the Services tab as well? Answer: no, they move to their own tab so nothing shows twice; the Overview keeps "Current promotion" with a button to the tab.
 6. Where does the tab sit? Answer: after Services, since a promotion is an offer on a service.
 7. Should DELA draft promotions with AI, like articles? Answer: not now. A promotion is a title and two lines; offered later if members ask.
-8. Release before the website addresses are known? Answer: no. Stacey's website connector reports the add and list pages first, so no button points to a wrong page.
+8. Release before the website addresses are known? Answer: no. Stacey's website connector reported them on 2026-12-11 (read only): /account/promotions/add and /account/promotions/view, and which plans may publish.
 
 ## Success looks like
 - A Pro freelancer sees the card with both buttons; they open the website in a new tab.

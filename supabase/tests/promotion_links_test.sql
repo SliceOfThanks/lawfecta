@@ -1,6 +1,6 @@
 -- Step 112 tests (docs/briefs/step-112-promotions-on-profile.md): who may add a promotion on the website from the
 -- Profile. Pro and Business may; Free and Plus see "Pro"; a website plan on bd.promotions_no_bd_plans (Free 3, Plus 7)
--- refuses whatever the DELA plan; empty website addresses give no link. Run with tools/dbtest.sh.
+-- refuses whatever the DELA plan; an empty website address gives no link. Run with tools/dbtest.sh.
 \set ON_ERROR_STOP 1
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -27,14 +27,14 @@ begin
   perform t_ok((select state from feature_switches where key = 'fl_promotions') = 'off', 'the switch fl_promotions starts off');
   perform t_ok((select value from settings where key = 'bd.promotions_plans') = '["fl_pro", "fl_business"]'::jsonb, 'Pro and Business may add promotions');
 
-  -- The website addresses are empty at first: the plan may add, but there is no link yet
+  -- The website connector's addresses (2026-12-11)
   r := dela_promotion_links(pro);
-  perform t_ok((r->>'can_write')::boolean and r->>'write' = '' and r->>'manage' = '' and r->>'min_plan' = '', 'Pro, no addresses yet: may add, no link, no upgrade note: ' || r::text);
-
-  update settings set value = '"/account/promotions/add"' where key = 'bd.promotions_write_path';
+  perform t_ok((r->>'can_write')::boolean and r->>'write' = '/account/promotions/add' and r->>'manage' = '/account/promotions/view' and r->>'min_plan' = '', 'Pro gets both links: ' || r::text);
+  -- An empty address gives no link (its button is hidden)
+  update settings set value = '""' where key = 'bd.promotions_manage_path';
+  r := dela_promotion_links(pro);
+  perform t_ok(r->>'write' = '/account/promotions/add' and r->>'manage' = '', 'an empty address gives no link: ' || r::text);
   update settings set value = '"/account/promotions/view"' where key = 'bd.promotions_manage_path';
-  r := dela_promotion_links(pro);
-  perform t_ok(r->>'write' = '/account/promotions/add' and r->>'manage' = '/account/promotions/view', 'Pro gets both links: ' || r::text);
   r := dela_promotion_links(bus);
   perform t_ok((r->>'can_write')::boolean and r->>'write' = '/account/promotions/add', 'Business gets the links');
   r := dela_promotion_links(plus);
@@ -48,6 +48,12 @@ begin
   insert into audit_log (actor_type, actor_id, action, detail) values ('member', pro, 'sign_in', '{"bd_plan_id": "7"}'::jsonb);
   r := dela_promotion_links(pro);
   perform t_ok(not (r->>'can_write')::boolean and r->>'write' = '' and r->>'min_plan' = 'Pro', 'website Plus refuses: ' || r::text);
+  insert into audit_log (actor_type, actor_id, action, detail) values ('member', pro, 'sign_in', '{"bd_plan_id": "18"}'::jsonb);
+  r := dela_promotion_links(pro);
+  perform t_ok((r->>'can_write')::boolean, 'the hidden test account plan (18) may add');
+  insert into audit_log (actor_type, actor_id, action, detail) values ('member', pro, 'sign_in', '{"bd_plan_id": "6"}'::jsonb);
+  r := dela_promotion_links(pro);
+  perform t_ok(not (r->>'can_write')::boolean, 'Claim Listing (6) may not');
   insert into audit_log (actor_type, actor_id, action, detail) values ('member', pro, 'sign_in', '{"bd_plan_id": "8"}'::jsonb);
   r := dela_promotion_links(pro);
   perform t_ok((r->>'can_write')::boolean, 'website Pro (8) may add again');

@@ -122,7 +122,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await dela(p).locator("#prof-avatars").getByRole("radio", { name: "Ready-made picture 48 of 48", exact: true }).focus();
     await p.keyboard.press("ArrowLeft");
     ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.activeElement.getAttribute("aria-label")) === "Ready-made picture 47 of 48", "the arrow keys move between the pictures");
-    // The button reads "Save", "Save to DELA only" or "Save and update my directory listing", by the listing tick
+    // The button reads "Save" or "Save and update my directory listing" (Step 115: no "DELA only" save)
     await dela(p).locator("#photo-pending").getByRole("button", { name: "Save my picture", exact: true }).click();
     await waitFor(p, "Profile saved, with your picture.", 10000);
     ok(await dela(p).locator("#photo-pending").count() === 0, "after saving, the not-saved note is gone");

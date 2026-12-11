@@ -17,6 +17,10 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
+// Step 114 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+const bdArts: Array<Record<string, string>> = [];
+// The older article every test member already has on the website
+const SAMPLE3 = { post_id: "3", data_id: "15", post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" };
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server
 const objects = new Map<string, Uint8Array>();
@@ -226,6 +230,15 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         (title78 ? `\nTASK: DELEGATE | ${title78} | 1 | Run the conflict search | Search the firm's records and report every hit.\nTASK: KEEP | ${title78} | 2 | Approve the engagement | Decide whether the firm takes the matter.\nTASK: DELEGATE | ${title78} | 77 | A step that is not there | Nothing.\nTASK: DELEGATE | Someone else's manual | 1 | Not attached | Nothing.` : "") } }], usage: { prompt_tokens: 100, completion_tokens: 40 } });
     }
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
+    // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
+    // example: the first two items are "Matter set up", the rest "Intake packet ready for review"
+    if (system.startsWith("You are DELA, helping an attorney turn the freelancer's part of a checklist")) {
+      if (ckMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+      const ids = [...String(body.messages.at(-1).content).matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
+      const groups = [{ name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },
+        { name: "Intake packet ready for review", deliverable: "The intake packet for attorney review.", item_ids: ids.slice(2) }].filter((g) => g.item_ids.length);
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ milestones: groups }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
@@ -237,6 +250,23 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     return Response.json({ id: "m", type: "message", role: "assistant", model: body?.model, content: [{ type: "text", text: "Claude here: 1. Plan the week. 2. Block time." }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
   }
   return null;
+}
+// Step 109b: DELA's area suggestion. library-sources-test.js sets the answer with POST /test/area: "clear:<key>",
+// "unsure:<key>,<key>", or "down", with an optional wait in milliseconds after a second colon ("clear:billing:3000").
+// Empty (the default): the request is answered as before, so no other suite changes.
+let areaMode = "";
+// Step 109c: library-checklists-test.js sets "down" with POST /test/ckmode to make the milestone suggestion fail ("" again after)
+let ckMode = "";
+async function fakeArea(u: string, opts: RequestInit): Promise<Response | null> {
+  if (!areaMode || !u.startsWith("https://api.openai.com/v1/chat/completions") || typeof opts.body !== "string") return null;
+  const body = JSON.parse(opts.body);
+  if (!String(body?.messages?.[0]?.content ?? "").startsWith("You sort one law firm process into one of the firm's Library areas.")) return null;
+  const [mode, keys, wait] = areaMode.split(":");
+  if (Number(wait) > 0) await new Promise((r) => setTimeout(r, Number(wait)));
+  if (mode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+  const a = mode === "unsure" ? { area: "", confidence: "ambiguous", options: String(keys || "billing,client_intake").split(","), reason: "It could be either." }
+    : { area: keys, confidence: "clear", options: [], reason: "It opens and organises a matter." };
+  return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(a) } }], usage: { prompt_tokens: 40, completion_tokens: 12 } });
 }
 // Webhook receiver stand-in (Step 7): hooks.example.com is a public address that records what it gets
 const webhookHits: Array<{ type: string; body: string; signature: string }> = [];
@@ -286,6 +316,15 @@ const deps = {
       if (uu.pathname.endsWith("/create")) { const row: Record<string, string> = { id: String(900000 + bdFavs.length + 1) }; for (const k of ["userId", "ownerId", "postId", "dataType", "featureId", "checked"]) row[k] = form.get(k) ?? ""; bdFavs.push(row); return Response.json({ status: "success", message: row }); }
       if (uu.pathname.endsWith("/delete")) { const i = bdFavs.findIndex((x) => x.id === form.get("id")); if (i >= 0) bdFavs.splice(i, 1); return Response.json({ status: "success", message: "users_favorite record was deleted" }); }
     }
+    if (u.includes("/api/v2/data_posts/create") || u.includes("/api/v2/data_posts/update")) {
+      const form = Object.fromEntries(new URLSearchParams(String(opts.body ?? "")));
+      if (u.includes("/create")) { const row = { ...form, post_id: String(880000 + bdArts.length + 1) }; bdArts.push(row); return Response.json({ status: "success", message: row }); }
+      let row = bdArts.find((x) => x.post_id === form.post_id);
+      // A change to the member's older sample article (post 3) is kept like the website keeps it
+      if (!row && form.post_id === "3") { row = { ...SAMPLE3, user_id: "" }; bdArts.push(row); }
+      if (!row) return Response.json({ status: "error", message: "data_posts not found" }, { status: 404 });
+      Object.assign(row, form); return Response.json({ status: "success", message: row });
+    }
     // The website's posts of a member (step 18 part 2): one live promotion (post type 7) and one blog article
     if (u.includes("/api/v2/data_posts/get")) { const uid = new URL(u).searchParams.get("property_value");
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
@@ -306,8 +345,11 @@ const deps = {
           { post_id: "43", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 Free rush upgrade", post_content: "On your first chronology. Call 512-555-0199.", post_promo: "RUSH", post_category: "Category 1", post_expire_date: "20991231235900", post_live_date: "20261120090000" },
           { post_id: "44", data_id: "7", user_id: "4812", post_status: "1", post_title: "M83 15% off a custody package", post_content: "", post_promo: "", post_expire_date: "20270131235900", post_live_date: "20261118090000" },
           { post_id: "45", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 An offer that ended", post_content: "", post_promo: "", post_expire_date: "20200101", post_live_date: "20261121090000" }] });
+      // The member's sample posts and the posts DELA made, together, as the website lists them all
+      const made = bdArts.filter((x) => x.user_id === uid || (x.post_id === "3" && !x.user_id));
       return Response.json({ status: "success", message: [
-      { post_id: "3", data_id: "15", user_id: uid, post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" },
+      ...made.filter((x) => x.post_id === "3").map((x) => ({ ...x, user_id: uid })), ...made.filter((x) => x.post_id !== "3"),
+      ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
       // Step 112 (promotions-card-test.js): member 2702 has no promotion
@@ -354,6 +396,8 @@ const deps = {
     }
     const st = fakeStripe(u, url instanceof Request ? { method: url.method, body: opts.body } : opts);
     if (st) return st;
+    const area = await fakeArea(u, url instanceof Request ? { body: opts.body } : opts);
+    if (area) return area;
     const ai = fakeAi(u, url instanceof Request ? { headers: url.headers, body: opts.body } : opts);
     if (ai) return ai;
     if (u.endsWith("/dispatches")) { lastDispatch = JSON.parse(String(opts.body)); return new Response(null, { status: 204 }); }
@@ -384,6 +428,10 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
     const r = await pool.query(sql);
     return Response.json({ rows: Array.isArray(r) ? r.at(-1).rows : r.rows });
   }
+  if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
+  if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
+  // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
+  if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

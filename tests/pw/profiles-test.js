@@ -86,15 +86,23 @@ async function waitFor(page, words, ms) {
     ok(await dela(p).getByRole("button", { name: "Change logo", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Remove logo", exact: true }).count() === 1 && await dela(p).getByAltText("Firm logo").count() === 1, "the logo shows, with Change logo and Remove logo");
     ok(/^firms\/[0-9a-f-]{36}\/logo-[0-9a-f-]{36}\.png$/.test((await sql(`select fp.body->>'logo_file' f from firm_profiles fp join side_profiles sp on sp.org_id = fp.org_id and sp.side = 'attorney' join people pe on pe.id = sp.person_id where pe.bd_member_id = 2500`))[0].f), "the logo is saved with the firm, without a Save click");
     ok(await dela(p).locator("#prof-areas > summary").innerText() === "Practice areas (0 selected)" && await label(p, "Find a practice area").count() === 1, "practice areas are folded, with a count and a search box");
+    // Step 115 (Stacey 2026-12-11): one profile. No "Fill from my Lawfecta listing" button, no tick box, no "DELA only" save
+    t = await text(p);
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Directory updates"), "the attorney's profile form has no listing tick box and no DELA-only save");
+    ok(!t.includes("4111"), "nothing from the listing reaches the page");
+    // Stacey 2026-12-11: the button "Fill from my Lawfecta listing" is back until she says to remove it
     await click(p, "Fill from my Lawfecta listing");
     await waitFor(p, "Filled");
     ok(await label(p, "First name").inputValue() === "Lia" && await label(p, "Firm name").inputValue() === "Listing Law", "the form fills from the Lawfecta listing");
-    ok(!(await text(p)).includes("4111"), "nothing else from the listing reaches the page");
-    // Filling again after clearing one box fills just that one, in plain words (Stacey's Step 3 test, 2026-11-05)
     await label(p, "City").fill("");
     await click(p, "Fill from my Lawfecta listing");
     await waitFor(p, "Filled 1 item from your listing.");
-    ok(await label(p, "City").inputValue() === "Dallas", "filling again says \"Filled 1 item\" and fills only the empty box");
+    ok(await label(p, "City").inputValue() === "Dallas" && !(await text(p)).includes("Also update my Lawfecta directory listing"), "filling again fills only the empty box, and its words do not name the old tick box");
+    await label(p, "First name").fill("Lia");
+    await label(p, "Last name").fill("Listing");
+    await label(p, "Firm name").fill("Listing Law");
+    await label(p, "City").fill("Dallas");
+    await label(p, "State").fill("TX");
     await unfold(p, "prof-areas");
     await click(p, "Family law");
     await label(p, "Where you are licensed or practice").fill("TX");
@@ -222,10 +230,14 @@ async function waitFor(page, words, ms) {
 
     // Step 49: the freelancer opens the live profile, as attorneys see it, and changes the headline and the education right there
     await dela(p).locator("#prof-live").click();
+    // ChatGPT check 2026-12-09: "Preview profile" opens the page exactly as an attorney sees it
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(await dela(p).locator(".tp-edit").count() === 0, "\"Preview profile\" opens as an attorney sees it, with no edit buttons");
+    await dela(p).locator("#tp-mode-edit").click();
     t = await waitFor(p, "Editing your profile");
     ok(t.includes("I support solo attorneys with e-filing and discovery in Texas courts.") && t.includes("At a glance") && t.includes("Back to the profile form") && t.includes("Preview as attorney"), "the live profile shows the saved summary on the page attorneys see");
     ok(!t.includes("Invite to gig") && !t.includes("Send message") && !t.includes("Book a call"), "the member's own live profile has no invite, message or call button");
-    ok(t.includes("Attorneys cannot find this profile in Talent search yet") || t.includes("Attorneys can find this profile in Talent search now"), "the page says whether attorneys can find the profile");
+    ok(t.includes("Attorneys cannot find this profile in Talent search yet") || t.includes("Attorneys can find this profile in Talent search now") || t.includes("Attorneys find you in Talent once it has passed"), "the page says whether attorneys can find the profile");
     await dela(p).locator("#tp-edit-headline").click();
     await dela(p).locator("#tp-box-headline").fill("Litigation support for solo attorneys in Texas");
     await dela(p).locator("#tp-save-headline").click();
@@ -390,7 +402,7 @@ async function waitFor(page, words, ms) {
       ok((await text(q)).includes("You leave Talent search and gig matches until you choose one of the other two. Work you already have is not affected."), "the help mark says what the choice does");
       await q.keyboard.press("Escape");
       ok(await label(q, "First name").isVisible() && await label(q, "Summary").isHidden() && await label(q, "City").isHidden(), "one section shows at a time: Basics first");
-      ok(v.includes("Visibility & publishing") && v.includes("Directory updates") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
+      ok(v.includes("Visibility & publishing") && !v.includes("Directory updates") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
       // Stacey 2026-11-19: "make the profile form page warmer too"
       const warm = await q.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, cs = (sel) => getComputedStyle(r.querySelector(sel));
         return { strip: cs(".pf-ready").backgroundImage, tab: cs("#pf-tab-public").backgroundColor, nav: cs("#pf-nav-basics").backgroundColor, tag: cs(".pf-sec-h .badge").backgroundColor, navMarks: r.querySelectorAll(".pf-nav button svg.ic").length, eye: !!r.querySelector("#prof-live svg.ic"), h1: parseFloat(cs(".pf-head h1").fontSize) }; });
@@ -498,14 +510,16 @@ async function waitFor(page, words, ms) {
     // The listing update, when the switch is on and the box stays ticked
     await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
     await p.reload();
-    await waitFor(p, "Also update my Lawfecta directory listing");
+    await waitFor(p, "Every save updates your directory listing.");
     await label(p, "Usual hours").fill("Weekdays 9 to 5 Central");
-    // The Save button says where the change goes, and which boxes change on the listing (UX review R02)
-    await label(p, "Also update my Lawfecta directory listing").uncheck();
-    ok(await dela(p).getByRole("button", { name: "Save to DELA only", exact: true }).count() === 1, "unticked, the button says Save to DELA only");
-    await label(p, "Also update my Lawfecta directory listing").check();
+    // Step 115 (Stacey 2026-12-11): the member has no choice left. The stored "do not update" of the old tick box
+    // (as on a profile that stopped in sign-up) no longer keeps a save from the listing.
+    await sql("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = 2501); select 1");
+    t = await text(p);
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to DELA only") && !t.includes("Your choice is remembered"), "no tick box, no \"Save to DELA only\"");
+    ok(await dela(p).getByRole("button", { name: "Save and update my directory listing", exact: true }).count() === 1 && await dela(p).getByRole("checkbox", { name: /directory listing/ }).count() === 0, "the one save button reads \"Save and update my directory listing\"");
     const dirNote = await dela(p).locator("#directory-fields").innerText();
-    ok(dirNote.includes("These boxes also change on your directory listing:") && dirNote.includes("First name"), "ticked, it lists the boxes that change on the listing: " + dirNote);
+    ok(dirNote.includes("These boxes also change on your directory listing:") && dirNote.includes("First name"), "it lists the boxes that change on the listing: " + dirNote);
     await click(p, "Save and update my directory listing");
     await waitFor(p, "Your listing is being updated");
     await worker(1);
@@ -657,7 +671,7 @@ async function waitFor(page, words, ms) {
     s = await open(browser, 2509, "tab=profile");
     p = s.page;
     const lst = await dela(p).evaluate((host) => { const r = host.shadowRoot, m = r.querySelector("#photo-msg"), d = r.querySelector("#prof-avatars"); return { msg: m ? m.textContent : "", up: (r.querySelector("#photo-upload") || {}).textContent || "", open: !!d && d.open }; });
-    ok(lst.msg === "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown and says where it came from, with no button to click: " + JSON.stringify(lst));
+    ok(lst.msg === "Your profile photo. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown as the profile photo, with no button to click: " + JSON.stringify(lst));
     // AI review 2026-12-04: "Use the default picture" then "Save my picture" keeps the listing photo off for good
     const clickText = (t) => dela(p).evaluate((host, t) => { const b = [...host.shadowRoot.querySelectorAll("button")].find((x) => x.textContent.trim() === t); if (b) b.click(); return !!b; }, t);
     ok(await clickText("Use the default picture"), "the member can remove the listing photo");
@@ -666,6 +680,50 @@ async function waitFor(page, words, ms) {
     let off = null;
     for (let i = 0; i < 30 && !(off && off.off === "true"); i++) { await p.waitForTimeout(200); off = (await sql("select body->>'photo_listing_off' off, coalesce(body->>'photo_file', '') f from member_profiles where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'"))[0]; }
     ok(off && off.off === "true" && off.f === "", "the profile keeps no photo and marks the listing photo as turned down, so it is not copied back: " + JSON.stringify(off));
+    await s.ctx.close();
+    // ChatGPT check 2026-12-09: while the LinkedIn check is with the Team, an available freelancer is not shown as "Not taking new work"
+    await sql(`update member_profiles set availability = 'available' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer';
+      insert into linkedin_checks (person_id, url, status) values ((select id from people where bd_member_id = 2509), 'https://www.linkedin.com/in/pat-picture-2509', 'pending');
+      update side_profiles set verification_state = 'pending', readiness_state = 'verification_pending' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(t.includes("LinkedIn check in progress") && !t.includes("LinkedIn check not completed") && !t.includes("Not taking new work right now"), "a pending check reads \"in progress\", and an available member is not shown as not taking work: ");
+    ok(t.includes("Your LinkedIn check is with the Lawfecta Team. Attorneys find you in Talent once it has passed. Finish the steps on the profile form too."), "the owner's bar says the check is with the Team, and to finish the form while the profile is not complete");
+    await s.ctx.close();
+    // Review: with no check asked for, the bar never says the check is with the Team
+    // (a profile finished with "Finish without the check for now": every part done, no check asked for; set after the page
+    // has opened, as opening the page works the state out again)
+    await sql(`delete from linkedin_checks where person_id = (select id from people where bd_member_id = 2509);
+      update member_profiles set availability = 'unavailable' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2509, "tab=profile");
+    p = s.page;
+    await sql(`update side_profiles set verification_state = 'not_started', readiness_state = 'verification_pending' where person_id = (select id from people where bd_member_id = 2509) and side = 'freelancer'; select 1`);
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(!t.includes("with the Lawfecta Team") && !t.includes("LinkedIn check in progress") && t.includes("Attorneys cannot find this profile in Talent search yet. Ask for the LinkedIn check on the profile form."), "with no check asked for, nothing says the check is with the Team, and the bar says to ask for it");
+    ok(t.includes("Not taking new work right now"), "a member who chose not to take new work still shows the badge");
+    await s.ctx.close();
+
+    // ---------- Step 116 (Stacey 2026-12-11): the form and the public page reflect one another ----------
+    // Prepared: the freelancer's profile matched the public page earlier (a remembered snapshot), and the company
+    // name was then changed on the website (the test website says "Listing Law").
+    await sql(`update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way');
+      update member_profiles set bd_state = 'done', bd_snapshot = '{"firm_name":"An older company name","first_name":"Lia","last_name":"Listing","city":"Dallas","state":"TX","summary":"From the directory."}'::jsonb
+        where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2501, "tab=profile");
+    p = s.page;
+    try {
+    t = await waitFor(p, "Updated from your public page:");
+    ok((await dela(p).locator("#pf-pulled").innerText()).includes("Company or agency") && (await sql("select body->>'firm_name' f from member_profiles where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'"))[0].f === "Listing Law", "a box changed on the public page shows in the form, and the form says which: " + (await dela(p).locator("#pf-pulled").innerText()));
+    ok((await dela(p).locator("#pf-two-way").innerText()).includes("This form and your public page always match") && !t.includes("Clearing a box here does not clear it"), "the Directory listing card says the two always match");
+    await p.reload();
+    t = await waitFor(p, "Every save updates your directory listing.");
+    ok(!t.includes("Updated from your public page:"), "the line shows once, not on the next visit");
+    } finally {
+      await sql("update feature_switches set state = 'off' where key in ('bd_profile_sync', 'profile_two_way'); select 1");
+    }
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

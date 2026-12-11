@@ -1931,6 +1931,169 @@
           "note": "The rest go with the next read."
         }
       ]
+    },
+    {
+      "title": "Library",
+      "items": [
+        {
+          "key": "library.source_suggestions",
+          "label": "Source files DELA suggests once an area is chosen",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: at most three suggestions)",
+          "note": "The best matches in the chosen area, before the member searches. \"Find more in this area\" shows the rest."
+        },
+        {
+          "key": "library.source_max",
+          "label": "Source files a member can choose for one draft",
+          "value": 3,
+          "unit": "files",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff: up to three selected files for this release)",
+          "note": "A request with more is refused. The server checks each file again when DELA drafts."
+        },
+        {
+          "key": "library.source_page",
+          "label": "Files on one page of \"Find more in this area\"",
+          "value": 10,
+          "unit": "files",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "A short list with pages, as the handoff asks."
+        },
+        {
+          "key": "library.search_max",
+          "label": "Results in each group (Playbooks, Files) of one Library search",
+          "value": 50,
+          "unit": "results",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, acceleration mode)",
+          "note": "More matches show \"More results: add a word to narrow the search\"."
+        },
+        {
+          "key": "library.area_suggest_daily",
+          "label": "Times one person may click \"Ask DELA to suggest an area\" in a day on Lawfecta's key",
+          "value": 20,
+          "unit": "suggestions",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review: the free suggestion needs a cap)",
+          "note": "Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap."
+        },
+        {
+          "key": "library.area_wait_seconds",
+          "label": "Longest wait for DELA's area answer",
+          "value": 20,
+          "unit": "seconds",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b review)",
+          "note": "After this the draft is kept without an area and the member chooses one."
+        },
+        {
+          "key": "ai.credits.area",
+          "label": "DELA actions for one area suggestion",
+          "value": 0,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for)",
+          "note": "Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key."
+        },
+        {
+          "key": "library.checklist_max_items",
+          "label": "Most items in one checklist",
+          "value": 100,
+          "unit": "items",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff, step 109c brief)",
+          "note": "A checklist with more items cannot be approved. DELA keeps items short: one action each."
+        },
+        {
+          "key": "library.checklist_item_max_chars",
+          "label": "Longest checklist item",
+          "value": 200,
+          "unit": "characters",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (Library handoff, step 109c brief)",
+          "note": "A longer item is flagged by the quality check and blocks approval until it is shortened."
+        },
+        {
+          "key": "ai.credits.milestones_from_checklist",
+          "label": "DELA actions for one \"Suggest milestones from the checklist\"",
+          "value": "same_as_gig_draft",
+          "unit": "credits",
+          "status": "C",
+          "source": "Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today)",
+          "note": "same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key."
+        }
+      ]
+    },
+    {
+      "title": "Community articles",
+      "items": [
+        {
+          "key": "articles.max_chars",
+          "label": "Longest community article, in characters (with its marks)",
+          "value": 20000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "About 3,000 words."
+        },
+        {
+          "key": "articles.min_chars",
+          "label": "Shortest community article that can be published, in characters",
+          "value": 40,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "A draft can be shorter. Counted without the marks."
+        },
+        {
+          "key": "articles.max_pictures",
+          "label": "Pictures in one community article",
+          "value": 10,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": ""
+        },
+        {
+          "key": "articles.max_videos",
+          "label": "Videos in one community article",
+          "value": 5,
+          "unit": "videos",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "YouTube, Vimeo and Loom only."
+        },
+        {
+          "key": "articles.picture_max_kb",
+          "label": "Largest picture in a community article",
+          "value": 5120,
+          "unit": "KB",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "PNG or JPG."
+        },
+        {
+          "key": "articles.uploads_daily",
+          "label": "Article pictures one member can upload in a day",
+          "value": 30,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "Counted per member per day (UTC). Stops DELA being used as free picture hosting."
+        },
+        {
+          "key": "articles.unsaved_picture_hours",
+          "label": "Hours an uploaded picture shows before it is saved in an article",
+          "value": 24,
+          "unit": "hours",
+          "status": "R",
+          "source": "Claude 2026-12-10 (step 114 brief, acceleration mode)",
+          "note": "After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed."
+        }
+      ]
     }
   ],
   "switches": [
@@ -2073,6 +2236,16 @@
       "key": "library_areas",
       "label": "The new Library: browse by area and status, one search, Library areas (step 109a)",
       "gate": "Stacey reviews it on the test site (step 109a)"
+    },
+    {
+      "key": "library_sources",
+      "label": "Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109b)"
+    },
+    {
+      "key": "library_checklists",
+      "label": "Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas)",
+      "gate": "Stacey reviews it on the test site (step 109c)"
     },
     {
       "key": "library_workspace",

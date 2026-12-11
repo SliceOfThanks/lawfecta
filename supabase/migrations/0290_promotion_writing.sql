@@ -3,8 +3,10 @@
 -- Promotion post type (bd.promotions_data_id, 7); DELA does not post it, it links to the website's own pages.
 -- Who may add one: Stacey 2026-11-10 (Decision Sheet, trial.allowances): Promotions need Pro; Plus (7) and Free (3)
 -- cannot, nor the attorney plans (5, 12, 13, 14). In DELA plans: fl_pro and fl_business.
--- The two website addresses are left empty until the website connector reports them (Stacey's BD connector prompt):
--- with an address empty its button is hidden, so nothing points to a wrong page.
+-- The website connector reported on 2026-12-11 (read only): post type 7 "Promotion", data_filename promotions; a member
+-- adds one at /account/promotions/add and sees, edits and deletes their own at /account/promotions/view. Plans that may
+-- publish it: 8 Pro, 9 Agency Business, 10 Pro Founding Member, 11 Agency Business Lifetime, 18 and 19 (hidden test
+-- plans). Plans that may not: 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17 (Plus 7 has a stored limit but no permission).
 -- Additive: one switch (off), four settings and one function; nothing removed or renamed. Safe to run twice.
 
 insert into feature_switches (key, label, gate) values
@@ -12,10 +14,10 @@ insert into feature_switches (key, label, gate) values
 on conflict (key) do nothing;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('bd.promotions_write_path', '""'::jsonb, 'Where "Add a promotion on the Lawfecta website" sends a freelancer', 'Community', '', 'O', 'Claude 2026-12-10 (step 112): waiting on the website connector', 'The website page where a member adds a Promotion post. Starts with a slash. Empty hides the button.'),
-  ('bd.promotions_manage_path', '""'::jsonb, 'Where "Manage my promotions" sends a freelancer on the website', 'Community', '', 'O', 'Claude 2026-12-10 (step 112): waiting on the website connector', 'The website page that lists a member''s own promotions with edit and delete. Starts with a slash. Empty hides the button.'),
-  ('bd.promotions_plans', '["fl_pro", "fl_business"]'::jsonb, 'Freelancer plans that may add a promotion on the website', 'Community', 'plans', 'C', 'Stacey 2026-11-10 (BD plan settings): Promotions need Pro; Pro (8) and Agency Business (9) yes, Plus (7) and Free (3) no', 'Keep this the same as the website''s plan permissions for the Promotion post type. An empty list shows the button to every freelancer.'),
-  ('bd.promotions_no_bd_plans', '[3, 7, 5, 12, 13, 14]'::jsonb, 'Website plans that may NOT add a promotion', 'Community', 'website plan ids', 'C', 'Stacey 2026-11-10: Free (3) and Plus (7) cannot add Promotions; nor the attorney plans (5, 12, 13, 14)', 'A freelancer whose website plan is on this list sees "comes with Pro or higher" and an upgrade button, whatever their DELA plan. Website plan ids, as numbers.')
+  ('bd.promotions_write_path', '"/account/promotions/add"'::jsonb, 'Where "Add a promotion on the Lawfecta website" sends a freelancer', 'Community', '', 'C', 'Website connector 2026-12-11: data_filename promotions, the member dashboard''s add link', 'The website page where a member adds a Promotion post. Starts with a slash. Empty hides the button.'),
+  ('bd.promotions_manage_path', '"/account/promotions/view"'::jsonb, 'Where "Manage my promotions" sends a freelancer on the website', 'Community', '', 'C', 'Website connector 2026-12-11: the member''s own Promotions list with edit and delete', 'The website page that lists a member''s own promotions with edit and delete. Starts with a slash. Empty hides the button.'),
+  ('bd.promotions_plans', '["fl_pro", "fl_business"]'::jsonb, 'Freelancer plans that may add a promotion on the website', 'Community', 'plans', 'C', 'Stacey 2026-11-10 (BD plan settings) and the website connector 2026-12-11: Promotions on Pro (8), Agency Business (9), Pro Founding Member (10), Agency Business Lifetime (11); not on Free (3) or Plus (7)', 'Keep this the same as the website''s plan permissions for the Promotion post type. An empty list shows the button to every freelancer.'),
+  ('bd.promotions_no_bd_plans', '[3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17]'::jsonb, 'Website plans that may NOT add a promotion', 'Community', 'website plan ids', 'C', 'Website connector 2026-12-11: the 11 plans without Promotion (post type 7) in their publish permissions', 'A freelancer whose website plan is on this list sees "comes with Pro or higher" and an upgrade button, whatever their DELA plan. Website plan ids, as numbers.')
 on conflict (key) do nothing;
 
 -- What the member may do with promotions: the two website links when their plan may add one, otherwise the lowest plan

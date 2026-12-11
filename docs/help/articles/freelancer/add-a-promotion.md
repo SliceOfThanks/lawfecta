@@ -49,7 +49,6 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 
 ## If something goes wrong
 - **The new promotion is not on your profile:** DELA reads the website about once an hour. Check again later, and check that the end date has not passed.
-- **The card shows "Adding a promotion from here is being set up":** the website pages are not linked yet. Your current promotions still show on your profile.
 - **The card shows an upgrade note:** your membership on the Lawfecta website does not include promotions.
 
 ## Related

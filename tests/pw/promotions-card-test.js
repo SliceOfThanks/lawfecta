@@ -48,8 +48,6 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
   const browser = await chromium.launch();
   try {
     await sql(`update feature_switches set state = 'everyone' where key in ('profiles', 'community', 'fl_promotions');
-      update settings set value = '"/account/promotions/add"' where key = 'bd.promotions_write_path';
-      update settings set value = '"/account/promotions/view"' where key = 'bd.promotions_manage_path';
       insert into people (bd_member_id, display_name, email) values (2701, 'Pia Promo', 'pia@login.invalid'), (2702, 'Ned None', 'ned@login.invalid'), (2703, 'Pat Plus', 'pat@login.invalid'), (2704, 'Ann Attorney', 'ann@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = 2701), 'freelancer', 'fl_pro', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = 2702), 'freelancer', 'fl_business', 'staff_grant');
@@ -132,8 +130,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     await waitFor(p, "Your profile");
     ok(!(await has(p, "#sec-promotions")), "switch off: no card for a Pro member either");
     await s.ctx.close();
-    // Later suites run on the same database: leave the switch off and the addresses empty, as a new site has them
-    await sql(`update settings set value = '""' where key in ('bd.promotions_write_path', 'bd.promotions_manage_path'); select 1`);
+    // Later suites run on the same database: the switch is left off, as a new site has it
     console.log(passed + " passed");
   } finally {
     await browser.close();

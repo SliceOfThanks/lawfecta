@@ -51,7 +51,7 @@ SECTIONS = [
     ("Freelancer FAQs", "DELA: Getting started", "The first steps for freelancers, and the questions freelancers ask most.",
      ["quick-start-freelancer", "journey-freelancer", "faq-freelancer"]),
     ("Freelancer FAQs", "DELA: Profile and matching", "A profile that gets you matched with the right attorneys.",
-     ["become-match-ready", "linkedin-check", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews"]),
+     ["become-match-ready", "linkedin-check", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
     ("Freelancer FAQs", "DELA: Finding work and proposals", "Find gigs, ask questions and send proposals that win.",
      ["the-work-page", "gig-questions", "write-a-proposal", "free-until-hired", "joining-a-bench"]),
     ("Freelancer FAQs", "DELA: Delivering and getting paid", "Deliver milestones, pass DELA's check and get paid.",
