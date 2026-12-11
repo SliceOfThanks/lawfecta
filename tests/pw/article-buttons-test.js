@@ -47,7 +47,7 @@ async function render(page, own, x, o) {
   check(!r.write && !r.manage && !r.plan, "someone else's profile: neither the buttons nor the plan note");
   check(r.text.includes("How I build a chronology"), "their articles still show");
 
-  // Step 113 (Stacey 2026-12-10): with the article editor on, both buttons open DELA's own screens, never the website's
+  // Step 114 (Stacey 2026-12-10): with the article editor on, both buttons open DELA's own screens, never the website's
   await page.setContent("<div id='host'></div>");
   await page.addScriptTag({ content: core });
   const ed = await page.evaluate(() => {

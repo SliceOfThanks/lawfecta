@@ -1,4 +1,4 @@
-// Step 113: community articles written in DELA. The article is kept in DELA's own marks, the same marks as the
+// Step 114: community articles written in DELA. The article is kept in DELA's own marks, the same marks as the
 // profile's long text plus a subheading and a video line:
 //   ## Heading            ### Subheading          - a point            1. a numbered point
 //   **bold**  *italic*    ![what it shows](art:<uuid>.png)   (a picture uploaded for an article)
@@ -10,7 +10,8 @@ import { videoInfo } from "../documents/marks.ts";
 import { stripContact, type ContactKind } from "../profiles/contact.ts";
 
 export const ART_REF = /^art:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg)$/;
-export const WEB_REF = /^web:\/[A-Za-z0-9._~%\/-]{1,300}$/;
+// A picture already on the website: a picture file only (never a page that does something when it is opened)
+export const WEB_REF = /^web:\/[A-Za-z0-9._~%\/-]{1,300}\.(?:png|jpe?g|gif|webp)$/i;
 const PIC = /!\[([^\]\n]{0,160})\]\(((?:art|web):[^)\s]{1,320})\)/g;
 const VIDEO_LINE = /^!video\((https:\/\/[^\s()]{1,300})\)$/;
 
@@ -31,17 +32,26 @@ export function articleCheck(body: string): ArticleCheck {
 }
 
 // Cleans what a member typed: line ends, marks DELA does not know dropped to plain words, contact details removed from
-// the words (a picture ref and a video line stay as they are).
-export function articleClean(body: string, max: number): { body: string; kinds: ContactKind[] } {
+// the words and from each picture's description (a picture ref and a video line stay as they are). A website picture
+// (web:) is kept only when allowWeb holds it (the pictures the article already had from the website) or allowWeb is
+// "all" (an article read in from the website): a member cannot type one in.
+export function articleClean(body: string, max: number, allowWeb: Set<string> | "all" = new Set()): { body: string; kinds: ContactKind[] } {
   const kinds = new Set<ContactKind>();
   const out: string[] = [];
+  const webOk = (ref: string) => WEB_REF.test(ref) && (allowWeb === "all" || allowWeb.has(ref));
   for (const raw of String(body ?? "").replace(/\r\n?/g, "\n").slice(0, max).split("\n")) {
     const l = raw.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\s+$/, "");
     const v = /^\s*!video\((.*)\)\s*$/.exec(l);
     if (v) { const u = v[1].trim(); if (videoInfo(u)) out.push("!video(" + u + ")"); continue; }
     const kept: string[] = [];
     // A picture mark that is not an article's own (a profile picture, an outside address) is dropped
-    const masked = l.replace(/!\[[^\]\n]{0,160}\]\([^)\n]{0,400}\)/g, (m) => { const ref = /\(([^)]*)\)$/.exec(m)?.[1] ?? ""; if (!ART_REF.test(ref) && !WEB_REF.test(ref)) return ""; kept.push(m); return "\u0001" + (kept.length - 1) + "\u0001"; });
+    const masked = l.replace(/!\[([^\]\n]{0,160})\]\(([^)\n]{0,400})\)/g, (_m, alt: string, ref: string) => {
+      if (!ART_REF.test(ref) && !webOk(ref)) return "";
+      const a = stripContact(alt.replace(/[\u0001]/g, ""));
+      a.kinds.forEach((k) => kinds.add(k));
+      kept.push("![" + a.text.replace(/[\[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160) + "](" + ref + ")");
+      return "\u0001" + (kept.length - 1) + "\u0001";
+    });
     const r = stripContact(masked);
     r.kinds.forEach((k) => kinds.add(k));
     out.push(r.text.replace(/\u0001(\d+)\u0001/g, (_m, i) => kept[Number(i)] ?? ""));
@@ -93,17 +103,27 @@ export function articleHtml(body: string, pic: (ref: string) => string): string 
   return out.join("\n");
 }
 
-// The article as plain words (for the AI check, the sensitive data check and a short preview)
+// The article as plain words (for the sensitive data check, the shortest length and a short preview). A picture's
+// description counts as words: it is published too.
 export function articleText(body: string): string {
   return String(body ?? "").split("\n").map((l) => l.trim()).filter((l) => !VIDEO_LINE.test(l))
-    .map((l) => l.replace(PIC, "").replace(/^#{1,4} /, "").replace(/^[-*] /, "").replace(/^[0-9]{1,3}[.)] /, "").replace(/\*\*([^*\n]+)\*\*/g, (_m, a) => a).replace(/\*([^*\n]+)\*/g, (_m, a) => a).trim())
+    .map((l) => l.replace(PIC, (_m, alt) => " " + alt + " ").replace(/^#{1,4} /, "").replace(/^[-*] /, "").replace(/^[0-9]{1,3}[.)] /, "").replace(/\*\*([^*\n]+)\*\*/g, (_m, a) => a).replace(/\*([^*\n]+)\*/g, (_m, a) => a).trim())
     .filter(Boolean).join("\n");
 }
 
 const ENT: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", rsquo: "'", lsquo: "'", rdquo: '"', ldquo: '"', mdash: "-", ndash: "-", hellip: "..." };
 const unent = (s: string) => s.replace(/&(#?[a-z0-9]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? (/^#\d+$/.test(n) ? String.fromCharCode(Number(n.slice(1))) : m));
 
-// An article written on the website before step 113, read into DELA's marks so it can be edited in DELA. Headings,
+// The words of a website post (title and text), to see when the Lawfecta Team changed the post on the website
+export function websiteWords(title: string, html: string, siteUrl: string): string {
+  const t = unent(String(title ?? "").replace(/<[^>]*>/g, " "));
+  return (t + "\n" + articleText(articleFromHtml(html, siteUrl))).replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// A title or topic as the website shows it: no marks that could become code on the website's pages
+export const plainLine = (s: string, max: number) => String(s ?? "").replace(/[<>"`\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+// An article written on the website before step 114, read into DELA's marks so it can be edited in DELA. Headings,
 // lists, bold, italic, the website's own pictures and videos from the three sites are kept; anything else gives its words.
 export function articleFromHtml(html: string, siteUrl: string): string {
   let h = String(html ?? "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");

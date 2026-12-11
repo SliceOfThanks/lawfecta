@@ -1452,7 +1452,7 @@ D.openTab = function (getUrl, onFail, opts) {
   };
   // Step 50: light formatting in the profile's long text, turned into page elements one by one (never as HTML)
   D.MD_IMG = /!\[([^\]\n]{0,160})\]\(((?:img|art):[0-9a-f-]{36}\.(?:png|jpg)|web:\/[A-Za-z0-9._~%\/-]{1,300})\)/;
-  // Step 113: a video in a community article, on a line of its own: !video(<YouTube, Vimeo or Loom address>)
+  // Step 114: a video in a community article, on a line of its own: !video(<YouTube, Vimeo or Loom address>)
   D.MD_VIDEO = /^!video\((https:\/\/[^\s()]{1,300})\)$/;
   D.videoEmbed = function (url) {
     var u = String(url || "").trim(), m;
@@ -1689,7 +1689,7 @@ D.openTab = function (getUrl, onFail, opts) {
       articles: function () {
         var c = card("Articles");
         // Stacey 2026-12-01: the website's own article pages (the dashboard menu is hidden there), only for plans that may write one
-        // Step 113: with the article editor on, both buttons open DELA's own screens (never the website's member area)
+        // Step 114: with the article editor on, both buttons open DELA's own screens (never the website's member area)
         if (own && o.articlesWrite && o.articleEditor) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
           h("button", { class: "blue small", type: "button", id: "tp-article-write", onclick: function () { o.articleEditor(""); } }, "Write an article"),
           h("button", { class: "ghost small", type: "button", id: "tp-article-manage", onclick: function () { o.articleManage(); } }, "Manage my articles")));
@@ -1702,7 +1702,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {
-          // Step 113: an article written in DELA shows with its headings, pictures and videos
+          // Step 114: an article written in DELA shows with its headings, pictures and videos
           if (a.body) {
             var full = D.mdRender(a.body, { images: a.images || {}, videos: true }), shortTxt = a.text.length > 400;
             var wrapA = h("div", { class: "tp-art-body", style: "margin:6px 0 0" }, shortTxt ? h("p", { style: "white-space:pre-wrap;margin:0", text: a.text.slice(0, 400) + "..." }) : full);

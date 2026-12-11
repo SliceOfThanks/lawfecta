@@ -5763,7 +5763,7 @@
     card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" }, writePath ? h("a", { class: "btn small blue", href: writePath, target: "_blank", rel: "noopener" }, "Open my listing on the Lawfecta website") : null, done));
     return card;
   }
-  // ---------- Step 113: community articles written in DELA (docs/briefs/step-113-article-editor.md) ----------
+  // ---------- Step 114: community articles written in DELA (docs/briefs/step-114-article-editor.md) ----------
   // Stacey 2026-12-10: the member never opens the website's member area to write. The editor has the profile's bar plus a
   // subheading and videos; DELA publishes the article to the website itself. Address: /dela?tab=profile&write=new|<id>.
   var artEd = { open: false, id: "", seed: null, data: null };
@@ -5781,6 +5781,11 @@
   var ART_ERR = { feature_off: "Writing articles in DELA is not on for your account yet.", articles_plan_needed: "Your membership on the Lawfecta website does not include writing community articles.",
     title_needed: "Give the article a title.", article_too_short: "Write a little more before you publish: at least a few sentences.",
     website_failed: "Saved in DELA. The Lawfecta website did not answer, so the website does not show this version yet. Click Publish again in a few minutes.",
+    take_down_failed: "The Lawfecta website did not answer, so the article is still up. Try again in a few minutes.",
+    publish_busy: "DELA is already sending this article to the website. Wait a minute, then look at your list again.",
+    held_by_team: "The Lawfecta Team took this article down or changed it on the website, so it cannot be published from DELA. Ask the Lawfecta Team if you have questions.",
+    website_changed: "The Lawfecta Team changed this article on the website. DELA now shows their version: open it, check it, then publish your changes.",
+    too_many_uploads: "You have uploaded the most pictures allowed today. Try again tomorrow.",
     version_conflict: "This article changed somewhere else. Go back to your profile and open it again.", not_found: "This article is not there any more." };
   function artErr(x) {
     if (x.reason === "article_too_long") return "The article is too long: up to " + x.max + " characters.";
@@ -5788,9 +5793,11 @@
     if (x.reason === "too_many_videos") return "An article can have up to " + x.max + " videos. Take one out.";
     if (x.reason === "photo_too_big") return "That picture is too large: up to " + Math.round(x.max_kb / 1024) + " MB.";
     if (x.reason === "not_an_image") return "Choose a PNG or JPG picture.";
+    if (x.reason === "article_too_short" && x.min) return "Write a little more before you publish: at least " + x.min + " characters.";
+    if (x.reason === "too_many_uploads" && x.max) return "You can upload up to " + x.max + " article pictures a day. Try again tomorrow.";
     return ART_ERR[x.reason] || failText(x);
   }
-  var ART_STATE = { published: ["Published", "ok"], draft: ["Draft", "held"], taken_down: ["Taken down", "held"] };
+  var ART_STATE = { published: ["Published", "ok"], draft: ["Draft", "held"], taken_down: ["Taken down", "held"], held: ["Held by the Lawfecta Team", "bad"] };
   function artLoad() { return api.get("/articles/mine").then(function (x) { if (x.ok) artEd.data = x; return x; }); }
   // "Your articles" on the Profile page, with the editor on: write, and the member's own list
   function articlesCardDela(r, card, see) {
@@ -5816,19 +5823,22 @@
           }).catch(function (e) { btn.disabled = false; msg.textContent = D.errorText(e.message); });
         };
         var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" });
-        acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + a.title, onclick: function () { openArticleEditor(a.id); } }, "Edit"));
-        if (a.status === "published") { var td = h("button", { class: "ghost small", type: "button", "aria-label": "Take down " + a.title }, "Take down"); td.addEventListener("click", function () { act("take_down", td); }); acts.appendChild(td); }
+        // An article the Lawfecta Team hid or is reviewing on the website can only be deleted from DELA
+        if (a.status !== "held") acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + a.title, onclick: function () { openArticleEditor(a.id); } }, "Edit"));
+        if (a.status === "held") { /* no Publish: only the Team can put it back up */ }
+        else if (a.status === "published") { var td = h("button", { class: "ghost small", type: "button", "aria-label": "Take down " + a.title }, "Take down"); td.addEventListener("click", function () { act("take_down", td); }); acts.appendChild(td); }
         else { var pb = h("button", { class: "ghost small", type: "button", "aria-label": "Publish " + a.title }, a.status === "taken_down" ? "Publish again" : "Publish"); pb.addEventListener("click", function () { act("publish", pb); }); acts.appendChild(pb); }
         // Delete asks on the page itself, not in a browser pop-up
         var del = h("button", { class: "ghost small", type: "button", "aria-label": "Delete " + a.title }, "Delete"), sure = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;display:none" });
         var yes = h("button", { class: "small", type: "button", "aria-label": "Yes, delete " + a.title, style: "background:var(--bad,#b42318);color:#fff" }, "Yes, delete");
-        sure.appendChild(h("span", { class: "small", text: "Delete this article? It comes off the website and off your list." })); sure.appendChild(yes);
+        sure.appendChild(h("span", { class: "small", text: "Delete this article? It comes off the website and off your list. Its pictures are removed." })); sure.appendChild(yes);
         sure.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { sure.style.display = "none"; del.style.display = ""; } }, "Keep it"));
         del.addEventListener("click", function () { del.style.display = "none"; sure.style.display = "inline-flex"; yes.focus(); });
         yes.addEventListener("click", function () { act("delete", yes); });
         acts.appendChild(del); acts.appendChild(sure);
         list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: a.title || "Untitled" }), " ", st[0] ? h("span", { class: "badge " + st[1], text: st[0] }) : null,
           h("div", { class: "small muted", text: (a.status === "published" && a.published_at ? "Published " + D.date(a.published_at) : "Changed " + D.date(a.updated_at)) + (a.imported ? ". Written on the website before DELA had its editor." : "") }),
+          a.status === "held" ? h("div", { class: "small muted", text: "The Lawfecta Team took this article down or is reviewing it on the website. Only the Team can put it back up." }) : null,
           a.website_error ? h("div", { class: "small", style: "color:var(--bad,#b42318)", text: "The last change did not reach the Lawfecta website. Click Edit, then Publish changes, to try again." }) : null, msg), acts));
       });
     };
@@ -5929,7 +5939,7 @@
     var card = h("div", { class: "card" }, h("h2", { text: "Your articles" }),
       h("p", { class: "small muted", text: "Write community articles on the Lawfecta website to show attorneys what you know. Published articles show on your profile under Articles, usually within the hour. Do not include confidential client information." }));
     var see = h("button", { class: "ghost small", type: "button", id: "pf-articles-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "articles"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my articles on my profile");
-    // Step 113: write and manage articles in DELA itself
+    // Step 114: write and manage articles in DELA itself
     if (r.articles_write && artEditorOn()) {
       card.lastChild.textContent = "Write community articles to show attorneys what you know. DELA publishes them on the Lawfecta website and on your profile under Articles. Do not include confidential client information.";
       articlesCardDela(r, card, see);
@@ -5985,7 +5995,7 @@
     out.appendChild(h("label", { "for": "pf-article-title", text: "Title" })); out.appendChild(title);
     out.appendChild(h("label", { "for": "pf-article-body", style: "margin-top:8px;display:block", text: "Article" })); out.appendChild(body);
     if (artEditorOn()) {
-      // Step 113: the draft goes straight into DELA's editor
+      // Step 114: the draft goes straight into DELA's editor
       out.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:8px" },
         h("button", { class: "blue small", type: "button", id: "pf-article-use", onclick: function () { openArticleEditor("", { title: title.value, body: body.value }); } }, "Use this draft")));
       out.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "\"Use this draft\" opens it in the article editor, where you can format it, add pictures and videos, and publish." }));
@@ -13816,7 +13826,7 @@
   }
   // The formatting bar. ed.rich is the formatted box and ed.on() says whether it is the one in use; otherwise the
   // buttons write the marks into the plain box. "Add picture" uploads the file and puts it where the cursor is.
-  // o (step 113, the article editor): upload (where a picture goes), sub (a Subheading button), video (an Add video button)
+  // o (step 114, the article editor): upload (where a picture goes), sub (a Subheading button), video (an Add video button)
   function mdBar(box, images, ed, say, o) {
     o = o || {};
     var rich = ed && ed.rich, onRich = function () { return !!(rich && ed.on()); };
@@ -13880,7 +13890,7 @@
       btn("1. List", "Numbered list", function () { if (onRich()) exec("insertOrderedList"); else lines("1. "); }),
       btn("Plain", "Make this plain text again", function () { if (!onRich()) { lines(""); return; } if (state("insertUnorderedList")) exec("insertUnorderedList"); else if (state("insertOrderedList")) exec("insertOrderedList"); else exec("formatBlock", "<p>"); }),
       btn("Add picture", "Add a picture", function () { file.click(); }), file);
-    // Step 113: a video from YouTube, Vimeo or Loom, on a line of its own after the line the cursor is in
+    // Step 114: a video from YouTube, Vimeo or Loom, on a line of its own after the line the cursor is in
     var vidRow = null;
     if (o.video) {
       var vidIn = h("input", { type: "url", class: "md-vid-in", id: "md-vid-in", maxlength: "300", style: "width:100%", placeholder: "For example: a YouTube, Vimeo or Loom link", "aria-label": "Video link" });

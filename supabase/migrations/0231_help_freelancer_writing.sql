@@ -44,11 +44,11 @@ Every box of the proposal is filled in your own words, the price and days are yo
 - [Write a proposal that wins](help:write-a-proposal)
 - [DELA actions and your usage](help:dela-actions-and-usage)
 ', 'published', 12) on conflict (slug) do nothing;
-insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('draft-an-article-with-dela', 'freelancer', 'article', '{}'::text[], 'fl_writing_help', '', 'Draft a community article with DELA', 'Give DELA a topic and a few points of your own. It drafts a title and an article you can change and publish.', '## What this guide covers
-How to turn your own points into a community article, how to publish it, and what DELA will not write.
+insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('draft-an-article-with-dela', 'freelancer', 'article', '{}'::text[], 'fl_writing_help', '', 'Draft a community article with DELA', 'Give DELA a topic and a few points of your own. It drafts a title and an article you can change, copy and add on the Lawfecta website.', '## What this guide covers
+How to turn your own points into a community article, how to copy it to the Lawfecta website, and what DELA will not write.
 
 ## What it is
-**✦ Draft an article with DELA** sits in the **Your articles** card on your Profile page. You give a topic and a few points. DELA drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
+**✦ Draft an article with DELA** sits in the **Your articles** card on your Profile page. You give a topic and a few points. DELA drafts a title and an article about how the work is done, from your points and your profile. You publish it yourself on the Lawfecta website.
 
 ## Why you would use it
 - Published articles show on your profile under Articles, where attorneys see what you know.
@@ -61,17 +61,17 @@ How to turn your own points into a community article, how to publish it, and wha
 3. Type a **Topic**, for example how you keep a discovery calendar from slipping.
 4. Under **Your points**, type two to five points in your own words.
 5. Click **Write the draft**. The title and the article show in two boxes.
-6. Change anything you like, then click **Use this draft**. The draft opens in the article editor, where you can format it, add pictures and videos, and click **Publish**.
-7. If you see **Copy title** and **Copy article** in place of **Use this draft**, copy both and click **Write an article on the Lawfecta website** to paste them into the form there.
+6. Change anything you like, then click **Copy title** and **Copy article**.
+7. Click **Write an article on the Lawfecta website** and paste both into the form there.
 
 ## The goal
-Your article is published on the Lawfecta website and shows on your profile under Articles.
+Your article is published on the Lawfecta website and shows on your profile under Articles, usually within the hour.
 
 ## Use it to full capacity
 - Write about what you do every week: a checklist, a tool you know well, a mistake you see often.
 - Give real points. DELA writes only from them, so three good points make a better article than a long topic.
 - Click **Write it again** after you change your points.
-- A line that starts with ## is a heading. The article editor shows it as a heading.
+- A line that starts with ## is a heading. Make it a heading in the website''s form.
 
 ## Rules and common mistakes
 - Writing community articles comes with some memberships on the Lawfecta website. Without one, the card shows which membership adds it.
@@ -79,7 +79,7 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - An article is about how the work is done. It is not legal advice, and DELA will not write it as legal advice.
 - No contact details or offers to work or pay outside Lawfecta.
 - The draft uses your DELA actions on Lawfecta''s AI, and none on your own key.
-- DELA does not keep the draft until you click **Use this draft** and then **Save draft** or **Publish** in the editor.
+- DELA does not keep the draft. Copy it before you leave the page.
 
 ## If something goes wrong
 - **"Give DELA a topic and at least two points of your own first":** the points are too short. Add more of your own words.
@@ -87,7 +87,6 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - **You have used this month''s DELA actions:** write the article yourself, add your own AI key in Settings, or wait for the 1st of the month.
 
 ## Related
-- [Write a community article in DELA](help:write-a-community-article)
 - [Your live profile](help:your-live-profile)
 - [DELA actions and your usage](help:dela-actions-and-usage)
 ', 'published', 13) on conflict (slug) do nothing;

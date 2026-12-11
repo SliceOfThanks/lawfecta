@@ -1,4 +1,4 @@
-// Step 113 (docs/briefs/step-113-article-editor.md): community articles written in DELA and published to the website
+// Step 114 (docs/briefs/step-114-article-editor.md): community articles written in DELA and published to the website
 // through its API, never in the website's member area. The real handler and the local test database, with a stand-in for
 // the website. Who may write, drafts, publishing, a change, take down, publish again, delete, articles written on the
 // website before, pictures (public, only an article's own), videos, the HTML the website gets (nothing a member types
@@ -8,10 +8,11 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
-import { articleCheck, articleClean, articleFromHtml, articleHtml } from "./lib/articles/marks.ts";
+import { articleCheck, articleClean, articleFromHtml, articleHtml, articleText } from "./lib/articles/marks.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
-let siteDown = false;
+let siteDown = false, createNoId = false;
+const removed: string[] = [];
 let nextPost = 900_000_000 + (Date.now() % 1000000) * 100;
 const sent: Array<{ method: string; path: string; form: Record<string, string> }> = [];
 const posts: Array<Record<string, string>> = [];
@@ -27,6 +28,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   if (url.pathname === "/api/v2/data_posts/create") {
     const p = { ...form, post_id: String(++nextPost) };
     posts.push(p);
+    // The website made the post but its answer was lost
+    if (createNoId) return Response.json({ status: "success", message: {} });
     return Response.json({ status: "success", message: p });
   }
   if (url.pathname === "/api/v2/data_posts/update") {
@@ -40,7 +43,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
 const files = new Map<string, Uint8Array>();
 const storage: Storage = {
   signUpload: (p) => Promise.resolve("https://storage.test/up/" + p), signDownload: (p, s) => Promise.resolve(`https://storage.test/get/${p}?exp=${s}`),
-  size: () => Promise.resolve(1), read: (p) => files.has(p) ? Promise.resolve(files.get(p)!) : Promise.reject(new Error("missing")), remove: () => Promise.resolve(),
+  size: () => Promise.resolve(1), read: (p) => files.has(p) ? Promise.resolve(files.get(p)!) : Promise.reject(new Error("missing")), remove: (ps) => { ps.forEach((x) => { removed.push(x); files.delete(x); }); return Promise.resolve(); },
   put: (p, b) => { files.set(p, b); return Promise.resolve(); },
 };
 const deps: Deps = { rpc, env: (k) => ({ BD_API_KEY: "bd-test-key", DELA_ORIGINS: "https://lawfecta.com", PUBLIC_API_URL: "https://api.test/functions/v1/api" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
@@ -81,6 +84,15 @@ Deno.test("the marks in code: the website's HTML escapes every word and keeps on
   assert(!c.body.includes("fran@example.com") && c.kinds.includes("email"), "contact details are removed");
   assert(c.body.includes("art:11111111") && c.body.includes("!video(https://vimeo.com/123456789)") && !c.body.includes("bad.test"), "the picture and the Vimeo video stay, the other video goes");
   assert(!c.body.includes("img:"), "a profile picture ref is not an article picture");
+  // A picture's description loses contact details too, and counts as words for the sensitive data check
+  const alt = articleClean("![call 555-123-4567 now](art:11111111-2222-3333-4444-555555555555.png)", 20000);
+  assert(!alt.body.includes("555-123-4567") && alt.kinds.includes("phone"), alt.body);
+  assert(articleText("![SSN 123-45-6789](art:11111111-2222-3333-4444-555555555555.png)").includes("123-45-6789"), "the description is checked");
+  // A website picture: only one the article already had, and only a picture file
+  const web = "![a](web:/images/a.jpg)\n![b](web:/logout)\n![c](web:/images/c.png)";
+  assertEquals(articleClean(web, 20000).body, "", "a member cannot type a website picture in");
+  assertEquals(articleClean(web, 20000, new Set(["web:/images/a.jpg"])).body, "![a](web:/images/a.jpg)", "the article's own website picture stays");
+  assertEquals(articleClean(web, 20000, "all").body, "![a](web:/images/a.jpg)\n\n![c](web:/images/c.png)", "a page that is not a picture is never kept");
   assertEquals(articleCheck("![a](art:11111111-2222-3333-4444-555555555555.jpg)\n!video(https://youtu.be/dQw4w9WgXcQ)\n!video(https://x.test)"), { pictures: ["art:11111111-2222-3333-4444-555555555555.jpg"], videos: 1, badVideo: true });
   const back = articleFromHtml('<h1>Title</h1><p>One <strong>bold</strong> and <em>soft</em> word.</p><ul><li>a</li><li>b</li></ul><ol><li>x</li></ol><img src="/images/a.jpg" alt="A"><img src="https://other.test/x.png"><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe><script>bad()</script>', "https://www.lawfecta.co");
   assertEquals(back, "## Title\nOne **bold** and *soft* word.\n\n- a\n- b\n\n1. x\n\n![A](web:/images/a.jpg)\n\n!video(https://www.youtube.com/embed/dQw4w9WgXcQ)");
@@ -94,7 +106,10 @@ Deno.test("setup: a freelancer on Plus with an article written on the website, a
   await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
   fl = await member(1, "fl_plus", "Fran Lance"); other = await member(2, "fl_plus", "Otto Other"); free = await member(3, "fl_free", "Fred Free"); att = await member(4, "att_pro", "Ann Attorney");
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', $2, '{}', 100, now())", [fl.id, { first_name: "Fran", last_name: "Lance", headline: "Docketing" }]);
-  posts.push({ post_id: String(60_000_000 + RUN), user_id: String(fl.bd), data_id: "15", post_status: "1", post_title: "Old article from the website", post_content: "<h2>Part one</h2><p>Written on the <b>website</b>. Call 555-123-4567.</p>", post_category: "Tools", post_live_date: "20261101120000" });
+  await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
+  posts.push({ post_id: String(60_000_000 + RUN), user_id: String(fl.bd), data_id: "15", post_status: "1", post_title: "Old article from the website", post_content: "<h2>Part one</h2><p>Written on the <b>website</b>. Call 555-123-4567.</p><img src=\"/images/old.jpg\" alt=\"Old\">", post_category: "Tools", post_live_date: "20261101120000" });
+  // Hidden on the website (or waiting for the Team's review): it comes in held
+  posts.push({ post_id: String(60_000_000 + RUN + 1), user_id: String(fl.bd), data_id: "15", post_status: "0", post_title: "Waiting for review", post_content: "<p>Not live.</p>", post_category: "", post_live_date: "20261102120000" });
 });
 
 Deno.test("who may write: off until the switch is on, freelancers only, a plan that may write articles", async () => {
@@ -104,18 +119,28 @@ Deno.test("who may write: off until the switch is on, freelancers only, a plan t
   const f = (await call("POST", "/articles/save", free.token, { title: "T", body: BODY, request_id: "f1" })).body;
   assertEquals(f.reason, "articles_plan_needed", "Free may not write: " + JSON.stringify(f).slice(0, 200));
   assertEquals((await call("POST", "/articles/image", free.token, {})).body.reason, "articles_plan_needed");
+  assertEquals((await call("POST", "/articles/state", free.token, { id: crypto.randomUUID(), action: "publish" })).body.reason, "articles_plan_needed", "Free may not publish");
+  assertEquals((await call("GET", "/articles/mine", free.token)).body.reason, "articles_plan_needed");
+  assertEquals((await call("POST", "/articles/save", att.token, { title: "T", body: BODY, request_id: "a1" })).status, 403, "an attorney may not save");
   assertEquals((await call("GET", "/me", fl.token)).body.me.switches?.article_editor, true, "the browser sees the switch");
 });
 
 Deno.test("an article written on the website before is copied in once, with its formatting and without contact details", async () => {
   const r = (await call("GET", "/articles/mine", fl.token)).body;
   assert(r.ok, JSON.stringify(r).slice(0, 200));
-  assertEquals(r.articles.length, 1);
-  const a = r.articles[0];
+  assertEquals(r.articles.length, 2);
+  const a = r.articles.find((x: Record<string, string>) => x.title === "Old article from the website");
   assertEquals([a.title, a.status, a.imported, a.topic], ["Old article from the website", "published", true, "Tools"]);
-  assert(a.body.startsWith("## Part one\nWritten on the **website**.") && !a.body.includes("555-123-4567"), a.body);
+  assert(a.body.startsWith("## Part one\nWritten on the **website**.") && !a.body.includes("555-123-4567") && a.body.includes("![Old](web:/images/old.jpg)"), a.body);
   assertEquals(r.topics, ["Practice Tips", "Tools"], "the website's topics");
-  assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.length, 1, "read again: not copied twice");
+  const held = r.articles.find((x: Record<string, string>) => x.title === "Waiting for review");
+  assertEquals(held.status, "held", "a post that is not live on the website comes in held");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: held.id, action: "publish" })).body.reason, "held_by_team", "only the Team can put it up");
+  assertEquals((await call("POST", "/articles/save", fl.token, { id: held.id, version: held.version, title: "Mine now", body: BODY, request_id: "h1", publish: true })).body.reason, "held_by_team");
+  assertEquals((await call("GET", "/articles/mine", fl.token)).body.articles.length, 2, "read again: not copied twice");
+  // Editing the copied article: its own website picture stays, a website address typed in is dropped
+  const e = (await call("POST", "/articles/save", fl.token, { id: a.id, version: a.version, title: a.title, body: a.body + "\n![x](web:/images/other.jpg)\n![y](web:/account/logout)", request_id: "o1" })).body;
+  assert(e.ok && e.article.body.includes("web:/images/old.jpg") && !e.article.body.includes("other.jpg") && !e.article.body.includes("logout"), JSON.stringify(e).slice(0, 300));
 });
 
 let artId = "", version = 0, postId = "";
@@ -136,7 +161,7 @@ Deno.test("publish: a new Community Article on the website, with the HTML DELA b
   assert(r.ok && r.published, JSON.stringify(r).slice(0, 300));
   const c = sent.find((x) => x.path === "/api/v2/data_posts/create")!;
   assertEquals([c.form.user_id, c.form.data_id, c.form.data_type, c.form.post_status, c.form.post_category], [String(fl.bd), "15", "20", "1", "Practice Tips"]);
-  assertEquals(c.form.post_title, "Keeping the calendar <b>", "the title goes as words (the website shows a title as text)");
+  assertEquals(c.form.post_title, "Keeping the calendar b", "nothing in a title can become code on the website");
   assert(c.form.post_content.includes("<h2>Why the calendar slips</h2>") && c.form.post_content.includes("youtube-nocookie.com/embed/dQw4w9WgXcQ"), c.form.post_content.slice(0, 200));
   postId = r.article.bd_post_id; version = r.article.version;
   assertEquals(r.article.status, "published");
@@ -151,6 +176,11 @@ Deno.test("a change to a published article goes to the same post; a change made 
   assert(sent[0].form.post_content.includes("One more line."));
   assertEquals((await call("POST", "/articles/save", fl.token, { id: artId, version, title: "Old tab", body: BODY, request_id: "d4" })).body.reason, "version_conflict");
   version = r.article.version;
+  // A topic that is not one of the website's is dropped
+  const t = (await call("POST", "/articles/save", fl.token, { title: "Topic test", body: BODY, topic: "<script>x</script>", request_id: "t1" })).body;
+  assertEquals(t.article.topic, "", "an unknown topic");
+  // Another member cannot change it
+  assertEquals((await call("POST", "/articles/save", other.token, { id: artId, version, title: "Mine", body: BODY, request_id: "x1", publish: true })).body.reason, "not_found");
 });
 
 Deno.test("the profile page shows the article with its formatting, picture links and video", async () => {
@@ -180,11 +210,62 @@ Deno.test("pictures: PNG or JPG, public at a long address, only an article's own
   assertEquals((await call("POST", "/articles/save", fl.token, { title: "Vids", body: vids, request_id: "p2" })).body.reason, "too_many_videos");
 });
 
-Deno.test("sensitive data stops the save; client details ask first", async () => {
-  const s = (await call("POST", "/articles/save", fl.token, { title: "SSN", body: "My SSN is 123-45-6789 and that is fine to share.", request_id: "s1" })).body;
-  assertEquals(s.ok, false);
-  assert(["sensitive_data", "looks_like_client_info"].includes(s.reason), s.reason);
-  assertEquals((await one("select count(*)::int n from member_articles where person_id = $1 and title = 'SSN'", [fl.id])).n, 0, "nothing was kept");
+Deno.test("sensitive data stops the save, even confirmed; client details ask first and save once confirmed", async () => {
+  for (const sw of ["off", "everyone"]) {
+    await pool.query("update feature_switches set state = $1 where key = 'client_details_allowed'", [sw]);
+    const s = (await call("POST", "/articles/save", fl.token, { title: "SSN", body: "My SSN is 123-45-6789 and that is fine to share.", request_id: "s1" + sw, confirm_no_client_info: true })).body;
+    assertEquals(s.reason, "sensitive_data", "client details switch " + sw);
+    const c = (await call("POST", "/articles/save", fl.token, { title: "Caption", body: "A long enough article about the calendar.\n![SSN 123-45-6789](art:11111111-2222-3333-4444-555555555555.png)", request_id: "s2" + sw, confirm_no_client_info: true })).body;
+    assertEquals(c.reason, "sensitive_data", "in a picture's description");
+  }
+  await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
+  assertEquals((await one("select count(*)::int n from member_articles where person_id = $1 and title in ('SSN', 'Caption')", [fl.id])).n, 0, "nothing was kept");
+  const w = (await call("POST", "/articles/save", fl.token, { title: "Docket habits", body: "I keep case number 2024-CV-12345 in the calendar every week.", request_id: "c1" })).body;
+  assertEquals(w.reason, "looks_like_client_info");
+  const ok = (await call("POST", "/articles/save", fl.token, { title: "Docket habits", body: "I keep case number 2024-CV-12345 in the calendar every week.", request_id: "c1", confirm_no_client_info: true })).body;
+  assert(ok.ok && ok.article.title === "Docket habits", JSON.stringify(ok).slice(0, 200));
+});
+
+Deno.test("two Publish clicks at the same moment make one website post", async () => {
+  sent.length = 0;
+  const body = { title: "Same moment", body: BODY, request_id: "twin", publish: true };
+  const [a, b] = await Promise.all([call("POST", "/articles/save", fl.token, body), call("POST", "/articles/save", fl.token, body)]);
+  assertEquals(sent.filter((x) => x.path === "/api/v2/data_posts/create").length, 1, JSON.stringify([a.body.reason, b.body.reason]));
+  assertEquals(a.body.article.id, b.body.article.id);
+  assert([a.body, b.body].some((x) => x.ok && x.published), "one of them published");
+  const again = (await call("POST", "/articles/save", fl.token, body)).body;
+  assert(again.ok && again.duplicate && again.published, "the same click later: already published");
+  assertEquals(sent.filter((x) => x.path === "/api/v2/data_posts/create").length, 1, "still one post");
+});
+
+Deno.test("the website made the post but its answer was lost: Publish again uses that post", async () => {
+  sent.length = 0; createNoId = true;
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Lost answer", body: BODY, request_id: "lost", publish: true })).body;
+  createNoId = false;
+  assertEquals([r.ok, r.reason], [false, "website_failed"]);
+  const again = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "publish" })).body;
+  assert(again.ok && again.article.bd_post_id, JSON.stringify(again).slice(0, 200));
+  assertEquals(sent.filter((x) => x.path === "/api/v2/data_posts/create").length, 1, "no second post");
+  assertEquals(sent.at(-1)?.path, "/api/v2/data_posts/update");
+});
+
+Deno.test("the Lawfecta Team changes or hides an article on the website: DELA follows and never puts it back", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Team test", body: BODY, request_id: "team", publish: true })).body;
+  const post = posts.find((x) => x.post_id === String(r.article.bd_post_id))!;
+  post.post_content = "<p>The Team took out a sentence. This is long enough to publish.</p>";
+  const p1 = (await call("GET", "/freelancers/profile?person=" + fl.id, fl.token)).body;
+  const shown = (p1.articles ?? []).find((x: Record<string, string>) => x.title === "Team test");
+  assert(shown && !shown.body && shown.text.includes("The Team took out"), "the profile shows the website's words: " + JSON.stringify(shown).slice(0, 200));
+  const m = (await call("GET", "/articles/mine", fl.token)).body.articles.find((x: Record<string, string>) => x.id === r.article.id);
+  assertEquals([m.status, m.body], ["published", "The Team took out a sentence. This is long enough to publish."], "DELA takes in the Team's version");
+  post.post_status = "0";
+  sent.length = 0;
+  const pub = (await call("POST", "/articles/save", fl.token, { id: m.id, version: m.version, title: "Team test", body: BODY, request_id: "team2" })).body;
+  assertEquals(pub.reason, "held_by_team");
+  assertEquals(sent.length, 0, "nothing went to the website");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: m.id, action: "publish" })).body.reason, "held_by_team");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: m.id, action: "delete" })).body.article.status, "deleted", "the member can still delete it");
+  assertEquals(sent.length, 0, "a held post is left as the Team set it");
 });
 
 Deno.test("the website does not answer: the words are kept and the member is told", async () => {
@@ -194,6 +275,20 @@ Deno.test("the website does not answer: the words are kept and the member is tol
   assertEquals([r.ok, r.reason, r.article.status, r.article.website_error], [false, "website_failed", "draft", "publish_failed"]);
   const again = (await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "publish" })).body;
   assert(again.ok && again.article.status === "published" && again.article.website_error === "", JSON.stringify(again).slice(0, 200));
+  // A change to the published article while the website is down: the profile keeps the website's words
+  siteDown = true;
+  const ch = (await call("POST", "/articles/save", fl.token, { id: again.article.id, version: again.article.version, title: "Second article", body: BODY + "\nNot on the website yet.", request_id: "w2" })).body;
+  assertEquals([ch.ok, ch.reason], [false, "website_failed"]);
+  const td = (await call("POST", "/articles/state", fl.token, { id: again.article.id, action: "take_down" })).body;
+  siteDown = false;
+  assertEquals([td.ok, td.reason, td.article.status], [false, "take_down_failed", "published"], "take down failed: still up, and the member is told so");
+  const p = (await call("GET", "/freelancers/profile?person=" + fl.id, fl.token)).body;
+  const shown = (p.articles ?? []).find((x: Record<string, string>) => x.title === "Second article");
+  assert(shown && !(shown.body ?? "").includes("Not on the website yet") && !shown.text.includes("Not on the website yet"), "the profile does not show words the website does not have");
+  siteDown = true;
+  const dl = (await call("POST", "/articles/state", fl.token, { id: again.article.id, action: "delete" })).body;
+  siteDown = false;
+  assertEquals([dl.reason, dl.article.status], ["take_down_failed", "published"], "delete failed: still up");
 });
 
 Deno.test("take down, publish again, delete; another member's article is not theirs", async () => {
@@ -211,6 +306,44 @@ Deno.test("take down, publish again, delete; another member's article is not the
   assertEquals(sent.at(-1)?.form, { post_id: String(postId), post_status: "0" }, "deleted: hidden on the website, not erased");
   assert(!(await call("GET", "/articles/mine", fl.token)).body.articles.some((x: Record<string, string>) => x.id === artId), "gone from the list");
   assertEquals((await call("POST", "/articles/state", fl.token, { id: artId, action: "publish" })).body.reason, "not_found");
+});
+
+Deno.test("a member whose plan or switch no longer allows writing can still take down and delete", async () => {
+  const r = (await call("POST", "/articles/save", fl.token, { title: "Regret", body: BODY, request_id: "rg", publish: true })).body;
+  await pool.query("update feature_switches set state = 'off' where key = 'article_editor'");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "publish" })).body.reason, "feature_off");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "take_down" })).body.article.status, "taken_down");
+  assertEquals((await call("POST", "/articles/state", fl.token, { id: r.article.id, action: "delete" })).body.article.status, "deleted");
+  assertEquals((await call("POST", "/articles/state", att.token, { id: r.article.id, action: "delete" })).status, 403, "an attorney");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'article_editor'");
+});
+
+Deno.test("pictures: a daily allowance, shown only while an article holds them, removed with a deleted article", async () => {
+  const keep = (await pool.query("select key, value from settings where key in ('articles.uploads_daily', 'articles.unsaved_picture_hours')")).rows;
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9]);
+  const up = async () => (await (await handle(new Request("http://localhost/functions/v1/api/articles/image", { method: "POST", headers: { origin: "https://lawfecta.com", "x-dela-session": other.token, "content-type": "image/png" }, body: png }), deps)).json());
+  const get = async (u: string) => { const r = await handle(new Request(u.replace("https://api.test", "http://localhost")), deps); await r.body?.cancel(); return r.status; };
+  const a = await up(), b = await up();
+  assert(a.ok && b.ok, JSON.stringify([a, b]));
+  await pool.query("update settings set value = '2'::jsonb where key = 'articles.uploads_daily'");
+  const c = await up();
+  assertEquals([c.ok, c.reason, c.max], [false, "too_many_uploads", 2], "the daily allowance");
+  assertEquals(await get(a.url), 200, "just uploaded: shows in the editor");
+  await pool.query("update settings set value = '0'::jsonb where key = 'articles.unsaved_picture_hours'");
+  assertEquals(await get(b.url), 404, "never saved in an article: not served");
+  const s = (await call("POST", "/articles/save", other.token, { title: "With a picture", body: BODY + "\n![my desk](" + a.ref + ")", request_id: "pic1", publish: true })).body;
+  assert(s.ok, JSON.stringify(s).slice(0, 200));
+  assertEquals(await get(a.url), 200, "held by an article: served");
+  removed.length = 0;
+  assertEquals((await call("POST", "/articles/state", other.token, { id: s.article.id, action: "delete" })).body.article.status, "deleted");
+  assertEquals(removed, ["articles/" + other.id + "/" + a.ref.slice(4)], "the deleted article's picture is removed");
+  assertEquals(await get(a.url), 404, "and no longer served");
+  for (const k of keep) await pool.query("update settings set value = $2 where key = $1", [k.key, JSON.stringify(k.value)]);
+});
+
+Deno.test("the help article about drafting now points at the editor", async () => {
+  const h = await one("select summary, body from help_articles where slug = 'draft-an-article-with-dela'");
+  assert(h && h.body.includes("Use this draft") && h.summary.includes("change and publish"), JSON.stringify(h).slice(0, 200));
 });
 
 Deno.test("cleanup: the switches and the site address go back as they were", async () => {

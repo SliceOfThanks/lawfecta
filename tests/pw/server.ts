@@ -17,7 +17,7 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
-// Step 113 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+// Step 114 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
 const bdArts: Array<Record<string, string>> = [];
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server
@@ -423,6 +423,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   }
   if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
+  // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
+  if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

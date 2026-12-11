@@ -76,7 +76,7 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     ok(await attr(p, "#pf-articles-see", "id") === "pf-articles-see", "See my articles on my profile is still there");
     await s.ctx.close();
 
-    // ---------- Step 113 (Stacey 2026-12-10): the article editor in DELA, never the website's member area ----------
+    // ---------- Step 114 (Stacey 2026-12-10): the article editor in DELA, never the website's member area ----------
     const before = (await sql("select state from feature_switches where key = 'article_editor'"))[0].state;
     await sql(`update feature_switches set state = 'everyone' where key in ('article_editor');
       insert into people (bd_member_id, display_name, email) values (2604, 'Eve Editor', 'eve@login.invalid') on conflict do nothing;
@@ -97,6 +97,14 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     await dela(p).locator("button[aria-label='Heading']").click();
     await p.keyboard.press("End"); await p.keyboard.press("Enter");
     await p.keyboard.type("I check the docket every morning before lunch.");
+    // A picture, uploaded with "Add picture" and described in the box under the bar
+    const png1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    await dela(p).locator("#art-ed input.md-file").setInputFiles({ name: "desk.png", mimeType: "image/png", buffer: png1 });
+    await waitFor(p, "Picture added");
+    await dela(p).locator("#art-ed .md-alt-in").fill("my desk with two screens");
+    await dela(p).locator("#art-ed .md-alt-in").press("Tab");
+    await rich.click();
+    await p.keyboard.press("Control+End");
     await dela(p).locator("button[aria-label='Add a video']").click();
     await dela(p).locator("#md-vid-in").fill("https://example.com/not-a-video");
     await dela(p).locator("#md-vid-add").click();
@@ -112,6 +120,9 @@ const attr = (page, sel, a) => page.evaluate(([s, a]) => { const e = document.qu
     t = await waitFor(p, "My articles");
     let row = (await sql("select a.status, a.body, a.bd_post_id from member_articles a join people x on x.id = a.person_id where x.bd_member_id = 2604 and a.title = 'How I keep the calendar right'"))[0];
     ok(row && row.status === "published" && row.bd_post_id && row.body.includes("## Why it matters") && row.body.includes("!video(https://www.youtube.com/watch?v=dQw4w9WgXcQ)") && row.body.includes("I check the docket"), "published to the website with the heading and the video: " + JSON.stringify(row));
+    ok(row && /!\[my desk with two screens\]\(art:[0-9a-f-]{36}\.png\)/.test(row.body), "the picture and its description are saved in the article: " + JSON.stringify(row && row.body));
+    const sentHtml = (await (await fetch("http://127.0.0.1:8787/test/bd-articles")).json()).find((x) => x.post_id === String(row.bd_post_id));
+    ok(sentHtml && /<img src="[^"]+\/articles\/picture\?p=[0-9a-f-]{36}&amp;f=[0-9a-f-]{36}\.png" alt="my desk with two screens"/.test(sentHtml.post_content), "the website gets the picture: " + JSON.stringify(sentHtml && sentHtml.post_content).slice(0, 300));
     ok(!p.url().includes("write="), "back on the profile, the address is the profile's");
     await dela(p).locator("button[aria-label='Edit How I keep the calendar right']").click();
     t = await waitFor(p, "Edit article");

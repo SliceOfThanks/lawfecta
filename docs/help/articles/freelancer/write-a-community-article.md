@@ -46,16 +46,21 @@ Your article is published on the Lawfecta website and shows on your profile unde
 - No client names, client details or sensitive data. Attorneys and anyone on the Lawfecta website can read the article.
 - Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Contact details are against the Terms of Service.
 - Links in the text are not offered. Videos come from YouTube, Vimeo or Loom only.
-- An article can have up to 10 pictures and 5 videos, and be up to 20,000 characters long. Each picture can be up to 5 MB.
-- Pictures you add to an article are public, because the article is public.
-- **Delete** takes the article off the website and off your list. Ask the Lawfecta Team if you deleted one by mistake.
-- Articles you wrote on the website before the editor are in your list too, so you can change them here.
+- An article can have up to 10 pictures and 5 videos, and be up to 20,000 characters long. It needs at least 40 characters before you can publish it. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
+- Pictures you add to an article are public, because the article is public. The description you type for a picture is public too, so it follows the same rules as the text.
+- **Delete** takes the article off the website and off your list, and removes its pictures. Lawfecta keeps a copy of the words, so the Lawfecta Team can bring it back if you deleted it by mistake. Ask the Lawfecta Team if you want the copy erased.
+- You can take down or delete your own article at any time, even if your membership no longer includes writing articles.
+- Articles you wrote on the website before the editor are in your list too, so you can change them here. One that was hidden or waiting for review on the website shows as **Held by the Lawfecta Team**.
+- If the Lawfecta Team changes your article on the website, DELA takes in their version. If they take it down, it shows as **Held by the Lawfecta Team** and only the Team can put it back up.
 
 ## If something goes wrong
 - **"The Lawfecta website did not answer":** your words are saved in DELA. Wait a few minutes, click **Edit**, then **Publish changes** (or **Publish**).
 - **"This article changed somewhere else":** you changed it in another tab. Go back to your profile and open it again.
 - **"Use a link to a YouTube, Vimeo or Loom video":** copy the link from the video's own page or its Share button.
 - **"This may include client information":** take out client names and details. If there are none, click **It is not client information, save**.
+- **"Sensitive data":** take out the ID number, account number, health detail or login. Sensitive data is never published, even if you confirm.
+- **"The Lawfecta Team took this article down or changed it on the website":** only the Team can put it back up. Ask the Lawfecta Team if you have questions.
+- **"DELA is already sending this article to the website":** wait a minute, then look at your list again.
 - **The Write an article button is not there:** your membership on the Lawfecta website does not include articles yet.
 
 ## Related

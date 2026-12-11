@@ -1,6 +1,6 @@
 # Feature brief: write and edit community articles inside DELA
 
-Step: 113   Spec references: step 69 (articles on the profile), step 83 (the Blog page), step 108 (Draft an article with DELA), 0210 (who may write)
+Step: 114   Spec references: step 69 (articles on the profile), step 83 (the Blog page), step 108 (Draft an article with DELA), 0210 (who may write)
 Status: built in acceleration mode. Stacey 2026-12-10: "for articles it goes to account but they are never supposed to go to BD backend. It should not go to this link, it should go to an editor WYSIWYG on screen so they can create and edit an article (similar functionality to the profile WYSIWYG editor, to add images, embed videos, add headings, bold, etc)". Claude answered the questions below with its recommendations.
 
 ## Who
@@ -50,7 +50,7 @@ The website's member area is hidden from members (DELA replaced the dashboard); 
 5. Delete? **Taken off the website (hidden as a Draft there) and removed from the member's list.** The website's post is not erased, so a mistake can be put back by the Lawfecta Team.
 6. Articles written on the website before this release? **Copied into DELA the first time the card opens**, with headings, lists, bold and italic kept. Pictures from the website's own address are kept; other pictures are dropped.
 7. Topic? **Yes, a "Topic" list** read from the website's own list for Community Articles, when the website gives one. Optional.
-8. A cover picture for the website's list pages? **Not in this release.** The website's API may or may not copy a picture from an address; this needs one real test first (pilot check 113-3).
+8. A cover picture for the website's list pages? **Not in this release.** The website's API may or may not copy a picture from an address; this needs one real test first (pilot check 114-3).
 
 ## Success looks like
 - A freelancer whose plan may write sees "Write an article" in "Your articles", writes a title, a heading, a bold word, a list, a picture and a YouTube video, publishes, and sees it on their profile under Articles with the formatting, picture and video.
