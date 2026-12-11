@@ -274,6 +274,8 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Questions DELA may ask in one chat, while building a document, that do not count as a DELA action. Only a short answer that ends with a question about the document is free. After that each answer counts as one DELA action. 0 makes every answer count. | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Free questions from DELA for one member in one calendar month, over all chats. Stops a member from opening new chats to keep the questions free. 0 makes every answer count. | 60 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Longest answer from DELA that can be a free question. A longer answer counts as one DELA action, so a full answer can never pass as a question. | 700 characters | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Shortest document, in characters of its own text, that the independent review "Can someone new follow this?" reads. A shorter document gets "Review incomplete: not enough written yet" with no AI call and no DELA action used. 0 reviews any document. | 200 characters | Suggested | Claude 2026-12-11 (step 121), waiting for Stacey | |
+| Weights of the eight review criteria in the score of the independent review (they add up to 100). Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out. | {'outcome': 15, 'trigger': 15, 'roles': 15, 'sequence': 20, 'exceptions': 15, 'timing': 5, 'quality': 10, 'resources': 5} points | Suggested | Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown) | |
 
 ## 13. Security and sensitive data
 
@@ -384,3 +386,5 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |
 | Ask DELA builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a) | Stacey checks it on the site, then opens it to everyone |
 | An open document shows an outline, Ask DELA beside the page, the four stages and a full screen (step 119a) | Stacey checks it on the site, then opens it to everyone |
+| The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
+| Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |

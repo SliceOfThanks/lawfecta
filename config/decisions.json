@@ -1728,6 +1728,33 @@
           "status": "R",
           "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
           "note": "A longer answer counts as one DELA action, so a full answer can never pass as a question."
+        },
+        {
+          "key": "review.independent.min_chars",
+          "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
+          "value": 200,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-11 (step 121), waiting for Stacey",
+          "note": "A shorter document gets \"Review incomplete: not enough written yet\" with no AI call and no DELA action used. 0 reviews any document."
+        },
+        {
+          "key": "review.independent.weights",
+          "label": "Weights of the eight review criteria in the score of the independent review (they add up to 100)",
+          "value": {
+            "outcome": 15,
+            "trigger": 15,
+            "roles": 15,
+            "sequence": 20,
+            "exceptions": 15,
+            "timing": 5,
+            "quality": 10,
+            "resources": 5
+          },
+          "unit": "points",
+          "status": "R",
+          "source": "Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown)",
+          "note": "Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out."
         }
       ]
     },
@@ -2303,6 +2330,16 @@
       "key": "editor_workspace",
       "label": "An open document shows an outline, Ask DELA beside the page, the four stages and a full screen (step 119a)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review",
+      "label": "The independent review \"Can someone new follow this?\": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "independent_review_score",
+      "label": "Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers",
+      "gate": "Stacey decides after the pilot"
     }
   ]
 }
