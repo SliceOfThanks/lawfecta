@@ -89,32 +89,40 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Do: click the dark red button "Send" under the message box. Wait up to 60 seconds.
     Expect: your question shows in the card, and under it an answer from DELA that names who does step 2 (a role such as "Paralegal" or "Attorney"). The document itself did not change.
 
-17. Find: the line with the four labels, near the top of the page.
+17. Find: the card "Ask DELA" at the right. Under its heading is a row of three tabs: "Chat", "Review", "Checklist". "Chat" is dark red with a line under it.
+    Do: click the tab "Review".
+    Expect: the card now shows a small heading "Suggested edits" with either the words "No suggestions waiting." or a list of suggested changes. Under it there may be a card "Can someone new follow this?" with a button "✦ Check as someone new". Click nothing in it.
+    Do: click the tab "Checklist".
+    Expect: the card now shows the quality panel of this document: a list of what is missing or must be fixed, and buttons such as "Send for review" or "Approve". Click none of those buttons.
+    Do: click the tab "Chat".
+    Expect: your question and DELA's answer from step 16 are still there.
+
+18. Find: the line with the four labels, near the top of the page.
     Do: click the outlined button "Ask DELA" in that line.
     Expect: the card "Ask DELA" is gone. The document is alone in the middle, with the quality panel still at its right or under it.
     Do: click "Outline", then click "Ask DELA", in that line.
-    Expect: both cards are back, "Outline" at the left and "Ask DELA" at the right. The answer from step 16 is still in the card "Ask DELA".
+    Expect: both cards are back, "Outline" at the left and "Ask DELA" at the right. The answer from step 16 is still in the card "Ask DELA", on the tab "Chat".
 
-18. Find: the line with the four labels.
+19. Find: the line with the four labels.
     Do: click the outlined button "Full screen".
     Expect: the menu down the left side and the light bar across the top are gone. The document, the card "Outline" and the card "Ask DELA" are still there. The button now reads "Exit full screen". (If the browser also goes to its own full screen, that is fine. If it does not, that is fine too.)
     Do: click "Exit full screen".
     Expect: the left menu and the top bar are back, and the button reads "Full screen" again.
 
-19. Find: the heading "Purpose" in the document, near its top. Under it is one or two sentences of text.
+20. Find: the heading "Purpose" in the document, near its top. Under it is one or two sentences of text.
     Do: click at the end of that text and type one space and the word: Checked.
     Wait 5 seconds without clicking.
     Expect: in the top row of the page, to the right of the words "Version 1" (or another version number), small grey words that start with "Saved". The card "Outline" and the card "Ask DELA" are still there.
 
-20. Find: the top row of the page, the outlined button "← Library" at the far left.
+21. Find: the top row of the page, the outlined button "← Library" at the far left.
     Do: click "Full screen" in the line with the four labels, then click "← Library".
     Expect: the Library page shows, and the left menu and the top bar are back.
 
-21. Go to: https://www.lawfecta.co/dela?tab=delegate
+22. Go to: https://www.lawfecta.co/dela?tab=delegate
     Find: the button "Chats & pages" at the top right of the page. Click it. In the list that opens, click the chat whose name starts with "I want a playbook for how we close".
     Expect: the conversation from steps 3, 8 and 9 is back, the card "Your playbook so far" shows again, and at the right there is a card "Drafts from this chat" that lists the document from step 12, once (the double click wrote one document, not two).
 
-22. Find: the left menu, the small box "DELA actions" just above "Settings".
+23. Find: the left menu, the small box "DELA actions" just above "Settings".
     Expect: the count is higher than in step 10 (writing the playbook and the question in step 16 count). Write what it shows.
 
 Sign out: click the round button with initials at the far right of the top bar, then "Sign out".

@@ -704,7 +704,8 @@ async function makeMember(bd, side, plan) {
         return x;
       };
       const ed0 = (await sql("select state from feature_switches where key = 'document_editor_v2'"))[0].state;
-      await sql("update feature_switches set state = 'everyone' where key = 'document_editor_v2'; select 1");
+      const hk0 = (await sql("select state from feature_switches where key = 'handoff_kit'"))[0].state;
+      await sql("update feature_switches set state = 'everyone' where key in ('document_editor_v2', 'handoff_kit'); select 1");
       try {
         s = await openDoc(1500);
         ok(await dela(s.page).locator("#ew-bar").count() === 0 && await dela(s.page).locator("#ew-outline").count() === 0, "with editor_workspace off, an open document is as before");
@@ -715,10 +716,28 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
         let st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
-          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: !!r.querySelector("#dp-quality") }));
+          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,Review=false,Checklist=false" }));
         ok(st.stages.join("|") === "Now: Build|Later: Review|Later: Approve|Later: Delegate" && st.now === "Now: Build" && st.cur === 1, "a draft shows the four stages with Build marked: " + st.stages.join("|"));
         ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
-        ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask DELA=true,Full screen=false", "the page and its quality panel stay, Ask DELA is beside them, and both parts show at first: " + st.pressed);
+        ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask DELA=true,Full screen=false", "the page stays, Ask DELA is beside it with its three tabs, and both parts show at first: " + st.pressed);
+
+        // Step 119b: the three tabs of Ask DELA hold what was beside the document
+        st = await inShadow(s.page, (r) => ({ sideQ: !!r.querySelector(".dp-side #dp-quality"), sideN: !!r.querySelector(".dp-side #newcomer-card"), chat: !!r.querySelector('#ew-askbody textarea[aria-label="Message about this document"]') }));
+        ok(!st.sideQ && !st.sideN && st.chat, "with Ask DELA open, \"Chat\" shows first and the quality panel is no longer beside the page: " + JSON.stringify(st));
+        await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Add a step for the closing letter.");
+        await dela(s.page).locator("#ew-tab-review").click();
+        st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-review").getAttribute("aria-selected"), text: r.querySelector("#ew-askbody").innerText, nc: !!r.querySelector("#ew-askbody #newcomer-card"), run: (r.querySelector("#ew-askbody #newcomer-run") || {}).textContent, n: r.querySelectorAll("#newcomer-card").length }));
+        ok(st.sel === "true" && st.text.includes("Suggested edits") && st.text.includes("No suggestions waiting.") && st.nc && st.n === 1 && st.run === "✦ Check as someone new" && st.text.includes("Can someone new follow this?"), "\"Review\" holds the suggested edits and the check as someone new, with its own name and button: " + st.text.slice(0, 200));
+        await dela(s.page).locator("#ew-tab-review").press("ArrowRight");
+        st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-checklist").getAttribute("aria-selected"), focus: r.activeElement && r.activeElement.id, q: (r.querySelector("#ew-askbody #dp-quality") || { innerText: "" }).innerText, n: r.querySelectorAll("#dp-quality").length, buttons: [].map.call(r.querySelectorAll("#ew-askbody #dp-quality button"), (b) => b.textContent).join("|") }));
+        ok(st.sel === "true" && st.focus === "ew-tab-checklist" && st.n === 1 && st.q.length > 20, "the right arrow moves to \"Checklist\", which holds the quality panel with its own actions: " + st.q.slice(0, 120).replace(/\n/g, " ") + " [" + st.buttons + "]");
+        await dela(s.page).locator("#ew-tab-chat").click();
+        ok(await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').inputValue() === "Add a step for the closing letter.", "a message being typed is still there after a visit to the other tabs");
+        await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("");
+        await dela(s.page).locator("#ew-t-ask").click();
+        st = await inShadow(s.page, (r) => ({ sideQ: !!r.querySelector(".dp-side #dp-quality") && r.querySelector(".dp-side #dp-quality").innerText.length > 20, sideN: !!r.querySelector(".dp-side #newcomer-card"), ask: !!r.querySelector("#ew-ask") }));
+        ok(st.sideQ && st.sideN && !st.ask, "with Ask DELA closed, the quality panel and the check as someone new are beside the document as before");
+        await dela(s.page).locator("#ew-t-ask").click();
 
         // A click in the outline goes to that section and marks it
         await dela(s.page).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
@@ -800,7 +819,7 @@ async function makeMember(bd, side, plan) {
         ok(await dela(s.page).locator("#ew-outline").count() === 0 && await inShadow(s.page, (r) => r.activeElement && r.activeElement.textContent) === "Timing", "picking a section closes the outline and goes there");
         await s.ctx.close();
         void root;
-      } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; select 1"); }
+      } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
     } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------

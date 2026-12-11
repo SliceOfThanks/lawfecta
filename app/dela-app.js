@@ -19070,14 +19070,51 @@
     if (secs.length) mark(secs[0].id);
     return nav;
   }
-  function ewAsk() {
+  // Step 119b: the Ask DELA pane has three tabs. Each one shows a part of the page that already existed: the chat about
+  // this document, the review (suggested edits and the check as someone new) and the checklist (the quality panel with
+  // its actions, and DELA's open questions). No new AI call, and the rules of each part are its own.
+  var EW_TABS = [["chat", "Chat"], ["review", "Review"], ["checklist", "Checklist"]];
+  function ewTyped() { var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t && t.value) lib.chatSeed = t.value; }
+  function ewAsk(P, edit) {
     var e = ewState();
+    if (!e.tab) e.tab = "chat";
     var pane = h("aside", { class: "ew-ask", id: "ew-ask", "aria-label": "Ask DELA about this document" },
       h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Ask DELA" }),
         h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask DELA", onclick: function () { e.drawer = ""; e.ask = false; ewKeep(); dpRedraw(); } }, "Close")));
-    var area = h("div", { class: "ew-askbody" });
-    pane.appendChild(area);
-    pbChatView(area);
+    var ck = lib.pb.check || { items: [], blocking: 0 }, nc = lib.pb.newcomer && lib.pb.newcomer.on && lib.pb.newcomer.check ? (lib.pb.newcomer.check.findings || []).length : 0;
+    var counts = { chat: 0, review: (lib.pb.suggestions || []).length + nc, checklist: ck.blocking || 0 };
+    var words = { review: function (n) { return n + (n === 1 ? " item to review" : " items to review"); }, checklist: function (n) { return n + (n === 1 ? " item to fix before approval" : " items to fix before approval"); } };
+    var body = h("div", { class: "ew-askbody", id: "ew-askbody", role: "tabpanel" }), btns = {};
+    var fill = function () {
+      D.clear(body);
+      body.setAttribute("aria-labelledby", "ew-tab-" + e.tab);
+      EW_TABS.forEach(function (t) { btns[t[0]].setAttribute("aria-selected", String(e.tab === t[0])); btns[t[0]].tabIndex = e.tab === t[0] ? 0 : -1; });
+      if (e.tab === "review") {
+        body.appendChild(h("h3", { class: "ew-sub", text: "Suggested edits" }));
+        docSuggestionsView(body);
+        var ncc = newcomerCard(P, edit); if (ncc) body.appendChild(ncc);
+      } else if (e.tab === "checklist") {
+        body.appendChild(h("div", { id: "dp-quality" }));
+        dpQuality();
+        if (lib.questions && lib.questions.length && can(3)) body.appendChild(questionsCard());
+      } else pbChatView(body);
+    };
+    var bar = h("div", { class: "ew-tabs", role: "tablist", "aria-label": "Ask DELA: chat, review and checklist" }, EW_TABS.map(function (t) {
+      var n = counts[t[0]];
+      var b = h("button", { class: "ew-tab", type: "button", role: "tab", id: "ew-tab-" + t[0], "aria-controls": "ew-askbody" }, h("span", { text: t[1] }),
+        n ? h("span", { class: "ew-count", "aria-hidden": "true", text: String(n) }) : null, n ? h("span", { class: "sr", text: ", " + words[t[0]](n) }) : null);
+      b.addEventListener("click", function () { if (e.tab === t[0]) return; ewTyped(); e.tab = t[0]; fill(); });
+      // Left and right arrows move between the tabs, as in any row of tabs
+      b.addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+        var at = EW_TABS.map(function (x) { return x[0]; }).indexOf(t[0]), to = EW_TABS[(at + (ev.key === "ArrowRight" ? 1 : EW_TABS.length - 1)) % EW_TABS.length][0];
+        ev.preventDefault(); ewTyped(); e.tab = to; fill(); btns[to].focus();
+      });
+      btns[t[0]] = b;
+      return b;
+    }));
+    pane.appendChild(bar); pane.appendChild(body);
+    fill();
     return pane;
   }
   // The line under the top row: where the document stands, and the switches
@@ -19100,7 +19137,7 @@
     var onAV = lib.view === "approved";
     var ew = ewOn();
     // Step 119a: a message being typed to DELA beside the document survives a redraw of the page
-    if (ew) { var typed = libEl.querySelector("#ew-ask textarea"); if (typed && typed.value) lib.chatSeed = typed.value; }
+    if (ew) ewTyped();
     else if (lib.ew && lib.ew.full) ewFullSet(false);
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
@@ -19118,8 +19155,7 @@
       edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
       h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate"),
       h("button", { class: "ghost small" + (s.panel === "details" ? " on" : ""), type: "button", id: "dp-open-details", "aria-expanded": s.panel === "details" ? "true" : "false", onclick: function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); } }, "Details")));
-    var ewNarrow = ew && libEl.getBoundingClientRect().width < 1000;
-    if (ew) { libEl.appendChild(ewBar(P, onAV, ewNarrow)); if (ewState().full) ewFullSet(true); }
+    if (ew) { libEl.appendChild(ewBar(P, onAV, libEl.getBoundingClientRect().width < 1000)); if (ewState().full) ewFullSet(true); }
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
     // Step 90b: an example Lawfecta put in the Library of a member who moved from the old website
     if (lib.pb.example && P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-example" }, h("b", { text: "Example from Lawfecta. " }),
@@ -19214,11 +19250,15 @@
           : h("button", { class: "danger small", onclick: function () { if (confirm("Move this document to the trash? You can restore it for 30 days.")) status("trash", "Moved to the trash"); } }, "Delete")));
       side.appendChild(pd);
     }
-    side.appendChild(h("div", { id: "dp-quality" }));
-    var ncc = newcomerCard(P, edit); if (ncc) side.appendChild(ncc);
+    var ewNarrow = ew && libEl.getBoundingClientRect().width < 1000;
+    // Step 119b: with Ask DELA open beside the page, the quality panel, the check as someone new and DELA's questions
+    // are in its tabs. With it closed they are beside the document, as before.
+    var inPane = ew && (ewNarrow ? ewState().drawer === "ask" : ewState().ask);
+    if (!inPane) side.appendChild(h("div", { id: "dp-quality" }));
+    var ncc = inPane ? null : newcomerCard(P, edit); if (ncc) side.appendChild(ncc);
     var fbc = feedbackCard(P); if (fbc) side.appendChild(fbc);
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
-    if (lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
+    if (!inPane && lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
     var main = h("div", { class: "dp-main" }, dpPage(d, edit), wfHost(P.id));
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
@@ -19226,12 +19266,14 @@
       var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid" });
       if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
       grid.appendChild(wrap);
-      if (showA) grid.appendChild(ewAsk());
+      if (showA) grid.appendChild(ewAsk(P, edit));
       area.appendChild(grid);
     } else area.appendChild(wrap);
     dpQuality();
     dpStaleBar();
     lib2Decorate();
+    // Nothing left beside the document (it all moved into the Ask DELA tabs): the page takes the width
+    if (inPane) { var dg = libEl.querySelector(".dp-grid"); if (dg) dg.classList.toggle("solo", !side.firstChild); }
   }
   // Leaving the browser tab: what was typed is kept on the server at once
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && dpOn() && lib.dp && lib.doc && tab === "library") dpKeep(); });
