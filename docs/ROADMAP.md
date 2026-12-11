@@ -79,6 +79,8 @@ The article editor (step 114) and the Team's review (step 117) are live for ever
 - Follow a plan's own "Post Moderation" choice on the website (post_approval_data15) when it is not "default". Today every plan is "default" and the DELA setting articles.review decides.
 - A message to the member when the Team approves or declines an article. Today the label changes to "Published" or "Held by the Lawfecta Team" the next time "Your articles" opens.
 - A cover picture for articles on the website's list pages (pilot check 114-3).
+- The "Your articles" card intro says "DELA publishes them on the Lawfecta website and on your profile under Articles." Say they go to the Lawfecta Team first (ChatGPT check of step 117, 2026-12-11). The labels, the editor and the help article already say so.
+- The "Publish again" button's screen-reader name is "Publish <title>"; make it "Publish again <title>".
 - Delete taking the website post away for good, if Stacey changes her answer (pilot check 114-9; today the post stays hidden in Manage Posts).
 
 ## 2027 test and build: direct links open the right workspace (Stacey 2026-12-09: "no need to review and make direct links open the right workspace - i wuld say add to 2027 roadmap for us to test and build")
