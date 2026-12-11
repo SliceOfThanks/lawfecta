@@ -118,6 +118,15 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     ok(!t.includes("Your promotions") && !(await has(p, "#sec-promotions")), "attorneys have no promotions card");
     await s.ctx.close();
 
+    // ---------- Both website addresses emptied: the card says it is being set up ----------
+    await sql(`update settings set value = '""' where key in ('bd.promotions_write_path', 'bd.promotions_manage_path'); select 1`);
+    s = await open(browser, 2701, "", "tab=profile");
+    p = s.page;
+    t = await waitFor(p, "Your promotions");
+    ok(t.includes("Adding a promotion from here is being set up.") && !(await has(p, "#pf-promotions-write")) && !(await has(p, "#pf-promotions-manage")) && await has(p, "#pf-promotions-see"), "no addresses: no website buttons, a note, and See my promotions");
+    await s.ctx.close();
+    await sql(`update settings set value = '"/account/promotions/add"' where key = 'bd.promotions_write_path'; update settings set value = '"/account/promotions/view"' where key = 'bd.promotions_manage_path'; select 1`);
+
     // ---------- Switch off: no card, and no empty tab ----------
     await sql(`update feature_switches set state = 'off' where key = 'fl_promotions'; select 1`);
     s = await open(browser, 2702, "", "tab=profile");
@@ -129,6 +138,12 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     p = s.page;
     await waitFor(p, "Your profile");
     ok(!(await has(p, "#sec-promotions")), "switch off: no card for a Pro member either");
+    await dela(p).locator("#prof-live").click();
+    t = await waitFor(p, "At a glance");
+    ok(!(await has(p, "#tp-tab-promotions")), "switch off: the profile page has no Promotions tab, even with a promotion");
+    await dela(p).locator("#tp-tab-services").click();
+    t = await waitFor(p, "FIRST10");
+    ok(t.includes("New client discount"), "switch off: promotions stay inside Services, as before step 112");
     await s.ctx.close();
     // Later suites run on the same database: the switch is left off, as a new site has it
     console.log(passed + " passed");

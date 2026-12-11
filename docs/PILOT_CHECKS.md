@@ -384,16 +384,6 @@ How to read the "State" column:
 | 110-4 | On a real phone a freelancer's box is the first item under "More" | A freelancer or Stacey opens "More" on a phone | Not yet | Covered at phone width in Claude's browser test only. |
 | 111-1 | A real member's Talent and recommendations never show a test account or a test gig | A real attorney's Talent and a real freelancer's Work, after the four test accounts are active | Not yet | Database test only; on the site the old test gigs leave Work for real freelancers |
 | 111-2 | The four test accounts made by the website connector sign in, land in DELA with the right plan, and see each other in Talent | The first check file that uses them | Signed in with the right plans 2026-12-09; seeing each other in Talent not yet seen | Members 2396 to 2399 |
-
-## Step 112: promotions on the Profile (2026-12-10, not released yet)
-
-| # | What must be seen working | How we will know | State | Notes |
-|---|---|---|---|---|
-| 112-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | The two website addresses come from Stacey's website connector. |
-| 112-2 | A promotion added on the website shows on the member's profile under Promotions | The Promotions tab shows it within the hour, and attorneys see the tab | Not yet | |
-| 112-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
-
-
 | 112-1 | A playbook under "Ready to use" opens on its approved version, also when that version is in the older format (ENG-03 version 3, DOC-01 version 2) | Stacey or ChatGPT runs docs/tests/step-112-ready-to-use-approved-chatgpt-prompt.md | Not yet | Seen in Claude's browser test on a made-up playbook only; the two real playbooks hold much more text |
 | 112-2 | A real attorney opening a playbook from "Drafts" and then from "Ready to use" lands on the approved version the second time | Any attorney with an approved playbook that has a draft | Not yet | Browser test only |
 | 114-1 | A freelancer's first article published from DELA's editor shows on the website's article page and the Blog with its headings, bold words, bullet points, picture and video | A test freelancer publishes, then opens the article on www.lawfecta.co | Not yet | Built 2026-12-11. The website may strip the video player or the picture's style; if so DELA's HTML is changed, not the editor. |
@@ -405,6 +395,13 @@ How to read the "State" column:
 | 114-7 | A published article does not turn into "Held by the Lawfecta Team" or the Team's version by itself when the member edits it again | A test freelancer publishes, waits a minute, clicks "Edit", changes a word and clicks "Publish changes" | Not yet | DELA compares the words the website holds with the words it sent. If the website tidies the text when it saves it, DELA would wrongly think the Team changed it (AI review round 4, privacy 4). |
 | 114-8 | The limits in the help article "Write a community article in DELA" match the editor | Whenever an articles.* setting changes in Settings | Not yet | The editor reads the settings; the help article states the numbers. A test fails if config/decisions.json changes without the article, but a change made only in the admin Settings needs the article changed too. |
 
+## Step 112: promotions on the Profile (2026-12-11)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 112p-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | The two website addresses come from Stacey's website connector. |
+| 112p-2 | A promotion added on the website shows on the member's profile under Promotions | The Promotions tab shows it within the hour, and attorneys see the tab | Not yet | |
+| 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
 
 ## Fix: support chat off the phone menu (2026-12-09)
 

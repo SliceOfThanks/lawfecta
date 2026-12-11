@@ -4983,8 +4983,10 @@ async function freelancerProfile(ctx: Ctx) {
   delete r.bd_member_id;
   // Step 112: on their own page a freelancer gets the links to add and manage promotions (switch fl_promotions)
   const isOwn = String(r.person_id) === s.person_id;
-  const promoOwn = isOwn && s.side === "freelancer" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
-  return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok,
+  // The Promotions tab itself follows the viewer's switch too: off, the page is as before (promotions inside Services)
+  const promoTab = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false);
+  const promoOwn = promoTab && isOwn && s.side === "freelancer";
+  return json(ctx, { ...r, images: await richImageLinks(ctx, String(r.person_id), [r.summary, r.experience, r.education], 3600), promotions: promo.list, promotions_ok: promo.ok, promotions_tab: promoTab,
     ...(promoOwn ? { promotions_own: true, ...(await promotionLinks(ctx, s.person_id)) } : {}),
     ...(arts ? { articles: arts.list, articles_ok: arts.ok, ...(await articleLinks(ctx, String(r.person_id) === s.person_id ? s.person_id : "")) } : {}) });
 }

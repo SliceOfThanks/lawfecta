@@ -54,3 +54,11 @@ Promotions give attorneys a reason to invite a freelancer now, and the attorney 
 - A Plus or Free freelancer sees "comes with the Pro membership" and "Upgrade on the Lawfecta website".
 - An attorney sees no card, and sees the Promotions tab only on a freelancer who has a promotion, with no add button.
 - Tests: tests/pw/promotions-card-test.js (17 checks), supabase/tests/promotion_links_test.sql, supabase/functions/api/categories_test.ts (step 112 part), and the updated categories-test.js and claim-page-test.js.
+
+## AI review (issue 53, ab8c6c0..47411bd) and what was done
+- Must fix, the help article was written into the released migration 0256 (its wave was still 13): fixed. The article is wave 22 in 0291_help_promotions.sql, and 0256 is back exactly as released.
+- Must fix, the Promotions tab was not behind its switch: fixed. GET /freelancers/profile sends promotions_tab (the viewer's fl_promotions switch). With it off, the page is as before: no Promotions tab, promotions inside Services, "See promotions" opens Services. The claim page is unchanged. tests/pw/promotions-card-test.js now opens a profile with the switch off.
+- Should fix, the "could not be read" tab showed with the switch off: fixed (it now needs the switch). Added a browser test for both website addresses emptied ("being set up"). The website-down case is covered by the existing API test of the profile page (promotions_ok false); no browser test, because the test website stand-in cannot fail one member's posts only.
+- Worth knowing, the help article promised contact details are removed (that depends on profile_contact_rule): reworded to "Do not include contact details".
+- Worth knowing, a member with no recorded website plan gets the button, and an unknown new website plan is allowed: kept on purpose, the same rule as articles (0210). Every page load signs in again and records the website plan, so "unknown" only happens for a member who has not opened DELA since the sign-in record began; the website refuses them with its own message. If Stacey adds a website plan without promotions, bd.promotions_no_bd_plans needs it (Admin, Settings).
+- Worth knowing, pilot check numbers clashed with "112-1 to 112-2" of the playbooks step: renamed 112p-1 to 112p-3 and moved below that table.

@@ -2,7 +2,7 @@
 slug: add-a-promotion
 title: Add a promotion to your profile
 audience: freelancer
-wave: 13
+wave: 22
 kind: article
 switch: fl_promotions
 screen: ""
@@ -42,7 +42,7 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 
 ## Rules and common mistakes
 - Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says which membership adds them and has an **Upgrade on the Lawfecta website** button.
-- No contact details: no phone numbers, email addresses or links. They are removed from what attorneys see.
+- Do not include contact details: no phone numbers, email addresses or links. Attorneys reach you through Lawfecta.
 - No client names or confidential client information.
 - A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
 - Attorneys do not see the **Promotions** tab until you have a current promotion. You always see it while editing your profile, so you can add one.

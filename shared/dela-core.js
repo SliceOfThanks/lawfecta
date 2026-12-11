@@ -1563,10 +1563,11 @@ D.openTab = function (getUrl, onFail, opts) {
     // Step 112 (Stacey 2026-12-10): a Promotions tab. Shown when the member has a current promotion, and always to the
     // member while editing their own page (o.promotionsOwn), so they can add one; attorneys and the attorney preview
     // never see an empty one.
-    var promoSelf = self && !!o.promotionsOwn;
-    var TABS = [["overview", "Overview"], ["services", "Services"], ["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
+    // The tab is behind the switch fl_promotions (x.promotions_tab, the viewer's switch); off, promotions stay inside Services
+    var promoTab = x.promotions_tab === true, promoSelf = promoTab && self && !!o.promotionsOwn;
+    var TABS = [["overview", "Overview"], ["services", "Services"]].concat(promoTab ? [["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")]] : []).concat([["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]])
       .filter(function (tb) { return tb[0] !== "portfolio" || self || o.claim || !x.samples_allowed || (x.samples || []).length > 0; })
-      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf || (self && x.promotions_ok === false); })
+      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf; })
       .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
     if (!TABS.some(function (tb) { return tb[0] === tab; })) tab = "overview";
     var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
@@ -1652,7 +1653,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (promos.length) {
           var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
           promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.example ? " " : null, exMark(pr.example), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf("promotions"); if (i >= 0) pick(i, true); } }, "See promotions"));
+          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf(promoTab ? "promotions" : "services"); if (i >= 0) pick(i, true); } }, "See promotions"));
         }
       },
       services: function () {
@@ -1665,6 +1666,7 @@ D.openTab = function (getUrl, onFail, opts) {
           c.appendChild(svcRow(sv, true, eb));
         });
         if (self && !dirty && o.editPart) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { o.editPart("services", c, add); }); c.appendChild(add); }
+        if (!promoTab && promos.length) SECTIONS.promotions();
       },
       experience: function () {
         var left = h("div"), right = h("div");
