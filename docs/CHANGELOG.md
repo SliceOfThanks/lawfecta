@@ -25,7 +25,7 @@ Entries start below this line.
 
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
-Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.
+Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
 
 Summary: Dela AI now builds a playbook with you as a conversation: it asks about what is missing, one question at a time, and you can generate the playbook at any moment. An open document has a new workspace with an outline at the left and Ask Dela AI at the right. And the card "Can someone new follow this?" now runs an independent review by a reviewer that knows nothing about your firm.
 
