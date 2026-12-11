@@ -1,0 +1,53 @@
+# Feature brief: the Lawfecta Team reviews community articles before they go live
+
+Step: 117   Spec references: step 114 (docs/briefs/step-114-article-editor.md), PILOT_CHECKS 114-4, AI review issue 47 (security 1)
+Status: questions answered (acceleration mode); waiting on the website's report of the post type setting
+
+## Who
+- Freelancers (and agency owners on their freelancer side) who write community articles in DELA's editor (step 114).
+- The Lawfecta Team, who approve or decline articles in the website admin (My Content, Manage Posts, post type "Community Article").
+
+## What
+Stacey 2026-12-11: "yes and it should be managed by admin in BD post type setting". When the website's "Community Article" post type is set to need the admin's approval, an article published from DELA goes to the website as waiting for review, not live. DELA shows "Waiting for review" until the Team approves it on the website; then DELA shows "Published". When the setting is off, articles go live at once, as today. DELA keeps no review switch of its own: the website's post type setting decides.
+
+## Where
+- DELA: Profile page, "Your articles" card and the article editor (https://www.lawfecta.co/dela?tab=profile).
+- Website admin: My Content, Manage Posts, Select Post Type "Community Article" (where the Team approves), and the post type's settings (Edit Post Settings), where the approval rule is set.
+
+## When
+- On "Publish" (a new article, or a taken-down article published again) DELA reads the post type setting at that moment.
+- On "Publish changes" to a published article: the same rule. With review on, the changed article waits for review again.
+- Each time the member opens "Your articles", DELA reads the website: a post the Team approved shows "Published"; one the Team declined or removed shows "Held by the Lawfecta Team" (as in step 114).
+
+## Why
+Every article carries Lawfecta's name on www.lawfecta.co. A person checks it before the public sees it. It also closes AI review issue 47, security 1 (DELA published live with the admin key and skipped the website's review).
+
+## How it could go wrong
+- The website's setting name is not known yet: DELA must not guess. Until it is known, DELA treats review as on (safer) only if the switch below says so.
+- The website reports the setting but its API ignores it when a post is created with the admin key: DELA sends the "waiting" status itself.
+- A member edits an article while it waits: the edit replaces the waiting version, still waiting.
+- A member takes down or deletes an article while it waits: allowed, as today.
+- The Team edits the article while approving: DELA takes in their version (step 114 rule).
+- DELA mistakes "waiting" for "the Team hid it": the two must be told apart by the post's status value.
+- The website does not answer: the words are kept, the member is told, as in step 114.
+
+## Help article
+Revise "Write a community article in DELA" (freelancer, switch article_editor): what "Waiting for review" means, that the Lawfecta Team checks each article first, and what happens on approval or decline. Revise the step 114 change log wording in a new entry.
+
+## Settings and switches it uses
+- The website's Community Article post type setting (read live; name to be confirmed by the BD connector report).
+- bd.articles_data_id (15), existing.
+- Switch article_review_fallback (off): only if the website cannot report its setting, "on" makes DELA send every article as waiting for review.
+
+## Questions to make it better (Claude's answers, acceleration mode)
+1. Does a change to a published article go back for review? Yes, when the setting is on: the Team sees every public word.
+2. Does the member get a message when the Team approves? Not in this step: the label changes to "Published" when they open "Your articles". A notice can follow later.
+3. Does a declined article come back as a draft? It shows "Held by the Lawfecta Team" (the website gives no reason); the member can take it down or delete it.
+4. Can the member edit while it waits? Yes; the new version replaces the waiting one.
+
+## Success looks like
+- With the post type set to need approval: Publish shows "Waiting for review" in DELA, and the post shows as waiting in Manage Posts. After the Team approves it there, DELA shows "Published".
+- With the setting off: Publish goes live at once, as today.
+- Publish changes on a published article waits again when the setting is on.
+- Take down and Delete work while an article waits.
+- A post the Team declines shows "Held by the Lawfecta Team".
