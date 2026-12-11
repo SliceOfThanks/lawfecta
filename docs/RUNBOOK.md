@@ -81,3 +81,4 @@ Checked:
 - Outside libraries are pinned to exact versions and updated only on purpose, with tests.
 - Every BD widget version is saved in GitHub. The Releases tab links the widget code for each version, so going back can include the widgets.
 - Staging never holds real member data. "Reset Staging test data" (Releases tab) clears test activity when it gets messy.
+- Step 116: before going back to a version older than step 116, turn the switch profile_two_way off (admin area, Switches). Older code does not clear boxes on the public page or read it, and the help article "Your profile form and your public page always match" shows only while the switch is on.

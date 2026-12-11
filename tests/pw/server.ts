@@ -17,6 +17,10 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
+// Step 114 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+const bdArts: Array<Record<string, string>> = [];
+// The older article every test member already has on the website
+const SAMPLE3 = { post_id: "3", data_id: "15", post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" };
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server
 const objects = new Map<string, Uint8Array>();
@@ -312,6 +316,15 @@ const deps = {
       if (uu.pathname.endsWith("/create")) { const row: Record<string, string> = { id: String(900000 + bdFavs.length + 1) }; for (const k of ["userId", "ownerId", "postId", "dataType", "featureId", "checked"]) row[k] = form.get(k) ?? ""; bdFavs.push(row); return Response.json({ status: "success", message: row }); }
       if (uu.pathname.endsWith("/delete")) { const i = bdFavs.findIndex((x) => x.id === form.get("id")); if (i >= 0) bdFavs.splice(i, 1); return Response.json({ status: "success", message: "users_favorite record was deleted" }); }
     }
+    if (u.includes("/api/v2/data_posts/create") || u.includes("/api/v2/data_posts/update")) {
+      const form = Object.fromEntries(new URLSearchParams(String(opts.body ?? "")));
+      if (u.includes("/create")) { const row = { ...form, post_id: String(880000 + bdArts.length + 1) }; bdArts.push(row); return Response.json({ status: "success", message: row }); }
+      let row = bdArts.find((x) => x.post_id === form.post_id);
+      // A change to the member's older sample article (post 3) is kept like the website keeps it
+      if (!row && form.post_id === "3") { row = { ...SAMPLE3, user_id: "" }; bdArts.push(row); }
+      if (!row) return Response.json({ status: "error", message: "data_posts not found" }, { status: 404 });
+      Object.assign(row, form); return Response.json({ status: "success", message: row });
+    }
     // The website's posts of a member (step 18 part 2): one live promotion (post type 7) and one blog article
     if (u.includes("/api/v2/data_posts/get")) { const uid = new URL(u).searchParams.get("property_value");
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
@@ -332,8 +345,11 @@ const deps = {
           { post_id: "43", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 Free rush upgrade", post_content: "On your first chronology. Call 512-555-0199.", post_promo: "RUSH", post_category: "Category 1", post_expire_date: "20991231235900", post_live_date: "20261120090000" },
           { post_id: "44", data_id: "7", user_id: "4812", post_status: "1", post_title: "M83 15% off a custody package", post_content: "", post_promo: "", post_expire_date: "20270131235900", post_live_date: "20261118090000" },
           { post_id: "45", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 An offer that ended", post_content: "", post_promo: "", post_expire_date: "20200101", post_live_date: "20261121090000" }] });
+      // The member's sample posts and the posts DELA made, together, as the website lists them all
+      const made = bdArts.filter((x) => x.user_id === uid || (x.post_id === "3" && !x.user_id));
       return Response.json({ status: "success", message: [
-      { post_id: "3", data_id: "15", user_id: uid, post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" },
+      ...made.filter((x) => x.post_id === "3").map((x) => ({ ...x, user_id: uid })), ...made.filter((x) => x.post_id !== "3"),
+      ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }] }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
@@ -412,6 +428,8 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   }
   if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
+  // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
+  if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);
