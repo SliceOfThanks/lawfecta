@@ -20229,7 +20229,7 @@
     all(true);
     // What was typed is kept as the working copy first, so the reload after "Reject" brings it back
     (dpDirty() ? dpKeep() : Promise.resolve()).then(function () { return api.post("/playbooks/decide", { suggestion_id: id, accept: accept }); }).then(okOr)
-      .then(function () { lib.sgBusy = false; lib.doc = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
+      .then(function () { lib.sgBusy = false; lib.doc = null; lib.dp = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
       .catch(function (e) { lib.sgBusy = false; all(false); pbFail(e); });
   }
 
