@@ -628,6 +628,9 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
     const K118 = "('new_layout', 'dela_workspace_v2', 'recorder', 'file_uploads', 'document_standard')";
     const sw118 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in " + K118))[0].sw;
+    // Step 122: the switches this part turns on are put back at the end, so a later suite on the same database sees
+    // the pages as they were (GitHub runs every browser suite on one database)
+    const sw122 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('tool_web_search', 'tool_reading', 'dela_training')"))[0].sw;
     await sql("update feature_switches set state = 'everyone' where key in " + K118 + "; select 1");
     try {
       // Off: the answer has no card and the old button stays
@@ -1392,7 +1395,7 @@ async function makeMember(bd, side, plan) {
         }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
-    } finally { await sql("update feature_switches set state = 'off' where key in ('dela_conversation', 'dela_training'); delete from bd_categories where key = 'p990122'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
+    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; delete from bd_categories where key = 'p990122'; " + Object.entries({ ...(sw122 || {}), ...(sw118 || {}) }).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------
     s = await open(browser, 2202);
