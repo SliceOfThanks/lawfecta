@@ -622,7 +622,7 @@ async function makeMember(bd, side, plan) {
         await saved(p);
       }
       // ---------- Step 80c: decision points and related links are lines on the page, typed in place ----------
-      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-related input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
+      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-related input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-related") }`);
       ok(st.boxes === 0 && st.links, "decision points and related links are no longer boxes inside the page");
       const nD = st.rows + 1;
       await dela(p).locator("#dp-rows-decisions .dp-row-add").click();

@@ -404,6 +404,12 @@ Deno.test("the people of the firm: the picker's list, a person beside a role, an
   assertEquals((await call("GET", "/documents/members?org=" + org2, other.token)).body, { ok: true, team: false, members: [] }, "a firm with one person gets no list");
   const a = await get(att, A);
   assertEquals([a.people.team, a.people.members.length, (await get(other, X)).people], [true, 3, { team: false, members: [] }]);
+  // Fixed stays fixed: a guest of the Library, with no place in the firm itself, opens the document and is given no names
+  await pool.query("update library_roles set guest = true where org_id = $1 and person_id = $2", [org, viewer.id]);
+  const guest = await get(viewer, A);
+  assertEquals([guest.ok, guest.people], [true, { team: false, members: [] }], "a guest of the Library sees no list of the firm's people");
+  assertEquals((await call("GET", "/documents/members?org=" + org, viewer.token)).body, { ok: true, team: false, members: [] });
+  await pool.query("update library_roles set guest = false where org_id = $1 and person_id = $2", [org, viewer.id]);
   // A person of the firm is kept; a person of another firm is not
   const saved = await save(att, A, (b) => { b.quality_reviewer_role = "Attorney"; b.quality_reviewer_person = mate.id; b.owner_person = other.id; b.steps[0].person = mate.id; b.steps[1].person = fl.id; b.decisions[0].escalate_person = att.id;
     b.time_rules = [{ do: "Calendar the closing letter.", who: "Paralegal", who_person: mate.id, amount: 2, unit: "days", after: { kind: "trigger" } }]; b.time_rules_recheck_months = 6; });

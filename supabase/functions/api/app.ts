@@ -1872,7 +1872,9 @@ async function pbGet(ctx: Ctx) {
     r.related = rel.related;
     cc.links = rel.links;
     const team = await docMembers(ctx, s.person_id, org);
-    r.people = { team: team?.team === true, members: team?.team ? team.members : [] };
+    // Names stay inside the firm: a guest of the Library (someone with no place in the firm itself) gets no list
+    const inside = team?.team === true && await docInsideFirm(ctx, s.person_id, s.side, org);
+    r.people = { team: inside, members: inside ? team!.members : [] };
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
@@ -2658,6 +2660,12 @@ async function docResolveCodes(ctx: Ctx, person: string, body: DocBody, org: str
   return { ...body, related_links: body.related_links.map((l) => (!l.doc && by.has(l.url) ? { ...l, doc: by.get(l.url)! } : l)) };
 }
 // The people ids of the firm's active team (null when this person has no role in that firm's Library)
+// Is this person part of the firm itself (its owner or an active member), on the side the Library belongs to? A Library
+// can hold guests from outside the firm; they open documents, but the firm's people are not named to them.
+async function docInsideFirm(ctx: Ctx, person: string, side: string, org: string): Promise<boolean> {
+  if (await rpc<boolean>(ctx, "dela_doc_inside_firm", { p_person: person, p_org: org }).catch(() => false) !== true) return false;
+  return await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: side, p_org: org }).catch(() => false) === true;
+}
 async function docMembers(ctx: Ctx, person: string, org: string): Promise<Record<string, any> | null> {
   const r = await rpc<Record<string, any>>(ctx, "dela_doc_members", { p_person: person, p_org: org });
   return r?.ok ? r : null;
@@ -2774,7 +2782,8 @@ async function docMemberList(ctx: Ctx) {
   const org = need(uuid(ctx.url.searchParams.get("org")));
   if (!await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return json(ctx, { ok: false, reason: "not_found" });
   const r = await rpc<Record<string, any>>(ctx, "dela_doc_members", { p_person: s.person_id, p_org: org });
-  return json(ctx, r?.ok ? { ok: true, team: r.team === true, members: r.team ? r.members : [] } : { ok: false, reason: "not_found" });
+  const inside = r?.ok && r.team === true && await docInsideFirm(ctx, s.person_id, s.side, org);
+  return json(ctx, r?.ok ? { ok: true, team: !!inside, members: inside ? r.members : [] } : { ok: false, reason: "not_found" });
 }
 // POST /documents/firm/role { org_id, name, kind }: "Save this role for the firm" (org_id: the firm whose Library the
 // document is in; left out, the person's own firm). The firm profile's own rule (the owner or a manager of that firm)
