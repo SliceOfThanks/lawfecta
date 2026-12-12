@@ -245,6 +245,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | How often Dela AI reviews what it knows about each tool. Dela AI reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses. | 6 months | Suggested | Stacey 2026-11-29 (every 6 months) | |
 | Most pages Dela AI reads for one tool in a review. The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages. | 8 pages | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
 | Most Lawfecta spends on AI in one review run. Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day. | $3 | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Dela AI actions one "Find it for me" uses. Shown before every use. Charged only when Dela AI found a help site and started reading it. A member on their own AI key uses that key and no Dela AI actions. | 1 actions | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
+| Most web addresses Dela AI looks at in one "Find it for me". Only public https addresses are looked at, best match first. | 5 addresses | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
+| Most "Find it for me" searches for one firm in a day. Keeps the cost known and stops a loop of searches. | 20 searches | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
 | Free answers a member can get from the Dela AI guide each day. Lawfecta's key; does not use Dela AI actions. The work the guide leads to counts as usual. | 20 answers a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | Hours the Dela AI guide stays closed after the member pauses it. It opens sooner when something new needs the member, such as a new gig that fits. | 24 hours | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | New gig alerts a freelancer can get each day. One alert per gig per freelancer. | 3 alerts a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
@@ -385,6 +388,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
+| "Find it for me": Dela AI searches the web for a tool's help center and reads it (step 122c) | Stacey reads the step 122c check report first |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |

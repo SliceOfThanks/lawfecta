@@ -1509,6 +1509,33 @@
           "note": "Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day."
         },
         {
+          "key": "ai.tools.find_cost_actions",
+          "label": "Dela AI actions one \"Find it for me\" uses",
+          "value": 1,
+          "unit": "actions",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Shown before every use. Charged only when Dela AI found a help site and started reading it. A member on their own AI key uses that key and no Dela AI actions."
+        },
+        {
+          "key": "ai.tools.search_max_results",
+          "label": "Most web addresses Dela AI looks at in one \"Find it for me\"",
+          "value": 5,
+          "unit": "addresses",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Only public https addresses are looked at, best match first."
+        },
+        {
+          "key": "ai.tools.search_per_day",
+          "label": "Most \"Find it for me\" searches for one firm in a day",
+          "value": 20,
+          "unit": "searches",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Keeps the cost known and stops a loop of searches."
+        },
+        {
           "key": "guide.ai_replies_per_day",
           "label": "Free answers a member can get from the Dela AI guide each day",
           "value": 20,
@@ -2348,6 +2375,11 @@
       "key": "library_checklists",
       "label": "Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas)",
       "gate": "Stacey reviews it on the test site (step 109c)"
+    },
+    {
+      "key": "tool_web_search",
+      "label": "\"Find it for me\": Dela AI searches the web for a tool's help center and reads it (step 122c)",
+      "gate": "Stacey reads the step 122c check report first"
     },
     {
       "key": "library_workspace",
