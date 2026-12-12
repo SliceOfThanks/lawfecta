@@ -165,7 +165,7 @@ const tabState = (page) => inShadow(page, (r) => {
     await dela(p).locator("#ew-tab-checklist").click();
     // The one-click fix stays on the row and lifts the block
     await dela(p).locator('.qc-row[data-check="one_a"]').getByRole("button", { name: /^Fix it/ }).click();
-    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, t = r.querySelector("#ew-tab-checklist"); return t && !t.querySelector(".ew-count"); }, null, { timeout: 20000 });
+    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, t = r.querySelector("#ew-tab-checklist"); const c = t && t.querySelector(".ew-count"); return t && (!c || c.style.display === "none"); }, null, { timeout: 20000 });
     await p.waitForTimeout(800);
     await dela(p).locator("#ew-tab-checklist").click();
     st = await tabState(p);

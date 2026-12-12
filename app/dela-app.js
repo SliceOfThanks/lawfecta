@@ -20525,9 +20525,10 @@
     else {
       var rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
       // Beside the document the score card above has the number and its words: "Result" uses the same words, so one
-      // page never calls one review two things, and the number is not shown twice
-      var bd = ewOn() && st.score_on && L.score !== null && L.score !== undefined ? RV_BAND[L.band] || null : null;
+      // page never calls one review two things
+      var hasN = ewOn() && st.score_on && L.score !== null && L.score !== undefined, bd = hasN ? RV_BAND[L.band] || null : null;
       state.appendChild(h("span", { class: "badge " + (bd ? bd[1] : rs[1]), id: "rv-badge", text: bd ? bd[0] : rs[0] }));
+      if (hasN) state.appendChild(h("b", { class: "rv-res-num" + (how ? " old" : ""), id: "rv-res-num", text: L.score + "/100" }));
       if (how === "busy") state.appendChild(h("span", { class: "small muted", id: "rv-busy", role: "status", text: "Updating..." }));
     }
     card.appendChild(state);

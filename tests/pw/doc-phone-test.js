@@ -130,7 +130,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
         over: !!(top && top.closest("#ew-ask")) && !!(low && low.closest("#ew-ask")), tabs: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent).join("|"), lock: document.documentElement.classList.contains("dela-ew-lock"), flow: getComputedStyle(document.documentElement).overflowY, focus: (r.activeElement || {}).textContent };
     });
     ok(st.l === 0 && st.t === 0 && st.w === st.vw && st.h >= st.vh - 1 && st.over, "\"Ask Dela AI\" opens a sheet that covers the screen: " + JSON.stringify(st));
-    ok(st.sendT > st.vh / 2 && st.sendB <= st.vh && st.tabs === "Chat|Review|Checklist", "the sheet keeps the tabs, and \"Send\" is on the screen at the bottom: " + JSON.stringify([st.sendT, st.sendB, st.vh, st.tabs]));
+    ok(st.sendT > 0 && st.sendB <= st.vh && st.tabs === "Chat|AI review|Checklist", "the sheet keeps the tabs, and \"Send\" is on the screen (an empty chat has its message box near the top): " + JSON.stringify([st.sendT, st.sendB, st.vh, st.tabs]));
     ok(st.closeT < 40 && st.closeR > st.vw - 40 && st.focus === "Close", "\"Close\" is at the top right of the sheet, and the keyboard starts there");
     ok(st.lock && st.flow === "hidden" && await fits(p), "the page behind the sheet does not scroll");
     await dela(p).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Who sends the closing letter?");
