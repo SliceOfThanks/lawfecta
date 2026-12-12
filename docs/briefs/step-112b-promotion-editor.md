@@ -65,7 +65,7 @@ The website's member area is hidden from members; sending them there breaks the 
 - Limit numbers typed into the browser as a fallback: removed; the form reads the limits from the server before it opens.
 - One "no client information" answer covered later saves: it now covers one save, and any change to a box clears it. The client details question is tested on the server.
 - Attorneys received the website's post number of each promotion: only the member on their own page gets it now. Tested.
-- The check file used a fixed end date: it now picks the 15th of next month.
+- The check file used a fixed end date: it now picks tomorrow's date (the test offer leaves the attorneys' Promotions page the day after).
 - The double click test waited a fixed time: it now waits until the first click reached the website.
 - Remove when the website is down, with the switch off, and on a non-promotion post: tested.
 - The live server deploys in step 112 (versions 219 to 221): this release deploys the api from a commit that contains the site's e289969, so every chat's server code that was released is in it.
