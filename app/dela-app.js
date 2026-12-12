@@ -10478,6 +10478,7 @@
   var GIG_STATUS = { draft: "Draft", open: "Open", paused: "Paused by the Lawfecta Team", closed: "Closed", filled: "Filled", canceled: "Canceled" };
   var PROP_STATUS = { draft: "Draft", sent: "Sent", held: "Being checked", withdrawn: "Withdrawn", selected: "Chosen", not_selected: "Not chosen", closed: "Closed" };
   var GIG_ERR = {
+    attorney_steps_only: "Every step you chose stays with the attorney. Choose at least one step a freelancer can do.", no_steps_chosen: "Choose at least one step to hand over.",
     gigs_off: "Flex Gigs are not open for your account yet.", playbook_not_approved: "Only an approved SOP or Workflow can become a gig. Approve it in the Library first.",
     not_verified: "Posting work and hiring need a verified license. Open Profile and verification from your account menu.",
     gig_needs_task: "Describe the task in the public version first.", deadline_past: "The deadline is in the past. Choose a later date.",
@@ -10598,8 +10599,9 @@
         var chosen = r.playbooks.filter(function (p) { return p.id === pick.value; })[0] || {};
         gigImageWarning(chosen.images || 0, function () {
           go.disabled = true; go.textContent = "Dela AI is writing the public version...";
-          api.post("/gigs/draft", { playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(gigOk).then(function (x) {
-            gigs.newFrom = null; gigs.linkTo = null; gigLink(x.id, "projects");
+          var dg0 = gigs.dg && gigs.dg.doc === pick.value ? gigs.dg : null;
+          api.post("/gigs/draft", { steps: dg0 && dg0.nos ? dg0.nos : undefined, suggest_milestones: dg0 ? true : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(gigOk).then(function (x) {
+            gigs.newFrom = null; gigs.linkTo = null; gigs.dg = null; gigLink(x.id, "projects");
           }).catch(function (x) { go.disabled = false; go.textContent = "Draft the gig with Dela AI"; gigFail(x); });
         }, function () { tab = "library"; lib.pb = null; draw(); setTimeout(function () { openPlaybook(chosen.id, "read"); }, 50); });
       });
@@ -10735,7 +10737,18 @@
       var preview = h("a", { class: "btn ghost small", id: "gs-preview", target: "_blank", rel: "noopener" }, "Preview document");
       var docErr = errOf("gs-doc-err");
       // Step 56: once a document is chosen, its steps are listed so the attorney can hand over only some of them
-      var stepsHost = h("div", { id: "gs-steps" }), stepPick = null, stepsFor = "";
+      var stepsHost = h("div", { id: "gs-steps" }), stepPick = null, stepsFor = "", stepIds = {};
+      // Plan section P: a gig started from a document's "Delegate" tab. The document and its chosen steps are already
+      // ticked; Dela AI drafts from those steps only and suggests milestones (titles only) from them.
+      var dgFor = function (docId) { return gigs.dg && gigs.dg.doc === docId ? gigs.dg : null; };
+      var dgNote = h("p", { class: "notice ok", id: "gs-from-doc", role: "note", hidden: true, style: "margin:0 0 10px" });
+      c1.appendChild(dgNote);
+      var dgSay = function () {
+        var g0 = dgFor(pick.value);
+        dgNote.hidden = !g0;
+        if (g0) dgNote.textContent = (g0.nos && g0.nos.length < g0.of ? "From your document: " + g0.word + (g0.nos.length === 1 ? " " : "s ") + dgList(g0.nos) + " of " + g0.of + (g0.nos.length === 1 ? " is" : " are") + " ticked below." : "From your document: the " + g0.word + "s a freelancer can do are chosen.")
+          + " Dela AI drafts the title, the description and suggested milestones from the chosen " + g0.word + "s only. Enter the budget, then choose \"Draft with Dela AI\". Nothing is posted yet.";
+      };
       var loadSteps = function () {
         stepPick = null; D.clear(stepsHost);
         if (!sw.handoff_kit || !pick.value) return;
@@ -10745,7 +10758,8 @@
           if (stepsFor !== forDoc) return;
           D.clear(stepsHost);
           if (!x || !x.ok || !x.on || !(x.steps || []).length) return;
-          stepPick = stepChecklist(x, w.steps && w.stepsDoc === forDoc ? w.steps : x.eligible, "gs");
+          stepIds = {}; (x.steps || []).forEach(function (st) { if (st.id) stepIds[st.no] = st.id; });
+          stepPick = stepChecklist(x, w.steps && w.stepsDoc === forDoc ? w.steps : x.eligible, "gs", !!dgFor(forDoc));
           stepPick.el.addEventListener("change", function () { w.steps = stepPick.chosen(); w.stepsDoc = forDoc; });
           stepsHost.appendChild(stepPick.el);
           stepsHost.appendChild(h("p", { class: "hsub", style: "margin:6px 0 0", text: "Untick the steps your firm keeps. The freelancer gets the ticked steps, with what happens just before and just after them." }));
@@ -10754,7 +10768,7 @@
           if (nc) stepsHost.appendChild(h("p", { class: nc[0], id: "gs-newcomer", style: "margin:8px 0 0", text: nc[1] }));
         }).catch(function () { if (stepsFor === forDoc) D.clear(stepsHost); });
       };
-      var syncDoc = function () { w.doc = pick.value; loadSteps(); if (pick.value) { preview.href = "/dela?tab=library&pb=" + pick.value; preview.removeAttribute("aria-disabled"); preview.hidden = false; } else { preview.removeAttribute("href"); preview.hidden = true; } };
+      var syncDoc = function () { w.doc = pick.value; dgSay(); loadSteps(); if (pick.value) { preview.href = "/dela?tab=library&pb=" + pick.value; preview.removeAttribute("aria-disabled"); preview.hidden = false; } else { preview.removeAttribute("href"); preview.hidden = true; } };
       pick.addEventListener("change", function () { syncDoc(); setErr(docErr, pick, ""); });
       c1.appendChild(h("label", { "for": "gs-doc", class: "gs-label", text: "Approved SOP or workflow" }));
       c1.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("div", { class: "grow", style: "min-width:220px" }, pick), preview));
@@ -10841,9 +10855,11 @@
         var chosen = docs.filter(function (d) { return d.id === pick.value; })[0] || {};
         gigImageWarning(chosen.images || 0, function () {
           go.disabled = true; back2.disabled = true; status.textContent = "Dela AI is writing the description. This can take a moment. Nothing is posted.";
-          api.post("/gigs/draft", { steps: stepNos && stepNos.length < stepPick.all() ? stepNos : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value || bmin.value, deadline: kMon.checked ? undefined : deadline.value || undefined, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(function (x) {
+          var dg0 = dgFor(pick.value), dgIds = dg0 && stepNos ? stepNos.map(function (no) { return stepIds[no]; }).filter(Boolean) : null;
+          api.post("/gigs/draft", { step_ids: dgIds && dgIds.length === stepNos.length ? dgIds : undefined, suggest_milestones: dg0 ? true : undefined, steps: stepNos && (stepNos.length < stepPick.all() || dg0) ? stepNos : undefined, playbook_id: pick.value, request_id: req, notes: notes.value, budget_min: bmin.value, budget_max: bmax.value || bmin.value, deadline: kMon.checked ? undefined : deadline.value || undefined, linked_agreement: gigs.linkTo ? gigs.linkTo.id : undefined, kind: kMon.checked ? "monthly" : "one_off" }).then(function (x) {
             if (!x || !x.ok) throw x || {};
-            gigs.newFrom = null; gigs.linkTo = null; gigs.wiz = null; gigs.wizKept = null; gigs.wstep = 2; gigs.wtop = true; gigs.wnew = x.source === "ai" ? "ai" : "doc";
+            gigs.newFrom = null; gigs.linkTo = null; gigs.wiz = null; gigs.wizKept = null; gigs.wstep = 2; gigs.wtop = true; gigs.wnew = x.source === "ai" ? "ai" : "doc"; gigs.dg = null;
+            if (x.notice) D.toast(app, x.notice);
             // Step 75c: a draft started from the Ask DELA workspace opens on its page there
             if (dwRoute()) { gigs.fromDw = false; var nw = gigs.wnew; gigs.wnew = null; dwOpen("gig", { gig: x.id, gigNew: nw, hand: null }); return; }
             gigs.fromDw = false;
@@ -10859,7 +10875,7 @@
       form.appendChild(h("div", { class: "gs-sec gs-acts" }, formErr, h("div", { class: "row", style: "gap:10px 16px;flex-wrap:wrap;align-items:center" }, back2,
         h("p", { class: "hsub gs-acts-note", id: "gs-acts-note" }, h("span", { style: "display:block", text: "Nothing is posted until you review and post. Dela AI writes a draft you can edit." }), uses ? h("span", { style: "display:block", id: "gs-uses", text: uses }) : null), go), status));
       el.appendChild(h("p", { class: "hsub", style: "margin:0 4px 16px" }, "Nothing is saved on this step. Your entries are kept while you stay in Dela AI; a saved draft starts when Dela AI writes it. Open gigs on your plan: " + (al.unlimited ? "no cap" : (al.used || 0) + " of " + al.limit + " in use") + ". ",
-        h("button", { class: "linkish", type: "button", id: "gs-cancel", onclick: function () { gigs.wiz = {}; gigs.wizKept = null; gigs.newFrom = null; draw(); window.scrollTo(0, 0); } }, "Clear the form")));
+        h("button", { class: "linkish", type: "button", id: "gs-cancel", onclick: function () { gigs.wiz = {}; gigs.wizKept = null; gigs.newFrom = null; gigs.dg = null; draw(); window.scrollTo(0, 0); } }, "Clear the form")));
     }).catch(function (e) { D.clear(el); el.appendChild(h("h1", { text: "Post a New Gig" })); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); el.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { leave(true); } }, "← Back to Projects")); });
   }
 
@@ -11494,16 +11510,151 @@
     return card;
   }
   // The checklist of a document's steps: the ones a gig may hand over can be ticked, the others are shown and locked
-  function stepChecklist(x, chosen, prefix) {
+  // Plan section P: "keepAttorney" (a gig started from a document's "Delegate" tab) also locks the steps the attorney decides
+  function stepChecklist(x, chosen, prefix, keepAttorney) {
     var boxes = [], el = h("fieldset", { class: "ho-checks", id: prefix + "-checks" }, h("legend", { text: "Which steps are you handing over?" }));
     (x.steps || []).forEach(function (st) {
-      var id = prefix + "-step-" + st.no, cb = h("input", { type: "checkbox", id: id, disabled: !st.eligible });
-      cb.checked = st.eligible && (chosen || []).indexOf(st.no) >= 0;
-      if (st.eligible) boxes.push([st.no, cb]);
-      el.appendChild(h("div", { class: "ho-check" + (st.eligible ? "" : " off") }, cb, h("label", { for: id, style: "font-weight:400;margin:0" }, h("b", { text: st.no + ". " }), st.text,
-        h("span", { class: "small muted", text: " " + (st.eligible ? (st.role ? "(" + st.role + ")" : "") : "(" + (st.role || "your firm") + ": not a freelancer's step)") + (st.attorney_decides ? " Attorney decides." : "") }))));
+      var kept = !!(keepAttorney && st.attorney_decides), can = st.eligible && !kept;
+      var id = prefix + "-step-" + st.no, cb = h("input", { type: "checkbox", id: id, disabled: !can });
+      cb.checked = can && (chosen || []).indexOf(st.no) >= 0;
+      if (can) boxes.push([st.no, cb]);
+      el.appendChild(h("div", { class: "ho-check" + (can ? "" : " off") }, cb, h("label", { for: id, style: "font-weight:400;margin:0" }, h("b", { text: st.no + ". " }), st.text,
+        h("span", { class: "small muted", text: " " + (kept ? "Stays with the attorney." : (st.eligible ? (st.role ? "(" + st.role + ")" : "") : "(" + (st.role || "your firm") + ": not a freelancer's step)") + (st.attorney_decides ? " Attorney decides." : "")) }))));
     });
     return { el: el, chosen: function () { return boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; }); }, all: function () { return boxes.length; } };
+  }
+  // ---------- Plan section P: the "Delegate" tab of a document, which leads to a Flex Gig draft ----------
+  // Attorney side only. What to hand off (the whole document or only part of it, by step or by role), a summary of
+  // what goes and what stays with the firm, and one button that opens the gig draft with those steps chosen. Nothing
+  // is posted here. The steps come from the server (the approved version, the same list the gig form ticks), and so do
+  // the plan's limit of open gigs and every other number.
+  function dgList(nos) { return nos.length < 2 ? nos.join("") : nos.slice(0, -1).join(", ") + " and " + nos[nos.length - 1]; }
+  function dgFirst(st) { var t = String(st.stage || st.text || "").replace(/\s+/g, " ").trim(); if (t.length <= 64) return t; t = t.slice(0, 64); var cut = t.lastIndexOf(" "); return (cut > 30 ? t.slice(0, cut) : t) + "..."; }
+  function ewDelegate(P, d, edit) {
+    if (!P || !d || me.side !== "attorney") return null;
+    var box = h("div", { class: "dg", id: "ew-delegate" }), ck = (lib.pb && lib.pb.check) || { blocking: 0 }, n = ck.blocking || 0;
+    var stop = function (text) { D.clear(box); box.appendChild(h("p", { class: "notice", id: "dg-blocked", role: "note", style: "margin:0", text: text })); return box; };
+    if (d.type !== "sop" && d.type !== "workflow") return stop("Only SOPs and Workflows can become a Flex Gig.");
+    if (!(me.switches || {}).flex_gigs) return stop("Flex Gigs are not open for your account yet. The Lawfecta Team turns them on.");
+    if (!can(4)) return stop("Only an administrator of your Library can post a Flex Gig. Ask one of them to hand this off.");
+    if (P.status !== "approved") return stop(n > 0 ? plural(n, "thing") + (n === 1 ? " blocks" : " block") + " approval. Fix " + (n === 1 ? "it" : "them") + " on the \"Checklist\" tab, then approve this document. Only an approved document can be handed off."
+      : "Approve this document first. Only an approved document can be handed off.");
+    if (n > 0) return stop(plural(n, "check") + " on the \"Checklist\" tab " + (n === 1 ? "is" : "are") + " failing for this document. Fix " + (n === 1 ? "it" : "them") + " before you hand it off.");
+    var key = P.id + ":" + (P.approved_version || ""), st = lib.dg && lib.dg.key === key ? lib.dg : (lib.dg = { key: key, mode: "whole", by: "step", nos: null });
+    var word = d.type === "workflow" ? "stage" : "step";
+    function paint() {
+      D.clear(box);
+      var g = st.gigs, x = st.steps;
+      if (!g || !g.ok) return stop(g ? gigErr(g) : "This could not be loaded just now. Close this and open it again.");
+      var al = g.allowance || {};
+      // The server's own count: what is left of the plan's open gigs (a posted gig holds one until it closes)
+      if (!al.unlimited && al.limit && (typeof al.remaining === "number" ? al.remaining <= 0 : (al.used || 0) >= al.limit)) return stop("Your plan allows " + plural(al.limit, "open gig") + " at a time, and " + (al.limit === 1 ? "it is" : "all " + al.limit + " are") + " in use. Close a gig on the Projects page or change your plan, then come back here.");
+      if (!x || !x.ok) return stop(x ? gigErr(x) : "The steps could not be loaded just now. Close this and open it again.");
+      var steps = x.on ? x.steps || [] : [], canPick = steps.length > 0;
+      var open = steps.filter(function (s) { return s.eligible && !s.attorney_decides; }), openNos = open.map(function (s) { return s.no; });
+      if (canPick && !open.length) return stop("Every " + word + " of this document stays with the attorney or with your firm, so there is nothing a freelancer can take over.");
+      if (!st.nos) st.nos = openNos.slice();
+      st.nos = st.nos.filter(function (no) { return openNos.indexOf(no) >= 0; });
+      var chosen = function () { return st.mode === "whole" || !canPick ? openNos.slice() : st.nos.slice().sort(function (a, b) { return a - b; }); };
+      // 1. What to hand off
+      var rWhole = h("input", { type: "radio", name: "dg_mode", id: "dg-whole", value: "whole", checked: st.mode === "whole" || !canPick }), rPart = h("input", { type: "radio", name: "dg_mode", id: "dg-part", value: "part", checked: st.mode === "part" && canPick });
+      var kind = function (input, title, text) { return h("label", { class: "gs-kind", "for": input.id }, input, h("span", null, h("b", { text: title }), h("span", { class: "hsub", style: "display:block", text: text }))); };
+      box.appendChild(h("fieldset", { class: "gs-set" }, h("legend", null, h("h3", { style: "margin:0", text: "What do you want to hand off?" })),
+        h("div", { class: "gs-kinds" }, kind(rWhole, "The whole document", "Every " + word + " a freelancer can do."), canPick ? kind(rPart, "Only part of it", "You choose the " + word + "s.") : null)));
+      [rWhole, rPart].forEach(function (r) { r.addEventListener("change", function () { st.mode = rPart.checked ? "part" : "whole"; paint(); var f = box.querySelector(st.mode === "part" ? "#dg-part" : "#dg-whole"); if (f) f.focus(); }); });
+      // 2. Only part of it: by step or by role
+      if (st.mode === "part" && canPick) {
+        var way = function (k, label) { return h("button", { class: (st.by === k ? "blue" : "ghost") + " small", type: "button", id: "dg-by-" + k, "aria-pressed": st.by === k ? "true" : "false", onclick: function () { st.by = k; paint(); var f = box.querySelector("#dg-by-" + k); if (f) f.focus(); } }, label); };
+        box.appendChild(h("div", { class: "row", id: "dg-ways", role: "group", "aria-label": "How to choose", style: "gap:8px;margin:14px 0 8px;flex-wrap:wrap;align-items:center" }, h("span", { class: "hsub", text: "Choose" }), way("step", "By " + word), way("role", "By role")));
+        var kept = steps.filter(function (s) { return s.attorney_decides; });
+        if (st.by === "role") {
+          var roles = [];
+          open.forEach(function (s) { (s.doers || []).forEach(function (r) { if (roles.indexOf(r) < 0) roles.push(r); }); });
+          var list = h("div", { id: "dg-roles", style: "display:flex;flex-direction:column;gap:8px;align-items:flex-start" });
+          roles.forEach(function (r) {
+            var mine = open.filter(function (s) { return (s.doers || []).indexOf(r) >= 0; }).map(function (s) { return s.no; });
+            var all = mine.every(function (no) { return st.nos.indexOf(no) >= 0; });
+            list.appendChild(h("button", { class: (all ? "blue" : "ghost") + " small dg-role", type: "button", "aria-pressed": all ? "true" : "false", "data-role": r, style: "text-align:left;white-space:normal", onclick: function () {
+              st.nos = all ? st.nos.filter(function (no) { return mine.indexOf(no) < 0; }) : st.nos.concat(mine.filter(function (no) { return st.nos.indexOf(no) < 0; }));
+              paint(); var f = [].filter.call(box.querySelectorAll(".dg-role"), function (b) { return b.getAttribute("data-role") === r; })[0]; if (f) f.focus();
+            } }, "Everything the " + r + " does (" + plural(mine.length, word) + ")"));
+          });
+          if (!roles.length) list.appendChild(h("p", { class: "hsub", style: "margin:0", text: "No " + word + " names a role yet. Choose by " + word + " instead." }));
+          box.appendChild(list);
+          box.appendChild(h("p", { class: "hsub", id: "dg-roles-help", style: "margin:8px 0 0", text: "A button ticks every " + word + " where that role does the work. Click it again to take them off." + (kept.length ? " " + word.charAt(0).toUpperCase() + word.slice(1) + (kept.length === 1 ? " " : "s ") + dgList(kept.map(function (s) { return s.no; })) + (kept.length === 1 ? " stays" : " stay") + " with the attorney." : "") }));
+        } else {
+          var boxes = [];
+          var fs = h("fieldset", { class: "ho-checks", id: "dg-steps", style: "margin:0" }, h("legend", { text: "The " + word + "s of this document" }),
+            h("div", { class: "row", style: "gap:14px;margin:0 0 4px" },
+              h("button", { class: "linkish", type: "button", id: "dg-all", onclick: function () { st.nos = openNos.slice(); paint(); var f = box.querySelector("#dg-all"); if (f) f.focus(); } }, "Select all"),
+              h("button", { class: "linkish", type: "button", id: "dg-none", onclick: function () { st.nos = []; paint(); var f = box.querySelector("#dg-none"); if (f) f.focus(); } }, "Clear")));
+          steps.forEach(function (s) {
+            var can2 = s.eligible && !s.attorney_decides, id = "dg-step-" + s.no, cb = h("input", { type: "checkbox", id: id, disabled: !can2 });
+            cb.checked = can2 && st.nos.indexOf(s.no) >= 0;
+            if (can2) boxes.push([s.no, cb]);
+            fs.appendChild(h("div", { class: "ho-check" + (can2 ? "" : " off"), "data-no": String(s.no) }, cb,
+              h("label", { "for": id, style: "font-weight:400;margin:0;flex:1 1 auto;min-width:0" }, h("b", { text: s.no + ". " }), dgFirst(s)),
+              h("span", { class: "small muted dg-who", style: "flex:none;max-width:45%;text-align:right", text: s.attorney_decides ? "Stays with the attorney" : !s.eligible ? "Stays with your firm" : (s.doers || [])[0] || s.role || "" })));
+          });
+          fs.addEventListener("change", function () { st.nos = boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; }); sum(); });
+          box.appendChild(fs);
+        }
+      }
+      // 3. The summary, and 4. the one button
+      var sumHost = h("div", { id: "dg-summary", "aria-live": "polite", style: "margin:14px 0 0" });
+      var go = h("button", { class: "blue", type: "button", id: "dg-go" }, "Continue to the Flex Gig draft");
+      function sum() {
+        var nos = chosen(), of = canPick ? steps.length : 0;
+        D.clear(sumHost);
+        if (!canPick) sumHost.appendChild(h("p", { id: "dg-sum-line", style: "margin:0;font-weight:700", text: "You are handing off the whole document." }));
+        else if (!nos.length) sumHost.appendChild(h("p", { id: "dg-sum-line", style: "margin:0;font-weight:700", text: "No " + word + "s chosen yet. Tick at least one " + word + "." }));
+        else sumHost.appendChild(h("p", { id: "dg-sum-line", style: "margin:0;font-weight:700", text: nos.length === of ? "You are handing off all " + plural(of, word) + "." : "You are handing off " + nos.length + " of " + plural(of, word) + ": " + dgList(nos) + "." }));
+        var stays = steps.filter(function (s) { return nos.indexOf(s.no) < 0; });
+        if (canPick && stays.length) {
+          sumHost.appendChild(h("p", { class: "hsub", style: "margin:8px 0 2px", text: "What stays with your firm:" }));
+          sumHost.appendChild(h("ul", { id: "dg-stays", class: "small", style: "margin:0;padding-left:20px" }, stays.map(function (s) {
+            return h("li", null, s.no + ". " + dgFirst(s), s.attorney_decides ? h("span", { class: "muted", text: " (Stays with the attorney)" }) : null); })));
+        } else if (canPick && nos.length) sumHost.appendChild(h("p", { class: "hsub", id: "dg-stays-none", style: "margin:8px 0 0", text: "Nothing stays with your firm." }));
+        go.disabled = canPick && !nos.length;
+      }
+      sum();
+      box.appendChild(sumHost);
+      go.addEventListener("click", function () {
+        var nos = chosen();
+        if (canPick && !nos.length) return;
+        // The gig form opens with this document and these steps chosen; the draft is made there, after the budget
+        gigs.dg = { doc: P.id, nos: canPick ? nos : null, of: steps.length, word: word };
+        gigs.id = null; gigs.newFrom = P.id; gigs.wiz = canPick ? { doc: P.id, steps: nos, stepsDoc: P.id } : { doc: P.id }; gigs.wizKept = null; gigs.pwant = null;
+        tab = "projects"; draw(); window.scrollTo(0, 0);
+      });
+      box.appendChild(h("div", { style: "margin:14px 0 0" }, go, h("p", { class: "hsub", id: "dg-go-say", style: "margin:6px 0 0", text: "Opens the gig draft with these " + word + "s filled in. Nothing is posted yet." })));
+      return box;
+    }
+    // What was read is kept while the page is redrawn; after half a minute it is read again (a gig may have been posted)
+    var fresh = st.gigs && st.steps && Date.now() - (st.at || 0) < 30000;
+    if (st.gigs && st.steps) paint();
+    if (fresh) return box;
+    if (!st.gigs || !st.steps) box.appendChild(h("p", { class: "hsub", role: "status", style: "margin:0", text: "Loading..." }));
+    Promise.all([api.get("/gigs").catch(function () { return null; }), api.get("/gigs/doc-steps?playbook=" + encodeURIComponent(P.id)).catch(function () { return null; })]).then(function (got) {
+      if (lib.dg !== st) return;
+      st.gigs = got[0]; st.steps = got[1]; st.at = Date.now();
+      paint();
+      if (!got[0] || !got[1] || !got[0].ok || !got[1].ok) { st.gigs = null; st.steps = null; }
+    });
+    return box;
+  }
+  // Plan section P: the milestones suggested from the chosen steps, with what "done" looks like for each. Shown on a
+  // draft whose milestones still hold one of the suggested titles. Titles only: no price and no date.
+  function gigMilestoneIdeas(r, g) {
+    var ideas = (r.milestone_ideas || []), have = (g.milestones || []).map(function (m) { return m.title; });
+    if (g.status !== "draft" || !ideas.length || !ideas.some(function (m) { return have.indexOf(m.title) >= 0; })) return null;
+    return h("div", { id: "gig-ms-ideas", style: "margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px" },
+      h("b", { text: "Suggested from the steps you chose" }),
+      h("p", { class: "hsub", style: "margin:2px 0 6px", text: "One milestone for each group of steps. Change the titles in the box above. Titles only: the proposal and the agreement set the amounts and the dates." }),
+      h("ol", { style: "margin:0;padding-left:20px" }, ideas.map(function (m) {
+        return h("li", { class: "gig-ms-idea", style: "margin:0 0 8px" }, h("b", { text: m.title }),
+          h("div", { class: "small", text: "What done looks like: " + m.done }),
+          (m.due || []).map(function (t) { return h("div", { class: "small muted", text: t + "." }); })); })));
   }
   function gigDetails(body, r) {
     var g = r.gig, p = g.public || {}, editable = g.status === "draft" || g.status === "open";
@@ -11556,7 +11707,8 @@
       h("div", { class: "row" }, field("Practice area", f.area, catsOn ? "Only for legal work. Leave empty for bookkeeping, marketing, IT and the like." : ""), field("State", f.state)), field("Usual time", f.timing)));
     step3.appendChild(h("div", { class: "card" }, h("h2", { text: "Budget, deadline and milestones" }),
       h("div", { class: "row" }, field("Budget from ($)", f.bmin), field("Budget to ($)", f.bmax), field("Deadline", f.deadline)),
-      field("Milestones (private)", f.miles, "For example: First version, then Final version. Freelancers see milestones only after you hire them; Dela AI sets the final milestones with the agreement.")));
+      field("Milestones (private)", f.miles, "For example: First version, then Final version. Freelancers see milestones only after you hire them; Dela AI sets the final milestones with the agreement."),
+      gigMilestoneIdeas(r, g)));
     // Step 109c: the gig's checklist, next to its milestones (switch library_checklists)
     var ckCard = r.checklist && r.checklist.full && ckOn() ? ckGigCard(r, g, { miles: f.miles, save: function () { save(); } }) : null;
     if (ckCard) step3.appendChild(ckCard.el);
@@ -19964,18 +20116,23 @@
     if (s.panel === "delegate") {
       var pn = h("section", { class: "dp-panel", id: "dp-panel", "aria-label": "Delegate this document" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Delegate" }), closeBtn()));
       var any = false;
-      if ((me.switches || {}).automate_delegate && P.approved_version && d.type !== "policy") { pn.appendChild(automateCard(P.id)); any = true; }
+      // Plan section P: with the editor workspace on, the "Delegate" tab's content comes first and the other cards
+      // sit under "Other ways to hand this off"
+      var dgTab = ew ? ewDelegate(P, d, edit) : null, dgOthers = h("div", { id: "dg-others", style: "display:flex;flex-direction:column;gap:12px" }), dgHost = dgTab ? dgOthers : pn;
+      if (dgTab) { pn.appendChild(h("div", { class: "card", id: "dg-card" }, dgTab)); any = true; }
+      if ((me.switches || {}).automate_delegate && P.approved_version && d.type !== "policy") { dgHost.appendChild(automateCard(P.id)); any = true; }
       if ((me.switches || {}).team_assignments && me.side === "attorney" && P.approved_version && (d.type === "sop" || d.type === "workflow") && can(3)) {
         var twOpen = h("button", { class: "ghost small", type: "button", id: "tw-assign-open" }, "Assign to your team");
         var twHost = h("div", { id: "tw-assign-host" }, h("div", { class: "card" }, h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, h("span", { class: "grow" }, h("b", { text: "Work for your own team. " }), h("span", { class: "small muted", text: "No gig, no agreement, no payment." })), twOpen)));
         twOpen.addEventListener("click", function () { D.clear(twHost); twHost.appendChild(teamAssignCard(P)); });
-        pn.appendChild(twHost); any = true;
+        dgHost.appendChild(twHost); any = true;
       }
-      if (P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) {
+      if (!dgTab && P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) {
         pn.appendChild(h("div", { class: "card" }, h("b", { text: "Hire a freelancer for this. " }), h("button", { class: "blue small", type: "button", disabled: ck.blocking > 0, onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig")));
         any = true;
       }
-      if ((me.switches || {}).talent_search && canHire() && d.type !== "policy") { pn.appendChild(fitsCard(P.id)); any = true; }
+      if ((me.switches || {}).talent_search && canHire() && d.type !== "policy") { dgHost.appendChild(fitsCard(P.id)); any = true; }
+      if (dgTab && dgOthers.firstChild) { pn.appendChild(h("h3", { id: "dg-others-h", style: "margin:4px 0 0", text: "Other ways to hand this off" })); pn.appendChild(dgOthers); }
       if (!any) pn.appendChild(h("p", { class: "muted", text: P.approved_version ? "Nothing to delegate from this kind of document." : "A document can be delegated once it is approved." }));
       side.appendChild(pn);
     } else if (s.panel === "details") {

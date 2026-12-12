@@ -52,7 +52,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
-  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText } from "./lib/documents/model.ts";
+  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
@@ -4883,13 +4883,28 @@ async function gigDraft(ctx: Ctx) {
   let body = normalize(raw);
   const handoffOn = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "handoff_kit", p_person: s.person_id }).catch(() => false);
   let chosen: number[] | null = null, handoff: GigPart | null = null, handoffPre: Array<{ no: number; label: string }> = [];
+  // Plan section P: what came from the document's "Delegate" tab. The steps the attorney keeps for the attorney are
+  // never handed over on that path; the milestones are suggested from the chosen steps; a part is described as a part.
+  let dropped: number[] = [], ideas: GigMilestoneIdea[] = [], roleCats: string[] = [], partNote = "";
   if (isDoc(raw)) {
     const db = await docUpgradeImages(ctx, normalizeDoc(raw), cur.playbook.org_id);
-    // Step 56: the attorney may hand over only some of the steps
-    if (handoffOn && Array.isArray(ctx.body.steps)) chosen = (ctx.body.steps as unknown[]).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200);
+    // Step 56: the attorney may hand over only some of the steps. By each step's own id (ids win), or by number.
+    const ids = Array.isArray(ctx.body.step_ids) ? (ctx.body.step_ids as unknown[]).map((x) => str(x, 40)).filter(Boolean).slice(0, 200) : null;
+    const byNo = Array.isArray(ctx.body.steps) ? (ctx.body.steps as unknown[]).map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200) : null;
+    if (ids && !handoffOn) return json(ctx, { ok: false, reason: "feature_off" });
+    const byId = ids ? db.steps.map((st, i) => (ids.includes(st.id) ? i + 1 : 0)).filter(Boolean) : [];
+    if (handoffOn && ids) {
+      const want = byId.length ? byId : byNo ?? [];
+      if (!want.length) return json(ctx, { ok: false, reason: "no_steps_chosen" });
+      dropped = want.filter((n) => db.steps[n - 1]?.attorney_decides);
+      chosen = want.filter((n) => !dropped.includes(n));
+      if (!chosen.length) return json(ctx, { ok: false, reason: "attorney_steps_only", dropped_steps: dropped });
+    } else if (handoffOn && byNo) chosen = byNo;
     const part = gigPart(db, chosen);
     if (!part.ok) return json(ctx, { ok: false, reason: part.reason });
     handoff = part;
+    ideas = gigMilestoneIdeas(db, part.nos, normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length);
+    roleCats = [...new Set(part.steps.flatMap(stepDoers).map((r) => db.role_categories[r]?.sub ?? "").filter(Boolean))];
     handoffPre = gigPrereqs(db, part.whole ? null : part.nos).map((x) => ({ no: x.no, label: x.label }));
     const gc = checkDoc(db, await docCtx(ctx, await docFirm(ctx, s), db, cur.playbook.org_id));
     if (gc.blocking > 0) {
@@ -4897,12 +4912,18 @@ async function gigDraft(ctx: Ctx) {
       return json(ctx, { ok: false, reason: "checks_failing", items: gc.items.filter((i) => i.status === "blocking") });
     }
     body = gigLegacy(db, part);
+    // A part is described as a part: what "done" means for these steps, and only the time rules that reach them
+    if (!part.whole) {
+      const lastIdea = ideas.at(-1), word = db.type === "workflow" ? "stages" : "steps";
+      body = normalize({ ...body, deadlines: gigTimingFor(db, part.nos), ...(lastIdea && part.nos.at(-1)! < part.of ? { outcome: lastIdea.done, deliverables: lastIdea.done } : {}) });
+      partNote = "\n\nThis gig hands over only " + word + " " + part.nos.join(", ") + " of the document's " + part.of + " " + word + " (the ones listed above). Describe only this part of the work. The firm keeps the other " + word + ".";
+    }
   }
   let pub = publicFromPlaybook(body), source = "playbook";
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
   if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
-    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
   }
   // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
@@ -4915,10 +4936,15 @@ async function gigDraft(ctx: Ctx) {
   delete pub.categories;
   if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "gig_categories", p_person: s.person_id }).catch(() => false)) {
     const dc = await rpc<string[]>(ctx, "dela_pb_categories", { p_person: s.person_id, p_id: pbId }).catch(() => []) ?? [];
-    if (dc.length) pub.categories = dc;
+    // Plan section P: the categories of the roles that do the chosen steps come first; without one, the document's own
+    const rc = roleCats.length ? await rpc<string[]>(ctx, "dela_gig_categories_clean", { p_keys: roleCats }).catch(() => []) ?? [] : [];
+    if (rc.length) pub.categories = rc;
+    else if (dc.length) pub.categories = dc;
   }
+  // Plan section P: suggested milestones carry titles only (no price, no share, no date)
+  const suggest = ctx.body.suggest_milestones === true && ideas.length > 0;
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_create", { p_person: s.person_id, p: { playbook_id: pbId, request_id: requestId, public: pub,
-    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: [],
+    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title }))) : [],
     kind: ctx.body.kind === "monthly" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "recurring_engagements", p_person: s.person_id }) ? "monthly" : "one_off" } });
   // Steps 56 and 57: keep the chosen steps, and start the list of what the freelancer needs from "Before you start"
   if (r?.ok && !r.duplicate && handoffOn && handoff) {
@@ -4934,7 +4960,8 @@ async function gigDraft(ctx: Ctx) {
     if (!l?.ok) return json(ctx, { ...l, gig_id: r.id ?? r.gig_id });
     r.linked_agreement = linked;
   }
-  return json(ctx, r?.ok ? { ...r, source } : r);
+  return json(ctx, r?.ok ? { ...r, source, ...(suggest ? { milestone_ideas: ideas } : {}),
+    ...(dropped.length ? { dropped_steps: dropped, notice: (dropped.length === 1 ? "Step " + dropped[0] + " stays" : "Steps " + dropped.join(", ") + " stay") + " with the attorney and " + (dropped.length === 1 ? "is" : "are") + " not part of this gig." } : {}) } : r);
 }
 
 // ---------- Step 4d: "✦ Automate or delegate" and "Get set up" (docs/briefs/step-4d-guided-setup-delegate-automate.md) ----------
@@ -5227,7 +5254,7 @@ async function gigDocSteps(ctx: Ctx) {
   const db = normalizeDoc(raw), part = gigPart(db);
   const nc = await rpc<Record<string, any>>(ctx, "dela_doc_newcomer_get", { p_person: s.person_id, p_playbook: pbId }).catch(() => null);
   return json(ctx, { ok: true, on: true, type: db.type, title: db.title, of: db.steps.length, eligible: part.eligible,
-    steps: db.steps.map((st, i) => ({ no: i + 1, text: stripMarks(st.text), role: st.role, attorney_decides: !!st.attorney_decides, eligible: part.eligible.includes(i + 1) })),
+    steps: db.steps.map((st, i) => ({ no: i + 1, id: st.id, text: stripMarks(st.text), stage: stripMarks(st.stage ?? ""), role: st.role, doers: stepDoers(st), attorney_decides: !!st.attorney_decides, eligible: part.eligible.includes(i + 1) })),
     newcomer: nc?.on ? (nc.approved_ready === true ? "ready" : nc.approved_ready === false ? "gaps" : "not_checked") : null });
 }
 // Changing the chosen steps of a draft gig
@@ -5287,6 +5314,8 @@ async function gigGet(ctx: Ctx) {
     else {
       r.gig_part = { steps: part.steps.length, of: db.steps.length, checkpoints: part.checkpoints.length, images: part.images, nos: part.nos, eligible: part.eligible, whole: part.whole,
         prereqs: gigPrereqs(db, part.whole ? null : part.nos).map((x) => ({ no: x.no, text: x.text })) };
+      // Plan section P: what "done" looks like for each suggested milestone, while the gig is a draft
+      if (r.gig?.status === "draft" && part.ok) r.milestone_ideas = gigMilestoneIdeas(db, part.nos, normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length);
       // Step 58: the very object a freelancer gets, so the attorney's preview cannot drift from it
       r.preview = gigDocView(db, part);
     }

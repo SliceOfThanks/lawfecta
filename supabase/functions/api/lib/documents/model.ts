@@ -837,6 +837,52 @@ export function gigPrereqs(b: DocBody, nos?: number[] | null): Array<{ no: numbe
   return out;
 }
 
+// Plan section P ("Delegate" leads to a Flex Gig): the roles that do the work of a step. The step's own role first,
+// then every role marked R in "Who does what".
+export const stepDoers = (st: DocStep): string[] => [...new Set([st.role, ...Object.entries(st.raci ?? {}).filter(([, v]) => String(v ?? "").split(",").includes("R")).map(([r]) => r)]
+  .map((r) => String(r ?? "").trim()).filter(Boolean))];
+// Suggested milestones for a gig that hands over the steps "nos": one per run of chosen steps that follow each other
+// and have the same role. Each has a title, what "done" looks like (from the steps' own words, the quality check and
+// "Done when") and, where a time rule counts from one of its steps, that rule in words. Never a price, an amount or a
+// calendar date, and never a person: the proposal and the agreement set the amounts.
+export type GigMilestoneIdea = { title: string; done: string; due: string[]; nos: number[]; role: string };
+export function gigMilestoneIdeas(b0: DocBody, nos: number[], cap: number): GigMilestoneIdea[] {
+  const b = rolesOnly(plainDoc(b0));
+  const word = b.type === "workflow" ? "stage" : "step", Word = b.type === "workflow" ? "Stage" : "Step";
+  const one = (t: string, max: number) => { const x = String(t ?? "").replace(/\s+/g, " ").trim(); return x.length <= max ? x : x.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:.\s]+$/, "") + "..."; };
+  const picked = [...new Set(nos)].filter((n) => Number.isInteger(n) && n >= 1 && n <= b.steps.length).sort((x, y) => x - y);
+  const groups: Array<{ nos: number[]; role: string }> = [];
+  for (const n of picked) {
+    const role = stepDoers(b.steps[n - 1])[0] ?? "", g = groups.at(-1);
+    if (g && g.role === role && g.nos.at(-1) === n - 1) g.nos.push(n); else groups.push({ nos: [n], role });
+  }
+  // More groups than a gig may hold milestones: the last ones are joined
+  while (groups.length > Math.max(1, cap)) { const last = groups.pop()!, prev = groups.at(-1)!; prev.nos.push(...last.nos); if (prev.role !== last.role) prev.role = ""; }
+  const span = (g: number[]) => g.length === 1 ? Word + " " + g[0] : g.every((n, i) => i === 0 || n === g[i - 1] + 1) ? Word + "s " + g[0] + " to " + g.at(-1)
+    : Word + "s " + g.slice(0, -1).join(", ") + " and " + g.at(-1);
+  const end = (t: string) => /[.!?]$/.test(t) ? t : t + ".";
+  return groups.map((g, gi) => {
+    const first = b.steps[g.nos[0] - 1], lastNo = g.nos.at(-1)!, last = b.steps[lastNo - 1], final = gi === groups.length - 1;
+    const done = [last.handoff ? "Handed on: " + end(one(last.handoff, 200)) : Word + " " + lastNo + " is finished: " + end(one(last.stage && b.type === "workflow" ? last.stage + ": " + last.text : last.text, 200)),
+      final && b.quality_check.length ? "Quality check: " + end(one(b.quality_check.map((q) => q.replace(/[.\s]+$/, "")).join("; "), 300)) : "",
+      final && lastNo === b.steps.length && b.done_when ? "Done when: " + end(one(b.done_when, 200)) : ""].filter(Boolean).join(" ");
+    const due = b.time_rules.map((r) => {
+      const no = r.after.kind === "step" ? b.steps.findIndex((st) => st.id === r.after.step) + 1 : 0;
+      if (!no || !g.nos.includes(no)) return "";
+      const when = r.unit === "same_day" ? "Due the same day as " + word + " " + no : r.unit && r.amount ? "Due " + r.amount + " " + UNIT_WORDS[r.unit][r.amount === 1 ? 0 : 1] + " after " + word + " " + no : "";
+      return when ? one(when + (r.do ? ": " + r.do.replace(/[.\s]+$/, "") : "") + (r.hard ? " (hard deadline)" : ""), 240) : "";
+    }).filter(Boolean);
+    return { title: one(span(g.nos) + ": " + one(b.type === "workflow" && first.stage ? first.stage : first.text, 70), 120), done, due, nos: g.nos, role: g.role };
+  });
+}
+// The time rules that still mean something to a gig for the steps "nos": a rule that counts from a step the firm keeps
+// is left out
+export function gigTimingFor(b0: DocBody, nos: number[]): string {
+  const b = rolesOnly(plainDoc(b0));
+  if (!b.time_rules.length) return b.timing;
+  return b.time_rules.filter((r) => r.after.kind !== "step" || nos.includes(b.steps.findIndex((st) => st.id === r.after.step) + 1)).map((r) => timeRuleSentence(r, b)).filter(Boolean).join("\n").slice(0, 1200);
+}
+
 // ---------- Exports ----------
 export type Change = { at: string; what: string; by: string; approved_by: string };
 export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
