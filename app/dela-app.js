@@ -19070,6 +19070,71 @@
   var DP_DECISIONS = { word: "decision point", add: "a decision point", attorney: true, blank: { if: "", then: "", attorney_decides: false, escalate_to: "" }, cols: [["if", "If", "What happens"], ["then", "Then", "What to do"], ["escalate_to", "Escalate to (role)", "A role"]] };
   var DP_LINKS = { word: "link", add: "a link", blank: { label: "", url: "" }, cols: [["label", "Link", "Template, form, policy or SOP"], ["url", "Address", "https:// or a document ID such as INT-01"]] };
   var DP_ESCALATION = { word: "escalation", add: "an escalation", blank: { issue: "", decider_role: "", how_fast: "" }, cols: [["issue", "Issue", "What comes up"], ["decider_role", "Who decides (role)", "A role"], ["how_fast", "How fast", "For example the same day"]] };
+  // Step 119h (V): each decision is its own card, numbered, with three labeled rows ("If", "Then", "Escalate to"), its
+  // own "The attorney decides this" line inside the border and a "..." menu like a step's. What is saved is unchanged:
+  // if, then, attorney_decides and escalate_to. Someone who only reads sees each card as one sentence.
+  function dpDecisions(d, ro) {
+    var arr = d.decisions || (d.decisions = []), box = h("div", { class: "dp-rows dp-decs", id: "dp-rows-decisions" });
+    var sel = function (i) { return '.dp-dec[data-i="' + i + '"]'; };
+    var cut = function (t) { t = String(t || "").trim(); while (t && ".,;:".indexOf(t.charAt(t.length - 1)) >= 0) t = t.slice(0, -1).trim(); return t; };
+    arr.forEach(function (x, i) {
+      var n = i + 1, card = h("div", { class: "dp-dec", "data-i": String(i), role: "group", "aria-label": "Decision " + n });
+      var mark = h("span", { class: "badge bad dp-dec-mark", text: "Attorney decides" });
+      var head = h("div", { class: "dp-dec-top" }, h("span", { class: "dp-dec-n", text: "Decision " + n }));
+      var showMark = function () { if (x.attorney_decides) head.insertBefore(mark, head.children[1] || null); else mark.remove(); };
+      card.appendChild(head);
+      if (ro) {
+        showMark();
+        var iff = cut(x.if), then = String(x.then || "").trim(), to = cut(x.escalate_to);
+        if (iff.toLowerCase().indexOf("if ") === 0) iff = iff.slice(3).trim();
+        var line = h("p", { class: "dp-t dp-dec-read" });
+        if (iff) { line.appendChild(h("b", { text: "If " })); line.appendChild(document.createTextNode(iff + (then ? ", " : "."))); }
+        if (then) { line.appendChild(h("b", { text: iff ? "then " : "Then " })); line.appendChild(document.createTextNode(then + (".!?".indexOf(then.charAt(then.length - 1)) >= 0 ? "" : "."))); }
+        if (to) { line.appendChild(document.createTextNode(" ")); line.appendChild(h("b", { text: "Escalate to: " })); line.appendChild(document.createTextNode(to + ".")); }
+        card.appendChild(line);
+        box.appendChild(card);
+        return;
+      }
+      var move = function (to) { var y = arr.splice(i, 1)[0]; arr.splice(to, 0, y); dpStill(sel(i), dpChanged, sel(to)); dwSay("Decision moved to place " + (to + 1) + "."); };
+      head.appendChild(dpMenu("More actions for decision " + n, [
+        { text: "Move up", off: i === 0, run: function () { move(i - 1); } },
+        { text: "Move down", off: i === arr.length - 1, run: function () { move(i + 1); } },
+        { text: "Delete decision", bad: true, run: function (back) {
+          dpAsk("Delete decision " + n + "?", "Delete decision", back, function () {
+            // The next card takes its place on the screen; when the last one goes, the one before stays where it is
+            var keep = i < arr.length - 1 ? sel(i) : i > 0 ? sel(i - 1) : "#dp-rows-decisions";
+            arr.splice(i, 1); dpStill(keep, dpChanged);
+          });
+        } }], card));
+      showMark();
+      // "Escalate to" lists the document's roles. A role typed earlier that is not in the list stays as a choice.
+      var role = h("select", { class: "dp-dec-role", "aria-label": "Escalate to, decision " + n });
+      var fill = function () {
+        var cur = String(x.escalate_to || ""), list = (d.roles || []).filter(function (r) { return !!r; });
+        if (cur && list.indexOf(cur) < 0) list = list.concat([cur]);
+        D.clear(role);
+        role.appendChild(h("option", { value: "", text: "Choose a role" }));
+        list.forEach(function (r) { role.appendChild(h("option", { value: r, text: r })); });
+        role.value = cur;
+      };
+      fill();
+      // The roles may have been changed higher up on the page since this card was drawn
+      role.addEventListener("focus", fill);
+      role.addEventListener("change", function () { x.escalate_to = role.value; dpTouch(); });
+      var pair = function (label, node) { return h("div", { class: "dp-dec-row" }, h("span", { class: "dp-dec-l", text: label }), node); };
+      card.appendChild(h("div", { class: "dp-dec-rows" },
+        pair("If", dpText(x, "if", "If, decision " + n, { ph: "What happens" })),
+        pair("Then", dpText(x, "then", "Then, decision " + n, { ph: "What to do" })),
+        pair("Escalate to", role)));
+      var ad = h("input", { type: "checkbox", checked: !!x.attorney_decides, "aria-label": "The attorney decides this, decision " + n });
+      ad.addEventListener("change", function () { x.attorney_decides = ad.checked; showMark(); dpTouch(); });
+      card.appendChild(h("label", { class: "dp-dec-ck" }, ad, h("span", { text: "The attorney decides this" })));
+      box.appendChild(card);
+    });
+    if (ro && !arr.length) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
+    if (!ro) box.appendChild(h("button", { class: "ghost small dp-row-add", type: "button", onclick: function () { arr.push(JSON.parse(JSON.stringify(DP_DECISIONS.blank))); lib.dp.focusRow = "decisions"; dpChanged(); } }, "+ Add a decision"));
+    return box;
+  }
   function dpRowsOf(d, key, spec, ro) { var o = {}; Object.keys(spec).forEach(function (k) { o[k] = spec[k]; }); o.ro = ro; return dpRows(d, key, o); }
   function dpSec(title, kids, id) { var x = h("section", { class: "dp-sec", id: id || null }, h("h2", { class: "dp-h", text: title })); (kids || []).forEach(function (k) { if (k) x.appendChild(k); }); return x; }
   function dpPair(label, node) { return h("div", { class: "dp-pair" }, h("span", { class: "dp-pair-l", text: label }), node); }
@@ -19094,7 +19159,7 @@
       box.appendChild(h("p", { class: "notice", role: "note", id: "basis-summary" },
         (nProp ? nProp + (nProp === 1 ? " " + word + " is" : " " + word + "s are") + " Dela AI's own suggestion that nobody at the firm has confirmed. " : "") +
         (nUnk ? nUnk + (nUnk === 1 ? " " + word + " has" : " " + word + "s have") + " something Dela AI could not know. " : "") +
-        (ro ? "Each one carries a tag." : "Read each one. Changing its words, or clicking \"Confirm\" on it, confirms it."), all));
+        (ro ? "Each one carries a tag." : "Read each one. Changing its words, or clicking \"Yes, it is right\" or \"Confirm this " + word + "\" under it, confirms it."), all));
     }
     var add = function (at) {
       if (ro) return null;
@@ -19110,8 +19175,7 @@
       var textEl = dpText(st, "text", Word + " " + n, { multi: true, rich: true, ro: ro, cls: "dp-step-text", ph: "Describe one action, starting with a verb", onInput: function () {
         if (st.basis === "proposed" || st.basis === "unknown") {
           st.basis = "said";
-          var tg = c.querySelector(".basis-tag"); if (tg) { tg.textContent = BASIS.said[0]; tg.className = "badge basis-tag ready"; }
-          var cf = c.querySelector(".dp-confirm"); if (cf) cf.remove();
+          fillBasis();
           var bs = c.querySelector(".basis-sel"); if (bs) bs.value = "said";
         }
       } });
@@ -19142,7 +19206,7 @@
       // Drawn again in place when "Details" opens or closes, so what was set there shows as tags without a new page
       var fillTags = function () {
         D.clear(tags);
-        var showBasis = st.basis && BASIS[st.basis] && (st.basis === "proposed" || st.basis === "unknown" || !!s.open[i]);
+        var showBasis = ro && st.basis && BASIS[st.basis] && (st.basis === "proposed" || st.basis === "unknown");
         if (st.attorney_decides) tags.appendChild(h("span", { class: "badge bad", text: "Attorney decides" }));
         if (st.role) tags.appendChild(h("span", { class: "dp-tag", text: st.role }));
         if (st.system) tags.appendChild(h("span", { class: "dp-tag", text: st.system }));
@@ -19154,38 +19218,62 @@
         if (showBasis) tags.appendChild(h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }));
         // Step 96b-2: a step that follows a tool's help page links to it
         if (st.source_url || st.source_label) tags.appendChild(sourceTag(st, word + " " + n));
-        if (!ro && (st.basis === "proposed" || st.basis === "unknown")) tags.appendChild(h("button", { class: "linkish dp-confirm", type: "button", "aria-label": "Confirm " + word + " " + n, onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, "Confirm"));
       };
       fillTags();
-      var tools = ro ? null : h("div", { class: "dp-tools" },
-        h("button", { class: "linkish dp-det", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { setOpen(!s.open[i]); } }, open ? "Hide details" : "Details"),
-        slot && imagesOn(d) ? addImageButton(slot, word + " " + n) : null,
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Move " + word + " " + n + " up", disabled: i === 0, onclick: function () { dpMoveStep(d, i, i - 1); } }, "↑"),
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Move " + word + " " + n + " down", disabled: i === d.steps.length - 1, onclick: function () { dpMoveStep(d, i, i + 1); } }, "↓"),
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Remove " + word + " " + n, onclick: function (e) {
-          var b = e.currentTarget;
-          if (st.text || st.images.length) {
-            if (b.getAttribute("data-sure") !== "1") {
-              b.setAttribute("data-sure", "1"); b.textContent = "Remove?"; b.classList.add("sure");
-              setTimeout(function () { if (b.isConnected) { b.removeAttribute("data-sure"); b.textContent = "✕"; b.classList.remove("sure"); } }, 4000);
-              return;
-            }
-          }
-          // The next one takes its place on the screen (the one before, when the last is removed)
-          d.steps.splice(i, 1); s.open = {}; dpStill(dpStepSel(i), dpChanged, dpStepSel(Math.max(0, Math.min(i, d.steps.length - 1))));
-        } }, "✕"));
+      // Step 119h (S): where the step comes from is one plain line at the bottom of the step, in the same place on
+      // every step. A suggestion or a step nobody confirmed asks its question; a confirmed one shows a small tick.
+      var basis = h("div", { class: "dp-basis" });
+      var fillBasis = function () {
+        D.clear(basis); basis.className = "dp-basis";
+        var b = st.basis, done = b === "said" || b === "source";
+        if (done && (!ro || nProp || nUnk)) { basis.classList.add("ok"); basis.appendChild(h("span", { class: "dp-basis-ok" }, icon("check"), h("span", { text: "Confirmed" }))); }
+        if (ro || (b !== "proposed" && b !== "unknown")) return;
+        basis.classList.add("ask");
+        basis.appendChild(h("span", { class: "dp-basis-t", text: b === "proposed" ? "Dela AI wrote this " + word + ". Is it right?" : "Nobody has confirmed this " + word + " yet." }));
+        var yes = b === "proposed" ? "Yes, it is right" : "Confirm this " + word;
+        basis.appendChild(h("button", { class: "ghost small dp-confirm", type: "button", "aria-label": yes + " (" + word + " " + n + ")", onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, yes));
+        basis.appendChild(h("button", { class: "linkish dp-change", type: "button", "aria-label": "Change it (" + word + " " + n + ")", onclick: function () { dpCursorEnd(textEl); } }, "Change it"));
+      };
+      fillBasis();
+      // Step 119h (S): one toolbar at the right end of the step's top line, all in one quiet style. "Details" opens in
+      // place, "Add image" picks a picture, and the rare actions sit behind "..." with words.
+      var imgB = !ro && slot && imagesOn(d) ? addImageButton(slot, word + " " + n) : null;
+      if (imgB) { imgB.className = "dp-tb img-add"; imgB.title = "Add image"; D.clear(imgB); imgB.appendChild(icon("image")); }
+      var tools = ro ? null : h("div", { class: "dp-tools", role: "toolbar", "aria-label": "Tools for " + word + " " + n },
+        h("button", { class: "dp-tb dp-det", type: "button", title: "Details", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { setOpen(!s.open[i]); } }, h("span", { text: "Details" }), h("span", { class: "dp-det-a", "aria-hidden": "true" }, icon("down"))),
+        imgB,
+        dpMenu("More actions for " + word + " " + n, [
+          { text: "Move up", off: i === 0, run: function () { dpMoveStep(d, i, i - 1); } },
+          { text: "Move down", off: i === d.steps.length - 1, run: function () { dpMoveStep(d, i, i + 1); } },
+          // The copy sits right after the step and counts as written by a person
+          { text: "Duplicate " + word, run: function () {
+            var copy = JSON.parse(JSON.stringify(st)); copy.basis = "said";
+            d.steps.splice(i + 1, 0, copy); s.open = {}; dpStill(dpStepSel(i), dpChanged);
+            dwSay(Word + " " + n + " was copied. The copy is " + word + " " + (n + 1) + ".");
+          } },
+          { text: "Delete " + word, bad: true, run: function (back) {
+            dpAsk("Delete " + word + " " + n + "?", "Delete " + word, back, function () {
+              // The next one takes its place on the screen (the one before, when the last is removed)
+              d.steps.splice(i, 1); s.open = {}; dpStill(dpStepSel(i), dpChanged, dpStepSel(Math.max(0, Math.min(i, d.steps.length - 1))));
+            });
+          } }], c));
+      if (open && !ro) c.classList.add("dp-open");
       var body = h("div", { class: "dp-step-b" },
-        wf ? dpText(st, "stage", "Stage name " + n, { ro: ro, cls: "dp-stage", ph: "Name this stage" }) : null,
-        textEl, h("div", { class: "dp-meta" }, tags, tools));
+        h("div", { class: "dp-step-top" }, h("div", { class: "dp-step-main" }, wf ? dpText(st, "stage", "Stage name " + n, { ro: ro, cls: "dp-stage", ph: "Name this stage" }) : null, textEl), tools),
+        tags);
       // "Details" opens and closes in place under its step: nothing else on the page is drawn again
       var setOpen = function (on) {
         s.open[i] = !!on;
+        // The step keeps its place on the screen, whatever the browser would do with the room the form frees
+        var still = dpHold(function () { return c; });
         var was = body.querySelector(".dp-details"), btn = body.querySelector(".dp-det");
         if (was) was.remove();
-        if (on) body.insertBefore(details(), slot ? slot.el : null);
-        if (btn) { btn.textContent = on ? "Hide details" : "Details"; btn.setAttribute("aria-expanded", on ? "true" : "false"); }
+        if (on) body.insertBefore(details(), slot ? slot.el : basis);
+        c.classList.toggle("dp-open", !!on);
+        if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
         fillTags();
         if (!on && btn) { try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); } }
+        still();
       };
       var details = function () {
         var basisSel = h("select", { "aria-label": "Where " + word + " " + n + " comes from", class: "basis-sel" }, [["", "Not labeled"], ["said", BASIS.said[0]], ["source", BASIS.source[0]], ["proposed", BASIS.proposed[0]], ["unknown", BASIS.unknown[0]]].map(function (o2) { return h("option", { value: o2[0], text: o2[1], selected: (st.basis || "") === o2[0] }); }));
@@ -19196,17 +19284,21 @@
         ad.addEventListener("change", function () { st.attorney_decides = ad.checked; if (ad.checked) st.not_judgment = false; dpStill(dpStepSel(i), dpChanged); });
         var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, "aria-label": "Not a judgment step, " + word + " " + n });
         nj.addEventListener("change", function () { st.not_judgment = nj.checked; });
+        var wide = function (x) { if (x) x.classList.add("wide"); return x; };
         return h("div", { class: "dp-details", role: "group", "aria-label": "Details of " + word + " " + n },
-          h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
-          wf ? h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {})), field("Target time", tIn(st, "target_time", "Target time " + n, {})), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" }))) : h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
-          h("div", { class: "row", style: "flex-wrap:wrap" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
+          field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})),
+          wide(field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
+          wf ? wide(field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {}))) : wide(field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
+          wf ? field("Target time", tIn(st, "target_time", "Target time " + n, {})) : null, wf ? field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" })) : null,
+          h("div", { class: "dp-details-ck wide" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
             st.attorney_decides ? null : h("label", { style: "display:flex;gap:6px;font-weight:400" }, nj, h("span", { text: "Not a judgment step" }))),
-          ruleFields(st, "rule", false),
+          wide(ruleFields(st, "rule", false)),
           field("Where this " + word + " comes from", basisSel),
-          h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { setOpen(false); } }, "Done")));
+          h("div", { class: "row wide dp-details-end" }, h("button", { class: "ghost small", type: "button", onclick: function () { setOpen(false); } }, "Done")));
       };
       if (open && !ro) body.appendChild(details());
       if (slot) { body.appendChild(slot.el); if (!ro && imagesOn(d)) slot.wire(c); }
+      body.appendChild(basis);
       c.appendChild(h("div", { class: "dp-step-n" }, handle, h("span", { class: "dp-num", "aria-hidden": "true", text: String(n) })));
       c.appendChild(body);
       var a = add(i); if (a) box.appendChild(a);
@@ -19223,6 +19315,59 @@
     // The screen follows the step that moved
     dpStill(dpStepSel(from), dpChanged, dpStepSel(to));
     dwSay((d.type === "workflow" ? "Stage" : "Step") + " moved to place " + (to + 1) + ".");
+  }
+  // Step 119h (S, V): the "..." menu of a step or a decision. The rare actions, each with its words. The arrow keys move
+  // between them, Escape closes the menu and gives the button the focus back. `host` (the step or the card) carries the
+  // class "dp-menu-on" while it is open, so its tools stay in view. An action gets a function that puts the focus back.
+  function dpMenu(label, items, host) {
+    var wrap = h("span", { class: "dp-menu-box" }), pop = null;
+    var b = h("button", { class: "dp-tb dp-more", type: "button", title: "More actions", "aria-label": label, "aria-haspopup": "menu", "aria-expanded": "false" }, icon("more"));
+    var back = function () { if (b.isConnected) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } };
+    var out = function (e) { var t = e.composedPath ? e.composedPath()[0] : e.target; if (pop && !wrap.contains(t)) close(false); };
+    var close = function (focus) {
+      if (!pop) return;
+      pop.remove(); pop = null; b.setAttribute("aria-expanded", "false");
+      if (host) host.classList.remove("dp-menu-on");
+      document.removeEventListener("pointerdown", out, true);
+      if (focus) back();
+    };
+    var openMenu = function () {
+      pop = h("div", { class: "dp-menu", role: "menu", "aria-label": label });
+      items.forEach(function (it) {
+        pop.appendChild(h("button", { class: "dp-menu-i" + (it.bad ? " bad" : ""), type: "button", role: "menuitem", disabled: !!it.off, onclick: function () { close(true); it.run(back); } }, it.text));
+      });
+      pop.addEventListener("keydown", function (e) {
+        var list = [].slice.call(pop.querySelectorAll(".dp-menu-i:not([disabled])")), at = list.indexOf(dwRoot().activeElement);
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var nx = list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]; if (nx) nx.focus(); }
+        else if (e.key === "Home" || e.key === "End") { e.preventDefault(); var ed = list[e.key === "Home" ? 0 : list.length - 1]; if (ed) ed.focus(); }
+        else if (e.key === "Tab") close(false);
+      });
+      wrap.appendChild(pop); b.setAttribute("aria-expanded", "true");
+      if (host) host.classList.add("dp-menu-on");
+      document.addEventListener("pointerdown", out, true);
+      var first = pop.querySelector(".dp-menu-i:not([disabled])"); if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+    };
+    b.addEventListener("click", function () { if (pop) close(true); else openMenu(); });
+    b.addEventListener("keydown", function (e) { if (e.key === "ArrowDown" && !pop) { e.preventDefault(); openMenu(); } });
+    wrap.appendChild(b);
+    return wrap;
+  }
+  // A question before something is deleted: "Cancel" has the focus, Escape and "Cancel" change nothing
+  function dpAsk(title, yesWord, back, yes) {
+    var m = modal(title);
+    m.body.appendChild(h("p", { text: "It stays in older versions of this document." }));
+    var no = h("button", { class: "ghost", type: "button", onclick: function () { m.close(); if (back) back(); } }, "Cancel");
+    m.foot.appendChild(no);
+    m.foot.appendChild(h("button", { class: "danger", type: "button", onclick: function () { m.close(); yes(); } }, yesWord));
+    m.box.addEventListener("keydown", function (e) { if (e.key === "Escape" && back) back(); });
+    try { no.focus({ preventScroll: true }); } catch (e) { no.focus(); }
+  }
+  // Puts the cursor at the end of a text that is typed in place
+  function dpCursorEnd(el) {
+    if (!el) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    try { var sel = fmtSel(), rg = document.createRange(); rg.selectNodeContents(el); rg.collapse(false); sel.removeAllRanges(); sel.addRange(rg); } catch (e2) { /* the focus is enough */ }
   }
   // Step 119h (Q): a small action inside the document must not make the page jump. dpHold notes where one thing is on
   // the screen (a selector inside the Library area, or a function that finds it) and gives back a function that, after
@@ -19257,7 +19402,7 @@
     }
     // So does a decision point, an escalation or a link that was just added (step 80c)
     if (lib.dp && lib.dp.focusRow) {
-      var rows = libEl.querySelectorAll("#dp-rows-" + lib.dp.focusRow + " .dp-row"), firstT = rows.length ? rows[rows.length - 1].querySelector(".dp-t") : null;
+      var rows = libEl.querySelectorAll("#dp-rows-" + lib.dp.focusRow + " .dp-row, #dp-rows-" + lib.dp.focusRow + " .dp-dec"), firstT = rows.length ? rows[rows.length - 1].querySelector(".dp-t") : null;
       lib.dp.focusRow = null;
       if (firstT) { firstT.focus(); return; }
     }
@@ -19287,7 +19432,7 @@
       page.appendChild(dpSec("Steps", [dpSteps(d, ro),
         helper("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
           { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; dpChanged(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } })], "dp-steps-sec"));
-      page.appendChild(dpSec("Decision points and escalation", [dpRowsOf(d, "decisions", DP_DECISIONS, ro)]));
+      page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
       page.appendChild(dpSec("Timing", [dpText(d, "timing", "Timing", { multi: true, rich: true, ro: ro, ph: "How long it should take, or the deadline" }), dpRule(d, ro)]));
       page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by (role)", dpText(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro, ph: "A role" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
@@ -19298,7 +19443,7 @@
       var chart = dpImages(d, "chart", "Swimlane chart", ro);
       if (chart) page.appendChild(dpSec("Swimlane chart", [ro ? null : h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
       page.appendChild(dpSec("Stages, handoffs, target times and linked SOPs", [dpSteps(d, ro)], "dp-steps-sec"));
-      page.appendChild(dpSec("Decision points", [dpRowsOf(d, "decisions", DP_DECISIONS, ro)]));
+      page.appendChild(dpSec("Decision points", [dpDecisions(d, ro)]));
     } else if (d.type === "playbook") {
       page.appendChild(dpSec("Situations covered", [dpList(d, "situations", "Situations covered", { ro: ro })]));
       page.appendChild(dpSec("Guiding principles", [dpList(d, "principles", "Guiding principles", { ro: ro })]));

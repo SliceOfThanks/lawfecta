@@ -425,7 +425,9 @@ async function makeMember(bd, side, plan) {
       ok(!st.open && st.tags.includes("Clio Manage"), "Details opens the step's boxes; what was set shows as a tag when it closes: " + JSON.stringify(st.tags));
       ok(st.tags.includes("Handoff: The search results, in the matter notes, for the Attorney"), "Fix step 102: an SOP step's hand-on is typed under Details and shows as a tag: " + JSON.stringify(st.tags));
       // Steps move by button and by dragging
-      await dela(p).getByRole("button", { name: "Move step 1 down" }).click();
+      // (step 119h S: the rare actions of a step sit behind its "..." menu)
+      await dela(p).getByRole("button", { name: "More actions for step 1", exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Move down", exact: true }).click();
       ok((await dela(p).getByRole("textbox", { name: "Step 1", exact: true }).innerText()).trim() === was2.trim(), "Move down swaps a step with the next one");
       await sr(p, `const steps = r.querySelectorAll(".dp-step"), h = steps[1].querySelector(".dp-handle"), dt = new DataTransfer();
         h.dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true }));
@@ -440,9 +442,10 @@ async function makeMember(bd, side, plan) {
       await added.waitFor();
       ok(await sr(p, `return (r.activeElement || {}).getAttribute && r.activeElement.getAttribute("aria-label")`) === "Step " + (nSteps + 1), "a new step is ready to type in");
       await added.fill("Tell the attorney the result.");
-      await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).click();
-      ok((await dela(p).locator(".dp-step").count()) === nSteps + 1 && (await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).innerText()) === "Remove?", "removing a step with text asks once");
-      await dela(p).getByRole("button", { name: "Remove step " + (nSteps + 1) }).click();
+      await dela(p).getByRole("button", { name: "More actions for step " + (nSteps + 1), exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Delete step", exact: true }).click();
+      ok((await dela(p).locator(".dp-step").count()) === nSteps + 1 && (await dela(p).locator(".dela-modal").getAttribute("aria-label")) === "Delete step " + (nSteps + 1) + "?", "removing a step with text asks once");
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Delete step", exact: true }).click();
       ok((await dela(p).locator(".dp-step").count()) === nSteps, "the second click removes it");
       // A list: Enter adds a line, Backspace on an empty line removes it
       const l1 = dela(p).getByRole("textbox", { name: "Before you start, line 1", exact: true });
@@ -619,21 +622,24 @@ async function makeMember(bd, side, plan) {
         await saved(p);
       }
       // ---------- Step 80c: decision points and related links are lines on the page, typed in place ----------
-      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-rows-related_links input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-row").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
+      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-rows-related_links input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
       ok(st.boxes === 0 && st.links, "decision points and related links are no longer boxes inside the page");
       const nD = st.rows + 1;
       await dela(p).locator("#dp-rows-decisions .dp-row-add").click();
-      ok(await sr(p, `const el = r.activeElement; return !!el && el.getAttribute("aria-label") === "If, decision point " + a[0]`, [nD]), "\"+ Add a decision point\" adds a line and puts the cursor in it");
+      ok(await sr(p, `const el = r.activeElement; return !!el && el.getAttribute("aria-label") === "If, decision " + a[0]`, [nD]), "\"+ Add a decision\" adds a card and puts the cursor in it");
       await p.keyboard.type("the fee is unusual");
-      await dela(p).getByRole("textbox", { name: "Then, decision point " + nD, exact: true }).fill("Stop and ask the attorney.");
-      await dela(p).getByLabel("Attorney decides, decision point " + nD).check();
+      await dela(p).getByRole("textbox", { name: "Then, decision " + nD, exact: true }).fill("Stop and ask the attorney.");
+      await dela(p).getByLabel("The attorney decides this, decision " + nD).check();
       await saved(p);
       let kept80c = (await sql("select body->'decisions' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
       ok(kept80c.length === nD && kept80c[nD - 1].if === "the fee is unusual" && kept80c[nD - 1].then === "Stop and ask the attorney." && kept80c[nD - 1].attorney_decides === true, "what is typed into a decision point is kept: " + JSON.stringify(kept80c[nD - 1]));
-      await dela(p).getByRole("button", { name: "Remove decision point " + nD, exact: true }).click();
+      // (step 119h V: a decision is deleted from its "..." menu, after a question)
+      await dela(p).getByRole("button", { name: "More actions for decision " + nD, exact: true }).click();
+      await dela(p).getByRole("menuitem", { name: "Delete decision", exact: true }).click();
+      await dela(p).locator(".dela-modal").getByRole("button", { name: "Delete decision", exact: true }).click();
       await saved(p);
       kept80c = (await sql("select body->'decisions' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
-      ok(kept80c.length === nD - 1, "the small X removes a decision point");
+      ok(kept80c.length === nD - 1, "\"Delete decision\" removes a decision point");
       // The court rule under Timing shows its boxes only when asked for
       ok((await dela(p).locator("#dp-rule-open").count()) === 1 && (await dela(p).locator('.dp-page input[aria-label="Rule or statute"]').count()) === 0, "with no court rule set, Timing shows one button and no boxes");
       await dela(p).locator("#dp-rule-open").click();
