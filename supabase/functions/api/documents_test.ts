@@ -619,7 +619,10 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     const ra = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-1", audience: "Paralegal", auto: true })).body;
     assertEquals([ra.ok, ra.review.runs, ra.review.auto, prompts.length], [true, 1, true, sentBefore], "an automatic review of text already reviewed makes no AI call and no new run");
     assertEquals((await call("POST", "/documents/review-auto", att.token, { on: false })).body, { ok: true, auto: false });
-    assertEquals((await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-2", audience: "Paralegal", auto: true })).body.review.auto, false, "the switch is off for this person after they turn it off");
+    const runsOff = (await one("select count(*)::int n from doc_independent_reviews where playbook_id = '" + sop + "'")).n;
+    assertEquals([(await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-2", audience: "Someone else entirely", auto: true })).body, prompts.length, (await one("select count(*)::int n from doc_independent_reviews where playbook_id = '" + sop + "'")).n],
+      [{ ok: false, reason: "auto_off" }, sentBefore, runsOff], "with the person's switch off the server refuses an automatic review, even of words not reviewed yet: no AI call, no new run");
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.auto, false, "the switch is off for this person after they turn it off");
     assertEquals((await call("POST", "/documents/review-auto", other.token, { on: true })).body.ok, true, "each person has their own switch");
     assertEquals((await call("POST", "/documents/review-auto", att.token, { on: true })).body, { ok: true, auto: true });
 

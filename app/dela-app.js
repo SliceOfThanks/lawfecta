@@ -19529,10 +19529,17 @@
     api.post("/documents/review", { id: P.id, audience: L ? L.audience || "" : "", request_id: newId(), auto: true }).then(function (r) {
       lib.rvBusy = false;
       if (r && r.ok && r.review) { lib.rvGot = { key: key, review: r.review }; if (here()) lib.pb.review = r.review; }
+      else if (r && r.reason === "auto_off") { if (here() && lib.pb.review) lib.pb.review.auto = false; }
       else { lib.rvNoteFor = P.id; lib.rvNote = "The automatic review did not run: " + failText(r || {}) + " Nothing was used."; }
       if (here()) rvPaint();
       loadUsage();
-    }).catch(function () { lib.rvBusy = false; lib.rvNoteFor = P.id; lib.rvNote = "The automatic review could not run. Use \"Run review\" on the \"Review\" tab."; if (here()) rvPaint(); });
+    }).catch(function () {
+      // AI review of step 119g (payments 1): the review may have finished on the server. The page does not send the
+      // person to "Run review" (a second action for the same words); the next visit asks again and gets the saved one.
+      lib.rvBusy = false; lib.rvNoteFor = P.id; lib.rvNote = "The connection dropped during the automatic review. Open the document again to see its result.";
+      if (ewOn()) delete lib.rvTried[key];
+      if (here()) rvPaint();
+    });
   }
   // The score card and the "Review" tab show the new state without drawing the document again (typing is not disturbed)
   function rvPaint() {

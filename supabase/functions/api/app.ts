@@ -2756,6 +2756,9 @@ async function docReview(ctx: Ctx) {
   // from what was saved: no second AI call and no second DELA action
   const before = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id });
   if (before?.latest && before.latest.request_id === requestId) return await done("");
+  // AI review of step 119g (tests 1): the person's "Automatic review" switch is checked here too, so a second tab that
+  // still thinks it is on cannot spend an action the person turned off. No AI call and no DELA action.
+  if (ctx.body.auto === true && !await rpc<boolean>(ctx, "dela_review_auto", { p_person: s.person_id })) return json(ctx, { ok: false, reason: "auto_off" });
   // Step 119g: an automatic review of text that was already reviewed (a save that changed nothing the reviewer reads)
   // is answered from that review: no AI call and no DELA action
   if (ctx.body.auto === true && before?.latest && before.latest.digest === digest && before.latest.status !== "incomplete") return await done("");
