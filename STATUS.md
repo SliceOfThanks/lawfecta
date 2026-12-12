@@ -7,6 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Second fixes to steps 118a and 119c, 2026-12-12: LIVE as 43988fc6 (api 227, health ok), switches unchanged ("staff"; the score switch off)
+- Released 2026-12-12 04:17 UTC from branch claude/kind-hawking-94js0v on top of 79bfab5f. No migration. GitHub Tests passed on the exact commit 43988fc6 (run 48927151008).
+- From Stacey's check of 2026-12-12 (11 pass, 10 fail of 21): the card "Your playbook so far" keeps the parts it had (steadyBuild); "skip the questions" gets a fixed reply pointing to "Generate playbook now", with no AI call and no action used (wantsNow); a suggestion from the document chat is kept to the sections the document shows (keepUnshown), and one with no section shows as a card above the first section.
+- Not rechecked on the site yet: the recheck is part of docs/tests/step-119e-editor-and-recheck-chatgpt-prompt.md, sent with step 119e. Rollback: switch code and api back to 79bfab5f.
+
 ## Step 119c and the fixes to step 118a, 2026-12-12: suggested edits beside the section they change. LIVE as 79bfab5f (api 226, health ok), switches unchanged ("staff", Lawfecta Team only; the score switch off)
 - Released 2026-12-12 03:27 UTC from branch claude/kind-hawking-94js0v on top of the site's ec2ae6c5 (step 109, Library invitations, released by another chat while the tests ran; merged, one conflict in tools/help_seed.py). Migration on the site: 0312 (two help articles revised, hash checked). GitHub Tests passed on the exact commit 79bfab5f (run 48922403009). Local: dbtest, Deno playbooks 35, documents 18, ai_files 17, library_invites 7, browser foundation 84, ai-files 80, playbooks 202.
 - 119c (brief docs/briefs/step-119c-suggested-edits-in-place.md): with editor_workspace on, a suggested edit shows under the section it changes, with "Accept" and "Reject" there; outline mark "Suggested edit"; "Compare all changes" on the "Review" tab; the document stays open after a suggestion from the side chat. Browser code only.

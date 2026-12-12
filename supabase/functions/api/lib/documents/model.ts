@@ -112,6 +112,9 @@ export function keepUnshown<T extends Record<string, any>>(now: T, change: T): T
   for (const [part, secs] of Object.entries(PART_SECTION)) if (part in now && !secs.some((k) => shown.has(k))) out[part] = (now as any)[part];
   return out as T;
 }
+// Whether two documents hold the same words, whatever order their parts are listed in
+const sorted = (v: any): any => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
+export const sameDoc = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 export const sectionNames = (type: DocType) => (SECTIONS[type] ?? []).filter((x) => x.key !== "change_log").map((x) => x.label);
 
 // ---------- Cleaning ----------

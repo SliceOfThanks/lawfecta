@@ -18304,7 +18304,7 @@
   }
   function dpDirty() { return !!(dpOn() && lib.dp && lib.doc && dpJson() !== lib.dp.base); }
   function dpTime(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
-  function dpSay(text, bad) { if (!lib.dp) return; lib.dp.say = text; var el = libEl && libEl.querySelector("#dp-status"); if (el) { el.textContent = text; el.className = "dp-status" + (bad ? " bad" : ""); }
+  function dpSay(text, bad) { if (!lib.dp) return; lib.dp.say = text; lib.dp.sayBad = !!bad; var el = libEl && libEl.querySelector("#dp-status"); if (el) { el.textContent = text; el.className = "dp-status" + (bad ? " bad" : ""); }
     // Step 119e: the pill in the header says the same in one word
     var pill = libEl && libEl.querySelector("#ew-saved");
     if (pill && text) { var w = /^Saving/.test(text) ? "Saving..." : bad ? "Not saved" : "Saved"; pill.textContent = w; pill.className = "badge ew-saved" + (w === "Saved" ? " ready" : w === "Not saved" ? " off" : ""); }
@@ -19334,8 +19334,9 @@
           h("details", { class: "ew-sg-more" }, h("summary", { text: "Show the change" }), docDiffView(sg, null, g.rows)),
           groups.length > 1 ? h("p", { class: "small", style: "margin:6px 0 0" }, h("span", { text: "\"Accept\" and \"Reject\" decide the whole suggestion, in all " + groups.length + " sections. " }),
             h("button", { class: "linkish", type: "button", onclick: function () { ewShowReview(sg.id); } }, "See the whole suggestion")) : null,
-          sgButtons(sg),
-          can(3) ? h("p", { class: "small muted", style: "margin:6px 0 0", text: "Accepting saves a new draft version. It approves nothing." })
+          // A part with no section here could not be seen or changed after "Accept": this card only clears it
+          sgButtons(sg, loose),
+          loose ? null : can(3) ? h("p", { class: "small muted", style: "margin:6px 0 0", text: "Accepting saves a new draft version. It approves nothing." })
             : h("p", { class: "small muted", style: "margin:6px 0 0", text: "An editor or the Library administrator decides suggested edits." })));
       });
     });
@@ -19465,11 +19466,13 @@
     menu.appendChild(item("Details", function () { var open = function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); }; if (lib.view !== "read") dpThen(function () { lib.view = "read"; s.panel = "details"; drawDocument(); }); else open(); }, s.panel === "details"));
     more.addEventListener("click", function () { var open = menu.style.display === "none"; menu.style.display = open ? "" : "none"; more.setAttribute("aria-expanded", String(open)); if (open) { var f = menu.querySelector("button"); if (f) f.focus(); } });
     menu.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { shut(); more.focus(); } });
-    var dirty = dpDirty(), sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id); sub.push("Version " + (onAV ? AV.version : P.version));
+    // The pill says the same on every draw: what was typed is kept, is being kept, or could not be kept
+    var pillW = lib.dp && /^Saving/.test(lib.dp.say || "") ? "Saving..." : lib.dp && lib.dp.sayBad ? "Not saved" : "Saved";
+    var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id); sub.push("Version " + (onAV ? AV.version : P.version));
     return h("div", { class: "ew-head", id: "ew-head" },
       h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
         h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
-        parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (dirty ? "" : " ready"), id: "ew-saved", role: "status", text: dirty ? "Not saved as a version yet" : "Saved" }) : null,
+        parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (pillW === "Saved" ? " ready" : pillW === "Not saved" ? " off" : ""), id: "ew-saved", role: "status", text: pillW }) : null,
         parts.status, parts.save, parts.delegate, h("span", { class: "ew-more-box" }, more, menu)));
   }
   // Step 119e: the formatting bar of the mockup, above the document. It acts on the text box the cursor is in; the
@@ -20502,9 +20505,9 @@
   function sgOld(sg) { var v = (lib.pb.playbook || {}).version; return sg.kind === "ai" && sg.base_version != null && v != null && Number(sg.base_version) !== Number(v); }
   function sgOldText(sg) { return "Made for version " + sg.base_version + ". The document has changed since, so it cannot be accepted. Click \"Reject\" to clear it."; }
   // "Accept" and "Reject", for the people who may decide this suggestion today
-  function sgButtons(sg) {
+  function sgButtons(sg, rejectOnly) {
     if (!can(3)) return null;
-    var noAccept = sgOld(sg) || (sg.removes_review && lib.pb.role !== "administrator") || (sg.kind === "comment" && !canApprove());
+    var noAccept = rejectOnly || sgOld(sg) || (sg.removes_review && lib.pb.role !== "administrator") || (sg.kind === "comment" && !canApprove());
     return h("div", { class: "row sg-acts", style: "margin-top:6px" }, noAccept ? null : h("button", { class: "blue small", type: "button", "data-sg": sg.id, "data-do": "accept", onclick: function () { decideSuggestion(sg.id, true); } }, "Accept"),
       h("button", { class: "ghost small", type: "button", "data-sg": sg.id, "data-do": "reject", onclick: function () { decideSuggestion(sg.id, false); } }, "Reject"));
   }

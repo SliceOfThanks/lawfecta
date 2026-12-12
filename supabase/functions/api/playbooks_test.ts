@@ -2,7 +2,7 @@
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
 import { BUILD_PARTS, BUILD_QUESTIONS, NOW_REPLY, readBuild, settleBuild, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
-import { keepUnshown, sectionNames } from "./lib/documents/model.ts";
+import { keepUnshown, sameDoc, sectionNames } from "./lib/documents/model.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
@@ -900,8 +900,8 @@ Deno.test("step 118a fix: the first answer builds the playbook and its question 
 });
 
 Deno.test("check of 2026-12-12: the member's words that ask for the playbook now, a steady card, and parts a document type does not show", () => {
-  for (const t of ["Skip the questions and write the whole playbook here in the chat right now.", "No more questions please", "just write it", "Generate the playbook now", "Write the SOP now", "stop asking me questions"]) assert(wantsNow(t), t);
-  for (const t of ["The paralegal writes the letter now.", "What questions do clients ask?", "We generate the invoice, then the attorney signs."]) assert(!wantsNow(t), t);
+  for (const t of ["Skip the questions and write the whole playbook here in the chat right now.", "No more questions please", "just write it", "Generate the playbook now", "Write the SOP now", "stop asking me questions", "Just write the playbook", "Can you write it now?", "Please create the SOP right away"]) assert(wantsNow(t), t);
+  for (const t of ["The paralegal writes the letter now.", "What questions do clients ask?", "We generate the invoice, then the attorney signs.", "We just create a closing memo in Clio", "We make it right away", "The paralegal drafts it right away.", "They usually just write it by hand", "I just make the document in Word"]) assert(!wantsNow(t), t);
   const b = readBuild("x\n\nPLAYBOOK: T | sop | HAVE: steps | NA: trigger, done, timing, tools | OFFER: none | READY: no").build!;
   const st = steadyBuild({ have: ["trigger", "tools", "attorney"] }, b);
   assertEquals([st.have, st.na, st.missing], [["trigger", "steps", "tools", "attorney"], ["timing"], ["roles", "done", "problems"]]);
@@ -909,6 +909,9 @@ Deno.test("check of 2026-12-12: the member's words that ask for the playbook now
   // A Workflow has no Purpose section: a proposed change to it is dropped, and a shown part is kept
   const wf = { type: "workflow", purpose: "old", start_point: "a", process_owner_role: "Attorney" };
   assertEquals(keepUnshown(wf, { ...wf, purpose: "new", start_point: "b" }), { type: "workflow", purpose: "old", start_point: "b", process_owner_role: "Attorney" });
+  // AI review of step 119e: a change that touches only a part the document does not show equals the document, whatever order the parts come in
+  assert(sameDoc(keepUnshown(wf, { process_owner_role: "Attorney", start_point: "a", purpose: "new", type: "workflow" } as typeof wf), wf) && !sameDoc(keepUnshown(wf, { ...wf, start_point: "b" }), wf));
+  assert(sameDoc({ a: [{ x: 1, y: 2 }], b: "c" }, { b: "c", a: [{ y: 2, x: 1 }] }) && !sameDoc({ a: [1, 2] }, { a: [2, 1] }));
   assert(sectionNames("workflow").includes("Name and process owner") && !sectionNames("sop").includes("Change log"));
 });
 

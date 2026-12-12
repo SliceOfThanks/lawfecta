@@ -181,9 +181,13 @@ export function wantsPlaybook(t: string): boolean {
 // and the model repeated its question. The member's own words that ask for the playbook now are read here.
 export function wantsNow(t: string): boolean {
   const x = String(t ?? "");
+  // AI review of step 119e: an answer that describes the work ("We just create a closing memo in Clio", "We make it
+  // right away") is not a request. The words must be about the playbook, and not follow someone who does the work.
+  const WHO = "(?<!\\b(?:we|i|they|he|she|it|paralegals?|attorneys?|assistants?|staff|team|clerks?)\\s+(?:\\w+\\s+){0,2})";
+  const WHAT = "(it|this|that|the\\s+(whole\\s+|full\\s+|entire\\s+)?(playbook|sop|workflow|checklist|policy|document))";
   return /\b(skip|no more|stop( asking)?( me)?( the| any)?)\s+(the\s+|any\s+|more\s+)*questions?\b/i.test(x) ||
-    /\b(write|generate|create|make|draft|build|give me)\s+(it|this|that|the\s+(whole\s+|full\s+|entire\s+)?(playbook|sop|workflow|checklist|policy|document))\b[^.?!]{0,40}\b(now|already|right away)\b/i.test(x) ||
-    /\bgenerate\s+(the\s+)?playbook\s+now\b/i.test(x) || /\bjust\s+(write|generate|create|make|draft|build)\b/i.test(x);
+    new RegExp(WHO + "\\b(write|generate|create|make|draft|build|give me)\\s+" + WHAT + "\\b[^.?!]{0,40}\\b(now|already|right away)\\b", "i").test(x) ||
+    /\bgenerate\s+(the\s+)?playbook\s+now\b/i.test(x) || new RegExp(WHO + "\\bjust\\s+(write|generate|create|make|draft|build)\\s+" + WHAT + "\\b", "i").test(x);
 }
 export const NOW_REPLY = "Click \"Generate playbook now\" under this message and I will write the playbook from this conversation. Anything still missing shows in the draft, where you can fill it in.";
 

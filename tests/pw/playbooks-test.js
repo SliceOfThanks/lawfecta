@@ -883,7 +883,7 @@ async function makeMember(bd, side, plan) {
             "with the score switch on, the card shows the number out of 100, a tooltip with the rule, and a link to the help article: " + JSON.stringify({ num: st.num, href: st.href }));
           await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
-        } finally { await sql("update feature_switches set state = 'off' where key = 'independent_review'; select 1"); }
+        } finally { await sql("update feature_switches set state = 'off' where key in ('independent_review', 'independent_review_score'); select 1"); }
 
         // A narrow screen: the two parts open over the document, one at a time
         s = await openDoc(820);
@@ -934,7 +934,7 @@ async function makeMember(bd, side, plan) {
           const at = (name) => (c9.filter((x) => x.sec === name)[0] || { cards: [] }).cards;
           // Check of 2026-12-12: a suggestion for a part this kind of document has no section for shows above the first section, with its buttons
           const loose9 = await inShadow(s.page, (r) => { const b = r.querySelector(".dp-page #ew-sg-loose"), c = b && b.querySelector(".ew-sg"); if (c) c.querySelectorAll("details").forEach((d) => { d.open = true; }); return { n: b ? b.querySelectorAll(".ew-sg").length : 0, text: c ? c.innerText.replace(/\s+/g, " ") : "", btns: c ? [...c.querySelectorAll("button[data-sg]")].map((x) => x.textContent).join("|") : "", first: b && b.nextElementSibling ? (b.nextElementSibling.querySelector(".dp-h") || {}).textContent : "" }; });
-          ok(loose9.n === 1 && loose9.text.includes("Add a measure") && loose9.text.includes("does not show as a section") && loose9.btns === "Accept|Reject" && loose9.first === "Purpose", "a suggestion for a part with no section shows above the first section, with \"Accept\" and \"Reject\": " + JSON.stringify(loose9));
+          ok(loose9.n === 1 && loose9.text.includes("Add a measure") && loose9.text.includes("does not show as a section") && loose9.btns === "Reject" && loose9.first === "Purpose", "a suggestion for a part with no section shows above the first section, with \"Reject\" only: " + JSON.stringify(loose9));
           ok(c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Steps|Timing", "a suggested edit shows under each section it changes, and only there: " + c9.map((x) => x.sec).join("|"));
           ok(at("Timing").length === 1 && at("Timing")[0].text.includes("Dela AI suggested edit") && at("Timing")[0].text.includes("Part of one suggestion (2 sections)") && at("Timing")[0].text.includes("Tighten the timing")
             && at("Timing")[0].text.includes("Within two business days of the last invoice.") && !at("Timing")[0].text.includes("nothing open") && at("Timing")[0].btns === "Accept|Reject"
@@ -1043,6 +1043,12 @@ async function makeMember(bd, side, plan) {
           for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
           st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
           ok(bold11 === 1 && st.b && st.saved === "Saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says \"Saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
+          // The pill says the same after the page is drawn again
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Activity" }).click();
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await inShadow(s.page, (r) => (r.querySelector("#ew-saved") || {}).textContent) === "Saved", "the pill still reads \"Saved\" after a visit to \"Activity\" and back");
           await s.ctx.close();
           // Switch off: the old screen, with its row of tabs and no new header
           await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
