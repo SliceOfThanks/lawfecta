@@ -18304,7 +18304,11 @@
   }
   function dpDirty() { return !!(dpOn() && lib.dp && lib.doc && dpJson() !== lib.dp.base); }
   function dpTime(t) { try { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
-  function dpSay(text, bad) { if (!lib.dp) return; lib.dp.say = text; var el = libEl && libEl.querySelector("#dp-status"); if (el) { el.textContent = text; el.className = "dp-status" + (bad ? " bad" : ""); } }
+  function dpSay(text, bad) { if (!lib.dp) return; lib.dp.say = text; var el = libEl && libEl.querySelector("#dp-status"); if (el) { el.textContent = text; el.className = "dp-status" + (bad ? " bad" : ""); }
+    // Step 119e: the pill in the header says the same in one word
+    var pill = libEl && libEl.querySelector("#ew-saved");
+    if (pill && text) { var w = /^Saving/.test(text) ? "Saving..." : bad ? "Not saved" : "Saved"; pill.textContent = w; pill.className = "badge ew-saved" + (w === "Saved" ? " ready" : w === "Not saved" ? " off" : ""); }
+  }
   // Something was typed: keep it soon. Called by every input in the document.
   function dpTouch() {
     var s = lib.dp; if (!s) return;
@@ -19327,7 +19331,7 @@
           loose ? h("p", { class: "small", style: "margin:4px 0 0", text: "This suggestion changes a part that this kind of document does not show as a section. Click \"Reject\" to clear it, then ask Dela AI again and name one of the sections in the outline." }) : null,
           h("div", { class: "small muted", text: (sg.kind === "ai" ? "Asked for by " + sg.by : sg.by) + ", " + D.dateTime(sg.at) + (sg.removes_review ? ". It removes an attorney decision, so only the administrator can accept it." : "") }),
           sgOld(sg) ? h("p", { class: "small", style: "margin:6px 0 0", text: sgOldText(sg) }) : null,
-          docDiffView(sg, null, g.rows),
+          h("details", { class: "ew-sg-more" }, h("summary", { text: "Show the change" }), docDiffView(sg, null, g.rows)),
           groups.length > 1 ? h("p", { class: "small", style: "margin:6px 0 0" }, h("span", { text: "\"Accept\" and \"Reject\" decide the whole suggestion, in all " + groups.length + " sections. " }),
             h("button", { class: "linkish", type: "button", onclick: function () { ewShowReview(sg.id); } }, "See the whole suggestion")) : null,
           sgButtons(sg),
@@ -19441,7 +19445,60 @@
       h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
         tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
         tog("ew-t-ask", "Ask Dela AI", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
-        tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })));
+        tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })),
+      h("span", { class: "badge ew-stage-pill", id: "ew-stage-pill", text: EW_STAGES[ewStage(P, onAV)] + " stage" }));
+  }
+  // Step 119e (docs/briefs/step-119e-editor-matches-mockups.md): the header of the mockup. The title, a line with the
+  // type and the version, the status and "Saved" pills, and the buttons. The pages that the row of tabs held are in "More".
+  function ewHead(P, d, onAV, AV, inUse, parts) {
+    var s = dpState(), menu = h("div", { class: "ew-menu", id: "ew-more-menu", role: "menu", "aria-label": "More about this document", style: "display:none" });
+    var more = h("button", { class: "ghost small" + (lib.view !== "read" || s.panel === "details" ? " on" : ""), type: "button", id: "ew-more", "aria-haspopup": "menu", "aria-expanded": "false" }, "More");
+    var shut = function () { menu.style.display = "none"; more.setAttribute("aria-expanded", "false"); };
+    var item = function (label, fn, on) { return h("button", { class: "ew-menu-i" + (on ? " on" : ""), type: "button", role: "menuitem", onclick: function () { shut(); fn(); } }, label); };
+    var go = function (to) { return function () { if (to === lib.view) return; dpThen(function () { lib.view = to; drawDocument(); window.scrollTo(0, 0); }); }; };
+    if (lib.view !== "read") menu.appendChild(item("Document", go("read")));
+    if (AV && !inUse) menu.appendChild(item("Approved version", go("approved"), lib.view === "approved"));
+    menu.appendChild(item("Comments (" + lib.pb.comments.filter(function (c) { return !c.resolved; }).length + ")", go("comments"), lib.view === "comments"));
+    menu.appendChild(item("Activity", go("activity"), lib.view === "activity"));
+    menu.appendChild(item("Versions", go("versions"), lib.view === "versions"));
+    menu.appendChild(item("Files (" + lib.pb.files.length + ")", go("files"), lib.view === "files"));
+    menu.appendChild(item("Details", function () { var open = function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); }; if (lib.view !== "read") dpThen(function () { lib.view = "read"; s.panel = "details"; drawDocument(); }); else open(); }, s.panel === "details"));
+    more.addEventListener("click", function () { var open = menu.style.display === "none"; menu.style.display = open ? "" : "none"; more.setAttribute("aria-expanded", String(open)); if (open) { var f = menu.querySelector("button"); if (f) f.focus(); } });
+    menu.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { shut(); more.focus(); } });
+    var dirty = dpDirty(), sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id); sub.push("Version " + (onAV ? AV.version : P.version));
+    return h("div", { class: "ew-head", id: "ew-head" },
+      h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
+        h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
+        parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (dirty ? "" : " ready"), id: "ew-saved", role: "status", text: dirty ? "Not saved as a version yet" : "Saved" }) : null,
+        parts.status, parts.save, parts.delegate, h("span", { class: "ew-more-box" }, more, menu)));
+  }
+  // Step 119e: the formatting bar of the mockup, above the document. It acts on the text box the cursor is in; the
+  // small bar that opens at a text box keeps the rarer tools (headings, tables, alignment).
+  function ewToolbar() {
+    var target = function () { var a = dwRoot().activeElement, el = a && a.closest ? a.closest(".dp-t") : null; return el && el.isContentEditable ? el : null; };
+    var say = function (t) { D.toast(app, t); };
+    var run = function (cmd) {
+      var el = target();
+      if (!el) { say("Click in the text you want to change first."); return; }
+      if (cmd !== "undo" && !el.classList.contains("rich")) { say("This box takes plain words. Formatting works in the longer text boxes."); return; }
+      try { document.execCommand("styleWithCSS", false, false); } catch (e) { /* not every browser has it */ }
+      try { document.execCommand(cmd, false, null); } catch (e2) { /* the browser refused */ }
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    var btn = function (label, name, fn, cls) {
+      var b = h("button", { class: "ew-tb-b" + (cls ? " " + cls : ""), type: "button", "aria-label": name, title: name }, label);
+      // A press on the bar must not take the cursor out of the text
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.addEventListener("click", fn);
+      return b;
+    };
+    return h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" },
+      btn("B", "Bold", function () { run("bold"); }, "b"), btn("I", "Italic", function () { run("italic"); }, "i"), btn("U", "Underline", function () { run("underline"); }, "u"),
+      h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
+      btn("• List", "Bulleted list", function () { run("insertUnorderedList"); }),
+      btn("Link", "Link the chosen words", function () { var el = target(); if (!el || !el.classList.contains("rich")) { say("Choose the words to link in one of the longer text boxes first."); return; } if (fmtBar && fmtBar.openLink) fmtBar.openLink(); else say("Choose the words to link first."); }),
+      h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
+      btn("Undo", "Undo", function () { run("undo"); }));
   }
   function drawDocument2() {
     var P = lib.pb.playbook, s = dpState(), d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
@@ -19459,16 +19516,18 @@
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
     lockNotice(P.id);
     var leave = function (go) { return function () { if (dpDirty()) dpCommit("").then(go).catch(pbFail); else go(); }; };
-    libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" },
-      h("button", { class: "ghost small", type: "button", onclick: leave(function () { lib.doc = null; lib.dp = null; loadLibrary(); }) }, "← Library"),
-      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }),
+    var top = { edit: edit,
+      back: h("button", { class: "ghost small", type: "button", onclick: leave(function () { lib.doc = null; lib.dp = null; loadLibrary(); }) }, "← Library"),
       // On the approved version the top line names that version, not the draft next to it
-      onAV ? h("span", { class: "badge ready", id: "dp-state", text: PB_STATUS.approved }) : h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), id: "dp-state", text: PB_STATUS[P.status] }),
+      state: onAV ? h("span", { class: "badge ready", id: "dp-state", text: PB_STATUS.approved }) : h("span", { class: "badge " + (P.status === "approved" ? "ready" : P.status === "in_review" ? "held" : ""), id: "dp-state", text: PB_STATUS[P.status] }),
+      status: h("span", { class: "dp-status", id: "dp-status", role: "status", "aria-live": "polite", text: s.say || "" }),
+      save: edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
+      delegate: h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate") };
+    if (ew) libEl.appendChild(ewHead(P, d, onAV, AV, inUse, top));
+    else libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" }, top.back,
+      h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }), top.state,
       h("span", { class: "small muted", id: "dp-id", text: (P.doc_id ? P.doc_id + " · " : "") + "Version " + (onAV ? AV.version : P.version) }),
-      h("span", { class: "dp-status", id: "dp-status", role: "status", "aria-live": "polite", text: s.say || "" }),
-      h("span", { class: "grow" }),
-      edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
-      h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate"),
+      top.status, h("span", { class: "grow" }), top.save, top.delegate,
       h("button", { class: "ghost small" + (s.panel === "details" ? " on" : ""), type: "button", id: "dp-open-details", "aria-expanded": s.panel === "details" ? "true" : "false", onclick: function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); } }, "Details")));
     if (ew) { libEl.appendChild(ewBar(P, onAV, libEl.getBoundingClientRect().width < 1000)); if (ewState().full) ewFullSet(true); }
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
@@ -19481,8 +19540,11 @@
     if (inUse) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "dp-inuse" }, h("b", { text: "Approved version " + P.approved_version + ", in use. " }), h("span", { text: "To change it, start a new draft. The approved version stays in use until the draft is approved. " }),
       can(3) && !locked ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit a new draft") : null));
     else if (lib.view === "approved") { /* the approved page says which version is in use */ }
-    else if (P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." + (P.approved_version ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
-      AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
+    else if (P.status !== "approved") {
+      if (ew && P.approved_version) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "ew-approved-line", text: "Approved version " + P.approved_version + " remains in use until this draft is approved." }));
+      libEl.appendChild(h("div", { class: "notice", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." + (P.approved_version && !ew ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
+        AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
+    }
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first change makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
     if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; dpThen(function () { changeType(t); }); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
@@ -19492,7 +19554,10 @@
     var views = [["read", "Document"], ["chat", "Chat"], ["suggestions", "Suggested edits (" + lib.pb.suggestions.length + ")"], ["comments", "Comments (" + lib.pb.comments.filter(function (c) { return !c.resolved; }).length + ")"],
       ["activity", "Activity"], ["versions", "Versions"], ["files", "Files (" + lib.pb.files.length + ")"]];
     if (AV && !inUse) views.splice(1, 0, ["approved", "Approved version"]);
-    libEl.appendChild(h("div", { class: "tabs dp-tabs", role: "tablist" }, views.map(function (v) {
+    if (ew && lib.view !== "read") libEl.appendChild(h("div", { class: "row", id: "ew-back-row", style: "gap:10px;margin:10px 0;flex-wrap:wrap" },
+      h("button", { class: "ghost small", type: "button", id: "ew-back", onclick: function () { lib.view = "read"; drawDocument(); window.scrollTo(0, 0); } }, "← Back to the document"),
+      h("h2", { style: "margin:0;font-size:1.05rem", text: (views.filter(function (v) { return v[0] === lib.view; })[0] || ["", ""])[1] })));
+    if (!ew) libEl.appendChild(h("div", { class: "tabs dp-tabs", role: "tablist" }, views.map(function (v) {
       return h("button", { role: "tab", "aria-selected": String(lib.view === v[0]), onclick: function () {
         var to = v[0];
         if (to === lib.view) return;
@@ -19574,7 +19639,7 @@
     var fbc = feedbackCard(P); if (fbc) side.appendChild(fbc);
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
     if (!inPane && lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
-    var main = h("div", { class: "dp-main" }, dpPage(d, edit), wfHost(P.id));
+    var main = h("div", { class: "dp-main" }, ew && edit ? ewToolbar() : null, dpPage(d, edit), wfHost(P.id));
     if (ew) ewSuggest(main);
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
@@ -20015,7 +20080,18 @@
     var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
     var list = L.findings || [], open = list.filter(function (f) { return !(f.id in gone); }), count = function (k) { return open.filter(function (f) { return f.severity === k; }).length; };
     if (L.status !== "incomplete") res.appendChild(h("p", { class: "small", id: "rv-counts", text: "Blocking: " + count("blocking") + " · Important: " + count("important") + " · Needs checking by a person: " + count("verify") + " · Improvement: " + count("improvement") }));
-    if (st.score_on && L.score !== null && L.score !== undefined && !stale) res.appendChild(h("p", { class: "small", id: "rv-score" }, h("b", { text: "Score: " + L.score + " of 100. " }), h("span", { text: "The score is worked out from the eight areas below. A blocking gap counts whatever the score says, and the score approves nothing." })));
+    if (st.score_on && L.score !== null && L.score !== undefined && !stale) {
+      // Step 119e: the score as in the mockup, with how it is worked out one click away
+      var tip = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
+      var rsw = RV_STATUS[L.status] || RV_STATUS.incomplete;
+      res.appendChild(h("div", { class: "rv-scorebox", id: "rv-score" },
+        h("div", { class: "small muted", text: "Independent AI assessment" }),
+        h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + tip, title: tip, text: "i" })),
+        h("span", { class: "badge " + rsw[1], text: rsw[0] }),
+        h("p", { class: "small", style: "margin:6px 0 0", text: "A blocking gap counts whatever the score says, and the score approves nothing." }),
+        h("details", { class: "rv-how" }, h("summary", { text: "How the score is worked out" }), h("p", { class: "small", style: "margin:6px 0", text: tip }),
+          h("a", { class: "small", id: "rv-score-help", href: location.pathname + "?tab=help&article=independent-review-score", target: "_blank", rel: "noopener", text: "Read the help article on the score" }))));
+    }
     if (lim.dropped) res.appendChild(h("p", { class: "small muted", id: "rv-dropped", text: plural(lim.dropped, "finding") + (lim.dropped === 1 ? " was" : " were") + " left out because Dela AI could not match " + (lim.dropped === 1 ? "it" : "them") + " to the document's words." }));
     var item = function (f) {
       var set = f.id in gone, box = h("div", { class: "rv-item" + (set ? " set" : ""), "data-finding": f.id });

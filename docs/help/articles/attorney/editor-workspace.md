@@ -3,7 +3,7 @@ slug: editor-workspace
 title: Work on a document with the outline and Ask Dela AI beside it
 audience: attorney
 wave: 19
-revised: 24
+revised: 24, 27
 kind: article
 switch: editor_workspace
 screen: library
@@ -14,7 +14,7 @@ summary: An open document shows an outline at the left and Ask Dela AI at the ri
 How to move around a document with the outline, keep Ask Dela AI beside the page, decide a suggested edit right where it applies, and choose how much of the screen the document gets.
 
 ## What it is
-A layout for an open document in your Library. The document is in the middle. **Outline** at the left lists its sections. **Ask Dela AI** at the right has three tabs: **Chat** (the chat about this document), **Review** (suggested edits and the check as someone new) and **Checklist** (the quality panel, with what must be fixed before approval, and its buttons). A line above the document shows where it stands: **Build**, **Review**, **Approve**, **Delegate**. A suggested edit that waits for you shows in the document, under the section it changes.
+A layout for an open document in your Library. The document is in the middle. **Outline** at the left lists its sections. **Ask Dela AI** at the right has three tabs: **Chat** (the chat about this document), **Review** (suggested edits and the check as someone new) and **Checklist** (the quality panel, with what must be fixed before approval, and its buttons). The header above the document shows its title, its type and version, whether it is a draft, and whether your changes are saved. Under it, a line shows where the document stands: **Build**, **Review**, **Approve**, **Delegate**. A formatting bar sits above the text. A suggested edit that waits for you shows in the document, under the section it changes.
 
 ## Why you would use it
 - You jump to a section with one click.
@@ -24,15 +24,17 @@ A layout for an open document in your Library. The document is in the middle. **
 
 ## How to use it
 1. Open your **Library** (https://www.lawfecta.co/dela?tab=library) and open a document.
-2. Look at the line above the document. At the left it shows the four stages, and the stage your document is in is marked. At the right are three buttons: **Outline**, **Ask Dela AI** and **Full screen**.
+2. Look at the header at the top. It shows the document's title, a line with its type and version, a label such as "Draft", and a label that reads "Saved" once your changes are kept. At its right are **Save**, **Delegate** and **More**. Under the header, a line shows the four stages with the stage your document is in marked, a label such as "Build stage", and three buttons: **Outline**, **Ask Dela AI** and **Full screen**.
 3. In **Outline**, at the left of the page, click a section name. The page moves to that section. The section you are reading is marked as you scroll. A section with nothing in it says "Empty".
 4. In **Ask Dela AI**, at the right of the page, the tab **Chat** is open. Type a question or a change you want and click **Send**. Dela AI proposes changes as suggestions. Nothing changes until you accept one.
-5. When a suggested edit waits, the outline marks its section with **Suggested edit**. Click that section. Under the section's text is a card headed **Dela AI suggested edit**, or **Suggested edit from** and a person's name. It shows the note, the wording **Now, in this document** at the left and the wording **Proposed** at the right.
+5. When a suggested edit waits, the outline marks its section with **Suggested edit**. Click that section. Under the section's text is a pink card headed **Dela AI suggested edit**, or **Suggested edit from** and a person's name. It shows a note that says what would change. Click **Show the change** in the card to see the wording **Now, in this document** at the left and the wording **Proposed** at the right.
 6. In that card, click **Accept** to put the proposed wording into the document, or **Reject** to leave the document as it is. Accepting saves a new draft version. It approves nothing.
 7. Click the tab **Review** to see every suggested edit that waits for you in one list, and the card **Can someone new follow this?**. A number on the tab says how many items wait.
 8. Click the tab **Checklist** to see the quality panel: what is missing, what must be fixed before approval, and the buttons to save, send for review and approve. A number on the tab says how many items block approval.
 9. Click **Outline** or **Ask Dela AI** in the line above the document to hide that part. Click it again to bring it back. This gives four ways to see the page: both, outline only, Ask Dela AI only, or the document alone.
 10. Click **Full screen** to hide Dela AI's menus and give the document the whole screen. Click **Exit full screen**, or press Esc, to go back.
+11. To format text, click in one of the longer text boxes of the document, choose the words, and click **B** (bold), **I** (italic), **U** (underline), **• List** or **Link** in the bar above the document. **Undo** takes back your last change.
+12. Click **More** at the top right to open **Comments**, **Activity**, **Versions**, **Files** or **Details**. On any of those pages, click **← Back to the document** to return.
 
 ## The goal
 You write and review in one place: the document in the middle, the map of it at the left, and Dela AI at the right when you want help.
@@ -58,7 +60,8 @@ You write and review in one place: the document in the middle, the map of it at 
 - Your browser does not go to full screen: Dela AI still hides its menus around the document. Click **Exit full screen** to bring them back.
 - The outline does not show: click **Outline** in the line above the document.
 - A card says the suggestion was made for an earlier version: the document changed after it was written, so it cannot be accepted. Click **Reject** to clear it, and ask Dela AI again on the **Chat** tab if you still want the change.
-- A suggested edit shows on the **Review** tab and not in the document: it changes a part that this kind of document does not show as a section. Decide it on the **Review** tab.
+- A suggested edit card sits above the first section and says it changes a part this kind of document does not show: click **Reject** to clear it, then ask Dela AI again and name one of the sections in the outline.
+- A formatting button says to click in the text first: the cursor is not in a text box. Click in the text, choose the words, and click the button again. Short boxes such as a title or a role take plain words only.
 - Your changes were not saved: the page says so at the top, next to the document's version. Click **Save**.
 
 ## Related

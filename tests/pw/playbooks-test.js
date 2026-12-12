@@ -870,6 +870,18 @@ async function makeMember(bd, side, plan) {
           st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, none: r.querySelector("#rv-none").textContent, text: r.querySelector("#review-card").innerText }));
           ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("Out of date"), "\"Review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
           ok((await sql("select status, approved_version from playbooks where title = 'Closing a matter'"))[0].approved_version === null, "the review approved nothing: the document is still a draft with no approved version");
+          // Step 119e: with the score switch on, the card shows the number, how it is worked out and the help link
+          ok(await dela(s.page).locator("#rv-score").count() === 0, "with independent_review_score off, no number shows");
+          await sql("update feature_switches set state = 'everyone' where key = 'independent_review_score'; select 1");
+          await click(s.page, "← Library");
+          await dela(s.page).getByText("Closing a matter").first().click();
+          await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+          await dela(s.page).locator("#ew-tab-review").click();
+          await dela(s.page).locator("#rv-score").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ text: r.querySelector("#rv-score").innerText.replace(/\s+/g, " "), num: r.querySelector("#rv-num").textContent, tip: r.querySelector("#rv-score .rv-tip").getAttribute("title"), how: r.querySelector("#rv-score details summary").textContent, href: r.querySelector("#rv-score-help").getAttribute("href") }));
+          ok(/^\d{1,3}\/100$/.test(st.num) && st.text.includes("Independent AI assessment") && st.text.includes("the score approves nothing") && st.tip.includes("weights add up to 100") && st.how === "How the score is worked out" && st.href.endsWith("?tab=help&article=independent-review-score"),
+            "with the score switch on, the card shows the number out of 100, a tooltip with the rule, and a link to the help article: " + JSON.stringify({ num: st.num, href: st.href }));
+          await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
         } finally { await sql("update feature_switches set state = 'off' where key = 'independent_review'; select 1"); }
 
@@ -901,7 +913,7 @@ async function makeMember(bd, side, plan) {
           ok(two.ok && com.ok && old.ok && kpi.ok, "four suggested edits wait on the test document: " + JSON.stringify([two, com, old, kpi]));
           const open9 = async () => { const x = await open(browser, 2200, { width: 1500, height: 950 }); await click(x.page, "Library"); await dela(x.page).getByText("Suggested edits test").first().click(); await dela(x.page).locator(".dp-page").waitFor({ timeout: 15000 }); return x; };
           const cards = (page) => inShadow(page, (r) => [...r.querySelectorAll(".dp-page .dp-sec")].filter((x) => x.querySelector(".ew-sg")).map((x) => ({ sec: x.querySelector(".dp-h").textContent,
-            cards: [...x.querySelectorAll(".ew-sg")].map((c) => ({ text: c.innerText.replace(/\s+/g, " "), btns: [...c.querySelectorAll("button[data-sg]")].map((b) => b.textContent).join("|") })) })));
+            cards: [...x.querySelectorAll(".ew-sg")].map((c) => { c.querySelectorAll("details").forEach((d) => { d.open = true; }); return c; }).map((c) => ({ text: c.innerText.replace(/\s+/g, " "), btns: [...c.querySelectorAll("button[data-sg]")].map((b) => b.textContent).join("|") })) })));
           const vers = async () => (await sql("select count(*)::int n from playbook_versions where playbook_id = '" + D9.id + "'"))[0].n;
           const status = async (id) => (await sql("select status from playbook_suggestions where id = '" + id + "'"))[0].status;
 
@@ -913,10 +925,15 @@ async function makeMember(bd, side, plan) {
           await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
 
           s = await open9();
+          // Step 119e: the card is short. The old and new wording sits behind "Show the change", closed until clicked
+          const short9 = await inShadow(s.page, (r) => { const d = [...r.querySelectorAll(".dp-page .ew-sg details.ew-sg-more")]; return { n: d.length, open: d.filter((x) => x.open).length, sum: d[0] ? d[0].querySelector("summary").textContent.trim() : "" }; });
+          ok(short9.n >= 4 && short9.open === 0 && short9.sum === "Show the change", "each suggested edit card is short, with the wording behind a closed \"Show the change\": " + JSON.stringify(short9));
+          await dela(s.page).locator(".dp-sec .ew-sg details.ew-sg-more summary").first().click();
+          ok(await inShadow(s.page, (r) => r.querySelector(".dp-sec .ew-sg details.ew-sg-more").open), "a click on \"Show the change\" opens the wording inside the card");
           let c9 = await cards(s.page);
           const at = (name) => (c9.filter((x) => x.sec === name)[0] || { cards: [] }).cards;
           // Check of 2026-12-12: a suggestion for a part this kind of document has no section for shows above the first section, with its buttons
-          const loose9 = await inShadow(s.page, (r) => { const b = r.querySelector(".dp-page #ew-sg-loose"), c = b && b.querySelector(".ew-sg"); return { n: b ? b.querySelectorAll(".ew-sg").length : 0, text: c ? c.innerText.replace(/\s+/g, " ") : "", btns: c ? [...c.querySelectorAll("button[data-sg]")].map((x) => x.textContent).join("|") : "", first: b && b.nextElementSibling ? (b.nextElementSibling.querySelector(".dp-h") || {}).textContent : "" }; });
+          const loose9 = await inShadow(s.page, (r) => { const b = r.querySelector(".dp-page #ew-sg-loose"), c = b && b.querySelector(".ew-sg"); if (c) c.querySelectorAll("details").forEach((d) => { d.open = true; }); return { n: b ? b.querySelectorAll(".ew-sg").length : 0, text: c ? c.innerText.replace(/\s+/g, " ") : "", btns: c ? [...c.querySelectorAll("button[data-sg]")].map((x) => x.textContent).join("|") : "", first: b && b.nextElementSibling ? (b.nextElementSibling.querySelector(".dp-h") || {}).textContent : "" }; });
           ok(loose9.n === 1 && loose9.text.includes("Add a measure") && loose9.text.includes("does not show as a section") && loose9.btns === "Accept|Reject" && loose9.first === "Purpose", "a suggestion for a part with no section shows above the first section, with \"Accept\" and \"Reject\": " + JSON.stringify(loose9));
           ok(c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Steps|Timing", "a suggested edit shows under each section it changes, and only there: " + c9.map((x) => x.sec).join("|"));
           ok(at("Timing").length === 1 && at("Timing")[0].text.includes("Dela AI suggested edit") && at("Timing")[0].text.includes("Part of one suggestion (2 sections)") && at("Timing")[0].text.includes("Tighten the timing")
@@ -990,6 +1007,50 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
           ok(await status(five.suggestion_id) === "rejected" && rejects === 1 && await vers() === v0 + 1 && (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body::text like '%Typed by the attorney.%'"))[0].n === 1 && (await text(s.page)).includes("are back in the document"), "\"Reject\" with unsaved typing decides once, saves no version, and keeps what was typed: " + JSON.stringify({ rejects, v: await vers() - v0 }));
           await s.ctx.close();
+
+          // ---- Step 119e: the editor as in Stacey's mockups ----
+          s = await open9();
+          st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), title: (r.querySelector("#ew-title") || {}).textContent, sub: (r.querySelector("#dp-id") || {}).textContent, tabs: r.querySelectorAll(".dp-tabs").length,
+            pill: (r.querySelector("#ew-stage-pill") || {}).textContent, now: (r.querySelector("#ew-stages li.now") || {}).textContent, line: !!r.querySelector("#ew-approved-line"), more: (r.querySelector("#ew-more") || {}).textContent, menu: r.querySelector("#ew-more-menu").style.display }));
+          ok(st.head && st.title === "Closing a matter" && /^SOP · .*Version \d+$/.test(st.sub) && st.tabs === 0 && st.more === "More" && st.menu === "none", "the document header shows the title, \"SOP · ... · Version N\" and \"More\", and the old row of tabs is gone: " + JSON.stringify(st));
+          ok(st.pill === String(st.now).replace("Now: ", "") + " stage" && !st.line, "a pill names the stage the document is in, and a draft that was never approved has no line about an approved version: " + st.pill);
+          await dela(s.page).locator("#ew-more").click();
+          st = await inShadow(s.page, (r) => ({ items: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent.replace(/\(\d+\)/, "(n)")).join("|"), exp: r.querySelector("#ew-more").getAttribute("aria-expanded") }));
+          ok(st.items === "Comments (n)|Activity|Versions|Files (n)|Details" && st.exp === "true", "\"More\" opens Comments, Activity, Versions, Files and Details: " + st.items);
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
+          await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ back: r.querySelector("#ew-back").textContent, h: r.querySelector("#ew-back-row h2").textContent, page: !!r.querySelector(".dp-page"), tabs: r.querySelectorAll(".dp-tabs").length, text: r.textContent.includes("Version 1") }));
+          ok(st.back === "← Back to the document" && st.h === "Versions" && !st.page && st.tabs === 0 && st.text, "\"Versions\" from the menu opens the versions page with \"← Back to the document\": " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-more").click();
+          ok(await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent)[0]) === "Document", "on another page the menu starts with \"Document\"");
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await dela(s.page).locator("#ew-back").count() === 0, "\"← Back to the document\" brings the document back");
+          // The formatting bar: bold on chosen words is saved as a mark and the pill says the draft is not saved as a version
+          const edit11 = dela(s.page).getByRole("button", { name: "Edit", exact: true });
+          if (await edit11.count()) await edit11.first().click();
+          await dela(s.page).locator("#ew-toolbar").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-toolbar button"), (b) => b.getAttribute("aria-label")).join("|"));
+          ok(st === "Bold|Italic|Underline|Bulleted list|Link the chosen words|Undo", "the formatting bar above the document has Bold, Italic, Underline, a list, a link and Undo: " + st);
+          await dela(s.page).locator("#ew-toolbar button[aria-label='Bold']").click();
+          await waitFor(s.page, "Click in the text you want to change first.", 10000);
+          const timing11 = dela(s.page).getByRole("textbox", { name: "Timing", exact: true });
+          await timing11.click();
+          await s.page.keyboard.press("Control+A");
+          await dela(s.page).locator("#ew-toolbar button[aria-label='Bold']").click();
+          let bold11 = 0;
+          for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
+          st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
+          ok(bold11 === 1 && st.b && st.saved === "Not saved as a version yet", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says the draft is not saved as a version: " + JSON.stringify({ bold11, ...st }));
+          await s.ctx.close();
+          // Switch off: the old screen, with its row of tabs and no new header
+          await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
+          s = await open9();
+          st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), bar: !!r.querySelector("#ew-toolbar"), tabs: [].map.call(r.querySelectorAll(".dp-tabs [role=tab]"), (b) => b.textContent.replace(/ \(\d+\)/, "")).join("|") }));
+          ok(!st.head && !st.bar && st.tabs === "Document|Chat|Suggested edits|Comments|Activity|Versions|Files", "with editor_workspace off the old screen shows, with its row of tabs: " + JSON.stringify(st));
+          await s.ctx.close();
+          await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
         }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }

@@ -3,6 +3,7 @@ slug: independent-review
 title: Check whether someone new could follow a document
 audience: attorney
 wave: 23
+revised: 27
 kind: article
 switch: independent_review
 screen: library
@@ -26,7 +27,7 @@ Dela AI has two readers with two jobs. **Ask Dela AI** knows your firm and helps
 3. Read **What the reviewer is given** on the card. It says how much of the document is sent and what is left out, such as pictures.
 4. In the box **Written for**, pick who will follow this document, for example "Paralegal". Leave it on "Not stated" if it is for anyone qualified.
 5. Click **Run independent review**. If you have changes that are not saved, the button reads **Save and review** and saves first.
-6. Read the result at the top of the card: "Needs essential information", "Needs clarification", "Ready for attorney review" or "Review incomplete".
+6. Read the result at the top of the card: "Needs essential information", "Needs clarification", "Ready for attorney review" or "Review incomplete". When the score is turned on for your account, a box headed "Independent AI assessment" shows a number out of 100 with the result beside it. Rest the pointer on the small "i" next to the number, or click **How the score is worked out**, to see the rule.
 7. Read each finding. It names the section, quotes the words it is about (or says that nothing in that part covers the point), says why it matters, gives the question a new person would ask, and says what the document needs to state. Findings marked "Blocking" come first.
 8. Click **Go to section** on a finding to move the page to that section.
 9. Click **Ask Dela AI to help fix this** to hand the finding to Ask Dela AI. Dela AI knows your firm, so it can propose the missing words as a suggestion. Nothing changes until you accept it.
@@ -53,5 +54,6 @@ A document a qualified stranger can follow from the page alone, checked by a rea
 - You have no Dela AI actions left: the card tells you. Your earlier review stays on the card.
 
 ## Related
+- [How the independent review score is worked out](help:independent-review-score)
 - [Work on a document with the outline and Ask Dela AI beside it](help:editor-workspace)
 - [Check a document's quality](help:quality-check)
