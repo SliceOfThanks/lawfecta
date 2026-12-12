@@ -2691,6 +2691,87 @@
       h("span", { class: "small muted", text: own.length ? "Suggested answers (you can also type your own):" : "Answer in the message box, or pick one of these:" }),
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, own.map(function (c) { return btn(c); }).concat(any.map(function (c) { return btn(c, " dw-ask-any"); }))));
   }
+  // ---------- Step 122c (docs/briefs/step-122-dela-ai-guided-conversation.md): help pages for the playbook's tools ----------
+  // For each tool the attorney named that Dela AI has no help notes on: paste the help link, or "Find it for me".
+  // The cost is stated on the button every time (Stacey 2026-12-12). A member on their own AI key uses that key.
+  var FIND_ERR = { not_found: "Dela AI could not find a help site for this tool. Paste the link to its help page instead. No Dela AI action was used.",
+    no_credits_left: "You have no Dela AI actions left this month, so Dela AI cannot search. You can still paste the link.",
+    own_key_failed: "Your own AI key did not work, so nothing was searched. Check the key on the AI settings page, or paste the link.",
+    search_failed: "The search did not finish. No Dela AI action was used. Try again, or paste the link.",
+    search_unavailable: "Web search is not available on this AI key or model. Paste the link instead.",
+    in_progress: "Dela AI is still searching. Give it a moment.", daily_cap_reached: "Your firm has used today's searches. Paste the link, or try again tomorrow.",
+    owner_or_manager_only: "Only the firm's owner or a manager can add to the firm's tools.", too_many_tools: "Your firm's tools list is full. Remove one on the Profile page first.",
+    find_off: "Searching for help pages is not turned on for this account. Paste the link instead.", bad_name: "That tool name is too long.",
+    https_only: "Only a public https link can be read.", read_failed: "Dela AI found a site and could not read it. Paste the link to its help page." };
+  function dwToolsLoad(force) {
+    if (dw.toolsBusy || (dw.tools && !force)) return;
+    dw.toolsBusy = true;
+    Promise.all([api.get("/tools").catch(function () { return null; }), api.get("/tools/find/quote").catch(function () { return null; })]).then(function (r) {
+      dw.toolsBusy = false; dw.tools = { view: r[0] && r[0].ok ? r[0] : { tools: [], on: false }, quote: r[1] && r[1].ok ? r[1] : null };
+      var reading = (dw.tools.view.tools || []).some(function (t) { return t.read_state === "reading"; });
+      if (reading && (dw.toolsPolls = (dw.toolsPolls || 0) + 1) < 40) setTimeout(function () { if (dwOnAsk()) dwToolsLoad(true); }, 5000); else if (!reading) dw.toolsPolls = 0;
+      if (dwOnAsk() && dw.page === "chat") drawChat();
+    });
+  }
+  function dwToolCards(build) {
+    var names = ((build && build.tools) || []).slice(0, 4);
+    if (!names.length || me.side !== "attorney") return null;
+    if (!dw.tools) { dwToolsLoad(false); return null; }
+    var view = dw.tools.view || {}, q = dw.tools.quote, st = dw.toolSt || (dw.toolSt = {});
+    if (!view.on) return null;
+    var cards = [];
+    names.forEach(function (name, i) {
+      var key = name.toLowerCase(), t = (view.tools || []).filter(function (x) { return String(x.name).toLowerCase() === key; })[0], my = st[key] || (st[key] = {});
+      if (t && t.read_state === "done") { if (my.started) cards.push(h("p", { class: "dw-tool-done", role: "status", text: "Done: Dela AI read " + t.name + "'s help pages and uses them in your playbook's steps." })); return; }
+      if (t && t.read_state === "reading") { cards.push(h("p", { class: "dw-tool-done muted", role: "status", text: "Dela AI is reading " + t.name + "'s help pages..." })); return; }
+      if (view.can_edit === false) return;
+      var url = h("input", { type: "url", maxlength: "500", id: "dw-tool-url-" + i, placeholder: "The link to " + name + "'s help center", "aria-label": "The link to " + name + "'s help center", style: "flex:1 1 240px" });
+      var msg = h("span", { class: "small " + (my.bad ? "bad" : "muted"), role: "status", text: my.msg || "" });
+      var say = function (m, bad) { my.msg = m; my.bad = !!bad; msg.textContent = m; msg.className = "small " + (bad ? "bad" : "muted"); };
+      var readBtn = h("button", { class: "ghost small", type: "button", id: "dw-tool-read-" + i }, "Read this link");
+      readBtn.addEventListener("click", function () {
+        if (!url.value.trim()) { say("Paste the link first.", true); url.focus(); return; }
+        readBtn.disabled = true; say("Adding...");
+        var call = t ? api.post("/tools/help", { id: t.id, url: url.value, request_id: newId() }) : api.post("/tools/add", { name: name, url: url.value });
+        call.then(function (r) {
+          readBtn.disabled = false;
+          if (!r || !r.ok) { say(FIND_ERR[(r || {}).reason] || D.errorText((r || {}).reason || "bad_request"), true); return; }
+          my.started = true; my.msg = ""; dw.toolsPolls = 0; dwToolsLoad(true);
+        }).catch(function (e) { readBtn.disabled = false; say(D.errorText(e.message), true); });
+      });
+      var row = [url, readBtn], under = [];
+      if (q && q.reason !== "find_off") {
+        var own = q.source === "own", cost = Number(q.cost) || 1;
+        var label = own ? "Find it for me (uses your own AI key, no Dela AI actions)" : "Find it for me (uses " + cost + " Dela AI action" + (cost === 1 ? "" : "s") + ")";
+        var off = q.allowed === false && q.reason !== "already_known" && q.reason !== "reading_now";
+        var findBtn = h("button", { class: "blue small", type: "button", id: "dw-tool-find-" + i, disabled: off || my.busy ? "disabled" : null }, icon("sparkles"), my.busy ? "Searching..." : label);
+        findBtn.addEventListener("click", function () {
+          if (my.busy) return;
+          if (!my.req) my.req = newId();
+          my.busy = true; findBtn.disabled = true; findBtn.lastChild.textContent = "Searching..."; say("Dela AI is searching the web for " + name + "'s help center. This can take a minute.");
+          api.post("/tools/find", { name: name, request_id: my.req }).then(function (r) {
+            my.busy = false;
+            if (r && r.ok) { my.req = null; my.started = true; my.msg = ""; dw.toolsPolls = 0; usageSoon(); dwToolsLoad(true); return; }
+            var why = (r || {}).reason;
+            if (why !== "in_progress") my.req = null;
+            if (why === "already_known" || why === "reading_now") { my.started = true; my.msg = ""; dwToolsLoad(true); return; }
+            my.msg = FIND_ERR[why] || D.errorText(why || "bad_request"); my.bad = true; dwToolsLoad(true);
+          }).catch(function (e) { my.busy = false; my.msg = D.errorText(e.message); my.bad = true; drawChat(); });
+        });
+        row.push(findBtn);
+        under.push(h("span", { class: "small muted", id: "dw-tool-cost-" + i, text: own ? "The search runs on your own AI key. Your AI provider bills you for it, and no Dela AI action is used."
+          : off ? (FIND_ERR[q.reason] || "Searching is not available right now. Paste the link instead.")
+          : (q.left === null || q.left === undefined ? "" : "You have " + q.left + " Dela AI action" + (q.left === 1 ? "" : "s") + " left this month. ") + "An action is used only when Dela AI finds the help site and reads it." }));
+      }
+      cards.push(h("div", { class: "dw-tool", id: "dw-tool-" + i }, h("b", { text: "Help pages for " + name }),
+        h("span", { class: "small muted", text: t && t.read_state === "needs_you" ? "Dela AI could not find help pages for this tool by itself. Paste the link to its help center, so the steps can name its real screens." : "Dela AI has no help pages for this tool yet. Paste the link to its help center, so the steps can name its real screens." }),
+        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, row), under, msg));
+    });
+    if (!cards.length) return null;
+    return h("div", { class: "dw-ask dw-tools", id: "dw-tools", role: "group", "aria-label": "Help pages for the tools in this playbook" },
+      h("b", { class: "dw-ask-h", text: "Your tools' help pages" }), cards,
+      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login, and never a link that holds a password, a key or client information." }));
+  }
   // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
   // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
   var BUILD_PARTS = [["trigger", "What starts it"], ["steps", "The steps, in order"], ["roles", "Who does each part"], ["tools", "The tools used"], ["timing", "Deadlines or time targets"],
@@ -2967,6 +3048,8 @@
       h("b", { class: "dw-ask-h", text: "Show Dela AI instead of typing" }),
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, offers.map(function (o) { return h("button", { class: "ghost small", type: "button", id: o[0], onclick: o[3] }, icon(o[1]), o[2]); })),
       dw.linkOpen && offers.some(function (o) { return o[0] === "dw-of-link"; }) ? dwLinkForm() : null));
+    var toolCards = lastB && !chat.busy && !chat.pending ? dwToolCards(build) : null;
+    if (toolCards) list.appendChild(toolCards);
     var side = [ctx];
     if (build) {
       var haveN = (build.have || []).length, naL = build.na || [], fitN = BUILD_PARTS.length - naL.length;

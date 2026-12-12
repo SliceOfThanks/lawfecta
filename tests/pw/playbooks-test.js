@@ -642,6 +642,7 @@ async function makeMember(bd, side, plan) {
       await s.ctx.close();
 
       await sql("update feature_switches set state = 'everyone' where key = 'dela_conversation'; select 1");
+      await sql("update feature_switches set state = 'everyone' where key in ('tool_web_search', 'tool_reading'); select 1");
       s = await open(browser, 2200, { width: 1500, height: 950 });
       await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context");
@@ -673,6 +674,18 @@ async function makeMember(bd, side, plan) {
       const rules122 = (await dela(s.page).locator("#dw-build-rules").innerText()).replace(/\s+/g, " ");
       ok(rules122.startsWith("Rules to keep in mind the attorney signs the closing letter Confirmed by you state rule on keeping closed files Attorney to verify") && !rules122.includes("dropped") && rules122.includes("Dela AI does not decide which rules apply."),
         "the card lists the rules to keep in mind, each as confirmed or to verify: " + rules122);
+      // Step 122c: a tool the attorney named that Dela AI has no help pages for gets a card: paste the link, or "Find it for me"
+      await dela(s.page).locator("#dw-tools").waitFor({ timeout: 15000 });
+      const tools122 = (await dela(s.page).locator("#dw-tools").innerText()).replace(/\s+/g, " ");
+      ok(tools122.includes("Help pages for Clio") && tools122.includes("Help pages for Made Up Tool 9") && (await dela(s.page).locator("#dw-tool-find-0").innerText()).trim() === "Find it for me (uses 1 Dela AI action)" && tools122.includes("An action is used only when Dela AI finds the help site and reads it."),
+        "each tool with no help pages has a card, and the button states its cost in Dela AI actions: " + tools122);
+      await dela(s.page).locator("#dw-tool-read-0").click();
+      ok((await dela(s.page).locator("#dw-tool-0").innerText()).includes("Paste the link first."), "\"Read this link\" asks for a link before it sends anything");
+      const used122 = (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u;
+      await dela(s.page).locator("#dw-tool-find-1").click();
+      for (let i = 0; i < 40 && !/No Dela AI action was used|could not find/.test(await dela(s.page).locator("#dw-tools").innerText()); i++) await s.page.waitForTimeout(500);
+      ok(/No Dela AI action was used/.test(await dela(s.page).locator("#dw-tools").innerText()) && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used122,
+        "a search that finds nothing says so and uses no Dela AI action: " + (await dela(s.page).locator("#dw-tool-1").innerText()).replace(/\s+/g, " "));
       const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
       await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
       await s.page.waitForTimeout(300);
