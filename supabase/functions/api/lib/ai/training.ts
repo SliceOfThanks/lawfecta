@@ -52,7 +52,7 @@ const nameWords = (name: string) => flat(name).split(/[^a-z0-9]+/).filter((w) =>
 
 // The top-level categories a conversation is about, best first, at most max. A category scores 3 when its whole name
 // is in the text, 1 for each telling word of its name, 2 for each of its sub categories named and 2 for each keyword
-// of its Live training entries. A category with no hit is never returned. The member's own choice (forced) wins.
+// of its Live training entries. A category with no hit is never returned, and a weak second one is left out. The member's own choice (forced) wins.
 export function pickCategories(text: string, tops: Top[], subs: Sub[], entries: EntryKeys[], max: number, forced?: string[]): string[] {
   const limit = Math.max(0, Math.floor(max));
   const known = new Set(tops.map((t) => t.key));
@@ -66,7 +66,10 @@ export function pickCategories(text: string, tops: Top[], subs: Sub[], entries: 
     for (const k of keys) if (hasPhrase(text, k)) score += 2;
     return { key: t.key, score, i };
   });
-  return scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, limit).map((x) => x.key);
+  // A second category rides along only on a real match of its own (2 or more, and at least half the best score):
+  // one shared word never brings another kind of work's guidance into the chat.
+  const hits = scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i);
+  return hits.filter((x, n) => n === 0 || (x.score >= 2 && x.score * 2 >= hits[0].score)).slice(0, limit).map((x) => x.key);
 }
 
 // ---------- states ----------

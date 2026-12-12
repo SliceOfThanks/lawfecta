@@ -65,7 +65,7 @@ import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
-import { entryInput, inputText, ruleInput } from "./lib/ai/training.ts";
+import { entryInput, inputText, ruleInput, trainingContext } from "./lib/ai/training.ts";
 
 export const VERSION = "api-0.9.0";
 
@@ -828,12 +828,28 @@ async function aiSend(ctx: Ctx) {
   const talk = workspace && wctx?.library === true && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "dela_conversation", p_person: s.person_id }).catch(() => false) === true;
 
   try {
-    const system = systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
+    // Check of 2026-12-12: what the card showed after Dela AI's last answer in this chat, read from the chat's own record
+    const prevMetas = talk && ctx.body.chat_id ? await rpc<Record<string, any>>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id })
+      .then((c) => ((c?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta).filter((m) => m && typeof m === "object")).catch(() => []) : [];
+    const prevFocus = prevMetas.filter((m) => Array.isArray(m.focus)).pop() ?? null;
+    const prevMeta = prevMetas.filter((m) => m.build && typeof m.build === "object" && m.build.title).pop() ?? null;
+    // deno-lint-ignore no-explicit-any
+    const prevBuild = (prevMeta?.build ?? null) as any;
+    // Step 122b: the Lawfecta Team's training for the kind of work this chat is about, and the state rules that may
+    // apply. Only the categories in focus are sent. A focus the member chose stays for the rest of the chat.
+    const focusKeys = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x)).filter((x) => /^p[0-9]{1,9}$/.test(x)).slice(0, 4);
+    const chosen = focusKeys(ctx.body.focus);
+    const forced = chosen.length ? chosen : prevFocus?.focus_chosen === true ? focusKeys(((prevFocus.focus ?? []) as Array<Record<string, any>>).map((x) => x?.key)) : [];
+    const training = talk && s.side === "attorney" ? await (async () => {
+      const firm = await docFirm(ctx, s).catch(() => null);
+      return await trainingContext(ctx, s, { text: [...history.filter((m) => m.role === "user").map((m) => String(m.content ?? "")), content].join("\n").slice(-12000),
+        firmText: firm?.saved ? String(firm.facts.jurisdictions ?? "") : "", forced });
+    })().catch((e) => { console.error("training", String(e).slice(0, 200)); return null; }) : null;
+    const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
+      + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
+    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
       + (talk ? "\n\n" + BUILD_FORMAT : "");
-    // Check of 2026-12-12: what the card showed after Dela AI's last answer in this chat, read from the chat's own record
-    const prevBuild = talk && ctx.body.chat_id ? await rpc<Record<string, any>>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id })
-      .then((c) => ((c?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta?.build).filter((b) => b && typeof b === "object" && b.title).pop() ?? null).catch(() => null) : null;
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
     // nothing. No AI call is made, and it uses no Dela AI action.
     const now = !!prevBuild && wantsNow(content);
@@ -881,7 +897,8 @@ async function aiSend(ctx: Ctx) {
     }
     // Pointing at the button made no AI call, so it is never charged
     if (now && k.reservation) free = true;
-    const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}) } : {};
+    const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}),
+      ...((build || prevFocus) && training ? { focus: training.focus, focus_chosen: forced.length > 0, rules_sent: training.rules, state_known: training.state_known } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
@@ -4146,6 +4163,14 @@ async function toolsRemove(ctx: Ctx) {
 import { webFind, type FindResult } from "./lib/ai/providers.ts";
 import { mentionsProduct, rankHelpCandidates } from "./lib/tools/find.ts";
 const findCost = async (ctx: Ctx) => Math.max(Math.floor(Number(await setting(ctx, "ai.tools.find_cost_actions", "1"))) || 1, 1);
+// GET /ai/focus: the categories a member may choose as the focus of a playbook chat (step 122b). Names only.
+async function aiFocus(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const load = await rpc<Record<string, any>>(ctx, "dela_training_load", { p_person: s.person_id }).catch(() => null);
+  if (load?.on !== true) return { ok: true, on: false, max: 0, tops: [] };
+  return { ok: true, on: true, max: Number(load.max_categories) || 0, tops: ((load.tops ?? []) as Array<Record<string, any>>).map((t) => ({ key: String(t.key), name: String(t.name) })) };
+}
+
 // GET /tools/find/quote: what one find costs this member now and whether it may run. No AI call, no charge.
 async function toolsFindQuote(ctx: Ctx) {
   const s = await attorney(ctx);
@@ -10805,6 +10830,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /tools/help": return json(ctx, await toolsHelp(ctx));
       case "POST /tools/add": return json(ctx, await toolsAdd(ctx));
       case "POST /tools/remove": return json(ctx, await toolsRemove(ctx));
+      case "GET /ai/focus": return json(ctx, await aiFocus(ctx));
       case "GET /tools/find/quote": return json(ctx, await toolsFindQuote(ctx));
       case "POST /tools/find": return json(ctx, await toolsFind(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }

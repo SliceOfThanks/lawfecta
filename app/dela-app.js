@@ -2280,7 +2280,7 @@
     // Step 46: DELA instructions. view "rules" shows them in place of the chat; rules is what the server last sent
     view: "chat", rules: null, rulesTab: "firm", rulesSay: null };
   function wsOn() { return !!((me.switches || {}).ask_dela_workspace && chat.ws && chat.ws.on); }
-  function chatReset() { chat.view = "chat"; chat.id = null; chat.messages = []; chat.problem = null; chat.pending = null; chat.attach = []; chat.clientOk = null; chat.docs = []; chat.drafts = []; chat.ask = null; chat.docPick = false; chat.dropped = []; }
+  function chatReset() { chat.focus = null; dw.focusOpen = false; chat.view = "chat"; chat.id = null; chat.messages = []; chat.problem = null; chat.pending = null; chat.attach = []; chat.clientOk = null; chat.docs = []; chat.drafts = []; chat.ask = null; chat.docPick = false; chat.dropped = []; }
   var chatEl = null;
 
   function chatView() {
@@ -2788,6 +2788,45 @@
   }
   function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
   // What DELA has so far: from its newest answer that was about a playbook
+  // Step 122b: the kind of work this chat is about. Dela AI uses the Lawfecta Team's guidance for that kind of work
+  // only, so the member sees the focus on the card and can change it.
+  function dwMeta() {
+    for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta; }
+    return null;
+  }
+  function dwFocusLoad() {
+    if (dw.focusList || dw.focusBusy) return;
+    dw.focusBusy = true;
+    api.get("/ai/focus").catch(function () { return null; }).then(function (r) {
+      dw.focusBusy = false; dw.focusList = r && r.ok && r.on ? r.tops || [] : [];
+      if (dwOnAsk() && dw.page === "chat") drawChat();
+    });
+  }
+  function dwFocusLine() {
+    var meta = dwMeta();
+    if (!meta || !Array.isArray(meta.focus) || me.side !== "attorney") return null;
+    var cur = chat.focus && chat.focus.length ? chat.focus : meta.focus, names = cur.map(function (f) { return f.name; }).join("; ");
+    var box = h("div", { class: "dw-build-open", id: "dw-build-focus" },
+      h("p", { class: "small", style: "margin:0" }, h("b", { text: "Focus: " }), names || "not chosen yet", " ",
+        h("button", { class: "ghost small", type: "button", id: "dw-focus-change", text: names ? "Change" : "Choose",
+          onclick: function () { dw.focusOpen = !dw.focusOpen; if (dw.focusOpen) dwFocusLoad(); drawChat(); } })),
+      h("p", { class: "small muted", id: "dw-focus-note", style: "margin:2px 0 0",
+        text: chat.focus && chat.focus.length ? "You chose this focus. Dela AI uses it from your next message." : "Dela AI uses Lawfecta's guidance for this kind of work only." }));
+    if (dw.focusOpen) {
+      if (!dw.focusList) box.appendChild(h("p", { class: "small muted", text: "Loading the list..." }));
+      else if (!dw.focusList.length) box.appendChild(h("p", { class: "small muted", text: "There is no list to choose from right now." }));
+      else {
+        var sel = h("select", { id: "dw-focus-pick", "aria-label": "Kind of work for this playbook" }, dw.focusList.map(function (t) {
+          var o = h("option", { value: t.key, text: t.name }); if (cur[0] && cur[0].key === t.key) o.selected = true; return o; }));
+        box.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:6px" }, sel,
+          h("button", { class: "ghost small", type: "button", id: "dw-focus-use", text: "Use this focus", onclick: function () {
+            var t = dw.focusList.filter(function (x) { return x.key === sel.value; })[0];
+            if (t) { chat.focus = [{ key: t.key, name: t.name }]; dw.focusOpen = false; drawChat(); }
+          } })));
+      }
+    }
+    return box;
+  }
   function dwBuild() {
     for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
     return null;
@@ -3057,6 +3096,7 @@
         h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-build-h", text: "Your playbook so far" })),
         h("p", { class: "dw-build-t" }, h("b", { text: build.title })),
         BUILD_MODE[build.mode] ? h("p", { class: "small muted", id: "dw-build-mode", style: "margin:0 0 6px", text: BUILD_MODE[build.mode] }) : null,
+        dwFocusLine(),
         h("p", { class: "small muted", id: "dw-build-n", text: "Dela AI has " + haveN + " of " + fitN + " parts." + (naL.length ? " " + naL.length + (naL.length === 1 ? " part does" : " parts do") + " not apply to this work." : "") }),
         h("ul", { class: "dw-build-l" }, BUILD_PARTS.map(function (p) {
           var ok = (build.have || []).indexOf(p[0]) >= 0, na = !ok && naL.indexOf(p[0]) >= 0;
@@ -4426,7 +4466,7 @@
     chat.problem = null;
     drawChat();
     chat.ask = null;
-    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, file_ids: p.file_ids, attempt: p.attempt, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
+    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, file_ids: p.file_ids, attempt: p.attempt, focus: chat.focus && chat.focus.length ? chat.focus.map(function (f) { return f.key; }) : undefined, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
       lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
       // Stopped, or sent again since: this answer is not shown here (it stays saved with the chat on the server)
       if (p.stopped || (p.gen || 0) !== gen) { if (r && r.chat_id && !chat.id) chat.id = r.chat_id; return; }

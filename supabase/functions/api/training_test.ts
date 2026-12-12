@@ -45,6 +45,13 @@ Deno.test("words are matched whole, in any case, with a plural s", () => {
   assert(hasPhrase("Marketing & Business Development work", "Marketing & Business Development"));
 });
 
+Deno.test("step 122b fix: one shared word never brings a second category's guidance in", () => {
+  const tops = [{ key: "p1", name: "Marketing Outreach" }, { key: "p2", name: "Hiring Outreach" }];
+  assertEquals(pickCategories("our marketing outreach newsletter", tops, [], [], 2), ["p1"], "the weak second category is left out");
+  assertEquals(pickCategories("some outreach", tops, [], [], 2), ["p1"], "a weak match alone still gives one focus");
+  assertEquals(pickCategories("marketing outreach and hiring outreach", tops, [], [], 2), ["p1", "p2"], "two real matches are both kept");
+});
+
 Deno.test("pickCategories: the category the conversation is about, best first, never one with no hit", () => {
   assertEquals(pickCategories("I want a playbook for our monthly newsletter and email marketing", TOPS, SUBS, KEYS, 2), ["p1"], "a marketing chat gets marketing only");
   assertEquals(pickCategories("How we onboard a new hire: onboarding forms, then the first invoice run", TOPS, SUBS, KEYS, 2), ["p2", "p4"], "two categories, the stronger first");

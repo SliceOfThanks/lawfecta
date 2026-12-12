@@ -936,6 +936,61 @@ Deno.test("check of 2026-12-12: the member's words that ask for the playbook now
   assert(sectionNames("workflow").includes("Name and process owner") && !sectionNames("sop").includes("Change log"));
 });
 
+Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work only, the state rule that fits, and keeps a focus the member chose", async () => {
+  const R = Date.now() % 1000000, N = 810000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork q" + R, HRN = "Peoplework q" + R;
+  const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
+  try {
+    await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation')");
+    await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, sort) values ($1, 'top', $3, $1, null, $5, 9101), ($2, 'top', $4, $2, null, $6, 9102)", [MK, HR, N * 10, N * 10 + 5, MKN, HRN]);
+    await pool.query("insert into dela_training (top_key, title, body, status, created_by, updated_by) values ($1, 'Mailings', $3, 'live', $5, $5), ($2, 'Hiring', $4, 'live', $5, $5)",
+      [MK, HR, "MARKETING ONLY " + R + ": ask who approves the wording before it goes out.", "HR ONLY " + R + ": ask which forms a new hire signs.", owner.id]);
+    await pool.query("insert into dela_state_rules (state, topic, top_keys, triggers, requirement, source_url, status, created_by, updated_by) values ('CA', $1, $2, $3, $4, 'https://example.com/ca', 'live', $5, $5)",
+      ["AI oversight " + R, [MK], ["AI"], "OVERSIGHT " + R + ": a person reviews every AI result before use.", owner.id]);
+    const text = "Please write down how we send our " + MKN + " mailings written with AI. We are a California firm.";
+
+    // Off: nothing of it reaches the model and the card has no focus
+    await pool.query("update feature_switches set state = 'off' where key = 'dela_training'");
+    const off = await call("POST", "/ai/chat/send", owner.token, { content: text, request_id: "c122b-0-" + R });
+    assertEquals(off.body.ok, true, JSON.stringify(off.body));
+    assert(!String(sent.at(-1).messages[0].content).includes("dela_training>"), "off: no training block");
+    assertEquals(off.body.reply.meta.focus, undefined);
+    assertEquals((await call("GET", "/ai/focus", owner.token)).body, { ok: true, on: false, max: 0, tops: [] });
+
+    await pool.query("update feature_switches set state = 'everyone' where key = 'dela_training'");
+    const r = await call("POST", "/ai/chat/send", owner.token, { content: text, request_id: "c122b-1-" + R });
+    assertEquals(r.body.ok, true, JSON.stringify(r.body));
+    const sys = String(sent.at(-1).messages[0].content);
+    assert(sys.startsWith("<dela_training>") && sys.includes("MARKETING ONLY " + R) && sys.includes("OVERSIGHT " + R) && sys.includes("Source: https://example.com/ca"), "the marketing guidance and the California rule are sent");
+    assert(!sys.includes("HR ONLY " + R), "no HR guidance in a marketing chat");
+    assert(!sys.includes("are not known"), "the state was named, so Dela AI is not told to ask for it");
+    const m = r.body.reply.meta;
+    assertEquals([m.focus, m.focus_chosen, m.state_known, m.rules_sent.length], [[{ key: MK, name: MKN }], false, true, 1], JSON.stringify(m));
+
+    // The member chooses another focus: it wins, and it stays on the next message without being sent again
+    const f = await call("POST", "/ai/chat/send", owner.token, { content: "Go on.", chat_id: r.body.chat_id, focus: [HR, "p1; drop table"], request_id: "c122b-2-" + R });
+    const sysF = String(sent.at(-1).messages[0].content);
+    assert(sysF.includes("HR ONLY " + R) && !sysF.includes("MARKETING ONLY " + R) && !sysF.includes("OVERSIGHT " + R), "the chosen focus is used, with no marketing rule");
+    assertEquals([f.body.reply.meta.focus, f.body.reply.meta.focus_chosen], [[{ key: HR, name: HRN }], true]);
+    const k = await call("POST", "/ai/chat/send", owner.token, { content: "And then?", chat_id: r.body.chat_id, request_id: "c122b-3-" + R });
+    assert(String(sent.at(-1).messages[0].content).includes("HR ONLY " + R), "the chosen focus is kept");
+    assertEquals(k.body.reply.meta.focus_chosen, true);
+
+    // No state anywhere: Dela AI is told to ask, and no state's rule is sent
+    const n = await call("POST", "/ai/chat/send", owner.token, { content: "Please write down how we send our " + MKN + " mailings written with AI.", request_id: "c122b-4-" + R });
+    const sysN = String(sent.at(-1).messages[0].content);
+    if (n.body.reply.meta.state_known === false) assert(sysN.includes("are not known") && !sysN.includes("OVERSIGHT " + R), "without a state Dela AI asks and sends no rule");
+    const list = (await call("GET", "/ai/focus", owner.token)).body;
+    assert(list.on === true && list.tops.some((x: { key: string; name: string }) => x.key === MK && x.name === MKN), "the list to choose a focus from");
+    const flr = await call("GET", "/ai/focus", fl.token);
+    assert(flr.status >= 400 && !flr.body.tops, "attorneys only: " + JSON.stringify(flr));
+  } finally {
+    await pool.query("delete from dela_state_rules where created_by = $1 and topic like 'AI oversight %'", [owner.id]);
+    await pool.query("delete from dela_training where created_by = $1 and title in ('Mailings', 'Hiring')", [owner.id]);
+    await pool.query("delete from bd_categories where key = any($1)", [[MK, HR]]);
+    for (const x of sw) await pool.query("update feature_switches set state = $1 where key = $2", [x.state, x.key]);
+  }
+});
+
 Deno.test("teardown", async () => {
   await pool.end();
 });
