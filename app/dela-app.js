@@ -20089,7 +20089,7 @@
           { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; dpChanged(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } })], "dp-steps-sec"));
       page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
       page.appendChild(dpSec("Timing", [dpTimeRules(d, ro)])); if (ro) trStepChips(page, d);
-      page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by (role)", dpText(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro, ph: "A role" }))]));
+      page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by", ro ? h("span", { class: "dp-t", id: "dp-reviewed-by", text: roleWho(d.quality_reviewer_role, d.quality_reviewer_person) || "Not chosen yet." }) : rolePicker({ d: d, obj: d, role: "quality_reviewer_role", person: "quality_reviewer_person", label: "Reviewed by" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
       page.appendChild(dpSec("Related documents and links", [dpRelated(d, ro)]));
     } else if (d.type === "workflow") {
@@ -20939,10 +20939,7 @@
       side.appendChild(pn);
     } else if (s.panel === "details") {
       var pd = h("section", { class: "dp-panel", id: "dp-panel", "aria-label": "Details of this document" }, h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0", text: "Details" }), closeBtn()));
-      var ownerOpts = (d.roles || []).slice();
-      if (d.owner_role && ownerOpts.indexOf(d.owner_role) < 0) ownerOpts.unshift(d.owner_role);
-      var owner = h("select", { "aria-label": "Owner (role)", disabled: !edit }, ownerOpts.map(function (r) { return h("option", { value: r, text: r, selected: d.owner_role === r }); }));
-      owner.addEventListener("change", function () { d.owner_role = owner.value; dpTouch(); });
+      var owner = rolePicker({ d: d, obj: d, role: "owner_role", person: "owner_person", label: "Owner (role)", ro: !edit });
       var risk = h("input", { type: "checkbox", checked: !!d.high_risk, disabled: !edit, "aria-label": "High risk (trust, conflicts or deadlines)" });
       risk.addEventListener("change", function () { d.high_risk = risk.checked; dpTouch(); });
       pd.appendChild(h("div", { class: "kv dp-kv" }, h("div", null, "Document ID", h("b", { text: P.doc_id || "Given at the first save" })), h("div", null, "Version", h("b", { text: String(P.version) })),
@@ -21902,10 +21899,368 @@
     return box;
   }
 
+  // ---- role helpers: start ----
+  // Step 119h (Y): what the "Roles" pills do to a document, in the browser. Pure functions on the document body. They
+  // give exactly what roleUses / renameRole / removeRole in supabase/functions/api/lib/documents/model.ts give for a
+  // body the server sent (checked in supabase/functions/api/doc_roles_browser_test.ts).
+  // The most roles a document holds and the longest a role's name can be: the same as ROLES_CEILING in
+  // lib/documents/model.ts. Used only until the server's own number (max_roles of /documents/role-categories) is known.
+  var ROLE_CEILING = { roles: 20, chars: 60 };
+  var ROLE_FNS = (function () {
+    var LETTERS = ["R", "A", "C", "I"], RESERVED = "attorney_only";
+    function clean(v) { return String(v === null || v === undefined ? "" : v).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/\s+/g, " ").trim().slice(0, ROLE_CEILING.chars).trim(); }
+    function cell(v) { var u = String(v || "").toUpperCase(); return LETTERS.filter(function (l) { return u.indexOf(l) >= 0; }).join(","); }
+    function at(l, f) { var out = []; (l || []).forEach(function (x, i) { if (f(x)) out.push(i + 1); }); return out; }
+    function uses(b, role) {
+      var u = { steps: at(b.steps, function (st) { return st.role === role; }), raci: at(b.steps, function (st) { return !!(st.raci && st.raci[role]); }),
+        decisions: at(b.decisions, function (x) { return x.escalate_to === role; }), time_rules: at(b.time_rules, function (x) { return x.who === role; }),
+        kpis: at(b.kpis, function (x) { return x.owner_role === role; }), escalation: at(b.escalation, function (x) { return x.decider_role === role; }), items: at(b.items, function (x) { return x.role === role; }),
+        owner: b.owner_role === role, process_owner: b.process_owner_role === role, quality_reviewer: b.quality_reviewer_role === role, exceptions: b.exceptions_role === role };
+      var both = {}; u.steps.concat(u.raci).forEach(function (n) { both[n] = true; });
+      u.total = Object.keys(both).length + u.decisions.length + u.time_rules.length + u.kpis.length + u.escalation.length + u.items.length + [u.owner, u.process_owner, u.quality_reviewer, u.exceptions].filter(Boolean).length;
+      return u;
+    }
+    // Every place that names a role: f gets the role and gives the one to write there ("" takes the role, and the person beside it, off)
+    function each(out, f) {
+      var sw = function (o, k, p) { if (!o || typeof o[k] !== "string") return; o[k] = f(o[k]); if (!o[k] && p) delete o[p]; };
+      (out.steps || []).forEach(function (st) { sw(st, "role", "person"); });
+      (out.decisions || []).forEach(function (x) { sw(x, "escalate_to", "escalate_person"); });
+      (out.time_rules || []).forEach(function (x) { sw(x, "who", "who_person"); });
+      (out.kpis || []).forEach(function (x) { sw(x, "owner_role"); });
+      (out.escalation || []).forEach(function (x) { sw(x, "decider_role"); });
+      (out.items || []).forEach(function (x) { sw(x, "role"); });
+      sw(out, "owner_role", "owner_person"); sw(out, "process_owner_role"); sw(out, "quality_reviewer_role", "quality_reviewer_person"); sw(out, "exceptions_role");
+    }
+    // Renames a role everywhere the document uses it. When the new name is already a role, the two become one.
+    function rename(b, from, to0) {
+      var to = clean(to0);
+      if (!from || !to || from === to || to === RESERVED || from === RESERVED) return b;
+      var out = JSON.parse(JSON.stringify(b)), merge = (out.roles || []).indexOf(to) >= 0;
+      out.roles = merge ? (out.roles || []).filter(function (r) { return r !== from; }) : (out.roles || []).map(function (r) { return r === from ? to : r; });
+      ["role_kinds", "role_categories"].forEach(function (k) { var m = out[k]; if (!m) return; if (!merge && m[from]) m[to] = m[from]; delete m[from]; });
+      (out.steps || []).forEach(function (st) { if (st.raci && st.raci[from]) { st.raci[to] = cell([st.raci[to] || "", st.raci[from]].join(",")); delete st.raci[from]; } });
+      each(out, function (r) { return r === from ? to : r; });
+      return out;
+    }
+    // Takes a role off the document. "takeover" is the role that does its work from now on; with none, the places that used it have no role.
+    function remove(b, role, takeover) {
+      if ((b.roles || []).indexOf(role) < 0) return b;
+      if (takeover && takeover !== role && b.roles.indexOf(takeover) >= 0) return rename(b, role, takeover);
+      var out = JSON.parse(JSON.stringify(b));
+      out.roles = out.roles.filter(function (r) { return r !== role; });
+      ["role_kinds", "role_categories"].forEach(function (k) { if (out[k]) delete out[k][role]; });
+      (out.steps || []).forEach(function (st) { if (st.raci) delete st.raci[role]; });
+      each(out, function (r) { return r === role ? "" : r; });
+      return out;
+    }
+    return { clean: clean, uses: uses, rename: rename, remove: remove };
+  })();
+  // ---- role helpers: end ----
+  var roleCatsP = null, roleMaxSeen = 0;
+  function roleCatsLoad() {
+    if (!roleCatsP) roleCatsP = api.get("/documents/role-categories").then(function (r) { if (r && Number(r.max_roles)) roleMaxSeen = Number(r.max_roles); return r && r.ok ? r : { ok: false, tops: [], max_roles: r && r.max_roles }; }).catch(function () { roleCatsP = null; return { ok: false, tops: [] }; });
+    return roleCatsP;
+  }
+  function roleMax(cats) { return (cats && Number(cats.max_roles)) || roleMaxSeen || ROLE_CEILING.roles; }
+  function roleFullLine(max) { return "This document has " + max + " roles, the most a document can hold. Remove one before you add another."; }
+  function roleHas(d, name) { var low = String(name).toLowerCase(); return (d.roles || []).filter(function (r) { return r.toLowerCase() === low; })[0] || ""; }
+  // The firm's people, for firms with a team (the document read says so). A name is shown only here, inside the firm:
+  // the document itself keeps the person's id.
+  function rolePeople() { var p = lib.pb && lib.pb.people; return p && p.team ? (p.members || []) : []; }
+  function rolePerson(id) { return id ? rolePeople().filter(function (m) { return m.person_id === id; })[0] || null : null; }
+  // "Maria Lopez · Supervising attorney"; someone who is no longer on the team reads as the role alone
+  function roleWho(role, person) { var m = rolePerson(person); return m ? m.name + (role ? " · " + role : "") : role || ""; }
+  // The firm's owner or a manager may save a role for the firm (the server checks again at the moment it saves)
+  function roleFirmCan() {
+    var p = lib.pb && lib.pb.people;
+    if (p && p.team) { var m = rolePerson((me.person || {}).id); return !!m && (m.member_role === "owner" || m.member_role === "manager"); }
+    return !!lib.pb && lib.pb.role === "administrator";
+  }
+  var ROLE_FIRM_WHY = { owner_or_manager_only: "Only the firm's owner or a manager can save a role for the firm.", firm_profile_first: "Save your firm profile first. Then a role can be saved for the firm.",
+    name_needed: "Type a role first.", attorneys_only: "Roles are saved for a law firm only.", not_found: "That firm's profile could not be found." };
+  function roleFirmSave(name) {
+    api.post("/documents/firm/role", { org_id: (lib.pb && lib.pb.playbook && lib.pb.playbook.org_id) || lib.org || undefined, name: name }).then(function (r) {
+      if (r && r.ok) { if (lib.pb && Array.isArray(r.roles)) lib.pb.firm_roles = r.roles.map(function (x) { return { name: x.name, kind: x.kind }; }); return; }
+      var why = r && r.reason === "sensitive_data" && r.message ? r.message : r && r.reason === "too_many_roles" ? "The firm profile already holds " + r.max + " roles, the most it can hold." : ROLE_FIRM_WHY[r && r.reason] || "It could not be saved for the firm just now.";
+      D.toast(app, "\"" + name + "\" was added to this document, but not saved for the firm. " + why, true);
+    }).catch(function () { D.toast(app, "\"" + name + "\" was added to this document, but not saved for the firm. Try again.", true); });
+  }
+  // The small box that adds a role, in place: a search, the firm's own roles, the member categories as a tree, and
+  // "Type your own role". o.done(name) runs once the role is in d.roles (and its category in d.role_categories);
+  // o.close() takes the box away.
+  function roleAddBox(d, o) {
+    var say = h("p", { class: "small role-say", role: "status", hidden: true });
+    var tell = function (t) { say.textContent = t; say.hidden = !t; };
+    var search = h("input", { type: "search", class: "role-search", "aria-label": "Search roles", placeholder: "Search roles, for example paralegal", autocomplete: "off" });
+    var body = h("div", { class: "role-add-b" }, h("p", { class: "small muted", text: "Loading the roles..." }));
+    var own = h("input", { class: "role-own", "aria-label": "Type your own role", maxlength: String(ROLE_CEILING.chars), placeholder: "For example Associate attorney", autocomplete: "off" });
+    var ownAdd = h("button", { class: "blue small", type: "button" }, "Add");
+    var keep = null, keepRow = null;
+    if (roleFirmCan()) {
+      keep = h("input", { type: "checkbox", checked: lib.roleKeepFirm !== false });
+      keep.addEventListener("change", function () { lib.roleKeepFirm = keep.checked; });
+      keepRow = h("label", { class: "role-keep" }, keep, h("span", { text: "Save this role for the firm" }));
+    }
+    var cats = null, open = {};
+    function add(name0, cat) {
+      var name = ROLE_FNS.clean(name0);
+      if (!name || name.toLowerCase() === "attorney_only") { tell("Type a role first."); return; }
+      var same = roleHas(d, name);
+      if (!same) {
+        var max = roleMax(cats);
+        if ((d.roles || []).length >= max) { tell(roleFullLine(max)); return; }
+        d.roles = (d.roles || []).concat([name]);
+        if (cat) { d.role_categories = d.role_categories || {}; d.role_categories[name] = cat; }
+        if (keep && keep.checked && !(lib.pb.firm_roles || []).some(function (r) { return String(r.name).toLowerCase() === name.toLowerCase(); })) roleFirmSave(name);
+      }
+      o.done(same || name, !same);
+    }
+    function item(text, role, cat, cls, extra) {
+      var had = !!roleHas(d, role);
+      return h("button", { class: "role-opt" + (cls ? " " + cls : ""), type: "button", disabled: had, "aria-label": had ? role + ", already in this document" : "Add the role " + role, title: role, onclick: function () { add(role, cat); } },
+        h("span", { text: text }), extra && !had ? h("span", { class: "role-as muted", text: extra }) : null, had ? h("span", { class: "role-as muted", text: "Added" }) : null);
+    }
+    function paint() {
+      D.clear(body);
+      var q = search.value.trim().toLowerCase(), hit = function (t) { return !q || String(t || "").toLowerCase().indexOf(q) >= 0; }, any = false;
+      if ((d.roles || []).length >= roleMax(cats)) tell(roleFullLine(roleMax(cats)));
+      var firm = (lib.pb && lib.pb.firm_roles || []).map(function (r) { return r.name; }).filter(function (n) { return n && hit(n) && !roleHas(d, n); });
+      if (firm.length) {
+        any = true;
+        body.appendChild(h("div", { class: "role-grp", id: "role-firm" }, h("div", { class: "role-grp-h", text: "Your firm's roles" }), h("div", { class: "role-firm" }, firm.map(function (n) { return item(n, n, null); }))));
+      }
+      var tree = h("div", { class: "role-tree", id: "role-tree" });
+      ((cats && cats.tops) || []).forEach(function (top) {
+        var topHit = hit(top.name) || hit(top.title);
+        var subHits = (top.subs || []).filter(function (sb) { return hit(sb.name) || hit(sb.title); });
+        if (!topHit && !subHits.length) return;
+        // While searching, a top level opens on the sub-levels that match; one found by its own name stays closed
+        var isOpen = open[top.key] !== undefined ? open[top.key] : !!q && subHits.length > 0;
+        var shown = q && subHits.length ? subHits : (top.subs || []);
+        var had = !!roleHas(d, top.title);
+        var tog = h("button", { class: "role-top-b", type: "button", "aria-expanded": isOpen ? "true" : "false", onclick: function () { open[top.key] = !isOpen; paint(); var again = body.querySelector('.role-top[data-key="' + top.key + '"] .role-top-b'); if (again) again.focus(); } },
+          h("span", { class: "role-caret", "aria-hidden": "true", text: isOpen ? "▾" : "▸" }), h("span", { text: top.name }));
+        var topAdd = h("button", { class: "role-top-add", type: "button", disabled: had, "aria-label": had ? top.title + ", already in this document" : "Add the role " + top.title, onclick: function () { add(top.title, { top: top.key }); } }, had ? "Added" : top.title !== top.name ? "+ " + top.title : "+ Add as a role");
+        var box = h("div", { class: "role-top", "data-key": top.key }, h("div", { class: "role-top-h" }, tog, topAdd));
+        if (isOpen && shown.length) box.appendChild(h("div", { class: "role-subs" }, shown.map(function (sb) {
+          var ownTitle = sb.title && sb.title !== sb.name, role = ROLE_FNS.clean(ownTitle ? sb.title : top.title + " · " + sb.name);
+          return item(sb.name, role, { top: top.key, sub: sb.key }, "role-sub", ownTitle ? "adds " + role : "");
+        })));
+        tree.appendChild(box); any = true;
+      });
+      if (tree.firstChild) body.appendChild(h("div", { class: "role-grp" }, h("div", { class: "role-grp-h", text: "Roles by kind of work" }),
+        h("p", { class: "small muted role-tip", text: "Add a whole kind of work as a general role, or open it and pick a specific one." }), tree));
+      if (!any && q) body.appendChild(h("div", { id: "role-none-box" }, h("p", { class: "small muted role-tip", id: "role-none", text: "No role matches \"" + search.value.trim() + "\". Type your own role below." }),
+        ROLE_FNS.clean(search.value) ? item("Add \"" + ROLE_FNS.clean(search.value) + "\" as a role", ROLE_FNS.clean(search.value), null) : null));
+    }
+    search.addEventListener("input", function () { open = {}; tell(""); paint(); });
+    own.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); add(own.value, null); } });
+    ownAdd.addEventListener("click", function () { add(own.value, null); });
+    var box = h("div", { class: "role-add", role: "group", "aria-label": "Add a role" },
+      h("div", { class: "role-add-h" }, h("b", { text: "Add a role" }), h("button", { class: "linkish", type: "button", onclick: function () { o.close(); } }, "Close")),
+      say, search, body,
+      h("div", { class: "role-grp role-own-grp" }, h("div", { class: "role-grp-h", text: "Type your own role" }),
+        h("div", { class: "role-own-row" }, own, ownAdd), h("p", { class: "small muted role-tip", text: "A job title, not a person's name" })),
+      keepRow);
+    box.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); o.close(); } });
+    // Typing in this box is not typing in the document
+    ["input", "change"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    roleCatsLoad().then(function (r) { cats = r; if (box.isConnected) paint(); });
+    // The cursor starts in the search, unless the person is already somewhere in the box
+    setTimeout(function () { if (box.isConnected && !box.contains(dwRoot().activeElement)) { try { search.focus({ preventScroll: true }); } catch (e) { search.focus(); } } }, 0);
+    return box;
+  }
+  // The one dropdown for "who does this", used wherever a role is chosen.
+  //   o.d       the document body (docWork())
+  //   o.obj     the thing that holds the choice: the document itself, a step, a decision or a time rule
+  //   o.role    the name of its role field, for example "quality_reviewer_role"
+  //   o.person  the name of its person field, for example "quality_reviewer_person". Left out, people are not offered.
+  //   o.label   the dropdown's aria-label
+  //   o.ro      true when the document is only read (the dropdown is off)
+  //   o.empty   the words of the empty choice (default "Choose a role")
+  //   o.hold    a selector or a function for dpStill, so the page stays still when a new role draws it again
+  //   o.changed called with { role, person, added } after a choice was written. Left out: a new role draws the page
+  //             again in place (dpStill and dpChanged), anything else only marks the document as changed (dpTouch).
+  // It writes o.obj[o.role] (a role's name, or "") and o.obj[o.person] (a person's id; the field is taken off when
+  // no person is chosen). "+ Add new role" puts the new role in d.roles and its member category in d.role_categories.
+  function rolePicker(o) {
+    var d = o.d, obj = o.obj, sel = h("select", { class: "role-pick-s", "aria-label": o.label, disabled: !!o.ro });
+    var hint = h("span", { class: "small muted role-hint", hidden: true }), slot = h("div", { class: "role-pick-box" });
+    var wrap = h("span", { class: "role-pick" }, sel, hint, slot), list = [];
+    var changed = o.changed || function (x) { if (x.added) dpStill(o.hold || function () { return [].filter.call(libEl.querySelectorAll("select.role-pick-s"), function (s2) { return s2.getAttribute("aria-label") === o.label; })[0]; }, dpChanged); else dpTouch(); };
+    function fill() {
+      D.clear(sel); list = [];
+      var cur = obj[o.role] || "", curP = o.person ? obj[o.person] || "" : "", who = rolePerson(curP), people = o.person ? rolePeople() : [];
+      var opt = function (x, text) { list.push(x); return h("option", { value: String(list.length - 1), text: text, selected: !!x.on }); };
+      sel.appendChild(opt({ role: "", on: !cur }, o.empty || "Choose a role"));
+      var roles = (d.roles || []).slice(); if (cur && roles.indexOf(cur) < 0) roles.unshift(cur);
+      roles.forEach(function (r) { sel.appendChild(opt({ role: r, on: cur === r && !who }, r)); });
+      if (people.length) {
+        var g = h("optgroup", { label: "People in your firm" }), seen = false;
+        people.forEach(function (m) {
+          var theirs = (m.roles || []).filter(Boolean);
+          if (!theirs.length) theirs = [""];
+          theirs.forEach(function (r) { var on = !!who && m.person_id === curP && (r === cur || (!r && !seen && (m.roles || []).indexOf(cur) < 0)); if (on) seen = true; g.appendChild(opt({ role: r, person: m.person_id, on: on }, on ? roleWho(cur, curP) : m.name + (r ? " · " + r : ""))); });
+        });
+        // The person is on the team, with a role here that is not one of theirs in the firm profile
+        if (who && !seen) g.appendChild(opt({ role: cur, person: curP, on: true }, roleWho(cur, curP)));
+        sel.appendChild(g);
+      }
+      if (!o.ro) sel.appendChild(opt({ add: true }, "+ Add new role"));
+      // Someone who left the team: the role alone, and a word to pick again
+      var gone = !!curP && !who && people.length > 0;
+      hint.textContent = gone ? "Pick a person" : ""; hint.hidden = !gone;
+    }
+    function write(role, person, added) {
+      obj[o.role] = role;
+      if (o.person) { if (person && role) obj[o.person] = person; else delete obj[o.person]; }
+      fill();
+      changed({ role: role, person: person && role ? person : "", added: !!added });
+    }
+    sel.addEventListener("change", function (e) {
+      e.stopPropagation(); // the page's own "change" listener is not needed: write() marks the document
+      var x = list[Number(sel.value)] || { role: "" };
+      D.clear(slot);
+      if (x.add) {
+        fill();
+        slot.appendChild(roleAddBox(d, { close: function () { D.clear(slot); try { sel.focus({ preventScroll: true }); } catch (e2) { sel.focus(); } }, done: function (name, added) { D.clear(slot); write(name, "", added); } }));
+        return;
+      }
+      if (x.person) {
+        var role = x.role || obj[o.role] || "";
+        if (!role) { fill(); hint.textContent = "Choose a role first, then the person."; hint.hidden = false; return; }
+        var fresh = !roleHas(d, role) && (d.roles || []).length < roleMax(null);
+        if (fresh) d.roles = (d.roles || []).concat([role]);
+        write(roleHas(d, role) || role, x.person, fresh);
+        return;
+      }
+      write(x.role, "", false);
+    });
+    fill();
+    return wrap;
+  }
+  // "The step", "2 steps and the owner": what uses a role, for the question before it is removed
+  function roleUseWords(d, u) {
+    var wf = d.type === "workflow", both = {}, parts = [];
+    u.steps.concat(u.raci).forEach(function (n) { both[n] = true; });
+    var num = function (n, one, many) { if (n) parts.push(n + " " + (n === 1 ? one : many)); };
+    num(Object.keys(both).length, wf ? "stage" : "step", wf ? "stages" : "steps"); num(u.decisions.length, "decision", "decisions"); num(u.time_rules.length, "time rule", "time rules");
+    num(u.kpis.length, "KPI", "KPIs"); num(u.escalation.length, "escalation", "escalations"); num(u.items.length, "checklist item", "checklist items");
+    if (u.owner) parts.push("the owner"); if (u.process_owner) parts.push("the process owner"); if (u.quality_reviewer) parts.push("the quality reviewer"); if (u.exceptions) parts.push("the approver of exceptions");
+    var one = parts.length === 1 && (/^1 /.test(parts[0]) || /^the /.test(parts[0]));
+    var all = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] || "";
+    return { text: all.charAt(0).toUpperCase() + all.slice(1) + (one ? " uses" : " use") + " this role.", one: one };
+  }
+  function roleToast(text, undo) {
+    var old = app.querySelector(".role-toast"); if (old) old.remove();
+    var t = h("div", { class: "toast role-toast", role: "status" }, h("span", { text: text }), undo ? h("button", { class: "linkish", type: "button", onclick: function () { t.remove(); undo(); } }, "Undo") : null);
+    app.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 8000);
+  }
+  // Step 119h (Y): the "Roles" section is the one list of roles. One pill per role: its name (a click renames it
+  // everywhere), a small menu to move it left or right (the order of the columns in "Who does what") and an "x".
   function rolesLine(d, ro) {
-    var el = h("input", { style: "width:100%", "aria-label": "Roles", disabled: ro, value: (d.roles || []).join(", ") });
-    el.addEventListener("change", function () { d.roles = commas(el.value); });
-    return field("Roles (from your firm profile; roles, never names)", el);
+    var wrap = h("div", { class: "role-line", id: "role-line" }), pills = h("div", { class: "role-pills" }), under = h("div", { class: "role-under" });
+    var focusOn = function (find) { var el = libEl.querySelector("#role-line") && find(libEl.querySelector("#role-line")); if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } };
+    var pillOf = function (root, name) { return [].filter.call(root.querySelectorAll(".role-pill[data-role]"), function (x) { return x.getAttribute("data-role") === name; })[0]; };
+    // The whole page is drawn again where it was: the steps' "Role" lists and the "Who does what" columns read d.roles
+    var redraw = function (find) { if (dpOn()) dpStill("#role-line", dpChanged); else drawDocument(); if (find) focusOn(find); };
+    var put = function (out) { Object.keys(d).forEach(function (k) { if (!(k in out)) delete d[k]; }); Object.keys(out).forEach(function (k) { d[k] = out[k]; }); };
+    var away = null;
+    var shut = function () {
+      if (away) { app.removeEventListener("click", away, true); away = null; }
+      var m = wrap.querySelector(".role-menu"); if (m) { var b = m.parentNode.querySelector(".role-more"); m.remove(); if (b) b.setAttribute("aria-expanded", "false"); }
+    };
+    function rename(pill, r) {
+      shut();
+      var nameB = pill.querySelector(".role-name"), box = h("input", { class: "role-rename", "aria-label": "New name for the role " + r, value: r, maxlength: String(ROLE_CEILING.chars) }), over = false;
+      var back = function () { over = true; if (box.parentNode) pill.replaceChild(nameB, box); D.clear(under); };
+      var go = function () {
+        if (over) return;
+        var to = ROLE_FNS.clean(box.value), same = roleHas(d, to);
+        if (!to || to === r || to.toLowerCase() === "attorney_only") { back(); return; }
+        if (same && same !== r) { D.clear(under); under.appendChild(h("p", { class: "small role-say", role: "status", text: "\"" + same + "\" is already a role in this document. Choose another name." })); box.focus(); return; }
+        over = true; put(ROLE_FNS.rename(d, r, to));
+        redraw(function (root) { var p2 = pillOf(root, to); return p2 && p2.querySelector(".role-name"); });
+      };
+      box.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } else if (e.key === "Escape") { e.stopPropagation(); back(); nameB.focus(); } });
+      box.addEventListener("blur", function () { if (!over && ROLE_FNS.clean(box.value) === r) back(); else if (!over && !roleHas(d, ROLE_FNS.clean(box.value))) go(); });
+      box.addEventListener("change", function (e) { e.stopPropagation(); });
+      box.addEventListener("input", function (e) { e.stopPropagation(); });
+      pill.replaceChild(box, nameB); box.focus(); box.select();
+    }
+    function move(r, by) {
+      var i = d.roles.indexOf(r), j = i + by; if (i < 0 || j < 0 || j >= d.roles.length) return;
+      d.roles.splice(j, 0, d.roles.splice(i, 1)[0]);
+      redraw(function (root) { var p2 = pillOf(root, r); return p2 && p2.querySelector(".role-more"); });
+    }
+    function menu(pill, r, i) {
+      var was = pill.querySelector(".role-menu"); shut(); if (was) return;
+      var b = pill.querySelector(".role-more"), mi = function (text, off, fn) { return h("button", { class: "role-menu-i", type: "button", role: "menuitem", disabled: off, onclick: function () { shut(); fn(); } }, text); };
+      var m = h("div", { class: "role-menu", role: "menu", "aria-label": "The role " + r }, mi("Rename", false, function () { rename(pill, r); }), mi("Move left", i === 0, function () { move(r, -1); }), mi("Move right", i === d.roles.length - 1, function () { move(r, 1); }));
+      m.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); shut(); b.focus(); } });
+      pill.appendChild(m); b.setAttribute("aria-expanded", "true");
+      // A click anywhere else closes the menu
+      away = function (e) { if (!pill.contains(e.target)) shut(); };
+      app.addEventListener("click", away, true);
+      var first = m.querySelector("button:not([disabled])"); if (first) first.focus();
+    }
+    function ask(r, u) {
+      D.clear(under);
+      var others = d.roles.filter(function (x) { return x !== r; }), w = roleUseWords(d, u);
+      var who = others.length ? h("select", { "aria-label": "Who does this work now" }, others.map(function (x) { return h("option", { value: x, text: x }); })) : null;
+      var box = h("div", { class: "role-ask", role: "group", "aria-label": "Remove the role " + r },
+        h("p", { class: "role-ask-t" }, h("b", { text: "Remove \"" + r + "\"? " }), h("span", { text: w.text + (others.length ? (w.one ? " Choose who does it now." : " Choose who does them now.") : " It is the only role, so that work will have no role until you add one.") })),
+        h("div", { class: "role-ask-r" }, who,
+          h("button", { class: "blue small", type: "button", onclick: function () {
+            var to = who ? who.value : "";
+            put(ROLE_FNS.remove(d, r, to));
+            redraw(function (root) { var p2 = to && pillOf(root, to); return (p2 && p2.querySelector(".role-name")) || root.querySelector(".role-addpill"); });
+            roleToast(to ? "\"" + r + "\" was removed. \"" + to + "\" does that work now." : "\"" + r + "\" was removed.");
+          } }, others.length ? "Move and remove" : "Remove the role"),
+          h("button", { class: "ghost small", type: "button", onclick: function () { D.clear(under); focusOn(function (root) { var p2 = pillOf(root, r); return p2 && p2.querySelector(".role-x"); }); } }, "Cancel")));
+      under.appendChild(box);
+      (who || box.querySelector("button")).focus();
+    }
+    function take(r) {
+      shut();
+      var u = ROLE_FNS.uses(d, r);
+      if (u.total) { ask(r, u); return; }
+      var i = d.roles.indexOf(r), kind = (d.role_kinds || {})[r], cat = (d.role_categories || {})[r];
+      put(ROLE_FNS.remove(d, r, ""));
+      redraw(function (root) { return root.querySelector(".role-addpill"); });
+      roleToast("\"" + r + "\" was removed.", function () {
+        if (roleHas(d, r)) return;
+        d.roles.splice(Math.min(i, d.roles.length), 0, r);
+        if (kind) { d.role_kinds = d.role_kinds || {}; d.role_kinds[r] = kind; }
+        if (cat) { d.role_categories = d.role_categories || {}; d.role_categories[r] = cat; }
+        redraw(function (root) { var p2 = pillOf(root, r); return p2 && p2.querySelector(".role-name"); });
+      });
+    }
+    (d.roles || []).forEach(function (r, i) {
+      var pill = h("span", { class: "role-pill" + (ro ? " ro" : ""), "data-role": r });
+      if (ro) { pill.appendChild(h("span", { class: "role-name", text: r })); pills.appendChild(pill); return; }
+      pill.appendChild(h("button", { class: "role-name", type: "button", title: "Rename this role", "aria-label": "Rename the role " + r, onclick: function () { rename(pill, r); } }, r));
+      pill.appendChild(h("button", { class: "role-more", type: "button", "aria-label": "Move the role " + r, "aria-haspopup": "menu", "aria-expanded": "false", onclick: function () { menu(pill, r, i); } }, "⋯"));
+      pill.appendChild(h("button", { class: "role-x", type: "button", "aria-label": "Remove the role " + r, onclick: function () { take(r); } }, "×"));
+      pills.appendChild(pill);
+    });
+    if (!(d.roles || []).length) pills.appendChild(h("span", { class: "small muted", id: "role-none-yet", text: ro ? "None named yet." : "No roles yet." }));
+    if (!ro) {
+      var addB = h("button", { class: "role-pill role-addpill", type: "button", "aria-expanded": "false", onclick: function () {
+        shut();
+        if (under.querySelector(".role-add")) { D.clear(under); addB.setAttribute("aria-expanded", "false"); return; }
+        D.clear(under); addB.setAttribute("aria-expanded", "true");
+        under.appendChild(roleAddBox(d, { close: function () { D.clear(under); addB.setAttribute("aria-expanded", "false"); addB.focus(); }, done: function (name, added) {
+          if (added) redraw(function (root) { return root.querySelector(".role-addpill"); });
+          else { D.clear(under); addB.setAttribute("aria-expanded", "false"); focusOn(function (root) { var p2 = pillOf(root, name); return p2 && p2.querySelector(".role-name"); }); }
+        } }));
+      } }, "+ Add role");
+      pills.appendChild(addB);
+    }
+    wrap.appendChild(h("p", { class: "small muted role-note", text: d.type === "workflow" ? "Roles: job titles, never people's names" : "Job titles, never people's names" }));
+    wrap.appendChild(pills); wrap.appendChild(under);
+    return wrap;
   }
   function ruleFields(o, key, ro) {
     var r = o[key] || { name: "", link: "", verify_by: "" };
