@@ -647,6 +647,16 @@ Deno.test("step 107: a time zone outside the US is kept with its name; tools nev
   const t = toolsOutOfExperience("- Client intake: I log new inquiries.\n- I use Clio, Smokeball and Filevine.\n- Organized case files in Clio for 3 attorneys.\nTools: Microsoft 365", ["Clio"]);
   assertEquals(t.experience, "- Client intake: I log new inquiries.\n- Organized case files in Clio for 3 attorneys.", "lines that only list tools leave; real work that names a tool stays");
   assertEquals(t.software, ["Clio", "Smokeball", "Filevine", "Microsoft 365"], "their tools go to the Tools box");
+  // Fix (ChatGPT check 2026-12-12): a tools sentence at the end of a work line stayed in Experience, so attorneys saw the tools twice
+  const w = toolsOutOfExperience("6 years \u2014 Litigation paralegal supporting U.S. law firms remotely\nDraft discovery responses\nOrganize case files and prepare trial binders. Tools: Clio, Smokeball, Filevine.", []);
+  assertEquals(w.experience, "6 years \u2014 Litigation paralegal supporting U.S. law firms remotely\nDraft discovery responses\nOrganize case files and prepare trial binders.", "the tools sentence leaves the line, the work stays");
+  assertEquals(w.software, ["Clio", "Smokeball", "Filevine"]);
+  const w2 = toolsOutOfExperience("Organize case files and prepare trial binders. Tools: Clio, Smokeball, Filevine, Microsoft 365.", ["Clio", "Smokeball", "Filevine"]);
+  assertEquals([w2.experience, w2.software], ["Organize case files and prepare trial binders.", ["Clio", "Smokeball", "Filevine", "Microsoft 365"]], "the rewrite's added tool moves too");
+  const w3 = toolsOutOfExperience("Prepared trial binders. I use Clio to track deadlines for 40 cases.", []);
+  assertEquals(w3.experience, "Prepared trial binders. I use Clio to track deadlines for 40 cases.", "a sentence that says what the tool did stays");
+  const w4 = toolsOutOfExperience("Drafted motions. I use Clio and Microsoft 365. Managed calendars.", []);
+  assertEquals([w4.experience, w4.software], ["Drafted motions. Managed calendars.", ["Clio", "Microsoft 365"]], "a tools sentence in the middle of a line goes too");
   const u = toolsOutOfExperience("- Uses spreadsheets and good judgment", []);
   assertEquals(u.experience, "- Uses spreadsheets and good judgment", "a line that is not only tools is kept");
   const d = readStart({ headline: "Remote admin support", summary: "I help.", experience: "- Intake support\n- Tools I use: Clio, Filevine", software: ["Clio"] })!;

@@ -64,16 +64,24 @@ export function toolsOutOfExperience(experience: string, software: string[]): { 
   const known = [...TECH_TOOLS, ...software];
   const tools = [...software];
   const kept: string[] = [];
+  // The tools a piece of text lists, when every part of it is a tool; otherwise null (it is a fact about the work and stays)
+  const onlyTools = (text: string): string[] | null => {
+    const m = TOOL_LINE.exec(text);
+    if (!m) return null;
+    const parts = m[1].replace(/[.;]+\s*$/, "").split(/\s*(?:,|;|\band\b|&|\/)\s*/i).map((x) => x.replace(/^(?:the|a|an)\s+/i, "").trim()).filter(Boolean);
+    const named = parts.map((x) => onList(x, known)).filter(Boolean) as string[];
+    return parts.length && named.length === parts.length ? named : null;
+  };
+  const take = (named: string[]) => { for (const n of named) if (!tools.some((t) => t.toLowerCase() === n.toLowerCase())) tools.push(n); };
   for (const line of experience.split("\n")) {
-    const m = TOOL_LINE.exec(line);
-    if (m) {
-      const parts = m[1].replace(/[.;]+\s*$/, "").split(/\s*(?:,|;|\band\b|&|\/)\s*/i).map((x) => x.replace(/^(?:the|a|an)\s+/i, "").trim()).filter(Boolean);
-      const named = parts.map((x) => onList(x, known)).filter(Boolean);
-      // Only when every part of the line is a tool: otherwise the line is a fact about the work and stays
-      if (parts.length && named.length === parts.length) {
-        for (const n of named) if (!tools.some((t) => t.toLowerCase() === n.toLowerCase())) tools.push(n);
-        continue;
-      }
+    const whole = onlyTools(line);
+    if (whole) { take(whole); continue; }
+    // ChatGPT check 2026-12-12: "Organize case files and prepare trial binders. Tools: Clio, Smokeball, Filevine." The tools
+    // sentence leaves the line and the work stays, so attorneys do not see the tools twice (Experience and Software)
+    const sentences = line.split(/(?<=[.!?])\s+(?=\S)/);
+    if (sentences.length > 1) {
+      const left = sentences.filter((x) => { const n = onlyTools(x); if (n) { take(n); return false; } return true; });
+      if (left.length !== sentences.length) { if (left.length) kept.push(left.join(" ")); continue; }
     }
     kept.push(line);
   }
