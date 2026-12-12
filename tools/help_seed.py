@@ -29,7 +29,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "24": ROOT / "supabase" / "migrations" / "0312_help_suggested_edits.sql",
          "27": ROOT / "supabase" / "migrations" / "0330_help_editor_mockups.sql",
          "28": ROOT / "supabase" / "migrations" / "0332_help_simple_page.sql",
-         "29": ROOT / "supabase" / "migrations" / "0334_help_document_types.sql"}
+         "29": ROOT / "supabase" / "migrations" / "0334_help_document_types.sql",
+         # Wave 30 adds no article: it brings six articles in line with the document page of step 119h (new names)
+         "30": ROOT / "supabase" / "migrations" / "0336_help_document_page_names.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
