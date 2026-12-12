@@ -1747,19 +1747,18 @@ D.openTab = function (getUrl, onFail, opts) {
       },
       promotions: function () {
         var c = card("Promotions");
-        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
-        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
-          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
-          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
-          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
-        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+        // Step 112b: the member's own promotions are added, changed and removed in DELA, only while editing their own page
+        if (promoSelf && o.promotionAdd) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          h("button", { class: "blue small", type: "button", id: "tp-promotion-add", onclick: function () { o.promotionAdd(null); } }, "Add a promotion")));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions comes with the " + o.promotionsMinPlan + " membership or higher on the Lawfecta website. " }),
           h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
         if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),
-            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given")));
+            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given"),
+            promoSelf && pr.id ? h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" }, o.promotionAdd ? h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { o.promotionAdd(pr); } }, "Edit") : null, o.promotionRemove ? o.promotionRemove(pr) : null) : null));
         });
       }
     };

@@ -404,8 +404,9 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 112p-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | Released 2026-12-11 (dccc4b5). Addresses /account/promotions/add and /account/promotions/view from Stacey's website connector. Check file: docs/tests/step-112-promotions-chatgpt-prompt.md |
-| 112p-2 | A promotion added on the website shows on the member's profile under Promotions | The Promotions tab shows it within the hour, and attorneys see the tab | Not yet | |
+| 112p-1 | "Add a promotion" in DELA saves a Promotion post on the website for a Pro or Business member (step 112b; the website links of step 112 are gone) | A member saves a promotion in DELA's form and it shows on their profile and on the website's promotions page | Not yet | Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md. The website's API field names (post_promo, post_expire_date) are taken from the posts it lists; only a real save proves the website shows the code and end date. |
+| 112p-2 | A promotion added in DELA shows on the member's profile under Promotions at once | The Promotions tab shows it, and attorneys see the tab | Not yet | |
+| 112p-4 | "Edit" changes the same post and "Remove" takes it off the profile and the website | The website keeps one post; a removed one is hidden there | Not yet | |
 | 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
 
 ## Fix: support chat off the phone menu (2026-12-09)

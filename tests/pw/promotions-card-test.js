@@ -1,6 +1,8 @@
-// Browser test of step 112 (docs/briefs/step-112-promotions-on-profile.md, Stacey 2026-12-10): freelancers and agencies
-// add promotions from the Profile. The editor has a "Your promotions" card ("Add a promotion on the Lawfecta website",
-// "Manage my promotions", "See my promotions on my profile"); the profile page has a Promotions tab. The tab shows to
+// Browser test of step 112 (docs/briefs/step-112-promotions-on-profile.md, Stacey 2026-12-10) and 112b
+// (docs/briefs/step-112b-promotion-editor.md, Stacey 2026-12-11: post types are built into /dela): freelancers and
+// agencies add, change and remove promotions in DELA's promotion form. The editor has a "Your promotions" card ("Add a
+// promotion", the member's list with Edit and Remove, "See my promotions on my profile"); the profile page has a
+// Promotions tab. Nothing links to the website's member pages (/account/...). The tab shows to
 // attorneys (and in "Preview as attorney") only when the member has a current promotion; the member always sees it while
 // editing, so they can add one. Pro may add; Plus sees "comes with the Pro membership". Switch fl_promotions; off, none of it.
 // Needs tools/dbtest.sh, then tests/pw/server.ts on port 8787.   node tests/pw/promotions-card-test.js
@@ -61,20 +63,22 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     let t = await waitFor(p, "Your promotions");
     ok(t.includes("Post an offer for attorneys"), "the editor has the Your promotions card with what it is for");
     await shot(p, "#sec-promotions", "promotions-card-pro.png");
-    ok(await attr(p, "#pf-promotions-write", "href") === "/account/promotions/add" && await attr(p, "#pf-promotions-write", "target") === "_blank", "Add a promotion opens the website's add page in a new tab");
-    ok(await attr(p, "#pf-promotions-manage", "href") === "/account/promotions/view", "Manage my promotions opens the website's list");
+    ok(await has(p, "#pf-promotions-add") && !(await has(p, "#pf-promotions-write")) && !(await has(p, "#pf-promotions-manage")), "Pro: an Add a promotion button, and no website links");
+    t = await waitFor(p, "My promotions");
+    ok(t.includes("New client discount") && t.includes("Current") && t.includes("Code FIRST10"), "the card lists the member's own promotion");
+    ok(!(await p.evaluate(() => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll("a[href]")].some((a) => a.getAttribute("href").includes("/account/promotions")))), "no link anywhere to the website's promotion pages");
     ok(!t.includes("comes with the Pro membership"), "no upgrade note on Pro");
     await dela(p).locator("#pf-promotions-see").click();
     t = await waitFor(p, "Editing your profile");
     t = await waitFor(p, "New client discount");
     ok(await attr(p, "#tp-tab-promotions", "aria-selected") === "true" && t.includes("Promotions (1)") && t.includes("FIRST10"), "See my promotions opens the profile on its Promotions tab, with the promotion");
-    ok(await attr(p, "#tp-promotion-write", "href") === "/account/promotions/add", "the tab has the same Add button while editing");
+    ok(await has(p, "#tp-promotion-add"), "the tab has the same Add button while editing");
     await dela(p).locator("#tp-tab-services").click();
     t = await text(p);
     ok(!t.includes("FIRST10"), "the Services tab no longer repeats the promotions");
     await dela(p).locator("#tp-mode-preview").click();
     t = await waitFor(p, "Previewing as an attorney");
-    ok(await has(p, "#tp-tab-promotions") && !(await has(p, "#tp-promotion-write")), "attorney preview: the Promotions tab shows (there is a promotion), without the Add button");
+    ok(await has(p, "#tp-tab-promotions") && !(await has(p, "#tp-promotion-add")) && !t.includes("Yes, remove"), "attorney preview: the Promotions tab shows (there is a promotion), without the Add button");
     await dela(p).locator("#tp-tab-overview").click();
     await waitFor(p, "Current promotion");
     await dela(p).locator("#tp-see-promotions").click();
@@ -82,25 +86,75 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     ok(await attr(p, "#tp-tab-promotions", "aria-selected") === "true", "Overview: \"See promotions\" opens the Promotions tab (it opened Services before)");
     await s.ctx.close();
 
-    // ---------- A Business freelancer with no promotion ----------
+    // ---------- A Business freelancer with no promotion: adds, changes and removes one in DELA ----------
     s = await open(browser, 2702, "", "tab=profile");
     p = s.page;
-    await waitFor(p, "Your promotions");
+    t = await waitFor(p, "You have no promotions yet");
     await dela(p).locator("#pf-promotions-see").click();
     t = await waitFor(p, "You have no current promotions");
-    ok(t.includes("Attorneys do not see this tab until you add one.") && await has(p, "#tp-promotion-write"), "editing: the empty Promotions tab shows to the member, with the Add button");
+    ok(t.includes("Attorneys do not see this tab until you add one.") && await has(p, "#tp-promotion-add"), "editing: the empty Promotions tab shows to the member, with the Add button");
     await shot(p, "#tp-panel", "promotions-tab-empty.png");
     await dela(p).locator("#tp-mode-preview").click();
     await waitFor(p, "Previewing as an attorney");
     ok(!(await has(p, "#tp-tab-promotions")), "attorney preview: no Promotions tab when there is no promotion");
     await s.ctx.close();
 
+    s = await open(browser, 2702, "", "tab=profile");
+    p = s.page;
+    await waitFor(p, "You have no promotions yet");
+    await dela(p).locator("#pf-promotions-add").click();
+    t = await waitFor(p, "What attorneys get");
+    ok(t.includes("Add a promotion") && t.includes("Code (optional)") && t.includes("End date"), "Add a promotion opens DELA's form: title, text, code and end date");
+    await shot(p, "#pm-form", "promotions-form.png");
+    await dela(p).locator("#pm-save").click();
+    t = await waitFor(p, "Give the promotion a title.");
+    ok(true, "an empty form says what is missing");
+    await dela(p).locator("#pm-title").fill("Test promo: 10% off a first chronology");
+    await dela(p).locator("#pm-text").fill("For new clients. Call 512-555-0142 to ask.");
+    await dela(p).locator("#pm-code").fill("first-10");
+    await dela(p).locator("#pm-save").click();
+    t = await waitFor(p, "Choose the end date.");
+    ok(true, "the end date is needed");
+    await dela(p).locator("#pm-ends").fill(new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10));
+    await dela(p).locator("#pm-save").click();
+    t = await waitFor(p, "Promotion saved.");
+    ok(t.includes("Contact details were taken out"), "saved, with a note that the phone number was taken out");
+    let made = (await (await fetch(BASE + "/test/bd-articles")).json()).filter((x) => x.data_id === "7" && x.post_title.startsWith("Test promo"));
+    ok(made.length === 1 && made[0].post_promo === "FIRST-10" && !made[0].post_content.includes("555-0142") && made[0].post_status === "1" && /^[0-9]{8}235900$/.test(made[0].post_expire_date), "the website got one live Promotion post: code in capitals, no phone number, the end date");
+    t = await waitFor(p, "My promotions");
+    ok(t.includes("Test promo: 10% off a first chronology") && t.includes("Code FIRST-10"), "the card lists the new promotion at once");
+    await dela(p).locator('button[aria-label="Edit Test promo: 10% off a first chronology"]').click();
+    await waitFor(p, "Change promotion");
+    ok(await dela(p).locator("#pm-title").inputValue() === "Test promo: 10% off a first chronology", "Edit opens the form with the promotion in it");
+    await dela(p).locator("#pm-title").fill("Test promo: 15% off a first chronology");
+    await dela(p).locator("#pm-save").click();
+    t = await waitFor(p, "Promotion changed.");
+    made = (await (await fetch(BASE + "/test/bd-articles")).json()).filter((x) => x.data_id === "7" && x.post_title.startsWith("Test promo"));
+    ok(made.length === 1 && made[0].post_title === "Test promo: 15% off a first chronology", "the change went to the same post on the website, no second post");
+    await dela(p).locator("#pf-promotions-see").click();
+    t = await waitFor(p, "Test promo: 15% off");
+    ok(t.includes("Promotions (1)") && await attr(p, "#tp-tab-promotions", "aria-selected") === "true", "the profile's Promotions tab shows it at once");
+    ok(await has(p, 'button[aria-label="Edit Test promo: 15% off a first chronology"]'), "the tab has Edit and Remove on the member's own promotion");
+    await dela(p).locator("#tp-mode-preview").click();
+    t = await waitFor(p, "Previewing as an attorney");
+    ok(await has(p, "#tp-tab-promotions") && !(await has(p, 'button[aria-label="Edit Test promo: 15% off a first chronology"]')), "attorney preview: the tab shows now, without Edit");
+    await dela(p).locator("#tp-mode-edit").click();
+    await waitFor(p, "Editing your profile");
+    await dela(p).locator("#tp-tab-promotions").click();
+    await dela(p).locator('button[aria-label="Remove Test promo: 15% off a first chronology"]').click();
+    t = await waitFor(p, "Remove this promotion?");
+    await dela(p).locator('button[aria-label="Yes, remove Test promo: 15% off a first chronology"]').click();
+    t = await waitFor(p, "You have no current promotions");
+    made = (await (await fetch(BASE + "/test/bd-articles")).json()).filter((x) => x.data_id === "7" && x.post_title.startsWith("Test promo"));
+    ok(made.length === 1 && made[0].post_status === "0", "Remove hides the post on the website (kept there, never erased), and the tab is empty again");
+    await s.ctx.close();
+
     // ---------- A Plus freelancer: the plan note ----------
     s = await open(browser, 2703, "", "tab=profile");
     p = s.page;
     t = await waitFor(p, "Your promotions");
-    ok(t.includes("Adding promotions on the Lawfecta website comes with the Pro membership or higher on the website."), "Plus: the upgrade note names Pro");
-    ok(await attr(p, "#pf-promotions-upgrade", "href") === "/account/upgrade" && !(await has(p, "#pf-promotions-write")), "an upgrade button, no add button");
+    ok(t.includes("Adding promotions comes with the Pro membership or higher on the Lawfecta website."), "Plus: the upgrade note names Pro");
+    ok(await attr(p, "#pf-promotions-upgrade", "href") === "/account/upgrade" && !(await has(p, "#pf-promotions-add")), "an upgrade button, no add button");
     await shot(p, "#sec-promotions", "promotions-card-plus.png");
     await s.ctx.close();
 
@@ -108,7 +162,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     s = await open(browser, 2701, "7", "tab=profile");
     p = s.page;
     t = await waitFor(p, "Your promotions");
-    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-write")), "DELA Pro on a website Plus plan: the upgrade note, no add button");
+    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-add")), "DELA Pro on a website Plus plan: the upgrade note, no add button");
     await s.ctx.close();
 
     // ---------- An attorney: no card ----------
@@ -117,15 +171,6 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     t = await waitFor(p, "Your profile");
     ok(!t.includes("Your promotions") && !(await has(p, "#sec-promotions")), "attorneys have no promotions card");
     await s.ctx.close();
-
-    // ---------- Both website addresses emptied: the card says it is being set up ----------
-    await sql(`update settings set value = '""' where key in ('bd.promotions_write_path', 'bd.promotions_manage_path'); select 1`);
-    s = await open(browser, 2701, "", "tab=profile");
-    p = s.page;
-    t = await waitFor(p, "Your promotions");
-    ok(t.includes("Adding a promotion from here is being set up.") && !(await has(p, "#pf-promotions-write")) && !(await has(p, "#pf-promotions-manage")) && await has(p, "#pf-promotions-see"), "no addresses: no website buttons, a note, and See my promotions");
-    await s.ctx.close();
-    await sql(`update settings set value = '"/account/promotions/add"' where key = 'bd.promotions_write_path'; update settings set value = '"/account/promotions/view"' where key = 'bd.promotions_manage_path'; select 1`);
 
     // ---------- Switch off: no card, and no empty tab ----------
     await sql(`update feature_switches set state = 'off' where key = 'fl_promotions'; select 1`);

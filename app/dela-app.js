@@ -5982,26 +5982,136 @@
     }
     return card;
   }
-  // Step 112 (Stacey 2026-12-10): "Your promotions" on the profile editor. A promotion is a post on the Lawfecta website
-  // (DELA links to the website's own pages, as for articles); it shows on the profile under Promotions. Same plan rule
-  // on the server (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  // Step 112 (Stacey 2026-12-10) and 112b (Stacey 2026-12-11: "all on platform post types need to be built into /dela"):
+  // "Your promotions" on the profile editor. A promotion is written here, in DELA's promotion form, and DELA saves it to
+  // the Lawfecta website; the website's member pages are never opened. Same plan rule on the server
+  // (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  function promoErr(x) {
+    var r = x && x.reason;
+    if (r === "promotion_title_needed") return "Give the promotion a title.";
+    if (r === "promotion_text_needed") return "Say what the offer is in \"What attorneys get\".";
+    if (r === "promotion_title_too_long") return "The title is too long: up to " + x.max + " characters.";
+    if (r === "promotion_text_too_long") return "The text is too long: up to " + x.max + " characters.";
+    if (r === "promotion_code_too_long") return "The code is too long: up to " + x.max + " characters.";
+    if (r === "promotion_code_bad") return "Use only letters, numbers and dashes in the code, for example FIRST10.";
+    if (r === "promotion_end_needed") return "Choose the end date.";
+    if (r === "promotion_end_past") return "The end date has passed. Choose today or a later day.";
+    if (r === "promotion_end_too_far") return "Choose an end date within " + x.max_days + " days from today.";
+    if (r === "too_many_promotions") return "You already have the most current promotions allowed. Remove one first, or wait for one to end.";
+    if (r === "promotions_plan_needed") return "Adding promotions comes with the " + (x.min_plan || "Pro") + " membership or higher on the Lawfecta website.";
+    if (r === "feature_off") return "Promotions are not on for your account yet.";
+    if (r === "website_failed") return "The Lawfecta website did not answer, so nothing was saved. Try again in a few minutes.";
+    if (r === "publish_busy") return "Still saving the last click. Wait a moment.";
+    if (r === "not_found") return "That promotion is no longer on your list. Close this and open your promotions again.";
+    if (r === "held_by_team") return "The Lawfecta Team took this promotion down on the website. Only the Team can put it back up.";
+    if (r === "sensitive_data") return x.message || D.errorText("sensitive_data");
+    return D.errorText(r || "failed");
+  }
+  // The promotion form, in a side panel: a new promotion (pr empty) or a change to one of the member's own
+  function openPromotionForm(pr, done) {
+    pr = pr || {};
+    var lim = promoLimits || { title_max: 100, text_max: 600, code_max: 30, max_days: 365 };
+    var today = new Date(), iso = function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    var last = new Date(today.getTime() + lim.max_days * 86400000);
+    var title = h("input", { type: "text", id: "pm-title", maxlength: String(lim.title_max), style: "width:100%", value: pr.title || "", placeholder: "For example: 10% off your first discovery project" });
+    var text = h("textarea", { id: "pm-text", rows: 4, maxlength: String(lim.text_max), style: "width:100%", placeholder: "Who it is for and what they get. No phone numbers, email addresses, links or client names." });
+    text.value = pr.text || "";
+    var code = h("input", { type: "text", id: "pm-code", maxlength: String(lim.code_max), style: "width:100%;text-transform:uppercase", value: pr.code || "", placeholder: "For example: FIRST10" });
+    var ends = h("input", { type: "date", id: "pm-ends", min: iso(today), max: iso(last), value: pr.ends && pr.ends >= iso(today) ? pr.ends : "" });
+    var msg = h("p", { class: "small", role: "status", id: "pm-msg", style: "margin:8px 0 0" });
+    var save = h("button", { class: "blue", type: "button", id: "pm-save" }, pr.id ? "Save changes" : "Save promotion");
+    var rid = newId(), confirmNoClient = false, sure = h("div", { id: "pm-sure", hidden: true, style: "margin-top:8px" });
+    var field = function (label, forId, input, hint) { return h("div", { style: "margin-top:10px" }, h("label", { for: forId, style: "font-weight:600" }, label), hint ? h("div", { class: "small muted", text: hint }) : null, input); };
+    var el = h("div", { class: "drawer", role: "dialog", "aria-label": pr.id ? "Change promotion" : "Add a promotion", id: "pm-form", style: "width:min(560px,calc(100% - 24px))" },
+      h("h2", { text: pr.id ? "Change promotion" : "Add a promotion" }),
+      h("p", { class: "small muted", text: "Attorneys see it on your profile under Promotions and on the Promotions page until its end date. The price and scope of a job are still agreed in the proposal. Never include sensitive data, contact details or confidential client information." }),
+      field("Title", "pm-title", title, "Say the offer in a few words. Up to " + lim.title_max + " characters."),
+      field("What attorneys get", "pm-text", text, "Up to " + lim.text_max + " characters."),
+      field("Code (optional)", "pm-code", code, "Letters, numbers and dashes."),
+      field("End date", "pm-ends", ends, "The promotion leaves your profile after this day. Up to " + lim.max_days + " days from today."),
+      sure, h("div", { class: "row", style: "gap:8px;margin-top:14px;flex-wrap:wrap" }, save, h("button", { class: "ghost", type: "button", id: "pm-cancel", onclick: closeDrawer }, "Cancel")), msg);
+    var go = function () {
+      save.disabled = true; msg.textContent = "Saving to the Lawfecta website...";
+      var body = { id: pr.id || "", title: title.value, text: text.value, code: code.value, ends: ends.value, request_id: rid };
+      if (confirmNoClient) body.confirm_no_client_info = true;
+      api.post("/promotions/save", body).then(function (y) {
+        save.disabled = false;
+        if (!y.ok) {
+          if (y.reason === "looks_like_client_info") {
+            D.clear(sure); sure.hidden = false;
+            sure.appendChild(h("p", { class: "notice", text: "This may include client details. A promotion is public. Take out client names, case details and anything confidential." }));
+            sure.appendChild(h("button", { class: "ghost small", type: "button", id: "pm-sure-yes", onclick: function () { confirmNoClient = true; sure.hidden = true; go(); } }, "It has no client information, save it"));
+            msg.textContent = ""; return;
+          }
+          msg.textContent = promoErr(y);
+          // A failed save may be tried again as a new request; a busy one waits for the first
+          if (y.reason !== "publish_busy") rid = newId();
+          return;
+        }
+        closeDrawer();
+        D.toast(app, (pr.id ? "Promotion changed." : "Promotion saved.") + " It shows on your profile under Promotions." + (y.removed ? " Contact details were taken out: " + y.removed.words + "." : ""));
+        if (done) done();
+      }).catch(function (e) { save.disabled = false; rid = newId(); msg.textContent = D.errorText(e.message); });
+    };
+    save.addEventListener("click", go);
+    showDrawer(el, true);
+    title.focus();
+  }
+  // Remove asks on the page itself, not in a browser pop-up. The promotion is hidden on the website.
+  function promotionRemoveBtn(pr, done) {
+    var wrap = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" });
+    var del = h("button", { class: "ghost small", type: "button", "aria-label": "Remove " + pr.title }, "Remove");
+    var sure = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;display:none" }), m = h("span", { class: "small", role: "status" });
+    var yes = h("button", { class: "small", type: "button", "aria-label": "Yes, remove " + pr.title, style: "background:var(--bad,#b42318);color:#fff" }, "Yes, remove");
+    sure.appendChild(h("span", { class: "small", text: "Remove this promotion? It comes off your profile and the Lawfecta website." })); sure.appendChild(yes);
+    sure.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { sure.style.display = "none"; del.style.display = ""; } }, "Keep it"));
+    del.addEventListener("click", function () { del.style.display = "none"; sure.style.display = "inline-flex"; yes.focus(); });
+    yes.addEventListener("click", function () {
+      yes.disabled = true; m.textContent = "Removing...";
+      api.post("/promotions/remove", { id: pr.id }).then(function (y) {
+        yes.disabled = false;
+        if (!y.ok) { m.textContent = promoErr(y); return; }
+        D.toast(app, "Promotion removed. It no longer shows on your profile.");
+        if (done) done();
+      }).catch(function (e) { yes.disabled = false; m.textContent = D.errorText(e.message); });
+    });
+    wrap.appendChild(del); wrap.appendChild(sure); wrap.appendChild(m);
+    return wrap;
+  }
+  var promoLimits = null;
   function promotionsEditCard(r) {
-    var card = h("div", { class: "card" }, h("h2", { text: "Your promotions" }),
-      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Current promotions show on your profile under Promotions, usually within the hour, and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
+    var card = h("div", { class: "card", id: "pf-promotions" }, h("h2", { text: "Your promotions" }),
+      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Your current promotions show on your profile under Promotions and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
     var see = h("button", { class: "ghost small", type: "button", id: "pf-promotions-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "promotions"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my promotions on my profile");
-    if (r.promotions_write || r.promotions_manage) {
+    var list = h("div", { id: "pf-promo-list", style: "margin-top:10px" }, h("p", { class: "small muted", role: "status", text: "Loading your promotions..." }));
+    var load, paint = function (x) {
+      D.clear(list);
+      if (!x.ok) { list.appendChild(h("p", { class: "notice bad", text: promoErr(x) })); return; }
+      if (x.limits) promoLimits = x.limits;
+      if (x.website_ok === false) list.appendChild(h("p", { class: "small muted", text: "The Lawfecta website did not answer just now, so your promotions could not be read. Try again in a few minutes." }));
+      else if (!x.promotions.length) list.appendChild(h("p", { class: "small muted", id: "pf-promo-none", text: x.promotions_can_write ? "You have no promotions yet. Click \"Add a promotion\" to post your first one." : "You have no promotions." }));
+      else {
+        list.appendChild(h("h3", { style: "margin:4px 0", text: "My promotions" }));
+        x.promotions.forEach(function (pr) {
+          var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" });
+          if (x.promotions_can_write && !pr.ended) acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { openPromotionForm(pr, load); } }, "Edit"));
+          acts.appendChild(promotionRemoveBtn(pr, load));
+          list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: pr.title }), " ", h("span", { class: "badge " + (pr.ended ? "held" : "ok"), text: pr.ended ? "Ended" : "Current" }),
+            h("div", { class: "small muted", text: (pr.code ? "Code " + pr.code + ". " : "") + (pr.ends ? (pr.ended ? "Ended " : "Ends ") + D.date(pr.ends) : "No end date") })), acts));
+        });
+      }
+    };
+    load = function () { api.get("/promotions/mine").then(paint).catch(function (e) { D.clear(list); list.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); }); };
+    if (r.promotions_can_write) {
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
-        r.promotions_write ? h("a", { class: "btn small blue", id: "pf-promotions-write", href: r.promotions_write, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
-        r.promotions_manage ? h("a", { class: "btn small ghost", id: "pf-promotions-manage", href: r.promotions_manage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null, see));
-      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to DELA\" at the top brings you back." }));
+        h("button", { class: "blue small", type: "button", id: "pf-promotions-add", onclick: function () { openPromotionForm(null, load); } }, "Add a promotion"), see));
     } else if (r.promotions_min_plan) {
-      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions on the Lawfecta website comes with the " + r.promotions_min_plan + " membership or higher on the website." }));
+      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions comes with the " + r.promotions_min_plan + " membership or higher on the Lawfecta website." }));
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
         h("a", { class: "btn small blue", id: "pf-promotions-upgrade", href: r.promotions_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website"), see));
-    } else {
-      card.appendChild(h("p", { class: "small muted", id: "pf-promotions-soon", text: "Adding a promotion from here is being set up. Your current promotions already show on your profile." }));
-      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
-    }
+    } else card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
+    card.appendChild(list);
+    load();
     return card;
   }
   // Step 108: "Draft an article with DELA". A topic and a few points become a title and an article in two boxes the
@@ -13792,7 +13902,7 @@
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
-        promotionsOwn: !!x.promotions_own, promotionsWrite: x.promotions_write, promotionsManage: x.promotions_manage, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
+        promotionsOwn: !!x.promotions_own, promotionAdd: x.promotions_can_write ? function (pr) { openPromotionForm(pr || null, function () { draw(); }); } : null, promotionRemove: function (pr) { return promotionRemoveBtn(pr, function () { draw(); }); }, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };

@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 112b · Add, change and remove promotions inside DELA
+For: freelancers and agencies
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: You now write your promotions in DELA itself. A short form takes the title, the offer, an optional code and the end date, and DELA puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave DELA, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
+
+What is new:
+- "Add a promotion": on your Profile page (https://www.lawfecta.co/dela?tab=profile), stay on the "Public profile" tab and scroll to the bottom, to the card "Your promotions". Click "Add a promotion". A form opens at the right of the page with four boxes: "Title", "What attorneys get", "Code (optional)" and "End date". Click "Save promotion". The promotion shows at once under "My promotions" in the card, on your profile under the "Promotions" tab, and to attorneys.
+- "Edit": next to each current promotion under "My promotions". The form opens with the promotion in it; change what you need and click "Save changes". The same promotion is changed; no copy is made.
+- "Remove": next to each promotion. The page asks "Remove this promotion? It comes off your profile and the Lawfecta website." Click "Yes, remove". It comes off your profile at once.
+- The same buttons are on your profile's "Promotions" tab while you edit your profile: "Add a promotion", and "Edit" and "Remove" under each of your promotions. Attorneys, and "Preview as attorney", never see these buttons.
+- The card's list shows each promotion with "Current" or "Ended", its code and its end date.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button. You can remove a promotion on any membership.
+- Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time. Ended and removed promotions do not count.
+- The code uses letters, numbers and dashes, and is saved in capitals.
+- Phone numbers, email addresses and links are taken out when you save, and you are told. Sensitive data stops the save. A promotion is public, so leave out client names and confidential client information.
+- An ended promotion can be removed but not edited. Add a new one instead.
+- If the Lawfecta Team takes a promotion down, it leaves your list and only the Team can put it back.
+- If the Lawfecta website does not answer, nothing is saved and you are asked to try again. Clicking again never makes a second copy.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
 ## 2026-12-11 · Version step 112 (promotions) · Add promotions from your Profile page, and a Promotions tab on your profile
 For: freelancers and agencies
 Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.

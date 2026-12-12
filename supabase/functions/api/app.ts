@@ -4936,7 +4936,7 @@ async function bdPromotions(ctx: Ctx, bdMemberId: number, got?: { ok: boolean; r
   const today = new Date().toISOString().slice(0, 10);
   const list = r.rows.filter((x) => String(x.data_id) === dataId)
     .filter((x) => { const e = bdDay(x.post_expire_date); return !e || e >= today; })
-    .slice(0, 6).map((x) => ({ title: htmlToText(x.post_title, 160), text: htmlToText(x.post_content, 800), code: htmlToText(x.post_promo, 60), ends: bdDay(x.post_expire_date) })).filter((x) => x.title);
+    .slice(0, 6).map((x) => ({ id: /^[0-9]{1,15}$/.test(String(x.post_id ?? "")) ? String(x.post_id) : "", title: htmlToText(x.post_title, 160), text: htmlToText(x.post_content, 800), code: htmlToText(x.post_promo, 60), ends: bdDay(x.post_expire_date) })).filter((x) => x.title);
   return { ok: true, list };
 }
 // Step 69: a freelancer's community articles, written on the website, shown on their profile in DELA. What DELA shows
@@ -5003,11 +5003,134 @@ async function articleLinks(ctx: Ctx, person: string) {
 // Step 112: the member's own links to add and manage promotions on the website, only when their plan may add one
 // (settings bd.promotions_plans, bd.promotions_no_bd_plans, bd.promotions_write_path, bd.promotions_manage_path).
 async function promotionLinks(ctx: Ctx, person: string) {
-  const none = { promotions_write: "", promotions_manage: "", promotions_min_plan: "", promotions_upgrade: "" };
+  // Step 112b: promotions are written in DELA (the promotion form); the website's member pages are never linked
+  const none = { promotions_can_write: false, promotions_write: "", promotions_manage: "", promotions_min_plan: "", promotions_upgrade: "" };
   if (!person) return none;
   const l = await rpc<Record<string, any> | null>(ctx, "dela_promotion_links", { p_person: person }).catch(() => null);
   if (!l) return none;
-  return { promotions_write: String(l.write || ""), promotions_manage: String(l.manage || ""), promotions_min_plan: l.can_write ? "" : String(l.min_plan || ""), promotions_upgrade: l.can_write ? "" : String(l.upgrade || "") };
+  return { ...none, promotions_can_write: l.can_write === true, promotions_min_plan: l.can_write ? "" : String(l.min_plan || ""), promotions_upgrade: l.can_write ? "" : String(l.upgrade || "") };
+}
+
+// ---------- Step 112b: promotions written in DELA ----------
+// Stacey 2026-12-11: "all on platform post types need to be built into /dela". A freelancer adds, changes and removes a
+// promotion on a DELA screen; DELA saves it to the website as a Promotion post (bd.promotions_data_id) through the
+// website's API. The website stays the one record: DELA keeps only request ids (one click makes one promotion).
+async function promoGate(ctx: Ctx, write: boolean): Promise<{ s: Session & { side: "attorney" | "freelancer" }; stop?: Record<string, unknown> }> {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "fl_promotions", p_person: s.person_id }).catch(() => false)) return { s, stop: { ok: false, reason: "feature_off" } };
+  if (write) {
+    const l = await rpc<Record<string, any> | null>(ctx, "dela_promotion_links", { p_person: s.person_id }).catch(() => null);
+    if (!l?.can_write) return { s, stop: { ok: false, reason: "promotions_plan_needed", min_plan: String(l?.min_plan ?? ""), upgrade: String(l?.upgrade ?? "") } };
+  }
+  return { s };
+}
+async function promoLimits(ctx: Ctx) {
+  const n = async (k: string, d: number) => { const v = Number(await setting(ctx, k, String(d))); return Number.isFinite(v) && v >= 1 ? Math.floor(v) : d; };
+  return { title_max: await n("promotions.title_max", 100), text_max: await n("promotions.text_max", 600), code_max: await n("promotions.code_max", 30), max_days: await n("promotions.max_days", 365), max_current: await n("promotions.max_current", 5) };
+}
+const promoDataId = async (ctx: Ctx) => String(Number(await setting(ctx, "bd.promotions_data_id", "0")) || 0);
+// The member's own promotions on the website: live ones (current and ended). Hidden ones are left out: the member
+// removed them, or the Lawfecta Team took them down.
+async function promoOwn(ctx: Ctx, s: Session): Promise<{ ok: boolean; list: Array<Record<string, unknown>> }> {
+  const dataId = await promoDataId(ctx);
+  if (dataId === "0" || !s.bd_member_id) return { ok: true, list: [] };
+  const r = await articlePosts(ctx, s);
+  if (!r.ok) return { ok: false, list: [] };
+  const today = new Date().toISOString().slice(0, 10);
+  const list = r.rows.filter((x) => String(x.data_id) === dataId && String(x.post_status) === "1" && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")))
+    .map((x) => { const ends = bdDay(x.post_expire_date); return { id: String(x.post_id), title: htmlToText(x.post_title, 160), text: htmlToText(x.post_content, 800), code: htmlToText(x.post_promo, 60), ends, ended: !!ends && ends < today }; })
+    .filter((x) => x.title).sort((a, b) => Number(a.ended) - Number(b.ended) || String(b.ends || "9999").localeCompare(String(a.ends || "9999")));
+  return { ok: true, list };
+}
+async function promotionsMine(ctx: Ctx) {
+  const g = await promoGate(ctx, false);
+  if (g.stop) return json(ctx, g.stop);
+  const own = await promoOwn(ctx, g.s);
+  return json(ctx, { ok: true, promotions: own.list, website_ok: own.ok, limits: await promoLimits(ctx), ...(await promotionLinks(ctx, g.s.person_id)) });
+}
+const promoHtml = (text: string) => text.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => "<p>" + l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;") + "</p>").join("");
+async function promotionSave(ctx: Ctx) {
+  const g = await promoGate(ctx, true);
+  if (g.stop) return json(ctx, g.stop);
+  const s = g.s, lim = await promoLimits(ctx), dataId = await promoDataId(ctx);
+  const id = /^[0-9]{1,15}$/.test(String(ctx.body.id ?? "")) ? String(ctx.body.id) : "";
+  const rawTitle = str(ctx.body.title, lim.title_max + 1), rawText = str(ctx.body.text, lim.text_max + 1), rawCode = str(ctx.body.code, lim.code_max + 1);
+  if (rawTitle.length > lim.title_max) return json(ctx, { ok: false, reason: "promotion_title_too_long", max: lim.title_max });
+  if (rawText.length > lim.text_max) return json(ctx, { ok: false, reason: "promotion_text_too_long", max: lim.text_max });
+  if (rawCode.length > lim.code_max) return json(ctx, { ok: false, reason: "promotion_code_too_long", max: lim.code_max });
+  const title = stripContact(plainLine(rawTitle, lim.title_max));
+  const text = stripContact(rawText.replace(/\r/g, "").split("\n").map((l) => plainLine(l, lim.text_max)).join("\n").replace(/\n{3,}/g, "\n\n").trim());
+  const code = rawCode.trim().toUpperCase();
+  if (!title.text) return json(ctx, { ok: false, reason: "promotion_title_needed" });
+  if (!text.text) return json(ctx, { ok: false, reason: "promotion_text_needed" });
+  if (code && !/^[A-Z0-9][A-Z0-9-]*$/.test(code)) return json(ctx, { ok: false, reason: "promotion_code_bad" });
+  const ends = str(ctx.body.ends, 10), today = new Date().toISOString().slice(0, 10);
+  const last = new Date(Date.now() + lim.max_days * 86400000).toISOString().slice(0, 10);
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(ends) || isNaN(Date.parse(ends + "T00:00:00Z")) || new Date(ends + "T00:00:00Z").toISOString().slice(0, 10) !== ends) return json(ctx, { ok: false, reason: "promotion_end_needed" });
+  if (ends < today) return json(ctx, { ok: false, reason: "promotion_end_past" });
+  if (ends > last) return json(ctx, { ok: false, reason: "promotion_end_too_far", max_days: lim.max_days });
+  // Sensitive data never goes in a public promotion; client details need the member's confirmation, as on the profile
+  const words = title.text + "\n" + text.text + "\n" + code, blocked = blockedKinds(words);
+  if (blocked.length) return json(ctx, { ok: false, reason: "sensitive_data", kinds: blocked, message: sensitiveMessage(blocked) });
+  const warn = await sensitive(ctx, s, words, "public");
+  if (warn) return json(ctx, warn);
+  if (dataId === "0" || !s.bd_member_id) return json(ctx, { ok: false, reason: "website_failed" });
+  const request = str(ctx.body.request_id, 80);
+  const claim = await rpc<Record<string, any>>(ctx, "dela_promotion_claim", { p_person: s.person_id, p_request: request });
+  if (claim?.state === "bad") throw new HttpError(400, "bad_request");
+  if (claim?.state === "busy") return json(ctx, { ok: false, reason: "publish_busy" });
+  if (claim?.state === "done") return json(ctx, { ok: true, duplicate: true, id: String(claim.post_id) });
+  const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY");
+  const release = async (why: string, reason = "website_failed") => { console.error("promotion_save", why.slice(0, 160)); await rpc(ctx, "dela_promotion_release", { p_person: s.person_id, p_request: request }).catch(() => null); return json(ctx, { ok: false, reason }); };
+  const posts = await articlePosts(ctx, s);
+  if (!posts.ok) return await release("the member's posts could not be read");
+  const mine = posts.rows.filter((x) => String(x.data_id) === dataId);
+  const form: Record<string, string> = { post_title: title.text, post_content: promoHtml(text.text), post_promo: code, post_expire_date: ends.replace(/-/g, "") + "235900", post_status: "1" };
+  let postId = id;
+  try {
+    if (id) {
+      // Only the member's own promotion, and only one that is up: one the Team took down stays theirs
+      const post = mine.find((x) => String(x.post_id) === id);
+      if (!post) return await release("not the member's promotion", "not_found");
+      if (String(post.post_status) !== "1") return await release("taken down on the website", "held_by_team");
+      const r = await bdCall<unknown>(f(ctx), site, key, "PUT", "/api/v2/data_posts/update", { post_id: id, ...form });
+      if (!r.ok) return await release(r.error);
+    } else {
+      const current = mine.filter((x) => String(x.post_status) === "1" && (!bdDay(x.post_expire_date) || bdDay(x.post_expire_date) >= today)).length;
+      if (current >= lim.max_current) return await release("too many current promotions", "too_many_promotions");
+      const t = await articleType(ctx, dataId);
+      const slug = title.text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "promotion";
+      const r = await bdCall<unknown>(f(ctx), site, key, "POST", "/api/v2/data_posts/create", { user_id: String(Math.trunc(s.bd_member_id)), data_id: dataId, ...(t.data_type ? { data_type: t.data_type } : {}), post_filename: slug, post_start_date: today.replace(/-/g, "") + "000000", ...form });
+      if (!r.ok) return await release(r.error);
+      const rec = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined;
+      postId = /^[0-9]{1,15}$/.test(String(rec?.post_id ?? "")) ? String(rec!.post_id) : "made";
+    }
+  } catch (e) {
+    return await release(String((e as Error)?.message ?? e));
+  }
+  // The request is kept as done even when the website's answer had no post id: a second click must not make another
+  await rpc(ctx, "dela_promotion_done", { p_person: s.person_id, p_request: request, p_post: postId });
+  const kinds = [...new Set([...title.kinds, ...text.kinds])];
+  return json(ctx, { ok: true, id: postId === "made" ? "" : postId, ...(kinds.length ? { removed: { words: kinds.map((k) => CONTACT_WORDS[k]).join(", ") } } : {}) });
+}
+// Removing one's own promotion works whatever the plan or the switch: it is hidden on the website (status 0), so the
+// Lawfecta Team can put back a mistake. DELA never erases the website's post.
+async function promotionRemove(ctx: Ctx) {
+  const s = await memberSide(ctx);
+  if (s.side !== "freelancer") throw new HttpError(403, "freelancers_only");
+  const id = /^[0-9]{1,15}$/.test(String(ctx.body.id ?? "")) ? String(ctx.body.id) : "";
+  if (!id) throw new HttpError(400, "bad_request");
+  const dataId = await promoDataId(ctx);
+  const posts = await articlePosts(ctx, s);
+  if (!posts.ok) return json(ctx, { ok: false, reason: "website_failed" });
+  const post = posts.rows.find((x) => String(x.post_id) === id && String(x.data_id) === dataId);
+  if (!post) return json(ctx, { ok: false, reason: "not_found" });
+  if (String(post.post_status) !== "1") return json(ctx, { ok: true, removed: true });
+  const r = await bdCall<unknown>(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), "PUT", "/api/v2/data_posts/update", { post_id: id, post_status: "0" })
+    .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e) }));
+  if (!r.ok) { console.error("promotion_remove", String((r as { error?: string }).error ?? "").slice(0, 160)); return json(ctx, { ok: false, reason: "website_failed" }); }
+  return json(ctx, { ok: true, removed: true });
 }
 
 // ---------- Step 73: team work, with no gig ----------
@@ -10633,6 +10756,9 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /profile/photo": return await profilePhoto(ctx);
       case "POST /profile/image": return await profilePhoto(ctx, true);
       case "GET /articles/mine": return await articlesMine(ctx);
+      case "GET /promotions/mine": return await promotionsMine(ctx);
+      case "POST /promotions/save": return await promotionSave(ctx);
+      case "POST /promotions/remove": return await promotionRemove(ctx);
       case "POST /articles/save": return await articleSave(ctx);
       case "POST /articles/state": return await articleState(ctx);
       case "POST /articles/image": return await articleImage(ctx);

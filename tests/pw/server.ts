@@ -352,8 +352,8 @@ const deps = {
       ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
-      // Step 112 (promotions-card-test.js): member 2702 has no promotion
-      .filter((x) => !(uid === "2702" && x.data_id === "7")) }); }
+      // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
+      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

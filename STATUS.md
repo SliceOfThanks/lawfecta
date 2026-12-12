@@ -7,6 +7,14 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 112b, 2026-12-12: promotions are added, changed and removed inside DELA (no website member pages), BUILT AND TESTED, release in progress (branch claude/cool-brown-xl1x9t)
+- Stacey 2026-12-11: step 112 sent "Add a promotion" to /account/promotions/add, against her rule "all on platform post types needs to be built into /dela". The step 112 check file is NOT to be run. Brief docs/briefs/step-112b-promotion-editor.md (8 questions answered by Claude, acceleration mode; Stacey: "build, debug, and approve as much as needed without my approval and release and deploy").
+- Built: the "Your promotions" card has "Add a promotion" (a side panel form: Title, What attorneys get, Code (optional), End date), the list "My promotions" with Edit and Remove; the own Promotions tab has "Add a promotion", Edit and Remove. Nothing links to /account/promotions.
+- Server: GET /promotions/mine, POST /promotions/save (create or update a Promotion post, post type 7, through the website's API; contact details removed; sensitive data refused; one post per click via promotion_requests), POST /promotions/remove (hides the post, status 0; any plan). promotionLinks now sends promotions_can_write and no website paths.
+- Migrations 0320_promotion_editor (table promotion_requests, five promotions.* settings, three functions) and 0321_help_promotion_editor (help article revised, wave 30).
+- Tests: supabase/functions/api/promotions_test.ts (9), tests/pw/promotions-card-test.js (32, rewritten for the form), categories_test step 112 block updated.
+- Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md.
+
 ## Step 112, 2026-12-11: promotions on the Profile and a Promotions tab, RELEASED (code_version dccc4b5, api function 221, migrations 0290_promotion_writing and 0291_help_promotions checked by hash, release record 23, health ok; switch fl_promotions on "Access list"), branch claude/cool-brown-xl1x9t
 - THE SITE NOW RUNS dccc4b5 = a2e5799 (step 117) + step 112. During the release the api was first deployed from b596d94 (version 219, without step 117's server change) for a few minutes, then from dccc4b5 (221). Version 220 was deployed by another chat in between; if that chat's server code is not in dccc4b5, it must redeploy from a commit that merges dccc4b5.
 - Check file: docs/tests/step-112-promotions-chatgpt-prompt.md (test freelancer2, test freelancer, test attorney; all signed in from a browser 2026-12-11). Waiting on Stacey: run it, then set fl_promotions to Everyone.
