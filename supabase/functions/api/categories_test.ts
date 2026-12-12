@@ -229,7 +229,7 @@ Deno.test("the full profile: what the page shows, never contact details; shown s
   const raw = JSON.stringify(r);
   assert(!/512-555|nurse\.example|linkedin|cal\.example|bd_member_id|photo_file|storage_path/.test(raw), "no phone, website, LinkedIn, booking link, website member number or storage path: " + raw.slice(0, 300));
   assertEquals([r.samples_allowed, r.samples.map((f: any) => f.name)], [true, ["Sample chronology.pdf"]], "only the documents marked as shown");
-  assertEquals(r.promotions, [{ id: "1", title: "New client discount", text: "10% off the first fixed-fee project.\nAsk in your invitation note.", code: "FIRST10", ends: "2099-12-31" }], "live, unexpired promotions of this member only, as plain text");
+  assertEquals(r.promotions, [{ title: "New client discount", text: "10% off the first fixed-fee project.\nAsk in your invitation note.", code: "FIRST10", ends: "2099-12-31" }], "live, unexpired promotions of this member only, as plain text");
   assertEquals(r.promotions_ok, true);
   // Another freelancer sees the profile without the samples; the freelancer sees their own
   const other = (await call("GET", "/freelancers/profile?person=" + fNurse.id, fFamily.token)).body;

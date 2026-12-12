@@ -9,7 +9,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
-let siteDown = false;
+let siteDown = false, loseCreateAnswer = false;
 let createGate: Promise<void> | null = null;
 let nextPost = 910_000_000 + (Date.now() % 1000000) * 100;
 const sent: Array<{ method: string; path: string; form: Record<string, string> }> = [];
@@ -27,6 +27,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (createGate) await createGate;
     const p = { ...form, post_id: String(++nextPost) };
     posts.push(p);
+    // The website made the post, but its answer never arrived
+    if (loseCreateAnswer) return Response.json({ status: "error", message: "gateway timeout" }, { status: 504 });
     return Response.json({ status: "success", message: p });
   }
   if (url.pathname === "/api/v2/data_posts/update") {
@@ -70,6 +72,7 @@ Deno.test("setup: a Pro freelancer, another Pro freelancer, one on Plus, an atto
   await pool.query("update settings set value = '\"https://bd.test\"' where key = 'site.url'");
   await pool.query("update feature_switches set state = 'off' where key = 'fl_promotions'");
   pro = await member(1, "fl_pro", "Pia Pro"); other = await member(2, "fl_pro", "Otto Other"); plus = await member(3, "fl_plus", "Pat Plus"); att = await member(4, "att_pro", "Ann Attorney");
+  posts.push({ post_id: "88", data_id: "15", user_id: String(pro.bd), post_status: "1", post_title: "Pia's article", post_content: "<p>Words.</p>" });
   posts.push({ post_id: "77", data_id: "7", user_id: String(other.bd), post_status: "1", post_title: "Otto's offer", post_content: "<p>Half off.</p>", post_promo: "", post_expire_date: day(30).replace(/-/g, "") + "235900" });
 });
 
@@ -99,6 +102,8 @@ Deno.test("adds one: the website gets one live Promotion post with the code, the
   assertEquals(mine.body.promotions_can_write, true);
   const prof = await call("GET", "/freelancers/profile?person=" + pro.id, att.token);
   assertEquals(prof.body.promotions.map((x: any) => x.title), ["10% off your first chronology"], "attorneys see it on the profile at once");
+  assertEquals(prof.body.promotions[0].id, undefined, "attorneys do not get the website's post number");
+  assertEquals((await call("GET", "/freelancers/profile?person=" + pro.id, pro.token)).body.promotions[0].id, r.body.id, "the member gets it on their own page, for Edit and Remove");
 });
 
 Deno.test("every box is checked", async () => {
@@ -124,10 +129,14 @@ Deno.test("two clicks make one promotion; the same click again says it was done"
   let release!: () => void;
   createGate = new Promise((r) => { release = r; });
   const req = rid(), body = { title: "Rush upgrade", text: "On your first job.", ends: day(20), request_id: req };
+  const made = sent.filter((x) => x.path === "/api/v2/data_posts/create").length;
   const a = call("POST", "/promotions/save", pro.token, body);
-  await new Promise((r) => setTimeout(r, 300));
+  // Wait until the first click has reached the website (it is held there), whatever the machine's speed
+  for (let i = 0; i < 200 && sent.filter((x) => x.path === "/api/v2/data_posts/create").length === made; i++) await new Promise((r) => setTimeout(r, 25));
   const b = await call("POST", "/promotions/save", pro.token, body);
   assertEquals(b.body.reason, "publish_busy", "the second click waits for the first");
+  const tab2 = await call("POST", "/promotions/save", pro.token, { ...body, title: "From another tab", request_id: rid() });
+  assertEquals(tab2.body.reason, "promotion_saving", "a save from another tab waits too, so the limit is counted by one save at a time");
   release(); createGate = null;
   assert((await a).body.ok);
   const c = await call("POST", "/promotions/save", pro.token, body);
@@ -176,6 +185,57 @@ Deno.test("the website does not answer: nothing saved, and the same click can be
   const again = await call("POST", "/promotions/save", pro.token, body);
   assertEquals([again.body.ok, again.body.duplicate], [true, undefined], "tried again: saved once");
   assertEquals(posts.filter((x) => x.post_title === "Spring offer").length, 1);
+});
+
+Deno.test("review fixes (issue 57): ended, title code, lost answer, client details, other post types, remove when down or off, the member's day", async () => {
+  // An ended promotion cannot be changed or brought back
+  posts.push({ post_id: "99", data_id: "7", user_id: String(pro.bd), post_status: "1", post_title: "Old offer", post_content: "<p>Old.</p>", post_promo: "", post_expire_date: "20200101235900" });
+  const mine = (await call("GET", "/promotions/mine", pro.token)).body.promotions;
+  assertEquals(mine.find((x: any) => x.id === "99")?.ended, true, "listed as ended");
+  assertEquals((await call("POST", "/promotions/save", pro.token, { id: "99", title: "Old offer", text: "Back.", ends: day(30), request_id: rid() })).body.reason, "promotion_ended");
+  assertEquals(posts.find((x) => x.post_id === "99")?.post_expire_date, "20200101235900", "unchanged on the website");
+  // Angle brackets never reach the website's title
+  const t = await call("POST", "/promotions/save", pro.token, { title: "<script>alert(1)</script>Deal", text: "x", ends: day(5), request_id: rid() });
+  assert(t.body.ok, JSON.stringify(t.body));
+  const tp = posts.find((x) => x.post_id === t.body.id)!;
+  assert(!tp.post_title.includes("<") && !tp.post_title.includes(">"), tp.post_title);
+  await call("POST", "/promotions/remove", pro.token, { id: t.body.id });
+  // The website made the post but its answer was lost: done, and trying again makes no copy
+  loseCreateAnswer = true;
+  const req = rid(), body = { title: "Lost answer offer", text: "One copy only.", ends: day(12), request_id: req };
+  const lost = await call("POST", "/promotions/save", pro.token, body);
+  loseCreateAnswer = false;
+  assert(lost.body.ok && lost.body.id, "found the post the website made: " + JSON.stringify(lost.body));
+  const again = await call("POST", "/promotions/save", pro.token, body);
+  assertEquals(again.body.duplicate, true);
+  assertEquals(posts.filter((x) => x.post_title === "Lost answer offer").length, 1, "one post");
+  await call("POST", "/promotions/remove", pro.token, { id: lost.body.id });
+  // Client details: asked first, saved once the member confirms there are none
+  const clientText = "Discount for the Smith v. Jones custody matter, case no. 2024-FL-00123, for client Mary Smith.";
+  const ask = await call("POST", "/promotions/save", pro.token, { title: "Client offer", text: clientText, ends: day(5), request_id: rid() });
+  assertEquals(ask.body.reason, "looks_like_client_info", JSON.stringify(ask.body));
+  const yes = await call("POST", "/promotions/save", pro.token, { title: "Client offer", text: clientText, ends: day(5), request_id: rid(), confirm_no_client_info: true });
+  assert(yes.body.ok, JSON.stringify(yes.body));
+  await call("POST", "/promotions/remove", pro.token, { id: yes.body.id });
+  // The member's own article is not a promotion: neither changed nor hidden through these routes
+  assertEquals((await call("POST", "/promotions/save", pro.token, { id: "88", title: "Hijack", text: "x", ends: day(5), request_id: rid() })).body.reason, "not_found");
+  assertEquals((await call("POST", "/promotions/remove", pro.token, { id: "88" })).body.reason, "not_found");
+  assertEquals([posts.find((x) => x.post_id === "88")?.post_title, posts.find((x) => x.post_id === "88")?.post_status], ["Pia's article", "1"]);
+  // Remove when the website is down says so; with the switch off it still works
+  const keep = await call("POST", "/promotions/save", pro.token, { title: "Keep for a moment", text: "x", ends: day(5), request_id: rid() });
+  siteDown = true;
+  assertEquals((await call("POST", "/promotions/remove", pro.token, { id: keep.body.id })).body.reason, "website_failed");
+  siteDown = false;
+  assertEquals(posts.find((x) => x.post_id === keep.body.id)?.post_status, "1", "still up");
+  await pool.query("update feature_switches set state = 'off' where key = 'fl_promotions'");
+  assertEquals((await call("POST", "/promotions/remove", pro.token, { id: keep.body.id })).body.ok, true, "removed with the switch off");
+  await pool.query("update feature_switches set state = 'everyone' where key = 'fl_promotions'");
+  // The member's calendar day: a US evening (already tomorrow in UTC) may still end today; a day far off is ignored
+  const utc = new Date().toISOString().slice(0, 10), yday = day(-1);
+  const evening = await call("POST", "/promotions/save", pro.token, { title: "Ends today", text: "x", ends: yday, today: yday, request_id: rid() });
+  assert(evening.body.ok, "the member's today is a day behind UTC: " + JSON.stringify(evening.body));
+  await call("POST", "/promotions/remove", pro.token, { id: evening.body.id });
+  assertEquals((await call("POST", "/promotions/save", pro.token, { title: "Far", text: "x", ends: day(-3), today: day(-3), request_id: rid() })).body.reason, "promotion_end_past", "a 'today' three days off is not believed (" + utc + ")");
 });
 
 Deno.test("teardown", async () => {

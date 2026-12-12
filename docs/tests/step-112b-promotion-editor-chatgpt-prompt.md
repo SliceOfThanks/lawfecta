@@ -65,8 +65,8 @@ GROUP 2. Log in as stacey+test-freelancer@lawfecta.com (Freelancer Pro)
    Expect: under the buttons, the line "Give the promotion a title."
 
 9. Add the first promotion.
-   Do: fill the panel with these made-up details only. In "Title" type: Test promo 112b: 10% off a first chronology. In "What attorneys get" type: For new clients on their first project. Test only. Call 512-555-0142. In "Code (optional)" type: test112. Click in "End date" and type 12/13/2026 (or pick December 13, 2026 in the calendar that opens). Then click "Save promotion".
-   Expect: the panel closes, and a message at the bottom of the screen starts "Promotion saved. It shows on your profile under Promotions." and ends with a note that contact details were taken out. In the card "Your promotions", under "My promotions", the promotion "Test promo 112b: 10% off a first chronology" shows with a green "Current" label and the grey line "Code TEST112. Ends Dec 13, 2026", with the buttons "Edit" and "Remove" on its right.
+   Do: fill the panel with these made-up details only. In "Title" type: Test promo 112b: 10% off a first chronology. In "What attorneys get" type: For new clients on their first project. Test only. Call 512-555-0142. In "Code (optional)" type: test112. Click in "End date" and pick the 15th of next month in the calendar that opens. Write down the date you picked; below it is called YOUR DATE. Then click "Save promotion".
+   Expect: the panel closes, and a message at the bottom of the screen starts "Promotion saved. It shows on your profile under Promotions." and ends with a note that contact details were taken out. In the card "Your promotions", under "My promotions", the promotion "Test promo 112b: 10% off a first chronology" shows with a green "Current" label and the grey line "Code TEST112. Ends" followed by YOUR DATE written short, for example "Ends Jan 15, 2027", with the buttons "Edit" and "Remove" on its right.
 
 10. Change it.
    Do: click "Edit" next to "Test promo 112b: 10% off a first chronology".
@@ -75,7 +75,7 @@ GROUP 2. Log in as stacey+test-freelancer@lawfecta.com (Freelancer Pro)
    Expect: a message starting "Promotion changed." The list shows "Test promo 112b: 15% off a first chronology" (only once; there is no second copy).
 
 11. Add a second promotion and remove it.
-   Do: click "Add a promotion". In "Title" type: Test promo 112b: remove me. In "What attorneys get" type: Test only. Click in "End date" and type 12/13/2026. Click "Save promotion".
+   Do: click "Add a promotion". In "Title" type: Test promo 112b: remove me. In "What attorneys get" type: Test only. Click in "End date" and pick the 15th of next month. Click "Save promotion".
    Expect: "Promotion saved." The list now shows both promotions.
    Do: click "Remove" next to "Test promo 112b: remove me".
    Expect: next to it, on the page itself (no browser pop-up), the words "Remove this promotion? It comes off your profile and the Lawfecta website." with the buttons "Yes, remove" and "Keep it".
@@ -85,7 +85,7 @@ GROUP 2. Log in as stacey+test-freelancer@lawfecta.com (Freelancer Pro)
 12. The promotion on your profile.
    Find: the card "Your promotions".
    Do: click "See my promotions on my profile".
-   Expect: your profile page with "Editing your profile" at the top and the tab "Promotions (1)" chosen. The card "Promotions" has the button "Add a promotion", then "Test promo 112b: 15% off a first chronology" with its text and the line "Code: TEST112 | Ends Dec 13, 2026", and the buttons "Edit" and "Remove" under it. Do not click "Remove".
+   Expect: your profile page with "Editing your profile" at the top and the tab "Promotions (1)" chosen. The card "Promotions" has the button "Add a promotion", then "Test promo 112b: 15% off a first chronology" with its text and the line "Code: TEST112 | Ends" followed by YOUR DATE written short, and the buttons "Edit" and "Remove" under it. Do not click "Remove".
 
 13. What an attorney sees.
    Do: click "Preview as attorney" on the right of the bar at the top of the profile page.

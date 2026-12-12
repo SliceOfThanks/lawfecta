@@ -55,3 +55,18 @@ The website's member area is hidden from members; sending them there breaks the 
 - "Edit" changes the same post; "Remove" takes it off the profile and the website.
 - No button anywhere opens /account/promotions.
 - A Free or Plus freelancer sees the plan line and the upgrade button, and the routes refuse.
+
+## AI review (issue 57, e289969..6d9d0b1) and what was done
+- Edit could bring back an ended promotion past the limit of 5: the server now refuses a change to an ended promotion (promotion_ended). Tested.
+- The title went to the website without its angle brackets removed: they are removed now. Tested with a script tag.
+- A lost answer from the website could lead to a second copy: after a failed create, DELA reads the member's posts and counts a new post with the same title as done; the browser keeps the same request id after a lost connection. Tested with a website that makes the post and then times out.
+- Two tabs could pass the limit together: one save per member at a time (dela_promotion_claim takes a lock and answers "other" while another save runs). Tested.
+- In a US evening the server's UTC day refused today's date: the browser sends the member's own day, believed when it is within one day of the server's. Tested.
+- Limit numbers typed into the browser as a fallback: removed; the form reads the limits from the server before it opens.
+- One "no client information" answer covered later saves: it now covers one save, and any change to a box clears it. The client details question is tested on the server.
+- Attorneys received the website's post number of each promotion: only the member on their own page gets it now. Tested.
+- The check file used a fixed end date: it now picks the 15th of next month.
+- The double click test waited a fixed time: it now waits until the first click reached the website.
+- Remove when the website is down, with the switch off, and on a non-promotion post: tested.
+- The live server deploys in step 112 (versions 219 to 221): this release deploys the api from a commit that contains the site's e289969, so every chat's server code that was released is in it.
+- The five promotions.* numbers are Claude's suggestions (acceleration mode); Stacey confirms or changes them in the Decision Sheet (section Promotions). They are settings: no code change is needed.

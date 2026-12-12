@@ -6096,6 +6096,8 @@
     if (r === "feature_off") return "Promotions are not on for your account yet.";
     if (r === "website_failed") return "The Lawfecta website did not answer, so nothing was saved. Try again in a few minutes.";
     if (r === "publish_busy") return "Still saving the last click. Wait a moment.";
+    if (r === "promotion_saving") return "Another promotion of yours is being saved right now, maybe in another tab. Wait a moment and try again.";
+    if (r === "promotion_ended") return "This promotion has ended, so it cannot be changed. Remove it and add a new one.";
     if (r === "not_found") return "That promotion is no longer on your list. Close this and open your promotions again.";
     if (r === "held_by_team") return "The Lawfecta Team took this promotion down on the website. Only the Team can put it back up.";
     if (r === "sensitive_data") return x.message || D.errorText("sensitive_data");
@@ -6103,8 +6105,16 @@
   }
   // The promotion form, in a side panel: a new promotion (pr empty) or a change to one of the member's own
   function openPromotionForm(pr, done) {
+    // The limits come from the settings, read from the server before the form opens
+    if (!promoLimits) {
+      api.get("/promotions/mine").then(function (x) {
+        if (x && x.ok && x.limits) { promoLimits = x.limits; openPromotionForm(pr, done); }
+        else D.toast(app, promoErr(x || {}));
+      }).catch(function (e) { D.toast(app, D.errorText(e.message)); });
+      return;
+    }
     pr = pr || {};
-    var lim = promoLimits || { title_max: 100, text_max: 600, code_max: 30, max_days: 365 };
+    var lim = promoLimits;
     var today = new Date(), iso = function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
     var last = new Date(today.getTime() + lim.max_days * 86400000);
     var title = h("input", { type: "text", id: "pm-title", maxlength: String(lim.title_max), style: "width:100%", value: pr.title || "", placeholder: "For example: 10% off your first discovery project" });
@@ -6126,8 +6136,10 @@
       sure, h("div", { class: "row", style: "gap:8px;margin-top:14px;flex-wrap:wrap" }, save, h("button", { class: "ghost", type: "button", id: "pm-cancel", onclick: closeDrawer }, "Cancel")), msg);
     var go = function () {
       save.disabled = true; msg.textContent = "Saving to the Lawfecta website...";
-      var body = { id: pr.id || "", title: title.value, text: text.value, code: code.value, ends: ends.value, request_id: rid };
+      var body = { id: pr.id || "", title: title.value, text: text.value, code: code.value, ends: ends.value, today: D.today(), request_id: rid };
       if (confirmNoClient) body.confirm_no_client_info = true;
+      // The "no client information" answer covers this one save only
+      confirmNoClient = false;
       api.post("/promotions/save", body).then(function (y) {
         save.disabled = false;
         if (!y.ok) {
@@ -6145,9 +6157,12 @@
         closeDrawer();
         D.toast(app, (pr.id ? "Promotion changed." : "Promotion saved.") + " It shows on your profile under Promotions." + (y.removed ? " Contact details were taken out: " + y.removed.words + "." : ""));
         if (done) done();
-      }).catch(function (e) { save.disabled = false; rid = newId(); msg.textContent = D.errorText(e.message); });
+      // A lost answer keeps the same request id: if the website saved it, trying again says so and makes no copy
+      }).catch(function (e) { save.disabled = false; msg.textContent = D.errorText(e.message); });
     };
     save.addEventListener("click", go);
+    // Any change to the boxes needs a fresh "no client information" answer
+    [title, text, code, ends].forEach(function (b) { b.addEventListener("input", function () { confirmNoClient = false; sure.hidden = true; }); });
     showDrawer(el, true);
     title.focus();
   }

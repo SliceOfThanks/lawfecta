@@ -5067,7 +5067,7 @@ async function bdMemberPosts(ctx: Ctx, bdMemberId: number): Promise<{ ok: boolea
 }
 const bdDay = (v: unknown) => { const e = String(v ?? "").replace(/[^0-9]/g, "").slice(0, 8); return e.length === 8 && e !== "00000000" ? `${e.slice(0, 4)}-${e.slice(4, 6)}-${e.slice(6, 8)}` : ""; };
 const bdPostDay = (x: Record<string, unknown>) => bdDay(x.post_live_date) || bdDay(x.post_start_date) || bdDay(x.revision_timestamp) || bdDay(x.post_date);
-async function bdPromotions(ctx: Ctx, bdMemberId: number, got?: { ok: boolean; rows: Array<Record<string, unknown>> }): Promise<{ ok: boolean; list: Array<Record<string, string>> }> {
+async function bdPromotions(ctx: Ctx, bdMemberId: number, got?: { ok: boolean; rows: Array<Record<string, unknown>> }, withId = false): Promise<{ ok: boolean; list: Array<Record<string, string>> }> {
   const dataId = String(Number(await setting(ctx, "bd.promotions_data_id", "0")) || 0);
   if (dataId === "0" || !bdMemberId) return { ok: true, list: [] };
   const r = got ?? await bdMemberPosts(ctx, bdMemberId);
@@ -5075,7 +5075,7 @@ async function bdPromotions(ctx: Ctx, bdMemberId: number, got?: { ok: boolean; r
   const today = new Date().toISOString().slice(0, 10);
   const list = r.rows.filter((x) => String(x.data_id) === dataId)
     .filter((x) => { const e = bdDay(x.post_expire_date); return !e || e >= today; })
-    .slice(0, 6).map((x) => ({ id: /^[0-9]{1,15}$/.test(String(x.post_id ?? "")) ? String(x.post_id) : "", title: htmlToText(x.post_title, 160), text: htmlToText(x.post_content, 800), code: htmlToText(x.post_promo, 60), ends: bdDay(x.post_expire_date) })).filter((x) => x.title);
+    .slice(0, 6).map((x) => ({ ...(withId && /^[0-9]{1,15}$/.test(String(x.post_id ?? "")) ? { id: String(x.post_id) } : {}), title: htmlToText(x.post_title, 160), text: htmlToText(x.post_content, 800), code: htmlToText(x.post_promo, 60), ends: bdDay(x.post_expire_date) })).filter((x) => x.title);
   return { ok: true, list };
 }
 // Step 69: a freelancer's community articles, written on the website, shown on their profile in DELA. What DELA shows
@@ -5112,7 +5112,8 @@ async function freelancerProfile(ctx: Ctx) {
   if (!r?.ok) return json(ctx, r);
   await withPhotos(ctx, [r]);
   const posts = await bdMemberPosts(ctx, Number(r.bd_member_id) || 0);
-  const promo = await bdPromotions(ctx, Number(r.bd_member_id) || 0, posts);
+  // Step 112b: the website's post numbers go only to the member on their own page (for Edit and Remove)
+  const promo = await bdPromotions(ctx, Number(r.bd_member_id) || 0, posts, String(r.person_id) === s.person_id && s.side === "freelancer");
   const community = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "community", p_person: s.person_id }).catch(() => false);
   const arts = community ? await bdArticles(ctx, Number(r.bd_member_id) || 0, posts) : null;
   // Step 67: a promotion written on the website follows the same rule as the profile text when DELA shows it
@@ -5198,14 +5199,19 @@ async function promotionSave(ctx: Ctx) {
   if (rawTitle.length > lim.title_max) return json(ctx, { ok: false, reason: "promotion_title_too_long", max: lim.title_max });
   if (rawText.length > lim.text_max) return json(ctx, { ok: false, reason: "promotion_text_too_long", max: lim.text_max });
   if (rawCode.length > lim.code_max) return json(ctx, { ok: false, reason: "promotion_code_too_long", max: lim.code_max });
-  const title = stripContact(plainLine(rawTitle, lim.title_max));
+  // The title goes to the website as it is: no angle brackets, so nothing typed can become page code there
+  const title = stripContact(plainLine(rawTitle.replace(/[<>]/g, ""), lim.title_max));
   const text = stripContact(rawText.replace(/\r/g, "").split("\n").map((l) => plainLine(l, lim.text_max)).join("\n").replace(/\n{3,}/g, "\n\n").trim());
   const code = rawCode.trim().toUpperCase();
   if (!title.text) return json(ctx, { ok: false, reason: "promotion_title_needed" });
   if (!text.text) return json(ctx, { ok: false, reason: "promotion_text_needed" });
   if (code && !/^[A-Z0-9][A-Z0-9-]*$/.test(code)) return json(ctx, { ok: false, reason: "promotion_code_bad" });
-  const ends = str(ctx.body.ends, 10), today = new Date().toISOString().slice(0, 10);
-  const last = new Date(Date.now() + lim.max_days * 86400000).toISOString().slice(0, 10);
+  // "Today" is the member's own calendar day when the browser sends one within a day of the server's (US evenings are
+  // already tomorrow in UTC); otherwise the server's
+  const ends = str(ctx.body.ends, 10), utc = new Date().toISOString().slice(0, 10);
+  const near = (d: string) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) && Math.abs(Date.parse(d + "T00:00:00Z") - Date.parse(utc + "T00:00:00Z")) <= 86400000;
+  const today = near(str(ctx.body.today, 10)) ? str(ctx.body.today, 10) : utc;
+  const last = new Date(Date.parse(today + "T00:00:00Z") + lim.max_days * 86400000).toISOString().slice(0, 10);
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(ends) || isNaN(Date.parse(ends + "T00:00:00Z")) || new Date(ends + "T00:00:00Z").toISOString().slice(0, 10) !== ends) return json(ctx, { ok: false, reason: "promotion_end_needed" });
   if (ends < today) return json(ctx, { ok: false, reason: "promotion_end_past" });
   if (ends > last) return json(ctx, { ok: false, reason: "promotion_end_too_far", max_days: lim.max_days });
@@ -5219,6 +5225,7 @@ async function promotionSave(ctx: Ctx) {
   const claim = await rpc<Record<string, any>>(ctx, "dela_promotion_claim", { p_person: s.person_id, p_request: request });
   if (claim?.state === "bad") throw new HttpError(400, "bad_request");
   if (claim?.state === "busy") return json(ctx, { ok: false, reason: "publish_busy" });
+  if (claim?.state === "other") return json(ctx, { ok: false, reason: "promotion_saving" });
   if (claim?.state === "done") return json(ctx, { ok: true, duplicate: true, id: String(claim.post_id) });
   const site = await setting(ctx, "site.url", ""), key = ctx.deps.env("BD_API_KEY");
   const release = async (why: string, reason = "website_failed") => { console.error("promotion_save", why.slice(0, 160)); await rpc(ctx, "dela_promotion_release", { p_person: s.person_id, p_request: request }).catch(() => null); return json(ctx, { ok: false, reason }); };
@@ -5233,6 +5240,9 @@ async function promotionSave(ctx: Ctx) {
       const post = mine.find((x) => String(x.post_id) === id);
       if (!post) return await release("not the member's promotion", "not_found");
       if (String(post.post_status) !== "1") return await release("taken down on the website", "held_by_team");
+      // An ended promotion is not brought back: the member adds a new one (and the limit of current ones holds)
+      const was = bdDay(post.post_expire_date);
+      if (was && was < today) return await release("the promotion has ended", "promotion_ended");
       const r = await bdCall<unknown>(f(ctx), site, key, "PUT", "/api/v2/data_posts/update", { post_id: id, ...form });
       if (!r.ok) return await release(r.error);
     } else {
@@ -5240,10 +5250,21 @@ async function promotionSave(ctx: Ctx) {
       if (current >= lim.max_current) return await release("too many current promotions", "too_many_promotions");
       const t = await articleType(ctx, dataId);
       const slug = title.text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "promotion";
-      const r = await bdCall<unknown>(f(ctx), site, key, "POST", "/api/v2/data_posts/create", { user_id: String(Math.trunc(s.bd_member_id)), data_id: dataId, ...(t.data_type ? { data_type: t.data_type } : {}), post_filename: slug, post_start_date: today.replace(/-/g, "") + "000000", ...form });
-      if (!r.ok) return await release(r.error);
-      const rec = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined;
-      postId = /^[0-9]{1,15}$/.test(String(rec?.post_id ?? "")) ? String(rec!.post_id) : "made";
+      const r = await bdCall<unknown>(f(ctx), site, key, "POST", "/api/v2/data_posts/create", { user_id: String(Math.trunc(s.bd_member_id)), data_id: dataId, ...(t.data_type ? { data_type: t.data_type } : {}), post_filename: slug, post_start_date: today.replace(/-/g, "") + "000000", ...form })
+        .catch((e) => ({ ok: false as const, error: String((e as Error)?.message ?? e), status: 0 }));
+      if (!r.ok) {
+        // The website may have made the post although its answer was lost: a new post with this title counts as done,
+        // so trying again never makes a second copy
+        const known = new Set(mine.map((x) => String(x.post_id)));
+        const again = await articlePosts(ctx, s).catch(() => ({ ok: false, rows: [] as Array<Record<string, unknown>> }));
+        const made = again.ok ? again.rows.find((x) => String(x.data_id) === dataId && !known.has(String(x.post_id)) && plainLine(htmlToText(x.post_title, 200), 200) === title.text) : undefined;
+        if (!made) return await release(r.error);
+        console.error("promotion_save_answer_lost", String(made.post_id));
+        postId = /^[0-9]{1,15}$/.test(String(made.post_id ?? "")) ? String(made.post_id) : "made";
+      } else {
+        const rec = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown> | undefined;
+        postId = /^[0-9]{1,15}$/.test(String(rec?.post_id ?? "")) ? String(rec!.post_id) : "made";
+      }
     }
   } catch (e) {
     return await release(String((e as Error)?.message ?? e));

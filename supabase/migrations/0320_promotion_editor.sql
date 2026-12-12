@@ -26,11 +26,17 @@ select s.key, s.status, 'step-112b', s.value, 'Starting value (step 112b, the pr
 where s.key like 'promotions.%' and not exists (select 1 from decision_log d where d.decision_id = s.key);
 
 -- Takes a request id for one save. new: go ahead. done: this request already saved post_id. busy: the same request is
--- running now. A request that never finished (no post id after two minutes) may be taken again.
+-- running now. other: another save of this member is running now (two tabs), so the count of current promotions is
+-- always read by one save at a time. A request that never finished (no post id after two minutes) may be taken again.
 create or replace function dela_promotion_claim(p_person uuid, p_request text) returns jsonb language plpgsql as $$
 declare v promotion_requests;
 begin
   if p_person is null or p_request is null or length(p_request) not between 8 and 80 then return jsonb_build_object('state', 'bad'); end if;
+  -- One member's saves run one after another
+  perform pg_advisory_xact_lock(hashtextextended('promotion:' || p_person::text, 0));
+  if exists (select 1 from promotion_requests where person_id = p_person and request_id <> p_request and post_id is null and created_at > now() - interval '2 minutes') then
+    return jsonb_build_object('state', 'other');
+  end if;
   insert into promotion_requests (person_id, request_id) values (p_person, p_request) on conflict do nothing;
   if found then return jsonb_build_object('state', 'new'); end if;
   select * into v from promotion_requests where person_id = p_person and request_id = p_request for update;
