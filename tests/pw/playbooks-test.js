@@ -985,7 +985,7 @@ async function makeMember(bd, side, plan) {
           for (let i = 0; i < 40 && await status(five.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
           await waitFor(s.page, "Rejected", 15000);
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
-          ok(await status(five.suggestion_id) === "rejected" && rejects === 1 && await vers() === v0 + 1 && (await text(s.page)).includes("Typed by the attorney."), "\"Reject\" with unsaved typing decides once, saves no version, and keeps what was typed: " + JSON.stringify({ rejects, v: await vers() - v0 }));
+          ok(await status(five.suggestion_id) === "rejected" && rejects === 1 && await vers() === v0 + 1 && (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body::text like '%Typed by the attorney.%'"))[0].n === 1 && (await text(s.page)).includes("are back in the document"), "\"Reject\" with unsaved typing decides once, saves no version, and keeps what was typed: " + JSON.stringify({ rejects, v: await vers() - v0 }));
           await s.ctx.close();
         }
         void root;
