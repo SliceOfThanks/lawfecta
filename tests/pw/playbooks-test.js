@@ -1264,7 +1264,7 @@ async function makeMember(bd, side, plan) {
           ok(st === "Bold|Italic|Underline|Bulleted list|Link the chosen words|Undo", "the formatting bar above the document has Bold, Italic, Underline, a list, a link and Undo: " + st);
           await dela(s.page).locator("#ew-toolbar button[aria-label='Bold']").click();
           await waitFor(s.page, "Click in the text you want to change first.", 10000);
-          const timing11 = dela(s.page).getByRole("textbox", { name: "Timing", exact: true });
+          const timing11 = dela(s.page).getByRole("textbox", { name: "Do this, time rule 1", exact: true });
           await timing11.click();
           await s.page.keyboard.press("Control+A");
           // Check of 2026-12-12: one formatting bar. With the cursor in a long text, the fuller set of buttons sits in the bar above the document
@@ -1284,7 +1284,7 @@ async function makeMember(bd, side, plan) {
           // ---- Check of 2026-12-12 (steps 17, 19, 20): an accepted suggestion was undone by an old working copy ----
           const wk = async () => (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "'"))[0].n;
           const cur9 = async () => (await sql("select current_version v from playbooks where id = '" + D9.id + "'"))[0].v;
-          const timing12 = dela(s.page).getByRole("textbox", { name: "Timing", exact: true });
+          const timing12 = dela(s.page).getByRole("textbox", { name: "Do this, time rule 1", exact: true });
           const boldBtn = dela(s.page).locator("#ew-toolbar .dp-fmt button[aria-label='Bold']");
           // Bold off (the saved version has it bold), then on again: the page reads as the saved version, so no working copy is kept
           await timing12.click(); await s.page.keyboard.press("Control+A"); await boldBtn.click();

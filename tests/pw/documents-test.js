@@ -6,7 +6,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -489,10 +489,10 @@ async function makeMember(bd, side, plan) {
       ok(keptDw === "Record the **result** in [Clio](https://clio.example/search), 2 \\* 3 times, as a *rule*.\n- first\n- second (pasted)", "what is kept is plain text with marks, nothing else: " + JSON.stringify(keptDw));
       ok((await dela(p).getByRole("textbox", { name: "Title", exact: true }).evaluate((el) => el.contentEditable)) === "plaintext-only" && (await sr(p, `const t = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); return !t.classList.contains("rich")`)), "a title and a one-line fact take no formatting");
       // Step 87 (check 32, 2026-11-24: "The linked word had disappeared during list entry"): a link on the LAST word, then Enter and list lines typed at the end
-      const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); ` + js);
-      await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Within one day, see linked");
-      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf("linked"); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 6); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); } }`);
-      const place = await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"), hd = el.closest(".dp-sec").querySelector("h2").getBoundingClientRect(), br = r.querySelector("#dp-fmt").getBoundingClientRect(); const hw = document.createRange(); hw.selectNodeContents(el.closest(".dp-sec").querySelector("h2")); const words = hw.getBoundingClientRect(); return { clear: br.left >= words.right || br.bottom <= words.top || br.top >= words.bottom, l: Math.round(br.left), wr: Math.round(words.right) }`);
+      const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); ` + js);
+      await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Within one day, see linked");
+      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf("linked"); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 6); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); } }`);
+      const place = await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"), hd = el.closest(".dp-sec").querySelector("h2").getBoundingClientRect(), br = r.querySelector("#dp-fmt").getBoundingClientRect(); const hw = document.createRange(); hw.selectNodeContents(el.closest(".dp-sec").querySelector("h2")); const words = hw.getBoundingClientRect(); return { clear: br.left >= words.right || br.bottom <= words.top || br.top >= words.bottom, l: Math.round(br.left), wr: Math.round(words.right) }`);
       ok(place.clear, "step 87: the bar does not cover the words of the section heading above the text: " + JSON.stringify(place));
       await bar.getByRole("button", { name: "Link the chosen words" }).click();
       await bar.getByLabel("Link address").fill("https://www.lawfecta.example");
@@ -530,9 +530,9 @@ async function makeMember(bd, side, plan) {
       s = await openDoc(); p = s.page;
       {
         const bar88 = dela(p).locator("#dp-fmt");
-        const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); ` + js);
-        const pickT = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Timing"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[0]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[0].length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g); return true; } } return false;`, [word]);
-        await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Court hours");
+        const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); ` + js);
+        const pickT = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[0]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[0].length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g); return true; } } return false;`, [word]);
+        await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Court hours");
         ok((await bar88.getByRole("button").allInnerTexts()).join("|") === "B|I|U|• List|1. List|Link|Unlink|||||Clear|Undo|Redo|Table|Video" && (await bar88.locator("select.dp-fmt-sel option").allInnerTexts()).join("|") === "Text|Heading|Small heading", "with the wider tools on, the bar has a style list, underline, a numbered list, four alignments, Clear, Undo and Redo: " + (await bar88.getByRole("button").allInnerTexts()).join("|"));
         await bar88.locator("select.dp-fmt-sel").selectOption("h3");
         ok(await tm(`return !!el.querySelector("h3") && el.querySelector("h3").textContent === "Court hours"`), "\"Heading\" in the style list makes the line a heading where it stands");
@@ -614,7 +614,7 @@ async function makeMember(bd, side, plan) {
         await saved(p);
         ok(/^Saved .*, not a version yet$/.test(await dela(p).locator("#dp-status").innerText()), "beside the version, \"Saved\" says the typing is not a version yet: " + await dela(p).locator("#dp-status").innerText());
         // Put Timing back to plain words, so the rest of the run reads as before
-        await dela(p).getByRole("textbox", { name: "Timing", exact: true }).fill("Within 1 business day of the request.");
+        await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Within 1 business day of the request.");
         await dela(p).getByRole("textbox", { name: "Title", exact: true }).click();
         await saved(p);
       }
@@ -634,10 +634,10 @@ async function makeMember(bd, side, plan) {
       await saved(p);
       kept80c = (await sql("select body->'decisions' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
       ok(kept80c.length === nD - 1, "the small X removes a decision point");
-      // The court rule under Timing shows its boxes only when asked for
-      ok((await dela(p).locator("#dp-rule-open").count()) === 1 && (await dela(p).locator('.dp-page input[aria-label="Rule or statute"]').count()) === 0, "with no court rule set, Timing shows one button and no boxes");
-      await dela(p).locator("#dp-rule-open").click();
-      ok((await dela(p).locator('.dp-page input[aria-label="Rule or statute"]').count()) === 1, "the button opens the court rule's boxes");
+      // Step 119h (W): the rule or statute of a time rule is folded under "Where this comes from" until asked for
+      ok((await dela(p).locator(".tr-card .tr-from").first().evaluate((x) => x.open)) === false && (await dela(p).locator('.dp-page input[aria-label="Rule or statute, time rule 1"]').isVisible()) === false, "with no rule or statute set, a time rule shows \"Where this comes from\" folded");
+      await dela(p).locator(".tr-card .tr-from summary").first().click();
+      ok((await dela(p).locator('.dp-page input[aria-label="Rule or statute, time rule 1"]').isVisible()) === true, "a click opens the rule's name and link");
       // "View" on a version reads as the document reads
       await dela(p).getByRole("tab", { name: "Versions" }).click();
       await dela(p).getByRole("button", { name: "View", exact: true }).first().click();
