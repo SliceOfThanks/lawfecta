@@ -476,11 +476,11 @@ Deno.test("the member categories for the role picker: the stored copy of the web
   await pool.query("delete from bd_categories");
   await pool.query(`insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, slug, sort, active) values
     ('p900', 'top', 900, 'p900', null, 'Paralegal Services', 'paralegal-services', 1, true), ('p901', 'top', 901, 'p901', null, 'Attorneys', 'attorneys', 2, true),
-    ('s9001', 'sub', 9001, 'p900', null, 'Family Law', 'family-law', 1, true), ('s9002', 'sub', 9002, 'p900', 's9001', 'Clio', 'clio', 2, true), ('s9003', 'sub', 9003, 'p900', null, 'Probate', 'probate', 3, false)`);
+    ('s9001', 'sub', 9001, 'p900', null, 'Family Law', 'family-law', 1, true), ('s9002', 'sub', 9002, 'p900', 's9001', 'Clio', 'clio', 2, true), ('s9003', 'sub', 9003, 'p900', null, 'Probate', 'probate', 3, false), ('s9004', 'sub', 9004, 'p900', null, 'HubSpot', 'hubspot', 4, true)`);
   await pool.query("insert into bd_category_syncs (source, ok) values ('test', true)").catch(() => null);
   let r = (await call("GET", "/documents/role-categories", att.token)).body;
   assertEquals([r.ok, r.max_roles, r.tops], [true, 20, [{ key: "p900", name: "Paralegal Services", title: "Paralegal Services", subs: [{ key: "s9001", name: "Family Law", title: "Family Law" }] }, { key: "p901", name: "Attorneys", title: "Attorneys", subs: [] }]],
-    "the third level (software such as Clio) and a category that is switched off are not offered");
+    "the third level (software such as Clio), a second-level value with nothing under it (HubSpot) and a category that is switched off are not offered");
   await pool.query(`update settings set value = '{"Paralegal Services":"Paralegal"}' where key = 'documents.role_titles'`);
   r = (await call("GET", "/documents/role-categories", att.token)).body;
   assertEquals([r.tops[0].title, r.tops[1].title], ["Paralegal", "Attorneys"], "the job title comes from the setting");

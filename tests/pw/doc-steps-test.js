@@ -246,11 +246,11 @@ const DOC = {
     const roleOf = (n) => dela(p).getByLabel("Escalate to, decision " + n, { exact: true });
     const opts = (n) => roleOf(n).evaluate((e) => ({ value: e.value, list: [...e.options].map((o) => o.value) }));
     st = await opts(1);
-    ok(st.value === "Attorney" && JSON.stringify(st.list) === JSON.stringify(["", "Attorney", "Paralegal"]), "\"Escalate to\" is a dropdown of the document's roles: " + JSON.stringify(st));
+    ok(st.value === "Attorney" && JSON.stringify(st.list) === JSON.stringify(["", "Attorney", "Paralegal", "Office manager"]), "\"Escalate to\" is a dropdown of the document's roles (a role typed in a decision earlier has joined them): " + JSON.stringify(st));
     st = await opts(2);
     ok(st.value === "Office manager" && JSON.stringify(st.list) === JSON.stringify(["", "Attorney", "Paralegal", "Office manager"]), "a role typed earlier that is not in the list is kept as an extra choice and stays chosen: " + JSON.stringify(st));
     st = await opts(3);
-    ok(st.value === "" && !st.list.includes("Office manager"), "a decision with no role shows no choice, and no role from another card");
+    ok(st.value === "" && st.list.includes("Office manager"), "a decision with no role shows no choice, and offers the same one list of roles");
 
     // Ticking the checkbox shows the mark, in place
     y0 = await topOf(p, decSel(1));

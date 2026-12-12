@@ -2801,7 +2801,11 @@ async function docRoleCategories(ctx: Ctx) {
   let titles: Record<string, unknown> = {};
   try { const j = JSON.parse(await setting(ctx, "documents.role_titles", "{}")); if (j && typeof j === "object" && !Array.isArray(j)) titles = j; } catch { /* no titles */ }
   const title = (name: string) => (typeof titles[name] === "string" && (titles[name] as string).trim() ? (titles[name] as string).trim().slice(0, 60) : name.slice(0, 60));
-  const subs = ((r?.subs ?? []) as Array<[string, string, string | null, string]>).filter((x) => !x[2]);
+  // A second-level value is a role only when it has a list under it on the website, or has a job title in the setting.
+  // The rest are software names and single tasks that sit one column too high in the website's list.
+  const all = (r?.subs ?? []) as Array<[string, string, string | null, string]>;
+  const parents = new Set(all.filter((x) => x[2]).map((x) => String(x[2])));
+  const subs = all.filter((x) => !x[2] && (parents.has(String(x[0])) || typeof titles[x[3]] === "string"));
   const tops = ((r?.tops ?? []) as Array<[string, string]>).map(([key, name]) => ({ key, name, title: title(name), subs: subs.filter((x) => x[1] === key).map((x) => ({ key: x[0], name: x[3], title: title(x[3]) })) }));
   return json(ctx, { ok: true, empty: !tops.length, synced_at: r?.synced_at ?? null, max_roles: ROLES_CEILING.roles, tops });
 }
