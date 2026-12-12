@@ -714,6 +714,10 @@ async function makeMember(bd, side, plan) {
         const tL = await s.page.evaluate(() => document.querySelector(".dela-host").shadowRoot.textContent);
         ok(pops === 1 && asked === 0 && (await sql("select count(*)::int n from playbooks"))[0].n === nL && !tL.includes("is writing your playbook") && tL.includes("Nothing was written") && await dela(s.page).locator("#dw-build-go").isEnabled(),
           "at the saved-document limit, \"Generate playbook now\" opens \"Limit reached\" at once, once for two quick clicks: nothing is written, the page never says it is writing, and the button is ready again");
+        // Step 123 (Stacey 2026-12-12, "i lost all the work"): the conversation says it is kept and how to go on, and Upgrade opens in a new tab
+        const upL = s.page.getByRole("dialog", { name: "Limit reached" }).getByRole("link", { name: /^Upgrade/ });
+        ok(tL.includes("This conversation is saved and nothing is lost.") && tL.includes("click \"Generate playbook now\"") && await upL.getAttribute("target") === "_blank" && (await upL.getAttribute("href")).includes("sub=compare"),
+          "at the limit the conversation says it is saved, and Upgrade opens the plans in a new tab so the conversation stays on the page");
         await s.page.keyboard.press("Escape");
         await s.page.unroute("**/usage", full);
         await s.page.unroute("**/documents/draft", count);

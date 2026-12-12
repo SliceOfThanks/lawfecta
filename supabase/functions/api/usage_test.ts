@@ -58,8 +58,8 @@ Deno.test("setup", async () => {
   free = await member(1, "att_free"); owner = await member(2, "att_business"); staffer = await member(3, "att_free"); team = await member(4, "att_free");
   synced = await member(5, "att_free", "bd");
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [team.id]);
-  // Earlier database tests leave other numbers on Attorney Free; put back the step 9b numbers through the admin's own draft and approve
-  const d = (await rpc("dela_admin_plan_draft", { p_actor: team.id, p_plan: "att_free", p: { features: { "att.playbooks_saved": { enabled: true, limit: 3 }, "ai.runs": { enabled: true, limit: 50 }, "storage.mb": { enabled: true, limit: 1024 } } } })) as Record<string, any>;
+  // Earlier database tests leave other numbers on Attorney Free; put back the plan's numbers (step 9b; saved documents 10 since step 123) through the admin's own draft and approve
+  const d = (await rpc("dela_admin_plan_draft", { p_actor: team.id, p_plan: "att_free", p: { features: { "att.playbooks_saved": { enabled: true, limit: 10 }, "ai.runs": { enabled: true, limit: 50 }, "storage.mb": { enabled: true, limit: 1024 } } } })) as Record<string, any>;
   assert((await rpc("dela_admin_plan_approve", { p_actor: team.id, p_version: d.version_id }) as Record<string, any>).ok);
   // The staffer works in the Business owner's firm workspace
   const firm = (await one("select dela_side_org($1, 'attorney') o", [owner.id])).o;
@@ -77,15 +77,26 @@ Deno.test("the Subscription page data: the member's plan, and the four plans of 
   assertEquals((await call("GET", "/subscription", "")).status, 401);
 });
 
-Deno.test("the new numbers: Free 3 documents, 50 credits, 1 GB; Business unlimited documents, 2,500 credits, 200 GB", async () => {
+Deno.test("the new numbers: Free 10 documents, 50 credits, 1 GB; Plus, Pro and Business unlimited documents; Business 2,500 credits, 200 GB", async () => {
   const u = (await call("GET", "/usage", free.token)).body;
-  assertEquals([u.playbooks.limit, u.actions.limit, u.storage.limit_bytes], [3, 50, 1024 * 1048576], JSON.stringify(u));
+  assertEquals([u.playbooks.limit, u.actions.limit, u.storage.limit_bytes], [10, 50, 1024 * 1048576], JSON.stringify(u));
   assertEquals([u.enforced, u.warn_pct, u.upgrade_url, u.next_plan], [false, 80, "/account/upgrade", "Attorney Plus"]);
   assertEquals(new Date(u.resets_on).getUTCDate(), 1, "credits reset on the 1st");
   const b = (await call("GET", "/usage", owner.token)).body;
   assertEquals([b.playbooks.limit, b.actions.limit, b.storage.limit_bytes], [null, 2500, 204800 * 1048576]);
   const plus = await one("select pf.quota_limit l from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'ai.runs'");
   assertEquals(plus.l, 300);
+  // Stacey 2026-12-12 (step 123): saved documents have no cap on the paid plans; Free has 0 exports a month
+  const saved = await pool.query("select v.plan_code c, pf.enabled e, pf.quota_limit l from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code in ('att_plus', 'att_pro', 'att_business') and v.status = 'approved' and pf.feature_key = 'att.playbooks_saved' order by 1");
+  assertEquals(saved.rows.map((x: any) => [x.c, x.e, x.l]), [["att_business", true, null], ["att_plus", true, null], ["att_pro", true, null]]);
+  const sub = (await call("GET", "/subscription", free.token)).body;
+  const cell = (code: string, key: string) => { const f = sub.plans.find((p: any) => p.code === code).features.find((x: any) => x.key === key); return [f.enabled, f.limit, f.unlimited]; };
+  assertEquals([cell("att_free", "att.playbooks_saved"), cell("att_plus", "att.playbooks_saved"), cell("att_pro", "att.playbooks_saved")], [[true, 10, false], [true, null, true], [true, null, true]]);
+  assertEquals([cell("att_free", "att.exports"), cell("att_plus", "att.exports"), cell("att_business", "att.exports")], [[true, 0, false], [true, 15, false], [true, null, true]], "Free exports: in the plan with a limit of 0, never no cap");
+  // The record on GitHub says the same (config/decisions.json)
+  const dec0 = JSON.parse(await Deno.readTextFile(new URL("../../../config/decisions.json", import.meta.url)));
+  assertEquals(dec0.limits.find((l: any) => l.key === "att.playbooks_saved").values, { free: 10, plus: null, pro: null, business: null });
+  assertEquals(dec0.limits.find((l: any) => l.key === "att.exports").values, { free: 0, plus: 15, pro: 30, business: null });
   // Stacey 2026-12-01 (step 106): DELA actions a month per plan, attorney and freelancer side each their own
   const ai = await pool.query("select v.plan_code c, pf.quota_limit l, v.fee_bps f from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code ~ '^(att|fl)_(free|plus|pro|business)$' and v.status = 'approved' and pf.feature_key = 'ai.runs' order by 1");
   assertEquals(Object.fromEntries(ai.rows.map((r: any) => [r.c, Number(r.l)])), {
@@ -140,18 +151,18 @@ Deno.test("bonus credits: the Lawfecta Team only, a note required, this month on
 Deno.test("read-only after a downgrade: the newest stay editable up to the limit, only while the switch is on", async () => {
   const org = (await one("select dela_side_org($1, 'attorney') o", [free.id])).o;
   const ids: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 12; i++) {
     ids.push((await one(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, updated_at) values ($1, $2, 'draft', 1, 50, $3, $4, now() - make_interval(days => $5)) returning id`,
       [org, "Doc " + i, "u-pb-" + RUN + i, free.id, i])).id);
   }
   assertEquals((await call("GET", "/usage", free.token)).body.locked_ids, [], "nothing is locked while the switch is off");
-  assert((await call("POST", "/playbooks/save", free.token, { id: ids[4], body: {} })).body.reason !== "document_read_only");
+  assert((await call("POST", "/playbooks/save", free.token, { id: ids[11], body: {} })).body.reason !== "document_read_only");
   await pool.query("update feature_switches set state = 'everyone' where key = 'usage_limits_enforced'");
   const u = (await call("GET", "/usage", free.token)).body;
-  assertEquals(new Set(u.locked_ids), new Set([ids[3], ids[4]]), "the two least recently edited are read-only");
-  assertEquals((await call("POST", "/playbooks/save", free.token, { id: ids[4], body: {} })).body.reason, "document_read_only");
+  assertEquals(new Set(u.locked_ids), new Set([ids[10], ids[11]]), "the two least recently edited are read-only");
+  assertEquals((await call("POST", "/playbooks/save", free.token, { id: ids[11], body: {} })).body.reason, "document_read_only");
   assert((await call("POST", "/playbooks/save", free.token, { id: ids[0], body: {} })).body.reason !== "document_read_only", "the newest stays editable");
-  const made = (await call("POST", "/playbooks/create", free.token, { org_id: org, request_id: "u-new-" + RUN, title: "Sixth", body: {} })).body;
+  const made = (await call("POST", "/playbooks/create", free.token, { org_id: org, request_id: "u-new-" + RUN, title: "Thirteenth", body: {} })).body;
   assertEquals(made.reason, "playbook_limit", JSON.stringify(made));
   // At the limit, a draft by DELA is refused before the AI runs, so no credits are spent on a document that cannot be saved
   const before = (await call("GET", "/usage", free.token)).body.actions.used;
@@ -160,7 +171,7 @@ Deno.test("read-only after a downgrade: the newest stay editable up to the limit
   assertEquals((await call("GET", "/usage", free.token)).body.actions.used, before, "no credits used");
   // Archiving frees room: one fewer counted, so one more is editable
   await pool.query("update playbooks set status = 'archived' where id = $1", [ids[1]]);
-  assertEquals((await call("GET", "/usage", free.token)).body.locked_ids, [ids[4]]);
+  assertEquals((await call("GET", "/usage", free.token)).body.locked_ids, [ids[11]]);
   await pool.query("update feature_switches set state = 'off' where key = 'usage_limits_enforced'");
 });
 
@@ -169,7 +180,7 @@ Deno.test("the admin list: plan, each count, AI cost this month and the $10 flag
   const a = (await call("GET", "/admin/usage", team.token)).body;
   assertEquals(a.flag_cents, 1000);
   const row = a.attorneys.find((x: any) => x.person_id === free.id);
-  assertEquals([row.plan, row.playbooks_limit, row.actions_limit, row.bonus], ["Attorney Free", 3, 70, 20]);
+  assertEquals([row.plan, row.playbooks_limit, row.actions_limit, row.bonus], ["Attorney Free", 10, 70, 20]);
   assertEquals(Number(row.ai_cost_cents), 1000, "2M input and 0.5M output tokens at $2.50 and $10 per million");
   assertEquals(a.attorneys.find((x: any) => x.person_id === staffer.id).shared_with, "Usage 2");
   assertEquals((await call("GET", "/admin/usage", free.token)).status, 403);

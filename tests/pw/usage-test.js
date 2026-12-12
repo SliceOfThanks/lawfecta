@@ -342,8 +342,37 @@ const ATT = 4200, TEAM = 4201;
     const dt = await dlg.innerText();
     ok(dt.includes("You've saved 4 of 3 documents on Free.") && dt.includes("Upgrade to Plus to save more."), "the pop-up says the numbers and the next plan: " + dt.slice(0, 160));
     ok(await dlg.getByRole("link", { name: "Upgrade to Plus", exact: true }).count() === 1, "the pop-up has Upgrade");
+    // Step 123 (Stacey 2026-12-12): Upgrade never leaves the page the member is working on. It opens the plans of this
+    // workspace inside Dela AI in a new tab, and the box says nothing is lost.
+    const upLink = dlg.getByRole("link", { name: "Upgrade to Plus", exact: true });
+    const upHref = await upLink.getAttribute("href");
+    ok(upHref.includes("tab=subscription") && upHref.includes("sub=compare") && !upHref.includes("/account/") && await upLink.getAttribute("target") === "_blank", "Upgrade opens Compare Plans inside Dela AI in a new tab, not the website: " + upHref);
+    ok(dt.includes("Nothing you made is lost.") && dt.includes("The plans open in a new tab and this page stays as it is."), "the pop-up says the work is kept and the plans open in a new tab");
     await dlg.getByRole("button", { name: "Not now", exact: true }).click();
     ok(await dela(p).getByRole("dialog", { name: "Limit reached" }).count() === 0, "Not now closes it");
+    // The link's page: Subscription on "Compare Plans", attorney plans only
+    await p.goto(BASE + upHref);
+    t = await waitFor(p, "Compare attorney plans", 15000);
+    ok(await dela(p).getByRole("tab", { name: "Compare Plans" }).getAttribute("aria-selected") === "true" && !t.includes("Freelancer Plus"), "the Upgrade link lands on Compare Plans with attorney plans only");
+    // A plan the Lawfecta Team set (this attorney, the owner, the test accounts): the review sends them to the team,
+    // never to the website, whose upgrade page cannot change that plan
+    await dela(p).getByRole("button", { name: "Upgrade to Plus" }).click();
+    const rv = dela(p).getByRole("dialog", { name: "Review your plan change" });
+    await rv.waitFor({ timeout: 8000 });
+    const rt = await rv.innerText();
+    ok(rt.includes("The Lawfecta Team set your Dela AI plan, so the website cannot change it for you.") && await rv.getByRole("button", { name: "Contact the Lawfecta Team", exact: true }).count() === 1 && await rv.getByRole("link").count() === 0,
+      "a plan set by the team: the review offers Contact the Lawfecta Team and no website link");
+    await rv.getByRole("button", { name: "Cancel" }).click();
+    // The same attorney on a plan from the website membership: the review opens the website in a new tab
+    await sql(`update side_profiles set plan_source = 'bd' where person_id = '${ids.att}' and side = 'attorney'; select 1`);
+    await p.goto(BASE + upHref);
+    await waitFor(p, "Compare attorney plans", 15000);
+    await dela(p).getByRole("button", { name: "Upgrade to Plus" }).click();
+    await rv.waitFor({ timeout: 8000 });
+    const go = rv.getByRole("link", { name: "Continue to the Lawfecta website" });
+    ok(await go.getAttribute("href") === "/account/upgrade" && await go.getAttribute("target") === "_blank" && (await rv.innerText()).includes("The website opens in a new tab."), "a plan from the website membership: the review opens the website's upgrade page in a new tab");
+    await rv.getByRole("button", { name: "Cancel" }).click();
+    await sql(`update side_profiles set plan_source = 'staff_grant' where person_id = '${ids.att}' and side = 'attorney'; select 1`);
     await sql("update feature_switches set state = 'everyone' where key = 'document_standard'; select 1");
     await s.ctx.close();
     await sql("update feature_switches set state = 'off' where key = 'usage_limits_enforced'; select 1");

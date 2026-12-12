@@ -410,7 +410,9 @@ async function makeMember(bd, side, plan, name) {
     const dt = await dlg.innerText();
     const cont = await inShadow(p, (root) => { const a = root.querySelector(".dela-modal a.btn"); return a ? a.innerText.trim() + " > " + a.getAttribute("href") + " > " + a.target : ""; });
     ok(dt.includes("Review your plan change") && dt.includes("Upgrade from Freelancer Free to Freelancer Plus.") && dt.includes("Published price") && dt.includes("Platform fee on jobs") && dt.includes("Nothing is charged by continuing from here."), "Plan change: a review with what changes, and where the charge is shown");
-    ok(cont === "Continue to the Lawfecta website > /account/upgrade > _blank", "Plan change: the website opens in a new tab only from the review: " + cont);
+    // Step 123: this member's plan was set by the Lawfecta Team (staff_grant), so the review sends them to the team and
+    // has no website link. The website link for a plan from the website membership is checked in usage-test.js.
+    ok(cont === "" && dt.includes("The Lawfecta Team set your Dela AI plan, so the website cannot change it for you.") && await dlg.getByRole("button", { name: "Contact the Lawfecta Team", exact: true }).count() === 1, "Plan change: a plan the team set is changed by the team, with no website link: " + cont);
     await axe(p, ".dela-modal", "the plan change review");
     await dlg.getByRole("button", { name: "Cancel" }).click();
     ok(await dela(p).getByRole("dialog").count() === 0 && await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.activeElement.innerText.trim()) === "Upgrade to Plus", "Plan change: Cancel closes the review and puts the keyboard back on the button");

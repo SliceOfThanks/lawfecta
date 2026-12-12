@@ -151,14 +151,14 @@
       "unit": "playbooks",
       "period": "none",
       "values": {
-        "free": 3,
-        "plus": 15,
-        "pro": 50,
+        "free": 10,
+        "plus": null,
+        "pro": null,
         "business": null
       },
       "status": "C",
-      "source": "Stacey 2026-11-06 (usage limits note, step 9b)",
-      "note": "Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced."
+      "source": "Stacey 2026-12-12 (step 123); was 3, 15, 50, no cap (Stacey 2026-11-06, step 9b)",
+      "note": "Free keeps up to 10 documents; the paid plans have no cap. Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced."
     },
     {
       "key": "att.team_seats",
@@ -245,14 +245,14 @@
       "unit": "exports",
       "period": "month",
       "values": {
-        "free": 3,
+        "free": 0,
         "plus": 15,
         "pro": 30,
         "business": null
       },
       "status": "C",
-      "source": "Stacey 2026-12-01 (step 105, export limits)",
-      "note": "One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on."
+      "source": "Stacey 2026-12-12 (step 123): Free 0; the paid numbers are Stacey 2026-12-01 (step 105, export limits)",
+      "note": "Free has no exports a month. One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on."
     },
     {
       "key": "calendar.connections",

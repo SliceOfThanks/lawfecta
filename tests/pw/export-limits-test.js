@@ -1,6 +1,7 @@
-// Browser test of step 105, monthly document export limits: a Free attorney downloads a document, downloads it again in
-// another format (free), and at the limit a second document opens "Limit reached" with the count, the reset date,
-// "Upgrade to Plus" and "Not now"; Subscription, "Usage & Limits" shows "Document exports per month".
+// Browser test of step 105, monthly document export limits: a Plus attorney (15 a month) downloads a document, downloads
+// it again in another format (free), and at the limit a second document opens "Limit reached" with the count, the reset
+// date, "Upgrade to Pro" and "Not now"; Subscription, "Usage & Limits" shows "Document exports per month".
+// Step 123 (Stacey 2026-12-12): Free has 0 exports a month, so the counted flow runs on Plus (it ran on Free with 3).
 //   node tests/pw/export-limits-test.js   (with tests/pw/server.ts running)
 // "Approved version" page (version, approval date and approver, the document as exported, no Save button); "Edit a new draft"
 // opens the form; after a save the approved version stays in use, the draft page links back to it and exports the draft
@@ -63,7 +64,7 @@ const ATT = 4430;
     before = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('new_layout', 'document_standard', 'playbook_library', 'profiles', 'approved_view')"))[0].sw;
     await sql("update feature_switches set state = 'everyone' where key in ('new_layout', 'document_standard', 'playbook_library', 'profiles', 'approved_view'); update settings set value = 'true' where key = 'exports.own_library_counts'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Ella Export', '${ATT}@test.invalid') on conflict (bd_member_id) do nothing;
-      select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_free', 'staff_grant');
+      select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_plus', 'staff_grant');
       insert into access_list (bd_member_id, channel) select ${ATT}, 'access' where not exists (select 1 from access_list where bd_member_id = ${ATT} and channel = 'access' and revoked_at is null); select 1`);
     const ids = (await sql(`select (select id from people where bd_member_id = ${ATT}) att, dela_side_org((select id from people where bd_member_id = ${ATT}), 'attorney') org`))[0];
     const body = JSON.stringify(PARENT).replace(/'/g, "''");
@@ -82,35 +83,35 @@ const ATT = 4430;
     s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${a}`); p = s.page;
     t = await waitFor(p, "Export the approved version:", 15000);
     // Step 105b: the line under the export buttons
-    ok(t.includes("3 of 3 document exports left this month. Downloading a document again this month is free."), "before any export: 3 of 3 left");
+    ok(t.includes("15 of 15 document exports left this month. Downloading a document again this month is free."), "before any export: 15 of 15 left");
     let dl = p.waitForEvent("download");
     await click(p, "Markdown");
     ok((await dl).suggestedFilename().endsWith(".md"), "the first document downloads");
     ok(await used() === 1, "it counts 1");
-    t = await waitFor(p, "2 of 3 document exports left this month");
-    ok(true, "after one export the line says 2 of 3 left, without a reload");
+    t = await waitFor(p, "14 of 15 document exports left this month");
+    ok(true, "after one export the line says 14 of 15 left, without a reload");
     dl = p.waitForEvent("download");
     await click(p, "Word");
     ok((await dl).suggestedFilename().endsWith(".docx"), "the same document in Word downloads");
     ok(await used() === 1, "the same document again this month uses nothing");
     await p.waitForTimeout(800);
     t = await text(p);
-    ok(t.includes("2 of 3 document exports left this month") && !t.includes("1 of 3"), "a re-download leaves the line at 2 of 3");
+    ok(t.includes("14 of 15 document exports left this month") && !t.includes("13 of 15"), "a re-download leaves the line at 14 of 15");
 
     // ---------- At the limit: a second document opens "Limit reached" ----------
-    await sql(`update quota_usage set used = 3 where person_id = '${ids.att}' and feature_key = 'att.exports' and period_start = dela_period_start('month'); select 1`);
+    await sql(`update quota_usage set used = 15 where person_id = '${ids.att}' and feature_key = 'att.exports' and period_start = dela_period_start('month'); select 1`);
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${b}`);
     t = await waitFor(p, "Export the approved version:", 15000);
     ok(t.includes("No document exports left this month. They reset on ") && t.includes("Documents you already exported this month still download."), "at the limit the line says none are left, the reset date and that re-downloads work");
     await click(p, "Markdown");
     t = await waitFor(p, "Limit reached");
-    ok(t.includes("You have exported 3 documents this month. Your exports reset on ") && t.includes("You can still download a document you already exported this month, in any format."), "the box says how many, when they reset, and that re-downloads still work");
-    ok(t.includes("Upgrade to Plus to export more."), "it names the next plan");
-    ok(await dela(p).getByRole("link", { name: "Upgrade to Plus" }).count() === 1 && await dela(p).getByRole("button", { name: "Not now" }).count() === 1, "Upgrade to Plus and Not now");
+    ok(t.includes("You have exported 15 documents this month. Your exports reset on ") && t.includes("You can still download a document you already exported this month, in any format."), "the box says how many, when they reset, and that re-downloads still work");
+    ok(t.includes("Upgrade to Pro to export more."), "it names the next plan");
+    ok(await dela(p).getByRole("link", { name: "Upgrade to Pro" }).count() === 1 && await dela(p).getByRole("button", { name: "Not now" }).count() === 1, "Upgrade to Pro and Not now");
     await shot(p, "export-limit-reached");
     await click(p, "Not now");
     ok(!(await text(p)).includes("Limit reached"), "Not now closes the box");
-    ok(await used() === 3, "the refused export used nothing");
+    ok(await used() === 15, "the refused export used nothing");
 
     // ---------- The first document still downloads at the limit ----------
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${a}`);
@@ -125,8 +126,34 @@ const ATT = 4430;
     await waitFor(p, "Usage & Limits", 15000);
     await dela(p).getByRole("tab", { name: /Usage/ }).first().click();
     t = await waitFor(p, "Document exports per month");
-    ok(t.includes("3 of 3 this month"), "the Usage tab shows 3 of 3 this month");
+    ok(t.includes("15 of 15 this month"), "the Usage tab shows 15 of 15 this month");
     await shot(p, "export-limit-usage");
+
+    // ---------- Step 123 (Stacey 2026-12-12): Attorney Free has no exports ----------
+    // The same attorney moved to Free: the line and the box say exports are not in the plan, the Upgrade button opens
+    // the plans inside Dela AI in a new tab, and the document exported earlier this month still downloads.
+    await sql(`update side_profiles set plan_code = 'att_free' where person_id = '${ids.att}' and side = 'attorney'; select 1`);
+    await s.ctx.close();
+    s = await open(browser, "DELA-App", ATT, `&tab=library&pb=${b}`); p = s.page;
+    t = await waitFor(p, "Export the approved version:", 15000);
+    ok(t.includes("Document exports are not included in your plan. Upgrade to export a document.") && !t.includes("of 0"), "Free: the line under the export buttons says exports are not in the plan");
+    await click(p, "Markdown");
+    t = await waitFor(p, "Limit reached");
+    ok(t.includes("Document exports are not included in your plan. Upgrade to Plus to export documents.") && !t.includes("You have exported 0"), "Free: the box says exports are not in the plan and names the next plan");
+    const upFree = dela(p).getByRole("link", { name: "Upgrade to Plus" });
+    const upHref = await upFree.getAttribute("href");
+    ok(upHref.includes("tab=subscription") && upHref.includes("sub=compare") && !upHref.includes("/account/") && await upFree.getAttribute("target") === "_blank", "Free: Upgrade opens the plans inside Dela AI in a new tab: " + upHref);
+    await click(p, "Not now");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${a}`);
+    await waitFor(p, "Export the approved version:", 15000);
+    dl = p.waitForEvent("download");
+    await click(p, "Step checklist");
+    ok((await dl).suggestedFilename().endsWith(".csv"), "Free: a document exported earlier this month still downloads");
+    await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=subscription&sub=compare`);
+    t = await waitFor(p, "Compare attorney plans", 15000);
+    const cells = await p.evaluate(() => [...document.querySelector(".dela-host").shadowRoot.querySelectorAll(".subp tr")].map((r) => r.innerText.replace(/\s+/g, " ")).filter((x) => /^(Saved documents|Document exports per month)/.test(x)));
+    ok(cells.some((x) => /^Document exports per month Not included 15 a month 30 a month No cap/.test(x)), "Compare Plans: exports are Not included on Free, 15 and 30 a month, no cap on Business: " + cells.join(" | "));
+    await sql(`update side_profiles set plan_code = 'att_plus' where person_id = '${ids.att}' and side = 'attorney'; select 1`);
 
     // ---------- Counting off: no line ----------
     await sql("update settings set value = 'false' where key = 'exports.own_library_counts'; select 1");

@@ -1,5 +1,8 @@
 # Document exports in each plan (for the pricing widgets)
 
+Update 2026-12-12 (step 123): Attorney Free now has 0 document exports a month, where this note says 3. The newer
+note is docs/handoffs/DELA-Plan-Limits-2026-12-12.md. The rest of this note still holds.
+
 Written 2026-12-01 for Stacey, after step 105 went live on www.lawfecta.co. Use it to update the plan widgets on the
 website. Prices and the platform fee did not change (5% on every plan).
 

@@ -3,6 +3,7 @@ slug: library-and-document-types
 title: The Library and the four document types
 audience: attorney
 wave: 3
+revised: 30
 kind: article
 switch: playbook_library
 screen: library
@@ -35,13 +36,13 @@ Your repeat work is written down as approved documents, ready to delegate.
 ## Use it to full capacity
 - Start with the tasks you do most often.
 - Approve documents so they can become gigs, team work and Automate or delegate suggestions.
-- Your plan sets how many documents you can keep; archived and deleted ones do not count. See [Plans and limits](help:plans-and-limits).
+- On Free you can keep 10 documents; archived and deleted ones do not count. Plus, Pro and Business have no limit. See [Plans and limits](help:plans-and-limits).
 
 ## Rules and common mistakes
 - Never put sensitive data in a document (see [What never goes in Dela AI](help:sensitive-data)). Dela AI removes Social Security and ID numbers on every save.
 
 ## If something goes wrong
-- **You cannot create a document:** you may have reached your plan's document limit. Archive one you no longer need, or upgrade.
+- **You cannot create a document:** on Free, you may have reached the limit of 10 saved documents. Archive one you no longer need, or upgrade to Plus or higher, where there is no limit.
 
 ## Related
 - [Create a document](help:create-a-document)

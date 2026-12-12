@@ -31,14 +31,14 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Limit | Free | Plus | Pro | Business | Status | Your decision |
 |---|---|---|---|---|---|---|
 | Open Flex Gigs at one time | 1 | 3 | 10 | No cap | Confirmed | |
-| Saved playbooks | 3 | 15 | 50 | No cap | Confirmed | |
+| Saved playbooks | 10 | No cap | No cap | No cap | Confirmed | |
 | Team seats included | 1 | 1 | 1 | 3 | Confirmed | |
-| Document exports per month (per month) | 3 | 15 | 30 | No cap | Confirmed | |
+| Document exports per month (per month) | 0 | 15 | 30 | No cap | Confirmed | |
 
 - Open Flex Gigs at one time: No numerical cap still keeps anti-spam and security safeguards.
-- Saved playbooks: Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced.
+- Saved playbooks: Free keeps up to 10 documents; the paid plans have no cap. Archived documents and the trash do not count. Blocking waits for the switch usage_limits_enforced.
 - Team seats included: Business includes three seats, owner included. Extra seats are $15 a month each.
-- Document exports per month: One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on.
+- Document exports per month: Free has no exports a month. One export is one document in a month: downloading the same document again that month, in any format, is free. Counted only while the setting exports.own_library_counts is on.
 
 ### Freelancer side
 

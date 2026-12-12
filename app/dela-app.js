@@ -649,7 +649,7 @@
       var wsWant = dwOnAsk() && v2() && dw.page !== "chat" ? dw.page : "", wsKeep = dwOnAsk() && !chat.ws;
       var docWant = wsWant === "opportunities" && dw.pb ? dw.pb : wsWant === "changes" && dw.chg ? dw.chg : "", handWant = wsWant === "handoff" && dw.hand ? dw.hand : "", draftWant = (wsWant === "gig" || wsWant === "preview") && dw.gig ? dw.gig : "";
       if (u.searchParams.get("tab") === tab && (wsKeep || ((u.searchParams.get("ws") || "") === wsWant && (u.searchParams.get("doc") || "") === docWant && (u.searchParams.get("handoff") || "") === handWant && (u.searchParams.get("draft") || "") === draftWant))) return;
-      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write"].forEach(function (k) { u.searchParams.delete(k); });
+      if (u.searchParams.get("tab") !== tab) ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "sub"].forEach(function (k) { u.searchParams.delete(k); });
       u.searchParams.set("tab", tab);
       if (!wsKeep) [["ws", wsWant], ["doc", docWant], ["handoff", handWant], ["draft", draftWant]].forEach(function (kv) { if (kv[1]) u.searchParams.set(kv[0], kv[1]); else u.searchParams.delete(kv[0]); });
       history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -2689,6 +2689,8 @@
   }
   // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
   // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
+  // Step 123 (Stacey 2026-12-12: "i lost all the work"): the conversation is kept, and the member is told so
+  var GEN_FULL = "Your plan's limit for saved documents is reached. Nothing was written. This conversation is saved and nothing is lost. When your plan has changed, or you have archived a document to make room, come back to this conversation and click \"Generate playbook now\".";
   function dwGenerate() {
     if (dw.genBusy || dw.genAsk || !chat.id) return;
     dw.genAsk = true;
@@ -2697,7 +2699,7 @@
     loadUsage(true).catch(function () { return null; }).then(function (u) {
       dw.genAsk = false;
       var pbu = u && u.playbooks;
-      if (pbu && typeof pbu.limit === "number" && pbu.limit > 0 && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+      if (pbu && typeof pbu.limit === "number" && pbu.limit > 0 && pbu.used >= pbu.limit) { dwSay(GEN_FULL); limitPopup("playbooks"); return; }
       dwGenerate2();
     });
   }
@@ -2727,7 +2729,7 @@
         if (r && r.reason === "firm_profile_needed") { dw.genReq = null; lib.genAfter = { chat: forChat }; goTab("library"); return; }
         if (r && r.reason === "documents_off") { dw.genReq = null; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
-        if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+        if (r && r.reason === "playbook_limit") { dwSay(GEN_FULL); limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
       });
     }).catch(function (e) { end(); drawChat(); D.toast(app, D.errorText(e.message), true); });
@@ -9122,7 +9124,7 @@
   function lockNotice(id) {
     if (!docLocked(id)) return;
     libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-locked", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px" },
-      h("span", { class: "grow", text: "🔒 Upgrade to edit this document. Your plan saves fewer documents, so this one is read-only. You can still view, export and assign it." }), upgradeButton(usage.data)));
+      h("span", { class: "grow", text: "🔒 Upgrade to edit this document. Your plan saves fewer documents, so this one is read-only. You can still view and assign it." }), upgradeButton(usage.data)));
   }
 
   function drawPlaybook() {
@@ -9529,9 +9531,14 @@
 
   // Step 105b: "N of M document exports left this month" under the export buttons, only while exports are counted
   // (the allowance says so) and the plan has a number. A re-download of a document already exported this month is free.
+  // A counted allowance of 0 with nothing left (a bonus from the Team would leave some): the plan has no exports
+  function noExports(e) { return !!e && e.kind === "quota" && e.enabled && !e.unlimited && e.limit === 0 && !(e.remaining > 0); }
   function exportsLeftText() {
     var e = ent(me.side === "attorney" ? "att.exports" : "exports");
-    if (!e || !e.counted || !e.enabled || e.unlimited || !(e.limit > 0)) return "";
+    if (!e || !e.counted || !e.enabled || e.unlimited) return "";
+    // Step 123: a plan with no exports (Attorney Free, Stacey 2026-12-12) says so under the buttons
+    if (noExports(e)) return "Document exports are not included in your plan. Upgrade to export a document.";
+    if (!(e.limit > 0)) return "";
     var left = e.remaining === null || e.remaining === undefined ? Math.max(e.limit - (e.used || 0) - (e.reserved || 0), 0) : e.remaining;
     var firm = e.shared ? " for your firm" : "";
     if (left <= 0) {
@@ -23086,7 +23093,8 @@
     else if (tab === "usage" && me.side === "attorney") main.appendChild(usageView());
     else if (tab === "home") main.appendChild(NL() ? homeDash() : me.side === "attorney" ? attorneyHome() : freelancerHome());
     else if (tab === "help" && NL()) main.appendChild(helpView());
-    else if (tab === "subscription" && NL()) main.appendChild(subscriptionView());
+    // Step 123: the Subscription page opens in either layout, because every Upgrade button leads to it
+    else if (tab === "subscription") main.appendChild(subscriptionView());
     else if (tab === "ai") main.appendChild(aiSettingsView());
     else if ((tab === "delegate" || tab === "ask") && askPageOn()) main.appendChild(chatView());
     else if (tab === "files" && me.side === "attorney" && (me.switches || {}).file_uploads) main.appendChild(filesView());
@@ -23165,8 +23173,20 @@
       { key: "storage", label: "Storage", used: u.storage.used_bytes, limit: u.storage.limit_bytes, text: u.storage.limit_bytes === null ? gbText(u.storage.used_bytes) + " used" : gbText(u.storage.used_bytes) + " of " + gbText(u.storage.limit_bytes) + " used" }
     ];
   }
+  // Step 123 (Stacey 2026-12-12): every Upgrade button opens the plans of this workspace inside Dela AI (Subscription,
+  // "Compare Plans"), never the website's account pages, and in a new tab, so the page the member was working on stays
+  // as it is. The website is reached only from the plan review there.
+  function upgradeHref() {
+    try {
+      var u = new URL(location.href);
+      ["gig", "view", "pb", "thread", "meeting", "person", "article", "write", "ws", "doc", "handoff", "draft"].forEach(function (k) { u.searchParams.delete(k); });
+      u.searchParams.set("tab", "subscription"); u.searchParams.set("sub", "compare");
+      return u.pathname + u.search;
+    } catch (e) { return "?tab=subscription&sub=compare"; }
+  }
   function upgradeButton(u, cls) {
-    return h("a", { class: "btn " + (cls || "blue") + " small", href: (u && u.upgrade_url) || "/account/upgrade" }, u && u.next_plan ? "Upgrade to " + u.next_plan.replace("Attorney ", "") : "Upgrade");
+    return h("a", { class: "btn " + (cls || "blue") + " small upgrade-go", href: upgradeHref(), target: "_blank", rel: "noopener", title: "Opens the plans in a new tab. This page stays as it is." },
+      u && u.next_plan ? "Upgrade to " + u.next_plan.replace("Attorney ", "") : "Upgrade");
   }
   function usageBanner(host) {
     loadUsage().then(function (u) {
@@ -23267,6 +23287,7 @@
     var label = D.featLabel(f);
     if (f.kind !== "quota") return label;
     if (f.unlimited) return label + ": no cap";
+    if (f.limit === 0) return label + ": not included";
     if (f.unit === "MB") return label + ": " + D.mbText(f.limit);
     return label + ": " + f.limit + (f.period === "month" && label.toLowerCase().indexOf("month") < 0 ? " a month" : "");
   }
@@ -23275,6 +23296,7 @@
     if (e.kind === "flag") return e.enabled ? "Included" : "Not in your plan";
     if (!e.enabled) return "Not in your plan";
     if (e.unlimited) return "No cap";
+    if (e.limit === 0 && !(e.remaining > 0)) return "Not in your plan";
     if (e.unit === "MB") return D.mbText(e.limit);
     if (e.unit === "seats") return e.limit + (e.limit === 1 ? " seat" : " seats") + " included";
     return e.limit + (e.period === "month" ? " a month" : "");
@@ -23319,7 +23341,7 @@
   // What reaching a limit means, in the member's words
   function limitMeans(key) {
     if (key === "actions" || key === "ai.runs") return "At the limit, Dela AI stops until the reset date. Actions on your own AI key do not count.";
-    if (key === "playbooks" || key === "att.playbooks_saved") return "At the limit, new documents cannot be saved. The ones you have stay, and you can still view, export and assign them.";
+    if (key === "playbooks" || key === "att.playbooks_saved") return "At the limit, new documents cannot be saved. The ones you have stay, and you can still view and assign them.";
     if (key === "storage" || key === "storage.mb") return "At the limit, new uploads are refused until you delete files or move to a plan with more space.";
     if (key === "att.gigs_active") return "This counts gigs that are open at the same time, not how many you post in a month. Close or fill one to post another.";
     if (key === "exports" || key === "att.exports") return "At the limit, exports of new documents stop until the reset date. A document you already exported this month can be downloaded again in any format.";
@@ -23330,7 +23352,7 @@
     if (subCycle === "year") return p.annual_cents ? { big: D.money(p.annual_cents) + " a year", small: "About " + D.money(Math.round(p.annual_cents / 12)) + " a month, paid once a year" } : { big: D.money(p.monthly_cents) + " a month", small: "No annual price for this plan" };
     return { big: D.money(p.monthly_cents) + " a month", small: p.annual_cents ? "or " + D.money(p.annual_cents) + " a year" : "" };
   }
-  function planCell(f) { return !f.enabled ? "Not included" : f.kind !== "quota" ? "Included" : f.unlimited ? "No cap" : f.unit === "MB" ? D.mbText(f.limit) : String(f.limit) + (f.period === "month" ? " a month" : ""); }
+  function planCell(f) { return !f.enabled || (f.kind === "quota" && !f.unlimited && f.limit === 0) ? "Not included" : f.kind !== "quota" ? "Included" : f.unlimited ? "No cap" : f.unit === "MB" ? D.mbText(f.limit) : String(f.limit) + (f.period === "month" ? " a month" : ""); }
   // The review before a plan change: what changes, what it means, and where the charge is shown. Nothing is changed here.
   function planChangeReview(r, cur, p, opener) {
     var up = cur ? p.rank > cur.rank : true, m = modal("Review your plan change");
@@ -23349,11 +23371,16 @@
       h("tbody", null, [["Published price", cur ? priceOf(cur) : "Not a standard plan", priceOf(p)], ["Platform fee on jobs", cur ? (cur.fee_bps / 100) + "%" : "See your agreement", (p.fee_bps / 100) + "%"]].concat(rows).map(function (x) {
         return h("tr", null, h("th", { scope: "row", text: x[0] }), h("td", { text: x[1] }), h("td", { text: x[2] }));
       })))));
-    if (!up) m.body.appendChild(h("p", { class: "notice", text: me.side === "attorney" ? "On a lower plan, documents above its limit become read-only. Nothing is deleted: you can still view, export and assign them. Open gigs, engagements and payments are not affected." : "On a lower plan, anything above a lower limit stays, but you cannot add more until you are under it. Engagements and payouts are not affected." }));
+    if (!up) m.body.appendChild(h("p", { class: "notice", text: me.side === "attorney" ? "On a lower plan, documents above its limit become read-only. Nothing is deleted: you can still view and assign them. Open gigs, engagements and payments are not affected." : "On a lower plan, anything above a lower limit stays, but you cannot add more until you are under it. Engagements and payouts are not affected." }));
     m.body.appendChild(h("p", { class: "small", text: "Memberships are billed by the Lawfecta website, not by Dela AI. The website shows the date the change starts, the exact charge and any credit for unused time before you confirm there. Nothing is charged by continuing from here." }));
-    if (r.plan_source === "staff_grant" && !r.claim_trial) m.body.appendChild(h("p", { class: "notice", text: "Your Dela AI plan was set by the Lawfecta Team. Changing your website membership may not change it. To change this plan, contact the Lawfecta Team from Help." }));
-    m.body.appendChild(h("p", { class: "small muted", text: "After you finish on the website, come back and reload this page to see your plan." }));
-    var go = h("a", { class: "btn blue", href: r.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener", onclick: function () { setTimeout(close, 0); } }, "Continue to the Lawfecta website");
+    // Step 123: a plan the Lawfecta Team set (the owner's own workspaces, test accounts, a plan given by hand) is not
+    // tied to the website membership, so the website's upgrade page offers the wrong plans or none. Those members are
+    // sent to the Lawfecta Team, never to the website.
+    var teamSet = r.plan_source === "staff_grant" && !r.claim_trial;
+    if (teamSet) m.body.appendChild(h("p", { class: "notice", id: "pcr-team", text: "The Lawfecta Team set your Dela AI plan, so the website cannot change it for you. Contact the Lawfecta Team from Help, say you want " + p.name + ", and the team will change it." }));
+    else m.body.appendChild(h("p", { class: "small muted", text: "The website opens in a new tab. After you finish there, come back to this tab and reload the page to see your plan." }));
+    var go = teamSet ? h("button", { class: "blue", type: "button", id: "pcr-contact", onclick: function () { m.close(); goTab("help"); } }, "Contact the Lawfecta Team")
+      : h("a", { class: "btn blue", id: "pcr-go", href: r.upgrade_url || "/account/upgrade", target: "_blank", rel: "noopener", onclick: function () { setTimeout(close, 0); } }, "Continue to the Lawfecta website");
     m.foot.appendChild(go);
     m.foot.appendChild(h("button", { class: "ghost", type: "button", onclick: close }, "Cancel"));
     subCycle = was;
@@ -23395,7 +23422,11 @@
       }
       function go(name) { pick(SUB_TABS.map(function (x) { return x[0]; }).indexOf(name), true); }
       function facts(list) { return h("dl", { class: "tp-facts" }, list.map(function (x) { return h("div", null, h("dt", { text: x[0] }), h("dd", null, x[1])); })); }
-      function manageLink(cls) { return h("a", { class: "btn small " + (cls || "blue"), href: upgradeUrl, target: "_blank", rel: "noopener" }, "Manage subscription on the Lawfecta website"); }
+      function manageLink(cls) {
+        // Step 123: a plan the Lawfecta Team set is changed by the team, not on the website
+        if (staff) return h("button", { class: "small " + (cls || "blue"), type: "button", id: "sub-contact", onclick: function () { goTab("help"); } }, "Contact the Lawfecta Team to change this plan");
+        return h("a", { class: "btn small " + (cls || "blue"), href: upgradeUrl, target: "_blank", rel: "noopener" }, "Manage subscription on the Lawfecta website");
+      }
       // What the website's billing says, in one line; never a guess
       function billedText() {
         if (!bill.ok) return "Could not be loaded just now";
@@ -23541,8 +23572,8 @@
         card.appendChild(h("div", { style: "margin:14px 0" }, h("div", { class: "row" }, h("b", { class: "grow" }, l.key === "actions" ? D.term(l.label, "dela_actions") : l.key === "playbooks" && (u.locked_ids || []).length ? D.term(l.label, "read_only") : l.label), h("span", { class: "small", text: l.text })),
           l.limit ? h("div", { class: "bar", role: "progressbar", "aria-label": l.label, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, h("span", { style: "width:" + p + "%" + (p >= 100 ? ";background:var(--bad)" : p >= (u.warn_pct || 80) ? ";background:#d9a400" : "") })) : null));
       });
-      card.appendChild(h("p", { class: "small muted", text: "Dela AI actions reset on " + D.date(u.resets_on) + ". A larger task, such as drafting a whole document, uses more than a short answer. Actions on your own AI key do not count. Viewing, exporting and assigning documents, messaging freelancers, posting gigs, hiring and paying are never limited." }));
-      if ((u.locked_ids || []).length) card.appendChild(h("p", { class: "notice", text: "🔒 " + u.locked_ids.length + (u.locked_ids.length === 1 ? " document is" : " documents are") + " read-only because your plan saves fewer documents. You can still view, export and assign them. Upgrade to edit them, or archive others to make room." }));
+      card.appendChild(h("p", { class: "small muted", text: "Dela AI actions reset on " + D.date(u.resets_on) + ". A larger task, such as drafting a whole document, uses more than a short answer. Actions on your own AI key do not count. Viewing and assigning documents, messaging freelancers, posting gigs, hiring and paying are never limited." }));
+      if ((u.locked_ids || []).length) card.appendChild(h("p", { class: "notice", text: "🔒 " + u.locked_ids.length + (u.locked_ids.length === 1 ? " document is" : " documents are") + " read-only because your plan saves fewer documents. You can still view and assign them. Upgrade to edit them, or archive others to make room." }));
       el.appendChild(card);
     });
     return el;
@@ -23551,12 +23582,15 @@
   function limitPopup(kind, r) {
     loadUsage(true).then(function (u) {
       var m = modal("Limit reached");
-      var text = kind === "exports" ? "You have exported " + (r && r.limit !== undefined && r.limit !== null ? r.limit + (r.limit === 1 ? " document" : " documents") : "all the documents your plan allows") + " this month. Your exports reset on " + (r && r.resets_on ? D.date(r.resets_on) : "the 1st of next month") + ". You can still download a document you already exported this month, in any format." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to export more." : "")
+      var text = kind === "exports" && r && r.limit === 0 ? "Document exports are not included in your plan." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to export documents." : "") + " A document you exported earlier this month still downloads."
+        : kind === "exports" ? "You have exported " + (r && r.limit !== undefined && r.limit !== null ? r.limit + (r.limit === 1 ? " document" : " documents") : "all the documents your plan allows") + " this month. Your exports reset on " + (r && r.resets_on ? D.date(r.resets_on) : "the 1st of next month") + ". You can still download a document you already exported this month, in any format." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to export more." : "")
         : kind === "playbooks" ? "You've saved " + (u ? u.playbooks.used + " of " + u.playbooks.limit : "all your") + " documents on " + (u ? u.plan.replace("Attorney ", "") : "your plan") + "." + (u && u.next_plan ? " Upgrade to " + u.next_plan.replace("Attorney ", "") + " to save more." : "")
-        : kind === "read_only" ? "This document is read-only on your plan. Upgrade to edit it. You can still view, export and assign it."
+        : kind === "read_only" ? "This document is read-only on your plan. Upgrade to edit it. You can still view and assign it."
         : kind === "storage" ? "Your storage is full. Delete files or upgrade for more space."
         : "You've used this month's Dela AI actions. They reset on " + (u ? D.date(u.resets_on) : "the 1st of next month") + ", or upgrade for more.";
       m.body.appendChild(h("p", { text: text }));
+      // Step 123: reaching a limit never costs the member their work
+      m.body.appendChild(h("p", { class: "small", id: "limit-safe", text: (kind === "playbooks" ? "Nothing you made is lost. " : "") + "The plans open in a new tab and this page stays as it is. When your plan has changed, come back to this tab and try again." }));
       m.foot.appendChild(upgradeButton(u));
       m.foot.appendChild(h("button", { class: "ghost", type: "button", onclick: m.close }, "Not now"));
     });
@@ -23902,6 +23936,9 @@
   try {
     var want = new URLSearchParams(location.search).get("tab");
     if (want && /^[a-z]+$/.test(want)) tab = want;
+    // Step 123: an Upgrade button opens Subscription on "Compare Plans" (dela?tab=subscription&sub=compare)
+    var wantSub = new URLSearchParams(location.search).get("sub");
+    if (tab === "subscription" && SUB_TABS.some(function (x) { return x[0] === wantSub; })) subTab = wantSub;
     // The Usage page on the member dashboard (/account/usage) shows the usage view
     if (location.pathname.indexOf("/account/usage") >= 0) tab = "usage";
     // A document link from a notice or a test (dela?tab=library&pb=ID) opens that document

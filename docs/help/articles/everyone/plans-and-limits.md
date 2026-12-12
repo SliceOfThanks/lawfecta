@@ -3,6 +3,7 @@ slug: plans-and-limits
 title: Plans and limits
 audience: everyone
 wave: 2
+revised: 30
 kind: article
 screen: subscription
 sort: 3
@@ -17,7 +18,7 @@ Every workspace is on one of four plans: **Free**, **Plus**, **Pro** or **Busine
 What a plan changes:
 - **Dela AI actions** each month (the AI helpers).
 - **Storage** for Files and recordings.
-- For attorneys: saved documents and open gigs at one time. Business adds seats for the firm.
+- For attorneys: saved documents (10 on Free, no limit on Plus, Pro and Business), document exports each month (0 on Free, 15 on Plus, 30 on Pro, no limit on Business) and open gigs at one time. Business adds seats for the firm.
 - For freelancers: proposals each month, published services and running promotions. Business turns the account into an agency.
 
 What a plan does not change: the fee on paid work. Every plan pays {pct:fee.client_bps} on the client side and {pct:fee.freelancer_bps} on the freelancer side, at least {money:fees.floor_cents_per_party} per side.
@@ -42,7 +43,8 @@ You know your plan, how close you are to each limit, and what the next plan adds
 
 ## Rules and common mistakes
 - Limits reset on the 1st of each month.
-- Archived and deleted documents do not count toward the document limit.
+- Attorney Free keeps up to 10 saved documents. Archived and deleted documents do not count. Plus, Pro and Business have no limit on saved documents.
+- If a library on Free holds more than 10 documents, for example after a downgrade, nothing is deleted. The 10 you changed most recently can be edited. The others are read-only until you archive some or upgrade.
 
 ## If something goes wrong
 - **"Limit reached":** wait for the reset on the 1st, remove something you no longer need, or upgrade (see [Change your plan](help:change-plan)).
