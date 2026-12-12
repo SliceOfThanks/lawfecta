@@ -916,9 +916,10 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-score-open").click();
           ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("Review") && !!r.querySelector("#review-card")), "the link under the score opens the \"Review\" tab with the findings");
           // The document changes: the card says so and offers one button
-          await sql("update doc_independent_reviews set digest = 'changed' where playbook_id = (select id from playbooks where title = 'Closing a matter'); select 1");
-          await click(s.page, "← Library");
-          await dela(s.page).getByText("Closing a matter").first().click();
+          await dela(s.page).locator(".dp-page .dp-t.rich").first().click();
+          await s.page.keyboard.press("End");
+          await s.page.keyboard.type(" Checked each week.");
+          await dela(s.page).locator("#dp-save").click();
           await dela(s.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ btn: r.querySelector("#ew-score-run").textContent, num: !!r.querySelector("#rv-num"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
           ok(st.btn === "Run review again" && !st.num && st.text.includes("The document changed since the last review."), "after the document changes, the card shows no number and one button, \"Run review again\": " + JSON.stringify(st));
