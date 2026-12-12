@@ -861,14 +861,14 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   out.push({ title: "Header", table: { head: ["", ""], rows: header.map(([k, v]) => [k, v || "Not set"]) } });
   const decisions = b.decisions.map((d) => (d.if ? "If " + d.if.replace(/^if\s+/i, "") + ", " : "") + d.then + (d.attorney_decides ? " ATTORNEY DECIDES." : "") + (d.escalate_to ? " (Escalate to: " + d.escalate_to + ")" : ""));
   const links = b.related_links.map((l) => (l.kind === "before" ? "Comes before: " : l.kind === "next" ? "Comes next: " : "") + l.label + (l.url ? " (" + l.url + ")" : ""));
-  // Step 119h: where each time rule comes from (the older "verify by" date is no longer shown)
-  const sources = [...new Set(b.time_rules.map((r) => [r.source.name, r.source.link].filter(Boolean).join(" ")).filter(Boolean))];
+  // Step 119h: each time rule is one sentence, then where it comes from (the older "verify by" date is no longer shown)
+  const timeRules = b.time_rules.map((r) => { const src = [r.source.name, r.source.link].filter(Boolean).join(" "); return timeRuleSentence(r, b) + (src ? " Rule: " + src : ""); }).filter(Boolean);
   if (b.type === "sop") {
     out.push({ title: "Purpose", paras: [b.purpose] }, { title: "Scope", paras: [b.scope] }, { title: "Trigger", paras: [b.trigger] }, { title: "Roles", items: b.roles });
     out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });
     const r = raciTable(b); if (r) out.push(r);
     out.push({ title: "Decision points and escalation", items: decisions });
-    out.push({ title: "Timing", paras: [b.timing + (sources.length ? " Rule: " + sources.join("; ") : "")] });
+    out.push({ title: "Timing", paras: timeRules.length ? timeRules : [b.no_deadlines ? NO_DEADLINES_TEXT : b.timing] });
     out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] }, { title: "Related links", items: links });
   } else if (b.type === "workflow") {

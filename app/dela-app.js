@@ -17955,7 +17955,7 @@
     host.appendChild(h("div", { class: "card" }, h("h2", { text: "About this process" }),
       h("p", { class: "small muted", text: "Only the name is needed. Anything you skip shows in the quality panel, so you can add it later." }), aiNotice(),
       field("Process name", name), field("What starts it", trig), field("What done looks like", done), field("Which roles touch it", rolesBox), field("Which systems it uses", sysBox),
-      field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, Dela AI adds a field for the rule's link and a date to verify it."),
+      field("Any deadline or time target", timing, "Use your own service level. For a court rule or statute, Dela AI adds a place for the rule's name and link."),
       field("Steps you must personally decide or approve", att), field("What goes wrong today (optional)", wrong),
       h("details", { open: !!(flow.describe || DOC.chat) }, h("summary", { text: flow.describe || DOC.chat ? "What you described, and anything you already have (optional)" : "Rewrite something you already have (optional)" }), paste, h("div", { class: "row" }, pickFiles), fileWrap),
       lib2DraftLine(), srcProb,
@@ -19060,12 +19060,180 @@
     if (!ro) box.appendChild(h("button", { class: "ghost small dp-row-add", type: "button", onclick: function () { arr.push(JSON.parse(JSON.stringify(o.blank))); lib.dp.focusRow = key; dpChanged(); } }, "+ Add " + o.add));
     return box;
   }
-  // The court rule under Timing: its three boxes show once there is a rule, or when the member asks for them
-  function dpRule(d, ro) {
-    var r = d.timing_rule, has = !!(r && (r.name || r.link || r.verify_by));
-    if (ro && !has) return null;
-    if (has || ro || (lib.dp && lib.dp.ruleOpen)) return ruleFields(d, "timing_rule", ro);
-    return h("button", { class: "ghost small dp-row-add", type: "button", id: "dp-rule-open", onclick: function () { lib.dp.ruleOpen = true; dpRedraw(); } }, "+ Add a court rule or filing deadline");
+  // Step 119h (W): "Timing" is a short list of time rules a person can calendar. A rule says what starts the clock
+  // ("After"), how long ("Within": a number and a unit, never a calendar date), what must happen ("Do this"), who, and
+  // whether it is a hard deadline with where it comes from. The older Timing sentence arrives as the first rule.
+  var TR_UNIT = { hours: ["hour", "hours"], days: ["day", "days"], business_days: ["business day", "business days"], weeks: ["week", "weeks"], months: ["month", "months"] };
+  var TR_UNITS = [["", "Choose"], ["hours", "hours"], ["days", "days"], ["business_days", "business days"], ["weeks", "weeks"], ["months", "months"], ["same_day", "the same day"]];
+  var TR_NONE = "No deadlines apply.";
+  function trShort(t) { t = fmtPlain(t).split("\n").join(" ").trim(); if (t.length <= 60) return t; var cut = t.slice(0, 60), sp = cut.lastIndexOf(" "); return (sp > 30 ? cut.slice(0, sp) : cut) + "..."; }
+  function trId() { return "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+  // The rules of a document, for reading: its list, or (a body from before the list) the older sentence as one rule
+  function trList(d) {
+    if (Array.isArray(d.time_rules)) return d.time_rules;
+    var r = d.timing_rule || {};
+    return d.timing && d.timing !== TR_NONE ? [{ id: "", after: { kind: "text", text: "", step: "" }, amount: null, unit: "", do: d.timing, who: "", hard: false, source: { name: r.name || "", link: r.link || "" } }] : [];
+  }
+  // The two halves of the sentence's start: what the clock starts from, and how long
+  function trParts(r, d) {
+    var a = r.after || {}, no = 0;
+    if (a.kind === "step") (d.steps || []).forEach(function (st, i) { if (!no && st.id === a.step) no = i + 1; });
+    var after = a.kind === "trigger" ? "the trigger" : a.kind === "step" ? (no ? (d.type === "workflow" ? "stage " : "step ") + no : "a step that no longer exists") : String(a.text || "").replace(/^after\s+/i, "");
+    var within = r.unit === "same_day" ? "the same day" : r.unit && r.amount && TR_UNIT[r.unit] ? "within " + r.amount + " " + TR_UNIT[r.unit][r.amount === 1 ? 0 : 1] : "";
+    return { after: after, within: within, step: no };
+  }
+  // One rule as plain words, the way the server writes the older Timing text from the list
+  function trSentence(r, d) {
+    var p = trParts(r, d), head = [p.after ? "After " + p.after : "", p.within].filter(Boolean).join(", "), tail = [r.hard ? "Hard deadline" : "", r.who].filter(Boolean).join(", ");
+    return (head ? head.charAt(0).toUpperCase() + head.slice(1) + (r.do ? ": " : ".") : "") + (r.do || "") + (tail ? " (" + tail + ")" : "");
+  }
+  // The older fields say what the list says, so a save never reads an old sentence as news
+  function trSync(d) {
+    var list = d.time_rules || [];
+    if (!list.length) { d.timing = d.no_deadlines ? TR_NONE : ""; return; }
+    d.no_deadlines = false;
+    d.timing = list.map(function (r) { return trSentence(r, d); }).filter(Boolean).join("\n").trim().slice(0, 1200);
+    var src = list.filter(function (r) { return r.source && (r.source.name || r.source.link); })[0], by = (d.timing_rule && d.timing_rule.verify_by) || "";
+    d.timing_rule = src || by ? { name: src ? src.source.name : "", link: src ? src.source.link : "", verify_by: by } : null;
+  }
+  function trSource(r) {
+    var s = r.source || {}, link = /^https:\/\//i.test(s.link || "") ? s.link : "";
+    if (!s.name && !s.link) return null;
+    return link ? h("a", { class: "dp-tag tr-src", href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": (s.name || "The rule") + " (opens in a new tab)" }, (s.name || "The rule") + " (link)") : h("span", { class: "dp-tag tr-src", text: s.name || s.link });
+  }
+  // Reading: each rule is one sentence, then its small marks
+  function trRead(d) {
+    var list = trList(d), box = h("div", { class: "tr-read" });
+    if (!list.length) { box.appendChild(h("p", { class: "dp-t" + (d.no_deadlines || d.timing === TR_NONE ? "" : " dp-empty"), text: d.no_deadlines || d.timing === TR_NONE ? TR_NONE : "None." })); return box; }
+    list.forEach(function (r) {
+      var p = trParts(r, d), line = h("div", { class: "dp-t tr-s" }), words = h("span", { class: "tr-do" });
+      if (p.after) { line.appendChild(h("b", { text: "After" })); line.appendChild(document.createTextNode(" " + p.after + (p.within ? ", " : ""))); }
+      if (p.within) line.appendChild(h("b", { text: p.after ? p.within : p.within.charAt(0).toUpperCase() + p.within.slice(1) }));
+      if (p.after || p.within) line.appendChild(document.createTextNode(r.do ? ": " : "."));
+      if (r.do) { fmtInto(words, r.do, true); line.appendChild(words); }
+      var marks = h("div", { class: "dp-tags tr-marks" }, r.hard ? h("span", { class: "badge bad", text: "Hard deadline" }) : null, r.who ? h("span", { class: "dp-tag", text: r.who }) : null, trSource(r),
+        r.basis === "proposed" ? h("span", { class: "badge basis-tag held", text: BASIS.proposed[0] }) : null);
+      box.appendChild(h("div", { class: "tr-item" }, line, marks));
+    });
+    return box;
+  }
+  // Reading: a step that starts a rule's clock says so beside it
+  function trStepChips(page, d) {
+    trList(d).forEach(function (r) {
+      var p = trParts(r, d); if (!p.step || !p.within) return;
+      var tags = page.querySelector('.dp-step[data-i="' + (p.step - 1) + '"] .dp-tags');
+      if (tags) tags.appendChild(h("span", { class: "dp-tag tr-chip", text: (r.unit === "same_day" ? "The same day as" : p.within.charAt(0).toUpperCase() + p.within.slice(1) + " after") + " this step" }));
+    });
+  }
+  // Editing: one card per rule. Only this list is drawn again on a change, so the page stays where it is.
+  function dpTimeRules(d, ro, plain) {
+    if (ro) return trRead(d);
+    if (!Array.isArray(d.time_rules)) d.time_rules = trList(d);
+    var list = d.time_rules, box = h("div", { class: "tr-list", id: "tr-list" }), open = {}, ask = "";
+    var changed = function () { trSync(d); dpTouch(); };
+    var cardSel = function (id) { return '.tr-card[data-id="' + id + '"]'; };
+    var redraw = function (id, focus) {
+      var back = id ? dpHold(cardSel(id)) : null;
+      draw();
+      if (back) back();
+      var f = focus ? box.querySelector(focus) : null;
+      if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+    };
+    function card(r, i) {
+      var n = i + 1, what = "time rule " + n;
+      r.after = r.after || { kind: "text", text: "", step: "" }; r.source = r.source || { name: "", link: "" };
+      if (!r.id) r.id = trId();
+      var c = h("div", { class: "tr-card", "data-id": r.id, role: "group", "aria-label": "Time rule " + n });
+      var more = h("details", { class: "dmenu tr-menu" }, h("summary", { class: "btn ghost small", "aria-label": "More for " + what }, "⋯")), panel = h("div", { class: "menu-panel", role: "group" });
+      var item = function (text, off, fn) { var b = h("button", { class: "menu-item", type: "button", disabled: off }, text); b.addEventListener("click", function () { more.open = false; fn(); }); panel.appendChild(b); };
+      var move = function (to) { list.splice(to, 0, list.splice(i, 1)[0]); ask = ""; changed(); redraw(r.id, cardSel(r.id) + " .tr-menu summary"); };
+      item("Move up", i === 0, function () { move(i - 1); });
+      item("Move down", i === list.length - 1, function () { move(i + 1); });
+      item("Delete time rule", false, function () { ask = r.id; redraw(r.id, cardSel(r.id) + " .tr-ask button"); });
+      more.appendChild(panel);
+      more.addEventListener("keydown", function (e) { if (e.key === "Escape" && more.open) { e.stopPropagation(); more.open = false; more.querySelector("summary").focus(); } });
+      c.appendChild(h("div", { class: "tr-top" }, h("span", { class: "tr-n", text: "Time rule " + n }), more));
+      if (ask === r.id) c.appendChild(h("div", { class: "notice tr-ask", role: "alert" }, h("span", { text: "Delete time rule " + n + "? " }),
+        h("button", { class: "ghost small", type: "button", onclick: function () { ask = ""; redraw(r.id, cardSel(r.id) + " .tr-menu summary"); } }, "Keep it"),
+        h("button", { class: "blue small", type: "button", "aria-label": "Yes, delete " + what, onclick: function () {
+          // The next one takes its place on the screen (the one before, when the last is deleted)
+          var near = list[i + 1] || list[i - 1], back = dpHold(cardSel(r.id));
+          list.splice(i, 1); ask = ""; changed(); draw(); back(near ? cardSel(near.id) : "#tr-add");
+        } }, "Delete")));
+      if (r.basis === "proposed") c.appendChild(h("div", { class: "notice tr-prop", role: "note" }, h("span", { text: "Dela AI's suggestion. Confirm it. " }),
+        h("button", { class: "ghost small", type: "button", "aria-label": "Confirm " + what, onclick: function () { r.basis = "said"; changed(); redraw(r.id, cardSel(r.id) + " .tr-menu summary"); } }, "Confirm")));
+      // After
+      var kind = h("select", { "aria-label": "What starts the clock, " + what }, [["text", "Something happens"], ["step", "A step is done"], ["trigger", "The trigger"]].map(function (o) { return h("option", { value: o[0], text: o[1], selected: (r.after.kind || "text") === o[0] }); }));
+      kind.addEventListener("change", function () { r.after.kind = kind.value; if (kind.value !== "text") r.after.text = ""; if (kind.value !== "step") r.after.step = ""; changed(); redraw(r.id, cardSel(r.id) + " .tr-after select"); });
+      var afterIn = null;
+      if (r.after.kind === "step") {
+        var known = (d.steps || []).some(function (st) { return st.id && st.id === r.after.step; });
+        afterIn = h("select", { "aria-label": "Which step, " + what }, [h("option", { value: "", text: (d.steps || []).length ? "Choose a step" : "This document has no steps yet", selected: !r.after.step })]
+          .concat(r.after.step && !known ? [h("option", { value: r.after.step, text: "A step that no longer exists", selected: true })] : [])
+          .concat((d.steps || []).filter(function (st) { return !!st.id; }).map(function (st) { return h("option", { value: st.id, text: "Step " + ((d.steps || []).indexOf(st) + 1) + ": " + trShort(st.text), selected: st.id === r.after.step }); })));
+        afterIn.addEventListener("change", function () { r.after.step = afterIn.value; changed(); });
+      } else if (r.after.kind !== "trigger") {
+        afterIn = h("input", { "aria-label": "After, " + what, maxlength: "300", value: r.after.text || "", placeholder: "the respondent is served" });
+        afterIn.addEventListener("input", function () { r.after.text = afterIn.value; changed(); });
+      }
+      c.appendChild(h("div", { class: "tr-row tr-after" }, h("span", { class: "tr-l", text: "After" }), h("div", { class: "tr-f" }, kind, afterIn)));
+      // Within: a number and a unit, never a date
+      var amt = h("input", { type: "number", min: "1", max: "10000", step: "1", inputmode: "numeric", "aria-label": "How many, " + what, value: r.amount || "", placeholder: "Number", class: "tr-amt" });
+      var unit = h("select", { "aria-label": "Unit of time, " + what }, TR_UNITS.map(function (o) { return h("option", { value: o[0], text: o[1], selected: (r.unit || "") === o[0] }); }));
+      var need = h("span", { class: "small muted tr-need", text: "Add a number." });
+      var within = function () { amt.style.display = unit.value === "same_day" ? "none" : ""; need.style.display = unit.value && unit.value !== "same_day" && !r.amount ? "" : "none"; };
+      amt.addEventListener("input", function () { var v = Math.round(Number(amt.value)); r.amount = v > 0 ? Math.min(v, 10000) : null; within(); changed(); });
+      unit.addEventListener("change", function () { r.unit = unit.value; if (unit.value === "same_day") { r.amount = null; amt.value = ""; } within(); changed(); });
+      within();
+      c.appendChild(h("div", { class: "tr-row" }, h("span", { class: "tr-l", text: "Within" }), h("div", { class: "tr-f" }, amt, unit, need)));
+      // Do this
+      var doEl;
+      if (plain) { doEl = h("textarea", { rows: 2, "aria-label": "Do this, " + what, placeholder: "What must happen" }); doEl.value = r.do || ""; doEl.addEventListener("input", function () { r.do = doEl.value; changed(); }); }
+      else doEl = dpText(r, "do", "Do this, " + what, { multi: true, rich: true, ph: "What must happen, for example: the response is due. Calendar the deadline and a reminder 7 days before.", onInput: function () { trSync(d); } });
+      c.appendChild(h("div", { class: "tr-row" }, h("span", { class: "tr-l", text: "Do this" }), h("div", { class: "tr-f tr-wide" }, doEl)));
+      // Who: one of the document's roles (a role it no longer lists stays as it was)
+      var roles = (d.roles || []).slice(); if (r.who && roles.indexOf(r.who) < 0) roles.push(r.who);
+      var who = h("select", { "aria-label": "Who, " + what }, [h("option", { value: "", text: roles.length ? "Choose a role" : "Add roles under \"Roles\" first" })].concat(roles.map(function (x) { return h("option", { value: x, text: x, selected: r.who === x }); })));
+      who.addEventListener("change", function () { if (r.who !== who.value) delete r.who_person; r.who = who.value; changed(); });
+      c.appendChild(h("div", { class: "tr-row" }, h("span", { class: "tr-l", text: "Who" }), h("div", { class: "tr-f" }, who)));
+      // Hard deadline, and where it comes from
+      var hard = h("input", { type: "checkbox", checked: !!r.hard, "aria-label": "Hard deadline, " + what });
+      hard.addEventListener("change", function () { r.hard = hard.checked; if (r.hard) open[r.id] = true; changed(); redraw(r.id, cardSel(r.id) + " .tr-hard input"); });
+      c.appendChild(h("label", { class: "tr-hard" }, hard, h("span", null, h("b", { text: "Hard deadline" }), " (a court or statutory deadline, not the firm's own target)")));
+      var name = h("input", { "aria-label": "Rule or statute, " + what, maxlength: "200", value: r.source.name || "", placeholder: "Rule or statute, for example the code section" });
+      var link = h("input", { "aria-label": "Link to the rule, " + what, maxlength: "500", value: r.source.link || "", placeholder: "https:// link to the rule" });
+      name.addEventListener("input", function () { r.source.name = name.value; changed(); });
+      link.addEventListener("input", function () { r.source.link = link.value; changed(); });
+      var from = h("details", { class: "tr-from", open: !!open[r.id] }, h("summary", { text: "Where this comes from" + (r.source.name ? ": " + r.source.name : "") }),
+        h("div", { class: "tr-f tr-wide" }, name, link), r.hard ? h("p", { class: "small muted tr-warn", text: "Rules change. Check this against the current rule before relying on it." }) : null);
+      from.addEventListener("toggle", function () { open[r.id] = from.open; });
+      c.appendChild(from);
+      return c;
+    }
+    function draw() {
+      D.clear(box);
+      list.forEach(function (r, i) { box.appendChild(card(r, i)); });
+      if (!list.length && !d.no_deadlines) box.appendChild(h("p", { class: "small muted", id: "tr-none", text: "No time rules yet. Add one, or say that no deadlines apply." }));
+      box.appendChild(h("button", { class: "ghost small dp-row-add", type: "button", id: "tr-add", onclick: function () {
+        var r = { id: trId(), after: { kind: "text", text: "", step: "" }, amount: null, unit: "", do: "", who: "", hard: false, source: { name: "", link: "" }, basis: "said" };
+        list.push(r); d.no_deadlines = false; ask = ""; changed(); redraw("", cardSel(r.id) + " .tr-after input");
+      } }, "+ Add a time rule"));
+      if (!list.length) {
+        var none = h("input", { type: "checkbox", checked: !!d.no_deadlines, id: "tr-nodl" });
+        none.addEventListener("change", function () { d.no_deadlines = none.checked; changed(); redraw("", "#tr-nodl"); });
+        box.appendChild(h("label", { class: "tr-hard tr-nodl" }, none, h("span", { text: "No deadlines apply to this document" })));
+      } else {
+        var choices = ((lib.pb && lib.pb.time_rules_recheck_choices) || []).slice(), cur = d.time_rules_recheck_months || null;
+        if (cur && choices.indexOf(cur) < 0) choices.push(cur);
+        var again = h("select", { id: "tr-recheck", "aria-label": "Check this rule again every" }, choices.map(function (m) { return h("option", { value: String(m), text: m + (m === 1 ? " month" : " months"), selected: cur === m }); })
+          .concat([h("option", { value: "", text: "No reminder", selected: !cur })]));
+        again.addEventListener("change", function () { d.time_rules_recheck_months = again.value ? Number(again.value) : null; dpTouch(); });
+        box.appendChild(h("div", { class: "tr-row tr-again" }, h("label", { class: "tr-l", for: "tr-recheck", text: "Check this rule again every" }), h("div", { class: "tr-f" }, again)));
+        box.appendChild(h("p", { class: "small muted", id: "tr-again-say", text: "Saved with the document. The reminder itself comes in a later update." }));
+      }
+    }
+    draw();
+    return box;
   }
   var DP_DECISIONS = { word: "decision point", add: "a decision point", attorney: true, blank: { if: "", then: "", attorney_decides: false, escalate_to: "" }, cols: [["if", "If", "What happens"], ["then", "Then", "What to do"], ["escalate_to", "Escalate to (role)", "A role"]] };
   var DP_LINKS = { word: "link", add: "a link", blank: { label: "", url: "" }, cols: [["label", "Link", "Template, form, policy or SOP"], ["url", "Address", "https:// or a document ID such as INT-01"]] };
@@ -19433,7 +19601,7 @@
         helper("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
           { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; dpChanged(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } })], "dp-steps-sec"));
       page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
-      page.appendChild(dpSec("Timing", [dpText(d, "timing", "Timing", { multi: true, rich: true, ro: ro, ph: "How long it should take, or the deadline" }), dpRule(d, ro)]));
+      page.appendChild(dpSec("Timing", [dpTimeRules(d, ro)])); if (ro) trStepChips(page, d);
       page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by (role)", dpText(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro, ph: "A role" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
       page.appendChild(dpSec("Related links", [dpRowsOf(d, "related_links", DP_LINKS, ro)]));
@@ -21059,7 +21227,7 @@
       var sec = secs.filter(function (x) { return words(x).indexOf(needle) >= 0; })[0]; if (!sec) return null;
       return [].filter.call(sec.querySelectorAll(".dp-step"), function (x) { return words(x).indexOf(needle) >= 0; })[0] || sec;
     };
-    if (it.id === "branch_timing" || it.id === "rules") return secs.filter(function (x) { return head(x) === "Timing"; })[0] || null;
+    if (it.id === "branch_timing" || it.id === "rules" || it.id === "time_rules" || it.id === "hard_sources" || it.id === "time_rule_steps") return secs.filter(function (x) { return head(x) === "Timing"; })[0] || null;
     if (it.id === "kpis") return secs.filter(function (x) { return head(x).indexOf("KPI") >= 0; })[0] || null;
     var q = /"([^"]+)"/.exec(it.detail || "");
     if ((it.id === "placeholders" || it.id === "vague") && q) return holds(q[1].toLowerCase());
@@ -21213,7 +21381,7 @@
       if (!ro) box.appendChild(helperButton("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
         { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; drawDocument(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } }));
       box.appendChild(sec("Decision points and escalation", [decisionsEditor(d, ro)]));
-      box.appendChild(sec("Timing", [tIn(d, "timing", "Timing", { rows: 2, ro: ro }), ruleFields(d, "timing_rule", ro)]));
+      box.appendChild(sec("Timing", [dpTimeRules(d, ro, true)]));
       box.appendChild(sec("Quality check", [lIn(d, "quality_check", "Quality check", ro), field("Reviewed by (role)", tIn(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro }))]));
       box.appendChild(sec("Done when", [tIn(d, "done_when", "Done when", { rows: 2, ro: ro }), field("Saved in", tIn(d, "saved_in", "Saved in", { ro: ro }))]));
       box.appendChild(sec("Related links", [linksEditor(d, ro)]));
@@ -21538,7 +21706,8 @@
         st.source_url || st.source_label ? h("div", { class: "small" }, sourceTag(st, "this step")) : null,
         st.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney inside the engagement before you go on." }) : null, imagesRead(st.images, gig));
     })));
-    if (b.timing) box.appendChild(h("p", null, h("b", { text: "Timing: " }), b.timing));
+    // Step 119h (W): each time rule reads as its own sentence
+    String(b.timing || "").split("\n").filter(Boolean).forEach(function (line, i) { box.appendChild(h("p", { class: "tr-gig" }, i ? null : h("b", { text: "Timing: " }), line)); });
     if ((b.quality_check || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Quality check" })), h("ul", null, b.quality_check.map(function (x) { return h("li", { text: x }); }))));
     if (b.done_when) box.appendChild(h("p", null, h("b", { text: "Done when: " }), b.done_when));
     return box;

@@ -84,6 +84,10 @@ Deno.test("a save from an older browser build keeps every new field, and its Tim
   const rich = syncOldFields(b, normalizeDoc({ ...b, time_rules: [{ id: "r1", after: { kind: "text", text: "the respondent is served" }, amount: 30, unit: "days", do: "File the response.", who: "Paralegal", hard: true, source: { name: "Cal. Fam. Code 2020", link: "https://example.org/code" } },
     { id: "r2", after: { kind: "step", step: "step1" }, unit: "same_day", do: "Archive the file." }], triggers: [{ kind: "event", text: "The final invoice is paid." }, { kind: "document", doc: D1, step: "abc", title: "Bill a matter", code: "BIL-02", step_no: 6, step_text: "Send the final invoice." }] })).body;
   assertEquals(rich.timing, "After the respondent is served, within 30 days: File the response. (Hard deadline, Paralegal)\nAfter step 2, the same day: Archive the file.", "the older Timing text is written from the rules");
+  // The Word, web and text files print each rule as its own sentence, each with where it comes from
+  const mdRich = docToMarkdown(rich, META);
+  assert(mdRich.includes("After the respondent is served, within 30 days: File the response. (Hard deadline, Paralegal) Rule: Cal. Fam. Code 2020 https://example.org/code\nAfter step 2, the same day: Archive the file.\n"), mdRich);
+  assert(docToMarkdown(normalizeDoc({ ...b, time_rules: [], no_deadlines: true }), META).includes("**Timing**\n\nNo deadlines apply.\n"), "a document with no deadlines says so in its files");
   assertEquals(rich.trigger, "The final invoice is paid.; or Step 6, Send the final invoice, of Bill a matter (BIL-02) is done.");
   assertEquals(rich.timing_rule, { name: "Cal. Fam. Code 2020", link: "https://example.org/code", verify_by: "2027-01-31" }, "the first source is the older rule; the verify-by date stays stored");
   const typed: any = JSON.parse(JSON.stringify(rich)); typed.timing = "Something else."; typed.trigger = "Another start.";
