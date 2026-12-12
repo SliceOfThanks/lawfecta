@@ -654,6 +654,10 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.score, 100, "with the score switch on, the number worked out from the areas shows (and the status still says a blocker)");
     // Step 119f: the words beside the score come from the setting, and an open blocking gap caps them at "Needs work"
     assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.band, "needs_work", "a score of 100 with a blocking gap open reads \"Needs work\"");
+    // AI review of step 119f: once the blocking gap is set aside with a reason, the words follow the number again
+    const blk = r3.review.latest.findings.filter((f: any) => f.severity === "blocking")[0];
+    assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: r3.review.latest.id, finding: blk.id, reason: "The approver is named in the firm profile" })).body.ok, true);
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.band, "ready", "with the blocking gap set aside, a score of 100 reads \"Ready\"");
     const { scoreBand } = await import("./lib/documents/reviewer.ts");
     const bands = { ready: 90, nearly_ready: 75, needs_work: 50 };
     assertEquals([100, 90, 89, 75, 74, 50, 49, 0].map((n) => scoreBand(n, bands, false)), ["ready", "ready", "nearly_ready", "nearly_ready", "needs_work", "needs_work", "not_ready", "not_ready"]);

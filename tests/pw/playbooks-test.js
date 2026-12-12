@@ -707,22 +707,28 @@ async function makeMember(bd, side, plan) {
         await s.page.route("**/usage", full);
         await s.page.route("**/documents/draft", count);
         const nL = (await sql("select count(*)::int n from playbooks"))[0].n;
-        await dela(s.page).locator("#dw-build-go").click();
-        await s.page.getByRole("dialog", { name: "Limit reached" }).waitFor({ timeout: 15000 });
+        await dela(s.page).locator("#dw-build-go").dblclick();
+        await s.page.getByRole("dialog", { name: "Limit reached" }).first().waitFor({ timeout: 15000 });
+        await s.page.waitForTimeout(1200);
+        const pops = await s.page.getByRole("dialog", { name: "Limit reached" }).count();
         const tL = await s.page.evaluate(() => document.querySelector(".dela-host").shadowRoot.textContent);
-        ok(asked === 0 && (await sql("select count(*)::int n from playbooks"))[0].n === nL && !tL.includes("is writing your playbook") && tL.includes("Nothing was written") && await dela(s.page).locator("#dw-build-go").isEnabled(),
-          "at the saved-document limit, \"Generate playbook now\" opens \"Limit reached\" at once: nothing is written, the page never says it is writing, and the button is ready again");
+        ok(pops === 1 && asked === 0 && (await sql("select count(*)::int n from playbooks"))[0].n === nL && !tL.includes("is writing your playbook") && tL.includes("Nothing was written") && await dela(s.page).locator("#dw-build-go").isEnabled(),
+          "at the saved-document limit, \"Generate playbook now\" opens \"Limit reached\" at once, once for two quick clicks: nothing is written, the page never says it is writing, and the button is ready again");
         await s.page.keyboard.press("Escape");
         await s.page.unroute("**/usage", full);
         await s.page.unroute("**/documents/draft", count);
       }
       // Generate now, with five parts still missing: one draft, linked to the chat, not approved. Two clicks write one.
       const n0 = (await sql("select count(*)::int n from playbooks"))[0].n;
+      // AI review of step 119f: a limit of 0 means "no limit", so the playbook is written
+      const noCap = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 0; j.playbooks.used = 5; } await route.fulfill({ response: r, json: j }); };
+      await s.page.route("**/usage", noCap);
       await dela(s.page).locator("#dw-build-go").dblclick();
       for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === n0; i++) await s.page.waitForTimeout(500);
       await waitFor(s.page, "Closing a matter", 30000);
       await s.page.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#dw-build"), null, { timeout: 15000 });
-      ok(true, "the draft opens in the Library");
+      await s.page.unroute("**/usage", noCap);
+      ok(true, "the draft opens in the Library (with a saved-document limit of 0, which means no limit)");
       const made = await sql("select p.title, p.status, p.approved_version, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
       ok((await sql("select count(*)::int n from playbooks"))[0].n === n0 + 1 && made[0].title === "Closing a matter" && made[0].status === "draft" && made[0].approved_version === null && made[0].linked === true, "\"Generate playbook now\" writes one draft from the chat, with Dela AI's title, linked to the chat, not approved: " + JSON.stringify(made));
       await s.ctx.close();
@@ -769,7 +775,7 @@ async function makeMember(bd, side, plan) {
           const one = (q) => { const el = r.querySelector(q); if (!el) return null; let b = el, bg = "rgba(0, 0, 0, 0)"; while (b && b.nodeType === 1 && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(b).backgroundColor; b = b.parentNode && b.parentNode.host ? b.parentNode.host : b.parentNode; } return Math.round(Math.abs(lum(getComputedStyle(el).color) - lum(bg)) * 100); };
           r.querySelector("#ew-more").click();
           return { title: one("#ew-title"), menu: one("#ew-more-menu .ew-menu-i"), askH: one("#ew-ask .ew-h"), tab: one("#ew-ask .ew-tab"), bar: one("#ew-toolbar .ew-tb-b"), score: one("#ew-score .ew-score-h"), theme: getComputedStyle(r.querySelector("#ew-head")).backgroundColor }; });
-        ok(["title", "menu", "askH", "tab", "bar"].every((k) => st[k] === null || st[k] >= 40) && st.title !== null && st.theme !== "rgb(255, 255, 255)", "in dark mode the header, the \"More\" menu, the side card and the formatting bar are dark with words that can be read: " + JSON.stringify(st));
+        ok(["title", "menu", "askH", "tab", "bar"].every((k) => st[k] !== null && st[k] >= 40) && st.theme !== "rgb(255, 255, 255)", "in dark mode the header, the \"More\" menu, the side card and the formatting bar are dark with words that can be read: " + JSON.stringify(st));
         await s.page.screenshot({ path: path.join(SHOTS, "119f-page-dark.png"), fullPage: true });
         await inShadow(s.page, (r) => r.querySelector("#ew-more").click());
         await s.page.emulateMedia({ colorScheme: "light" });
@@ -935,6 +941,10 @@ async function makeMember(bd, side, plan) {
           await s.page.screenshot({ path: path.join(SHOTS, "119f-score-light.png") });
           await s.page.emulateMedia({ colorScheme: "dark" });
           await s.page.waitForTimeout(300);
+          st = await inShadow(s.page, (r) => { const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+            const one = (q) => { const el = r.querySelector(q); if (!el) return null; let b = el, bg = "rgba(0, 0, 0, 0)"; while (b && b.nodeType === 1 && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(b).backgroundColor; b = b.parentNode && b.parentNode.host ? b.parentNode.host : b.parentNode; } return Math.round(Math.abs(lum(getComputedStyle(el).color) - lum(bg)) * 100); };
+            return { h: one("#ew-score .ew-score-h"), num: one("#ew-score #rv-num") }; });
+          ok(st.h !== null && st.h >= 40 && st.num !== null && st.num >= 40, "in dark mode the score card's heading and number can be read: " + JSON.stringify(st));
           await s.page.screenshot({ path: path.join(SHOTS, "119f-score-dark.png") });
           await s.page.emulateMedia({ colorScheme: "light" });
           await dela(s.page).locator("#ew-score-open").click();
@@ -947,6 +957,73 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ btn: r.querySelector("#ew-score-run").textContent, num: !!r.querySelector("#rv-num"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
           ok(st.btn === "Run review again" && !st.num && st.text.includes("The document changed since the last review."), "after the document changes, the card shows no number and one button, \"Run review again\": " + JSON.stringify(st));
+          // AI review of step 119f: the button on the card itself runs the review, once for two quick clicks
+          const rvC = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
+          await dela(s.page).locator("#ew-score-run").dblclick();
+          await dela(s.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+          await s.page.waitForTimeout(800);
+          ok((await sql("select count(*)::int n from doc_independent_reviews"))[0].n === rvC + 1, "\"Run review again\" on the card runs the review, and two quick clicks save one review");
+          // Someone who cannot run a review: the page and the card still show, with no button
+          {
+            let mode = "none";
+            const x = await open(browser, 2200, { width: 1500, height: 950 });
+            await x.page.route("**/playbooks/get?*", async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.review) { j.review.can_run = false; if (mode === "none") j.review.latest = null; else if (j.review.latest) j.review.latest.stale = true; } await route.fulfill({ response: r, json: j }); });
+            await click(x.page, "Library");
+            await dela(x.page).getByText("Closing a matter").first().click();
+            await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
+            const a = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " "), full: r.querySelector(".ew-note-full").textContent }));
+            mode = "stale";
+            await click(x.page, "← Library");
+            await dela(x.page).getByText("Closing a matter").first().click();
+            await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
+            const b = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
+            ok(a.page && !a.btn && a.text.includes("No review has been run yet.") && b.page && !b.btn && b.text.includes("The document changed since the last review."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
+            // Leaving the document brings the page notice and the plan banner back: the page is no longer marked
+            await click(x.page, "← Library");
+            const l1 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
+            await click(x.page, "Ask Dela AI");
+            await x.page.waitForTimeout(600);
+            const l2 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
+            ok(!l1.mark && !l1.hidden && !l2.mark && !l2.hidden, "after leaving a document, the page notice and the plan banner are not hidden on the Library or on Ask Dela AI: " + JSON.stringify([l1, l2]));
+            await x.ctx.close();
+            // The words behind "What counts" are the page notice from settings: they follow the sensitive data rule
+            const sens = (await sql("select value #>> '{}' v from settings where key = 'data.notice_text_sensitive'"))[0].v;
+            await sql("update feature_switches set state = 'everyone' where key = 'client_details_allowed'; select 1");
+            let full2 = "";
+            try {
+              const y = await open(browser, 2200, { width: 1500, height: 950 });
+              await click(y.page, "Library");
+              await dela(y.page).getByText("Closing a matter").first().click();
+              await dela(y.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+              full2 = await inShadow(y.page, (r) => r.querySelector(".ew-note-full").textContent);
+              await y.ctx.close();
+            } finally { await sql("update feature_switches set state = 'off' where key = 'client_details_allowed'; select 1"); }
+            ok(a.full.length > 40 && a.full !== sens && full2 === sens, "the words behind \"What counts\" follow the sensitive data rule and the notice in settings: " + JSON.stringify([a.full.slice(0, 60), full2.slice(0, 60)]));
+            // The area: named under the title; the Area line shows by itself while no area is chosen; "Area" in "More" opens and closes it
+            const la0 = (await sql("select state from feature_switches where key = 'library_areas'"))[0].state;
+            const docA = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0].id;
+            const areaA = (await sql("select area_key k from playbooks where id = '" + docA + "'"))[0].k;
+            await sql("update feature_switches set state = 'everyone' where key = 'library_areas'; update playbooks set area_key = null where id = '" + docA + "'; select 1");
+            try {
+              const z = await open(browser, 2200, { width: 1500, height: 950 });
+              const line = () => inShadow(z.page, (r) => { const l = r.querySelector("#lib2-arealine"); return { shown: !!l && l.getClientRects().length > 0, sub: r.querySelector("#dp-id").textContent }; });
+              const openA = async () => { await click(z.page, "Library"); await dela(z.page).getByText("Closing a matter").first().click(); await dela(z.page).locator("#ew-bar").waitFor({ timeout: 15000 }); await z.page.waitForTimeout(800); };
+              await openA();
+              const a1 = await line();
+              await sql("update playbooks set area_key = 'matter_management' where id = '" + docA + "'; select 1");
+              await z.page.reload();
+              await openA();
+              const a2 = await line();
+              await dela(z.page).locator("#ew-more").click();
+              await dela(z.page).getByRole("menuitem", { name: "Area", exact: true }).click();
+              const a3 = await line();
+              await dela(z.page).locator("#ew-more").click();
+              await dela(z.page).getByRole("menuitem", { name: "Area", exact: true }).click();
+              const a4 = await line();
+              ok(a1.shown && !a2.shown && a2.sub.includes("Matter management") && a3.shown && !a4.shown, "the area is named under the title; the Area line shows by itself while no area is chosen, and \"Area\" in \"More\" opens and closes it: " + JSON.stringify([a1, a2, a3, a4]));
+              await z.ctx.close();
+            } finally { await sql("update feature_switches set state = '" + la0 + "' where key = 'library_areas'; update playbooks set area_key = " + (areaA ? "'" + areaA + "'" : "null") + " where id = '" + docA + "'; select 1"); }
+          }
           await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
         } finally { await sql("update feature_switches set state = 'off' where key in ('independent_review', 'independent_review_score'); select 1"); }

@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 119f · A simpler document page that also works in dark mode, with the review score in view
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: The page for an open document in the Library is simpler: fewer lines, fewer words and fewer cards, so a first-time user sees the document and Ask Dela AI and little else. The page is now readable in dark mode. The review score sits at the top of Ask Dela AI, with words beside the number that say how ready the document is.
+
+What is new:
+- Fewer things on the page. When you open a document you see one header (the title, the type, the area and the version, "Draft" and "Saved", and the buttons "Save", "Delegate" and "More"), the line "Build", "Review", "Approve", "Delegate", the document, and the card "Ask Dela AI" at the right. These no longer show on this page: the large card "The Dela AI workflow" at the bottom, the line of links above the title that started with "Library /", the line that started with "Area:", the large blue notice about sensitive data at the top, and the banner about a plan limit. Page: the Library (https://www.lawfecta.co/dela?tab=library), then open a document.
+- The area is named under the title. The grey line under the title reads, for example, "SOP · Matter management · Version 3". To change the area, click "More" at the top right of the header and then "Area". If a document has no area yet, the line where you choose one still shows by itself, because a document needs an area before it can be approved.
+- The outline is closed at first. A document opens with Ask Dela AI at its right. Click "Outline" in the line above the document to open the list of sections at the left. Your choice is remembered in your browser.
+- One short line about sensitive data. Above the document's text and above the chat box, one line reads "Never enter sensitive data. What counts". Click "What counts" to read the full rule. The rule did not change: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords are never entered.
+- Fewer words in the chat. The grey box of instructions in the chat about a document is now one sentence: "Ask a question or ask for a change. Nothing changes until you accept it."
+- The review score is at the top of Ask Dela AI. The card "Can someone new follow this?" sits above the tabs "Chat", "Review" and "Checklist". Before any review it has one button, "Run review". After a review it shows the number out of 100, words beside it, a small "i" that explains the rule, the link "How the score works", and "See what to fix", which opens the findings on the "Review" tab. After the document changes, the card says "The document changed since the last review." and the button reads "Run review again".
+- Words beside the number. 90 to 100 reads "Ready", 75 to 89 reads "Nearly ready", 50 to 74 reads "Needs work", and below 50 reads "Not ready". While a blocking gap is open, the words never read better than "Needs work", whatever the number.
+- Dark mode. The header, the "More" menu, the card "Ask Dela AI", the score card, the formatting bar, the outline and the suggested edit cards now follow the dark colors. Before, some of them stayed white with pale text that could not be read. To choose dark mode: Settings (https://www.lawfecta.co/dela?tab=ai), the card "Appearance", then "Dark".
+- "Limit reached" shows at once. If your plan's limit for saved documents is reached, "Generate playbook now" in Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate) opens the pop-up "Limit reached" right away. Before, the button first read "Writing your playbook..." and the pop-up came later. Nothing is written and no Dela AI action is used.
+
+Things to know:
+- Nothing was removed from Dela AI. The workflow card, the plan banner and the large notice still show on the other pages. "Comments", "Activity", "Versions", "Files" and "Details" are in the "More" menu as before.
+- The score approves nothing. A blocking gap counts whatever the score says, and approval stays its own step.
+- The score and its words show only when the independent review and its score are turned on for your account.
+- No plan, limit or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "How the independent review score is worked out" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
+
 ## 2026-12-12 · Version step 119e fixes · An accepted suggested edit now stays in the document, and the document page has one formatting bar
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.

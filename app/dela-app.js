@@ -2265,7 +2265,9 @@
   // Step 119f: the same rule in one line where people type, with the full words one click away
   function aiNoticeShort() {
     return h("details", { class: "ew-note", role: "note" }, h("summary", { class: "small muted" }, h("span", { text: "Never enter sensitive data. " }), h("span", { class: "ew-note-more", text: "What counts" })),
-      h("p", { class: "small muted", style: "margin:4px 0 0", text: "Sensitive data means " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }));
+      // AI review of step 119f (privacy 1): the words behind the link are the ones from settings (they follow the sensitive
+      // data rule, switch client_details_allowed), the same text the big notice at the top of other pages shows
+      h("p", { class: "small muted ew-note-full", style: "margin:4px 0 0", text: me && me.notice ? String(me.notice) + (String(me.notice).indexOf("SSNs") < 0 ? " Sensitive data means " + SENSITIVE_KINDS + "." : "") : "Sensitive data means " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }));
   }
   function notice() { return h("p", { class: "small muted", style: "margin:0 0 8px", role: "note", text: "Never enter sensitive data: " + SENSITIVE_KINDS + ". Share a link from your own storage instead. You are responsible for what you enter." }); }
 
@@ -2689,10 +2691,12 @@
   function dwGenerate() {
     if (dw.genBusy || dw.genAsk || !chat.id) return;
     dw.genAsk = true;
-    loadUsage(true).then(function (u) {
+    // AI review of step 119f (payments 1 and 3): a limit of 0 or less means no limit, as lim() reads it, and a check that
+    // fails lifts the block: the server still refuses at the limit
+    loadUsage(true).catch(function () { return null; }).then(function (u) {
       dw.genAsk = false;
       var pbu = u && u.playbooks;
-      if (pbu && pbu.limit !== null && pbu.limit !== undefined && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+      if (pbu && typeof pbu.limit === "number" && pbu.limit > 0 && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
       dwGenerate2();
     });
   }
@@ -19498,10 +19502,17 @@
     var box = h("div", { class: "ew-score", id: "ew-score" }, h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }));
     var open = function () { var b = toReview(), c = b.querySelector("#review-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return b; };
     var runB = function (label, main) {
-      return st.can_run ? h("button", { class: (main ? "blue" : "ghost") + " small ai-btn", type: "button", id: "ew-score-run", onclick: function () { var r = open().querySelector("#rv-run"); if (r) r.click(); } }, label) : null;
+      // AI review of step 119f (payments 2): one review per click. The button is off while a review runs.
+      return st.can_run ? h("button", { class: (main ? "blue" : "ghost") + " small ai-btn", type: "button", id: "ew-score-run", disabled: lib.rvBusy ? "disabled" : null, onclick: function (ev) {
+        if (lib.rvBusy) return;
+        var r = open().querySelector("#rv-run"); if (r) { r.click(); if (lib.rvBusy) { ev.currentTarget.disabled = true; ev.currentTarget.textContent = "The reviewer is reading the document..."; } }
+      } }, lib.rvBusy ? "The reviewer is reading the document..." : label) : null;
     };
-    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "Independent AI assessment" })); box.appendChild(runB("Run review", true)); return box; }
-    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "The document changed since the last review." })); box.appendChild(runB("Run review again", true)); return box; }
+    // AI review of step 119f (tests 1, must fix): someone who cannot run a review gets no button. Adding "nothing" to the
+    // page stopped the whole document from drawing.
+    var add = function (el) { if (el) box.appendChild(el); };
+    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review has been run yet." })); add(runB("Run review", true)); return box; }
+    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "The document changed since the last review." })); add(runB("Run review again", true)); return box; }
     var n = reviewOpen().length, band = RV_BAND[L.band] || null, rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
     if (st.score_on && L.score !== null && L.score !== undefined) {
       box.appendChild(h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + RV_TIP, title: RV_TIP, text: "i" })));
@@ -20130,12 +20141,12 @@
       var label = dirty ? "Save and review" : L ? "Review again" : "Run independent review";
       var run = h("button", { class: (L && !stale ? "ghost" : "blue") + " small ai-btn", type: "button", id: "rv-run" }, label), req = null;
       run.addEventListener("click", function () {
-        if (run.disabled) return;
-        run.disabled = true; msg.textContent = "";
+        if (run.disabled || lib.rvBusy) return;
+        run.disabled = true; lib.rvBusy = true; msg.textContent = "";
         var audience = aud.value;
         req = req || newId();
         var fail = function (x) {
-          run.disabled = false; run.textContent = label;
+          run.disabled = false; lib.rvBusy = false; run.textContent = label;
           msg.textContent = x && x.reason === "feature_off" ? "This review is not turned on for your account." : x && x.reason === "not_allowed" ? "Only someone who can edit this document can run the review." : x && x.reason === "not_a_document" ? "This kind of document cannot be reviewed this way." : "";
           if (!msg.textContent) pbFail(x);
         };
@@ -20143,13 +20154,14 @@
           run.textContent = "The reviewer is reading the document...";
           api.post("/documents/review", { id: P.id, audience: audience, request_id: req }).then(function (r) {
             if (!r.ok) throw r;
-            req = null; lib.doc = null; lib.dp = null;
+            req = null; lib.rvBusy = false; lib.doc = null; lib.dp = null;
             openPlaybook(P.id, lib.view, "review-card"); loadUsage();
           }).catch(fail);
         };
         // The review reads what is saved, so anything still being typed is saved first
         if (dpOn() && dpDirty()) { run.textContent = "Saving..."; dpCommit("").then(send).catch(fail); } else send();
       });
+      if (lib.rvBusy) { run.disabled = true; run.textContent = "The reviewer is reading the document..."; }
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, h("label", { class: "small", for: "rv-audience", style: "font-weight:700", text: "Written for" }), aud, run));
     }
     card.appendChild(msg);
