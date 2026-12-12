@@ -20,15 +20,15 @@ const ATT = 990001, FL = 990002, BOTH = 990003, FL2 = 990004;
 // boxes: the words of the elements to number, in order; height: how much of the page to keep
 export const SHOTS = [
   { id: "what-is-dela/1", as: ATT, tab: "home", boxes: ["Needs your attention"] },
-  { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask DELA", "Library"], menu: true },
+  { id: "what-is-dela/2", as: ATT, tab: "home", boxes: ["Home", "Projects", "Ask Dela AI", "Library"], menu: true },
   { id: "switching-sides/1", as: BOTH, tab: "home", boxes: ["Attorney", "Freelancer"], within: ".nl-seg" },
   { id: "plans-and-limits/1", as: ATT, tab: "subscription", boxes: ["My Subscription", "Usage & Limits", "Compare Plans"] },
   // Steps 109 and 110: the count is the box in the left menu; the page behind it is Settings, Subscription, Usage & Limits
-  { id: "dela-actions-and-usage/1", as: ATT, tab: "subscription", click: ["Usage & Limits"], boxes: ["DELA actions"], within: ".nl-side" },
-  { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI DELA uses"] },
+  { id: "dela-actions-and-usage/1", as: ATT, tab: "subscription", click: ["Usage & Limits"], boxes: ["Dela AI actions"], within: ".nl-side" },
+  { id: "own-ai-key/1", as: ATT, tab: "ai", boxes: ["Which AI model Dela AI uses"] },
   { id: "ask-dela/1", as: ATT, tab: "delegate", boxes: ["Talk", "Send"] },
-  { id: "teach-dela/1", as: ATT, tab: "ai", boxes: ["What DELA knows about you"] },
-  { id: "sensitive-data/1", as: ATT, tab: "help", boxes: ["Sensitive data: what never goes in DELA"], scroll: "#help-sensitive" },
+  { id: "teach-dela/1", as: ATT, tab: "ai", boxes: ["What Dela AI knows about you"] },
+  { id: "sensitive-data/1", as: ATT, tab: "help", boxes: ["Sensitive data: what never goes in Dela AI"], scroll: "#help-sensitive" },
   { id: "inbox-and-messages/1", as: ATT, tab: "inbox", boxes: ["Inbox"] },
   { id: "meetings-and-calls/1", as: ATT, tab: "meetings", boxes: ["Meetings"] },
   { id: "notifications-and-emails/1", as: ATT, tab: "notices", boxes: ["Notifications"] },
@@ -54,12 +54,12 @@ export const SHOTS = [
   { id: "files/1", as: ATT, tab: "files", boxes: ["Upload", "+ New folder"] },
   { id: "automate-or-delegate/1", as: ATT, tab: "library", query: "&pb={approved}", click: ["Delegate"], boxes: ["✦ Find what to automate or delegate"] },
   { id: "post-a-gig/1", as: ATT, tab: "projects", boxes: ["+ New Gig"] },
-  { id: "find-talent/1", as: ATT, tab: "talent", boxes: ["Search freelancers", "Find a freelancer with DELA"] },
+  { id: "find-talent/1", as: ATT, tab: "talent", boxes: ["Search freelancers", "Find a freelancer with Dela AI"] },
   { id: "customize-home/1", as: ATT, tab: "home", boxes: ["Customize dashboard"] },
   // Wave 4: freelancer and agency pages
   { id: "set-up-payouts/1", as: FL, tab: "earnings", boxes: ["Set up payouts with Stripe", "Check my payout status"] },
   { id: "run-your-agency/1", as: FL, tab: "agency", boxes: ["Run your own agency"] },
-  { id: "get-started-freelancer/1", as: FL2, tab: "start", boxes: ["Tell DELA about your work", "Paste my LinkedIn About"] },
+  { id: "get-started-freelancer/1", as: FL2, tab: "start", boxes: ["Tell Dela AI about your work", "Paste my LinkedIn About"] },
 ];
 const DOCS = {};
 

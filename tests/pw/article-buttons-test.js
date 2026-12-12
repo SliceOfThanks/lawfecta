@@ -35,7 +35,7 @@ async function render(page, own, x, o) {
 
   let r = await render(page, true, {}, { articlesWrite: "/account/articles/add", articlesManage: "/account/articles/view" });
   check(r.write === "/account/articles/add" && r.writeText === "Write an article on the Lawfecta website", "Plus or higher: the write button opens the website's add page");
-  check(r.newTab === "_blank", "it opens in a new tab, so DELA stays open");
+  check(r.newTab === "_blank", "it opens in a new tab, so Dela AI stays open");
   check(r.manage === "/account/articles/view", "Manage my articles opens the website's list of their articles");
   check(!r.plan, "no plan note when the plan may write");
 
@@ -63,10 +63,10 @@ async function render(page, own, x, o) {
       strong: host.querySelector(".tp-art-body strong") && host.querySelector(".tp-art-body strong").textContent, frame: host.querySelector(".tp-art-body iframe") && host.querySelector(".tp-art-body iframe").getAttribute("src"),
       img: host.querySelector(".tp-art-body img") && host.querySelector(".tp-art-body img").getAttribute("src") };
   });
-  check(ed.wTag === "BUTTON" && ed.wText === "Write an article" && ed.mText === "Manage my articles", "editor on: two DELA buttons, no website link");
-  check(ed.calls.join(",") === "write:,manage", "they open DELA's editor and the list (" + ed.calls + ")");
+  check(ed.wTag === "BUTTON" && ed.wText === "Write an article" && ed.mText === "Manage my articles", "editor on: two Dela AI buttons, no website link");
+  check(ed.calls.join(",") === "write:,manage", "they open Dela AI's editor and the list (" + ed.calls + ")");
   check(!ed.links.some((x) => x.indexOf("/account") >= 0), "no link to the website's member area");
-  check(ed.h3 === "Why" && ed.strong === "daily", "an article written in DELA shows its heading and bold words");
+  check(ed.h3 === "Why" && ed.strong === "daily", "an article written in Dela AI shows its heading and bold words");
   check(ed.frame === "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "its video plays on the profile");
   check(ed.img && ed.img.indexOf("https://api.test/articles/picture") === 0, "its picture shows");
 

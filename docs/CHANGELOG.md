@@ -1,4 +1,4 @@
-# Lawfecta DELA change log
+# Lawfecta Dela AI change log
 
 One entry for every feature or fix released, newest at the top. Written for members in plain words.
 The rule for when and how an entry is written is in CLAUDE.md ("Change log entry").
@@ -23,11 +23,11 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-12 · Version step 112b · Add, change and remove promotions inside DELA
+## 2026-12-12 · Version step 112b · Add, change and remove promotions inside Dela AI
 For: freelancers and agencies
 Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
 
-Summary: You now write your promotions in DELA itself. A short form takes the title, the offer, an optional code and the end date, and DELA puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave DELA, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
+Summary: You now write your promotions in Dela AI itself. A short form takes the title, the offer, an optional code and the end date, and Dela AI puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave Dela AI, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
 
 What is new:
 - "Add a promotion": on your Profile page (https://www.lawfecta.co/dela?tab=profile), stay on the "Public profile" tab and scroll to the bottom, to the card "Your promotions". Click "Add a promotion". A form opens at the right of the page with four boxes: "Title", "What attorneys get", "Code (optional)" and "End date". Click "Save promotion". The promotion shows at once under "My promotions" in the card, on your profile under the "Promotions" tab, and to attorneys.
@@ -70,6 +70,80 @@ Things to know:
 - The platform fee does not change: 5% on every plan.
 
 Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
+For: attorneys
+Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.
+
+Summary: Dela AI now builds a playbook with you as a conversation: it asks about what is missing, one question at a time, and you can generate the playbook at any moment. An open document has a new workspace with an outline at the left and Ask Dela AI at the right. And the card "Can someone new follow this?" now runs an independent review by a reviewer that knows nothing about your firm.
+
+What is new:
+- A conversation that builds your playbook (Ask Dela AI, https://www.lawfecta.co/dela?tab=delegate). Type the task you want written down and click "Send". Dela AI says back what it understood and asks one question about the most useful thing it still does not know. It picks each question from what you told it and does not ask twice. Under a question you may see suggested answers to click. When the work happens on a screen, Dela AI offers "Record my screen", "Upload screenshots", "Import from Scribe", "Talk" or "Paste a tool's help link" under "Show Dela AI instead of typing". Why it helps: a playbook written from one sentence has holes, and a few short answers fill them.
+- "Generate playbook now" at any time. The button is under Dela AI's newest answer and at the bottom of the card "Your playbook so far" at the right of the page. That card shows which parts of a complete playbook Dela AI has ("Dela AI has this" or "Not yet"). Click the button whenever you like, even after one answer. Dela AI writes the draft and opens it in your Library. Parts Dela AI did not get show in the draft's quality panel.
+- "Correct Dela AI's understanding" under Dela AI's answer lets you say what it got wrong.
+- Questions Dela AI asks to complete your playbook do not count as Dela AI actions, up to 8 in one chat and 60 in a month. Writing the playbook counts as it always has.
+- A workspace around an open document (Library, https://www.lawfecta.co/dela?tab=library, open any document). "Outline" at the left lists the document's sections; click one to jump to it, and the section you are reading is marked. A section with nothing in it says "Empty". "Ask Dela AI" at the right has three tabs: "Chat" (the chat about this document), "Review" (suggested edits and the card "Can someone new follow this?") and "Checklist" (the quality panel with what must be fixed before approval). A line above the document shows four stages, Build, Review, Approve and Delegate, with the current one marked.
+- Four ways to see the page, and full screen. The buttons "Outline" and "Ask Dela AI" in the line above the document show or hide each side, and "Full screen" hides Dela AI's menus so the document has the whole screen ("Exit full screen" or Esc brings them back). Dela AI remembers your choice in that browser. On a small screen the two sides open over the document one at a time.
+- An independent review: "Can someone new follow this?" (on the tab "Review", or beside the document). Dela AI now has two readers with two jobs. Ask Dela AI knows your firm and helps you write. The independent reviewer is given only the document's own saved text, its section names and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. Pick who the document is for in the box "Written for" and click "Run independent review". The result is one of "Needs essential information", "Needs clarification", "Ready for attorney review" or "Review incomplete", with a list of findings. Each finding names the section, quotes the words it is about or says nothing covers the point, says why it matters, gives the question a new person would ask, and says what the document needs to state.
+- Acting on a finding. "Go to section" moves the page there. "Ask Dela AI to help fix this" hands the finding to Ask Dela AI, which proposes the missing words as a suggestion you accept or reject. "Does not apply" sets a finding aside once you type a reason and click "Save reason"; it stays on the record. After you edit the document the card says the review is out of date; click "Review again".
+
+Things to know:
+- The independent reviewer changes nothing in your document and approves nothing. "Ready for attorney review" is not an approval.
+- The reviewer reads words only. It does not open links, files or pictures.
+- A review counts as one Dela AI action. A document too short to review is not sent and uses no action.
+- No score out of 100 is shown yet. It will be turned on after the reviewer's findings have been compared with people's judgment.
+- With the independent review off, the earlier button "✦ Check as someone new" stays as it was.
+- Approval rules did not change. The four stages show where a document stands; they approve nothing.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The homepage "Try Dela AI" box with a sample playbook is not part of this release. It comes next.
+
+Help Center: "Build a playbook with Dela AI, one question at a time", "Work on a document with the outline and Ask Dela AI beside it", "Check whether someone new could follow a document" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title). Each shows in Dela AI's Help Center once its switch is on.
+## 2026-12-11 · Version step 117 · Your categories now match between your profile form and your public page
+For: freelancers and agencies
+Where: Live (www.lawfecta.co)
+
+Summary: The categories you pick on your profile form and the categories on your public directory page are now the same list. You pick them once.
+
+What changed:
+- Your categories load into the form by themselves. When you open Profile (https://www.lawfecta.co/dela?tab=profile) and click "Services & skills", the line "Lawfecta categories" already holds the sub categories and sub sub categories that are on your public directory page. You do not click anything to load them.
+- A change you save on the form shows on your public page. Add or remove a category under "Lawfecta categories", then click "Save and update my directory listing" at the bottom of the form. Your public page gets the same categories, with the top category above your first pick.
+- A change made on your public page shows in the form. The next time you open Profile, a line at the top of the form reads "Updated from your public page: Categories".
+- Nothing is lost the first time. If your public page and your form held different categories, the form now holds both sets. Remove the ones you do not want and save.
+
+Why it helps: attorneys find you by category in Talent and in the directory. Both now show the same categories, and you keep one list.
+
+Things to know:
+- A public page with no categories never empties the categories on your form.
+- Removing every category on the form does not empty your public page. Ask the Lawfecta Team in Help if you want no categories at all.
+- Your public page shows one top category: the one above your first pick. All your picks still show as sub categories.
+- Attorneys have no categories on their profile, so nothing changes for them.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-11 · Version step 120 · DELA is now called Dela AI
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: The product you knew as "DELA" is now named "Dela AI" everywhere you read it. The new name says what it is: Lawfecta's AI delegation center. Nothing works differently, your work and your links are unchanged, and you do not need to do anything.
+
+What is new:
+- The name on every screen: menus, page headings, buttons, hints and messages now say "Dela AI". For example, the menu line "Ask DELA" is now "Ask Dela AI" (https://www.lawfecta.co/dela?tab=delegate), and the box above "Settings" in the left menu that counts your monthly AI use now reads "Dela AI actions". It helps new members see at once that the workspace is an AI product.
+- Buttons that ask the AI to write for you: they now read "✦ Write with Dela AI" (on your Profile, https://www.lawfecta.co/dela?tab=profile), "✦ Draft my proposal with Dela AI" (on a gig's "Your proposal" card) and "✦ Draft an article with Dela AI" (under "Your articles" on your Profile). They do the same thing as before.
+- Settings: the card that lets you choose between Lawfecta's AI and your own AI key is now titled "Which AI model Dela AI uses" (it was "Which AI DELA uses"). Find it at https://www.lawfecta.co/dela?tab=ai under the heading "AI and messages".
+- The AI's answers: when you chat on the "Ask Dela AI" page or ask a question at the top of the Help Center, the assistant now calls itself Dela AI.
+- Emails and notices: emails now come from "Lawfecta Dela AI", and their subjects and text use the new name. Notices already in your Notifications list (https://www.lawfecta.co/dela?tab=notices) were updated to the new name too.
+- Help Center: every guide uses the new name, and 15 guides have a new title, for example "What Dela AI is and how it works", "Ask Dela AI, start to finish" and "Dela AI actions and your usage". The pictures in the guides were taken again so they match your screen. Open the Help Center at https://www.lawfecta.co/dela?tab=help.
+- ChatGPT and Claude: the Lawfecta connector describes itself as "Lawfecta Dela AI". If you connected it before, it keeps working; the name you see inside ChatGPT or Claude is the one you gave it when you added it.
+- Plans: the plan tables on the website say "Dela AI plans".
+
+Things to know:
+- Your links did not change. The address is still https://www.lawfecta.co/dela, and saved links and bookmarks keep working.
+- Nothing you wrote was changed: your documents, messages, profile, posts and signed agreements keep your own words, including any place where you typed the old name.
+- Agreements signed before 2026-12-11 keep their original text. New agreements use the new name.
+- In technical settings one name keeps the old letters on purpose: the "DELA-Signature" header on webhooks, so tools that already read it keep working.
+- Plans, prices, fees and limits are the same as before.
+
+Help Center: "What Dela AI is and how it works" (https://www.lawfecta.co/dela?tab=help)
 
 ## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
 For: both (attorneys, freelancers and agencies)
@@ -165,6 +239,27 @@ Things to know:
 
 Help Center: "Write a community article in DELA" (new, https://www.lawfecta.co/dela?tab=help&article=write-a-community-article) and "Draft a community article with DELA" (revised, https://www.lawfecta.co/dela?tab=help&article=draft-an-article-with-dela)
 
+## 2026-12-11 · Version 2e841c7 · Twelve Library areas, and "Browse by area" shows only areas in use
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the access list (switch library_areas)
+
+Summary: Your firm's Library now has twelve areas to file playbooks and files under, and all twelve are turned on from the start. The list on the left of the Library shows only the areas that have something in them, so it stays short. DELA suggests an area for a new playbook from the same twelve, and you can always change it.
+
+What is new:
+- Twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. They are offered in the "Area" box under the title of every playbook, on every file, and on the "New playbook" page (https://www.lawfecta.co/dela?tab=library, then "New playbook" at the top right).
+- All on from day one: no administrator has to turn an area on first. A Library administrator can still turn off an area the firm does not use, in "Library settings" (the underlined link at the bottom of the Library page), in the card "Areas".
+- "Browse by area" lists only areas in use: on the left of the Library, an area shows once it holds a playbook (on the "Files" tab, once it holds a file). Empty areas stay out of the way until you file something there.
+- DELA suggests from the same list: when you draft a playbook with DELA, it suggests one of the twelve areas and shows "Suggested by DELA" beside the "Area" box. Choose another area in that box to change it.
+- Source files follow the area: on "New playbook", the files offered under "Source files (optional)" are the files of the area you choose, and they change when you change the area.
+- Clearer names: four areas have new names. Client intake is now "Client intake & engagement", Billing is now "Billing & finance", People and training is now "HR & training", and Technology and security is now "IT & systems". Marketing and Risk now use "&" too.
+
+Things to know:
+- No playbook or file moved. Playbooks keep their area; only the names changed.
+- An area your firm turned off stays off.
+- Firms cannot create their own areas yet.
+- The same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Choose your firm's Library areas" and "Find your way around the Library" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 
 ## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
 For: both (attorneys and freelancers)

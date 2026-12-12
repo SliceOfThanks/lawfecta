@@ -92,7 +92,7 @@ const SUGGESTED = "Briefcase Pro Browser";
     // ---------- The owner saves the link: the edit link is refused, the published link is read at once ----------
     s = await open(browser, OWNER, "&tab=catalog", "DELA-Admin"); p = s.page;
     t = await waitFor(p, "Google Sheet link (published as CSV)", 10000);
-    ok((await status(p)).includes("No sheet link is saved"), "no link yet: DELA does not read a sheet");
+    ok((await status(p)).includes("No sheet link is saved"), "no link yet: Dela AI does not read a sheet");
     ok(t.includes("Download the current catalog") && t.includes("Read the sheet now") && t.includes("Apps Script web address"), "the card has its buttons and both boxes");
     await dela(p).locator("#sheet-url").fill("https://docs.google.com/spreadsheets/d/1FUX/edit#gid=696827543");
     await dela(p).locator("#sheet-url-save").click();

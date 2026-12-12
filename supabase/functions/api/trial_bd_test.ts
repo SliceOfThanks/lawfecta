@@ -59,7 +59,7 @@ Deno.test("invoices: BD's \"No billing account for this member\" means no invoic
 
 // Fix (second Dry run, 2026-11-08): BD answers "user_id or client_id is required" for a member with no billing account,
 // even with user_id sent (BD's own connector, brilliant-directories-mcp, says so and rewrites it). That is no invoices.
-Deno.test("invoices: BD's \"user_id or client_id is required\" for a member DELA found is no billing account, not an error", async () => {
+Deno.test("invoices: BD's \"user_id or client_id is required\" for a member Dela AI found is no billing account, not an error", async () => {
   const sent: string[] = [];
   const noBilling = (async (_u: string | URL | Request, init: RequestInit = {}) => {
     sent.push(String(init.body));

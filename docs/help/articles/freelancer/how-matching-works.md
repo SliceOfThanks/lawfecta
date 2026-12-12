@@ -7,13 +7,13 @@ kind: article
 switch: flex_gigs
 screen: ""
 sort: 9
-summary: DELA matches you to gigs by your services, skills, tools, practice areas, states and availability, and tells you why each one fits.
+summary: Dela AI matches you to gigs by your services, skills, tools, practice areas, states and availability, and tells you why each one fits.
 ---
 ## What this guide covers
-What DELA looks at when it matches you, and how to get better matches.
+What Dela AI looks at when it matches you, and how to get better matches.
 
 ## What it is
-Each gig under **Matches** on the **Work** page comes with **Why it fits**: the reasons DELA picked it for you.
+Each gig under **Matches** on the **Work** page comes with **Why it fits**: the reasons Dela AI picked it for you.
 
 ## Why you would use it
 Good matches mean less searching and more proposals that win.

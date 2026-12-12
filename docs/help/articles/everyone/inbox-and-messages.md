@@ -6,7 +6,7 @@ wave: 2
 kind: article
 screen: inbox
 sort: 11
-summary: The Inbox holds every conversation, one thread per gig and person. Edit a message for 15 minutes, report or block, and let DELA summarize or draft a reply.
+summary: The Inbox holds every conversation, one thread per gig and person. Edit a message for 15 minutes, report or block, and let Dela AI summarize or draft a reply.
 ---
 ## What this guide covers
 How conversations start, how to find and answer them, and the AI tools in the Inbox.
@@ -28,7 +28,7 @@ Everything about a job stays in one place, with the gig, the files and the agree
 Every question is answered in the thread, and both sides can see what was agreed.
 
 ## Use it to full capacity
-- Ask DELA to list what you agreed before you write the agreement.
+- Ask Dela AI to list what you agreed before you write the agreement.
 - Turn on the email notice for new messages in Settings so you never miss one. Emails do not include the message text.
 
 ## Rules and common mistakes

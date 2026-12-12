@@ -30,7 +30,7 @@ Your team can improve a process without anyone breaking the version people rely 
 One approved version in use, with a clear record of who changed what and when.
 
 ## Use it to full capacity
-- Use the **Chat** tab to ask DELA to improve one section.
+- Use the **Chat** tab to ask Dela AI to improve one section.
 - The **Activity** tab shows every change, for audits and training.
 
 ## Rules and common mistakes

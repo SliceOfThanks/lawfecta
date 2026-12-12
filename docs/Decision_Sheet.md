@@ -69,7 +69,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | File storage (freelancers and agencies) | 250 | 1000 | 5120 | 20480 | Confirmed | |
 | Bring your own AI key (OpenAI or Claude) | Yes | Yes | Yes | Yes | Confirmed | |
 
-- Weighted AI credits per month on Lawfecta's key: Shown to members as DELA actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
+- Weighted AI credits per month on Lawfecta's key: Shown to members as Dela AI actions. Credits are weighted by AI cost; they are not a number of playbooks or conversations. Calls on the member's own key do not use credits. values_by_side holds each side's numbers; values is what the committed pricing widget files show (25, 100, 300, 1,000); Stacey updates her installed widgets by hand from docs/handoffs/DELA-AI-Credits-Per-Plan.md and the widget files are not rebuilt (Stacey 2026-12-01). The plans use values_by_side. Attorney Business is shared by the firm. Freelancer and agency seats each count their own. Stacey 2026-11-10: approved for beta; review after one month of real AI cost.
 - File storage: values_by_side holds each side's numbers; values repeats the freelancer numbers for older readers. Attorney plans since step 9b (Stacey 2026-11-06), shared by the firm.
 
 ## 3. Engagement money
@@ -109,7 +109,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hour the daily trial check runs (Pacific). 2:00 AM Pacific. | 2 hour (0 to 23) | Confirmed | Developer notes 2026-11-06 | |
 | Areas of law a Free member shows. Areas past the first 3 are hidden at the downgrade, never deleted. | 3 areas | Confirmed | Developer notes 2026-11-06 | |
 | BD plan IDs the trial job uses. Only members on 7 or 8 with dela_trial_status active are ever changed. Never changed, even with trial data: attorney plans 5, 12, 13, 14 and the lifetime plans 10, 11 (answer 1). | {'pro': 8, 'free': 3, 'plus': 7, 'agency': 9, 'trial': [7, 8], 'never': [5, 10, 11, 12, 13, 14]} BD plan IDs | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
-| More BD plans that give a DELA plan (BD plan number to DELA plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to DELA plan | Confirmed | Stacey 2026-11-08 | |
+| More BD plans that give a Dela AI plan (BD plan number to Dela AI plan). Plan 10 Pro Founding Member ($97 a year, kept while they renew) gives Freelancer Pro. Plan 11 Agency Business Lifetime ($750 once) gives Freelancer Agency Business for life, team seats included. Neither is an attorney plan; neither gets the 7-day trial or the downgrade (trial.bd_plans never). The numbers are the Lawfecta site's (www.lawfecta.co); lawfecta.com has its own numbers, set on Live before launch. | {'10': 'fl_pro', '11': 'fl_business'} BD plan ID to Dela AI plan | Confirmed | Stacey 2026-11-08 | |
 | Who gets the daily downgrade summary email. One email on a day with at least one downgrade, listing each member's name, user ID and trial end date. None on other days (answer 8). | stacey@lawfecta.com | Confirmed | Stacey 2026-11-07 (Pro trial answers) | |
 | What comes back when a downgraded member upgrades. Stacey 2026-11-10, from the BD plan settings: Plus (7) shows 10 areas of law and Community Articles; Promotions and Videos need Pro. Pro (8) and Agency Business (9) get everything back. What Plus does not allow stays saved and hidden, and comes back on Pro. The plan numbers are the test site's. | {'7': {'areas': 10, 'types': ['article']}, '8': {'areas': None, 'types': ['video', 'promotion', 'article']}, '9': {'areas': None, 'types': ['video', 'promotion', 'article']}} per BD plan: areas shown (null = all) and post types | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Suggested by Claude 2026-11-08 | |
 | Post types hidden when a trial member moves to Free. Videos, Promotions and Community Articles are unpublished at the downgrade, never deleted (AI review 0.10.0, payments 6: a setting, not code). | video, promotion, article | Confirmed | Developer notes 2026-11-06 | |
@@ -131,7 +131,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| Passing score for the DELA milestone check | 90 out of 100 | Confirmed | C-13 | |
+| Passing score for the Dela AI milestone check | 90 out of 100 | Confirmed | C-13 | |
 | Days the attorney has to review | 7 days | Confirmed | C-13 | |
 | When the review clock starts | submission marked complete and notice delivered | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Decision Register v1.1, question 3 (A recommended) | |
 | Cost to the freelancer for a human review | $0 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Decision Register v1.1, question 4 (B recommended: one free review per milestone) | |
@@ -194,15 +194,15 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Keys members can bring | openai, anthropic | Confirmed | Stacey 2026-10-25 | |
 | Online meetings | videosdk | Confirmed | Stacey 2026-11-13 (was Vectera, 2026-10-25) | |
 | Recording a meeting | both people consent | Needs a gate | Stacey 2026-10-25; some states require everyone's consent | |
-| Using transcripts to improve DELA | separate opt in | Needs a gate | C-02 and Stacey 2026-10-25 | |
+| Using transcripts to improve Dela AI | separate opt in | Needs a gate | C-02 and Stacey 2026-10-25 | |
 | Talk of taking work off the platform. No automatic penalty. | flag for lawfecta team review | Confirmed | Stacey 2026-10-25 | |
-| Who sends DELA email | brevo | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-10-25; Claude is checking whether BD can be triggered from Supabase | |
-| Page on the Lawfecta website where a member changes the email they sign in with. DELA's Account and security card links here. Sign-in belongs to the Lawfecta website; DELA never stores a password. |  | Confirmed | Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into | |
-| Page on the Lawfecta website where a member changes their password. DELA's Account and security card links here. |  | Confirmed | Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into | |
-| Page on the Lawfecta website that emails a password reset. DELA's Account and security card links here. |  | Confirmed | Stacey 2026-11-12: for a signed-in member the page lands in the Brilliant Directories member dashboard | |
+| Who sends Dela AI email | brevo | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-10-25; Claude is checking whether BD can be triggered from Supabase | |
+| Page on the Lawfecta website where a member changes the email they sign in with. Dela AI's Account and security card links here. Sign-in belongs to the Lawfecta website; Dela AI never stores a password. |  | Confirmed | Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into | |
+| Page on the Lawfecta website where a member changes their password. Dela AI's Account and security card links here. |  | Confirmed | Stacey 2026-11-12: the page opens the whole Brilliant Directories member dashboard, which members should not be sent into | |
+| Page on the Lawfecta website that emails a password reset. Dela AI's Account and security card links here. |  | Confirmed | Stacey 2026-11-12: for a signed-in member the page lands in the Brilliant Directories member dashboard | |
 | The Lawfecta login page offers Sign in with Google. When true, the Account and security card says where a Google member manages their password. | Yes | Confirmed | Checked on www.lawfecta.co/login 2026-11-12 | |
-| Postal address shown at the bottom of every DELA email. U.S. email law asks for a postal address on reminder and alert emails. Those emails also carry an unsubscribe link; emails about the account, payments and signed work always arrive. | Lawfecta, 967 Kendall Dr Ste A, #271, San Bernardino, CA 92407 | Confirmed | Stacey 2026-11-11 | |
-| Who can open DELA. Change to everyone when a phase launches. | access list | Confirmed | Stacey 2026-10-25 | |
+| Postal address shown at the bottom of every Dela AI email. U.S. email law asks for a postal address on reminder and alert emails. Those emails also carry an unsubscribe link; emails about the account, payments and signed work always arrive. | Lawfecta, 967 Kendall Dr Ste A, #271, San Bernardino, CA 92407 | Confirmed | Stacey 2026-11-11 | |
+| Who can open Dela AI. Change to everyone when a phase launches. | access list | Confirmed | Stacey 2026-10-25 | |
 
 ## 10. Agencies
 
@@ -213,7 +213,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | The Lawfecta Team checks the agency's business name and state once before its first gig goes live | Yes | Confirmed | Stacey 2026-11-05 (agencies brief, step 7d) | |
 | Agencies may use subcontractors when the agreement discloses it. Replaces the Phase 1A roles table rule against auto-approved subcontracting. | Agencies may use subcontractors when the agreement discloses it. No approval for each person is needed. The attorney can opt out per engagement and always sees who is working on it. | Confirmed | Stacey 2026-11-05 (agencies brief, step 7d) | |
 | An agency's monthly proposals allowance | shared across the whole agency | Confirmed | Stacey 2026-11-05 (agencies brief, step 7d) | |
-| Extra seats beyond the plan. In-app purchase stays behind the agency_extra_seats switch (off). | The Lawfecta Team raises one agency's seat limit by hand; BD bills extra seats until DELA can | Confirmed | Stacey 2026-11-05 (agencies brief, step 7d) | |
+| Extra seats beyond the plan. In-app purchase stays behind the agency_extra_seats switch (off). | The Lawfecta Team raises one agency's seat limit by hand; BD bills extra seats until Dela AI can | Confirmed | Stacey 2026-11-05 (agencies brief, step 7d) | |
 | Fees on an agency's own gig | The agency pays the 5% client-side fee. If the hired freelancer is on its bench, the agency also pays the 5% freelancer-side fee and the bench member pays none; a freelancer not on its bench pays the usual 5%. | Confirmed | Stacey 2026-11-05 (fee answers) | |
 | Fees on a split milestone (attorney work assigned to a bench member). Example: $1,000 at 30/70: the agency gets $300 minus $50 = $250, the bench member $700. | The attorney pays the usual 5% client fee. The agency pays the whole 5% freelancer-side fee from its share. The bench member gets their full share. | Confirmed | Stacey 2026-11-05 (fee answers) | |
 | Smallest agency share of a bench member's work. Never below the freelancer-side fee. | 5% | Confirmed | Stacey 2026-11-05 (fee answers) | |
@@ -229,24 +229,24 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 |---|---|---|---|---|
 | Most recommendations in one Automate or delegate review. Ranked only by time saved. | 5 recommendations | Confirmed | Stacey 2026-11-06 (step 4d answers) | |
 | Credits for one Automate or delegate review (Lawfecta's key only). One review per approved version, reused until the document changes. | 2 credits | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
-| Low end of the hourly rate DELA uses to suggest a delegated gig's budget. Used until Lawfecta has enough hires to work out real rates for a skill. | 4000 cents an hour | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
-| High end of the hourly rate DELA uses to suggest a delegated gig's budget. Used until Lawfecta has enough hires to work out real rates for a skill. | 7500 cents an hour | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
+| Low end of the hourly rate Dela AI uses to suggest a delegated gig's budget. Used until Lawfecta has enough hires to work out real rates for a skill. | 4000 cents an hour | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
+| High end of the hourly rate Dela AI uses to suggest a delegated gig's budget. Used until Lawfecta has enough hires to work out real rates for a skill. | 7500 cents an hour | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
 | Days after sign-up for reminder emails about unfinished setup steps (empty turns them off). For the onboarding widget, after the MVP launch. | 2, 7 | Confirmed | Stacey 2026-11-06 (step 4d answers) | |
-| Tool readings per firm that do not use the member's DELA actions. Reading is free at onboarding so the first document can name the real steps. After this many, "Read again" uses DELA actions like any other AI task. | 20 readings | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Most help pages DELA reads for one tool at a time. The help home page and the pages on matters, contacts, documents, billing and the like. | 5 pages | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Most help pages DELA reads for one firm in a day. Keeps the cost known and stops a loop of "Read again". | 60 pages | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Largest part of one help page DELA reads. The rest of a longer page is not read. | 600 KB | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Longest DELA waits for one help page | 8 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Longest DELA spends reading one tool's help pages | 60 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Most redirects DELA follows for one help page. Each one is checked again: public https addresses only. | 3 redirects | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
-| Largest file the Lawfecta Team adds as material for a tool. The same as the file storage limit and the most DELA can send to speech to text at once. A longer video goes in as its transcript or captions file. | 25 MB | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Tool readings per firm that do not use the member's Dela AI actions. Reading is free at onboarding so the first document can name the real steps. After this many, "Read again" uses Dela AI actions like any other AI task. | 20 readings | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Most help pages Dela AI reads for one tool at a time. The help home page and the pages on matters, contacts, documents, billing and the like. | 5 pages | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Most help pages Dela AI reads for one firm in a day. Keeps the cost known and stops a loop of "Read again". | 60 pages | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Largest part of one help page Dela AI reads. The rest of a longer page is not read. | 600 KB | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Longest Dela AI waits for one help page | 8 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Longest Dela AI spends reading one tool's help pages | 60 seconds | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Most redirects Dela AI follows for one help page. Each one is checked again: public https addresses only. | 3 redirects | Suggested | Claude 2026-11-29 (step 96b-2, acceleration mode) | |
+| Largest file the Lawfecta Team adds as material for a tool. The same as the file storage limit and the most Dela AI can send to speech to text at once. A longer video goes in as its transcript or captions file. | 25 MB | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
 | Most materials (files, links and notes) for one tool | 20 materials | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
-| Most minutes of one video or recording DELA learns from. What is said after this is not used. | 90 minutes | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
-| How often DELA reviews what it knows about each tool. DELA reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses. | 6 months | Suggested | Stacey 2026-11-29 (every 6 months) | |
-| Most pages DELA reads for one tool in a review. The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages. | 8 pages | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Most minutes of one video or recording Dela AI learns from. What is said after this is not used. | 90 minutes | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| How often Dela AI reviews what it knows about each tool. Dela AI reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses. | 6 months | Suggested | Stacey 2026-11-29 (every 6 months) | |
+| Most pages Dela AI reads for one tool in a review. The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages. | 8 pages | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
 | Most Lawfecta spends on AI in one review run. Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day. | $3 | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
-| Free answers a member can get from the DELA guide each day. Lawfecta's key; does not use DELA actions. The work the guide leads to counts as usual. | 20 answers a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
-| Hours the DELA guide stays closed after the member pauses it. It opens sooner when something new needs the member, such as a new gig that fits. | 24 hours | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
+| Free answers a member can get from the Dela AI guide each day. Lawfecta's key; does not use Dela AI actions. The work the guide leads to counts as usual. | 20 answers a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
+| Hours the Dela AI guide stays closed after the member pauses it. It opens sooner when something new needs the member, such as a new gig that fits. | 24 hours | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | New gig alerts a freelancer can get each day. One alert per gig per freelancer. | 3 alerts a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | Match reasons a gig needs before a freelancer is alerted | 2 reasons | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | New gig alerts start on (guide, email and Notices). Each member can turn each channel off. | Yes | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
@@ -255,29 +255,34 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| DELA actions for one run of "✦ Check the scope" on a gig draft (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Compare these proposals" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 2 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Check this for me" on an agreement (attorney or freelancer) (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 2 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Improve acceptance criteria" on a milestone (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Check monthly scope" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Check my proposal" (freelancer) (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Check these steps" in a document (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Improve this section" in a document (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Explain these findings" on the quality check (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Help me describe my firm" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Improve my request" in Ask DELA (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Help me find a fit" in Talent (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Draft an agenda" for a meeting (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| DELA actions for one run of "✦ Help me write a review" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
-| Most proposals compared at once by "✦ Compare these proposals". Keeps one comparison inside one DELA run. | 10 proposals | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
+| Dela AI actions for one run of "✦ Check the scope" on a gig draft (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Compare these proposals" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 2 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Check this for me" on an agreement (attorney or freelancer) (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 2 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Improve acceptance criteria" on a milestone (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Check monthly scope" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Check my proposal" (freelancer) (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Check these steps" in a document (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Improve this section" in a document (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Explain these findings" on the quality check (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Help me describe my firm" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Improve my request" in Ask Dela AI (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Help me find a fit" in Talent (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Draft an agenda" for a meeting (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Dela AI actions for one run of "✦ Help me write a review" (Lawfecta's key only). 1 for short helpers, 2 for comparing proposals and checking an agreement. No free first try. Nothing on the member's own key. | 1 credits | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Most proposals compared at once by "✦ Compare these proposals". Keeps one comparison inside one Dela AI run. | 10 proposals | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Claude suggestion | |
 | Starting appearance for every member (light, dark or device). Members change it in the account menu: Match my device, Light or Dark. The same choice in the admin area. | light | Confirmed | Stacey 2026-11-06 (Phase 4 answers) | |
+| Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action. Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Free questions from Dela AI for one member in one calendar month, over all chats. Stops a member from opening new chats to keep the questions free. 0 makes every answer count. | 60 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Longest answer from Dela AI that can be a free question. A longer answer counts as one Dela AI action, so a full answer can never pass as a question. | 700 characters | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Shortest document, in characters of its own text, that the independent review "Can someone new follow this?" reads. A shorter document gets "Review incomplete: not enough written yet" with no AI call and no Dela AI action used. 0 reviews any document. | 200 characters | Suggested | Claude 2026-12-11 (step 121), waiting for Stacey | |
+| Weights of the eight review criteria in the score of the independent review (they add up to 100). Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out. | {'outcome': 15, 'trigger': 15, 'roles': 15, 'sequence': 20, 'exceptions': 15, 'timing': 5, 'quality': 10, 'resources': 5} points | Suggested | Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown) | |
 
 ## 13. Security and sensitive data
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| Remind members before client details go to DELA's AI on Lawfecta's key. Turn off once OpenAI approves Zero Data Retention (docs/RUNBOOK.md). Never shown when the member uses their own AI key. | Yes | Confirmed | Stacey 2026-11-07 (step 9c answers) | |
-| Page notice when client details are allowed (sensitive data rule). Shown instead of data.notice_text while the switch client_details_allowed is on for the member. | DELA is for operations work. Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep it in your own storage. To share it with someone working on a job, add a secure link to the job, never to DELA's AI. You are responsible for what you enter. | Confirmed | Stacey 2026-11-07 (step 9c answers) | |
+| Remind members before client details go to Dela AI on Lawfecta's key. Turn off once OpenAI approves Zero Data Retention (docs/RUNBOOK.md). Never shown when the member uses their own AI key. | Yes | Confirmed | Stacey 2026-11-07 (step 9c answers) | |
+| Page notice when client details are allowed (sensitive data rule). Shown instead of data.notice_text while the switch client_details_allowed is on for the member. | Dela AI is for operations work. Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Keep it in your own storage. To share it with someone working on a job, add a secure link to the job, never to Dela AI. You are responsible for what you enter. | Confirmed | Stacey 2026-11-07 (step 9c answers) | |
 
 ## 14. Refer and earn
 
@@ -293,7 +298,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Days a referral has to reach a paid plan before it expires | 120 days | Suggested | Claude 2026-11-30 | |
 | Claims on one code in a day before new claims wait for a Lawfecta Team review | 10 | Suggested | Claude 2026-11-30 | |
 | Affiliate commission on the first payment (set in Partnero; kept here as the record) | 20% | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
-| Months after DELA opens before unused referral credit expires | 12 months | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
+| Months after Dela AI opens before unused referral credit expires | 12 months | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
 | What referral credit can be spent on. Never cash, never paid out, not transferable. | dela plans | Confirmed | Stacey 2026-11-30 (use Claude's suggestions) | |
 | Days a browser remembers an invite code | 60 days | Suggested | Claude 2026-11-30 | |
 | Page invite links open. A new public page on the website (www.lawfecta.co/invite). | /invite | Suggested | Claude 2026-11-30 | |
@@ -304,28 +309,28 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| Published CSV link of the Tech catalog Google Sheet's "Tools" tab (empty: DELA does not read a sheet). Saved by the owner on the Tech catalog page. Only a docs.google.com spreadsheet link published as CSV is accepted. Not a secret: the catalog is public product information. |  | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
-| How often DELA reads the Tech catalog Google Sheet. "Read the sheet now" on the Tech catalog page reads it at once. | 60 minutes | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Published CSV link of the Tech catalog Google Sheet's "Tools" tab (empty: Dela AI does not read a sheet). Saved by the owner on the Tech catalog page. Only a docs.google.com spreadsheet link published as CSV is accepted. Not a secret: the catalog is public product information. |  | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| How often Dela AI reads the Tech catalog Google Sheet. "Read the sheet now" on the Tech catalog page reads it at once. | 60 minutes | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 | Most tools one read of the Google Sheet may remove before it waits for the Team to confirm. A deleted row or a sorting mistake in the sheet never empties the catalog: a read that removes more waits for "Confirm and replace the catalog". | 3 tools | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 | Web address of the Apps Script that writes members' suggested tools on the sheet's "Suggested by members" tab (empty: not sent). Only a script.google.com web app address is accepted. The suggestions are also listed on the Tech catalog page. |  | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
-| Largest Tech catalog sheet DELA reads. The same as the largest CSV upload. A larger sheet is not read and nothing changes. | 1024 KB | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
-| Longest DELA waits for Google to send the Tech catalog sheet | 20 seconds | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
-| Most suggested tools DELA sends to the sheet in one go. The rest go with the next read. | 50 suggestions | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Largest Tech catalog sheet Dela AI reads. The same as the largest CSV upload. A larger sheet is not read and nothing changes. | 1024 KB | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Longest Dela AI waits for Google to send the Tech catalog sheet | 20 seconds | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
+| Most suggested tools Dela AI sends to the sheet in one go. The rest go with the next read. | 50 suggestions | Suggested | Claude 2026-12-01 (catalog in a Google Sheet, acceleration mode) | |
 
 ## 16. Library
 
 | Item | Suggested value | Status | Where it comes from | Your decision |
 |---|---|---|---|---|
-| Source files DELA suggests once an area is chosen. The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: at most three suggestions) | |
-| Source files a member can choose for one draft. A request with more is refused. The server checks each file again when DELA drafts. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: up to three selected files for this release) | |
+| Source files Dela AI suggests once an area is chosen. The best matches in the chosen area, before the member searches. "Find more in this area" shows the rest. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: at most three suggestions) | |
+| Source files a member can choose for one draft. A request with more is refused. The server checks each file again when Dela AI drafts. | 3 files | Confirmed | Stacey 2026-12-08 (Library handoff: up to three selected files for this release) | |
 | Files on one page of "Find more in this area". A short list with pages, as the handoff asks. | 10 files | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
 | Results in each group (Playbooks, Files) of one Library search. More matches show "More results: add a word to narrow the search". | 50 results | Suggested | Claude 2026-12-09 (step 109b brief, acceleration mode) | |
-| Times one person may click "Ask DELA to suggest an area" in a day on Lawfecta's key. Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap. | 20 suggestions | Suggested | Claude 2026-12-09 (step 109b review: the free suggestion needs a cap) | |
-| Longest wait for DELA's area answer. After this the draft is kept without an area and the member chooses one. | 20 seconds | Suggested | Claude 2026-12-09 (step 109b review) | |
-| DELA actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
-| Most items in one checklist. A checklist with more items cannot be approved. DELA keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
+| Times one person may click "Ask Dela AI to suggest an area" in a day on Lawfecta's key. Counted per person per day (UTC). The suggestion made with a new draft is not counted. Members on their own key have no cap. | 20 suggestions | Suggested | Claude 2026-12-09 (step 109b review: the free suggestion needs a cap) | |
+| Longest wait for Dela AI's area answer. After this the draft is kept without an area and the member chooses one. | 20 seconds | Suggested | Claude 2026-12-09 (step 109b review) | |
+| Dela AI actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
+| Most items in one checklist. A checklist with more items cannot be approved. Dela AI keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Longest checklist item. A longer item is flagged by the quality check and blocks approval until it is shortened. | 200 characters | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
-| DELA actions for one "Suggest milestones from the checklist". same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key. | same as gig draft | Confirmed | Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today) | |
+| Dela AI actions for one "Suggest milestones from the checklist". same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key. | same as gig draft | Confirmed | Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today) | |
 
 ## 17. Community articles
 
@@ -336,9 +341,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Pictures in one community article | 10 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Videos in one community article. YouTube, Vimeo and Loom only. | 5 videos | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Largest picture in a community article. PNG or JPG. | 5120 KB | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
-| Article pictures one member can upload in a day. Counted per member per day (UTC). Stops DELA being used as free picture hosting. | 30 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
+| Article pictures one member can upload in a day. Counted per member per day (UTC). Stops Dela AI being used as free picture hosting. | 30 pictures | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
-| Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which DELA cannot read. On: an article from DELA goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
+| Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
 
 ## 18. Promotions
 
@@ -357,11 +362,11 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Switch | What has to happen before it goes on |
 |---|---|
 | Real money through Stripe (live keys) | G-PAYMENT and G-CONTRACT |
-| DELA AI help | Step 2 |
+| Dela AI help | Step 2 |
 | Flex Gigs open to public applicants | Step 4 |
 | Google and Outlook calendar sync | Step 5 and Google app review |
 | Meeting recording and transcripts | G-CONTRACT (consent wording) |
-| Use transcripts to improve DELA | Separate opt-in and legal review |
+| Use transcripts to improve Dela AI | Separate opt-in and legal review |
 | Free consultation export after a verified meeting | O-08 |
 | Automatic milestone acceptance after 7 silent days | G-CONTRACT and G-REVIEW |
 | Dispute case view, settlement offers and automatic outcomes (step 11) | G-CONTRACT (terms clause 6 reviewed by the lawyer) |
@@ -375,18 +380,22 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Agencies post their own gigs, keep a bench and use Talent | Step 7d tested |
 | Agency bench: bench agreements with a fee split (agencies on Freelancer Business) | Step 7d part 2 tested |
 | Agencies hand parts of attorney engagements to subcontractors (disclosed in the agreement) | Step 7d tested |
-| In-app purchase of extra agency seats | DELA bills seats itself |
-| Automate or delegate: DELA finds steps in an approved document to automate or hand to a freelancer | Step 4d tested |
+| In-app purchase of extra agency seats | Dela AI bills seats itself |
+| Automate or delegate: Dela AI finds steps in an approved document to automate or hand to a freelancer | Step 4d tested |
 | The Get set up screen for attorneys | Step 4d tested |
-| The DELA guide: a proactive chat on the Dashboard for attorneys and freelancers (step 13) | Stacey turns it on for Live |
+| The Dela AI guide: a proactive chat on the Dashboard for attorneys and freelancers (step 13) | Stacey turns it on for Live |
 | Approved documents open on a read-only "Approved version" page with "Edit a new draft" | Phase 4 part A tested |
 | The Phase 4 AI helpers (checks before a commitment and writing helpers) | Phase 4 part B tested |
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
-| Library: DELA suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
+| Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |
 | Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |
+| Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a) | Stacey checks it on the site, then opens it to everyone |
+| An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a) | Stacey checks it on the site, then opens it to everyone |
+| The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
+| Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |

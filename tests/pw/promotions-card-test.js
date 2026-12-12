@@ -104,7 +104,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     await waitFor(p, "You have no promotions yet");
     await dela(p).locator("#pf-promotions-add").click();
     t = await waitFor(p, "What attorneys get");
-    ok(t.includes("Add a promotion") && t.includes("Code (optional)") && t.includes("End date"), "Add a promotion opens DELA's form: title, text, code and end date");
+    ok(t.includes("Add a promotion") && t.includes("Code (optional)") && t.includes("End date"), "Add a promotion opens Dela AI's form: title, text, code and end date");
     await shot(p, "#pm-form", "promotions-form.png");
     await dela(p).locator("#pm-save").click();
     t = await waitFor(p, "Give the promotion a title.");
@@ -162,7 +162,7 @@ const shot = async (page, sel, name) => { if (process.env.SHOTS) await (await pa
     s = await open(browser, 2701, "7", "tab=profile");
     p = s.page;
     t = await waitFor(p, "Your promotions");
-    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-add")), "DELA Pro on a website Plus plan: the upgrade note, no add button");
+    ok(t.includes("comes with the Pro membership") && !(await has(p, "#pf-promotions-add")), "Dela AI Pro on a website Plus plan: the upgrade note, no add button");
     await s.ctx.close();
 
     // ---------- An attorney: no card ----------

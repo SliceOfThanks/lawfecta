@@ -3,6 +3,7 @@ slug: profile-and-public-page
 title: Your profile form and your public page always match
 audience: everyone
 wave: 14
+revised: 20
 kind: article
 switch: profile_two_way
 screen: ""
@@ -10,10 +11,10 @@ sort: 30
 summary: You have one profile. A change you save on the profile form shows on your public directory page, and a change you save on your public page shows on the form.
 ---
 ## What this guide covers
-How the profile form in DELA and your public Lawfecta directory page stay the same, and what happens when you change either one.
+How the profile form in Dela AI and your public Lawfecta directory page stay the same, and what happens when you change either one.
 
 ## What it is
-You have one profile. You can change it in two places: the profile form in DELA, and the editor on your public directory page. Whatever you save in one place shows in the other.
+You have one profile. You can change it in two places: the profile form in Dela AI, and the editor on your public directory page. Whatever you save in one place shows in the other.
 
 ## Why you would use it
 - You never have to type the same thing twice.
@@ -40,7 +41,8 @@ One profile that reads the same everywhere, without extra work.
 - If you change your About, Experience or Education on your public page, the form takes the new words, and the bold text and pictures in that box on the form are replaced by them.
 - Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens.
 - For freelancers and agencies, your phone, website, LinkedIn address and booking link are never shown on your public page.
-- Your photo and your categories follow their own rules and are not changed by this.
+- For freelancers and agencies, your categories match too. The categories on your public page load into the form when it opens, and a change you save on the form shows on your public page with its top category. A public page with no categories never empties the categories on your form.
+- Your photo follows its own rules and is not changed by this.
 - Your profile is public. Do not include confidential client information, client names or case details.
 
 ## If something goes wrong

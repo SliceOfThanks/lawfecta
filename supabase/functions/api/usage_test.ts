@@ -195,7 +195,7 @@ Deno.test("plan sync: BD's plan applies; a plan set by hand is kept; a failed BD
 
 // Stacey 2026-11-08: BD plan 10 gives Freelancer Pro and plan 11 Freelancer Agency Business, next to plans 8 and 9.
 // plans.bd_plan_id holds one number per DELA plan; setting bd.plan_aliases holds the others.
-Deno.test("plan aliases: a second BD plan number gives the same DELA plan; the plan table's own number wins", async () => {
+Deno.test("plan aliases: a second BD plan number gives the same Dela AI plan; the plan table's own number wins", async () => {
   const seeded = (await one("select value from settings where key = 'bd.plan_aliases'")).value;
   assertEquals(seeded, { "10": "fl_pro", "11": "fl_business" }, "Stacey's answer is in the seed");
   const before = seeded;

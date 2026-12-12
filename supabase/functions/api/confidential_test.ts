@@ -58,7 +58,7 @@ const view = async (who: M) => (await call("GET", "/confidential?agreement=" + a
 // The emailed code: read from the email the test outbox holds, then entered
 async function passCheck(who: M) {
   assertEquals((await call("POST", "/confidential/code", who.token, {})).body.ok, true);
-  const mail = await one("select title from notifications where person_id = $1 and channel = 'email' and title like 'Your DELA code:%' order by created_at desc limit 1", [who.id]);
+  const mail = await one("select title from notifications where person_id = $1 and channel = 'email' and title like 'Your Dela AI code:%' order by created_at desc limit 1", [who.id]);
   const code = String(mail.title).split(": ")[1];
   assertEquals((await call("POST", "/confidential/code/confirm", who.token, { code })).body.ok, true);
 }
@@ -118,7 +118,7 @@ Deno.test("the login code by email, and the freelancer's promise", async () => {
   assertEquals((await call("POST", "/confidential/code", att.token, {})).body.ok, true);
   assertEquals((await one("select count(*)::int n from notifications where person_id = $1 and channel = 'in_app' and title like '%code%'", [att.id])).n, 0, "the code is never an in-app notice");
   assertEquals((await call("POST", "/confidential/code/confirm", att.token, { code: "000000" })).body.reason, "wrong_code");
-  const mail = await one("select title from notifications where person_id = $1 and channel = 'email' and title like 'Your DELA code:%' order by created_at desc limit 1", [att.id]);
+  const mail = await one("select title from notifications where person_id = $1 and channel = 'email' and title like 'Your Dela AI code:%' order by created_at desc limit 1", [att.id]);
   assertEquals((await call("POST", "/confidential/code/confirm", att.token, { code: String(mail.title).split(": ")[1] })).body.ok, true);
   v = await view(att);
   assertEquals([v.login_needed, v.files.length, v.people.length >= 2], [false, 0, true]);
@@ -130,7 +130,7 @@ Deno.test("the login code by email, and the freelancer's promise", async () => {
   assert((await one("select wording from conf_acks where person_id = $1", [fl.id])).wording.includes("delete any copies"));
   // An old check runs out
   await pool.query("update conf_stepups set confirmed_at = now() - interval '13 hours' where person_id = $1", [fl.id]);
-  assertEquals((await view(fl)).login_needed, true, "after 12 hours DELA asks again");
+  assertEquals((await view(fl)).login_needed, true, "after 12 hours Dela AI asks again");
   await passCheck(fl);
 });
 
@@ -252,7 +252,7 @@ Deno.test("secure links: added by the attorney side, never fetched, every open l
   const before = fetched.length;
   const l = await add(att, { url: "https://www.dropbox.com/scl/fo/abc123?dl=0", label: "Medical records folder", expiry_days: 7 });
   assert(l.ok && Math.abs(days(l.expires_at) - 7) < 0.1, JSON.stringify(l));
-  assertEquals(fetched.length, before, "DELA never opens the link");
+  assertEquals(fetched.length, before, "Dela AI never opens the link");
   const fv = await view(fl);
   const link = fv.links.find((x: any) => x.id === l.id);
   assertEquals([link.label, link.host, link.url], ["Medical records folder", "dropbox.com", undefined], "the list never carries the address");
@@ -264,7 +264,7 @@ Deno.test("secure links: added by the attorney side, never fetched, every open l
   await pool.query("update conf_links set expires_at = now() + interval '36 hours' where id = $1", [l.id]);
   await runJob("links_hourly");
   const warn = await one("select title, body from notifications where person_id = $1 and channel = 'email' and title like 'Your shared link for Intake packet expires on %'", [att.id]);
-  assert(warn && warn.body.startsWith("Your shared link for Intake packet expires on ") && warn.body.includes("After that, the freelancer can no longer open it in DELA. DELA cannot change sharing settings in your own storage, so please turn off sharing for this file in Google Drive, Dropbox or wherever it is stored once the work is done."), JSON.stringify(warn));
+  assert(warn && warn.body.startsWith("Your shared link for Intake packet expires on ") && warn.body.includes("After that, the freelancer can no longer open it in Dela AI. Dela AI cannot change sharing settings in your own storage, so please turn off sharing for this file in Google Drive, Dropbox or wherever it is stored once the work is done."), JSON.stringify(warn));
   await runJob("links_hourly");
   assertEquals((await one("select count(*)::int n from notifications where person_id = $1 and channel = 'email' and title like 'Your shared link for Intake packet expires%'", [att.id])).n, 1, "sent once");
   // At expiry: hidden, the address erased, the second email
@@ -274,7 +274,7 @@ Deno.test("secure links: added by the attorney side, never fetched, every open l
   await runJob("links_hourly");
   assertEquals((await one("select url from conf_links where id = $1", [l.id])).url, null, "the stored address is deleted");
   const gone = await one("select title, body from notifications where person_id = $1 and channel = 'email' and title = 'Your shared link for Intake packet has expired'", [att.id]);
-  assertEquals(gone?.body, "Your shared link for Intake packet has expired, and the freelancer can no longer open it in DELA. DELA cannot change sharing settings in your own storage, so please turn off sharing for this file in Google Drive, Dropbox or wherever it is stored.");
+  assertEquals(gone?.body, "Your shared link for Intake packet has expired, and the freelancer can no longer open it in Dela AI. Dela AI cannot change sharing settings in your own storage, so please turn off sharing for this file in Google Drive, Dropbox or wherever it is stored.");
   assertEquals((await view(att)).links.find((x: any) => x.id === l.id).state, "expired");
   // Removing a link erases the address at once
   const l2 = await add(att, { url: "https://example.sharefile.com/d-abc", label: "Bank statements" });

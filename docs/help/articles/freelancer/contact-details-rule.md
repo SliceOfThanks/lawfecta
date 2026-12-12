@@ -7,20 +7,20 @@ kind: article
 switch: profile_contact_rule
 screen: ""
 sort: 6
-summary: DELA removes emails, phone numbers, links and handles from profiles when you save. Attorneys contact you through Lawfecta.
+summary: Dela AI removes emails, phone numbers, links and handles from profiles when you save. Attorneys contact you through Lawfecta.
 ---
 ## What this guide covers
-What counts as contact details, what DELA does, and why.
+What counts as contact details, what Dela AI does, and why.
 
 ## What it is
-When you save your profile, DELA removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". Your phone, website and booking link fields stay private.
+When you save your profile, Dela AI removes emails (also when written out as "at" and "dot"), phone numbers, links, booking links, social and chat handles. They become "[removed]". Your phone, website and booking link fields stay private.
 
 ## Why you would use it
 Work found on Lawfecta stays on Lawfecta, so you keep the agreement, held payment and support.
 
 ## How to use it
 1. Write your profile without contact details.
-2. If DELA removed something, a red notice at the top of **Profile** says what and where.
+2. If Dela AI removed something, a red notice at the top of **Profile** says what and where.
 3. Remove the leftover "[removed]" text and save again.
 
 ## The goal

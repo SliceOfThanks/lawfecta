@@ -7,13 +7,13 @@ kind: article
 switch: meetings
 screen: meetings
 sort: 12
-summary: Book a video call inside DELA, before or during a job. Rooms open 10 minutes before the start. Transcripts are made only when both people agree.
+summary: Book a video call inside Dela AI, before or during a job. Rooms open 10 minutes before the start. Transcripts are made only when both people agree.
 ---
 ## What this guide covers
 How to book, join, move and cancel a call, and how transcripts and summaries work.
 
 ## What it is
-DELA has its own video meeting rooms. Attorneys book calls from a freelancer's profile or a conversation, including an introductory call before a gig. Freelancers set when they are free for meetings on their Profile.
+Dela AI has its own video meeting rooms. Attorneys book calls from a freelancer's profile or a conversation, including an introductory call before a gig. Freelancers set when they are free for meetings on their Profile.
 
 ## Why you would use it
 A short call settles scope faster than many messages, and keeps the meeting on record with the job.
@@ -27,7 +27,7 @@ A short call settles scope faster than many messages, and keeps the meeting on r
 5. After the call, answer **Did the meeting happen?** and add a short summary.
 
 ## The goal
-The call happens on time, inside DELA, and what you decided is written down with the job.
+The call happens on time, inside Dela AI, and what you decided is written down with the job.
 
 ## Use it to full capacity
 - Use **Draft an agenda** before the call ({num:ai.credits.agenda} action).

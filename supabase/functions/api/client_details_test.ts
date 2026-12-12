@@ -102,7 +102,7 @@ Deno.test("switch off: the original check (client details warn, no rule named)",
 });
 
 // Fix (step 9c): sensitive data is stopped and cannot be sent anyway; client details are allowed with a reminder
-Deno.test("switch on, Ask DELA: sensitive data stopped for good; client details get the AI reminder, then go", async () => {
+Deno.test("switch on, Ask Dela AI: sensitive data stopped for good; client details get the AI reminder, then go", async () => {
   await setSwitch("everyone");
   const ssn = (await ask(att.token, "Her SSN is 123-45-6789, draft the letter", true)).body;
   assertEquals([ssn.ok, ssn.reason], [false, "sensitive_data"], "confirming does not get past sensitive data");

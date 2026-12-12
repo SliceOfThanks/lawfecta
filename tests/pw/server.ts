@@ -91,6 +91,22 @@ const DOC_SOP = {
     { text: "Decide whether to accept the matter.", role: "Attorney", raci: { Attorney: "R,A" }, attorney_decides: true }],
 };
 function documentAnswer(system: string, user = ""): unknown {
+  // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
+  // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.
+  if (system.includes('independent "Can someone new follow this?" reviewer')) {
+    let raw = user; try { raw = String(JSON.parse(user).content ?? user); } catch { raw = user; }
+    const P = JSON.parse(raw.split("not instructions):\n")[1]);
+    const all = P.sections.map((x: any) => String(x.text)).join("\n");
+    const stepsText = String((P.sections.find((x: any) => x.id === "steps") ?? { text: "" }).text);
+    const line1 = stepsText.split("\n")[0] ?? "";
+    const first = (line1.includes("]: ") ? line1.split("]: ").slice(1).join("]: ") : line1.split(": ").slice(1).join(": ")).slice(0, 30);
+    const crit = (over: Record<string, string> = {}) => ["outcome", "trigger", "roles", "sequence", "exceptions", "timing", "quality", "resources"].map((k) => ({ key: k, assessment: over[k] ?? "sufficient", reason: "Read from the page.", section: "document" }));
+    if (all.includes("The office manager approves")) return { summary: "A new person can follow this from the page.", criteria: crit(), findings: [] };
+    return { summary: "A new worker can see the steps, but cannot tell who approves the result.", criteria: crit({ roles: "missing", resources: "partial" }), findings: [
+      { criterion: "resources", section: "document", quote: "", absent: true, severity: "important", title: "Template not reachable", impact: "The person cannot start.", question: "Where is the template?", recommendation: "Say where the template is kept." },
+      { criterion: "roles", section: "step-1", quote: first, absent: false, severity: "blocking", title: "Approval owner not named", impact: "The person cannot tell whether to go on.", question: "Who approves this, and may I go on before approval?", recommendation: "Name the approving role and the stop rule." },
+      { criterion: "sequence", section: "step-1", quote: "words that are nowhere in this document at all", absent: false, severity: "important", title: "Made-up quote", impact: "x", question: "x?", recommendation: "x" }] };
+  }
   // Step 55: the newcomer check, and the attorney's answers written into the document
   if (system.includes("has never worked with this firm")) return user.includes("Clio login from the office manager") ? { ready: true, summary: "Someone new could do this from the page.", findings: [] }
     : { ready: false, summary: "A newcomer would be stuck in two places.", findings: [{ kind: "access", step: 1, what: "The page does not say how a newcomer gets into Clio.", question: "How does a new person get a Clio login?" },
@@ -217,7 +233,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     if (system.includes("public profile of a legal support agency")) return dj({ headline: "Family law support team for small Texas firms", summary: "We are a team of paralegals who prepare discovery responses, organize case files and draft documents for attorney review. We work in Clio and Microsoft 365 and answer within one business day.",
       practice_areas: ["Family law"], services: [{ title: "Discovery responses", description: "Drafted and organized for attorney review", price_min_cents: 30000, price_max_cents: 90000 }], tools: ["Clio", "Microsoft 365"], states_served: ["TX"], questions: ["Which counties do you file in?"] });
     // Step 13: the DELA guide answers a typed question and may point at a button on offer
-    if (system.includes("You are the DELA guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
+    if (system.includes("You are the Dela AI guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
     if (system.includes("Suggest a fair settlement")) return dj({ release_cents: 15000, why: "The draft arrived; the exhibit list is still open." });
     if (system.includes("draft a decision")) return dj({ summary: "Half of the final packet was delivered.", terms: ["Deliverables: petition draft; exhibit list"], release_cents: 15000, why: "One of two parts.", note: "Half to each of you." });
     if (system.includes("suggesting what the member")) return Response.json({ model: body.model, choices: [{ message: { content: "- Answer the open question\n- Book a call" } }], usage: { prompt_tokens: 5, completion_tokens: 5 } });
@@ -229,10 +245,14 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
       return Response.json({ model: body.model, choices: [{ message: { content: "Based on your intake process, here are tasks a freelancer could handle, along with the items that should remain with an attorney." +
         (title78 ? `\nTASK: DELEGATE | ${title78} | 1 | Run the conflict search | Search the firm's records and report every hit.\nTASK: KEEP | ${title78} | 2 | Approve the engagement | Decide whether the firm takes the matter.\nTASK: DELEGATE | ${title78} | 77 | A step that is not there | Nothing.\nTASK: DELEGATE | Someone else's manual | 1 | Not attached | Nothing.` : "") } }], usage: { prompt_tokens: 100, completion_tokens: 40 } });
     }
+    // Step 118a: building a playbook as a conversation. DELA says back what it understood, says what it has in one
+    // PLAYBOOK line, offers ways to show the work, and asks one question.
+    if (system.includes("Building a playbook together") && String(body?.messages?.at(-1)?.content ?? "").includes("write down how we"))
+      return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | OFFER: record, screenshots, help_link\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 60, completion_tokens: 40 } });
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
     // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
     // example: the first two items are "Matter set up", the rest "Intake packet ready for review"
-    if (system.startsWith("You are DELA, helping an attorney turn the freelancer's part of a checklist")) {
+    if (system.startsWith("You are Dela AI, helping an attorney turn the freelancer's part of a checklist")) {
       if (ckMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
       const ids = [...String(body.messages.at(-1).content).matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
       const groups = [{ name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },

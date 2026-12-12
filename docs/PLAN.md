@@ -2,13 +2,20 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-11): step 118a, Ask DELA builds a playbook as a conversation (switch dela_conversation, off; migrations 0280 and 0281)
+Brief docs/briefs/step-118a-dela-conversation.md. DELA asks about what is missing, one question at a time, and "Generate playbook now" writes the draft at any point. Built and tested on branch claude/kind-hawking-94js0v. Waiting on Stacey: the check file docs/tests/step-118a-119a-conversation-and-editor-chatgpt-prompt.md once it is on the site, her word on the two free-question numbers (8 in a chat, 60 in a month), then the switch to "Everyone". Next: 118b, the "Try DELA" widget for the homepage with the blurred sample (mockup first; needs the link to the Attorney Free sign-up page and a Cloudflare Turnstile key from Stacey), then 118c, the hand-off after sign-up and the admin counts.
+
 ## Newest (2026-12-11): step 117, Team review of community articles (setting articles.review on). Testing: Stacey's check docs/tests/step-117-article-review-chatgpt-prompt.md, approving the test post in Manage Posts when asked. Waiting on Stacey: the website's Post Approval for Community Article set to "Admin Moderates All Posts"; then article_editor to "Everyone". Next: clean-up of uploaded article pictures never saved; a separate secret for picture links.
 
 ## Newest (2026-12-10): the meetings card tick box has shorter wording (browser code only). Testing: nothing for Stacey beyond a look at the card. Waiting on Stacey: her two answers on making the transcript required for every meeting (what is kept, and what happens when someone will not agree). Next: build that once she answers.
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
 
-## Newest (2026-12-11): step 116, the profile form and the public page always match (migrations 0266, 0267; server function and page code). RELEASED behind profile_two_way on "Access list"
+## Newest (2026-12-11): step 117, a freelancer's categories match between the profile form and the public page (migrations 0275, 0276; server function). RELEASE_LINE_117
+- Waiting on: the check file docs/tests/step-117-categories-two-way-chatgpt-prompt.md, then Claude reads bd_snapshot for member 2397 (PILOT_CHECKS 117-1).
+- Next if wanted: emptying the page's categories from the form; a steadier two-tabs test.
+
+## Earlier (2026-12-11): step 116, the profile form and the public page always match (migrations 0266, 0267; server function and page code). RELEASED behind profile_two_way on "Access list"
 Stacey 2026-12-11: build the 2027 one-profile item now. Testing: Stacey's check docs/tests/step-116-profile-two-way-chatgpt-prompt.md (test freelancer), then Claude reads the remembered copy of the public page to confirm the real website cleared the box, then Stacey sets the switch to Everyone. By hand: Stacey edits a test public page on the website and opens the form (PILOT_CHECKS 116-3). Needs work later: ask the member before a website edit replaces a formatted box; photo and categories are not part of the match.
 
 ## Newest (2026-12-11): step 115, one profile: every save updates the directory listing (migration 0265; server function and page code). RELEASED 2026-12-11 (code_version da878ea, api function 216, health ok)
@@ -18,7 +25,7 @@ Stacey 2026-12-11: one profile, no "Fill from my Lawfecta listing", no "Save to 
 Stacey 2026-12-10: the Articles buttons sent members to the website's member pages (www.lawfecta.co/account/articles); they must write in an on-screen editor like the profile's. Built with four AI review rounds (issues 44 to 47). Switch article_editor. Testing: Stacey's check docs/tests/step-114-article-editor-chatgpt-prompt.md (two test freelancer logins), then she sets the switch to Everyone. Waiting on Stacey: PILOT_CHECKS 114-4 (does the website review new articles first?) and 114-3 (cover picture). Needs work later: a picture address without the member's DELA number (review round 2, security 4); the help article's numbers must be changed by hand when the seven articles.* settings change; a daily clean-up of pictures uploaded but never saved in an article (review round 4, limits 2: they are hidden after articles.unsaved_picture_hours but stay stored); picture addresses signed with their own secret instead of AI_KEY_ENCRYPTION_SECRET (needs Stacey to add a secret; review round 4, security 3).
 
 ## Newest (2026-12-10): step 113, twelve Library areas, all on from the start (migrations 0245 and 0246, database only)
-Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same list for DELA's suggestion and the source files, existing IDs kept. Brief docs/briefs/step-113-twelve-library-areas.md. Built and tested on branch claude/festive-ritchie-677dzl. Release state: see STATUS.md.
+Stacey 2026-12-10: all twelve areas in the "Area" box from day one, the same list for DELA's suggestion and the source files, existing IDs kept. Brief docs/briefs/step-113-twelve-library-areas.md. RELEASED 2026-12-11 as 2e841c7 (switch library_areas on "Access list"). Testing: Stacey's ChatGPT check docs/tests/step-113-twelve-library-areas-chatgpt-prompt.md (owner login).
 2027 roadmap (Stacey 2026-12-10): revisit the area list after we see how firms use it; let attorneys create their own areas. Turning single areas on or off already exists for the Library administrator (Library settings, "Areas").
 
 ## Newest (2026-12-10): step 112, a fix: a playbook under "Ready to use" opens on its approved version (page code and server function, no migration)

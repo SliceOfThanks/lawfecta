@@ -113,7 +113,7 @@ Deno.test("attorney: draft from an approved playbook, minimum budget, only verif
   const list = (await call("GET", "/gigs", att.token)).body;
   assertEquals([list.ok, list.eligibility.can_post, list.playbooks.length], [true, true, 1], "the Projects list, with approved playbooks to post from");
   // Step 44: the page is told how many DELA actions a draft uses, from the same setting the draft charges
-  assertEquals(list.draft_actions, Number((await one("select value from settings where key = 'ai.credits.chat'"))?.value ?? 1) || 1, "the DELA actions a gig draft uses");
+  assertEquals(list.draft_actions, Number((await one("select value from settings where key = 'ai.credits.chat'"))?.value ?? 1) || 1, "the Dela AI actions a gig draft uses");
   const d = (await call("POST", "/gigs/draft", att.token, { playbook_id: pb, request_id: "d1", budget_min: 100, budget_max: 200 })).body;
   assertEquals([d.ok, d.source], [true, "ai"], JSON.stringify(d));
   gig = d.id;
@@ -268,7 +268,7 @@ Deno.test("proposals: the allowance counts once, invited proposals are free, two
   const inv = (await call("POST", "/proposals/send", f2.token, { ...body, price: 700, included: "Petition draft", request_id: "p2" })).body;
   assertEquals([inv.ok, inv.counted], [true, false], "an invited proposal does not use the allowance");
   const insights = (await call("GET", "/insights", f1.token)).body.items as Array<Record<string, any>>;
-  assert(insights.some((i) => i.text === "Prefers fixed-price work"), "DELA learns about the member");
+  assert(insights.some((i) => i.text === "Prefers fixed-price work"), "Dela AI learns about the member");
   assertEquals((await call("POST", "/insights/remove", f1.token, { id: insights[0].id })).body.ok, true);
   assertEquals((await call("GET", "/insights", f1.token)).body.items.length, insights.length - 1, "and the member can remove it");
   // No allowance left: matches stay visible and sending explains the limit

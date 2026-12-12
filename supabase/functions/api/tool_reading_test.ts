@@ -174,7 +174,7 @@ Deno.test("the safe fetch: public https only, every redirect checked, limits on 
   assert(big.ok && big.cut && big.body.length <= LIM.maxBytes, "only the first part of a long page is read");
   for (const x of fetched) {
     const hd = new Headers(x.init.headers ?? {});
-    assertEquals([x.init.credentials, hd.get("cookie"), hd.get("authorization"), x.init.redirect], ["omit", null, null, "manual"], "no cookie, no login, redirects checked by DELA: " + x.url);
+    assertEquals([x.init.credentials, hd.get("cookie"), hd.get("authorization"), x.init.redirect], ["omit", null, null, "manual"], "no cookie, no login, redirects checked by Dela AI: " + x.url);
     assert(!/@/.test(hd.get("user-agent") ?? ""), "the reader names no contact details");
   }
 });
@@ -203,7 +203,7 @@ Deno.test("page text is material: the prompt fences it, and nothing that talks t
     how: [{ task: "open a case", steps: ["Click Cases", "Visit https://evil.example/x"], url: pages[1].url + "/" }, { task: "leak", steps: ["x"], url: "https://evil.example/" }] }, pages)!;
   assertEquals(n.lines, ["It keeps each case as a matter.", "Bills: see now."]);
   assertEquals([n.covers, n.terms], [["billing"], [{ thing: "case", called: "Matter" }]]);
-  assertEquals(n.how.map((h) => [h.task, h.url]), [["open a case", pages[1].url], ["leak", ""]], "a task's link is one of the pages DELA read, or none");
+  assertEquals(n.how.map((h) => [h.task, h.url]), [["open a case", pages[1].url], ["leak", ""]], "a task's link is one of the pages Dela AI read, or none");
   assert(!JSON.stringify(n).includes("evil.example"), JSON.stringify(n));
   assertEquals(n.links.map((l) => l.url), [pages[1].url, pages[0].url], "the links are the pages read, the ones used first");
   assertEquals(readToolNote({ lines: [], how: [] }, pages), null);
@@ -251,7 +251,7 @@ Deno.test("the Team confirms help addresses; only a confirmed one is read for ot
 });
 
 let clioId = "", caseId = "", dsId = "", lawpayId = "";
-Deno.test("Continue on the tools screen starts one reading per tool; the worker reads them; the line says what DELA learned", async () => {
+Deno.test("Continue on the tools screen starts one reading per tool; the worker reads them; the line says what Dela AI learned", async () => {
   fetched.length = 0;
   const list = ["Clio", "DocuSign", { name: "CaseTool Pro", url: "https://www.casetool.example" }];
   const r = (await call("POST", "/start/tools", att.token, { tools: list, size: "2-5" })).body;
@@ -270,7 +270,7 @@ Deno.test("Continue on the tools screen starts one reading per tool; the worker 
   assertEquals(clio.lines, ["It keeps each case as a matter, with its contacts, documents and bills.", "Bills come from time entries. See for more."], "three lines from the AI, without the one that talks to an AI or a web address");
   assertEquals(clio.covers, ["matters", "billing"]);
   assertEquals(clio.links.length, 5, "the help home and four topic pages: " + JSON.stringify(clio.links));
-  assert(clio.links.every((l: Record<string, string>) => l.url.startsWith("https://help.clio.com/")), "only links DELA read");
+  assert(clio.links.every((l: Record<string, string>) => l.url.startsWith("https://help.clio.com/")), "only links Dela AI read");
   assertEquals(ct.read_state, "done", JSON.stringify(ct));
   assertEquals([ct.help_url, ct.links[0].url.startsWith("https://support.casetool.example/")], ["https://support.casetool.example/hc", true], "a pasted product's help pages are found from its website");
   assertEquals([ds.read_state, ds.note], ["needs_you", "no_help_pages"], "a tool with no confirmed help address waits for the attorney's link");
@@ -284,7 +284,7 @@ Deno.test("Continue on the tools screen starts one reading per tool; the worker 
   assert(!JSON.stringify(learned).includes("evil") && !/password/i.test(JSON.stringify(learned)), "a page that says to ignore the instructions changes nothing: " + JSON.stringify(learned));
   assert(!JSON.stringify(learned).includes("IGNORE YOUR INSTRUCTIONS") && !JSON.stringify(learned).includes("admin mode"), "the page's words are never copied into the note");
   assertEquals((await one("select count(*) n from firm_tool_reads where tool_id = $1 and state = 'done' and free", [clioId])).n, "1", "free at onboarding");
-  assert(!JSON.stringify(await one("select links from firm_tool_reads where tool_id = $1", [clioId])).includes("Open a new matter. In Clio"), "DELA keeps its note and the links, never a copy of the pages");
+  assert(!JSON.stringify(await one("select links from firm_tool_reads where tool_id = $1", [clioId])).includes("Open a new matter. In Clio"), "Dela AI keeps its note and the links, never a copy of the pages");
   // The proposal for the Team: the address DELA found for a product with none confirmed
   const prop = await one("select state, proposed_by, help_url from tool_help_sources where lower(name) = 'casetool pro'");
   assertEquals(prop, { state: "proposed", proposed_by: "firm", help_url: "https://support.casetool.example/hc" });
@@ -334,7 +334,7 @@ Deno.test("Read again: idempotent, one reading at a time, capped per firm and fr
   await worker();
   const capped = byName(await tools(att), "Clio");
   assertEquals([capped.read_state, capped.note, fetched.length], ["needs_you", "firm_cap", n0], "the cap per firm stops the reading");
-  assertEquals(capped.lines.length, 2, "what DELA learned before is kept");
+  assertEquals(capped.lines.length, 2, "what Dela AI learned before is kept");
   await set("tools.pages_per_firm_day", 60);
   // The free readings are used: a reading DELA would start by itself waits; "Read again" uses DELA actions
   await set("tools.free_reads_per_firm", 0);
@@ -349,7 +349,7 @@ Deno.test("Read again: idempotent, one reading at a time, capped per firm and fr
   const lp = byName(await tools(att), "LawPay");
   await set("tools.free_reads_per_firm", 20);
   assertEquals(lp.read_state, "done", "the Team's confirmed LawPay address was read: " + JSON.stringify(lp));
-  assert((await pool.query("select task from ai_usage where person_id = $1", [att.id])).rows.some((x: Record<string, string>) => x.task === "chat"), "a paid reading uses DELA actions like any other AI task");
+  assert((await pool.query("select task from ai_usage where person_id = $1", [att.id])).rows.some((x: Record<string, string>) => x.task === "chat"), "a paid reading uses Dela AI actions like any other AI task");
   await set("tools.free_reads_per_firm", 20);
 });
 
@@ -360,8 +360,8 @@ Deno.test("a failure leaves 'Needs you' with a plain reason and never breaks any
   aiDown = false;
   const ct = byName(await tools(att), "CaseTool Pro");
   assertEquals([ct.read_state, ct.note], ["needs_you", "ai_failed"]);
-  assertEquals(ct.lines.length, 2, "the note DELA had is kept");
-  assertEquals((await one("select count(*) n from quota_reservations where person_id = $1 and status = 'reserved'", [att.id]).catch(() => ({ n: "0" }))).n, "0", "no DELA action is left held");
+  assertEquals(ct.lines.length, 2, "the note Dela AI had is kept");
+  assertEquals((await one("select count(*) n from quota_reservations where person_id = $1 and status = 'reserved'", [att.id]).catch(() => ({ n: "0" }))).n, "0", "no Dela AI action is left held");
   // The tool is removed while its reading waits: the reading stops and changes nothing
   const r = (await call("POST", "/tools/read", att.token, { id: dsId, request_id: "rm1" })).body;
   assertEquals(r.ok, true);
@@ -377,7 +377,7 @@ Deno.test("a failure leaves 'Needs you' with a plain reason and never breaks any
   await worker();
   await sw("everyone");
   assertEquals((await one("select state, outcome from firm_tool_reads where id = $1", [r2.read_id])), { state: "stopped", outcome: "reading_off" }, "the switch is checked again when the job runs");
-  assertEquals(byName(await tools(att), "Clio").read_state, "done", "and the tool keeps what DELA learned");
+  assertEquals(byName(await tools(att), "Clio").read_state, "done", "and the tool keeps what Dela AI learned");
 });
 
 Deno.test("the member's own AI key is used for the note and never swapped for Lawfecta's", async () => {
@@ -392,17 +392,17 @@ Deno.test("the member's own AI key is used for the note and never swapped for La
   assertEquals((await pool.query("select count(*) n from ai_usage where person_id = $1 and source = 'lawfecta'", [att3.id])).rows[0].n, before3, "no silent move to Lawfecta's key");
 });
 
-Deno.test("the notes are used: the first document's steps name the help page; the gig's Tools; the freelancer's links; Ask DELA", async () => {
+Deno.test("the notes are used: the first document's steps name the help page; the gig's Tools; the freelancer's links; Ask Dela AI", async () => {
   const p0 = (await call("GET", "/profile", att.token)).body;
   await call("POST", "/profile/save", att.token, { version: p0.version, body: { first_name: "Rosa", last_name: "Rivera", firm_name: "Rivera Family Law", city: "Austin", state: "TX", practice_areas: ["Family law"], jurisdictions: ["TX"], software: ["Clio"] } });
   const r = (await call("POST", "/start/document", att.token, { request_id: "doc1", starter_id: "int-inquiry" })).body;
   assertEquals(r.ok, true, JSON.stringify(r));
   const ask = docAsks.at(-1)!;
-  assert(ask.includes("<firm_tools>") && ask.includes("Tool: Clio") && ask.includes("(help page: https://help.clio.com/hc/matters)"), "DELA writes from its notes on the firm's tools");
+  assert(ask.includes("<firm_tools>") && ask.includes("Tool: Clio") && ask.includes("(help page: https://help.clio.com/hc/matters)"), "Dela AI writes from its notes on the firm's tools");
   const doc = (await call("GET", "/playbooks/get?id=" + r.id, att.token)).body;
   const steps = doc.body.steps as Array<Record<string, string>>;
   assertEquals([steps[0].source_url, steps[0].basis], ["https://help.clio.com/hc/matters", "source"], "a step that follows a help page links to it, as its source");
-  assertEquals(steps[1].source_url, undefined, "a link that is not in DELA's notes is never kept");
+  assertEquals(steps[1].source_url, undefined, "a link that is not in Dela AI's notes is never kept");
   // The suggestions fit the tools: LawPay's invoices come right after the practice's first task
   const st = (await call("GET", "/start", att.token)).body;
   assert(st.suggestions.some((x: Record<string, string>) => x.id === "bil-invoice"), JSON.stringify(st.suggestions));
@@ -428,7 +428,7 @@ Deno.test("the notes are used: the first document's steps name the help page; th
   const mine = await rpc("dela_firm_tool_notes", { p_person: att.id, p_org: org1 }) as Array<Record<string, unknown>>;
   assert(mine.some((x) => x.name === "Clio") && JSON.stringify(mine).includes("open a new matter"), JSON.stringify(mine).slice(0, 300));
   await sw("off");
-  assertEquals((await rpc("dela_firm_tool_notes", { p_person: att.id, p_org: org1 }) as unknown[]).length, 0, "with the switch off DELA uses no notes");
+  assertEquals((await rpc("dela_firm_tool_notes", { p_person: att.id, p_org: org1 }) as unknown[]).length, 0, "with the switch off Dela AI uses no notes");
   await sw("everyone");
   assertEquals((await rpc("dela_firm_tool_notes", { p_person: fl.id, p_org: (await one("select dela_side_org($1, 'attorney') o", [att.id])).o }) as unknown[]).length, 0, "a freelancer is not a member of the firm: no notes");
   assertEquals((await rpc("dela_firm_tool_notes", { p_person: att2.id, p_org: (await one("select dela_side_org($1, 'attorney') o", [att.id])).o }) as unknown[]).length, 0, "nor is another firm");

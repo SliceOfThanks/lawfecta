@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the DELA Help Center guides for HelpCrunch, Lawfecta's public FAQ and live chat knowledge base.
+"""Export the Dela AI Help Center guides for HelpCrunch, Lawfecta's public FAQ and live chat knowledge base.
 
   python3 tools/helpcrunch_export.py      writes exports/helpcrunch/ (index.html, articles/, images/, index.csv,
                                           add-later/, HOW-TO-IMPORT.md)
@@ -28,39 +28,39 @@ NUMBERS = ROOT / "docs" / "help" / "helpcrunch" / "numbers.json"
 IMAGES = ROOT / "docs" / "images" / "help"
 
 # Features still limited to the Lawfecta Team or the access list on 2026-11-30: their guides wait in add-later/
-HELD_SWITCHES = {"guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments"}
+HELD_SWITCHES = {"dela_conversation", "editor_workspace", "independent_review", "guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading", "handoff_kit", "team_assignments"}
 
 # Category > Section > guides, in the order a reader needs them
 SECTIONS = [
-    ("Platform Overview", "Getting started with DELA", "What DELA is, how to move around it, and the words it uses.",
+    ("Platform Overview", "Getting started with Dela AI", "What Dela AI is, how to move around it, and the words it uses.",
      ["what-is-dela", "switching-sides", "words-you-will-see", "act-on-a-notice", "notifications-and-emails", "inbox-and-messages", "meetings-and-calls", "settings-and-account", "community"]),
-    ("Platform Overview", "DELA's AI", "Ask DELA, what it knows about you, its monthly actions, and using your own AI key.",
+    ("Platform Overview", "Dela AI", "Ask Dela AI, what it knows about you, its monthly actions, and using your own AI key.",
      ["ask-dela", "teach-dela", "dela-actions-and-usage", "own-ai-key", "dela-in-chatgpt-claude", "webhooks"]),
-    ("Platform Overview", "DELA: money, agreements and safety", "Fees, agreements, disputes, reviews, and the rules that keep everyone safe.",
+    ("Platform Overview", "Dela AI: money, agreements and safety", "Fees, agreements, disputes, reviews, and the rules that keep everyone safe.",
      ["fees-minimums-refunds", "agreements-and-signing", "monthly-and-repeat-work", "disputes-and-chargebacks", "reviews", "off-platform-rule", "sensitive-data"]),
-    ("Platform Overview", "DELA plans", "What each plan includes and how to change it.",
+    ("Platform Overview", "Dela AI plans", "What each plan includes and how to change it.",
      ["plans-and-limits", "change-plan"]),
-    ("Attorney FAQs", "DELA: Getting started", "The first steps for attorneys and firms, and the questions attorneys ask most.",
+    ("Attorney FAQs", "Dela AI: Getting started", "The first steps for attorneys and firms, and the questions attorneys ask most.",
      ["quick-start-attorney", "journey-solo-attorney", "journey-firm-business", "get-set-up", "verify-your-license", "firm-details", "customize-home", "faq-attorney"]),
-    ("Attorney FAQs", "DELA: Library and documents", "Write, check, approve and share your firm's policies, workflows, SOPs and playbooks.",
+    ("Attorney FAQs", "Dela AI: Library and documents", "Write, check, approve and share your firm's policies, workflows, SOPs and playbooks.",
      ["library-and-document-types", "create-a-document", "quality-check", "review-approve-versions", "library-roles", "pictures-in-documents", "export-a-document", "import-from-scribe", "record-a-process", "files", "automate-or-delegate"]),
-    ("Attorney FAQs", "DELA: Hiring freelancers", "Post a gig, find the right freelancer, compare proposals and keep a trusted bench.",
+    ("Attorney FAQs", "Dela AI: Hiring freelancers", "Post a gig, find the right freelancer, compare proposals and keep a trusted bench.",
      ["post-a-gig", "check-the-scope", "find-talent", "bookmarks-tags-notes", "compare-proposals-and-hire", "trusted-bench"]),
-    ("Attorney FAQs", "DELA: Paying for work", "Review and pay milestones, ask for changes, cancel and get refunds.",
+    ("Attorney FAQs", "Dela AI: Paying for work", "Review and pay milestones, ask for changes, cancel and get refunds.",
      ["pay-and-review-milestones", "cancel-and-refunds"]),
-    ("Freelancer FAQs", "DELA: Getting started", "The first steps for freelancers, and the questions freelancers ask most.",
+    ("Freelancer FAQs", "Dela AI: Getting started", "The first steps for freelancers, and the questions freelancers ask most.",
      ["quick-start-freelancer", "journey-freelancer", "faq-freelancer"]),
-    ("Freelancer FAQs", "DELA: Profile and matching", "A profile that gets you matched with the right attorneys.",
+    ("Freelancer FAQs", "Dela AI: Profile and matching", "A profile that gets you matched with the right attorneys.",
      ["become-match-ready", "linkedin-check", "your-live-profile", "contact-details-rule", "services-and-prices", "how-matching-works", "meeting-availability", "past-client-reviews", "write-a-community-article", "draft-an-article-with-dela"]),
-    ("Freelancer FAQs", "DELA: Finding work and proposals", "Find gigs, ask questions and send proposals that win.",
+    ("Freelancer FAQs", "Dela AI: Finding work and proposals", "Find gigs, ask questions and send proposals that win.",
      ["the-work-page", "gig-questions", "write-a-proposal", "free-until-hired", "joining-a-bench"]),
-    ("Freelancer FAQs", "DELA: Delivering and getting paid", "Deliver milestones, pass DELA's check and get paid.",
+    ("Freelancer FAQs", "Dela AI: Delivering and getting paid", "Deliver milestones, pass Dela AI's check and get paid.",
      ["deliver-a-milestone", "set-up-payouts", "payout-holds"]),
-    ("For Agencies", "DELA: Running your agency", "Set up and run an agency on DELA: the business check, your team and your profile.",
+    ("For Agencies", "Dela AI: Running your agency", "Set up and run an agency on Dela AI: the business check, your team and your profile.",
      ["journey-agency-owner", "run-your-agency", "business-check", "invite-your-team", "agency-dashboard", "agency-profile", "agency-plan-ends"]),
-    ("For Agencies", "DELA: Agency work and money", "Proposals as an agency, your bench and the fee split, your own gigs and subcontracting.",
+    ("For Agencies", "Dela AI: Agency work and money", "Proposals as an agency, your bench and the fee split, your own gigs and subcontracting.",
      ["propose-as-agency", "agency-bench-and-split", "agency-own-gigs", "subcontracting", "joining-an-agency-bench"]),
-    ("For Agencies", "DELA: For agency team members", "Working inside an agency on DELA.",
+    ("For Agencies", "Dela AI: For agency team members", "Working inside an agency on Dela AI.",
      ["journey-agency-member", "working-in-an-agency"]),
 ]
 CATEGORY_ORDER = ["Platform Overview", "Attorney FAQs", "Freelancer FAQs", "For Agencies"]
@@ -267,9 +267,9 @@ def main():
         w.writerow(["category", "section", "order", "article_title", "short_description", "for", "file", "pictures", "has_numbers"])
         w.writerows(rows)
 
-    parts = ["<h1>DELA help articles for HelpCrunch</h1>",
+    parts = ["<h1>Dela AI help articles for HelpCrunch</h1>",
              f'<p class="muted">{len(rows)} articles in {len(SECTIONS)} sections, inside the 4 categories that already exist in HelpCrunch. '
-             f"Prices and limits filled in from DELA's settings on {filled_on}. Open an article, click <b>Copy article</b>, and paste it into HelpCrunch.</p>"]
+             f"Prices and limits filled in from Dela AI's settings on {filled_on}. Open an article, click <b>Copy article</b>, and paste it into HelpCrunch.</p>"]
     for cat in CATEGORY_ORDER:
         secs = tree.get(cat, {})
         parts.append(f'<h2 class="cat">{html.escape(cat)} <span class="muted">({sum(len(v) for v in secs.values())})</span></h2><div class="card tree">')
@@ -282,12 +282,12 @@ def main():
                  "These features are open only to the Lawfecta Team or the access list today. Add each article when its feature opens to everyone.</p><ul>")
     parts.extend(f'<li><a href="{href}">{html.escape(t)}</a> <span class="muted">(feature switch: {html.escape(sw or "")})</span></li>' for t, sw, href in later)
     parts.append("</ul></div>")
-    (OUT / "index.html").write_text(page("DELA help articles for HelpCrunch", "".join(parts)), encoding="utf-8")
+    (OUT / "index.html").write_text(page("Dela AI help articles for HelpCrunch", "".join(parts)), encoding="utf-8")
 
     how = [
-        "# How to add the DELA help articles to HelpCrunch",
+        "# How to add the Dela AI help articles to HelpCrunch",
         "",
-        f"{len(rows)} articles, in {len(SECTIONS)} new sections inside the 4 categories you already have. Prices and limits were filled in from DELA's settings on {filled_on}.",
+        f"{len(rows)} articles, in {len(SECTIONS)} new sections inside the 4 categories you already have. Prices and limits were filled in from Dela AI's settings on {filled_on}.",
         "",
         "Open index.html in this folder (double-click it). It lists every category, section and article in order. Then, in HelpCrunch, Knowledge base, Articles:",
         "",

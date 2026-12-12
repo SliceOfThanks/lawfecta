@@ -2,10 +2,10 @@
 -- New articles only: an article the Team has already saved or changed in the admin Help tab is left alone.
 
 insert into help_articles (slug, audience, kind, plans, switch_key, screen, title, summary, body, status, sort) values ('profile-and-public-page', 'everyone', 'article', '{}'::text[], 'profile_two_way', '', 'Your profile form and your public page always match', 'You have one profile. A change you save on the profile form shows on your public directory page, and a change you save on your public page shows on the form.', '## What this guide covers
-How the profile form in DELA and your public Lawfecta directory page stay the same, and what happens when you change either one.
+How the profile form in Dela AI and your public Lawfecta directory page stay the same, and what happens when you change either one.
 
 ## What it is
-You have one profile. You can change it in two places: the profile form in DELA, and the editor on your public directory page. Whatever you save in one place shows in the other.
+You have one profile. You can change it in two places: the profile form in Dela AI, and the editor on your public directory page. Whatever you save in one place shows in the other.
 
 ## Why you would use it
 - You never have to type the same thing twice.

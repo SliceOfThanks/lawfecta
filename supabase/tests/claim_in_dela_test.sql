@@ -1,4 +1,4 @@
--- Step 101 tests (docs/briefs/step-101-claim-in-dela.md): claiming a listing on the DELA claim page.
+-- Step 101 tests (docs/briefs/step-101-claim-in-dela.md): claiming a listing on the Dela AI claim page.
 -- The switch (off, then the access list, then everyone); team links (owner makes, growth reads, a new link replaces
 -- the old); codes (wrong, too many tries, expired, used once, too soon); the claim (person, side, trial grant, profile
 -- from the listing, attorney never in Talent, pipeline "Claimed"); a second claim and two clicks; "already a member";
@@ -22,7 +22,7 @@ begin
   insert into staff_roles (person_id, role) values (grower, 'growth');
   insert into people (bd_member_id, display_name, email) values (99303, 'Already Here', 'taken101@example.com') returning id into other;
   perform dela_ensure_side(other, 'freelancer', 'fl_free', 'bd');
-  -- Two listings DELA created, and one older listing it did not
+  -- Two listings Dela AI created, and one older listing it did not
   insert into claim_batches (id, status, request_id) values ('00000000-0000-0000-0000-000000000101', 'done', 'claim-test-101');
   insert into claim_listings (batch_id, row_no, kind, first_name, last_name, company, city, state, website, email, source_url, status, bd_member_id)
   values ('00000000-0000-0000-0000-000000000101', 1, 'freelancer', 'Fran', 'Lance', '', 'Austin', 'TX', '', 'fran101@example.com', 'https://example.com/a', 'created', 91001),
@@ -52,7 +52,7 @@ begin
   perform t_ok((select opened_at is not null from claim_links where code_hash = 'hash-a2'), 'opening is recorded');
   perform t_ok((dela_claim_open('nope', null))->>'reason' = 'link_not_valid', 'an unknown link');
   perform t_ok(jsonb_array_length((dela_claim_links(grower))->'links') >= 1, 'growth can read the links');
-  perform t_ok((dela_claim_open('', 99303))->>'reason' = 'claimed', 'a member who already has DELA cannot be claimed');
+  perform t_ok((dela_claim_open('', 99303))->>'reason' = 'claimed', 'a member who already has Dela AI cannot be claimed');
 
   -- ---------- 3. Codes ----------
   perform t_ok((dela_claim_code_new(91001, 'claim', 'fran101@example.com', 'c1'))->>'ok' = 'true', 'a code goes out');
@@ -92,7 +92,7 @@ begin
   r := dela_claim_finish(fields || jsonb_build_object('bd_member_id', 91001, 'code_hash', 'c1', 'request_id', 'req-fl-1', 'kind', 'freelancer', 'via', 'page', 'email', 'fran101@example.com', 'set_hash', 'set-fl'));
   perform t_ok(r->>'ok' = 'true' and r->>'trial_plan' = 'fl_pro' and (r->>'trial_days')::int = dela_int_setting('trial.days', 7), 'the freelancer claims and gets the Pro trial: ' || r::text);
   select id into p_fl from people where bd_member_id = 91001;
-  perform t_ok((select plan_code = 'fl_pro' and plan_source = 'staff_grant' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the trial is a DELA plan grant');
+  perform t_ok((select plan_code = 'fl_pro' and plan_source = 'staff_grant' from side_profiles where person_id = p_fl and side = 'freelancer'), 'the trial is a Dela AI plan grant');
   perform t_ok((select body->>'headline' = 'Litigation paralegal' and directory = false from member_profiles where person_id = p_fl and side = 'freelancer'), 'the profile is filled from the listing and never written back');
   perform t_ok((select body->>'summary' = 'Prepared summary.' and body->'services'->0->>'title' = 'Prepared service' from member_profiles where person_id = p_fl and side = 'freelancer'), 'approved prepared sections become the profile, over the listing');
   perform t_ok((dela_claim_posts_of(p_fl))->'promotions'->0->>'title' = 'Prepared promo', 'prepared promotions wait for the member');

@@ -3,11 +3,11 @@
 
 
 -- add-a-promotion: new text from docs/help/articles, only where the article still has the text it was seeded with
-update help_articles a set title = 'Add a promotion to your profile', summary = 'Add, change and remove offers for attorneys in DELA, such as a discount on a first project. They show on your profile under Promotions until their end date.', body = '## What this guide covers
-How to add, change and remove a promotion in DELA, where attorneys see it, and who can add one.
+update help_articles a set title = 'Add a promotion to your profile', summary = 'Add, change and remove offers for attorneys in Dela AI, such as a discount on a first project. They show on your profile under Promotions until their end date.', body = '## What this guide covers
+How to add, change and remove a promotion in Dela AI, where attorneys see it, and who can add one.
 
 ## What it is
-A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in DELA, in the **Your promotions** card on your Profile page, and DELA puts it on the Lawfecta website for you. Your current promotions show on your profile in the **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent.
+A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in Dela AI, in the **Your promotions** card on your Profile page, and Dela AI puts it on the Lawfecta website for you. Your current promotions show on your profile in the **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent.
 
 ## Why you would use it
 - An offer gives an attorney a reason to invite you now.
@@ -35,8 +35,8 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 ## Rules and common mistakes
 - Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says which membership adds them and has an **Upgrade on the Lawfecta website** button.
 - Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time.
-- The code uses letters, numbers and dashes only. DELA writes it in capitals.
-- Do not include contact details: no phone numbers, email addresses or links. DELA takes them out when you save. Attorneys reach you through Lawfecta.
+- The code uses letters, numbers and dashes only. Dela AI writes it in capitals.
+- Do not include contact details: no phone numbers, email addresses or links. Dela AI takes them out when you save. Attorneys reach you through Lawfecta.
 - No client names or confidential client information, and never sensitive data.
 - A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
 - Attorneys do not see the **Promotions** tab until you have a current promotion. You always see it while editing your profile, so you can add one.
@@ -54,10 +54,10 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 where a.slug = 'add-a-promotion' and a.title = (select v.snapshot->>'title' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.summary = (select v.snapshot->>'summary' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1) and a.body = (select v.snapshot->>'body' from help_article_versions v where v.slug = a.slug and v.action = 'created' order by v.version limit 1);
 insert into help_article_versions (slug, version, snapshot, action)
 select a.slug, a.version, dela_help_row(a), 'saved' from help_articles a where a.slug = 'add-a-promotion' and a.body = '## What this guide covers
-How to add, change and remove a promotion in DELA, where attorneys see it, and who can add one.
+How to add, change and remove a promotion in Dela AI, where attorneys see it, and who can add one.
 
 ## What it is
-A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in DELA, in the **Your promotions** card on your Profile page, and DELA puts it on the Lawfecta website for you. Your current promotions show on your profile in the **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent.
+A promotion is an offer you post for attorneys, with a title, a short text, an optional code and an end date. You write it in Dela AI, in the **Your promotions** card on your Profile page, and Dela AI puts it on the Lawfecta website for you. Your current promotions show on your profile in the **Promotions** tab, on the Overview under "Current promotion", and on the Promotions page under Talent.
 
 ## Why you would use it
 - An offer gives an attorney a reason to invite you now.
@@ -85,8 +85,8 @@ A current offer that attorneys see on your profile and on the Promotions page, e
 ## Rules and common mistakes
 - Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says which membership adds them and has an **Upgrade on the Lawfecta website** button.
 - Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time.
-- The code uses letters, numbers and dashes only. DELA writes it in capitals.
-- Do not include contact details: no phone numbers, email addresses or links. DELA takes them out when you save. Attorneys reach you through Lawfecta.
+- The code uses letters, numbers and dashes only. Dela AI writes it in capitals.
+- Do not include contact details: no phone numbers, email addresses or links. Dela AI takes them out when you save. Attorneys reach you through Lawfecta.
 - No client names or confidential client information, and never sensitive data.
 - A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
 - Attorneys do not see the **Promotions** tab until you have a current promotion. You always see it while editing your profile, so you can add one.

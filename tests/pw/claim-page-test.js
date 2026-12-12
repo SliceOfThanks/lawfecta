@@ -90,7 +90,7 @@ const LISTING = { ok: true, can_email: true, email_hint: "ja***@example.com", tr
   // Public profiles (Stacey 2026-12-01): the website's profile pages come here instead of the old profile
   await page.goto("https://site.test/profile?m=3");
   await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && h.shadowRoot.querySelector("#pp-profile .tp-head"); }, null, { timeout: 10000 });
-  ok((await text()).includes("Pat Real") && (await text()).includes("Real service") && !(await q(".tp-example")) && await q("#pp-open"), "a member who shows in Talent gets the Talent profile, with no examples, and an Open in DELA button");
+  ok((await text()).includes("Pat Real") && (await text()).includes("Real service") && !(await q(".tp-example")) && await q("#pp-open"), "a member who shows in Talent gets the Talent profile, with no examples, and an Open in Dela AI button");
   ok(!(await q("#tp-invite-btn")) && !(await q("#cl-claim")), "no attorney buttons and no claim buttons on a public profile");
   await page.goto("https://site.test/profile?m=4");
   await page.waitForFunction(() => { const h = document.querySelector("#dela-claim .dela-host"); return h && h.shadowRoot.querySelector("#pp-card"); }, null, { timeout: 10000 });
