@@ -23,6 +23,28 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 107b · A smoother sign-up for new freelancers
+For: freelancers
+Where: Live (www.lawfecta.co), for every freelancer. No switch.
+
+Summary: New freelancers now go straight from the welcome email into Dela AI, and the profile Dela AI drafts for them is complete from the first try. These fixes come from a real sign-up by a team member and from two full test runs.
+
+What is new:
+- The link in the welcome email opens Dela AI (https://www.lawfecta.co/dela). Before, it opened the website's own account page (/account/contact). Members now never land on the website's account pages. The only website pages Dela AI still opens are the ones its own buttons point to: upgrading your plan, usage, your bookmarks, and writing community articles.
+- "Experience" is always filled after "Draft my profile" (Get started, step 1, https://www.lawfecta.co/dela?tab=start). Before, it could come back empty. Dela AI writes it from what you typed about your work. It never copies prices, contact details, links, client or case names, or health details into it.
+- Tools always go in "Tools you use", not in "Experience". When Dela AI drafts or rewrites your experience, a line or sentence that only lists tools (for example "Tools: Clio, Smokeball, Filevine." or "I use Clio and Microsoft 365.") is taken out of "Experience" and its tools are added to "Tools you use". This works with "Rewrite with Dela AI" too. Attorneys no longer see the same tools twice on your profile.
+- "Preview profile" (Profile page, top right, https://www.lawfecta.co/dela?tab=profile) now opens your profile exactly as attorneys see it, in one click. "Edit profile" takes you back.
+- While the Lawfecta Team checks your LinkedIn profile, your profile says "LinkedIn check in progress". The bar at the top of your preview says the check is with the Lawfecta Team and that attorneys find you in Talent once it has passed. Before, it said the check was "not completed".
+- The label "Not taking new work right now" shows only when you chose that yourself. Before, it showed on every profile still waiting for its LinkedIn check, even when the member was available.
+- Your first and last name carry over from sign-up, and a photo you upload on "Get started" is saved with your profile and shows on your public profile.
+
+Things to know:
+- Your photo and About text are added in Dela AI ("Get started", then the Profile page). If your website listing already has a photo and an About text, Dela AI takes them from there, and "Fill from my Lawfecta listing" still works.
+- Attorneys find you in Talent once your LinkedIn check has passed, usually within 2 business days.
+- On a phone, the Inbox shows as an envelope icon without the word "Inbox". That is on purpose, to save space.
+
+Help Center: "Get started in five short screens" and "Your profile and how attorneys see it" (freelancer articles). Both already describe the screens as they now work.
+
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
 Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.

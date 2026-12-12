@@ -7,6 +7,8 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+- 2026-12-12: the last ChatGPT test of step 107b passed 16 of 16 (Renata Salcedo, hello+fl107c-1212). One flaw inside a PASS fixed: a tools sentence at the end of an Experience line now moves to Tools you use (toolsOutOfExperience checks each sentence). Next: Michelle signs up with a new email.
+
 ## Step 112, 2026-12-10: promotions on the Profile and a Promotions tab, BUILT AND TESTED, NOT on the site (branch claude/cool-brown-xl1x9t)
 - Stacey 2026-12-10: freelancers and agencies need to add promotions from the Profile, and a Promotions tab on "Preview profile"; attorneys see the tab only when there is a promotion, freelancers always. Brief docs/briefs/step-112-promotions-on-profile.md (8 questions answered by Claude).
 - Built: "Your promotions" card under "Your articles" on the Profile (app/dela-app.js promotionsEditCard) with "Add a promotion on the Lawfecta website", "Manage my promotions", "See my promotions on my profile"; the profile page (shared/dela-core.js) has a "Promotions (n)" tab after Services, shown to attorneys and in "Preview as attorney" only with a current promotion, always to the member while editing. Promotions no longer repeat in the Services tab; the Overview's "See promotions" opens the new tab (it opened Services by mistake).
