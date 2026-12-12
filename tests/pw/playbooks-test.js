@@ -1317,6 +1317,8 @@ async function makeMember(bd, side, plan) {
             const docE = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' order by p.created_at desc limit 1"))[0].id;
             const apr = (await sql("select dela_pb_status((select id from people where bd_member_id = 2200), '" + docE + "', 'approve') r"))[0].r;
             ok(apr && apr.ok === true, "the test document is approved for this check: " + JSON.stringify(apr));
+            const av0 = (await sql("select state from feature_switches where key = 'approved_view'"))[0].state;
+            await sql("update feature_switches set state = 'everyone' where key = 'approved_view'; select 1");
             let viewer = false;
             const e = await open(browser, 2200, { width: 1500, height: 950 });
             await e.page.route("**/playbooks/get?*", async (route) => { const r = await route.fetch(); const j = await r.json(); if (viewer && j && j.role) { j.role = "viewer"; if (j.review) j.review.can_run = false; } await route.fulfill({ response: r, json: j }); });
@@ -1335,6 +1337,7 @@ async function makeMember(bd, side, plan) {
             const e3 = await lookE();
             ok(e3.only === "View only" && !e3.edit && !e3.bar && e3.typing === 0, "someone who can only read sees \"View only\" and no \"Edit\": " + JSON.stringify(e3));
             await e.ctx.close();
+            await sql("update feature_switches set state = '" + av0 + "' where key = 'approved_view'; select 1");
           }
         }
         void root;
