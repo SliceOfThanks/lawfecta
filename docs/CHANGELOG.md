@@ -23,6 +23,39 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-11 · Versions step 115, 116, 116b and 117 · One profile: your profile form and your public page always match, categories included
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: You now have one profile. What you save on the profile form in Dela AI shows on your public Lawfecta directory page, and what you change on your public page shows on the form. This entry covers four releases made the same day and describes how it works now. It replaces the separate entries for steps 115, 116, 116b and 117.
+
+What changed:
+- One save button. On your Profile page (https://www.lawfecta.co/dela?tab=profile), the dark red button at the bottom of the form reads "Save and update my directory listing". Every save updates your public directory page. The tick box "Also update my Lawfecta directory listing" and the choice "Save to DELA only" are gone, so a save can no longer stay hidden from attorneys and visitors. After a save, the "Directory listing" card at the right of the form says "Your listing is being updated." and then "Your listing was updated" with the date and time.
+- The form opens with what your public page shows. Empty boxes on the form are filled from your public page by themselves when you open Profile. You do not click anything.
+- Changes on your public page come into the form. If you edit a box on your public page, the form shows the new words the next time you open Profile, and a line at the top of the form reads "Updated from your public page:" with the names of the boxes.
+- Clearing a box clears it on your public page. Empty a box on the form, click "Save and update my directory listing", and it is cleared on your public page too. Before, you had to ask the Lawfecta Team.
+- Categories match too (freelancers and agencies). On Profile, click "Services & skills" and find the line "Lawfecta categories". It holds the sub categories and sub sub categories from your public page. Add or remove a category, save, and your public page gets the same categories with the top category above your first pick. The first time, the categories from your public page are added to the ones on your form, so nothing is lost. Remove any you do not want and save.
+- Sign-up keeps your public page up to date. In "Get started", each screen you finish with "Continue" is saved and sent to your public page.
+- "Fill from my Lawfecta listing" is still on the form, in the "Basics" section under the note that starts "Your profile is public:". It copies details from your public page into empty boxes only. Nothing is saved until you save.
+
+Why it helps: you type your details once, and attorneys always see what you last saved.
+
+Things to know:
+- A change shows in the other place only after you save it.
+- Nothing on anyone's public page was changed by these releases. Your page changes the next time you save your profile.
+- Bold text and pictures you add on the form stay on the form. Your public page shows the words. If you change your About, Experience or Education on your public page, the form takes the new words, and the bold text and pictures in that box are replaced by them.
+- Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens. Never put ID numbers, account numbers, health details or passwords in your profile.
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are never shown on your public page.
+- A public page with no categories never empties the categories on your form. Removing every category on the form does not empty your public page. Ask the Lawfecta Team in Help if you want no categories at all.
+- Your public page shows one top category: the one above your first pick.
+- Attorneys have no categories on their profile.
+- Your photo follows its own rules and is not changed by this.
+- If you have both an Attorney workspace and a Freelancer workspace, only the workspace your website plan belongs to updates the public page. The other one says so, and its button reads "Save".
+- Your profile is public. Do not include confidential client information, client names or case details.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (new), and "Services and prices that win work" and "Get started in five short screens" (updated). Open Help at https://www.lawfecta.co/dela?tab=help and search for the title.
+
 ## 2026-12-11 · Version step 117 · Your categories now match between your profile form and your public page
 For: freelancers and agencies
 Where: Live (www.lawfecta.co)
