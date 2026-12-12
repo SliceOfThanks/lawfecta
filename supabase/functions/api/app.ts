@@ -390,7 +390,10 @@ async function me(ctx: Ctx) {
 async function setSide(ctx: Ctx) {
   const s = await member(ctx);
   const side = need(str(ctx.body.side, 20));
-  const r = await rpc<Record<string, unknown>>(ctx, "dela_session_set_side", { p_session: s.session_id, p_side: side });
+  const r = await rpc<Record<string, any>>(ctx, "dela_session_set_side", { p_session: s.session_id, p_side: side });
+  // Checks of 2026-12-12: after a click on "Attorney" or "Freelancer" the page notice was the older text, which
+  // forbids client names, while the message box said they are fine. The notice follows the same rule as at sign-in.
+  if (r?.ok && r.me) r.me.notice = await pageNotice(ctx, r.me);
   return json(ctx, r, r?.ok ? 200 : 400);
 }
 
@@ -1876,7 +1879,15 @@ async function pbGet(ctx: Ctx) {
     r.table_max = { cols: TABLE_MAX_COLS, rows: TABLE_MAX_ROWS };
     if (r.editor_v2 && dela_rank(r.role) >= 3) {
       const w = await rpc<Record<string, any> | null>(ctx, "dela_pb_working_get", { p_person: s.person_id, p_id: id }).catch(() => null);
-      if (w && isDoc(w.body)) r.working = { base_version: w.base_version, updated_at: w.updated_at, stale: !!w.stale, body: normalizeDoc(w.body) };
+      if (w && isDoc(w.body)) {
+        r.working = { base_version: w.base_version, updated_at: w.updated_at, stale: !!w.stale, body: normalizeDoc(w.body) };
+        // Written for an older version and holding only that version's words: nothing of the member's own is in it
+        if (w.stale && isDoc(r.body)) {
+          const old = await rpc<Record<string, any> | null>(ctx, "dela_pb_version", { p_person: s.person_id, p_id: id, p_version: w.base_version }).catch(() => null);
+          const ob = old?.body ?? old?.version?.body;
+          if (sameDoc(withoutImages(r.working.body), withoutImages(normalizeDoc(r.body))) || (isDoc(ob) && sameDoc(withoutImages(r.working.body), withoutImages(normalizeDoc(ob))))) r.working.same = true;
+        }
+      }
     }
     // Phase 4 part A: the approved version, read-only, as gigs and exports use it
     if (r.playbook.approved_version && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "approved_view", p_person: s.person_id })) r.approved = await approvedView(ctx, s, r);
@@ -2017,6 +2028,12 @@ async function pbWorking(ctx: Ctx) {
   if (!prev?.ok) return json(ctx, prev);
   if (dela_rank(prev.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   const prep = await docPrepare(ctx, await docFirm(ctx, s), ctx.body.body, isDoc(prev.body) ? normalizeDoc(prev.body) : null, prev.playbook.org_id);
+  // A working copy that says what the saved version says holds nothing: it is not kept (check of 2026-12-12)
+  if (int(ctx.body.base_version) === prev.playbook.version && isDoc(prev.body) && sameDoc(withoutImages(prep.body), withoutImages(normalizeDoc(prev.body)))
+    && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_v2", p_person: s.person_id }).catch(() => false) === true) {
+    await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: id });
+    return json(ctx, { ok: true, current_version: prev.playbook.version, stale: false, saved_at: new Date().toISOString(), cleared: true, check: prep.check, notices: prep.notices });
+  }
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_working_set", { p_person: s.person_id, p_id: id, p_base: int(ctx.body.base_version) ?? -1, p_body: prep.body });
   return json(ctx, r?.ok ? { ...r, check: prep.check, notices: prep.notices } : r);
 }
@@ -2146,6 +2163,10 @@ async function pbDecide(ctx: Ctx) {
     const prep = await docPrepare(ctx, firm, nb, base, sg.playbook_id ? await rpc<string | null>(ctx, "dela_pb_org", { p_id: sg.playbook_id }) : null);
     const r = await rpc<Record<string, any>>(ctx, "dela_pb_decide", { p_person: s.person_id, p_suggestion: sid, p_accept: true, p_body: prep.body, p_meta: prep.meta, p_note: str(ctx.body.note, 500) });
     if (r?.ok && sg.playbook_id) await rpc(ctx, "dela_doc_apply", { p_id: sg.playbook_id, p: { ...prep.doc, person_id: s.person_id, what_changed: "Accepted a suggestion. " + prep.doc.what_changed } });
+    // Check of 2026-12-12: the decider's working copy was written for the version before this one. Left in place, it
+    // came back as "unsaved changes" and the next save put the old wording over the accepted one. The browser refuses
+    // "Accept" while real typing waits, so nothing a member typed is lost here.
+    if (r?.ok && sg.playbook_id) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: sg.playbook_id }).catch(() => null);
     return json(ctx, { ...r, check: prep.check });
   }
   let body: Body | null = null;

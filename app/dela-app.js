@@ -18292,7 +18292,9 @@
       lib.wantPanel = "";
       // What this member typed before and never saved as a version comes back
       var w = lib.pb.working;
-      if (w && w.body && can(3)) {
+      // Check of 2026-12-12: a working copy written for an older version that holds nothing of its own (the server
+      // marks it "same") is not put back, or it would undo what was saved since
+      if (w && w.body && can(3) && !w.same) {
         lib.doc = JSON.parse(JSON.stringify(w.body)); lib.doc._id = key;
         lib.dp.kept = dpJson(); lib.dp.restored = w.updated_at; lib.dp.stale = !!w.stale;
         if (lib.dp.kept === lib.dp.base) lib.dp.restored = null;
@@ -18645,12 +18647,14 @@
   function fmtSel() { var r = dwRoot(); return r.getSelection ? r.getSelection() : document.getSelection(); }
   function fmtPlace() {
     if (!fmtBar || !fmtFor || !fmtFor.isConnected) return;
+    // Check of 2026-12-12: with the workspace on, the bar sits in the bar above the document and is not moved about
+    if (fmtBar.classList.contains("docked")) return;
     var b = fmtFor.getBoundingClientRect();
     fmtBar.style.visibility = b.bottom < 0 || b.top > window.innerHeight ? "hidden" : "";
     fmtBar.style.left = Math.max(8, Math.min(Math.max(b.left, b.right - fmtBar.offsetWidth), window.innerWidth - fmtBar.offsetWidth - 8)) + "px";
     fmtBar.style.top = Math.max(8, b.top - fmtBar.offsetHeight - 6) + "px";
   }
-  function fmtHide() { var done = fmtDone; if (fmtBar && fmtBar.parentNode) fmtBar.parentNode.removeChild(fmtBar); fmtBar = null; fmtFor = null; fmtRange = null; fmtDone = null; if (done) done(); }
+  function fmtHide() { var done = fmtDone; if (fmtBar && fmtBar.parentNode) { fmtBar.parentNode.classList.remove("has-fmt", "has-fmt-undo"); fmtBar.parentNode.removeChild(fmtBar); } fmtBar = null; fmtFor = null; fmtRange = null; fmtDone = null; if (done) done(); }
   function fmtShow(el, multi, sync, done) {
     if (fmtFor === el && fmtBar) return;
     fmtHide();
@@ -18865,8 +18869,14 @@
       if (trow && tform && tform.style.display === "none" && link.style.display === "none" && (!vform || vform.style.display === "none")) { var inT = !!(fmtCellAt && fmtCellAt()); if ((trow.style.display !== "none") !== inT) { trow.style.display = inT ? "" : "none"; fmtPlace(); } }
     };
     fmtBar.addEventListener("focusout", function () { setTimeout(function () { var a = dwRoot().activeElement; if (fmtBar && a !== el && !el.contains(a) && !fmtBar.contains(a)) fmtHide(); }, 0); });
-    app.appendChild(fmtBar);
-    fmtPlace();
+    // One formatting bar (check of 2026-12-12: two showed at once). With the workspace on, these buttons take the
+    // place of the short set in the bar above the document while the cursor is in this text.
+    var dock = ewOn() && libEl ? libEl.querySelector("#ew-toolbar") : null;
+    if (dock && libEl.contains(el)) {
+      fmtBar.classList.add("docked"); dock.classList.add("has-fmt");
+      if (fmtBar.querySelector('button[aria-label="Undo"]')) dock.classList.add("has-fmt-undo");
+      dock.insertBefore(fmtBar, dock.firstChild);
+    } else { app.appendChild(fmtBar); fmtPlace(); }
   }
   window.addEventListener("scroll", fmtPlace, true);
   window.addEventListener("resize", fmtPlace);
@@ -19456,7 +19466,8 @@
     var more = h("button", { class: "ghost small" + (lib.view !== "read" || s.panel === "details" ? " on" : ""), type: "button", id: "ew-more", "aria-haspopup": "menu", "aria-expanded": "false" }, "More");
     var shut = function () { menu.style.display = "none"; more.setAttribute("aria-expanded", "false"); };
     var item = function (label, fn, on) { return h("button", { class: "ew-menu-i" + (on ? " on" : ""), type: "button", role: "menuitem", onclick: function () { shut(); fn(); } }, label); };
-    var go = function (to) { return function () { if (to === lib.view) return; dpThen(function () { lib.view = to; drawDocument(); window.scrollTo(0, 0); }); }; };
+    // Typing is saved as a version on the way: the document is then read again, so "Versions" and the header agree
+    var go = function (to) { return function () { if (to === lib.view) return; var was = dpDirty(); dpThen(function () { if (was) { lib.doc = null; lib.dp = null; openPlaybook(P.id, to); return; } lib.view = to; drawDocument(); window.scrollTo(0, 0); }); }; };
     if (lib.view !== "read") menu.appendChild(item("Document", go("read")));
     if (AV && !inUse) menu.appendChild(item("Approved version", go("approved"), lib.view === "approved"));
     menu.appendChild(item("Comments (" + lib.pb.comments.filter(function (c) { return !c.resolved; }).length + ")", go("comments"), lib.view === "comments"));
@@ -19495,13 +19506,13 @@
       b.addEventListener("click", fn);
       return b;
     };
-    return h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" },
+    return h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("span", { class: "ew-tb-static" },
       btn("B", "Bold", function () { run("bold"); }, "b"), btn("I", "Italic", function () { run("italic"); }, "i"), btn("U", "Underline", function () { run("underline"); }, "u"),
       h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
       btn("• List", "Bulleted list", function () { run("insertUnorderedList"); }),
       btn("Link", "Link the chosen words", function () { var el = target(); if (!el || !el.classList.contains("rich")) { say("Choose the words to link in one of the longer text boxes first."); return; } if (fmtBar && fmtBar.openLink) fmtBar.openLink(); else say("Choose the words to link first."); }),
-      h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
-      btn("Undo", "Undo", function () { run("undo"); }));
+      h("span", { class: "ew-tb-gap", "aria-hidden": "true" })),
+      h("span", { class: "ew-tb-undo" }, btn("Undo", "Undo", function () { run("undo"); })));
   }
   function drawDocument2() {
     var P = lib.pb.playbook, s = dpState(), d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
@@ -19564,7 +19575,8 @@
       return h("button", { role: "tab", "aria-selected": String(lib.view === v[0]), onclick: function () {
         var to = v[0];
         if (to === lib.view) return;
-        dpThen(function () { lib.view = to; drawDocument(); window.scrollTo(0, 0); });
+        var was = dpDirty();
+        dpThen(function () { if (was) { lib.doc = null; lib.dp = null; openPlaybook(P.id, to); return; } lib.view = to; drawDocument(); window.scrollTo(0, 0); });
       } }, v[1]);
     })));
     var area = h("div");
@@ -20523,7 +20535,13 @@
     all(true);
     // What was typed is kept as the working copy first, so the reload after "Reject" brings it back
     (dpDirty() ? dpKeep() : Promise.resolve()).then(function () { return api.post("/playbooks/decide", { suggestion_id: id, accept: accept }); }).then(okOr)
-      .then(function () { lib.sgBusy = false; lib.doc = null; lib.dp = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
+      .then(function () {
+        // Check of 2026-12-12: "Rejected" showed while the card was still on the page. Its cards and outline marks go first.
+        [].forEach.call(libEl.querySelectorAll('.ew-sg[id^="ew-sg-' + id + '-"]'), function (c) { var sec = c.parentNode; c.remove(); if (sec && !sec.querySelector(".ew-sg")) sec.removeAttribute("data-sg"); });
+        [].forEach.call(libEl.querySelectorAll("#sg-item-" + id), function (c) { c.remove(); });
+        if (!libEl.querySelector(".dp-page .ew-sg")) [].forEach.call(libEl.querySelectorAll("#ew-outline .ew-flag-sg"), function (f) { f.remove(); });
+        lib.sgBusy = false; lib.doc = null; lib.dp = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected");
+      })
       .catch(function (e) { lib.sgBusy = false; all(false); pbFail(e); });
   }
 

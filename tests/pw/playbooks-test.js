@@ -1038,7 +1038,10 @@ async function makeMember(bd, side, plan) {
           const timing11 = dela(s.page).getByRole("textbox", { name: "Timing", exact: true });
           await timing11.click();
           await s.page.keyboard.press("Control+A");
-          await dela(s.page).locator("#ew-toolbar button[aria-label='Bold']").click();
+          // Check of 2026-12-12: one formatting bar. With the cursor in a long text, the fuller set of buttons sits in the bar above the document
+          st = await inShadow(s.page, (r) => ({ bars: r.querySelectorAll(".dp-fmt").length, docked: !!r.querySelector("#ew-toolbar .dp-fmt.docked"), short: r.querySelector("#ew-toolbar .ew-tb-static").offsetParent !== null }));
+          ok(st.bars === 1 && st.docked && !st.short, "with the cursor in a text there is one formatting bar, above the document: " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-toolbar .dp-fmt button[aria-label='Bold']").click();
           let bold11 = 0;
           for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
           st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
@@ -1049,6 +1052,49 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-back").click();
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
           ok(await inShadow(s.page, (r) => (r.querySelector("#ew-saved") || {}).textContent) === "Saved", "the pill still reads \"Saved\" after a visit to \"Activity\" and back");
+          // ---- Check of 2026-12-12 (steps 17, 19, 20): an accepted suggestion was undone by an old working copy ----
+          const wk = async () => (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "'"))[0].n;
+          const cur9 = async () => (await sql("select current_version v from playbooks where id = '" + D9.id + "'"))[0].v;
+          const timing12 = dela(s.page).getByRole("textbox", { name: "Timing", exact: true });
+          const boldBtn = dela(s.page).locator("#ew-toolbar .dp-fmt button[aria-label='Bold']");
+          // Bold off (the saved version has it bold), then on again: the page reads as the saved version, so no working copy is kept
+          await timing12.click(); await s.page.keyboard.press("Control+A"); await boldBtn.click();
+          for (let i = 0; i < 40 && await wk() === 0; i++) await s.page.waitForTimeout(250);
+          ok(await wk() === 1, "a change to the text is kept as a working copy");
+          await s.page.keyboard.press("Control+A"); await boldBtn.click();
+          for (let i = 0; i < 40 && await wk() === 1; i++) await s.page.waitForTimeout(250);
+          ok(await wk() === 0, "when the text reads as the saved version again, no working copy is left behind");
+          const ask12 = async (words) => {
+            await dela(s.page).locator("#ew-tab-chat").click();
+            await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill(words);
+            await dela(s.page).locator("#ew-askbody button", { hasText: "Send" }).click();
+            await dela(s.page).locator(".dp-page .ew-sg").first().waitFor({ timeout: 30000 });
+            return (await sql("select id from playbook_suggestions where playbook_id = '" + D9.id + "' and status = 'open' order by created_at desc limit 1"))[0].id;
+          };
+          const sgA = await ask12("Please add a welcome email step");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + sgA + "'][data-do='reject']").first().click();
+          await waitFor(s.page, "Rejected", 15000);
+          st = await inShadow(s.page, (r) => ({ cards: r.querySelectorAll(".dp-page .ew-sg").length, flags: r.querySelectorAll("#ew-outline .ew-flag-sg").length }));
+          ok(st.cards === 0 && st.flags === 0, "when \"Rejected\" shows, the card and the outline marks are gone: " + JSON.stringify(st));
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          const v12 = await cur9();
+          const sgB = await ask12("Please add a welcome email step");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + sgB + "'][data-do='accept']").first().click();
+          await waitFor(s.page, "Nothing was approved.", 15000);
+          for (let i = 0; i < 40 && await status(sgB) === "open"; i++) await s.page.waitForTimeout(250);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          await s.page.waitForTimeout(1500);
+          st = await inShadow(s.page, (r) => ({ words: r.querySelector(".dp-page").innerText.includes("Send the welcome email."), stale: (r.querySelector("#dp-stale") || { textContent: "" }).textContent, sub: r.querySelector("#dp-id").textContent }));
+          ok(await cur9() === v12 + 1 && await wk() === 0 && st.words && !st.stale.includes("newer version") && st.sub.endsWith("Version " + (v12 + 1)),
+            "after \"Accept\" the document holds the accepted words, exactly one version was added, and nothing says a newer version was saved: " + JSON.stringify({ v: await cur9(), was: v12, wk: await wk(), ...st }));
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
+          await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ sub: r.querySelector("#dp-id").textContent, list: r.textContent.includes("Version " + r.querySelector("#dp-id").textContent.split("Version ").pop()) }));
+          ok(await cur9() === v12 + 1 && st.sub.endsWith("Version " + (v12 + 1)) && st.list, "\"Versions\" lists the same newest version the header names, and opening it saved nothing more: " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok((await inShadow(s.page, (r) => r.querySelector(".dp-page").innerText)).includes("Send the welcome email."), "the accepted words are still there after a visit to \"Versions\"");
           await s.ctx.close();
           // Switch off: the old screen, with its row of tabs and no new header
           await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");

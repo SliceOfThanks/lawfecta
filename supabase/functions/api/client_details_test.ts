@@ -138,6 +138,9 @@ Deno.test("the page notice follows the rule", async () => {
   await setSwitch("everyone");
   const on = String((await call("GET", "/me", att.token)).body.me.notice);
   assert(on.includes("government ID numbers") && !on.includes("client names"), on);
+  // Checks of 2026-12-12: the notice was the older text again after a click on "Attorney" or "Freelancer"
+  const sw = (await call("POST", "/me/side", att.token, { side: "attorney" })).body;
+  assert(sw.ok && String(sw.me.notice).includes("government ID numbers") && !String(sw.me.notice).includes("client names"), JSON.stringify(sw).slice(0, 300));
 });
 
 // Fix (AI review 0.10.0, security 1): "Continue" remembered for a conversation skips only the client-details reminder

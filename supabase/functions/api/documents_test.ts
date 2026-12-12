@@ -519,6 +519,30 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   // Throwing it away
   assertEquals((await call("POST", "/playbooks/working/discard", att.token, { id: sop })).body.ok, true);
   assertEquals((await get()).working, undefined);
+  // Check of 2026-12-12 (an accepted suggestion was undone by an old working copy):
+  // 1. typing that ends as the saved version's own words is not kept as a working copy
+  const now1 = await get();
+  await call("POST", "/playbooks/working", att.token, { id: sop, base_version: now1.playbook.version, body: { ...now1.body, purpose: "Made bold, then plain again." } });
+  assert((await get()).working, "something typed is kept");
+  const back = (await call("POST", "/playbooks/working", att.token, { id: sop, base_version: now1.playbook.version, body: now1.body })).body;
+  assertEquals([back.ok, back.cleared, back.stale], [true, true, false], JSON.stringify(back));
+  assertEquals((await get()).working, undefined, "a working copy that says what the saved version says is not kept");
+  // 2. accepting a suggestion clears the decider's working copy, so it cannot come back over the accepted words
+  await pool.query("insert into playbook_working (playbook_id, person_id, base_version, body) values ($1, $2, $3, $4)", [sop, att.id, now1.playbook.version, JSON.stringify(now1.body)]);
+  const sg = (await pool.query("select dela_pb_suggest($1::jsonb) r", [JSON.stringify({ person_id: att.id, id: sop, kind: "ai", note: "New purpose", proposed: { ...now1.body, purpose: "The accepted purpose, with nothing left open." } })])).rows[0].r;
+  assertEquals(sg.ok, true, JSON.stringify(sg));
+  const acc = (await call("POST", "/playbooks/decide", att.token, { suggestion_id: sg.suggestion_id, accept: true })).body;
+  assertEquals(acc.ok, true, JSON.stringify(acc));
+  const now2 = await get();
+  assertEquals([now2.playbook.version, now2.working], [now1.playbook.version + 1, undefined], "after \"Accept\" there is one new version and no working copy");
+  assert(now2.body.purpose.startsWith("The accepted purpose"), now2.body.purpose);
+  // 3. a working copy left from an older version that holds only that version's words is marked, so the page does not put it back
+  await pool.query("insert into playbook_working (playbook_id, person_id, base_version, body) values ($1, $2, $3, $4)", [sop, att.id, now1.playbook.version, JSON.stringify(now1.body)]);
+  const now3 = await get();
+  assertEquals([now3.working?.stale, now3.working?.same], [true, true], "an old working copy with nothing of its own is marked as the same");
+  await pool.query("update playbook_working set body = $3 where playbook_id = $1 and person_id = $2", [sop, att.id, JSON.stringify({ ...now1.body, scope: "Typed by the member on the old version." })]);
+  assertEquals((await get()).working?.same, undefined, "an old working copy with the member's own words is still given back");
+  await call("POST", "/playbooks/working/discard", att.token, { id: sop });
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });
 

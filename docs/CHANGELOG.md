@@ -23,6 +23,26 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 119e fixes · An accepted suggested edit now stays in the document, and the document page has one formatting bar
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: Five fixes to the new document page in the Library, found in the check of 2026-12-12. The most important one: after you click "Accept" on a suggested edit from Dela AI, the new wording stays in the document and exactly one new draft version is saved.
+
+What is new:
+- An accepted suggested edit stays. Before, if you had changed some text and changed it back earlier (for example made words bold and then plain again), the page could put the old wording back after "Accept", show a notice that someone saved a newer version, and save one more version with the old wording when you opened "Versions". Now "Accept" saves one new draft version with the new wording, and nothing puts the old wording back. Page: the Library (https://www.lawfecta.co/dela?tab=library), open a document, then the card "Dela AI suggested edit" under the section it changes.
+- The header and the "Versions" page name the same version. When you open "More", then "Versions" or "Activity", the list is loaded fresh, so the newest version in the list is the one the header shows under the title.
+- A suggested edit card disappears at once. When the message "Rejected" or "Accepted. A new draft version was saved. Nothing was approved." shows, the card is already gone from the document, the outline no longer says "Suggested edit" for that section, and the "Review" tab no longer lists it.
+- One formatting bar. While your cursor is in a longer text, the extra buttons (headings, numbered list, table, picture, video) now show inside the bar above the document. The second small bar that floated over the text is gone on this page.
+- One notice about what not to enter. After switching between the "Attorney" and "Freelancer" workspaces, the blue notice at the top of the page could show older wording that told you not to enter client names, while the message box said client names are fine. The notice now always matches: client names and case facts are fine, and SSNs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords are never entered.
+
+Things to know:
+- Nothing you typed is discarded: "Accept" is still refused while you have unsaved changes on the page, with a message that says why.
+- Accepting a suggested edit still approves nothing. Approval stays its own step.
+- No plan, limit or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" (unchanged; Help, https://www.lawfecta.co/dela?tab=help). It shows in Dela AI's Help Center once its switch is on.
+
 ## 2026-12-12 · Version step 119e · The document page has a new look: a header with a "More" menu, a formatting bar, short suggested edit cards and the review score
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
