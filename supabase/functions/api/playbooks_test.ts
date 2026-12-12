@@ -1,7 +1,7 @@
 // Step 2 API tests: build a playbook with the AI, fill it in, chat changes as suggestions, comments, exports, team, Scribe import.
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
-import { BUILD_PARTS, readBuild } from "./lib/ai/ask.ts";
+import { BUILD_PARTS, BUILD_QUESTIONS, readBuild, settleBuild, wantsPlaybook } from "./lib/ai/ask.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
@@ -48,6 +48,16 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     // Ask DELA with the workspace on (step 45) answers in plain text, sometimes ending with its one question
     if (system.includes("QUESTION: the one question")) {
       if (user.includes("list the tasks")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is what a freelancer could take.\n\nTASK: DELEGATE | " + planTitle + " | 1 | Run the conflict search | Search the firm's records and report the hits.\nTASK: DELEGATE | " + planTitle + " | 2 | Approve the letter | Sign off on the engagement letter.\nTASK: DELEGATE | " + planTitle + " | 99 | A step that does not exist | Nothing.\nTASK: DELEGATE | Some other firm's manual | 1 | Not attached | Nothing.\nTASK: KEEP | " + planTitle + " | 1 | Said twice | Nothing.\nTASK: REMOVE | " + planTitle + " | 3 | Bad kind | Nothing.\n\nQUESTION: Who files the letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      // Step 118a fix (check of 2026-12-11): answers shaped like the real model's. The first answer has no PLAYBOOK
+      // line and asks in its text; asked once more, it adds the line but still writes its question twice in the text.
+      const before = String(body.messages.at(-3)?.content ?? "");
+      if (user.includes("left out the PLAYBOOK line")) {
+        if (before.includes("our intake playbook")) return Response.json({ model: body.model, choices: [{ message: { content: "You take the call and open the matter in Clio. Who answers the call? Who answers the phone first?\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, tools | NA: none | OFFER: none | READY: no" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+        return Response.json({ model: body.model, choices: [{ message: { content: "Still no line." } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      }
+      if (user.includes("our intake playbook") || user.includes("no line twice")) return Response.json({ model: body.model, choices: [{ message: { content: "You take the call and open the matter in Clio. Who answers the call? Who answers the phone first?" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      // The second answer of the check: parts are missing, two things "to check" are named, and nothing is asked
+      if (user.includes("still checking")) return Response.json({ model: body.model, choices: [{ message: { content: "I can build this now. I would still check the deadlines and what goes wrong today.\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, steps, roles, tools, attorney | NA: done | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       // Step 118a: building a playbook. The answer says what DELA has so far in one PLAYBOOK line.
       if (user.includes("write down how we")) return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | SOP | HAVE: trigger, Steps, made up, tools | OFFER: record, screenshots, fax\nPLAYBOOK: A second line | sop | HAVE: done\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       if (user.includes("that covers it")) return Response.json({ model: body.model, choices: [{ message: { content: "I have what a complete playbook needs. Click \"Generate playbook now\".\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, roles, tools, timing, attorney, done, problems | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
@@ -726,8 +736,29 @@ Deno.test("step 118a: the PLAYBOOK line is read in code, from fixed lists only",
   assertEquals([r.build!.title, r.build!.type, r.build!.have, r.build!.offer], ["Closing a matter", "workflow", ["trigger", "steps", "attorney"], ["record", "help_link"]], "names outside the lists are dropped");
   assertEquals([...r.build!.have, ...r.build!.missing].sort(), [...BUILD_PARTS].sort(), "every part is either there or missing, never both");
   assertEquals(readBuild("Hello.\nPLAYBOOK: | sop | HAVE: steps").build, null, "no title, no card");
-  assertEquals(readBuild("PLAYBOOK: Intake | essay | HAVE: none | OFFER: none").build, { title: "Intake", type: "sop", have: [], missing: [...BUILD_PARTS], offer: [] }, "an unknown type is an SOP");
+  assertEquals(readBuild("PLAYBOOK: Intake | essay | HAVE: none | OFFER: none").build, { title: "Intake", type: "sop", have: [], missing: [...BUILD_PARTS], offer: [], na: [], ready: false }, "an unknown type is an SOP");
   assertEquals(readBuild("Just an answer.").build, null);
+});
+
+Deno.test("step 118a fix: a loose answer still ends with exactly one question, and a ready playbook asks nothing", () => {
+  const b = (line: string) => readBuild(line).build!;
+  // Parts that do not fit are neither there nor missing; a part cannot be both
+  const na = b("PLAYBOOK: Newsletter | sop | HAVE: steps, tools | NA: timing, attorney, steps | OFFER: none | READY: no");
+  assertEquals([na.have, na.na, na.missing, na.ready], [["steps", "tools"], ["timing", "attorney"], ["trigger", "roles", "done", "problems"], false]);
+  assertEquals(b("PLAYBOOK: Newsletter | sop | HAVE: steps | READY: Yes").ready, true);
+  // The question was written in the text, twice, and not on its line: the last one is the question, once
+  const twice = settleBuild("You take the call. Who answers the call? Who answers the phone first?", na, null);
+  assertEquals(twice, { text: "You take the call.\n\nWho answers the phone first?", ask: { question: "Who answers the phone first?", choices: [] } });
+  // The question is on its line and also in the text: it shows once
+  const both = readAsk("You take the call. Who answers the phone first?\n\nQUESTION: Who answers the phone first?\nCHOICES: Reception | A paralegal");
+  assertEquals(settleBuild(both.text, na, both.ask), { text: "You take the call.\n\nWho answers the phone first?", ask: { question: "Who answers the phone first?", choices: ["Reception", "A paralegal"] } });
+  // Parts are missing and nothing is asked: the plain question for the first missing part
+  assertEquals(settleBuild("I can build this now.", na, null), { text: "I can build this now.\n\n" + BUILD_QUESTIONS.trigger, ask: { question: BUILD_QUESTIONS.trigger, choices: [] } });
+  assertEquals(Object.keys(BUILD_QUESTIONS).sort(), [...BUILD_PARTS].sort(), "one question for every part");
+  // Ready, or nothing missing: nothing is added and the text stays as written
+  assertEquals(settleBuild("Click \"Generate playbook now\".", { ...na, ready: true }, null), { text: "Click \"Generate playbook now\".", ask: null });
+  assertEquals(settleBuild("All there.", { ...na, missing: [] }, null), { text: "All there.", ask: null });
+  assertEquals([wantsPlaybook("Help me with our intake playbook"), wantsPlaybook("Write down how we close a matter"), wantsPlaybook("What is the fee?")], [true, true, false]);
 });
 
 Deno.test("step 118a: Dela AI asks about what is missing, the question is free up to the limits, and the switch keeps it off", async () => {
@@ -756,7 +787,7 @@ Deno.test("step 118a: Dela AI asks about what is missing, the question is free u
   assertEquals((await pool.query("select count(*)::int n from ai_free_questions where person_id = $1 and chat_id = $2", [owner.id, r.body.chat_id])).rows[0].n, 1, "the free question is one row for this chat");
   // The same request again keeps its claim; another member's chat cannot be claimed; a claim never changes
   assertEquals((await pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, 'c118-1') a, dela_ai_free_question_claim($3, 'attorney', $2, 'x') b", [owner.id, r.body.chat_id, outsider.id])).rows[0], { a: true, b: false });
-  assertEquals((await pool.query("select count(*)::int n from ai_free_questions")).rows[0].n, 1);
+  assertEquals((await pool.query("select count(*)::int n from ai_free_questions where chat_id = $1", [r.body.chat_id])).rows[0].n, 1);
   // AI review issue 51: another member who repeats the owner's own request gets no claim
   assertEquals((await pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, 'c118-1') b", [outsider.id, r.body.chat_id])).rows[0].b, false, "a repeated request is free only for the chat's own member");
   // Messages sent at the same moment: with one free question left this month, exactly one of six claims gets it
@@ -765,7 +796,7 @@ Deno.test("step 118a: Dela AI asks about what is missing, the question is free u
   try {
     const six = await Promise.all([1, 2, 3, 4, 5, 6].map((i) => pool.query("select dela_ai_free_question_claim($1, 'attorney', $2, $3) a", [owner.id, r.body.chat_id, "race-" + i])));
     assertEquals(six.filter((x: { rows: { a: boolean }[] }) => x.rows[0].a === true).length, 1, "six claims at once take the one free question that is left, once");
-    assertEquals((await pool.query("select count(*)::int n from ai_free_questions")).rows[0].n, 2);
+    assertEquals((await pool.query("select count(*)::int n from ai_free_questions where chat_id = $1", [r.body.chat_id])).rows[0].n, 2);
   } finally { await pool.query("update settings set value = $1::jsonb where key = 'ai.conversation.free_questions_per_month'", [JSON.stringify(month0)]); }
   let frozen = false;
   try { await pool.query("delete from ai_free_questions"); } catch { frozen = true; }
@@ -810,6 +841,36 @@ Deno.test("step 118a: Dela AI asks about what is missing, the question is free u
 
   // "Generate playbook now" itself (one draft from two clicks, linked to its chat, the firm profile asked first) is
   // proven in the browser test tests/pw/playbooks-test.js, where the stand-in AI writes to the document standard.
+  await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
+});
+
+Deno.test("step 118a fix: the first answer builds the playbook and its question is free, also when the model is loose with the form", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation')");
+  await pool.query("update settings set value = '60'::jsonb where key = 'ai.conversation.free_questions_per_month'");
+  const used = async () => (await pool.query("select coalesce(sum(used),0)::int u from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [owner.id])).rows[0].u;
+  // Check steps 3, 4 and 5: no PLAYBOOK line and the question twice in the text. Dela AI is asked once more, unseen.
+  const u0 = await used(), n0 = sent.length;
+  const r = await call("POST", "/ai/chat/send", owner.token, { content: "Help me write our intake playbook.", request_id: "c118f-1" });
+  assertEquals(r.body.ok, true, JSON.stringify(r.body));
+  assertEquals(sent.length - n0, 2, "one more try, with the reminder");
+  assert(String(sent.at(-1).messages[0].content).trimEnd().endsWith("CHOICES: The attorney | A paralegal | A legal assistant"), "the form is the last thing the model reads");
+  assertEquals([r.body.reply.meta.build.title, r.body.reply.meta.build.have, r.body.reply.meta.free, r.body.reply.meta.ask], ["Client intake", ["trigger", "tools"], true, true], JSON.stringify(r.body.reply.meta));
+  assertEquals(r.body.reply.content, "You take the call and open the matter in Clio.\n\nWho answers the phone first?", "the question shows once");
+  assertEquals(r.body.ask, { question: "Who answers the phone first?", choices: [] });
+  assertEquals((await used()) - u0, 0, "the first clarifying question uses no Dela AI action");
+  // Check steps 8 and 10: parts are missing and the answer asks nothing. The question for the first missing part that fits is added, free.
+  const s2 = await call("POST", "/ai/chat/send", owner.token, { content: "Reception answers. I am still checking the rest.", request_id: "c118f-2", chat_id: r.body.chat_id, building: true });
+  assertEquals([s2.body.ask, s2.body.reply.meta.free, s2.body.reply.meta.build.na], [{ question: BUILD_QUESTIONS.timing, choices: [] }, true, ["done"]], JSON.stringify(s2.body));
+  assert(s2.body.reply.content.endsWith(BUILD_QUESTIONS.timing));
+  assertEquals((await used()) - u0, 0, "two questions, no Dela AI action used");
+  // The second try also has no line: the first answer stands as written and counts as one action, once
+  const n1 = sent.length;
+  const s3 = await call("POST", "/ai/chat/send", owner.token, { content: "A checklist please, no line twice.", request_id: "c118f-3" });
+  assertEquals([s3.body.ok, sent.length - n1, s3.body.reply.meta.build, s3.body.reply.content.includes("Who answers the call?"), (await used()) - u0], [true, 2, undefined, true, 1]);
+  // A message that is not about a playbook is never asked twice
+  const n2 = sent.length;
+  await call("POST", "/ai/chat/send", owner.token, { content: "What is a retainer?", request_id: "c118f-4" });
+  assertEquals(sent.length - n2, 1);
   await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
 });
 

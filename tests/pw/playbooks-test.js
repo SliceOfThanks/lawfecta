@@ -676,6 +676,22 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#aw-gen").click();
         t = await waitFor(s.page, "Your firm profile for documents", 20000);
         ok((await sql("select count(*)::int n from playbooks"))[0].n === nA, "with no firm profile yet, \"Generate playbook now\" opens the firm profile form and writes nothing");
+        // Step 118a fix (check of 2026-12-11, steps 11, 12 and 16): the form says what happens next, and saving it
+        // writes the playbook from the conversation. No wizard and no type to pick in between.
+        ok(t.includes("One thing first: your firm profile") && (await dela(s.page).locator("#gen-firm-note").innerText()) === "Save this once. Dela AI then writes your playbook from the conversation." && !t.includes("New document"), "the firm profile form says that Dela AI writes the playbook after it is saved");
+        await dela(s.page).locator("#gen-firm-back").click();
+        await waitFor(s.page, "Your playbook so far", 15000);
+        ok((await sql("select count(*)::int n from playbooks"))[0].n === nA, "\"Back to the conversation\" returns to the chat and writes nothing");
+        await dela(s.page).locator("#aw-gen").click();
+        await waitFor(s.page, "One thing first: your firm profile", 20000);
+        await dela(s.page).locator("select[aria-label='Firm size']").selectOption({ index: 1 });
+        await dela(s.page).getByRole("button", { name: "Save and continue" }).click();
+        for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === nA; i++) await s.page.waitForTimeout(500);
+        await dela(s.page).locator(".dp-page, #pb-title, h1").first().waitFor({ timeout: 30000 });
+        const first = await sql("select p.title, p.status, p.doc_type, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
+        ok((await sql("select count(*)::int n from playbooks"))[0].n === nA + 1 && first[0].title === "Closing a matter" && first[0].status === "draft" && first[0].doc_type === "sop" && first[0].linked === true, "after the firm profile is saved, Dela AI writes one draft from the conversation, as the kind of document Dela AI named: " + JSON.stringify(first));
+        t = await text(s.page);
+        ok(!t.includes("New document") && !t.includes("One thing first"), "the draft opens; the new-document wizard never shows");
         await click(s.page, "Ask Dela AI");
         await waitFor(s.page, "Your playbook so far", 15000);
       }

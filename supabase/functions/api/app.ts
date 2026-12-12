@@ -30,7 +30,7 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_RULES, WORKSPACE_RULES, guidanceText, readAsk, readBuild, readPlan, stepsIndex, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, readAsk, readBuild, readPlan, settleBuild, stepsIndex, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -824,14 +824,31 @@ async function aiSend(ctx: Ctx) {
   const talk = workspace && wctx?.library === true && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "dela_conversation", p_person: s.person_id }).catch(() => false) === true;
 
   try {
-    const r = await chat(f(ctx), k.provider, k.plainKey, model, systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content), msgs);
+    const system = systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
+      // The form comes once more at the very end, so it is the last thing the model reads
+      + (talk ? "\n\n" + BUILD_FORMAT : "");
+    let r = await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
     r.text = plainText(r.text);
+    // Step 118a fix (check of 2026-12-11): the real model left the PLAYBOOK line out of its first answer, so the card
+    // came late and the question was charged. When the member's words ask for a playbook, or the chat is already
+    // building one, an answer without the line is asked for once more. The second try is never charged; if it fails
+    // or still has no line, the first answer stands.
+    if (talk && !readBuild(r.text).build && (wantsPlaybook(content) || ctx.body.building === true)) {
+      try {
+        const again = await chat(f(ctx), k.provider, k.plainKey, model, system, [...msgs, { role: "assistant", content: r.text || "(no answer)" }, { role: "user", content: BUILD_REMINDER }]);
+        again.text = plainText(again.text);
+        const sum = (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0);
+        if (readBuild(again.text).build) r = { ...again, input_tokens: sum(r.input_tokens, again.input_tokens), output_tokens: sum(r.output_tokens, again.output_tokens) };
+      } catch (e) { console.error("chat_build_retry", String(e).slice(0, 200)); }
+    }
     // The one next question, read in code. Its choices are only words the member may send.
     // Step 78: the tasks DELA named, each checked against a numbered step of a document that was really sent
     const plan = workspace ? readPlan(r.text, wctx?.planDocs ?? []) : { text: r.text, tasks: [] };
     // Step 118a: what DELA has for the playbook so far, read in code. The line never shows as text, also with the switch off.
     const built = workspace ? readBuild(plan.text) : { text: plan.text, build: null };
-    const asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
+    let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
+    // While building, the answer ends with exactly one question (or none, when the playbook is ready)
+    if (talk && built.build) asked = settleBuild(asked.text, built.build, asked.ask);
     r.text = asked.text;
     const build = talk ? built.build : null;
     // A question DELA asks to complete the playbook does not count as a DELA action (Stacey 2026-12-11: "all as

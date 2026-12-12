@@ -139,22 +139,83 @@ export const PLAN_MAX = 20;
 export const BUILD_PARTS = ["trigger", "steps", "roles", "tools", "timing", "attorney", "done", "problems"] as const;
 export const BUILD_OFFERS = ["record", "screenshots", "scribe", "help_link", "talk"] as const;
 export const BUILD_TYPES = ["sop", "workflow", "policy", "playbook"] as const;
-export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[] };
+export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[]; na: string[]; ready: boolean };
+
+// The format comes last and with an example (check of 2026-12-11: the real model wrote its question in the answer text,
+// left the PLAYBOOK line out of its first answer and ended its second answer with no question).
+export const BUILD_FORMAT = `While building a playbook, every answer ends with these lines, each on its own line, after your text. Your text itself holds no question: the one question goes on the QUESTION line only, and nowhere else.
+PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | READY: yes or no
+QUESTION: the one question
+CHOICES: first short answer | second short answer
+Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
+Example of one whole answer:
+You close a matter by checking the trust balance and then sending the closing letter from Clio.
+
+PLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | NA: none | OFFER: none | READY: no
+QUESTION: Who sends the closing letter?
+CHOICES: The attorney | A paralegal | A legal assistant`;
 
 export const BUILD_RULES = `
 Building a playbook together. This applies when the member describes a task, process or workflow they want written down (a playbook, SOP, workflow, checklist or policy), or asks you to create one. It does not apply to other questions.
 You are interviewing the member so the playbook can be complete. Work like a careful colleague, not a form:
 - Read everything the member has given in this chat (their words, attached files and screenshots, the firm profile, the firm's tools). Judge what a person who has never done this task would still be missing.
 - A complete playbook needs these parts. Keep track of which you have: trigger (what starts the work), steps (each step in order, with where it is done and what is clicked or written), roles (who does each part), tools (the software used, by name), timing (deadlines or time targets), attorney (what the attorney must decide or approve), done (how anyone can tell it is finished), problems (what goes wrong today and what to do then).
-- Start your answer with one or two sentences that say back what you understood, in the member's own terms, so they can correct you. Then ask about the single most useful gap. One question per answer, never a list of questions. Choose the question from what the member actually said: ask about the vague step, the tool they named without saying what is done in it, the hand-off they skipped. Never ask for something they already told you, and never ask a part that does not fit the work (a newsletter has no court deadline).
+- Your text is one or two sentences that say back what you understood, in the member's own terms, so they can correct you. Then ask about the single most useful gap. One question per answer, never a list of questions, and never the same question twice. Choose the question from what the member actually said: ask about the vague step, the tool they named without saying what is done in it, the hand-off they skipped. Never ask for something they already told you, and never ask a part that does not fit the work (a newsletter has no court deadline).
 - Prefer a question the member can answer in a few words, and give choices when short answers fit.
 - When the steps are thin and the work happens on a screen, ask how they would like to show you, and offer the ways that fit: recording their screen, uploading screenshots, importing a Scribe guide, saying it out loud, or pasting the help link of a tool you have no notes on. Ask for a tool's help link only for a tool that is not in the firm_tools notes.
 - The member can generate the playbook at any moment with the button "Generate playbook now". Never refuse, never say they must answer first, and never write the full playbook in the chat yourself. If they ask you to write it now, say in one sentence that "Generate playbook now" writes it from this conversation, and ask nothing.
-- When every part that fits the work is covered, say so in one sentence, name anything you would still check, and tell them to click "Generate playbook now". Ask nothing more.
+- When every part that fits the work is covered, say so in one sentence and tell them to click "Generate playbook now". Ask nothing more. If there is something you would still check, the playbook is not ready: ask about it.
 - Never ask for client names, case numbers or any sensitive data. Ask for the process, with made-up examples.
-While building a playbook, add this one line after your text and before any QUESTION line, exactly in this form:
-PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none
-Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. Leave the PLAYBOOK line out when the member is not building a playbook.`;
+` + BUILD_FORMAT + `
+Leave the PLAYBOOK line out only when the member is not building a playbook.`;
+
+// Sent after an answer that should have carried the PLAYBOOK line and did not: one more try, never charged.
+export const BUILD_REMINDER = "Your last answer left out the PLAYBOOK line. If the member is describing work to write down as a playbook, SOP, workflow, checklist or policy, give that answer again in the exact form below. If they are not, repeat your answer as it was.\n" + BUILD_FORMAT;
+
+// The member's own words say they want a process written down
+export function wantsPlaybook(t: string): boolean {
+  return /\b(playbooks?|sops?|workflows?|checklists?|polic(y|ies)|procedures?|standard operating)\b/i.test(String(t ?? "")) || /\b(write|document)\s+(down\s+)?(how|our|my|the|this)\b/i.test(String(t ?? ""));
+}
+
+// One plain question per part, for an answer that says parts are missing and asks nothing
+export const BUILD_QUESTIONS: Record<string, string> = {
+  trigger: "What starts this work?", steps: "What are the steps, in order, from start to finish?", roles: "Who does each part?",
+  tools: "Which software or tools are used, by name?", timing: "Are there deadlines or time targets for this work?",
+  attorney: "What does the attorney decide or approve here?", done: "How can anyone tell that the work is finished?",
+  problems: "What goes wrong with this today, and what should the person do then?",
+};
+
+// Takes the question sentences off the end of a text, last one first
+function tailQuestions(body: string): { rest: string; qs: string[] } {
+  let rest = body.trimEnd();
+  const qs: string[] = [];
+  while (rest.endsWith("?") && qs.length < 6) {
+    let b = 0;
+    for (let i = rest.length - 2; i >= 0; i--) {
+      const c = rest[i];
+      if (c === "\n" || ((c === "." || c === "!" || c === "?") && /\s/.test(rest[i + 1]))) { b = i + 1; break; }
+    }
+    qs.push(rest.slice(b).trim().replace(/^[-*•\d.)\s]+/, "").trim());
+    rest = rest.slice(0, b).trimEnd();
+  }
+  return { rest, qs };
+}
+
+// Step 118a fix (check of 2026-12-11). An answer that builds a playbook ends with exactly one question, also when the
+// model was loose with the form: a question written in the text becomes the question (the last one, once), and an
+// answer that still misses parts and asks nothing gets the plain question for the first missing part. Nothing is asked
+// when the answer says the playbook is ready. "text" is the answer as readAsk returned it.
+export function settleBuild(text: string, build: Build, ask: Ask | null): { text: string; ask: Ask | null } {
+  let body = String(text ?? "").trimEnd();
+  if (ask && body.endsWith(ask.question)) body = body.slice(0, body.length - ask.question.length).trimEnd();
+  const tail = tailQuestions(body);
+  let out = ask;
+  if (!out && tail.qs.length && !build.ready) out = { question: tail.qs[0].slice(0, 300), choices: [] };
+  if (!out && !build.ready && build.missing.length) out = { question: BUILD_QUESTIONS[build.missing[0]], choices: [] };
+  // A ready playbook keeps its text as written; otherwise the questions leave the text and the one question ends it
+  if (!out) return { text: String(text ?? "").trimEnd(), ask: null };
+  return { text: (tail.rest ? tail.rest + "\n\n" : "") + out.question, ask: out };
+}
 
 // Reads the PLAYBOOK line out of an answer. Only names from the fixed lists are kept; what is missing is worked out
 // here, so the card can never show a part as both there and missing. A line with no usable title is dropped.
@@ -178,8 +239,11 @@ export function readBuild(raw: string): { text: string; build: Build | null } {
     const typeWord = (parts[1] ?? "").toLowerCase().replace(/[^a-z]+/g, "");
     const field = (key: string) => (parts.slice(1).find((p) => p.toLowerCase().startsWith(key + ":")) ?? "").slice(key.length + 1);
     const have = names(field("have"), BUILD_PARTS);
+    // A part cannot be both there and left out as not fitting: what DELA has wins
+    const na = names(field("na"), BUILD_PARTS).filter((p) => !have.includes(p));
     build = { title, type: (BUILD_TYPES as readonly string[]).includes(typeWord) ? typeWord : "sop", have: BUILD_PARTS.filter((p) => have.includes(p)),
-      missing: BUILD_PARTS.filter((p) => !have.includes(p)), offer: names(field("offer"), BUILD_OFFERS) };
+      missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)), offer: names(field("offer"), BUILD_OFFERS),
+      na: BUILD_PARTS.filter((p) => na.includes(p)), ready: /^\s*yes\b/i.test(field("ready")) };
   }
   return { text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd(), build };
 }

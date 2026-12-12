@@ -2700,7 +2700,10 @@
           return;
         }
         // The firm profile is asked once, on the Library's own page, with this chat carried along
-        if (r && (r.reason === "firm_profile_needed" || r.reason === "documents_off")) { dw.genReq = null; old(); return; }
+        // Step 118a fix (check of 2026-12-11): the firm profile is asked once, and then DELA writes the playbook from the
+        // chat. The check ended in the new-document wizard, where a type had to be picked and the draft had no steps.
+        if (r && r.reason === "firm_profile_needed") { dw.genReq = null; lib.genAfter = { chat: forChat }; goTab("library"); return; }
+        if (r && r.reason === "documents_off") { dw.genReq = null; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
         if (r && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
@@ -2923,14 +2926,14 @@
       dw.linkOpen && offers.some(function (o) { return o[0] === "dw-of-link"; }) ? dwLinkForm() : null));
     var side = [ctx];
     if (build) {
-      var haveN = (build.have || []).length;
+      var haveN = (build.have || []).length, naL = build.na || [], fitN = BUILD_PARTS.length - naL.length;
       side.push(h("section", { class: "card dw-build", id: "dw-build", "aria-labelledby": "dw-build-h" },
         h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-build-h", text: "Your playbook so far" })),
         h("p", { class: "dw-build-t" }, h("b", { text: build.title })),
-        h("p", { class: "small muted", id: "dw-build-n", text: "Dela AI has " + haveN + " of " + BUILD_PARTS.length + " parts." }),
+        h("p", { class: "small muted", id: "dw-build-n", text: "Dela AI has " + haveN + " of " + fitN + " parts." + (naL.length ? " " + naL.length + (naL.length === 1 ? " part does" : " parts do") + " not apply to this work." : "") }),
         h("ul", { class: "dw-build-l" }, BUILD_PARTS.map(function (p) {
-          var ok = (build.have || []).indexOf(p[0]) >= 0;
-          return h("li", { class: ok ? "ok" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "Dela AI has this" : "Not yet" }));
+          var ok = (build.have || []).indexOf(p[0]) >= 0, na = !ok && naL.indexOf(p[0]) >= 0;
+          return h("li", { class: ok ? "ok" : na ? "na" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : na ? "\u2013" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "Dela AI has this" : na ? "Does not apply" : "Not yet" }));
         })),
         h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"),
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
@@ -4291,7 +4294,7 @@
     drawChat();
     chat.ask = null;
     api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, file_ids: p.file_ids, attempt: p.attempt, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
-      lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
+      building: convOn() && !!dwBuild() ? true : undefined, lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
       // Stopped, or sent again since: this answer is not shown here (it stays saved with the chat on the server)
       if (p.stopped || (p.gen || 0) !== gen) { if (r && r.chat_id && !chat.id) chat.id = r.chat_id; return; }
       if (r && r.ok) chatDraft("");
@@ -6659,6 +6662,23 @@
     if (lib.fromChat) { DOC.chat = lib.fromChat; lib.fromChat = null; DOC.flow = null; lib.pb = null; lib.importId = null; 
       api.get("/library" + (lib.org ? "?org=" + lib.org : "")).then(function (r) { lib.data = r; lib.org = r.org_id; if (((r || {}).list || {}).standard || (r || {}).standard) newDocument(); else { drawLibrary(); newPlaybook(); } })
         .catch(function (e) { DOC.chat = null; D.clear(libEl); libEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+      return libEl; }
+    // Step 118a fix: "Generate playbook now" needed the firm profile. It is saved here once, and the playbook is then
+    // written from the conversation, with no other screen in between.
+    if (lib.genAfter) { var ga = lib.genAfter; lib.genAfter = null; DOC.flow = null; DOC.chat = null; lib.pb = null; lib.importId = null;
+      var back = function () { tab = "delegate"; draw(); window.scrollTo(0, 0); };
+      D.clear(libEl);
+      libEl.appendChild(h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "ghost small", type: "button", id: "gen-firm-back", onclick: back }, "\u2190 Back to the conversation")));
+      libEl.appendChild(h("h1", { text: "One thing first: your firm profile" }));
+      libEl.appendChild(h("p", { class: "notice", id: "gen-firm-note", role: "note", text: "Save this once. Dela AI then writes your playbook from the conversation." }));
+      var gh = h("div", null, h("p", { class: "muted", text: "Loading..." }));
+      libEl.appendChild(gh);
+      docFirm().then(function (f) {
+        D.clear(gh);
+        var write = function () { back(); if (chat.id === ga.chat) dwGenerate(); };
+        if (f.saved) { write(); return; }
+        firmProfileForm(gh, f, write);
+      }).catch(function (e) { D.clear(gh); gh.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
       return libEl; }
     // Step 75a: "+ Create playbook" in the Ask DELA workspace starts a new document here
     if (lib.dwCreate) { lib.dwCreate = false; DOC.flow = null; DOC.chat = null; lib.pb = null; lib.importId = null;
