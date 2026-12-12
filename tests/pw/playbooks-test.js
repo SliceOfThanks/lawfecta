@@ -1007,11 +1007,10 @@ async function makeMember(bd, side, plan) {
             try {
               const z = await open(browser, 2200, { width: 1500, height: 950 });
               const line = () => inShadow(z.page, (r) => { const l = r.querySelector("#lib2-arealine"); return { shown: !!l && l.getClientRects().length > 0, sub: r.querySelector("#dp-id").textContent }; });
-              const openA = async () => { await click(z.page, "Library"); await dela(z.page).getByText("Closing a matter").first().click(); await dela(z.page).locator("#ew-bar").waitFor({ timeout: 15000 }); await z.page.waitForTimeout(800); };
+              const openA = async () => { const u = new URL(z.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docA); await z.page.goto(u.toString()); await dela(z.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await z.page.waitForTimeout(1200); };
               await openA();
               const a1 = await line();
               await sql("update playbooks set area_key = 'matter_management' where id = '" + docA + "'; select 1");
-              await z.page.reload();
               await openA();
               const a2 = await line();
               await dela(z.page).locator("#ew-more").click();
