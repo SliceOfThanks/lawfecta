@@ -399,7 +399,7 @@ async function makeMember(bd, side, plan) {
       let st = await sr(p, `const pg = r.querySelector(".dp-page"); return { ro: pg.classList.contains("ro"), boxes: pg.querySelectorAll("[role=textbox]").length, inuse: !!r.querySelector("#dp-inuse"), top: Math.round(pg.getBoundingClientRect().top + window.scrollY), cards: !!r.querySelector("#doc-cats-card") || /Freelancers who fit this work/.test(r.querySelector(".dp-main").textContent), title: pg.querySelector("h1").textContent, heads: [...pg.querySelectorAll("h2.dp-h")].map((x) => x.textContent) }`);
       ok(st.ro && st.boxes === 0 && st.inuse && st.title === "Run a conflict check", "the approved version reads as a document and cannot be typed into");
       ok(st.top < 420 && !st.cards, "the document is the first thing on the page: nothing about delegation, categories or freelancers stands above it (starts " + st.top + "px down)");
-      ok(st.heads.join("|") === "Purpose|Scope|Trigger|Roles|Before you start|Steps|Decision points and escalation|Timing|Quality check|Done when|Related links", "an SOP shows its sections in reading order: " + st.heads.join(", "));
+      ok(st.heads.join("|") === "Purpose|Scope|Trigger|Roles|Before you start|Steps|Decision points and escalation|Timing|Quality check|Done when|Related documents and links", "an SOP shows its sections in reading order: " + st.heads.join(", "));
       await dela(p).locator("#dp-new-draft").click();
       await dela(p).locator(".dp-page:not(.ro)").waitFor();
       // Type where the text stands; it is kept by itself and makes no version
@@ -458,8 +458,8 @@ async function makeMember(bd, side, plan) {
       await l2.fill(""); await l2.press("Backspace");
       ok((await dela(p).getByRole("textbox", { name: "Before you start, line 2", exact: true }).count()) === 0, "Backspace on an empty line removes it");
       // Pasted text comes in as plain words
-      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); el.focus(); const dt = new DataTransfer(); dt.setData("text/plain", " (pasted)"); dt.setData("text/html", "<b onclick=alert(1)>bad</b>"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));`);
-      ok(await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); return el.children.length === 0 && el.textContent.includes("(pasted)") && !el.textContent.includes("bad")`), "what is pasted comes in as plain text, never as markup");
+      await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); el.focus(); const dt = new DataTransfer(); dt.setData("text/plain", " (pasted)"); dt.setData("text/html", "<b onclick=alert(1)>bad</b>"); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));`);
+      ok(await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); return el.children.length === 0 && el.textContent.includes("(pasted)") && !el.textContent.includes("bad")`), "what is pasted comes in as plain text, never as markup");
       // ---------- Step 80b: bold, italic, bullets and links (Stacey 2026-11-24) ----------
       const DW = "Done when";
       const pick = (word) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === a[0]); el.focus(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf(a[1]); if (i >= 0) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + a[1].length); const s = window.getSelection(); s.removeAllRanges(); s.addRange(g); return true; } } return false;`, [DW, word]);
@@ -490,7 +490,7 @@ async function makeMember(bd, side, plan) {
       await saved(p);
       const keptDw = (await sql("select body->>'done_when' x from playbook_working where playbook_id = '" + before.id + "'"))[0].x;
       ok(keptDw === "Record the **result** in [Clio](https://clio.example/search), 2 \\* 3 times, as a *rule*.\n- first\n- second (pasted)", "what is kept is plain text with marks, nothing else: " + JSON.stringify(keptDw));
-      ok((await dela(p).getByRole("textbox", { name: "Title", exact: true }).evaluate((el) => el.contentEditable)) === "plaintext-only" && (await sr(p, `const t = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger"); return !t.classList.contains("rich")`)), "a title and a one-line fact take no formatting");
+      ok((await dela(p).getByRole("textbox", { name: "Title", exact: true }).evaluate((el) => el.contentEditable)) === "plaintext-only" && (await sr(p, `const t = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Trigger 1"); return !t.classList.contains("rich")`)), "a title and a one-line fact take no formatting");
       // Step 87 (check 32, 2026-11-24: "The linked word had disappeared during list entry"): a link on the LAST word, then Enter and list lines typed at the end
       const tm = (js) => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Do this, time rule 1"); ` + js);
       await dela(p).getByRole("textbox", { name: "Do this, time rule 1", exact: true }).fill("Within one day, see linked");
@@ -622,7 +622,7 @@ async function makeMember(bd, side, plan) {
         await saved(p);
       }
       // ---------- Step 80c: decision points and related links are lines on the page, typed in place ----------
-      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-rows-related_links input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
+      st = await sr(p, `const pg = r.querySelector(".dp-page"); return { boxes: pg.querySelectorAll("#dp-rows-decisions input[type=text], #dp-related input, #dp-rows-decisions textarea").length, rows: pg.querySelectorAll("#dp-rows-decisions .dp-dec").length, links: !!pg.querySelector("#dp-rows-related_links") }`);
       ok(st.boxes === 0 && st.links, "decision points and related links are no longer boxes inside the page");
       const nD = st.rows + 1;
       await dela(p).locator("#dp-rows-decisions .dp-row-add").click();
@@ -681,7 +681,7 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).getByText("Client trust account rules").first().click();
       await dela(s.page).locator(".dp-page").waitFor({ timeout: 20000 });
       st = await sr(s.page, `return { heads: [...r.querySelectorAll(".dp-page h2.dp-h")].map((x) => x.textContent), img: /Add image/.test(r.querySelector(".dp-page").textContent) }`);
-      ok(st.heads.join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related links" && !st.img, "a Policy shows its sections and takes no images");
+      ok(st.heads.join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related documents and links" && !st.img, "a Policy shows its sections and takes no images");
       await s.ctx.close();
       // ---------- Step 80c: a playbook still in the older format is moved with one button ----------
       await sql(`with pb as (insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by)

@@ -150,7 +150,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await dela(p).locator("#ew-t-outline").click();
     await dela(p).locator("#ew-outline").waitFor();
     st = await inShadow(p, (r) => { const b = r.querySelector("#ew-outline").getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), vw: window.innerWidth, vh: window.innerHeight, close: r.querySelector("#ew-outline .ew-close").getClientRects().length > 0, lock: document.documentElement.classList.contains("dela-ew-lock"), links: [].map.call(r.querySelectorAll("#ew-outline .ew-name"), (x) => x.textContent) }; });
-    ok(st.l === 0 && st.t === 0 && st.w === st.vw && st.h >= st.vh - 1 && st.close && st.lock && st.links.includes("Timing") && st.links.includes("Related links"), "\"Outline\" opens a sheet that covers the screen, with \"Close\" and the document's sections: " + st.links.join("|"));
+    ok(st.l === 0 && st.t === 0 && st.w === st.vw && st.h >= st.vh - 1 && st.close && st.lock && st.links.includes("Timing") && st.links.includes("Related documents and links"), "\"Outline\" opens a sheet that covers the screen, with \"Close\" and the document's sections: " + st.links.join("|"));
     await p.screenshot({ path: path.join(SHOTS, "119h-phone-outline.png") });
     await dela(p).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
     await p.waitForTimeout(500);
@@ -280,14 +280,14 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await p.waitForTimeout(400);
     const before = await layout(p);
     ok(before.grid === "ew-grid o a" && before.outline.w === 200 && before.ask.w === 340 && before.doc.w > 400 && before.outline.r <= before.doc.l && before.doc.r <= before.ask.l, "made wide, the page has the outline, the document and the card side by side: " + JSON.stringify([before.outline.w, before.doc.w, before.ask.w]));
-    await dela(p).locator("#ew-outline .ew-link", { hasText: "Related links" }).click();
+    await dela(p).locator("#ew-outline .ew-link", { hasText: "Related documents and links" }).click();
     await p.waitForTimeout(500);
     st = await layout(p);
-    const hd = await inShadow(p, (r) => { const x = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (n) => n.textContent === "Related links")[0].getBoundingClientRect(); return { t: Math.round(x.top), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent, vh: window.innerHeight }; });
+    const hd = await inShadow(p, (r) => { const x = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (n) => n.textContent === "Related documents and links")[0].getBoundingClientRect(); return { t: Math.round(x.top), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent, vh: window.innerHeight }; });
     ok(st.grid === "ew-grid o a" && st.outline && st.ask && st.outline.w === before.outline.w && st.doc.w === before.doc.w && st.ask.w === before.ask.w && st.doc.l === before.doc.l && st.ask.l === before.ask.l,
-      "a click on \"Related links\" in the outline keeps the outline, the document and the card in place: " + JSON.stringify([st.outline, st.doc, st.ask]));
+      "a click on \"Related documents and links\" in the outline keeps the outline, the document and the card in place: " + JSON.stringify([st.outline, st.doc, st.ask]));
     ok(st.bar.l >= st.doc.l && st.bar.r <= st.doc.r && st.bar.r <= st.ask.l, "the formatting bar stays inside the document's column and does not lie over the \"Ask Dela AI\" card: " + JSON.stringify([st.bar, st.ask]));
-    ok(hd.on === "Related links" && hd.t >= st.bar.b - 1 && hd.t < hd.vh, "the heading that was clicked is marked and shows under the formatting bar: " + JSON.stringify([hd, st.bar]));
+    ok(hd.on === "Related documents and links" && hd.t >= st.bar.b - 1 && hd.t < hd.vh, "the heading that was clicked is marked and shows under the formatting bar: " + JSON.stringify([hd, st.bar]));
     await dela(p).locator("#ew-outline .ew-link", { hasText: "Steps" }).click();
     await p.waitForTimeout(500);
     st = await layout(p);

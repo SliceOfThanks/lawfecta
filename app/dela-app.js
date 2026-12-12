@@ -19581,6 +19581,341 @@
   }
   function dpChanged() { dpRedraw(); dpTouch(); }
 
+  // ---------- Step 119h (X, Z): the Library document picker, "Related documents and links", and the list of triggers ----------
+  // The link that opens one Library document (in a new tab)
+  function docHref(id) {
+    try {
+      var u = new URL(location.href);
+      if (u.pathname.indexOf("/account/") >= 0) u.pathname = "/dela";
+      ["next", "person", "assignment", "topic", "lib_invite", "gig", "view"].forEach(function (k) { u.searchParams.delete(k); });
+      u.searchParams.set("tab", "library"); u.searchParams.set("pb", id);
+      return u.pathname + u.search;
+    } catch (e) { return "/dela?tab=library&pb=" + id; }
+  }
+  // docPicker({ org, exclude, label, create, onPick, onCancel }): one search box over a firm's Library, for every place
+  // that points at another document. It asks GET /documents/picker (only documents this person may open; "exclude" is
+  // the open document) a moment after the typing stops and lists the matches by title with the type, the ID, the area
+  // and "Approved" or "Draft". Arrow keys and Enter work, one click picks, Escape cancels.
+  // onPick gets { id, title, doc_type, type_label, code, area, status, approved, created }.
+  // When nothing matches and the person may add documents, it offers to make an empty draft with the typed title (the
+  // same call as "Start blank", so it counts toward the plan's saved documents); create: false leaves that out.
+  // The element it returns has focusIn(), which puts the cursor in the box.
+  var DK_SEQ = 0;
+  function docPicker(o) {
+    o = o || {};
+    var n = ++DK_SEQ, seq = 0, timer = null, rows = [], act = -1, busy = false, reqs = {};
+    var input = h("input", { type: "text", class: "dk-in", role: "combobox", "aria-label": o.label || "Search your Library", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "dk-list-" + n, placeholder: "Type part of a title or an ID", autocomplete: "off" });
+    var list = h("div", { class: "dk-list", role: "listbox", id: "dk-list-" + n, "aria-label": "Documents in your Library" });
+    var say = h("p", { class: "small muted dk-say", role: "status" });
+    var box = h("div", { class: "dk" }, h("div", { class: "dk-top" }, input, h("button", { class: "ghost small", type: "button", onclick: function () { if (o.onCancel) o.onCancel(); } }, "Cancel")), list, say);
+    var mark = function () {
+      [].forEach.call(list.children, function (x, i) { x.classList.toggle("on", i === act); x.setAttribute("aria-selected", i === act ? "true" : "false"); });
+      var el = act >= 0 ? list.children[act] : null;
+      if (!el) { input.removeAttribute("aria-activedescendant"); return; }
+      input.setAttribute("aria-activedescendant", el.id);
+      if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop;
+      else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight;
+    };
+    var pick = function (row) {
+      if (busy || !row) return;
+      if (!row.create) { if (o.onPick) o.onPick(row.doc); return; }
+      busy = true; say.textContent = "Creating the draft...";
+      var rid = reqs[row.title] || (reqs[row.title] = newId());
+      api.post("/playbooks/create", { org_id: o.org, request_id: rid, title: row.title }).then(okOr).then(function (x) {
+        busy = false;
+        if (o.onPick) o.onPick({ id: x.id, title: row.title, doc_type: "", type_label: "", code: "", area: "", status: "draft", approved: false, created: true });
+      }).catch(function (e) {
+        busy = false;
+        say.textContent = e && e.reason === "playbook_limit" ? "The draft was not created: your plan's saved documents are all used." : "The draft was not created.";
+        pbFail(e);
+      });
+    };
+    var show = function (r, q) {
+      D.clear(list);
+      rows = (r.documents || []).map(function (x) { return { doc: x }; });
+      if (!rows.length && r.can_create && o.create !== false && q) rows.push({ create: true, title: q.slice(0, 200) });
+      rows.forEach(function (row, i) {
+        var x = row.doc, el = row.create ? h("div", { class: "dk-opt dk-new", role: "option", id: "dk-opt-" + n + "-" + i, text: "Create \"" + row.title + "\" as a new draft" })
+          : h("div", { class: "dk-opt", role: "option", id: "dk-opt-" + n + "-" + i, "data-doc": x.id }, h("span", { class: "dk-t", text: x.title || "Untitled document" }),
+            h("span", { class: "dk-m" }, [x.type_label, x.code, x.area].filter(Boolean).map(function (t) { return h("span", { text: t }); }), h("span", { class: "badge" + (x.approved ? " ready" : ""), text: x.approved ? "Approved" : "Draft" })));
+        // The cursor stays in the box while the list is clicked
+        el.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        el.addEventListener("click", function () { pick(row); });
+        list.appendChild(el);
+      });
+      act = rows.length ? 0 : -1; mark();
+      input.setAttribute("aria-expanded", rows.length ? "true" : "false");
+      say.textContent = rows.length && rows[0].create ? "Nothing in your Library matches. You can create it as an empty draft now and fill it in later. It counts toward your plan's saved documents."
+        : !rows.length ? (q ? "Nothing in your Library matches \"" + q + "\"." : "Your Library has no other documents yet.")
+        : r.more ? "More documents match. Type more of the title to narrow the list." : "";
+    };
+    var load = function () {
+      var q = input.value.trim(), my = ++seq;
+      api.get("/documents/picker?org=" + encodeURIComponent(o.org || "") + "&q=" + encodeURIComponent(q) + (o.exclude ? "&exclude=" + encodeURIComponent(o.exclude) : "")).then(function (r) {
+        if (my !== seq) return;
+        if (!r || !r.ok) { D.clear(list); rows = []; act = -1; say.textContent = "Dela AI could not read your Library. Type again to retry."; return; }
+        show(r, q);
+      }).catch(function () { if (my === seq) say.textContent = "Dela AI could not read your Library. Type again to retry."; });
+    };
+    input.addEventListener("input", function () { if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; load(); }, 250); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (rows.length) { act = (act + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length; mark(); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (timer) { clearTimeout(timer); timer = null; load(); } else pick(rows[act]); }
+      else if (e.key === "Escape") { e.preventDefault(); if (o.onCancel) o.onCancel(); }
+    });
+    // Typing in the search is not a change to the document
+    ["input", "change"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    box.focusIn = function () { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } };
+    load();
+    return box;
+  }
+  var DL_KINDS = [["before", "Comes before", "The document that leads into this one."], ["next", "Comes next", "The document to follow when this one is done."],
+    ["with", "Used with this", "Templates, forms, checklists, policies and outside pages used while doing the work."]];
+  // What the page knows about the documents this one points at (the document read fills it; a pick adds to it)
+  function dlRel() { var r = lib.pb.related || (lib.pb.related = {}); r.refs = r.refs || {}; return r; }
+  function dlKnow(x) { dlRel().refs[x.id] = { available: true, id: x.id, title: x.title || "", code: x.code || "", doc_type: x.doc_type || "", status: x.status || "" }; }
+  function dlGone(id) { var f = dlRel().refs[id]; return !!(f && f.available === false); }
+  // One Library document: its type, title, ID and status, opening it in a new tab. Archived or deleted: no link.
+  function dlDoc(id, label) {
+    var f = dlRel().refs[id];
+    if (dlGone(id)) return h("span", { class: "dl-doc gone" }, h("span", { class: "dl-title", text: label || "A document" }), h("span", { class: "badge off", text: "No longer available" }));
+    return h("a", { class: "dl-doc", href: docHref(id), target: "_blank", rel: "noopener" },
+      f && DOC_TYPE_WORDS[f.doc_type] ? h("span", { class: "dl-type", text: DOC_TYPE_WORDS[f.doc_type] }) : null, h("span", { class: "dl-title", text: (f && f.title) || label || "A document" }),
+      f && f.code ? h("span", { class: "dl-code", text: f.code }) : null, f && f.status ? h("span", { class: "badge" + (f.status === "approved" ? " ready" : ""), text: f.status === "approved" ? "Approved" : "Draft" }) : null);
+  }
+  // A remove button that asks first: the first click turns it into "Remove?", the second removes
+  function dlRemove(label, fn) {
+    return h("button", { class: "dp-ic dl-x", type: "button", "aria-label": label, title: "Remove", onclick: function (e) {
+      var b = e.currentTarget;
+      if (b.getAttribute("data-sure") === "1") { fn(); return; }
+      b.setAttribute("data-sure", "1"); b.textContent = "Remove?"; b.classList.add("sure");
+      setTimeout(function () { if (b.isConnected) { b.removeAttribute("data-sure"); b.textContent = "✕"; b.classList.remove("sure"); } }, 4000);
+    } }, "✕");
+  }
+  function dlFocus(el) { if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } } }
+  var dlAgain = null; // draws "Related documents and links" again after a trigger changed (a document trigger comes before)
+  // "Related documents and links": what comes before, what comes next and what is used with this document
+  function dpRelated(d, ro) {
+    var box = h("div", { class: "dl", id: "dp-related" }), P = lib.pb.playbook, open = null;
+    d.related_links = d.related_links || [];
+    // The group that is being worked on stays where it is on the screen (the chain line above it can come and go)
+    // This is the last section: when it gets shorter the page cannot scroll far enough to hold the place, so the section keeps the height that is missing.
+    var still = function (fn, kind) {
+      var find = function () { return (kind && box.querySelector('.dl-group[data-kind="' + kind + '"]')) || box; }, a = find(), y0 = a.getBoundingClientRect().top, back = dpHold(find);
+      box.style.minHeight = ""; fn(); back();
+      var dy = find().getBoundingClientRect().top - y0;
+      if (dy > 1) { box.style.minHeight = Math.ceil(box.offsetHeight + dy) + "px"; back(); }
+    };
+    var changed = function (kind) { still(draw, kind); dpTouch(); };
+    var toAdd = function (kind) { dlFocus(box.querySelector('.dl-group[data-kind="' + kind + '"] .dl-add')); };
+    // The documents the server reports from the other side, and this document's own document triggers (they come before)
+    var theirs = function (kind) {
+      var rel = dlRel(), out = [], seen = {};
+      d.related_links.forEach(function (l) { if (l.doc && (l.kind || "with") === kind) seen[l.doc] = 1; });
+      if (kind === "before") (d.triggers || []).forEach(function (g) {
+        if (g.kind !== "document" || !g.doc || seen[g.doc] || dlGone(g.doc)) return;
+        seen[g.doc] = 1; out.push({ id: g.doc, title: (rel.refs[g.doc] || {}).title || g.title, from: "From this document's trigger" });
+      });
+      (rel[kind] || []).forEach(function (x) {
+        if (x.via === "own_trigger" || seen[x.id]) return;
+        seen[x.id] = 1; if (!rel.refs[x.id]) dlKnow(x);
+        out.push({ id: x.id, title: x.title, from: "From " + (x.title || "that document") });
+      });
+      return out;
+    };
+    var chainOf = function (kind) {
+      var out = [], seen = {};
+      d.related_links.forEach(function (l) { if (l.doc && l.kind === kind && !seen[l.doc] && !dlGone(l.doc)) { seen[l.doc] = 1; out.push({ id: l.doc, title: (dlRel().refs[l.doc] || {}).title || l.label }); } });
+      theirs(kind).forEach(function (x) { out.push(x); });
+      return out;
+    };
+    var chain = function () {
+      var b = chainOf("before"), n = chainOf("next");
+      if (!b.length && !n.length) return null;
+      var p = h("p", { class: "dl-chain", id: "dl-chain" });
+      var put = function (list) { list.forEach(function (x, i) { if (i) p.appendChild(document.createTextNode(", ")); p.appendChild(h("a", { href: docHref(x.id), target: "_blank", rel: "noopener", text: x.title || "A document" })); }); };
+      var arrow = function () { p.appendChild(h("span", { class: "dl-arrow", "aria-hidden": "true", text: " → " })); p.appendChild(h("span", { class: "sr", text: "then " })); };
+      if (b.length) { put(b); arrow(); }
+      p.appendChild(h("b", { text: d.title || "This document" }));
+      if (n.length) { arrow(); put(n); }
+      return p;
+    };
+    var webForm = function (kind, at) {
+      var was = at === undefined ? { label: "", url: "" } : d.related_links[at];
+      var name = h("input", { type: "text", value: was.label || "", maxlength: "200" }), addr = h("input", { type: "text", value: was.url || "", maxlength: "500", placeholder: "https://" });
+      var say = h("p", { class: "small dl-say", role: "alert" });
+      var cancel = function () { open = null; still(draw, kind); toAdd(kind); };
+      var save = function () {
+        var l = name.value.trim(), u = addr.value.trim();
+        if (u && u.indexOf("://") < 0 && u.indexOf(".") > 0 && u.indexOf(" ") < 0) u = "https://" + u;
+        if (!l) { say.textContent = "Give the link a name."; dlFocus(name); return; }
+        if (u.slice(0, 8).toLowerCase() !== "https://" || u.length < 12 || u.indexOf(" ") >= 0) { say.textContent = "Enter a web address that starts with https://"; dlFocus(addr); return; }
+        if (at === undefined) d.related_links.push({ label: l, url: u, kind: kind }); else { was.label = l; was.url = u; }
+        open = null; changed(kind); toAdd(kind);
+      };
+      var f = h("div", { class: "dl-web", role: "group", "aria-label": at === undefined ? "A web link" : "Change this web link" }, h("div", { class: "dl-web-f" }, field("Name", name), field("Web address", addr)),
+        h("p", { class: "small muted", role: "note", text: "A link to your firm's own storage is fine. Never enter sensitive data: " + SENSITIVE_KINDS + "." }), say,
+        h("div", { class: "row" }, h("button", { class: "blue small", type: "button", onclick: save }, at === undefined ? "Add the link" : "Save the link"), h("button", { class: "ghost small", type: "button", onclick: cancel }, "Cancel")));
+      [name, addr].forEach(function (x) { x.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") { e.preventDefault(); cancel(); } }); });
+      ["input", "change"].forEach(function (ev) { f.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+      setTimeout(function () { dlFocus(name); }, 0);
+      return f;
+    };
+    var adder = function (kind, title) {
+      if (!open || open.kind !== kind || open.at !== undefined) return h("button", { class: "ghost small dp-row-add dl-add", type: "button", "aria-label": "Add to " + title, onclick: function () {
+        open = { kind: kind, mode: "choose" }; still(draw, kind); dlFocus(box.querySelector(".dl-choose button"));
+      } }, "+ Add");
+      if (open.mode === "choose") return h("div", { class: "dl-choose", role: "group", "aria-label": "Add to " + title },
+        h("button", { class: "ghost small", type: "button", onclick: function () { open = { kind: kind, mode: "doc" }; still(draw, kind); } }, "A document from your Library"),
+        h("button", { class: "ghost small", type: "button", onclick: function () { open = { kind: kind, mode: "web" }; still(draw, kind); } }, "A web link"),
+        h("button", { class: "linkish", type: "button", onclick: function () { open = null; still(draw, kind); toAdd(kind); } }, "Cancel"));
+      if (open.mode === "web") return webForm(kind);
+      var pk = docPicker({ org: P.org_id, exclude: P.id, label: "Search your Library, " + title, onCancel: function () { open = null; still(draw, kind); toAdd(kind); }, onPick: function (x) {
+        if (d.related_links.some(function (l) { return l.doc === x.id && (l.kind || "with") === kind; })) { D.toast(app, "That document is already under \"" + title + "\"."); return; }
+        dlKnow(x);
+        d.related_links.push({ label: x.title || "Untitled document", url: "", kind: kind, doc: x.id });
+        open = null; changed(kind); toAdd(kind);
+        if (x.created) { loadUsage(true); D.toast(app, "Draft created and linked. Open it to fill it in."); }
+      } });
+      setTimeout(pk.focusIn, 0);
+      return pk;
+    };
+    function draw() {
+      var rel = dlRel();
+      D.clear(box);
+      var c = chain(); if (c) box.appendChild(c);
+      if ((rel.starts || []).length) {
+        var word = d.type === "workflow" ? "stage" : "step";
+        box.appendChild(h("div", { class: "dl-starts", id: "dl-starts" }, h("span", { class: "dl-starts-l", text: "This document starts:" }), h("ul", null, rel.starts.map(function (x) {
+          return h("li", null, h("a", { href: docHref(x.id), target: "_blank", rel: "noopener", text: x.title || "A document" }),
+            h("span", { text: " (" + (x.step_missing ? "when a " + word + " that no longer exists is done" : x.step && x.step_no ? "when " + word + " " + x.step_no + " is done" : "when this document is completed") + ")" }));
+        }))));
+      }
+      var any = false;
+      DL_KINDS.forEach(function (k) {
+        var kind = k[0], mine = [], from = theirs(kind);
+        d.related_links.forEach(function (l, i) { if ((l.kind === "before" || l.kind === "next" ? l.kind : "with") === kind) mine.push(i); });
+        if (ro && !mine.length && !from.length) return;
+        any = true;
+        var g = h("div", { class: "dl-group", "data-kind": kind }, h("h3", { class: "dp-h3", text: k[1] }), ro ? null : h("p", { class: "small muted dl-hint", text: k[2] })), ul = h("ul", { class: "dl-rows" });
+        mine.forEach(function (i) {
+          var l = d.related_links[i];
+          if (!ro && open && open.kind === kind && open.at === i) { ul.appendChild(h("li", { class: "dl-row" }, webForm(kind, i))); return; }
+          var web = /^https:\/\//i.test(l.url || "");
+          var main = l.doc ? dlDoc(l.doc, l.label) : h("span", { class: "dl-link" }, web ? h("a", { class: "dl-title", href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.label }) : h("span", { class: "dl-title", text: l.label }),
+            l.url ? h("span", { class: "dl-url", text: l.url }) : null);
+          ul.appendChild(h("li", { class: "dl-row", "data-doc": l.doc || null }, main, ro ? null : h("span", { class: "dl-acts" },
+            l.doc ? null : h("button", { class: "linkish dl-edit", type: "button", "aria-label": "Change \"" + l.label + "\"", onclick: function () { open = { kind: kind, mode: "web", at: i }; still(draw, kind); } }, "Change"),
+            dlRemove("Remove \"" + l.label + "\" from " + k[1], function () { d.related_links.splice(i, 1); open = null; changed(kind); toAdd(kind); }))));
+        });
+        from.forEach(function (x) { ul.appendChild(h("li", { class: "dl-row dl-theirs", "data-doc": x.id }, dlDoc(x.id, x.title), h("span", { class: "dl-from", text: x.from }))); });
+        if (ul.children.length) g.appendChild(ul);
+        if (!ro) g.appendChild(adder(kind, k[1]));
+        box.appendChild(g);
+      });
+      if (ro && !any) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
+    }
+    draw();
+    dlAgain = function () { if (box.isConnected) draw(); };
+    return box;
+  }
+  // The trigger as the one-sentence "trigger" field says it (the server writes the same on every save)
+  function tgSentence(g) {
+    if (g.kind !== "document") return g.text || "";
+    var name = (g.title || "Another document") + (g.code ? " (" + g.code + ")" : "");
+    return g.step ? "Step" + (g.step_no ? " " + g.step_no : "") + (g.step_text ? ", " + String(g.step_text).replace(/[.\s]+$/, "") + "," : "") + " of " + name + " is done." : name + " is completed.";
+  }
+  function tgWord(type) { return type === "workflow" ? "stage" : type === "checklist" ? "item" : "step"; }
+  // "Trigger": a short list. A trigger is something that happens (a sentence) or another document, or one step of it.
+  function dpTriggers(d, ro) {
+    var box = h("div", { class: "tg", id: "dp-triggers" }), P = lib.pb.playbook, open = null, draft = null;
+    d.triggers = d.triggers || [];
+    var still = function (fn) { var back = dpHold(function () { return box; }); fn(); back(); };
+    var sync = function () { d.trigger = d.triggers.map(tgSentence).filter(Boolean).join("; or ").slice(0, 600); };
+    var changed = function () { sync(); still(function () { draw(); if (dlAgain) dlAgain(); }); dpTouch(); };
+    var freshId = function () { var id; do { id = "g" + Math.random().toString(36).slice(2, 10); } while (d.triggers.some(function (g) { return g.id === id; })); return id; };
+    var toAdd = function () { dlFocus(box.querySelector(".tg-add")); };
+    // The steps of the other document: the document read brings them, a new pick asks for them
+    var stepsOf = function (id) { var f = dlRel().refs[id]; return f && Array.isArray(f.steps) ? f.steps : null; };
+    var loadSteps = function (id) {
+      return api.get("/documents/steps?id=" + encodeURIComponent(id)).then(function (r) {
+        if (!r || !r.ok) return;
+        var f = dlRel().refs[id] || (dlRel().refs[id] = { available: true, id: id });
+        f.title = r.title || f.title || ""; f.code = r.code || f.code || ""; f.doc_type = r.doc_type || f.doc_type || ""; f.status = r.status || f.status || ""; f.steps = r.steps || [];
+      }).catch(function () { /* the list stays as it is */ });
+    };
+    var eventCard = function (g, n, isDraft) {
+      var t = dpText(g, "text", "Trigger " + n, { ro: ro, ph: "What starts this work", onInput: function () { if (isDraft && d.triggers.indexOf(g) < 0) { d.triggers.push(g); draft = null; } sync(); } });
+      return h("div", { class: "tg-card", "data-kind": "event", "data-id": g.id }, h("div", { class: "tg-b" }, t),
+        ro || isDraft ? null : dlRemove("Remove trigger " + n, function () { d.triggers.splice(d.triggers.indexOf(g), 1); changed(); toAdd(); }));
+    };
+    var docCard = function (g, n) {
+      var f = dlRel().refs[g.doc] || {}, gone = dlGone(g.doc), steps = stepsOf(g.doc), word = tgWord(f.doc_type);
+      var st = g.step && steps ? steps.filter(function (x) { return x.id === g.step; })[0] : null, missing = !!(g.step && steps && !st);
+      var no = st ? st.no : g.step_no, words = String(st ? st.text : g.step_text || "").replace(/[.\s]+$/, "");
+      var name = (f.title || g.title || "Another document") + ((f.code || g.code) ? " (" + (f.code || g.code) + ")" : "");
+      var docEl = gone ? h("b", { text: name }) : h("b", null, h("a", { href: docHref(g.doc), target: "_blank", rel: "noopener", text: name }));
+      var line = h("p", { class: "tg-line" });
+      if (gone) { line.appendChild(docEl); line.appendChild(document.createTextNode(" ")); line.appendChild(h("span", { class: "badge off", text: "No longer available" })); }
+      else if (missing) { line.appendChild(document.createTextNode("When a " + word + " of ")); line.appendChild(docEl); line.appendChild(document.createTextNode(" is done. ")); line.appendChild(h("span", { class: "tg-warn", text: "This " + word + " no longer exists. Pick another." })); }
+      else if (g.step) { line.appendChild(document.createTextNode("When ")); line.appendChild(h("b", { text: word + (no ? " " + no : "") + (words ? ", " + words : "") })); line.appendChild(document.createTextNode(", of ")); line.appendChild(docEl); line.appendChild(document.createTextNode(" is done.")); }
+      else { line.appendChild(document.createTextNode("When ")); line.appendChild(docEl); line.appendChild(document.createTextNode(" is completed.")); }
+      var body = h("div", { class: "tg-b" }, line);
+      if (!ro && !gone) {
+        var Word = word.charAt(0).toUpperCase() + word.slice(1);
+        var sel = h("select", { "aria-label": "Which point in " + (f.title || g.title || "that document") + " starts this one, trigger " + n });
+        if (missing) sel.appendChild(h("option", { value: "?", text: "Pick another " + word, selected: true, disabled: true }));
+        sel.appendChild(h("option", { value: "", text: "The whole document is completed", selected: !g.step }));
+        (steps || []).forEach(function (x) { sel.appendChild(h("option", { value: x.id, text: Word + " " + x.no + ": " + (x.text || "(no words yet)"), selected: x.id === g.step })); });
+        if (!steps) { sel.disabled = true; loadSteps(g.doc).then(function () { if (box.isConnected && stepsOf(g.doc)) still(draw); }); }
+        sel.addEventListener("change", function (e) {
+          e.stopPropagation();
+          var x = (steps || []).filter(function (y) { return y.id === sel.value; })[0];
+          g.step = x ? x.id : ""; g.step_no = x ? x.no : null; g.step_text = x ? x.text : "";
+          changed();
+          dlFocus(box.querySelector('.tg-card[data-id="' + g.id + '"] select'));
+        });
+        body.appendChild(h("label", { class: "tg-pick" }, h("span", { class: "dp-pair-l", text: "Starts when" }), sel));
+      }
+      return h("div", { class: "tg-card" + (gone || missing ? " bad" : ""), "data-kind": "document", "data-id": g.id, "data-doc": g.doc }, body,
+        ro ? null : dlRemove("Remove trigger " + n, function () { d.triggers.splice(d.triggers.indexOf(g), 1); changed(); toAdd(); }));
+    };
+    var adder = function () {
+      if (!open) return h("button", { class: "ghost small dp-row-add tg-add", type: "button", onclick: function () { open = "choose"; still(draw); dlFocus(box.querySelector(".tg-choose button")); } }, "+ Add a trigger");
+      if (open === "choose") return h("div", { class: "dl-choose tg-choose", role: "group", "aria-label": "Add a trigger" },
+        h("button", { class: "ghost small", type: "button", onclick: function () {
+          open = null; draft = { id: freshId(), kind: "event", text: "", doc: "", step: "", title: "", code: "", step_no: null, step_text: "" };
+          still(draw); dlFocus(box.querySelector(".tg-card.draft .dp-t"));
+        } }, "Something happens"),
+        h("button", { class: "ghost small", type: "button", onclick: function () { open = "doc"; still(draw); } }, "Another document is finished"),
+        h("button", { class: "linkish", type: "button", onclick: function () { open = null; still(draw); toAdd(); } }, "Cancel"));
+      var pk = docPicker({ org: P.org_id, exclude: P.id, label: "Search your Library for the document that starts this one", onCancel: function () { open = null; still(draw); toAdd(); }, onPick: function (x) {
+        dlKnow(x);
+        var g = { id: freshId(), kind: "document", text: "", doc: x.id, step: "", title: x.title || "", code: x.code || "", step_no: null, step_text: "" };
+        loadSteps(x.id).then(function () {
+          d.triggers.push(g); open = null; changed();
+          dlFocus(box.querySelector('.tg-card[data-id="' + g.id + '"] select'));
+          if (x.created) { loadUsage(true); D.toast(app, "Draft created. It is the trigger when the whole document is completed, until it has steps."); }
+        });
+      } });
+      setTimeout(pk.focusIn, 0);
+      return pk;
+    };
+    function draw() {
+      D.clear(box);
+      if (!ro) box.appendChild(h("p", { class: "small muted tg-hint", text: "What starts this work. Any one of these starts it." }));
+      var shown = d.triggers.filter(function (g) { return !ro || g.kind === "document" || g.text; });
+      // Nothing yet: one empty box to type what happens, as before. It joins the list when something is typed.
+      if (!ro && !d.triggers.length && !draft && !open) draft = { id: freshId(), kind: "event", text: "", doc: "", step: "", title: "", code: "", step_no: null, step_text: "" };
+      shown.forEach(function (g, i) { box.appendChild(g.kind === "document" ? docCard(g, i + 1) : eventCard(g, i + 1, false)); });
+      if (!ro && draft) { var dc = eventCard(draft, shown.length + 1, true); dc.classList.add("draft"); box.appendChild(dc); }
+      if (ro && !shown.length) box.appendChild(h("p", { class: "dp-t dp-empty" }));
+      if (!ro) box.appendChild(adder());
+    }
+    draw();
+    return box;
+  }
+
   // The document itself, by type, in the order it reads
   function dpPage(d, edit) {
     var ro = !edit, page = h("article", { class: "dp-page" + (ro ? " ro" : ""), "aria-label": "The document" });
@@ -19594,7 +19929,7 @@
     }
     var roles = function () { return ro ? h("p", { class: "dp-t", text: (d.roles || []).join(", ") || "None named yet." }) : rolesLine(d, false); };
     if (d.type === "sop") {
-      page.appendChild(dpSec("Trigger", [dpText(d, "trigger", "Trigger", { ro: ro, ph: "What starts this work" })]));
+      page.appendChild(dpSec("Trigger", [dpTriggers(d, ro)]));
       page.appendChild(dpSec("Roles", [roles()]));
       page.appendChild(dpSec("Before you start", [dpList(d, "before_you_start", "Before you start", { ro: ro, ph: "What the person needs first" }), dpImages(d, "before_you_start", "Before you start", ro)]));
       page.appendChild(dpSec("Steps", [dpSteps(d, ro),
@@ -19604,7 +19939,7 @@
       page.appendChild(dpSec("Timing", [dpTimeRules(d, ro)])); if (ro) trStepChips(page, d);
       page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by (role)", dpText(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro, ph: "A role" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
-      page.appendChild(dpSec("Related links", [dpRowsOf(d, "related_links", DP_LINKS, ro)]));
+      page.appendChild(dpSec("Related documents and links", [dpRelated(d, ro)]));
     } else if (d.type === "workflow") {
       page.appendChild(dpSec("Name and process owner", [dpPair("Process owner (one role)", dpText(d, "process_owner_role", "Process owner", { ro: ro, ph: "A role" })), roles()]));
       page.appendChild(dpSec("Start and end points", [dpPair("Starts when", dpText(d, "start_point", "Starts when", { ro: ro, ph: "What starts it" })), dpPair("Finished when", dpText(d, "end_point", "Finished when", { ro: ro, ph: "What ends it" }))]));
@@ -19624,7 +19959,7 @@
     } else {
       page.appendChild(dpSec("The rules", [h("h3", { class: "dp-h3", text: "What must happen" }), dpList(d, "rules_must", "What must happen", { ro: ro }), h("h3", { class: "dp-h3", text: "What must not happen" }), dpList(d, "rules_must_not", "What must not happen", { ro: ro })]));
       page.appendChild(dpSec("Exceptions and who approves them", [dpText(d, "exceptions", "Exceptions", { multi: true, rich: true, ro: ro }), dpPair("Approved by (role)", dpText(d, "exceptions_role", "Approved by (role)", { ro: ro, ph: "A role" }))]));
-      page.appendChild(dpSec("Related links", [dpRowsOf(d, "related_links", DP_LINKS, ro)]));
+      page.appendChild(dpSec("Related documents and links", [dpRelated(d, ro)]));
     }
     // The older editors inside the page (decision points, links, rules, details) write on their own inputs; this hears them
     if (edit) {
@@ -19867,7 +20202,7 @@
   // with the same "Accept" and "Reject" as on the "Review" tab. Which section a part of the document is in:
   var EW_SG_SEC = { purpose: ["Purpose"], scope: ["Scope"], trigger: ["Trigger"], roles: ["Roles", "Name and process owner"], before_you_start: ["Before you start"],
     steps: ["Steps", "Stages, handoffs, target times and linked SOPs"], decisions: ["Decision points and escalation", "Decision points"], exceptions: ["Exceptions and who approves them"],
-    escalation: ["Escalation"], timing: ["Timing"], done_when: ["Done when"], quality_check: ["Quality check"], rules_must: ["The rules"], rules_must_not: ["The rules"], related_links: ["Related links"] };
+    escalation: ["Escalation"], timing: ["Timing"], done_when: ["Done when"], quality_check: ["Quality check"], rules_must: ["The rules"], rules_must_not: ["The rules"], related_links: ["Related documents and links", "Related links"] };
   function ewSuggest(page) {
     var list = (lib.pb && lib.pb.suggestions) || [];
     if (!list.length) return;
