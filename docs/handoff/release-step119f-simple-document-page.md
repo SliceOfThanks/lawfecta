@@ -121,7 +121,7 @@ None
 None
 
 ## 7. Annotated screenshots
-None. Four plain pictures of the new page are in docs/images/step-119f (https://github.com/SliceOfThanks/lawfecta/blob/claude/kind-hawking-94js0v/docs/images/step-119f): the page in light and dark, and the score card in light and dark. They are for review, not for the help articles.
+None
 
 ## 8. Consistency check
 - Button and label names checked against app/dela-app.js: "Outline", "Ask Dela AI", "Full screen", "More", "Area", "Run review", "Run review again", "See what to fix", "See the review", "How the score works", "Never enter sensitive data. What counts", "Ready", "Nearly ready", "Needs work", "Not ready".
