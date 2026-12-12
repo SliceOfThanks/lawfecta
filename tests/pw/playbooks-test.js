@@ -855,6 +855,9 @@ async function makeMember(bd, side, plan) {
           ok(st.card && !st.old && st.run === "Run independent review" && st.text.includes("Independent review") && st.text.includes("Not reviewed yet") && st.text.includes("What the reviewer is given") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"Review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
           const rv0 = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
           await dela(s.page).locator("#rv-audience").selectOption({ label: "Paralegal" });
+          // Step 119f: before any review, the card at the top of Ask Dela AI has one button, "Run review"
+          st = await inShadow(s.page, (r) => ({ btn: (r.querySelector("#ew-score-run") || {}).textContent || "", text: (r.querySelector("#ew-score") || { innerText: "" }).innerText.replace(/\s+/g, " ") }));
+          ok(st.btn === "Run review" && st.text.includes("Can someone new follow this?") && st.text.includes("Independent AI assessment"), "before any review, the card at the top of Ask Dela AI offers one button, \"Run review\": " + JSON.stringify(st));
           await dela(s.page).locator("#rv-run").dblclick();
           try { await dela(s.page).locator("#rv-result .rv-item").first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("the review did not show findings. The page says: " + await inShadow(s.page, (r) => r.querySelector("#review-card").innerText.slice(-300) + " // " + [].map.call(r.querySelectorAll(".toast,[role=alert]"), (x) => x.textContent).join(" | "))); }
           st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.innerText.replace(/\n+/g, " | ")), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
@@ -897,16 +900,28 @@ async function makeMember(bd, side, plan) {
           ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("Out of date"), "\"Review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
           ok((await sql("select status, approved_version from playbooks where title = 'Closing a matter'"))[0].approved_version === null, "the review approved nothing: the document is still a draft with no approved version");
           // Step 119e: with the score switch on, the card shows the number, how it is worked out and the help link
-          ok(await dela(s.page).locator("#rv-score").count() === 0, "with independent_review_score off, no number shows");
+          // Step 119f: the review is in view at the top of the side card, on every tab. With the score switch off it
+          // shows the review's own result and no number.
+          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-score"), num: !!r.querySelector("#rv-num"), old: !!r.querySelector("#rv-score"), status: (r.querySelector("#ew-score-status") || {}).textContent || "", h: (r.querySelector("#ew-score .ew-score-h") || {}).textContent || "" }));
+          ok(st.card && !st.num && !st.old && st.status === "Ready for attorney review" && st.h === "Can someone new follow this?", "with independent_review_score off, the card at the top of Ask Dela AI shows the result and no number: " + JSON.stringify(st));
           await sql("update feature_switches set state = 'everyone' where key = 'independent_review_score'; select 1");
           await click(s.page, "← Library");
           await dela(s.page).getByText("Closing a matter").first().click();
           await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
-          await dela(s.page).locator("#ew-tab-review").click();
-          await dela(s.page).locator("#rv-score").waitFor({ timeout: 15000 });
-          st = await inShadow(s.page, (r) => ({ text: r.querySelector("#rv-score").innerText.replace(/\s+/g, " "), num: r.querySelector("#rv-num").textContent, tip: r.querySelector("#rv-score .rv-tip").getAttribute("title"), how: r.querySelector("#rv-score details summary").textContent, href: r.querySelector("#rv-score-help").getAttribute("href") }));
-          ok(/^\d{1,3}\/100$/.test(st.num) && st.text.includes("Independent AI assessment") && st.text.includes("the score approves nothing") && st.tip.includes("weights add up to 100") && st.how === "How the score is worked out" && st.href.endsWith("?tab=help&article=independent-review-score"),
-            "with the score switch on, the card shows the number out of 100, a tooltip with the rule, and a link to the help article: " + JSON.stringify({ num: st.num, href: st.href }));
+          await dela(s.page).locator("#ew-score #rv-num").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent, num: r.querySelector("#rv-num").textContent, band: (r.querySelector("#ew-score-band") || {}).textContent || "", tip: r.querySelector("#ew-score .rv-tip").getAttribute("title"), href: r.querySelector("#rv-score-help").getAttribute("href"), open: r.querySelector("#ew-score-open").textContent, one: r.querySelectorAll("#rv-num").length }));
+          const want = Number(st.num.split("/")[0]) >= 90 ? "Ready" : Number(st.num.split("/")[0]) >= 75 ? "Nearly ready" : Number(st.num.split("/")[0]) >= 50 ? "Needs work" : "Not ready";
+          ok(st.tab.startsWith("Chat") && /^\d{1,3}\/100$/.test(st.num) && st.band === want && st.tip.includes("weights add up to 100") && st.href.endsWith("?tab=help&article=independent-review-score") && st.one === 1,
+            "with the score switch on, the number out of 100 and its words show at the top of Ask Dela AI on the Chat tab, with the rule and a link to the help article: " + JSON.stringify({ num: st.num, band: st.band, open: st.open }));
+          await dela(s.page).locator("#ew-score-open").click();
+          ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("Review") && !!r.querySelector("#review-card")), "the link under the score opens the \"Review\" tab with the findings");
+          // The document changes: the card says so and offers one button
+          await sql("update doc_independent_reviews set digest = 'changed' where playbook_id = (select id from playbooks where title = 'Closing a matter'); select 1");
+          await click(s.page, "← Library");
+          await dela(s.page).getByText("Closing a matter").first().click();
+          await dela(s.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ btn: r.querySelector("#ew-score-run").textContent, num: !!r.querySelector("#rv-num"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
+          ok(st.btn === "Run review again" && !st.num && st.text.includes("The document changed since the last review."), "after the document changes, the card shows no number and one button, \"Run review again\": " + JSON.stringify(st));
           await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
         } finally { await sql("update feature_switches set state = 'off' where key in ('independent_review', 'independent_review_score'); select 1"); }
