@@ -19466,6 +19466,7 @@
     return page;
   }
   function dpQuality() {
+    ewGuidePaint();
     var host = libEl && libEl.querySelector("#dp-quality"); if (!host || !lib.pb) return;
     var P = lib.pb.playbook, d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id) && !(lib.pb.approved && lib.pb.approved.current && lib.editDraft !== P.id);
@@ -19491,7 +19492,7 @@
   // Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace. The document page gets an outline on
   // the left and Ask DELA on the right, two switches for the four ways to see it, and a full screen. The page itself,
   // its saving and its approval are the same code as before; this only lays them out.
-  var EW_KEY = "dela_editor_layout3", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
+  var EW_KEY = "dela_editor_layout3", EW_STAGES = ["Build", "Review", "Approve", "Delegate"], EW_ASK_W = [320, 520, 340];
   function ewOn() { return !!((me.switches || {}).editor_workspace && dpOn()); }
   function ewState() {
     if (!lib.ew) {
@@ -19499,11 +19500,14 @@
       try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
       // Step 119h: on a wide screen both parts are on until the person turns one off; on a tablet-size screen one
       // opens at a time and the page remembers which
-      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "outline" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "" };
+      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "outline" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "",
+        // Plan section U: the score card made small, and the width the person dragged "Ask Dela AI" to (0 = the usual width)
+        fold: p.fold === true, askW: ewAskClamp(p.askW) };
     }
     return lib.ew;
   }
-  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask, tablet: e.tablet || "" })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
+  function ewAskClamp(w) { w = Math.round(Number(w)); return w ? Math.min(EW_ASK_W[1], Math.max(EW_ASK_W[0], w)) : 0; }
+  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask, tablet: e.tablet || "", fold: !!e.fold, askW: e.askW || 0 })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
   // Step 119h (Stacey 2026-12-12, "mobile version is an absolute mess"): the layout follows the screen. Three sizes, from the
   // width of the Library area: wide (1000 pixels and up), tablet (640 to 999) and phone (under 640).
   function ewMode() {
@@ -19546,12 +19550,95 @@
   // Where the document stands, from its own record: a draft is being built, one sent for review is in review, and an
   // approved one is ready to delegate. Nothing here approves or blocks anything.
   function ewStage(P, onAV) { return onAV || P.status === "approved" ? 3 : P.status === "in_review" ? 1 : 0; }
+  // Plan section N: the stage line is a guide. Numbered steps with the current one marked, each a button that opens a
+  // short box about that step; under them one line that says where the document stands and what to do next, with the
+  // buttons that do it (ewGuide).
   function ewStageLine(P, onAV) {
-    var at = ewStage(P, onAV);
+    var at = ewStage(P, onAV), e = ewState();
     return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, EW_STAGES.map(function (w, i) {
       return h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null },
-        h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "Now: " : "Later: " }), h("span", { text: w }));
+        h("button", { class: "ew-stage-b", type: "button", id: "ew-stage-b-" + i, "aria-expanded": e.stageBox === i ? "true" : "false", "aria-controls": "ew-stage-box", title: "About the " + w + " stage", onclick: function () { ewStageBoxSet(e.stageBox === i ? null : i); } },
+          h("span", { class: "ew-stage-n", "aria-hidden": "true", text: i < at ? "✓" : String(i + 1) }),
+          h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "You are here: " : "Later: " }), h("span", { text: w })));
     }));
+  }
+  // What each stage means, who can do it and what happens next: what the code does today (dela_pb_status in the
+  // database: an editor sends for review; the author or the Library administrator approves, from a draft or from review;
+  // saving a change to a document in review makes it a draft again)
+  var EW_STAGE_SAY = [
+    ["The document is a draft and is not in use yet. You write it and fix it here. The AI review, with its score, and the \"Checklist\" tab help while you build.",
+      "Anyone who can edit the document.",
+      "\"Send for review\" asks the author and the Library administrator to read it. The author or the administrator can also approve it straight from here."],
+    ["Someone clicked \"Send for review\". The author and the Library administrator are asked to read the draft. This is a person reading it. It is separate from the AI review and its score.",
+      "Anyone who can edit the document can send it for review.",
+      "The author or the Library administrator approves it. A change that is saved while it waits makes it a draft again."],
+    ["Approving makes that version the one your team and freelancers follow. A document cannot be approved while the \"Checklist\" tab lists something under \"Fix before approval\".",
+      "The author of the document, or the Library administrator.",
+      "The approved version stays in use until a newer draft is approved. \"Edit\" at the top starts a new draft."],
+    ["An approved document can be handed to someone who does the work. \"Delegate\" opens the ways to hand it on.",
+      "What you can do there depends on your role and on the kind of document. For example, the Library administrator can post an approved SOP or Workflow as a Flex Gig.",
+      "The approved version is what the other person follows. A new draft changes nothing for them until it is approved."]];
+  function ewStageBox(i) {
+    var say = EW_STAGE_SAY[i], line = function (lab, t) { return h("p", null, h("b", { text: lab + " " }), h("span", { text: t })); };
+    return h("div", { class: "ew-stage-box", id: "ew-stage-box", role: "region", "aria-label": "About the " + EW_STAGES[i] + " stage" },
+      h("div", { class: "row" }, h("h3", { class: "grow", id: "ew-stage-box-h", text: "Step " + (i + 1) + ": " + EW_STAGES[i] }),
+        h("button", { class: "ghost small", type: "button", id: "ew-stage-box-x", "aria-label": "Close: about the " + EW_STAGES[i] + " stage", onclick: function () { ewStageBoxSet(null, true); } }, "Close")),
+      line("What it means:", say[0]), line("Who can do it:", say[1]), line("What happens next:", say[2]),
+      helpOn() ? h("p", null, h("a", { id: "ew-stage-help", href: location.pathname + "?tab=help&article=document-stages", target: "_blank", rel: "noopener", text: "How a document moves from draft to delegated" })) : null);
+  }
+  // Opens or closes the box about a step, without drawing the document again
+  function ewStageBoxSet(i, focusBack) {
+    var e = ewState(), was = e.stageBox;
+    e.stageBox = i === null || i === undefined ? null : i;
+    ewGuidePaint();
+    if (focusBack && was !== null && was !== undefined) { var b = libEl.querySelector(e.mode === "phone" ? "#ew-stage1" : "#ew-stage-b-" + was); if (b) b.focus(); }
+  }
+  // "Delegate" on the line does what "Delegate" in the header does (on a phone it is in "More"), and shows the panel
+  function ewDelegateGo() {
+    var s = dpState();
+    if (s.panel !== "delegate") { var b = libEl.querySelector("#dp-open-delegate") || libEl.querySelector("#ew-more-delegate"); if (b) b.click(); else { s.panel = "delegate"; dpRedraw(); } }
+    var pn = libEl.querySelector("#dp-panel"); if (pn) pn.scrollIntoView({ block: "nearest" });
+  }
+  // The line under the steps: where the document stands, what to do next, and the buttons this person may use. The
+  // buttons are the ones of the "Checklist" tab (docMoves): the same rule, the same code path.
+  function ewGuide(P, onAV) {
+    var e = ewState(), at = ewStage(P, onAV), ck = lib.pb.check || { items: [], blocking: 0 }, mv = docMoves(P, ck), here = lib.view === "read";
+    var say = "", acts = h("div", { class: "ew-guide-acts" }), alone = null, stop = "";
+    var btn = function (id, cls, label, off, why, fn) { acts.appendChild(h("span", { title: off ? why : null }, h("button", { class: cls + " small", type: "button", id: id, disabled: off ? "disabled" : null, onclick: fn }, label))); };
+    var things = mv.nf + (mv.nf === 1 ? " thing" : " things") + " to fix before approval.";
+    var imgWhy = "Mark every image \"Still current\" or replace it in \"Check images\" first";
+    if (P.status === "trash") say = "This document is in the trash.";
+    else if (P.status === "archived") say = "This document is archived.";
+    else if (at === 3) {
+      say = "Approved. Version " + (onAV && lib.pb.approved ? lib.pb.approved.version : P.approved_version || P.version) + " is the one in use.";
+      if (here && can(3)) btn("ew-go-delegate", "blue", "Delegate", false, "", ewDelegateGo);
+    } else {
+      if (at === 1) say = "Waiting for the author or the administrator to read it.";
+      else say = mv.approve ? "You are writing this document. When it is ready, send it to be read or approve it." : mv.send ? "You are writing this document. When it is ready, send it to be read." : "This document is being written. It is not approved yet.";
+      if (here && (mv.send || mv.approve)) {
+        if (mv.blocked) stop = things;
+        else if (mv.imgDue && mv.approve) stop = "Approval is off until every image is marked \"Still current\" or replaced in \"Check images\".";
+        if (mv.send) btn("ew-go-send", mv.approve ? "ghost" : "blue", "Send for review", mv.blocked, "Fix the blocking items first", mv.doSend);
+        if (mv.approve) btn("ew-go-approve", "blue", "Approve", mv.blocked || mv.imgDue, mv.blocked ? "Fix the blocking items first" : imgWhy, mv.doApprove);
+        // Review is not forced: someone who may do both can approve a draft without sending it for review
+        if (at === 0 && mv.send && mv.approve && !mv.blocked) alone = h("p", { class: "small ew-guide-alone", id: "ew-guide-alone", text: "Working alone? You can approve without sending it for review." });
+      }
+    }
+    return h("div", { class: "ew-guide", id: "ew-guide" },
+      h("div", { class: "ew-guide-row" }, h("p", { class: "ew-guide-say", id: "ew-guide-say" }, h("span", { text: say }),
+        stop ? h("b", { class: "ew-guide-stop", id: "ew-guide-stop", text: " " + stop }) : null,
+        stop && mv.blocked ? h("span", null, " ", h("button", { class: "linkish", type: "button", id: "ew-go-see", "aria-label": "See them: " + things, onclick: function () { ewShowTab("checklist"); var hd = libEl.querySelector("#qc-fix-h"), tb = libEl.querySelector("#ew-tab-checklist"); if (hd) hd.scrollIntoView({ block: "nearest" }); if (tb) tb.focus(); } }, "See them")) : null),
+        acts.firstChild ? acts : null),
+      alone, e.stageBox !== null && e.stageBox !== undefined ? ewStageBox(e.stageBox) : null);
+  }
+  // The line follows the checklist (a save can add or lift a blocking item) without drawing the document again
+  function ewGuidePaint() {
+    var old = libEl && libEl.querySelector("#ew-guide"), e = lib.ew;
+    if (!old || !lib.pb || !e) return;
+    var had = old.contains(dwRoot().activeElement) ? dwRoot().activeElement.id : "";
+    old.parentNode.replaceChild(ewGuide(lib.pb.playbook, lib.view === "approved"), old);
+    [].forEach.call(libEl.querySelectorAll(".ew-stage-b, #ew-stage1"), function (b) { var on = b.id === "ew-stage1" ? e.stageBox !== null && e.stageBox !== undefined : b.id === "ew-stage-b-" + e.stageBox; b.setAttribute("aria-expanded", on ? "true" : "false"); });
+    if (had) { var again = libEl.querySelector("#" + had); if (again && !again.disabled) again.focus(); }
   }
   // Full screen hides DELA's own menus around the document and asks the browser for its full screen. Leaving the
   // document always puts everything back.
@@ -19593,7 +19680,7 @@
       document.documentElement.classList.toggle("dela-hc-doc", !!on && !hcChat.open);
     } catch (e) { /* the chat must never stop DELA */ }
   }
-  function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) { lib.ew.drawer = ""; lib.ew.mode = ""; } ewWatch(null); }
+  function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) { lib.ew.drawer = ""; lib.ew.mode = ""; lib.ew.stageBox = null; } ewWatch(null); }
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
   // The outline marks the section at the top of the screen
   var ewSpy = null;
@@ -19656,11 +19743,15 @@
     if (!box) { box = h("div", { id: "ew-sg-loose" }); var first = page.querySelector(".dp-sec"); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else page.appendChild(box); }
     return box;
   }
+  // Opens one tab of Ask Dela AI: beside the document on a wide screen, over it on a smaller one
+  function ewShowTab(k) {
+    var e = ewState(), narrow = ewMode() !== "wide";
+    e.tab = k; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
+    dpRedraw();
+  }
   // Opens the "Review" tab of Ask Dela AI, at one suggestion
   function ewShowReview(id) {
-    var e = ewState(), narrow = ewMode() !== "wide";
-    e.tab = "review"; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
-    dpRedraw();
+    ewShowTab("review");
     var el = libEl.querySelector("#sg-item-" + id); if (el) el.scrollIntoView({ block: "center" });
   }
   // "Close" on a part: on a wide screen it turns the part off; on a smaller one it only closes what lay over the document
@@ -19787,8 +19878,39 @@
     var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
+    if (e.mode === "wide") pane.appendChild(ewGrip(pane));
     fill();
     return pane;
+  }
+  // Plan section U: a handle on the left edge of "Ask Dela AI" (wide screens). Dragging it, or the left and right
+  // arrow keys, makes the pane wider or narrower between 320 and 520 pixels; the document takes what is left. The
+  // width is kept for this person on this browser, like "Outline" and "Ask Dela AI".
+  function ewAskWidth(w, keep) {
+    var e = ewState(), grid = libEl.querySelector("#ew-grid"), g = libEl.querySelector("#ew-grip");
+    e.askW = ewAskClamp(w) || EW_ASK_W[2];
+    // The document keeps at least 300 pixels (the same limit as the grid's own rule in shared/dela-core.js)
+    if (grid) { e.askW = Math.max(EW_ASK_W[0], Math.min(e.askW, Math.round(grid.getBoundingClientRect().width) - (grid.classList.contains("o") ? 532 : 316))); grid.style.setProperty("--ew-ask-w", e.askW + "px"); }
+    if (g) g.setAttribute("aria-valuenow", String(e.askW));
+    if (keep) { ewKeep(); ewFit(); }
+  }
+  function ewGrip(pane) {
+    var e = ewState(), from = null;
+    var g = h("div", { class: "ew-grip", id: "ew-grip", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Width of Ask Dela AI. The left arrow key makes it wider, the right arrow key makes it narrower.",
+      "aria-valuemin": String(EW_ASK_W[0]), "aria-valuemax": String(EW_ASK_W[1]), "aria-valuenow": String(e.askW || EW_ASK_W[2]), title: "Drag to make Ask Dela AI wider or narrower" });
+    g.addEventListener("pointerdown", function (ev) {
+      if (ev.button) return;
+      from = { x: ev.clientX, w: pane.getBoundingClientRect().width };
+      try { g.setPointerCapture(ev.pointerId); } catch (x) { /* the drag still works while the pointer is on the handle */ }
+      g.classList.add("on"); ev.preventDefault();
+    });
+    g.addEventListener("pointermove", function (ev) { if (from) ewAskWidth(from.w + from.x - ev.clientX, false); });
+    var end = function () { if (!from) return; from = null; g.classList.remove("on"); ewAskWidth(e.askW, true); };
+    g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+    g.addEventListener("keydown", function (ev) {
+      if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+      ev.preventDefault(); ewAskWidth((e.askW || EW_ASK_W[2]) + (ev.key === "ArrowLeft" ? 20 : -20), true);
+    });
+    return g;
   }
   // Step 119f: the independent review in view, as in the mockup: the number and its words, or one button to run it.
   // The findings stay on the "Review" tab; toReview opens that tab and returns its body.
@@ -19834,12 +19956,16 @@
   function rvPaint() {
     if (!libEl || tab !== "library" || !lib.pb || !lib.doc || lib.view !== "read") return;
     if (!ewOn()) { if (!dpDirty()) dpRedraw(); return; }
-    var old = libEl.querySelector("#ew-score"), P = lib.pb.playbook;
-    if (old && lib.ewToReview) { var fresh = ewScore(P, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
+    ewScorePaint();
     if (lib.ewFill && ewState().tab === "review" && libEl.querySelector("#ew-askbody")) lib.ewFill();
     if (lib.ewCount && libEl.querySelector("#ew-tab-review")) lib.ewCount();
     // On a phone the score is also on the bottom bar: it changes the moment the review does
     var dk = libEl.querySelector(".ew-dock #ew-t-ask"); if (dk) dk.textContent = ewDockAsk();
+  }
+  // The score card alone, as it stands now (folded or open, as the person left it)
+  function ewScorePaint() {
+    var old = libEl && libEl.querySelector("#ew-score");
+    if (old && lib.pb && lib.ewToReview) { var fresh = ewScore(lib.pb.playbook, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
   }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
@@ -19849,8 +19975,32 @@
     // never reviewed shows no number.
     var L = st.latest || null, dirty = dpDirty();
     lib.rvDirtyShown = dirty;
-    var box = h("div", { class: "ew-score", id: "ew-score" }, h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }));
+    // Plan section U: the arrow at the top right makes the card one thin line, and opens it again. The choice is kept
+    // for this person on this browser; the card never folds by itself, and a finished review keeps it as it was.
+    var e = ewState(), fold = !!e.fold;
+    var arrow = h("button", { class: "ew-fold", type: "button", id: "ew-score-fold", "aria-expanded": fold ? "false" : "true", "aria-label": fold ? "Open the card \"Can someone new follow this?\"" : "Make the card \"Can someone new follow this?\" small", title: fold ? "Open" : "Make small",
+      onclick: function () {
+        e.fold = !e.fold; ewKeep();
+        ewScorePaint();
+        var b = libEl.querySelector("#ew-score-fold"); if (b) b.focus();
+        ewFit();
+      } }, h("span", { "aria-hidden": "true", text: fold ? "\u25be" : "\u25b4" }));
+    var box = h("div", { class: "ew-score" + (fold ? " folded" : ""), id: "ew-score" }, h("div", { class: "ew-score-top" }, fold ? null : h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }), fold ? null : arrow));
     var open = function () { var b = toReview(), c = b.querySelector("#review-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return b; };
+    if (fold) {
+      var L0 = st.latest || null, parts = [], n0 = L0 ? rvToFix().length : 0;
+      if (L0 && st.score_on && L0.score !== null && L0.score !== undefined) parts.push("Score " + L0.score + "/100");
+      if (lib.rvBusy) parts.push("Updating...");
+      else if (!L0) parts.push("No review yet");
+      else parts.push((RV_BAND[L0.band] && parts.length ? RV_BAND[L0.band] : RV_STATUS[L0.status] || RV_STATUS.incomplete)[0]);
+      var top = box.firstChild;
+      top.appendChild(h("p", { class: "ew-score-line", id: "ew-score-line", role: "status" }, h("span", { class: "sr", text: "Can someone new follow this? " }), h("span", { id: "ew-score-words", text: parts.join(" \u00b7 ") }),
+        L0 && !lib.rvBusy ? h("span", null, " \u00b7 ", h("button", { class: "linkish", type: "button", id: "ew-score-open", onclick: open }, n0 ? n0 + " to fix" : "See the review")) : null));
+      top.appendChild(arrow);
+      if (lib.rvNote && lib.rvNoteFor === P.id) box.appendChild(h("p", { class: "small", id: "ew-score-note", role: "status", style: "margin:6px 0 0", text: lib.rvNote }));
+      lib.rvDirtyShown = dpDirty();
+      return box;
+    }
     var runB = function (label, main) {
       // AI review of step 119f (payments 2): one review per click. The button is off while a review runs.
       return st.can_run ? h("button", { class: (main ? "blue" : "ghost") + " small ai-btn", type: "button", id: "ew-score-run", disabled: lib.rvBusy ? "disabled" : null, onclick: function (ev) {
@@ -19897,15 +20047,19 @@
   function ewBar(P, onAV, narrow) {
     var e = ewState();
     // Step 119h: on a phone the line is one short line; "Outline" and "Ask Dela AI" are in the bar at the bottom
-    if (e.mode === "phone") return h("div", { class: "ew-bar phone", id: "ew-bar" }, h("p", { class: "ew-stage1", id: "ew-stage1", text: "Step " + (ewStage(P, onAV) + 1) + " of " + EW_STAGES.length + ": " + EW_STAGES[ewStage(P, onAV)] }));
+    // Plan section N: Escape closes the box about a step
+    var esc = function (ev) { if (ev.key === "Escape" && e.stageBox !== null && e.stageBox !== undefined) { ev.stopPropagation(); ewStageBoxSet(null, true); } };
+    if (e.mode === "phone") return h("div", { class: "ew-bar phone", id: "ew-bar", onkeydown: esc },
+      h("button", { class: "ew-stage1", type: "button", id: "ew-stage1", "aria-expanded": e.stageBox !== null && e.stageBox !== undefined ? "true" : "false", "aria-controls": "ew-stage-box", onclick: function () { ewStageBoxSet(e.stageBox !== null && e.stageBox !== undefined ? null : ewStage(P, onAV)); }, text: "Step " + (ewStage(P, onAV) + 1) + " of " + EW_STAGES.length + ": " + EW_STAGES[ewStage(P, onAV)] }),
+      ewGuide(P, onAV));
     var tog = function (id, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, label); };
     var flip = function (k) { return function () { ewFlip(k); }; };
-    return h("div", { class: "ew-bar", id: "ew-bar" }, ewStageLine(P, onAV), h("span", { class: "grow" }),
+    return h("div", { class: "ew-bar", id: "ew-bar", onkeydown: esc }, ewStageLine(P, onAV), h("span", { class: "grow" }),
       h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
         tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
         tog("ew-t-ask", "Ask Dela AI", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
         tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })),
-      h("span", { class: "badge ew-stage-pill", id: "ew-stage-pill", text: EW_STAGES[ewStage(P, onAV)] + " stage" }));
+      ewGuide(P, onAV));
   }
   // Step 119e (docs/briefs/step-119e-editor-matches-mockups.md): the header of the mockup. The title, a line with the
   // type and the version, the status and "Saved" pills, and the buttons. The pages that the row of tabs held are in "More".
@@ -20181,7 +20335,7 @@
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
       var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
-      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid" });
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
       if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
       grid.appendChild(wrap);
       if (showA) grid.appendChild(ewAsk(P, edit));
@@ -20719,11 +20873,14 @@
         req = req || newId();
         var fail = function (x) {
           lib.rvBusy = false; both(false, label);
+          if (ewOn() && ewState().fold) ewScorePaint();
           msg.textContent = x && x.reason === "feature_off" ? "This review is not turned on for your account." : x && x.reason === "not_allowed" ? "Only someone who can edit this document can run the review." : x && x.reason === "not_a_document" ? "This kind of document cannot be reviewed this way." : "";
           if (!msg.textContent) pbFail(x);
         };
         var send = function () {
           both(true, "The reviewer is reading the document...");
+          // Plan section U: a folded score card says "Updating..." while a review started here runs
+          if (ewOn() && ewState().fold) ewScorePaint();
           api.post("/documents/review", { id: P.id, audience: audience, request_id: req }).then(function (r) {
             if (!r.ok) throw r;
             req = null; lib.rvBusy = false; lib.doc = null; lib.dp = null;
@@ -20944,11 +21101,21 @@
     if (acts.firstChild) row.appendChild(acts);
     return row;
   }
+  // Plan section N: what moves a document forward, who may do it and what stops it. The "Checklist" tab and the line
+  // under the stage steps both read this, so their buttons follow one rule and run one code path.
+  function docMoves(P, ck) {
+    var open = P.status === "draft" || P.status === "in_review";
+    return { blocked: ck.blocking > 0, nf: (ck.items || []).filter(function (it) { return it.status === "blocking"; }).length || ck.blocking || 0, open: open,
+      imgDue: !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length),
+      send: can(3) && P.status === "draft", approve: canApprove() && open,
+      doSend: function () { status("submit", "Sent to the author and the administrator for review"); },
+      doApprove: function () { status("approve", "Approved"); } };
+  }
   function qualityTab(P, d, ck, edit) {
     var items = ck.items || [], fixes = items.filter(function (it) { return it.status === "blocking"; }), sugg = items.filter(function (it) { return it.status === "attention"; }), passed = items.filter(function (it) { return it.status === "pass"; });
-    var blocked = ck.blocking > 0, nf = fixes.length || ck.blocking || 0, ns = sugg.length;
-    var imgDue = !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length);
-    var mayApprove = P.status === "draft" || P.status === "in_review";
+    var mv = docMoves(P, ck), blocked = mv.blocked, nf = mv.nf, ns = sugg.length;
+    var imgDue = mv.imgDue;
+    var mayApprove = mv.open;
     var things = nf + (nf === 1 ? " thing" : " things") + " to fix before approval", optional = ns ? " " + ns + " optional suggestion" + (ns === 1 ? "." : "s.") : "";
     var answer = blocked ? things + "." : (imgDue && mayApprove ? "Check the images before approval." : mayApprove ? "Ready to approve." : "Nothing to fix.") + (optional || (imgDue && mayApprove ? "" : " Every check passes."));
     var qp = h("div", { class: "qc", id: "quality-check" }, h("p", { class: "qc-answer " + (blocked ? "bad" : "ok"), id: "qc-answer", text: answer }));
@@ -20961,9 +21128,9 @@
     // Next step: only the buttons this person may use, each with one line that says what happens
     var next = h("div", { class: "qc-next" }), wait = "Off until you fix the " + nf + (nf === 1 ? " thing" : " things") + " under \"Fix before approval\".";
     var step = function (id, btn, line) { btn.id = id; btn.setAttribute("aria-describedby", id + "-say"); next.appendChild(h("div", { class: "qc-step" }, btn, h("p", { class: "small", id: id + "-say", text: line }))); };
-    if (can(3) && P.status === "draft") step("qc-send", h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"),
+    if (mv.send) step("qc-send", h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: mv.doSend }, "Send for review"),
       blocked ? wait : "Asks the author and the administrator to read this draft. Nothing is approved yet.");
-    if (canApprove() && mayApprove) step("qc-approve", h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: function () { status("approve", "Approved"); } }, "Approve this document"),
+    if (mv.approve) step("qc-approve", h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: mv.doApprove }, "Approve this document"),
       blocked ? wait : imgDue ? "Off until every image is marked \"Still current\" or replaced in \"Check images\"." : "Makes version " + (P.version + (dpDirty() ? 1 : 0)) + " the approved procedure your team and freelancers follow.");
     if (P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) step("qc-gig", h("button", { class: "blue small", type: "button", disabled: blocked, onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig"),
       blocked ? wait : "Starts a new Flex Gig from this approved document, so a freelancer can do the work.");

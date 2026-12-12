@@ -75,6 +75,7 @@ jobs:
           SHOTS=shots node tests/pw/doc-still-test.js
           SHOTS=shots node tests/pw/doc-type-test.js
           SHOTS=shots node tests/pw/doc-steps-test.js
+          SHOTS=shots node tests/pw/doc-stages-test.js
           SHOTS=shots node tests/pw/images-test.js
           SHOTS=shots node tests/pw/security-test.js
           SHOTS=shots node tests/pw/sharing-test.js

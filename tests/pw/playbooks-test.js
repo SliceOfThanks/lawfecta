@@ -782,7 +782,7 @@ async function makeMember(bd, side, plan) {
         st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
           pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,AI review=false,Checklist=false" }));
-        ok(st.stages.join("|") === "Now: Build|Later: Review|Later: Approve|Later: Delegate" && st.now === "Now: Build" && st.cur === 1, "a draft shows the four stages with Build marked: " + st.stages.join("|"));
+        ok(st.stages.join("|") === "1You are here: Build|2Later: Review|3Later: Approve|4Later: Delegate" && st.now === "1You are here: Build" && st.cur === 1, "a draft shows the four numbered stages with Build marked: " + st.stages.join("|"));
         ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
         ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "the page stays, Ask Dela AI is beside it with its three tabs, and both parts show at first: " + st.pressed);
 
@@ -825,7 +825,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#ew-ask textarea").fill("Who does step 2?");
         await dela(s.page).locator("#ew-t-outline").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout3") }));
-        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true,\"tablet\":\"\"}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
+        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true,\"tablet\":\"\",\"fold\":false,\"askW\":0}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
         await dela(s.page).locator("#ew-t-ask").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), page: !!r.querySelector(".dp-page"), grid: r.querySelector("#ew-grid").className }));
         ok(!st.outline && !st.ask && st.page && st.grid === "ew-grid", "with both off, the document is alone");
@@ -858,7 +858,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).getByText("Closing a matter").first().click();
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
         st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent).join("|"));
-        ok(st === "Done: Build|Now: Review|Later: Approve|Later: Delegate", "a document sent for review shows Build done and Review marked: " + st);
+        ok(st === "\u2713Done: Build|2You are here: Review|3Later: Approve|4Later: Delegate", "a document sent for review shows Build done and Review marked: " + st);
         await sql("update playbooks set status = 'draft' where title = 'Closing a matter'; select 1");
         await click(s.page, "← Library");
         await dela(s.page).getByText("Closing a matter").first().click();
@@ -1240,9 +1240,9 @@ async function makeMember(bd, side, plan) {
           // ---- Step 119e: the editor as in Stacey's mockups ----
           s = await open9();
           st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), title: (r.querySelector("#ew-title") || {}).textContent, sub: (r.querySelector("#dp-id") || {}).textContent, tabs: r.querySelectorAll(".dp-tabs").length,
-            pill: (r.querySelector("#ew-stage-pill") || {}).textContent, now: (r.querySelector("#ew-stages li.now") || {}).textContent, line: !!r.querySelector("#ew-approved-line"), more: (r.querySelector("#ew-more") || {}).textContent, menu: r.querySelector("#ew-more-menu").style.display }));
+            pill: !!r.querySelector("#ew-stage-pill, .ew-stage-pill"), now: (r.querySelector("#ew-stages li.now") || {}).textContent, say: (r.querySelector("#ew-guide-say") || {}).textContent, line: !!r.querySelector("#ew-approved-line"), more: (r.querySelector("#ew-more") || {}).textContent, menu: r.querySelector("#ew-more-menu").style.display }));
           ok(st.head && st.title === "Closing a matter" && /^SOP · .*Version \d+$/.test(st.sub) && st.tabs === 0 && st.more === "More" && st.menu === "none", "the document header shows the title, \"SOP · ... · Version N\" and \"More\", and the old row of tabs is gone: " + JSON.stringify(st));
-          ok(st.pill === String(st.now).replace("Now: ", "") + " stage" && !st.line, "a pill names the stage the document is in, and a draft that was never approved has no line about an approved version: " + st.pill);
+          ok(!st.pill && st.now === "1You are here: Build" && String(st.say).startsWith("You are writing this document.") && !st.line, "the stage line marks the stage and says what to do next (the \"Build stage\" pill is gone), and a draft that was never approved has no line about an approved version: " + st.say);
           await dela(s.page).locator("#ew-more").click();
           st = await inShadow(s.page, (r) => ({ items: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent.replace(/\(\d+\)/, "(n)")).join("|"), exp: r.querySelector("#ew-more").getAttribute("aria-expanded") }));
           ok(st.items === "Comments (n)|Activity|Versions|Files (n)|Details|Word|PDF|Markdown|Web page|Step checklist" && st.exp === "true", "\"More\" opens Comments, Activity, Versions, Files and Details, and holds \"Export\": " + st.items);
