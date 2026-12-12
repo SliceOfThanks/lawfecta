@@ -1088,6 +1088,17 @@ async function makeMember(bd, side, plan) {
               await dela(g.page).locator("#rv-auto").click();
               ok(await until(async () => (await runsG()) === r0 + 2, 30000), "turning the switch back on reviews the changed document at once");
               await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
+              // Fixed in step 119g: "Save" reads the document again. When that answer came back after the review's
+              // answer, it carried the older state and the new score never showed (seen in GitHub's Tests).
+              await dela(g.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+              const slow = async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); };
+              await g.page.route("**/playbooks/get", slow);
+              await typeAndSave(" Auto three.");
+              ok(await until(async () => (await runsG()) === r0 + 3, 30000), "a save runs its review while the document is still being read again");
+              await g.page.waitForTimeout(4500);
+              await g.page.unroute("**/playbooks/get", slow);
+              const late = await inShadow(g.page, (r) => ({ num: !!r.querySelector("#ew-score #rv-num"), run: !!r.querySelector("#ew-score-run"), busy: !!r.querySelector("#ew-score-busy") }));
+              ok(late.num && !late.run && !late.busy && (await runsG()) === r0 + 3, "the new score shows even when the document's own answer comes back after the review's: " + JSON.stringify(late));
             } finally { await sql("update person_review_auto set auto = false where person_id = " + meG + "; select 1"); await g.ctx.close(); }
           }
           await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");

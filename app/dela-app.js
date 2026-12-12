@@ -19517,13 +19517,18 @@
     if (dpOn() && dpDirty()) return;
     lib.rvTried = lib.rvTried || {};
     var key = P.id + ":" + P.version;
-    if (lib.rvTried[key]) return;
+    if (lib.rvTried[key]) {
+      // The document was read again while its review ran, and that answer came back last with the older state:
+      // show the review this version already got, instead of asking for it again
+      if (lib.rvGot && lib.rvGot.key === key && (!L || L.stale) && lib.pb.review !== lib.rvGot.review) { lib.rvGot.review.auto = st.auto; lib.pb.review = lib.rvGot.review; rvPaint(); }
+      return;
+    }
     lib.rvTried[key] = 1;
     lib.rvBusy = true; lib.rvNote = ""; rvPaint();
     var here = function () { return lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id; };
     api.post("/documents/review", { id: P.id, audience: L ? L.audience || "" : "", request_id: newId(), auto: true }).then(function (r) {
       lib.rvBusy = false;
-      if (r && r.ok && r.review) { if (here()) lib.pb.review = r.review; }
+      if (r && r.ok && r.review) { lib.rvGot = { key: key, review: r.review }; if (here()) lib.pb.review = r.review; }
       else { lib.rvNoteFor = P.id; lib.rvNote = "The automatic review did not run: " + failText(r || {}) + " Nothing was used."; }
       if (here()) rvPaint();
       loadUsage();
