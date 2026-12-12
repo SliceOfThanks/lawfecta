@@ -19693,6 +19693,8 @@
     if (old && lib.ewToReview) { var fresh = ewScore(P, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
     if (lib.ewFill && ewState().tab === "review" && libEl.querySelector("#ew-askbody")) lib.ewFill();
     if (lib.ewCount && libEl.querySelector("#ew-tab-review")) lib.ewCount();
+    // On a phone the score is also on the bottom bar: it changes the moment the review does
+    var dk = libEl.querySelector(".ew-dock #ew-t-ask"); if (dk) dk.textContent = ewDockAsk();
   }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
@@ -20475,8 +20477,10 @@
     if (!L) state.appendChild(h("span", { class: "badge", id: "rv-badge", text: "Not reviewed yet" }));
     else {
       var rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
-      state.appendChild(h("span", { class: "badge " + rs[1], id: "rv-badge", text: rs[0] }));
-      if (ewOn() && st.score_on && L.score !== null && L.score !== undefined) state.appendChild(h("b", { class: "rv-res-num" + (how ? " old" : ""), id: "rv-res-num", text: L.score + "/100" }));
+      // Beside the document the score card above has the number and its words: "Result" uses the same words, so one
+      // page never calls one review two things, and the number is not shown twice
+      var bd = ewOn() && st.score_on && L.score !== null && L.score !== undefined ? RV_BAND[L.band] || null : null;
+      state.appendChild(h("span", { class: "badge " + (bd ? bd[1] : rs[1]), id: "rv-badge", text: bd ? bd[0] : rs[0] }));
       if (how === "busy") state.appendChild(h("span", { class: "small muted", id: "rv-busy", role: "status", text: "Updating..." }));
     }
     card.appendChild(state);
