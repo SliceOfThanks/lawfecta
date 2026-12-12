@@ -1,9 +1,10 @@
 <script>
-/* DELA-No-Website-Dashboard, version 1.1.0 (Stacey 2026-12-01: members never land on the website's own member dashboard, they always go to /dela).
+/* DELA-No-Website-Dashboard, version 1.2.0 (Stacey 2026-12-01: members never land on the website's own member dashboard, they always go to /dela).
    Paste in Brilliant Directories: Design Settings, Custom CSS / HEAD, the head code box, so it runs on every page before the page shows.
    1. Anyone who opens /account or /account/home (typed, bookmarked, the "go to your dashboard" link on the login page, a login redirect) is sent to /dela at once. The page is hidden first, so the dashboard never flashes.
    2. Every link on the page that points to /account or /account/home is changed to /dela, and a click on one added later still goes to /dela.
    3. (1.1.0) The other /account pages stay open because DELA sends members there (upgrade, usage, bookmarks). On those pages the website's left menu (Member ID, My Dashboard, Manage Listing, Account, Logout) is hidden, the page's own box fills the width and a "Back to DELA" link is put above it. The page's buttons and forms are not touched, so "Continue with Upgrade" works as before.
+   4. (1.2.0, Stacey 2026-12-12) The left menu is hidden on every /account page, also on one with no form, such as the upgrade page that says there are no upgrades for the account. Its "Back to Dashboard" button goes to /dela.
    Notes are block comments only: the website may save this script on one line. */
 (function () {
   var to = '/dela';
@@ -54,44 +55,77 @@
     }
     return n;
   }
-  function mainBox(skip) {
-    var forms = document.getElementsByTagName('form');
-    for (var i = 0; i < forms.length; i++) { if (!skip.contains(forms[i]) && !forms[i].contains(skip)) { return forms[i]; } }
-    return document.getElementById('dela-app');
+  function elTag(el) { return String(el.tagName || '').toLowerCase(); }
+  function has(el, tag) { return el.getElementsByTagName(tag).length > 0; }
+  function trimmed(el) {
+    var t = text(el), out = '';
+    for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); if (c > 32 && c !== 160) { out += t.charAt(i); } }
+    return out;
+  }
+  /* A block that belongs to the account menu: it shows the Member ID or holds several account links, and is not the page's own box (a heading with a form, or Dela AI itself). Empty blocks, scripts and styles count as nothing. */
+  function menuPart(el) {
+    var tag = elTag(el);
+    if (tag === 'script' || tag === 'style' || tag === 'link' || tag === 'noscript') { return true; }
+    if (text(el).indexOf('member id') >= 0) { return true; }
+    if (el.id === 'dela-app' || has(el, 'form')) { return false; }
+    /* A short line between the parts of the menu (the member's name, "Refer and earn") is part of the menu too */
+    return trimmed(el).length < 40 || accountLinks(el) >= 4;
+  }
+  /* (1.2.0) Climb from a link inside the menu to the biggest block that is all menu. Its parent then holds the menu and the page's own box side by side. Returns the menu and that box, or nothing. The page's own box no longer has to hold a form: the upgrade page with no plans to offer has none. */
+  function menuFrom(start) {
+    var menu = start;
+    while (menu.parentNode && menu.parentNode !== document.body && menu.parentNode !== document.documentElement) {
+      var kids = menu.parentNode.children, main = null, size = -1;
+      for (var k = 0; k < kids.length; k++) {
+        if (kids[k] === menu || menuPart(kids[k])) { continue; }
+        var n = trimmed(kids[k]).length;
+        if (n > size) { size = n; main = kids[k]; }
+      }
+      if (main) { return { menu: menu, main: main }; }
+      menu = menu.parentNode;
+    }
+    return null;
+  }
+  function inHeader(el) {
+    while (el && el !== document.body) {
+      var tag = elTag(el);
+      if (tag === 'header' || tag === 'nav' || tag === 'footer') { return true; }
+      el = el.parentNode;
+    }
+    return false;
   }
   function hideMenu() {
-    var links = document.getElementsByTagName('a');
-    for (var i = 0; i < links.length; i++) {
-      if (!isLogout(links[i])) { continue; }
-      var main = mainBox(links[i]);
-      if (!main) { return; }
-      /* Climb from Logout to the biggest block that still leaves the page's own box out: that block is the menu */
-      var menu = links[i];
-      while (menu.parentNode && menu.parentNode !== document.body && !menu.parentNode.contains(main)) { menu = menu.parentNode; }
-      if (menu === document.body || menu.contains(main)) { continue; }
-      var tag = String(menu.tagName || '').toLowerCase();
-      if (tag === 'header' || tag === 'nav' || tag === 'footer') { continue; }
-      /* Only the account menu: it shows the Member ID or holds several account links. A Logout in the site header is left alone. */
-      if (text(menu).indexOf('member id') < 0 && accountLinks(menu) < 4) { continue; }
-      menu.style.display = 'none';
-      var row = menu.parentNode, col = main;
-      while (col.parentNode && col.parentNode !== row) { col = col.parentNode; }
-      if (col.parentNode === row) {
-        col.style.width = '100%';
-        col.style.maxWidth = '100%';
-        col.style.flex = '0 0 100%';
-        col.style.marginLeft = '0';
-        var back = document.createElement('p');
-        back.id = 'dela-back';
-        back.style.margin = '0 0 12px';
-        var a = document.createElement('a');
-        a.href = to;
-        a.textContent = String.fromCharCode(8592) + ' Back to Dela AI';
-        a.style.fontWeight = '600';
-        back.appendChild(a);
-        col.insertBefore(back, col.firstChild);
+    var links = document.getElementsByTagName('a'), starts = [], i;
+    for (i = 0; i < links.length; i++) { if (isLogout(links[i])) { starts.push(links[i]); } }
+    for (i = 0; i < links.length; i++) { if (!isLogout(links[i]) && sameSite(links[i]) && clean(links[i].pathname).indexOf('/account') === 0) { starts.push(links[i]); } }
+    /* First the block that shows the Member ID, from any link in it. Then, as before, a block of account links around a Logout. */
+    var pick = null, pass;
+    for (pass = 0; pass < 2 && !pick; pass++) {
+      for (i = 0; i < starts.length && !pick; i++) {
+        if (inHeader(starts[i]) || (pass === 1 && !isLogout(starts[i]))) { continue; }
+        var found = menuFrom(starts[i]);
+        if (!found) { continue; }
+        var tag = elTag(found.menu);
+        if (tag === 'header' || tag === 'nav' || tag === 'footer') { continue; }
+        if (pass === 0 ? text(found.menu).indexOf('member id') >= 0 : accountLinks(found.menu) >= 4) { pick = found; }
       }
-      return;
+    }
+    if (pick) {
+      var menu = pick.menu, col = pick.main;
+      menu.style.display = 'none';
+      col.style.width = '100%';
+      col.style.maxWidth = '100%';
+      col.style.flex = '0 0 100%';
+      col.style.marginLeft = '0';
+      var back = document.createElement('p');
+      back.id = 'dela-back';
+      back.style.margin = '0 0 12px';
+      var a = document.createElement('a');
+      a.href = to;
+      a.textContent = String.fromCharCode(8592) + ' Back to Dela AI';
+      a.style.fontWeight = '600';
+      back.appendChild(a);
+      col.insertBefore(back, col.firstChild);
     }
   }
   function fix() {

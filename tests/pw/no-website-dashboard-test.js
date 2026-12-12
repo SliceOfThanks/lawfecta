@@ -76,6 +76,14 @@ const MENU = "<div class='col-md-3' id='menu'><div class='box'><h3>Stacey Lake</
 const FORM = "<div class='col-md-9' id='content'><div class='panel'><h2>Upgrade Your Membership Level</h2><form method='post' action='/account/upgrade'>" +
   "<label><input type='radio' name='plan' value='9'> Agency Business</label><label><input type='radio' name='plan' value='7' checked> Plus</label>" +
   "<label><input type='radio' name='plan' value='8'> Pro</label><button id='go' type='submit'>Continue with Upgrade</button></form></div></div>";
+// The menu as the website draws it for the test attorney: the name, the Member ID box, a short line, then the links;
+// Logout is far down and the page's own box holds no form.
+const MENU2 = "<div class='col-md-3' id='menu2'><h3>Test Attorney</h3><img alt='' src='data:,'><div class='idbox'><b>Member ID #2396</b><p>Plan: Test account (hidden)</p></div>" +
+  "<p><a href='/account/refer'>Refer and earn</a></p><ul><li><a href='/account/home'>My Dashboard</a></li><li><a href='/account/profile'>Manage Listing</a></li>" +
+  "<li><a href='/account/leads'>Manage Leads</a></li><li><a href='/account/toolkit'>Business Toolkit</a></li></ul><hr><ul><li><a href='/account/favorite-members'>My Favorites</a></li></ul>" +
+  "<ul><li><a href='/account/articles'>Community Articles</a></li><li><a href='/logout'>Logout</a></li></ul></div>";
+const NONE = "<div class='col-md-9' id='content2'><div class='panel'><div class='head'>Upgrade Your Membership Level</div><div class='dash'><p id='none-msg'>You currently have the best plan available. " +
+  "There are no available upgrades for your account at this time.</p><a id='none-back' class='btn' href='/account/home'>Back to Dashboard</a></div></div></div>";
 const PAGE_CSS = "<style>.row{display:flex}.col-md-3{width:25%}.col-md-9{width:75%;margin-left:0}</style>";
 
 async function upgradePage(label, head) {
@@ -86,6 +94,7 @@ async function upgradePage(label, head) {
     const r = route.request(), path = new URL(r.url()).pathname;
     if (r.method() === "POST") { posts.push(path + " " + r.postData()); return route.fulfill({ status: 200, contentType: "text/html", body: "<html><head>" + head + "</head><body><h1>Checkout for plan</h1></body></html>" }); }
     const body = path === "/account/upgrade" ? HEADER + "<div class='container'><div class='row'>" + MENU + FORM + "</div></div>"
+      : path === "/account/upgrade-none" ? HEADER + "<div class='container'><div class='row'>" + MENU2 + NONE + "</div></div>"
       : path === "/account/favorite-members" ? HEADER + "<div class='row'><div class='col-md-12' id='content'><h1>My Favorites</h1></div></div>"
       : "<h1>" + path + "</h1>";
     route.fulfill({ status: 200, contentType: "text/html", body: "<html><head>" + PAGE_CSS + head + "</head><body>" + body + "</body></html>" });
@@ -103,6 +112,16 @@ async function upgradePage(label, head) {
   await page.waitForSelector("text=Checkout for plan");
   check(posts.length === 1 && posts[0] === "/account/upgrade plan=8", label + ": Continue with Upgrade sends the chosen plan to the website (" + posts.join(", ") + ")");
   check(page.url() === SITE + "/account/upgrade", label + ": and the member stays on the website's upgrade step, not sent to Dela AI");
+
+  // Step 123 (Stacey's screenshot 2026-12-12): the upgrade page of an account with no upgrades has no form, only a
+  // message and "Back to Dashboard". The left menu must be hidden there too.
+  await page.goto(SITE + "/account/upgrade-none");
+  await page.waitForSelector("#dela-back");
+  check(!(await page.isVisible("#menu2")), label + ": the menu is hidden on the upgrade page that has no plans and no form");
+  check(await page.isVisible("#none-msg") && await page.isVisible("#site-head"), label + ": its message and the site header stay");
+  check((await page.getAttribute("#none-back", "href")) === "/dela", label + ": its Back to Dashboard button goes to /dela");
+  const w2 = await page.evaluate(() => [document.getElementById("content2").getBoundingClientRect().width, document.querySelector(".row").getBoundingClientRect().width]);
+  check(Math.abs(w2[0] - w2[1]) < 2, label + ": and its box fills the width (" + w2.join(" of ") + ")");
 
   await page.goto(SITE + "/account/favorite-members");
   await page.waitForSelector("h1");
