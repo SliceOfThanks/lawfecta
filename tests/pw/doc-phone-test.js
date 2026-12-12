@@ -64,6 +64,8 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
 (async () => {
   const browser = await chromium.launch();
   let s, p, st;
+  // Fixed stays fixed: this test once left its switches on, and the next test in the run opened a different Library.
+  const was0 = await sql("select key, state from feature_switches");
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('playbook_library', 'ai_generation', 'document_standard', 'library_workspace', 'new_layout', 'dela_workspace_v2', 'document_editor_v2', 'document_editor_tools', 'editor_workspace', 'handoff_kit', 'flex_gigs'); select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Pia Phone', '${ATT}@test.invalid') on conflict (bd_member_id) do nothing;
@@ -329,5 +331,9 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       }
     }
     console.log("\nALL " + passed + " CHECKS PASSED");
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+    for (const w of was0) await sql("update feature_switches set state = '" + w.state + "' where key = '" + w.key + "'; select 1");
+    await sql(`delete from quota_usage where feature_key = 'ai.runs' and person_id = (select id from people where bd_member_id = ${ATT}); select 1`);
+  }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
