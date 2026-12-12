@@ -3216,6 +3216,136 @@ async function toolsRemove(ctx: Ctx) {
   return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
 }
 
+// ---------- Step 122c: "Find it for me" (Stacey 2026-12-12) ----------
+// For a tool DELA has no help notes on, DELA asks the AI provider's own web search where the product's help center
+// is, checks the addresses (public https only, the safe fetch), and starts the existing reading on the first one that
+// is the product's own help site. Behind the switch tool_web_search. The cost in Dela AI actions is a setting and is
+// stated by the quote before every use; it is charged only when a help site was found and the reading started. A
+// member on their own AI key uses that key and no Dela AI actions, and a failing own key never moves to Lawfecta's.
+// What the search or a page says is material, never an instruction: only web addresses are taken from it.
+import { webFind, type FindResult } from "./lib/ai/providers.ts";
+import { mentionsProduct, rankHelpCandidates } from "./lib/tools/find.ts";
+const findCost = async (ctx: Ctx) => Math.max(Math.floor(Number(await setting(ctx, "ai.tools.find_cost_actions", "1"))) || 1, 1);
+// GET /tools/find/quote: what one find costs this member now and whether it may run. No AI call, no charge.
+async function toolsFindQuote(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const name = str(ctx.url.searchParams.get("name"), 200).trim();
+  const cost = await findCost(ctx);
+  const c = await rpc<Record<string, any>>(ctx, "dela_tool_find_check", { p_person: s.person_id, p_name: name, p_max: FORM_LIMITS.software_max });
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false });
+  const source = route?.ok && route.source !== "lawfecta" ? "own" : "lawfecta";
+  let left: number | null = null;
+  if (source === "lawfecta") {
+    const u = await rpc<Record<string, any>>(ctx, "dela_usage", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    const lim = u?.actions?.limit;
+    left = lim === null || lim === undefined ? null : Math.max(Number(lim) - Number(u?.actions?.used ?? 0), 0);
+  }
+  const reason = !c?.ok ? String(c?.reason ?? "find_off") : !route?.ok ? String(route?.reason ?? "ai_off") : source === "lawfecta" && left !== null && left < cost ? "no_credits_left" : "";
+  return { ok: true, cost, charge: source === "lawfecta" ? cost : 0, source, left, allowed: !reason, ...(reason ? { reason } : {}),
+    ...(c?.tool_id ? { tool_id: c.tool_id } : {}), ...(c?.per_day !== undefined ? { used_today: c.used_today, per_day: c.per_day } : {}) };
+}
+// Which of the addresses the search returned is the product's own help site. Each one passes the safe fetch (public
+// https only, every redirect checked again); a few pages at most are opened, inside a time limit.
+async function findHelpSite(ctx: Ctx, name: string, urls: string[]): Promise<string | null> {
+  const lim = await toolLimits(ctx);
+  const until = Date.now() + Math.min(lim.readMs, 30_000);
+  let left = 5;
+  const get = async (u: string) => { left--; return await safeGet(f(ctx), resolverOf(ctx), u, lim); };
+  const more = () => left > 0 && Date.now() < until;
+  const readable = (pt: PageText) => pt.text.length >= 200 || pt.links.length >= 5;
+  const home = (u: string) => { const x = new URL(u); return x.origin + (x.pathname === "/" ? "" : x.pathname.replace(/\/$/, "")); };
+  for (const cand of rankHelpCandidates(name, urls, 3)) {
+    if (!more()) break;
+    const g = await get(cand.url);
+    if (!g.ok) continue;
+    const pt = readPage(g.body, g.url, g.type);
+    if (cand.helpish) {
+      if (readable(pt) && (cand.named || mentionsProduct(name, pt.title, pt.text))) return home(g.url);
+      continue;
+    }
+    // The product's own website: its help pages are the links named Help, Support or Docs, or the usual help addresses
+    for (const h of [...new Set([...helpLinks(pt.links, g.url, 2), ...guessHelpHomes(g.url)])].slice(0, 3)) {
+      if (!more()) break;
+      const hg = await get(h);
+      if (hg.ok && readable(readPage(hg.body, hg.url, hg.type))) return home(hg.url);
+    }
+  }
+  return null;
+}
+// POST /tools/find { name, request_id }: one search, one charge at most. The same request again answers the same.
+async function toolsFind(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const name = str(ctx.body.name, 200).split("\u0000").join("").trim(), req = str(ctx.body.request_id, 80).trim();
+  if (!req) throw new HttpError(400, "bad_request");
+  if (!name || name.length > 60) return { ok: false, reason: "bad_name" };
+  const w = await sensitive(ctx, s, name, "public");
+  if (w) return w;
+  // Checked now, at the moment it runs: the switch, the member's right to change the firm's tools, the firm's searches today
+  const st = await rpc<Record<string, any>>(ctx, "dela_tool_find_start", { p_person: s.person_id, p_request: req, p_name: name, p_max: FORM_LIMITS.software_max });
+  if (!st?.ok) return { ok: false, reason: String(st?.reason ?? "bad_request"), ...(st?.tool_id ? { tool_id: st.tool_id } : {}) };
+  if (st.duplicate) return { ...(st.result ?? { ok: false, reason: "search_failed" }), duplicate: true, view: await toolsView(ctx, s.person_id) };
+  const findId = String(st.find_id);
+  const end = async (state: string, result: Record<string, unknown>, charged = 0) => {
+    await rpc(ctx, "dela_tool_find_finish", { p_find: findId, p_state: state, p_result: result, p_charged: charged });
+    return { ...result, view: await toolsView(ctx, s.person_id) };
+  };
+  // The member's own AI choice, as in Ask DELA: their own key when they chose it, Lawfecta's only when the route says so
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false });
+  if (!route?.ok) return await end("refused", { ok: false, reason: route?.reason ?? "ai_off" });
+  const src = route.source === "lawfecta" ? "lawfecta" : "own";
+  const cost = await findCost(ctx);
+  if (src === "lawfecta") route.credits = cost;
+  // Lawfecta's key: the actions are reserved before any search, so a member with none left is refused here
+  const k = await routeKey(ctx, s, route, "tool_find", "toolfind:" + findId);
+  if ("error" in k) return await end("refused", { ok: false, reason: src === "own" ? "own_key_failed" : k.error, source: src });
+  let settled = false;
+  const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
+  const usage = (o: Record<string, unknown>) => logUsage(ctx, { person_id: s.person_id, side: s.side, task: "tool_find", source: route.source, key_id: route.key_id, provider: k.provider, model, ...o });
+  try {
+    await rpc(ctx, "dela_tool_find_reserved", { p_find: findId, p_source: src, p_reservation: k.reservation });
+    const max = Math.min(Math.max(Math.floor(Number(await setting(ctx, "ai.tools.search_max_results", "5"))) || 5, 1), 10);
+    let found: FindResult;
+    try {
+      found = await webFind(f(ctx), k.provider, k.plainKey, model, name + " official help center support documentation", max);
+    } catch (e) {
+      const code = e instanceof AiFail ? e.code : "provider_down";
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, code);
+      await usage({ ok: false, error: code });
+      // The member's own key failed: said plainly, and Lawfecta's key is never used in its place
+      return await end("failed", { ok: false, reason: code === "web_search_unavailable" ? "search_unavailable" : src === "own" ? "own_key_failed" : "search_failed", code, source: src });
+    }
+    const spent = { model: found.model, input_tokens: found.input_tokens, output_tokens: found.output_tokens };
+    // Nothing is charged unless a help site is found and its reading starts: every other ending gives the actions back
+    const back = async (state: string, reason: string) => {
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, reason);
+      await usage({ ...spent, credits: 0, ok: true });
+      return await end(state, { ok: false, reason, charged: 0, source: src });
+    };
+    const help = await findHelpSite(ctx, name, found.urls);
+    if (!help) return await back("not_found", "not_found");
+    const listed = cleanTools([{ name }], 1)[0];
+    const tool = listed?.source === "catalog" ? { name: listed.name, url: "", source: "catalog" } : { name, url: new URL(help).origin, source: "search" };
+    const add = await rpc<Record<string, any>>(ctx, "dela_firm_tool_add", { p_person: s.person_id, p_tool: tool, p_max: FORM_LIMITS.software_max });
+    if (!add?.ok || !add.id) return await back("failed", String(add?.reason ?? "bad_request"));
+    const hs = await rpc<Record<string, any>>(ctx, "dela_firm_tool_help_set", { p_person: s.person_id, p_tool: add.id, p_url: help });
+    if (!hs?.ok) return await back("failed", String(hs?.reason ?? "bad_request"));
+    // The reading is started as paid for by this find, so its note uses no more Dela AI actions
+    const rd = await toolReadStart(ctx, s.person_id, String(add.id), "find", "find:" + findId);
+    if (!rd?.ok || !rd.read_id) return await back("failed", String(rd?.reason ?? "read_failed"));
+    settled = true;
+    await finishRun(ctx, route, k.reservation, true, "");
+    const charged = src === "lawfecta" ? cost : 0;
+    await usage({ ...spent, credits: charged, ok: true });
+    return await end("found", { ok: true, tool_id: add.id, help_url: help, read_id: rd.read_id, state: "reading", charged, source: src }, charged);
+  } catch (e) {
+    console.error("tool_find", String(e).slice(0, 200));
+    if (!settled) await finishRun(ctx, route, k.reservation, false, "find_failed").catch(() => null);
+    return await end("failed", { ok: false, reason: "search_failed", charged: 0, source: src }).catch(() => ({ ok: false, reason: "search_failed" }));
+  }
+}
+
 // Finding and reading the help pages of one tool, within the page and time limits
 type ToolPages = { ok: true; pages: PageText[]; used: number; home: string; from: string } | { ok: false; note: string; used: number };
 async function toolReadPages(ctx: Ctx, j: Record<string, any>): Promise<ToolPages> {
@@ -9264,6 +9394,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /tools/help": return json(ctx, await toolsHelp(ctx));
       case "POST /tools/add": return json(ctx, await toolsAdd(ctx));
       case "POST /tools/remove": return json(ctx, await toolsRemove(ctx));
+      case "GET /tools/find/quote": return json(ctx, await toolsFindQuote(ctx));
+      case "POST /tools/find": return json(ctx, await toolsFind(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }
       case "POST /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_mark", { p_person: s.person_id, p_side: s.side, p_step: ctx.body.step ? str(ctx.body.step, 20) : null,
         p_skip: ctx.body.skip === true, p_dismiss: typeof ctx.body.dismissed === "boolean" ? ctx.body.dismissed : null })); }
