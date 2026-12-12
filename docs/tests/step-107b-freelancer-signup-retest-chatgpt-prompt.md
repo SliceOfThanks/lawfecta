@@ -1,4 +1,4 @@
-You are checking a second round of fixes on the Lawfecta site, www.lawfecta.co. DELA is the part of Lawfecta where attorneys hand work to freelance paralegals and agencies. You play one brand-new freelancer who joins the website, fills in the website listing with a photo and an About text, then goes through DELA's "Get started" screens, the Profile page and "Preview profile". This is a short retest: it checks only what failed or could not be checked in the first test.
+You are checking a second round of fixes on the Lawfecta site, www.lawfecta.co. DELA is the part of Lawfecta where attorneys hand work to freelance paralegals and agencies. You play one brand-new freelancer who joins the website, opens the link in the website's welcome email, adds a photo and an About text in DELA, then goes through DELA's "Get started" screens, the Profile page and "Preview profile". This is a short retest: it checks only what failed or could not be checked in the first test.
 
 There is 1 login in this test: a new freelancer account that I create on the website when you ask. It logs in once.
 
@@ -9,8 +9,8 @@ The made-up person (type only these):
 - Freelancer: Marisol Tavera, litigation paralegal, Makati, Philippines. LinkedIn address: https://www.linkedin.com/in/marisol-tavera-107b
 
 What was prepared before this test:
-- Nothing on DELA. In the first test the website listing was left without a photo and without an About text, so DELA had nothing to copy. This time I fill in the listing in small steps, and you check the public listing page before you open DELA.
-- The About text I paste on the listing is: "Litigation paralegal with 6 years of experience supporting US law firms remotely. I draft discovery responses, organize case files and prepare trial binders. I use Clio, Smokeball and Filevine."
+- Nothing on DELA. Members never use the website's own account pages (any address that starts with https://www.lawfecta.co/account). The link in the welcome email must open DELA, and the photo and the About text are added in DELA itself.
+- The About text you type in step 5 is: "Litigation paralegal with 6 years of experience supporting US law firms remotely. I draft discovery responses, organize case files and prepare trial binders. I use Clio, Smokeball and Filevine."
 
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
@@ -44,18 +44,20 @@ NEW FREELANCER (create the account once; you stay logged in as this account unti
 1. Go to: https://www.lawfecta.co/checkout/free
    Do: stop and ask me to create the account hello+fl107b-1209@legalstacey.com with the first name "Marisol" and the last name "Tavera". Wait until I say "done".
 2. Do: stop and ask me to open the email the website sent to that address and paste its link into this browser's address bar. Wait until I say "done".
-3. Do: stop and ask me to fill in the website listing: upload a photo (any photo that is not a real member), paste the About text from the top of this file into the About box, and click the listing's Save button. Wait until I say "done". When I say "done", I also give you the address of the public listing page.
-4. Go to: the public listing address I gave you in step 3.
-   Expect: the listing page shows the photo I uploaded and the About text starting "Litigation paralegal with 6 years".
-   If the photo or the About text is missing: write FAIL, tell me what is missing, and ask me to add it and save again. Check the page again after I say "done". Do not go on to step 5 until both show.
-5. Go to: https://www.lawfecta.co/dela
-   Expect: the page "Get started", the words "Step 1 of 5" and a light blue band "Tell DELA about your work".
+   Expect: the page the link opened is DELA. The address bar starts with https://www.lawfecta.co/dela.
+   If the address starts with https://www.lawfecta.co/account (for example /account/contact): write FAIL with the whole address, then go to https://www.lawfecta.co/dela and go on.
+   Write down: the whole address the link opened.
+3. Expect: the page "Get started", the words "Step 1 of 5" and a light blue band "Tell DELA about your work".
    If you see "DELA is not open for your account yet" instead: write the whole message, write FAIL and stop the whole test. Tell me.
-6. Find: under the blue band, the white card. Near its top are the boxes "First name" and "Last name", and right under them the part with the heading "Your photo".
-   Expect: "First name" shows "Marisol" and "Last name" shows "Tavera". The round picture is the photo from the listing (not a drawing and not the Lawfecta logo), with the line "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it."
+4. Find: under the blue band, the white card. Near its top are the boxes "First name" and "Last name".
+   Expect: "First name" shows "Marisol" and "Last name" shows "Tavera", already filled in from the sign-up. You did not type them.
+5. Find: in the same card, the large box "About your work".
+   Do: click in that box and type the About text written at the top of this file, exactly.
+6. Find: in the same card, the part with the heading "Add a photo", right under the "Last name" box. It has a round grey "?" and the button "Upload a photo".
+   Do: stop and ask me to click "Upload a photo" and choose a photo (the computer's file window opens, which you cannot use). Wait until I say "done".
+   Expect: the round picture now shows the photo I chose (not a drawing and not the Lawfecta logo), and the line under it reads "Your photo. It is saved with your profile."
    Write down: what the picture shows, in a few words.
-7. Find: in the same card, below the photo, the large box "About your work".
-   Expect: the box already holds the About text from the listing (it starts "Litigation paralegal with 6 years"), and under it the grey line "Taken from your Lawfecta listing. Edit it, or draft your profile from it."
+7. Expect: you are still on "Step 1 of 5", and the "About your work" box still holds the text you typed in step 5. The address bar still starts with https://www.lawfecta.co/dela.
 8. Do: click "Draft my profile", the dark red button under the "About your work" box. Wait up to 90 seconds while DELA writes. Do not click anything else.
    Expect: the page moves to "Step 2 of 5" and the heading "What you do".
 9. Find: on "What you do", the box "Experience" (middle of the page) and the part "Tools you use" (scroll if needed).

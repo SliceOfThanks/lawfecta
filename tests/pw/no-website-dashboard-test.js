@@ -62,6 +62,22 @@ async function run(label, head) {
 
   await page.goto(SITE + "/account/upgrade");
   check((await page.textContent("h1")) === "Website page /account/upgrade" && page.url().endsWith("/account/upgrade"), label + ": /account/upgrade still opens");
+  // Fix (Stacey 2026-12-12): the email verification link landed on /account/contact. Every /account page goes to /dela,
+  // except the few DELA links to: upgrade (and its sub-pages), usage, bookmarks, writing articles.
+  for (const p of ["/account/contact", "/Account/Contact/?verified=1", "/account/password", "/account/profile", "/account/billing"]) {
+    await page.goto(SITE + p);
+    await page.waitForURL(SITE + "/dela");
+    check((await page.textContent("h1")) === "DELA", label + ": opening " + p + " lands on /dela");
+  }
+  for (const p of ["/account/upgrade/checkout", "/account/usage", "/account/favorite-members", "/account/articles/add", "/account/articles/view"]) {
+    await page.goto(SITE + p);
+    check(page.url() === SITE + p && (await page.textContent("h1")) === "Website page " + p, label + ": " + p + " still opens");
+  }
+  await page.goto(SITE + "/login");
+  await page.evaluate(() => { const a = document.createElement("a"); a.id = "contact"; a.href = "/account/contact"; a.textContent = "Contact details"; document.body.appendChild(a); });
+  await page.click("#contact");
+  await page.waitForURL(SITE + "/dela");
+  check(true, label + ": a link to /account/contact goes to /dela");
   await browser.close();
   await upgradePage(label, head);
 }
