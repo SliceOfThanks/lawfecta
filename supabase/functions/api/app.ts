@@ -55,6 +55,8 @@ import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as do
   carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
+import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
+  stepIntent, undoPatch, wantsSkip, workSections, type Focus, type Patch } from "./lib/documents/guide.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
@@ -1113,7 +1115,7 @@ async function filesSweep(ctx: Ctx) {
 
 // ---------- Playbooks (Step 2, attorney side) ----------
 
-type AiRun = { ok: true; text: string; source: string } | { ok: false; reason: string; code?: string; source?: string };
+type AiRun = { ok: true; text: string; source: string; free?: boolean } | { ok: false; reason: string; code?: string; source?: string };
 
 // One AI task on the member's chosen key, with credits on Lawfecta's key reserved and given back on failure.
 // Same rules as Ask DELA: never moves to Lawfecta's key unless the member clicked "Use Lawfecta credits this time".
@@ -1126,7 +1128,9 @@ type AiRun = { ok: true; text: string; source: string } | { ok: false; reason: s
 const FREE_RUN = new WeakSet<Ctx>();
 // isolated (step 121, the independent reviewer): the model is sent the given instructions and messages and nothing
 // else. What DELA knows about the member and the firm's tools is not added, and nothing is read to build it.
-async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: ChatMsg[], credits: number, asJson = true, accept?: (text: string) => boolean, isolated = false): Promise<AiRun> {
+// free (step 119h, the guiding chat): asked once the answer is known to be usable, on Lawfecta's key only. When it says
+// yes (a short question within the free question limits), the reserved Dela AI actions are given back and none is counted.
+async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: ChatMsg[], credits: number, asJson = true, accept?: (text: string) => boolean, isolated = false, free?: (text: string) => Promise<boolean>): Promise<AiRun> {
   const withContext = async () => (isolated ? system : system + await memberContext(ctx, s) + await catalogContext(ctx, s, String(msgs.at(-1)?.content ?? "")));
   const lawfectaOnce = ctx.body.lawfecta_once === true;
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: lawfectaOnce });
@@ -1163,10 +1167,12 @@ async function runAi(ctx: Ctx, s: Session, idem: string, system: string, msgs: C
         input_tokens: r.input_tokens, output_tokens: r.output_tokens, ok: false, error: "bad_answer" });
       return { ok: false, reason: "ai_failed", code: "bad_request", source: route.source };
     }
-    await finishRun(ctx, route, k.reservation, true, "");
+    const isFree = route.source === "lawfecta" && !!k.reservation && !!free && await free(r.text).catch(() => false) === true;
+    if (isFree) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
+    else await finishRun(ctx, route, k.reservation, true, "");
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task: "chat", source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
-      input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: route.source === "lawfecta" ? route.credits : 0, ok: true });
-    return { ok: true, text: r.text, source: route.source };
+      input_tokens: r.input_tokens, output_tokens: r.output_tokens, credits: route.source === "lawfecta" && !isFree ? route.credits : 0, ok: true });
+    return { ok: true, text: r.text, source: route.source, ...(isFree ? { free: true } : {}) };
   } catch (e) {
     const code = e instanceof AiFail ? e.code : "provider_down";
     await finishRun(ctx, route, k.reservation, false, code);
@@ -1886,6 +1892,8 @@ async function pbGet(ctx: Ctx) {
     if (prepared?.prepared) r.prepared = prepared;
     // Step 80: the in-place editor, and what this member was typing when they last left (their own working copy)
     r.editor_v2 = await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_v2", p_person: s.person_id }).catch(() => false) === true;
+    // Step 119h: the chat beside the document guides (memory, one part at a time, drafts to add). Only said when it is on.
+    if (await guidedOn(ctx, s.person_id)) r.guided_chat = true;
     // Step 88: the wider set of tools in the bar over a text (headings, numbered lists, underline, alignment)
     r.editor_tools = r.editor_v2 && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_tools", p_person: s.person_id }).catch(() => false) === true;
     r.table_max = { cols: TABLE_MAX_COLS, rows: TABLE_MAX_ROWS };
@@ -2106,11 +2114,15 @@ async function pbChat(ctx: Ctx) {
   const s = await client(ctx);
   const id = uuid(ctx.body.id);
   const message = str(ctx.body.message, 4000).trim();
-  if (!id || !message) throw new HttpError(400, "bad_request");
+  // Step 119h: with the guiding chat on, Dela AI may speak first on a part of the document ("start"), with no message
+  const guided = !!id && await guidedOn(ctx, s.person_id);
+  if (!id || (!message && !(guided && ctx.body.start === true))) throw new HttpError(400, "bad_request");
   const warn = (await sensitive(ctx, s, message, "ai"));
   if (warn) return json(ctx, warn);
   const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
   if (!cur?.ok) return json(ctx, cur);
+  if (guided && isDoc(cur.body)) return await pbChatGuided(ctx, s, id, message, cur);
+  if (!message) throw new HttpError(400, "bad_request");
   if (isDoc(cur.body)) {
     const db = normalizeDoc(cur.body);
     const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
@@ -2138,6 +2150,272 @@ async function pbChat(ctx: Ctx) {
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_suggest", { p: { person_id: s.person_id, id, kind: "ai", base_version: cur.playbook.version, proposed: change,
     note: str(j?.note, 200) || message.slice(0, 200), removes_review: removesReview(before, change) } });
   return json(ctx, { ok: true, reply: reply || "I prepared a change for you to review.", source: ai.source, suggestion_id: r?.suggestion_id ?? null, removes_review: removesReview(before, change) });
+}
+
+// ---------- Step 119h, release 4: the guiding chat beside a document (lib/documents/guide.ts) ----------
+// With the switch guided_document_chat on, the chat about one document remembers what was said, works on one part,
+// asks one short question at a time and writes a draft the member adds with "Add to playbook". With it off, pbChat
+// answers as before and nothing below runs.
+const guidedOn = async (ctx: Ctx, person: string) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "guided_document_chat", p_person: person }).catch(() => false) === true;
+const GUIDE_SHOWN = 200; // how many messages of a chat the page gets at once (a page size)
+type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: string; meta: Record<string, any> };
+type Card = ReturnType<typeof draftCard>;
+type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
+  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }> } | { kind: "answer"; reply: string };
+// What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change
+const noPeople = (v: unknown) => JSON.stringify(v, (k, x) => (["person", "escalate_person", "who_person", "owner_person", "quality_reviewer_person", "images", "screenshot"].includes(k) ? undefined : x));
+
+// The earlier messages of the chat as the AI gets them: the member's words, Dela AI's answers, and what became of each draft
+function guideHistory(msgs: GuideMsg[], drafts: Record<string, any>): ChatMsg[] {
+  const out: ChatMsg[] = [];
+  for (const m of msgs) {
+    const about = m.meta?.focus?.label && m.meta.focus.kind !== "document" ? "[About " + m.meta.focus.label + "] " : "";
+    if (m.role === "user") { out.push({ role: "user", content: (about + (m.content || "(The member opened the chat on this part and has not said anything yet.)")).slice(0, 2000) }); continue; }
+    const d = m.meta?.draft_id ? drafts[m.meta.draft_id] : null;
+    const state = !d ? "" : "\n(You showed a draft: " + (d.note || "a change") + ". " + (d.status === "applied" ? "The member added it to the document." : d.status === "undone" ? "The member added it and then took it back."
+      : d.status === "open" ? "The member has not added it yet." : "It was not added.") + ")";
+    out.push({ role: "assistant", content: ((m.content || "(no answer)") + state).slice(0, 2000) });
+  }
+  while (out.length && out[0].role !== "user") out.shift();
+  return out;
+}
+const guideSide = (s: Session) => (s.side === "freelancer" ? "freelancer" : "attorney");
+// How many more free questions this chat may ask: null on the member's own AI key, where nothing is counted
+async function guideLeft(ctx: Ctx, s: Session, chat: string | null): Promise<number | null> {
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true }).catch(() => null);
+  if (!route?.ok || route.source !== "lawfecta") return null;
+  if (!chat) return Math.max(Math.min(Number(await setting(ctx, "ai.conversation.free_questions_per_chat", "0")) || 0, Number(await setting(ctx, "ai.conversation.free_questions_per_month", "0")) || 0), 0);
+  return Number(await rpc<number>(ctx, "dela_doc_chat_free_left", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat }).catch(() => 0)) || 0;
+}
+
+async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, cur: Record<string, any>) {
+  const db = normalizeDoc(cur.body);
+  const version = Number(cur.playbook.version);
+  const start = !message;
+  const requestId = str(ctx.body.request_id, 80) || crypto.randomUUID();
+  // Someone who may not edit gets answers only, as before
+  const canEdit = dela_rank(cur.role) >= 3 && !["trash", "archived", "deleted"].includes(String(cur.playbook.status));
+  let focus: Focus | null = readFocus(ctx.body.focus, db);
+  if (!focus) return json(ctx, { ok: false, reason: "focus_gone", message: "That part is no longer in the document. Choose a part and ask again." });
+  if (focus.text) { const w = await sensitive(ctx, s, focus.text, "ai"); if (w) return json(ctx, w); }
+  const open = await rpc<Record<string, any>>(ctx, "dela_doc_chat_open", { p_person: s.person_id, p_side: guideSide(s), p_id: id });
+  if (!open?.ok) return json(ctx, open);
+  const chat = String(open.chat_id);
+  // The same request sent again gets the answer it got: no second AI call, nothing counted twice
+  const prev = await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_reply", { p_person: s.person_id, p_chat: chat, p_request: requestId });
+  if (prev?.meta?.response) return json(ctx, { ...prev.meta.response, duplicate: true });
+
+  const memory = Math.max(Math.round(Number(await setting(ctx, "documents.chat.memory_messages", "0")) || 0), 0);
+  const past = await rpc<Record<string, any>>(ctx, "dela_doc_chat_get", { p_person: s.person_id, p_id: id, p_limit: Math.max(memory, 2) });
+  const msgs = (past?.messages ?? []) as GuideMsg[], drafts = (past?.drafts ?? {}) as Record<string, any>;
+  const lastMeta = msgs.at(-1)?.role === "assistant" ? (msgs.at(-1)!.meta ?? {}) : {};
+  // The draft the member wants changed ("Change it"): its part is the part this message is about
+  const changeId = uuid(ctx.body.draft_id);
+  const changing = changeId ? await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: changeId }).then((d) => (d && d.chat_id === chat && d.status === "open" ? d : null)).catch(() => null) : null;
+  if (changing && focus.kind === "document") focus = readFocus(changing.focus, db) ?? focus;
+  // An answer to "Which part should I work on?": a section name, or "You choose for me"
+  let choose = false;
+  if (!start && focus.kind === "document" && lastMeta.ask_part === true) {
+    const sec = pickedSection(message, db);
+    if (sec) focus = readFocus({ kind: "section", section: sec }, db) ?? focus;
+    else choose = message.toLowerCase().startsWith(CHOOSE_FOR_ME.toLowerCase());
+  }
+  const at: Focus = focus;
+  const skip = !start && (ctx.body.skip === true || wantsSkip(message));
+  const sectionChoices = [...workSections(db.type).map((x) => x.label), CHOOSE_FOR_ME];
+  const asked = ["add_step", "split_step"].includes(String(ctx.body.action)) ? String(ctx.body.action) : "";
+  const where = ctx.body.where === "before" ? "before" : "after";
+
+  const finish = async (t: { kind: string; reply: string; question: { text: string; choices: string[]; ask_part: boolean } | null; card: Card | null; source: string; free: boolean; notice?: string }) => {
+    const response = { ok: true, guided: true, chat_id: chat, kind: t.kind, reply: t.reply, question: t.question ? { ...t.question, fixed: FIXED_CHOICES } : null, draft: t.card, focus: at, source: t.source, free: t.free,
+      suggestion_id: null, questions_left: canEdit ? await guideLeft(ctx, s, chat) : null, ...(t.card?.removes_review ? { removes_review: true } : {}),
+      ...(t.notice ? { notice: t.notice, notice_code: "free_questions_used" } : {}) };
+    await rpc(ctx, "dela_doc_chat_add", { p_person: s.person_id, p_chat: chat, p_role: "user", p_content: message, p_meta: { focus: at, ...(start ? { start: true } : {}), ...(skip ? { skip: true } : {}), ...(asked ? { action: asked } : {}), ...(changing ? { draft_id: changing.id } : {}) }, p_request: requestId });
+    await rpc(ctx, "dela_doc_chat_add", { p_person: s.person_id, p_chat: chat, p_role: "assistant", p_content: [t.reply, t.question?.text ?? ""].filter(Boolean).join("\n\n"),
+      p_meta: { kind: t.kind, focus: at, ...(t.question?.ask_part ? { ask_part: true } : {}), ...(t.card ? { draft_id: t.card.id } : {}), free: t.free, response }, p_request: requestId });
+    return json(ctx, response);
+  };
+
+  // "Make this more specific", with no part chosen: Dela AI asks which part first. Asked in code, so no AI call is
+  // made and nothing is counted.
+  if (!start && canEdit && at.kind === "document" && !skip && !choose && !changing && lastMeta.kind !== "question" && isVague(message, db)) {
+    return await finish({ kind: "question", reply: "", question: { text: ASK_PART, choices: sectionChoices, ask_part: true }, card: null, source: "none", free: true });
+  }
+
+  // The member asked to add a step next to this one, or to split it: in this message, with the button, or earlier in
+  // this exchange about the same step (since the last draft)
+  const intents = new Set<string>([asked, stepIntent(message)]);
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m.role === "assistant" && m.meta?.kind === "draft") break;
+    if (m.role === "user" && (m.meta?.focus?.step ?? "") === (at.step ?? "")) { intents.add(String(m.meta?.action ?? "")); intents.add(stepIntent(m.content)); }
+  }
+  const allowAdd = intents.has("add_step"), allowSplit = intents.has("split_step");
+
+  // Questions are free up to the limits of the conversation in Ask Dela AI. When none is left, Dela AI asks no more
+  // and writes the draft from what it knows, so a question never uses a Dela AI action.
+  const left = canEdit ? await guideLeft(ctx, s, chat) : null;
+  const usedUp = left !== null && left <= 0;
+  const writeNow = canEdit && (skip || usedUp);
+  const maxChars = Number(await setting(ctx, "ai.conversation.free_question_max_chars", "0")) || 0;
+
+  const ai = forAi(db) as Record<string, any>;
+  const firm = await docFirm(ctx, s);
+  const lines = [
+    "The document (version " + version + "), as JSON:\n" + JSON.stringify(ai),
+    "The sections of this document that can be worked on, as key (name): " + workSections(db.type).map((x) => x.key + " (" + x.label + ")").join(", ") + ".",
+    "The firm's roles: " + (firm.roles.map((r) => r.name + " (" + r.kind + ")").join(", ") || "none listed") + ". The firm's tools: " + (firm.systems.join(", ") || "none listed") + ".",
+    focusPrompt(db, ai, at),
+  ];
+  if (!canEdit) lines.push("This member can read the document and cannot change it. Answer questions only: the kind is \"answer\".");
+  if (changing) lines.push("The member wants this draft, which is not in the document yet, changed. Write it again as a new draft with their change:\n" + noPeople({ action: changing.patch?.action, steps: changing.patch?.steps, values: changing.patch?.values }));
+  if (at.step && allowAdd) lines.push("The member asked to add a step " + where + " this step: use \"action\": \"add_" + where + "\" and put the new step in \"steps\".");
+  if (at.step && allowSplit) lines.push("The member asked to split this step into smaller steps: use \"action\": \"split\" and put the smaller steps in \"steps\".");
+  if (choose) lines.push("The member said \"You choose for me\": pick the part that most needs work, name it, and go on with it.");
+  if (writeNow) lines.push(GUIDE_WRITE_NOW);
+  lines.push(start ? "The member has just opened the chat on this part and has said nothing yet. Speak first." : "The member says:\n" + message);
+
+  const said = [...msgs.filter((m) => m.role === "user").map((m) => m.content), message].join("\n").toLowerCase();
+  const target = focusTarget(at);
+  const settle = (text: string): GuideTurn => {
+    const g = readGuide(text);
+    const reply = plainText(g.reply);
+    if (g.kind === "draft" && g.draft && canEdit) {
+      const built = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow });
+      return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built } : { kind: "answer", reply: draftProblem(built.why, at, db) };
+    }
+    if (g.kind === "question" && canEdit) return { kind: "question", reply, question: { text: g.question, choices: g.askPart && !target ? sectionChoices : g.choices, ask_part: g.askPart && !target } };
+    return { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
+  };
+  // Told to write the draft now, a question is not an answer Dela AI may give: nothing is counted and it is asked once more
+  const accept = (text: string) => !(writeNow && settle(text).kind === "question");
+  // A short question is free while the limits allow: claimed in the database in one step, at this moment
+  const freeOne = async (text: string) => {
+    const t = settle(text);
+    if (t.kind !== "question" || (t.reply + " " + t.question.text).length > maxChars) return false;
+    return await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
+  };
+  const history = memory > 0 ? guideHistory(msgs.slice(-memory), drafts) : [];
+  const credits = await pbCredits(ctx);
+  const run = (extra: string, idem: string) => runAi(ctx, s, idem, DOC_GUIDE_SYSTEM, [...history, { role: "user", content: lines.join("\n\n") + extra }], credits, true, accept, false, freeOne);
+  let out = await run("", `docguide:${id}:${requestId}`);
+  if (!out.ok && writeNow && out.reason === "ai_failed" && out.code === "bad_request") out = await run("\n\n" + GUIDE_WRITE_NOW, `docguide:${id}:${requestId}:now`);
+  if (!out.ok) return json(ctx, out);
+
+  const turn = settle(out.text);
+  let card: Card | null = null;
+  if (turn.kind === "draft") {
+    const b = turn.built;
+    const made = await rpc<Record<string, any>>(ctx, "dela_doc_chat_draft_add", { p: { person_id: s.person_id, chat_id: chat, request_id: requestId, base_version: version, focus: at, patch: b.patch, before: b.before,
+      note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, replaces: changing?.id ?? "" } });
+    if (!made?.ok) return json(ctx, made);
+    card = draftCard(String(made.draft_id), "open", b.patch, b.before, { note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, label: b.label, base_version: version });
+  }
+  return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true,
+    ...(usedUp && !skip && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
+}
+
+// The member's chat about one document, for the page to show again: the messages, each draft with where it stands
+async function pbChatGet(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = uuid(ctx.url.searchParams.get("id"));
+  if (!id) throw new HttpError(400, "bad_request");
+  if (!await guidedOn(ctx, s.person_id)) return json(ctx, { ok: true, guided: false, messages: [] });
+  const past = await rpc<Record<string, any>>(ctx, "dela_doc_chat_get", { p_person: s.person_id, p_id: id, p_limit: GUIDE_SHOWN });
+  if (!past?.ok) return json(ctx, past);
+  const drafts = (past.drafts ?? {}) as Record<string, any>;
+  const messages = ((past.messages ?? []) as GuideMsg[]).map((m) => {
+    const r = (m.meta?.response ?? {}) as Record<string, any>, d = r.draft ? drafts[r.draft.id] : null;
+    return { id: m.id, at: m.at, role: m.role, content: m.content, focus: m.meta?.focus ?? null, ...(m.meta?.start ? { start: true } : {}),
+      ...(m.role === "assistant" ? { kind: m.meta?.kind ?? "answer", reply: r.reply ?? m.content, question: r.question ?? null, free: m.meta?.free === true,
+        draft: r.draft ? { ...r.draft, status: d?.status ?? r.draft.status, ...(d?.status === "applied" ? { applied_version: d.applied_version, undo_token: d.undo_token } : {}) } : null } : {}) };
+  });
+  const role = await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }) }).catch(() => null);
+  return json(ctx, { ok: true, guided: true, chat_id: past.chat_id ?? null, messages, can_edit: dela_rank(role ?? "") >= 3, questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null) : null });
+}
+
+// "Start over": the chat is closed and the next message opens a new one
+async function pbChatClear(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = uuid(ctx.body.id);
+  if (!id) throw new HttpError(400, "bad_request");
+  if (!await guidedOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
+  return json(ctx, await rpc(ctx, "dela_doc_chat_close", { p_person: s.person_id, p_id: id }));
+}
+
+// A draft and the document it belongs to, for the member who was given the draft. The right to edit is read now.
+async function guideDraft(ctx: Ctx, s: Session): Promise<{ stop: Response } | { d: Record<string, any>; cur: Record<string, any>; db: DocBody; patch: Patch }> {
+  const did = uuid(ctx.body.draft_id);
+  if (!did) throw new HttpError(400, "bad_request");
+  if (!await guidedOn(ctx, s.person_id)) return { stop: json(ctx, { ok: false, reason: "feature_off" }) };
+  const d = await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: did });
+  if (!d) throw new HttpError(404, "not_found");
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: d.playbook_id });
+  if (!cur?.ok) return { stop: json(ctx, cur) };
+  if (dela_rank(cur.role) < 3) return { stop: json(ctx, { ok: false, reason: "not_allowed" }) };
+  if (!isDoc(cur.body)) return { stop: json(ctx, { ok: false, reason: "bad_request" }) };
+  return { d, cur, db: normalizeDoc(cur.body), patch: d.patch as Patch };
+}
+// After a version was saved from the chat: the document's facts, and the member's own working copy when it held
+// nothing of theirs (as after accepting a suggested edit)
+async function guideSaved(ctx: Ctx, s: Session, id: string, prep: Awaited<ReturnType<typeof docPrepare>>, what: string, wkEmpty: boolean) {
+  await rpc(ctx, "dela_doc_apply", { p_id: id, p: { ...prep.doc, person_id: s.person_id, what_changed: what + " " + prep.doc.what_changed } });
+  if (wkEmpty) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: id }).catch(() => null);
+}
+async function guideWorkingEmpty(ctx: Ctx, s: Session, id: string, cur: Record<string, any>): Promise<boolean> {
+  const w = await rpc<Record<string, any> | null>(ctx, "dela_pb_working_get", { p_person: s.person_id, p_id: id }).catch(() => null);
+  return !!w && await workingHoldsNothing(ctx, s.person_id, id, w, cur.body, cur.playbook.version);
+}
+
+// "Add to playbook": the draft's one part goes into the document as ONE new version, through the same preparation and
+// the same save as any edit. Refused when that part changed after the draft was written. The second time it does nothing.
+async function pbChatApply(ctx: Ctx) {
+  const s = await client(ctx);
+  const g = await guideDraft(ctx, s);
+  if ("stop" in g) return g.stop;
+  const { d, cur, db, patch } = g;
+  const id = String(d.playbook_id);
+  const label = patchLabel(db, patch);
+  if (d.status === "applied") return json(ctx, { ok: true, duplicate: true, version: d.applied_version, undo_token: d.undo_token, draft: { id: d.id, status: "applied" } });
+  if (d.status !== "open") return json(ctx, { ok: false, reason: "draft_closed", status: d.status, message: "This draft can no longer be added. Ask Dela AI to write it again." });
+  const now = partNow(db, patch);
+  const next = now && sameDoc(now, d.before) ? applyPatch(db, patch) : null;
+  if (!next) {
+    await rpc(ctx, "dela_doc_chat_draft_stale", { p_person: s.person_id, p_draft: d.id });
+    return json(ctx, { ok: false, reason: "changed", current_version: cur.playbook.version, current: now, label,
+      message: (now ? label + " changed after Dela AI wrote this draft" : "That part is no longer in the document") + ", so the draft was not added. Ask Dela AI to write it again." });
+  }
+  if (db.type === "checklist") { const no = await agencyAttorneyOnly(ctx, String(cur.playbook.org_id), next.items); if (no) return json(ctx, no); }
+  const prep = await docPrepare(ctx, await docFirm(ctx, s), next, db, cur.playbook.org_id, { person: s.person_id, id });
+  if (sameDoc(prep.body, db)) return json(ctx, { ok: false, reason: "no_change", message: "Nothing in the document would change." });
+  const wkEmpty = await guideWorkingEmpty(ctx, s, id, cur);
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_chat_draft_apply", { p_person: s.person_id, p_draft: d.id, p_base: cur.playbook.version, p_body: prep.body, p_meta: prep.meta,
+    p_note: "Dela AI: " + (d.note || label), p_undo: { before: d.before, after: partAfter(normalizeDoc(prep.body), patch) } });
+  if (!r?.ok || r.duplicate) return json(ctx, r?.ok ? { ...r, draft: { id: d.id, status: "applied" } } : r);
+  await guideSaved(ctx, s, id, prep, "Added a change written with Dela AI.", wkEmpty);
+  return json(ctx, { ...r, check: prep.check, notices: prep.notices, body: prep.body, label: patchLabel(normalizeDoc(prep.body), patch) || label, draft: { id: d.id, status: "applied" } });
+}
+
+// "Undo": the part goes back to what it was before the draft was added, as ONE new version, once
+async function pbChatUndo(ctx: Ctx) {
+  const s = await client(ctx);
+  const g = await guideDraft(ctx, s);
+  if ("stop" in g) return g.stop;
+  const { d, cur, db, patch } = g;
+  const id = String(d.playbook_id);
+  const token = uuid(ctx.body.undo_token);
+  if (d.status === "undone") return json(ctx, { ok: true, duplicate: true, version: d.undone_version, draft: { id: d.id, status: "undone" } });
+  if (d.status !== "applied" || !d.undo) return json(ctx, { ok: false, reason: "not_applied", status: d.status });
+  if (!token || token !== String(d.undo_token)) return json(ctx, { ok: false, reason: "bad_token" });
+  const label = patchLabel(db, patch) || "That part";
+  const back = undoPatch(db, patch, d.undo);
+  if (!back.ok) return json(ctx, { ok: false, reason: "changed", current_version: cur.playbook.version, current: back.current, label, message: label + " was changed again after the draft was added, so it was not put back. Change it by hand, or open \"Versions\" to restore an earlier version." });
+  const prep = await docPrepare(ctx, await docFirm(ctx, s), back.next, db, cur.playbook.org_id, { person: s.person_id, id });
+  const wkEmpty = await guideWorkingEmpty(ctx, s, id, cur);
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_chat_draft_undo", { p_person: s.person_id, p_draft: d.id, p_token: token, p_base: cur.playbook.version, p_body: prep.body, p_meta: prep.meta });
+  if (!r?.ok || r.duplicate) return json(ctx, r?.ok ? { ...r, draft: { id: d.id, status: "undone" } } : r);
+  await guideSaved(ctx, s, id, prep, "Took back a change written with Dela AI.", wkEmpty);
+  return json(ctx, { ...r, check: prep.check, notices: prep.notices, body: prep.body, label, draft: { id: d.id, status: "undone" } });
 }
 
 // Applies a comment's suggested text to one part ("outcome", "needs", "step:3" and so on)
@@ -11045,6 +11323,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /playbooks/working/discard": return await pbWorkingDiscard(ctx);
       case "POST /playbooks/fill": return await pbFill(ctx);
       case "POST /playbooks/chat": return await pbChat(ctx);
+      case "GET /playbooks/chat": return await pbChatGet(ctx);
+      case "POST /playbooks/chat/apply": return await pbChatApply(ctx);
+      case "POST /playbooks/chat/undo": return await pbChatUndo(ctx);
+      case "POST /playbooks/chat/clear": return await pbChatClear(ctx);
       case "POST /playbooks/decide": return await pbDecide(ctx);
       case "POST /playbooks/comment": return await pbComment(ctx);
       case "POST /playbooks/export": return await pbExport(ctx);

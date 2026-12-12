@@ -1730,6 +1730,15 @@
           "note": "A longer answer counts as one Dela AI action, so a full answer can never pass as a question."
         },
         {
+          "key": "documents.chat.memory_messages",
+          "label": "Earlier messages of a document's chat that Dela AI is given with each new message",
+          "value": 12,
+          "unit": "messages",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey",
+          "note": "More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*)."
+        },
+        {
           "key": "review.independent.min_chars",
           "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
           "value": 200,
@@ -2390,6 +2399,11 @@
     {
       "key": "dela_conversation",
       "label": "Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "guided_document_chat",
+      "label": "Ask Dela AI beside a document remembers the conversation, works on one step or section, asks one question at a time and writes a draft to add with one click (step 119h)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
     },
     {
