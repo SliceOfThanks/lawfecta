@@ -652,6 +652,13 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals([r3.review.latest.status, r3.review.latest.score, r3.review.latest.audience], ["needs_essential", null, ""], "a blocker with every area sufficient is still \"needs essential information\"");
     await pool.query("update feature_switches set state = 'everyone' where key = 'independent_review_score'");
     assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.score, 100, "with the score switch on, the number worked out from the areas shows (and the status still says a blocker)");
+    // Step 119f: the words beside the score come from the setting, and an open blocking gap caps them at "Needs work"
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.band, "needs_work", "a score of 100 with a blocking gap open reads \"Needs work\"");
+    const { scoreBand } = await import("./lib/documents/reviewer.ts");
+    const bands = { ready: 90, nearly_ready: 75, needs_work: 50 };
+    assertEquals([100, 90, 89, 75, 74, 50, 49, 0].map((n) => scoreBand(n, bands, false)), ["ready", "ready", "nearly_ready", "nearly_ready", "needs_work", "needs_work", "not_ready", "not_ready"]);
+    assertEquals([scoreBand(95, bands, true), scoreBand(80, bands, true), scoreBand(40, bands, true), scoreBand(95, {}, false)], ["needs_work", "needs_work", "not_ready", null], "a blocker caps the words; with no bands set there are no words");
+    assertEquals((await pool.query("select value from settings where key = 'review.independent.bands'")).rows[0].value, bands, "the bands are a setting (migration 0331)");
     await pool.query("update feature_switches set state = 'off' where key = 'independent_review_score'");
     reviewMode = "";
 

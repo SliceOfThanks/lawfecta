@@ -53,7 +53,7 @@ import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleH
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
-import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
+import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
 import { ARTICLE_SYSTEM, PROPOSAL_DRAFT_SYSTEM, readArticleDraft, readProposalDraft } from "./lib/writing/drafts.ts";
 import { clean, HELPER_SIDE, HELPER_SYSTEM, HELPERS, NOT_LEGAL, readCompare, readCriteria, readExplain, readFindings, readFirm, readFit, type HelperKey } from "./lib/helpers/model.ts";
@@ -2722,6 +2722,15 @@ async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
   if (st.latest) {
     st.latest.stale = (await packetDigest(now)) !== st.latest.digest;
     if (!st.score_on) st.latest.score = null;
+    // Step 119f: the words beside the score, from the setting (never from code). A blocking gap that is still open
+    // caps the words at "Needs work", whatever the number.
+    else if (st.latest.score !== null && st.latest.score !== undefined && !st.latest.stale) {
+      let bands: Record<string, unknown> = {};
+      try { bands = JSON.parse(await setting(ctx, "review.independent.bands", "{}")) as Record<string, unknown>; } catch { bands = {}; }
+      const gone = new Set((Array.isArray(st.latest.dismissed) ? st.latest.dismissed : []).map((d: any) => String(d?.finding ?? "")));
+      const blocking = (Array.isArray(st.latest.findings) ? st.latest.findings : []).some((f: any) => f?.severity === "blocking" && !gone.has(String(f?.id ?? "")));
+      st.latest.band = scoreBand(Number(st.latest.score), bands, blocking);
+    }
   }
   return st;
 }

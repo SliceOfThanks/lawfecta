@@ -2262,6 +2262,11 @@
   // Step 8b Part C (R06, answer 6): beside AI writing boxes the notice says to keep sensitive data in your own storage,
   // without "share a link", because links should not go to the AI either. Upload and sharing areas keep notice().
   function aiNotice() { return h("p", { class: "small muted", style: "margin:0 0 8px", role: "note", text: "Never enter sensitive data: " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }); }
+  // Step 119f: the same rule in one line where people type, with the full words one click away
+  function aiNoticeShort() {
+    return h("details", { class: "ew-note", role: "note" }, h("summary", { class: "small muted" }, h("span", { text: "Never enter sensitive data. " }), h("span", { class: "ew-note-more", text: "What counts" })),
+      h("p", { class: "small muted", style: "margin:4px 0 0", text: "Sensitive data means " + SENSITIVE_KINDS + ". Keep it in your own storage. You are responsible for what you enter." }));
+  }
   function notice() { return h("p", { class: "small muted", style: "margin:0 0 8px", role: "note", text: "Never enter sensitive data: " + SENSITIVE_KINDS + ". Share a link from your own storage instead. You are responsible for what you enter." }); }
 
   // ---------- Ask DELA ----------
@@ -2679,7 +2684,19 @@
     for (var i = chat.messages.length - 1; i >= 0; i--) { var m = chat.messages[i]; if (m.role === "assistant" && m.meta && m.meta.build) return m.meta.build; }
     return null;
   }
+  // Check of 2026-12-12 (third): at the plan's limit for saved documents the page said "Writing your playbook..."
+  // and then "Limit reached". The room is looked at first, so the pop-up comes at once and nothing is written.
   function dwGenerate() {
+    if (dw.genBusy || dw.genAsk || !chat.id) return;
+    dw.genAsk = true;
+    loadUsage(true).then(function (u) {
+      dw.genAsk = false;
+      var pbu = u && u.playbooks;
+      if (pbu && pbu.limit !== null && pbu.limit !== undefined && pbu.used >= pbu.limit) { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
+      dwGenerate2();
+    });
+  }
+  function dwGenerate2() {
     if (dw.genBusy || !chat.id) return;
     var b = dwBuild() || {}, cur = chat.list.filter(function (c) { return c.id === chat.id; })[0];
     var title = String(b.title || (cur ? cur.title : "") || "Playbook from a chat").slice(0, 200), forChat = chat.id;
@@ -2705,7 +2722,7 @@
         if (r && r.reason === "firm_profile_needed") { dw.genReq = null; lib.genAfter = { chat: forChat }; goTab("library"); return; }
         if (r && r.reason === "documents_off") { dw.genReq = null; old(); return; }
         if (chat.id === forChat && tab !== "library") drawChat();
-        if (r && r.reason === "playbook_limit") { limitPopup("playbooks"); return; }
+        if (r && r.reason === "playbook_limit") { dwSay("Your plan's limit for saved documents is reached. Nothing was written."); limitPopup("playbooks"); return; }
         D.toast(app, DOC_ERR[(r || {}).reason] || failText(r || {}), true);
       });
     }).catch(function (e) { end(); drawChat(); D.toast(app, D.errorText(e.message), true); });
@@ -7725,7 +7742,9 @@
     // Keyboard focus inside the area line survives a redraw of it (the Sources answer arrives after the page is drawn)
     var was = libEl.getRootNode && libEl.getRootNode().activeElement, wasId = was && was.closest && was.closest(".lib2-arealine") ? was.id : "";
     [].forEach.call(libEl.querySelectorAll(".lib2-crumb,.lib2-arealine,.lib2-srccard,.lib2-srcdone"), function (n) { n.remove(); });
-    [].forEach.call(libEl.querySelectorAll("button"), function (b) { if (b.textContent === "← Library") b.style.display = "none"; });
+    // Step 119f: in the editor workspace the page keeps its own "← Library" button and shows no line of links
+    var ew9 = ewOn() && lib.doc;
+    if (!ew9) [].forEach.call(libEl.querySelectorAll("button"), function (b) { if (b.textContent === "← Library") b.style.display = "none"; });
     var row = lib2Row(P.id);
     if ((!row || lib.org !== P.org_id) && ar.fetchFor !== P.id) {
       // Opened from a link or just created: the Library list has the area
@@ -7742,6 +7761,7 @@
       // The area, as a link back to it; "Needs an area" is a view for editors only, so a reader sees no area part
       row && (row.area_key || can(3)) ? h("li", null, h("button", { type: "button", class: "lib2-link", id: "lib2-crumb-area", onclick: function () { ar.tab = "playbooks"; ar.area = row.area_key || "none"; ar.q = ""; ar.focusId = P.id; lib2Back(); } }, lib2Label(row.area_key))) : null,
       h("li", null, h("span", { "aria-current": "page", text: P.title }))));
+    if (ew9) crumb.classList.add("ew-hide");
     libEl.insertBefore(crumb, libEl.firstChild);
     // Step 109c: an SOP's "Linked checklist"
     ckSopDecorate();
@@ -7763,6 +7783,12 @@
     // DELA was unsure: the areas it hesitated between (only enabled ones), asked as one question
     var unsure = src && !row.area_key && row.area_method === "ai" && dela.method === "ai" && !dela.key ? (dela.options || []).filter(function (k) { var x = lib2Area(k); return x && x.enabled; }) : [];
     var line = h("div", { class: "lib2 lib2-arealine", id: "lib2-arealine" });
+    // Step 119f: the area reads in the line under the title. The Area line itself shows when an area still has to be
+    // chosen, when something about it went wrong, or when "Area" was picked in the "More" menu.
+    if (ew9) {
+      ewSubSet();
+      if (!(o.err || o.say || (lib.ew && lib.ew.area) || (edit && !row.area_key))) line.classList.add("ew-hide");
+    }
     var badge = byDela ? h("span", { class: "lib2-badge lib2-ai", id: "lib2-area-ai", text: "Suggested by Dela AI" }) : null;
     var whyBox = byDela && why ? h("details", { class: "lib2-why", id: "lib2-area-why" }, h("summary", { text: "Why Dela AI suggested it" }), h("p", { text: why })) : null;
     if (!edit) line.appendChild(h("p", { class: "lib2-areatext" }, h("span", { class: "lib2-k", text: "Area: " }), h("span", { text: row.area_key ? lib2Label(row.area_key) : "Not chosen yet" }), badge ? " " : null, badge));
@@ -9323,7 +9349,8 @@
     var list = h("div", { class: "chat" });
     function drawLog() {
       D.clear(list);
-      if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). Dela AI proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
+      if (!log.length && ewOn()) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0 0 8px", text: "Ask a question or ask for a change. Nothing changes until " + (can(3) ? "you accept it." : "an editor accepts it.") }));
+      else if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). Dela AI proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
       log.forEach(function (m) { list.appendChild(h("div", { class: "msg " + m.role, text: m.text })); });
     }
     drawLog();
@@ -9365,7 +9392,7 @@
     }
     btn.addEventListener("click", function () { send(); });
     area.appendChild(list);
-    area.appendChild(h("div", { class: "composer" }, aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
+    area.appendChild(h("div", { class: "composer" }, ewOn() ? aiNoticeShort() : aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
   }
 
   // What a suggestion would change, part by part
@@ -19252,13 +19279,13 @@
   // Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace. The document page gets an outline on
   // the left and Ask DELA on the right, two switches for the four ways to see it, and a full screen. The page itself,
   // its saving and its approval are the same code as before; this only lays them out.
-  var EW_KEY = "dela_editor_layout", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
+  var EW_KEY = "dela_editor_layout2", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
   function ewOn() { return !!((me.switches || {}).editor_workspace && dpOn()); }
   function ewState() {
     if (!lib.ew) {
       var p = {};
       try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
-      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, full: false, drawer: "" };
+      lib.ew = { outline: p.outline === true, ask: p.ask !== false, full: false, drawer: "" };
     }
     return lib.ew;
   }
@@ -19293,7 +19320,18 @@
       if (!e.full && fs && document.exitFullscreen) { var px = document.exitFullscreen(); if (px && px.catch) px.catch(function () { /* already out */ }); }
     } catch (x) { /* no full screen in this browser */ }
   }
-  function ewLeave() { if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) lib.ew.drawer = ""; ewWatch(null); }
+  // Step 119f: the line under the title names the area once the Library list has it
+  function ewSubSet() {
+    var el = libEl && libEl.querySelector("#ew-head #dp-id"), P = lib.pb && lib.pb.playbook, row = P && lib2Row(P.id);
+    if (!el || !row || !row.area_key) return;
+    var parts = el.textContent.split(" · "), lab = lib2Label(row.area_key), ver = parts.pop();
+    parts = parts.filter(function (x) { return x !== lab && !/^Version /.test(x); });
+    if (el.getAttribute("data-area")) parts = parts.filter(function (x) { return x !== el.getAttribute("data-area"); });
+    el.setAttribute("data-area", lab);
+    el.textContent = parts.concat([lab, ver]).join(" · ");
+  }
+  function ewPageClass(on) { var m = app.querySelector(".wrap"); if (m) m.classList.toggle("ew-doc", !!on); }
+  function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) lib.ew.drawer = ""; ewWatch(null); }
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
   // The outline marks the section at the top of the screen
   var ewSpy = null;
@@ -19443,9 +19481,35 @@
       btns[t[0]] = b;
       return b;
     }));
+    var sc = ewScore(P, function () { ewTyped(); e.tab = "review"; fill(); return body; });
+    if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
     fill();
     return pane;
+  }
+  // Step 119f: the independent review in view, as in the mockup: the number and its words, or one button to run it.
+  // The findings stay on the "Review" tab; toReview opens that tab and returns its body.
+  var RV_BAND = { ready: ["Ready", "ready"], nearly_ready: ["Nearly ready", "held"], needs_work: ["Needs work", "held"], not_ready: ["Not ready", "bad"] };
+  var RV_TIP = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
+  function ewScore(P, toReview) {
+    var st = lib.pb && lib.pb.review;
+    if (!reviewOn()) return null;
+    var L = st.latest || null, stale = !!(L && (L.stale || dpDirty()));
+    var box = h("div", { class: "ew-score", id: "ew-score" }, h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }));
+    var open = function () { var b = toReview(), c = b.querySelector("#review-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return b; };
+    var runB = function (label, main) {
+      return st.can_run ? h("button", { class: (main ? "blue" : "ghost") + " small ai-btn", type: "button", id: "ew-score-run", onclick: function () { var r = open().querySelector("#rv-run"); if (r) r.click(); } }, label) : null;
+    };
+    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "Independent AI assessment" })); box.appendChild(runB("Run review", true)); return box; }
+    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "The document changed since the last review." })); box.appendChild(runB("Run review again", true)); return box; }
+    var n = reviewOpen().length, band = RV_BAND[L.band] || null, rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
+    if (st.score_on && L.score !== null && L.score !== undefined) {
+      box.appendChild(h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + RV_TIP, title: RV_TIP, text: "i" })));
+      box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, band ? h("span", { class: "badge " + band[1], id: "ew-score-band", text: band[0] }) : h("span", { class: "badge " + rs[1], text: rs[0] }),
+        h("a", { class: "small", id: "rv-score-help", href: location.pathname + "?tab=help&article=independent-review-score", target: "_blank", rel: "noopener", text: "How the score works" })));
+    } else box.appendChild(h("span", { class: "badge " + rs[1], id: "ew-score-status", text: rs[0] }));
+    box.appendChild(h("p", { style: "margin:8px 0 0" }, h("button", { class: "linkish small", type: "button", id: "ew-score-open", onclick: open }, n ? "See what to fix (" + n + ")" : "See the review")));
+    return box;
   }
   // The line under the top row: where the document stands, and the switches
   function ewBar(P, onAV, narrow) {
@@ -19479,7 +19543,10 @@
     menu.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { shut(); more.focus(); } });
     // The pill says the same on every draw: what was typed is kept, is being kept, or could not be kept
     var pillW = lib.dp && /^Saving/.test(lib.dp.say || "") ? "Saving..." : lib.dp && lib.dp.sayBad ? "Not saved" : "Saved";
-    var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id); sub.push("Version " + (onAV ? AV.version : P.version));
+    var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id);
+    var rowA = lib2On() ? lib2Row(P.id) : null; if (rowA && rowA.area_key) sub.push(lib2Label(rowA.area_key));
+    sub.push("Version " + (onAV ? AV.version : P.version));
+    if (rowA && lib.view === "read") menu.insertBefore(item("Area", function () { ewState().area = !ewState().area; lib2Decorate({ focus: !!ewState().area }); }), menu.lastChild);
     return h("div", { class: "ew-head", id: "ew-head" },
       h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
         h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
@@ -19525,6 +19592,7 @@
     // Step 119a: a message being typed to DELA beside the document survives a redraw of the page
     if (ew) ewTyped();
     else if (lib.ew && lib.ew.full) ewFullSet(false);
+    ewPageClass(ew);
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
     var subRow = app.querySelector("#nl-sub"); if (subRow) subRow.style.display = "none";
@@ -19654,7 +19722,7 @@
     var fbc = feedbackCard(P); if (fbc) side.appendChild(fbc);
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
     if (!inPane && lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
-    var main = h("div", { class: "dp-main" }, ew && edit ? ewToolbar() : null, dpPage(d, edit), wfHost(P.id));
+    var main = h("div", { class: "dp-main" }, ew && edit ? ewToolbar() : null, ew && edit ? aiNoticeShort() : null, dpPage(d, edit), ew ? null : wfHost(P.id));
     if (ew) ewSuggest(main);
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
@@ -20095,7 +20163,7 @@
     var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
     var list = L.findings || [], open = list.filter(function (f) { return !(f.id in gone); }), count = function (k) { return open.filter(function (f) { return f.severity === k; }).length; };
     if (L.status !== "incomplete") res.appendChild(h("p", { class: "small", id: "rv-counts", text: "Blocking: " + count("blocking") + " · Important: " + count("important") + " · Needs checking by a person: " + count("verify") + " · Improvement: " + count("improvement") }));
-    if (st.score_on && L.score !== null && L.score !== undefined && !stale) {
+    if (st.score_on && L.score !== null && L.score !== undefined && !stale && !ewOn()) {
       // Step 119e: the score as in the mockup, with how it is worked out one click away
       var tip = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
       var rsw = RV_STATUS[L.status] || RV_STATUS.incomplete;

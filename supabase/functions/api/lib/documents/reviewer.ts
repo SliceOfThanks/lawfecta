@@ -202,3 +202,14 @@ export function reviewScore(r: Review, weights: Record<string, unknown>): number
   }
   return of > 0 ? Math.round((sum / of) * 100) : null;
 }
+
+// Step 119f: the words beside the score. Each band names the lowest score that gets it; a score under the lowest band
+// is "not_ready". With no usable bands there are no words (null). An open blocking gap never reads better than
+// "needs_work".
+export function scoreBand(score: number, bands: Record<string, unknown>, blocking: boolean): string | null {
+  const n = (k: string) => { const v = Number(bands?.[k]); return Number.isFinite(v) ? v : null; };
+  const r = n("ready"), nr = n("nearly_ready"), nw = n("needs_work");
+  if (r === null || nr === null || nw === null || !Number.isFinite(score)) return null;
+  const band = score >= r ? "ready" : score >= nr ? "nearly_ready" : score >= nw ? "needs_work" : "not_ready";
+  return blocking && (band === "ready" || band === "nearly_ready") ? "needs_work" : band;
+}
