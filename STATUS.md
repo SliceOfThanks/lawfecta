@@ -7,6 +7,10 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Rules settled with Stacey, 2026-12-12
+- "Only Stacey pushes to Live" in CLAUDE.md stays as written (Stacey: "keep the rule"). A chat releases to the site only when Stacey tells it to in that chat.
+- The change log rule in CLAUDE.md is revised: one entry per feature, given only at the end of the chat and only once the feature is released to members.
+
 ## The new Library is open to ALL members, 2026-12-12 (Stacey: "i want to release to everyone")
 - Switches library_areas, library_sources and library_checklists are on "everyone". The ChatGPT check was NOT run, on Stacey's word; retest and revision are on the roadmap for 2027 (docs/ROADMAP.md, "2027 review: the new Library").
 - library_areas was already on "everyone" when Claude looked on 2026-12-12 (set outside this chat); Claude set the other two.
