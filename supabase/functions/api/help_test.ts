@@ -119,12 +119,12 @@ Deno.test("feedback: once per version, sensitive data removed, a freelancer arti
   assertEquals((await call("POST", "/help/feedback", att.token, { slug: S + "-payouts", helpful: true })).body.reason, "not_found");
 });
 
-Deno.test("Ask DELA reads the matching articles the member may see, and no others", async () => {
+Deno.test("Ask Dela AI reads the matching articles the member may see, and no others", async () => {
   systems.length = 0;
   const r = (await call("POST", "/ai/chat/send", fl.token, { content: "How do I set up payouts with Stripe? " + S + "zz", request_id: "help-" + RUN })).body;
   assertEquals(r.ok, true, JSON.stringify(r));
   const sys = systems.join("\n");
-  assert(sys.includes("DELA help articles:") && sys.includes("Set up payouts " + S), "the payouts article is given to the AI");
+  assert(sys.includes("Dela AI help articles:") && sys.includes("Set up payouts " + S), "the payouts article is given to the AI");
   assert(!sys.includes("![The payout card]") && !sys.includes("**Earnings**"), "pictures and marks are taken out");
   assert(!sys.includes("Post a gig " + S), "never an article for the other side");
   systems.length = 0;

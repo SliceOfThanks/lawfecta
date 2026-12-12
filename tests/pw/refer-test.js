@@ -67,7 +67,7 @@ const OLD = 6481, NEW = 6482, OWNER = 6483; // numbers no other suite uses
     ok(await p.evaluate(() => document.getElementById("dela-refer-card").style.display === "none"), "switch off: the website card stays hidden");
     p = await open(ctx, "DELA-App", OLD, "3");
     t = await text(p);
-    ok(!t.includes("Refer and earn"), "switch off: no Refer and earn in DELA");
+    ok(!t.includes("Refer and earn"), "switch off: no Refer and earn in Dela AI");
     await ctx.close();
     await sql("update feature_switches set state = 'everyone' where key = 'referrals'; select 1");
 
@@ -85,7 +85,7 @@ const OLD = 6481, NEW = 6482, OWNER = 6483; // numbers no other suite uses
     await dela(p).locator("input[aria-label='Freelancer invite link']").waitFor();
     const link = await dela(p).locator("input[aria-label='Freelancer invite link']").inputValue();
     ok(link.includes("/invite?ref=FL-"), "the card shows the freelancer invite link");
-    ok((await dela(p).getByRole("link", { name: "See details" }).getAttribute("href")) === "/dela?tab=refer", "See details opens the Refer and earn page in DELA");
+    ok((await dela(p).getByRole("link", { name: "See details" }).getAttribute("href")) === "/dela?tab=refer", "See details opens the Refer and earn page in Dela AI");
     await p.screenshot({ path: path.join(SHOTS, "refer-card.png") });
     const code = link.split("ref=")[1];
 
@@ -118,7 +118,7 @@ const OLD = 6481, NEW = 6482, OWNER = 6483; // numbers no other suite uses
 
     p = await open(ctx, "DELA-App", NEW, "5");
     t = await waitFor(p, "Member invited you");
-    ok(true, "the new member's Home card in DELA asks to save the invite, with the inviter's name");
+    ok(true, "the new member's Home card in Dela AI asks to save the invite, with the inviter's name");
     const gaps = await p.evaluate(() => {
       const r = document.querySelector(".dela-host").shadowRoot, el = r.querySelector(".refer-home");
       const prev = el.previousElementSibling, next = el.nextElementSibling, b = el.getBoundingClientRect();

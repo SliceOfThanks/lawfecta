@@ -109,7 +109,7 @@ async function sign(page, name, version) {
     await dela(p).getByText("Filing packet help").first().click();
     t = await waitFor(p, "Agreement, version 1");
     ok(!t.includes("Start your subscription to accept this job"), "step 68: with a plan that can be hired, the agreement shows its signing box");
-    ok(t.includes("Example Legal") && t.includes("Fran Pays") && t.includes("$600"), "freelancer: DELA's first draft names the firm, the freelancer and the price");
+    ok(t.includes("Example Legal") && t.includes("Fran Pays") && t.includes("$600"), "freelancer: Dela AI's first draft names the firm, the freelancer and the price");
     ok(t.includes("The freelancer receives: $570"), "freelancer: the fee lines say what they receive (5% on every plan)");
     ok(t.includes("Draft") && t.includes("Final") && t.includes("$300"), "freelancer: two milestones of $300 from the proposal");
     await dela(p).getByText("The terms", { exact: true }).click();
@@ -157,7 +157,7 @@ async function sign(page, name, version) {
     // Fix (AI review 0.10.0, tests 5): when the work list cannot load, Notices says it could not check, never "Nothing waits"
     await p.route(/\/engagements(\?.*)?$/, (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
     await dela(p).locator("button.bell[aria-label^=Notifications]").first().click();
-    t = await waitFor(p, "DELA could not check all your work just now");
+    t = await waitFor(p, "Dela AI could not check all your work just now");
     ok(!t.includes("Nothing waits on you right now"), "a failed check is never shown as nothing waiting");
     await p.unroute(/\/engagements(\?.*)?$/);
     await p.keyboard.press("Escape");
@@ -257,11 +257,11 @@ async function sign(page, name, version) {
     p = s.page;
     await waitFor(p, "Start this milestone");
     await click(p, "Start this milestone");
-    await waitFor(p, "Submit for DELA's check");
+    await waitFor(p, "Submit for Dela AI's check");
     await label(p, "Completion statement").fill("NOT DONE YET: the petition is half drafted.");
-    await click(p, "Submit for DELA's check");
-    t = await waitFor(p, "Did not pass DELA's check");
-    ok(t.includes("Missing (required)") && t.includes("DELA's score"), "freelancer: DELA's check shows each missing point and the score");
+    await click(p, "Submit for Dela AI's check");
+    t = await waitFor(p, "Did not pass Dela AI's check");
+    ok(t.includes("Missing (required)") && t.includes("Dela AI's score"), "freelancer: Dela AI's check shows each missing point and the score");
     await click(p, "Ask for a human review");
     await waitFor(p, "With a Lawfecta reviewer");
     ok(true, "freelancer: a failed check can go to a person");
@@ -300,9 +300,9 @@ async function sign(page, name, version) {
     await waitFor(p, "petition-draft.txt: ready", 10000);
     ok(true, "freelancer: a deliverable file uploads and passes the file check");
     await label(p, "Completion statement").fill("The petition draft is attached with the case caption. Nothing is open.");
-    await click(p, "Submit for DELA's check");
+    await click(p, "Submit for Dela AI's check");
     t = await waitFor(p, "With the attorney for review");
-    ok(t.includes("DELA's score 100 of 100"), "freelancer: it passed DELA's check");
+    ok(t.includes("Dela AI's score 100 of 100"), "freelancer: it passed Dela AI's check");
     await s.ctx.close();
 
     // ---------- Attorney: accept; the next milestone is charged with the saved card ----------
@@ -362,7 +362,7 @@ async function sign(page, name, version) {
     await waitFor(p, "Set up payouts with Stripe");
     await click(p, "Set up payouts with Stripe");
     await p.waitForURL(/\/test\/stripe\/onboard/, { timeout: 8000 });
-    ok((await p.textContent("h1")).includes("Payout setup done"), "freelancer: Stripe's own setup page (DELA never sees bank details)");
+    ok((await p.textContent("h1")).includes("Payout setup done"), "freelancer: Stripe's own setup page (Dela AI never sees bank details)");
     await p.goto(`${BASE}/page/DELA-App?uid=2801&plan=&tab=earnings&payout=done`);
     // Fix 2026-11-11: back from Stripe, the card shows the new status by itself (no click on "Check my payout status")
     t = await waitFor(p, "Ready. Accepted milestones are paid");

@@ -1,4 +1,4 @@
-# Lawfecta DELA change log
+# Lawfecta Dela AI change log
 
 One entry for every feature or fix released, newest at the top. Written for members in plain words.
 The rule for when and how an entry is written is in CLAUDE.md ("Change log entry").
@@ -22,6 +22,291 @@ Help Center: <the article title and its link>
 ```
 
 Entries start below this line.
+
+## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
+For: attorneys
+Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.
+
+Summary: Dela AI now builds a playbook with you as a conversation: it asks about what is missing, one question at a time, and you can generate the playbook at any moment. An open document has a new workspace with an outline at the left and Ask Dela AI at the right. And the card "Can someone new follow this?" now runs an independent review by a reviewer that knows nothing about your firm.
+
+What is new:
+- A conversation that builds your playbook (Ask Dela AI, https://www.lawfecta.co/dela?tab=delegate). Type the task you want written down and click "Send". Dela AI says back what it understood and asks one question about the most useful thing it still does not know. It picks each question from what you told it and does not ask twice. Under a question you may see suggested answers to click. When the work happens on a screen, Dela AI offers "Record my screen", "Upload screenshots", "Import from Scribe", "Talk" or "Paste a tool's help link" under "Show Dela AI instead of typing". Why it helps: a playbook written from one sentence has holes, and a few short answers fill them.
+- "Generate playbook now" at any time. The button is under Dela AI's newest answer and at the bottom of the card "Your playbook so far" at the right of the page. That card shows which parts of a complete playbook Dela AI has ("Dela AI has this" or "Not yet"). Click the button whenever you like, even after one answer. Dela AI writes the draft and opens it in your Library. Parts Dela AI did not get show in the draft's quality panel.
+- "Correct Dela AI's understanding" under Dela AI's answer lets you say what it got wrong.
+- Questions Dela AI asks to complete your playbook do not count as Dela AI actions, up to 8 in one chat and 60 in a month. Writing the playbook counts as it always has.
+- A workspace around an open document (Library, https://www.lawfecta.co/dela?tab=library, open any document). "Outline" at the left lists the document's sections; click one to jump to it, and the section you are reading is marked. A section with nothing in it says "Empty". "Ask Dela AI" at the right has three tabs: "Chat" (the chat about this document), "Review" (suggested edits and the card "Can someone new follow this?") and "Checklist" (the quality panel with what must be fixed before approval). A line above the document shows four stages, Build, Review, Approve and Delegate, with the current one marked.
+- Four ways to see the page, and full screen. The buttons "Outline" and "Ask Dela AI" in the line above the document show or hide each side, and "Full screen" hides Dela AI's menus so the document has the whole screen ("Exit full screen" or Esc brings them back). Dela AI remembers your choice in that browser. On a small screen the two sides open over the document one at a time.
+- An independent review: "Can someone new follow this?" (on the tab "Review", or beside the document). Dela AI now has two readers with two jobs. Ask Dela AI knows your firm and helps you write. The independent reviewer is given only the document's own saved text, its section names and who you say it is written for. It is never given your firm profile, your firm's tools, Dela AI's chats, other documents, comments or earlier reviews. Pick who the document is for in the box "Written for" and click "Run independent review". The result is one of "Needs essential information", "Needs clarification", "Ready for attorney review" or "Review incomplete", with a list of findings. Each finding names the section, quotes the words it is about or says nothing covers the point, says why it matters, gives the question a new person would ask, and says what the document needs to state.
+- Acting on a finding. "Go to section" moves the page there. "Ask Dela AI to help fix this" hands the finding to Ask Dela AI, which proposes the missing words as a suggestion you accept or reject. "Does not apply" sets a finding aside once you type a reason and click "Save reason"; it stays on the record. After you edit the document the card says the review is out of date; click "Review again".
+
+Things to know:
+- The independent reviewer changes nothing in your document and approves nothing. "Ready for attorney review" is not an approval.
+- The reviewer reads words only. It does not open links, files or pictures.
+- A review counts as one Dela AI action. A document too short to review is not sent and uses no action.
+- No score out of 100 is shown yet. It will be turned on after the reviewer's findings have been compared with people's judgment.
+- With the independent review off, the earlier button "✦ Check as someone new" stays as it was.
+- Approval rules did not change. The four stages show where a document stands; they approve nothing.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The homepage "Try Dela AI" box with a sample playbook is not part of this release. It comes next.
+
+Help Center: "Build a playbook with Dela AI, one question at a time", "Work on a document with the outline and Ask Dela AI beside it", "Check whether someone new could follow a document" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title). Each shows in Dela AI's Help Center once its switch is on.
+## 2026-12-11 · Version step 117 · Your categories now match between your profile form and your public page
+For: freelancers and agencies
+Where: Live (www.lawfecta.co)
+
+Summary: The categories you pick on your profile form and the categories on your public directory page are now the same list. You pick them once.
+
+What changed:
+- Your categories load into the form by themselves. When you open Profile (https://www.lawfecta.co/dela?tab=profile) and click "Services & skills", the line "Lawfecta categories" already holds the sub categories and sub sub categories that are on your public directory page. You do not click anything to load them.
+- A change you save on the form shows on your public page. Add or remove a category under "Lawfecta categories", then click "Save and update my directory listing" at the bottom of the form. Your public page gets the same categories, with the top category above your first pick.
+- A change made on your public page shows in the form. The next time you open Profile, a line at the top of the form reads "Updated from your public page: Categories".
+- Nothing is lost the first time. If your public page and your form held different categories, the form now holds both sets. Remove the ones you do not want and save.
+
+Why it helps: attorneys find you by category in Talent and in the directory. Both now show the same categories, and you keep one list.
+
+Things to know:
+- A public page with no categories never empties the categories on your form.
+- Removing every category on the form does not empty your public page. Ask the Lawfecta Team in Help if you want no categories at all.
+- Your public page shows one top category: the one above your first pick. All your picks still show as sub categories.
+- Attorneys have no categories on their profile, so nothing changes for them.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-11 · Version step 120 · DELA is now called Dela AI
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: The product you knew as "DELA" is now named "Dela AI" everywhere you read it. The new name says what it is: Lawfecta's AI delegation center. Nothing works differently, your work and your links are unchanged, and you do not need to do anything.
+
+What is new:
+- The name on every screen: menus, page headings, buttons, hints and messages now say "Dela AI". For example, the menu line "Ask DELA" is now "Ask Dela AI" (https://www.lawfecta.co/dela?tab=delegate), and the box above "Settings" in the left menu that counts your monthly AI use now reads "Dela AI actions". It helps new members see at once that the workspace is an AI product.
+- Buttons that ask the AI to write for you: they now read "✦ Write with Dela AI" (on your Profile, https://www.lawfecta.co/dela?tab=profile), "✦ Draft my proposal with Dela AI" (on a gig's "Your proposal" card) and "✦ Draft an article with Dela AI" (under "Your articles" on your Profile). They do the same thing as before.
+- Settings: the card that lets you choose between Lawfecta's AI and your own AI key is now titled "Which AI model Dela AI uses" (it was "Which AI DELA uses"). Find it at https://www.lawfecta.co/dela?tab=ai under the heading "AI and messages".
+- The AI's answers: when you chat on the "Ask Dela AI" page or ask a question at the top of the Help Center, the assistant now calls itself Dela AI.
+- Emails and notices: emails now come from "Lawfecta Dela AI", and their subjects and text use the new name. Notices already in your Notifications list (https://www.lawfecta.co/dela?tab=notices) were updated to the new name too.
+- Help Center: every guide uses the new name, and 15 guides have a new title, for example "What Dela AI is and how it works", "Ask Dela AI, start to finish" and "Dela AI actions and your usage". The pictures in the guides were taken again so they match your screen. Open the Help Center at https://www.lawfecta.co/dela?tab=help.
+- ChatGPT and Claude: the Lawfecta connector describes itself as "Lawfecta Dela AI". If you connected it before, it keeps working; the name you see inside ChatGPT or Claude is the one you gave it when you added it.
+- Plans: the plan tables on the website say "Dela AI plans".
+
+Things to know:
+- Your links did not change. The address is still https://www.lawfecta.co/dela, and saved links and bookmarks keep working.
+- Nothing you wrote was changed: your documents, messages, profile, posts and signed agreements keep your own words, including any place where you typed the old name.
+- Agreements signed before 2026-12-11 keep their original text. New agreements use the new name.
+- In technical settings one name keeps the old letters on purpose: the "DELA-Signature" header on webhooks, so tools that already read it keep working.
+- Plans, prices, fees and limits are the same as before.
+
+Help Center: "What Dela AI is and how it works" (https://www.lawfecta.co/dela?tab=help)
+
+## 2026-12-11 · Version step 116b · "Fill from my Lawfecta listing" is back, and the two-way match is on for everyone
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: The button "Fill from my Lawfecta listing" is back on the profile form, and the match between the profile form and the public directory page (step 116) is now on for every member.
+
+What is new:
+- "Fill from my Lawfecta listing" is back: on your Profile page (https://www.lawfecta.co/dela?tab=profile), in the "Basics" section, the button sits under the note that starts "Your profile is public:" and above your picture. Click it to copy details from your public directory listing into the empty boxes of the form. It never changes a box that already has something in it. Nothing is saved until you click "Save and update my directory listing" at the bottom of the form.
+- The match is on for everyone: when you open your Profile page, empty boxes are filled from your public page by themselves, changes made on your public page show in the form, and a box you clear on the form and save is cleared on your public page.
+
+Things to know:
+- The button and the automatic fill do the same job for empty boxes. The button is there if you want to ask for it yourself.
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are not filled in and are never shown on your public page.
+- The earlier entry for step 115 said this button was removed. It is back with this entry.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-11 · Version step 116 · Your profile form and your public page always match
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: You have one profile, and you can change it in two places: the profile form in DELA, or the editor on your public Lawfecta directory page. Whatever you save in one place now shows in the other. Before, a change made on the public page never came back into the form, and a box you emptied on the form stayed on your public page.
+
+What is new:
+- Changes on your public page come into the form: when you open your Profile page (https://www.lawfecta.co/dela?tab=profile), DELA reads your public page. If a box was changed there, the form shows the new words, and a line at the top of the form says "Updated from your public page:" with the names of the boxes. You do not have to do anything.
+- Clearing a box clears it on your public page: empty a box on the form, click the dark red button "Save and update my directory listing" at the bottom of the form, and the box is cleared on your public page too. Before, you had to ask the Lawfecta Team to remove it.
+- Empty boxes are filled for you: if your public page has something in a box that is empty on the form, the form is filled in with it when it opens.
+- One clear line: the "Directory listing" card at the right of the form now says "This form and your public page always match: a change saved in either place shows in the other."
+- Saving on the form still updates your public page with every save (released earlier today as step 115).
+
+Things to know:
+- A change shows in the other place only after you save it. The form reads your public page each time it opens.
+- After you clear a box and save, open your public page to check it is gone. If it is still there, tell the Lawfecta Team in Help (https://www.lawfecta.co/dela?tab=help).
+- Bold text and pictures you add on the form stay on the form; your public page shows the words. If you change your About, Experience or Education on your public page, the form takes the new words and the bold text and pictures in that box are replaced by them.
+- Text on your public page that looks like sensitive or client information is not copied into the form. The form tells you when that happens. Never put ID numbers, account numbers, health details or passwords in your profile.
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are still never shown on your public page.
+- Your photo and your categories follow their own rules and are not changed by this.
+- If you have both an Attorney workspace and a Freelancer workspace, only the workspace your website plan belongs to matches the public page.
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Your profile form and your public page always match" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-11 · Version step 115 · One profile: every save updates your directory listing
+For: both (attorneys, freelancers and agencies)
+Where: Live (www.lawfecta.co)
+
+Summary: Your profile form now has one save button, and every save updates your public Lawfecta directory listing. Before, a tick box decided whether a save reached your listing, and many members were left on "Save to DELA only" without knowing it, so their public page did not show what they had typed. The button "Fill from my Lawfecta listing" is gone, because there is one profile now.
+
+What is new:
+- One save button: on your Profile page (https://www.lawfecta.co/dela?tab=profile), the dark red button at the bottom of the form reads "Save and update my directory listing". Click it and your profile is saved and your public directory listing is updated with it. A grey line above the button lists the boxes that change on your listing. After a save, the "Directory listing" card at the right of the form says "Your listing is being updated." and then "Your listing was updated" with the date and time.
+- No more "Save to DELA only": the tick box "Also update my Lawfecta directory listing" and the button name "Save to DELA only" are removed. You no longer have to remember to tick a box for attorneys and visitors to see your changes.
+- "Fill from my Lawfecta listing" is removed: the button near the top of the Basics section is gone. You fill in one profile, in one place.
+- Sign-up keeps your public page up to date: in "Get started", each screen you finish with "Continue" is saved and sent to your directory listing. If you stop partway and come back later, what you finished is already on your public page.
+- Clearer wording: the note at the top of the form now says "Your profile is public: it shows on your Lawfecta directory page, which anyone can open, and to other members." The words under your picture say "Your profile photo."
+
+Things to know:
+- Nothing on anyone's public page was changed by this release. Your directory listing changes the next time you click "Save and update my directory listing" (or finish a sign-up screen).
+- Empty boxes are skipped: clearing a box on the form does not clear it on your listing. To take something off your listing, ask the Lawfecta Team in Help (https://www.lawfecta.co/dela?tab=help).
+- For freelancers and agencies, your phone, website, LinkedIn address and booking link are still never shown on your public listing. Members contact you through Lawfecta.
+- Your profile is public. Do not include confidential client information, client names or case details.
+- A member with both an Attorney workspace and a Freelancer workspace has one directory listing. The workspace your website plan belongs to updates it; the other workspace says so, and its button reads "Save".
+- This works the same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Services and prices that win work" and "Get started in five short screens" were updated (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-11 · Version step 114 · Write your community articles in DELA
+For: freelancers (and agency owners on their freelancer side) whose membership on the Lawfecta website includes community articles
+Where: Live (www.lawfecta.co), turned on first for the test accounts and the Lawfecta Team ("Access list"), then for everyone
+
+Summary: Freelancers now write, format and publish community articles on a page inside DELA. Before, the Articles buttons opened the website's own member pages in a new tab. The new editor works like the profile editor: bold, italic, headings, lists, pictures and videos. DELA puts the article on the Lawfecta website and on your profile under Articles.
+
+What is new:
+- The article editor. On the Profile page (https://www.lawfecta.co/dela?tab=profile), scroll to the "Your articles" card near the bottom and click "Write an article". Type a "Title", choose a topic under "Topic (optional)" if you like, and write in the big box. The bar above it has "B" (bold), "I" (italic), "Heading", "Subheading", "• List", "1. List" and "Plain". Click "Preview" to see how it will look. Why it helps: you never leave DELA, and the article looks the way you made it.
+- Pictures. Click where the picture should go, then "Add picture", and choose a PNG or JPG. Type what the picture shows in the box under the bar, for people who cannot see it. DELA removes hidden details from each picture, such as the place where a phone photo was taken, because the article is public.
+- Videos. Click "Add video", paste a YouTube, Vimeo or Loom link and click "Add video" again. The video plays in the article on your profile and on the website.
+- Publish or keep a draft. "Publish" puts the article on the Lawfecta website and on your profile under Articles. "Save draft" keeps it in DELA only, for later.
+- Your list of articles. Under "My articles" in the same card, each article shows "Published", "Draft", "Taken down" or "Held by the Lawfecta Team". "Edit" opens it again; on a published article the button is "Publish changes", and the website is updated at once. "Take down" hides a published article and its pictures from your profile and the website; "Publish again" brings it back. "Delete" asks on the page itself ("Yes, delete" or "Keep it"), then takes the article off the website and off your list and removes its pictures.
+- Your words are safe. If you click "Cancel", "← Back to your profile" or another page in the menu with changes that are not saved, a yellow box asks "Leave without saving?" with "Keep writing" and "Leave without saving".
+- Articles you wrote on the website before are in your list too, so you can change them in DELA.
+- "Draft an article with DELA" now has "Use this draft", which opens DELA's draft straight in the editor. No more copying and pasting into the website's form.
+- On your profile's Articles tab, the buttons are now "Write an article" and "Manage my articles", and both open DELA's own pages.
+
+Things to know:
+- Writing articles comes with some memberships on the Lawfecta website. Without one, the card says which membership adds it, with an upgrade button.
+- An article can have up to 10 pictures and 5 videos and up to 20,000 characters. It needs at least 40 characters to be published. Each picture can be up to 5 MB, and you can upload up to 30 article pictures a day.
+- Contact details (email addresses, phone numbers, websites, booking links, social media names) are removed when you save, as on your profile. Sensitive data (ID numbers, account numbers, health details, logins) is never published, even if you confirm. A possible client name or case detail asks you to check first.
+- Links in the text are not offered. Videos come only from YouTube, Vimeo or Loom.
+- While an article is a draft or taken down, only you see its pictures. After you take an article down, a picture someone already opened can take up to a minute to disappear everywhere.
+- If the Lawfecta Team hides or changes your article on the website, DELA shows "Held by the Lawfecta Team" or takes in their version. Only the Team can put a held article back up.
+- You can take down or delete your own article at any time, even if your membership no longer includes writing articles. Lawfecta keeps a copy of a deleted article's words so the Team can bring it back if you deleted it by mistake.
+- Attorneys see no change.
+
+Help Center: "Write a community article in DELA" (new, https://www.lawfecta.co/dela?tab=help&article=write-a-community-article) and "Draft a community article with DELA" (revised, https://www.lawfecta.co/dela?tab=help&article=draft-an-article-with-dela)
+
+## 2026-12-11 · Version 2e841c7 · Twelve Library areas, and "Browse by area" shows only areas in use
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the access list (switch library_areas)
+
+Summary: Your firm's Library now has twelve areas to file playbooks and files under, and all twelve are turned on from the start. The list on the left of the Library shows only the areas that have something in them, so it stays short. DELA suggests an area for a new playbook from the same twelve, and you can always change it.
+
+What is new:
+- Twelve areas: Client intake & engagement, Matter management, Legal research & drafting, Billing & finance, Firm operations, HR & training, Marketing & business development, IT & systems, Discovery & litigation, Filings & deadlines, Transactions & closings, and Risk & compliance. They are offered in the "Area" box under the title of every playbook, on every file, and on the "New playbook" page (https://www.lawfecta.co/dela?tab=library, then "New playbook" at the top right).
+- All on from day one: no administrator has to turn an area on first. A Library administrator can still turn off an area the firm does not use, in "Library settings" (the underlined link at the bottom of the Library page), in the card "Areas".
+- "Browse by area" lists only areas in use: on the left of the Library, an area shows once it holds a playbook (on the "Files" tab, once it holds a file). Empty areas stay out of the way until you file something there.
+- DELA suggests from the same list: when you draft a playbook with DELA, it suggests one of the twelve areas and shows "Suggested by DELA" beside the "Area" box. Choose another area in that box to change it.
+- Source files follow the area: on "New playbook", the files offered under "Source files (optional)" are the files of the area you choose, and they change when you change the area.
+- Clearer names: four areas have new names. Client intake is now "Client intake & engagement", Billing is now "Billing & finance", People and training is now "HR & training", and Technology and security is now "IT & systems". Marketing and Risk now use "&" too.
+
+Things to know:
+- No playbook or file moved. Playbooks keep their area; only the names changed.
+- An area your firm turned off stays off.
+- Firms cannot create their own areas yet.
+- The same on every plan: Free, Plus, Pro and Business.
+
+Help Center: "Choose your firm's Library areas" and "Find your way around the Library" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
+For: both (attorneys and freelancers)
+Where: Live (www.lawfecta.co)
+
+Summary: Every Lawfecta meeting is now transcribed, so each meeting ends with a written summary and next steps. You agree with one tick on the "Before you join" screen, and the tick is required to start the meeting. The tick box is no longer on the meeting card.
+
+What is new:
+- The tick box moved (attorneys and freelancers): on the Meetings page, https://www.lawfecta.co/dela?tab=meetings, the meeting cards under "Scheduled" no longer have a transcript tick box. The card keeps "Add to my calendar (.ics)", "Change the time", "Cancel" and "Join the meeting".
+- Agree before you join: press "Join the meeting" on the card. The "Before you join" screen opens with one tick box, "Transcribe this meeting (no video or audio is kept)", and under it the words "Required to start the meeting." Tick the box, then press "Continue to the camera and microphone check". The button stays greyed out until the box is ticked.
+- Every meeting has a summary: because both people agree before joining, each meeting is transcribed, and DELA's AI writes the summary and next steps from the transcript.
+
+Things to know:
+- No video or audio is kept. Only the text transcript is kept, and it is deleted 90 days after the meeting. The summary and next steps stay with the meeting.
+- A person who does not tick the box cannot join the meeting.
+- The "Stop transcript" button is no longer in the meeting room.
+- This works the same on every plan.
+
+Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (the article still says a transcript is made when both people tick the box; it will be updated to say the tick is required)
+## 2026-12-10 · Version step 112 (fix) · A playbook under "Ready to use" opens on its approved version
+For: attorneys
+Where: Live (www.lawfecta.co)
+
+Summary: A playbook listed under "Ready to use" in the Library now always opens on the version your firm approved. Before this fix, some playbooks opened on a newer draft and showed "Draft, not approved", with no clear way to the approved version. This affected playbooks whose approved version was saved before DELA's current document format, and any playbook you had just opened as a draft.
+
+What is new:
+- "Ready to use" opens the approved version: in the Library (https://www.lawfecta.co/dela?tab=library), click a playbook under "Ready to use". It opens on the "Approved version" page, which shows the version number, who approved it and when, and the approved words. The line at the top says "Approved" and the approved version number. This is the version to work from.
+- Approved versions in DELA's older format are shown: when the approved version was saved before the current document format, DELA shows it word for word as it was approved, with the note "This approved version is in DELA's older format. The draft holds its words in the current format. Approve the draft to replace this version."
+- The draft is one click away: on the approved version, click "Open the draft" to work on the draft. A notice names the draft's version number.
+- A way back from the draft: the "Draft, not approved" notice at the top of a draft now has the button "View the approved version". Click it to see the version in use. The tab "Approved version" next to "Document" does the same.
+- It works the same every time: opening a playbook from "Drafts" and then from "Ready to use" now opens the approved version the second time. Before, it opened the draft again.
+
+Things to know:
+- A playbook with an approved version and a draft still shows under both "Ready to use" and "Drafts". Open it from "Drafts" to go straight to the draft.
+- An approved version in the older format has no "Export the approved version" buttons and no quality notes of its own. Approve the draft to get both. Until then you can export the draft from the draft page; it is marked DRAFT on every page.
+- Nothing was changed in any playbook. No version was edited, approved or removed.
+- This works on every attorney plan: Free, Plus, Pro and Business.
+
+Help Center: "Find your way around the Library" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title). The article already says that "Ready to use" takes you to the approved version, so its words did not change.
+
+## 2026-12-10 · Version meetings transcript required · Every meeting is transcribed, and you agree before you join
+For: both (attorneys and freelancers)
+Where: Live (www.lawfecta.co)
+
+Summary: Every Lawfecta meeting is now transcribed, so each meeting ends with a written summary and next steps. You agree with one tick on the "Before you join" screen, and the tick is required to start the meeting. The tick box is no longer on the meeting card.
+
+What is new:
+- The tick box moved (attorneys and freelancers): on the Meetings page, https://www.lawfecta.co/dela?tab=meetings, the meeting cards under "Scheduled" no longer have a transcript tick box. The card keeps "Add to my calendar (.ics)", "Change the time", "Cancel" and "Join the meeting".
+- Agree before you join: press "Join the meeting" on the card. The "Before you join" screen opens with one tick box, "Transcribe this meeting (no video or audio is kept)", and under it the words "Required to start the meeting." Tick the box, then press "Continue to the camera and microphone check". The button stays greyed out until the box is ticked.
+- Every meeting has a summary: because both people agree before joining, each meeting is transcribed, and DELA's AI writes the summary and next steps from the transcript.
+
+Things to know:
+- No video or audio is kept. Only the text transcript is kept, and it is deleted 90 days after the meeting. The summary and next steps stay with the meeting.
+- A person who does not tick the box cannot join the meeting.
+- The "Stop transcript" button is no longer in the meeting room.
+- This works the same on every plan.
+
+Help Center: Meetings and calls, https://www.lawfecta.co/dela?tab=help (the article still says a transcript is made when both people tick the box; it will be updated to say the tick is required)
+
+## 2026-12-10 · Version step 109 (109a, 109b and 109c; database updates 0233 to 0237, 0243 and 0244) · The new Library: areas, one search, source files and checklists
+For: both (attorneys and agencies that hire get the new Library; freelancers get the checklist on a job)
+Where: Live (www.lawfecta.co), shown to the Lawfecta Team and the test accounts for now. It opens to all members when Lawfecta turns it on.
+
+Summary: The Library is rebuilt so you find your firm's approved playbook or file in one or two clicks: browse by area, pick a status, or search playbooks and files in one box. DELA can now draft a playbook from files already in your Library and suggest the area it belongs in. Checklists are new: write one once, link it to an SOP, run it with your team, attach it to a gig, and follow the freelancer's progress on the job by milestone.
+
+What is new:
+- Browse by area (attorneys, agencies): the Library at https://www.lawfecta.co/dela?tab=library has a list on the left, "Browse by area". A firm starts with four areas: Client intake, Matter management, Billing and Firm operations. Click an area to see only its playbooks and files; click "All areas" to see everything. Every playbook belongs to one area, so a new team member finds the intake steps under Client intake.
+- Three status views with counts: above the list are "Ready to use" (approved by your firm), "Drafts" and "Needs your review". The Library opens on "Ready to use", so you work from the approved version without reading through drafts.
+- Playbooks and Files tabs: the two tabs sit under the title. The area you chose stays chosen when you switch tabs. "Add files" and "Storage and Trash" are on the Files tab.
+- One search for playbooks and files: type in "Search playbooks and files" at the top right. Results come in two groups, "Playbooks" and "Files". The search also reads the words inside playbooks and files and shows the passage where it matched, so you can find a form by a word you remember from inside it. Editors can tick "Include drafts and archived".
+- A "New playbook" page: the "New playbook" button opens one page with the ways to start: "Draft with DELA", "Import a guide", "Record a process" and "Checklist". If you chose an area first, the new playbook starts in that area.
+- An area on every playbook: the "Area" box sits under a playbook's title. A playbook needs an area before it can be approved. Older playbooks were placed from their old category; any without one are listed under "Needs an area" for editors.
+- Choose your firm's areas (Library administrators): in "Library settings", at the bottom of the Library page, the "Areas" card turns areas on and off. Four more areas are ready to turn on: People and training, Technology and security, Marketing and business development, and Risk and compliance.
+- DELA suggests the area: when you start a playbook without choosing an area, DELA reads it and suggests one. "Suggested by DELA" shows beside the "Area" box, with "Why DELA suggested it". A person's choice always wins; DELA never changes an area someone chose.
+- Draft from your firm's files: on the "New playbook" page, under "Area", "Source files (optional)" lists the files in that area that fit your title. Tick the ones DELA should draft from. The finished playbook has a "Sources" card that lists the files it came from, with each file's version and date. You can also open a file on the Files tab and click "Use in a draft".
+- Checklists in the Library: click "New playbook", then "Checklist". Give it a title, add short items, mark each "Required" or optional, and choose "Who does this" (Anyone, Attorney only, or one of your firm's roles). A checklist is approved like any playbook. The checklist in the Library is the master copy: nobody ticks it, and every use gets its own copy.
+- Link a checklist to an SOP: on an SOP, the "Linked checklist" card lets you choose a checklist and click "Link checklist". Tick "Required before the work is marked done" to stop work from being submitted while a required item is open.
+- Run a checklist: in Team work, the person the work is assigned to clicks "Start checklist", ticks items as they go and clicks "Complete checklist". Each item shows who ticked it and when. You can also run an approved checklist on its own from its page, in the "Use this checklist" card. A completed run is a dated record that cannot change.
+- Add a checklist to a gig (attorneys, agencies): on a gig draft under Projects (https://www.lawfecta.co/dela?tab=projects), the "Checklist for this gig" card attaches a checklist from your Library. For each item choose "Freelancer does this" or "Stays with the firm". Attorney only items always stay with the firm.
+- DELA suggests milestones from the checklist: click "✦ Suggest milestones from the checklist". DELA groups the freelancer's items around a deliverable or a handoff and names each milestone. Move any item with its "Move to" list, then click "Use these milestones".
+- The checklist on the job (freelancers): before you are hired, a gig shows only the checklist's title and how many items are yours. Once you and the attorney both sign, the job under Work (https://www.lawfecta.co/dela?tab=work) has a "Checklist" card with your items grouped by milestone. Tick items as you finish them; your ticks are saved at once and are there when you come back.
+- Follow progress by milestone (attorneys): the job's "Checklist" card, on the gig's "Agreement and work" tab, shows the freelancer's items by milestone with counts such as "2 of 4 done", who ticked each item and when, and your firm's own items for you to tick.
+
+Things to know:
+- The checklist agreed when both of you sign is saved with the job. Later edits to the Library checklist apply to your next gigs, never to a signed job.
+- An open checklist item never blocks a milestone from being submitted or paid. If a freelancer submits with a required item still open, the attorney sees which items were open.
+- Freelancers never see the items that stay with the firm.
+- Never put sensitive data in a checklist, a playbook or an uploaded file: no Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- "Suggest milestones from the checklist" and DELA's drafts use DELA actions, as other DELA drafting does. Suggesting an area uses none.
+- A checklist counts toward your plan's saved playbooks, like an SOP. A checklist has a most number of items and a longest item; the page shows both. One draft can use a set number of source files; the page shows the number.
+- Fees did not change.
+- Freelancers without an agency have no Library; for them only the checklist on a job is new.
+
+Help Center: seven new articles in DELA's Help Center (https://www.lawfecta.co/dela?tab=help): "Find your way around the Library", "Choose your firm's Library areas", "Draft from your firm's files", "Write a checklist and link it to an SOP", "Run a checklist", "Add a checklist to a gig" and, for freelancers, "Use the checklist on your job".
 
 ## 2026-12-09 · Version step 111 (database update 0240) · Talent and recommendations show only real members
 For: both (attorneys and freelancers)

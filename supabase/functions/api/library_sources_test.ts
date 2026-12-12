@@ -13,7 +13,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const LAWFECTA = "sk-lawfecta" + "S".repeat(40); // rules-ok: a made-up test key
 const sent: Array<{ system: string; user: string }> = [];
-let areaMode: "clear" | "ambiguous" | "down" | "junk" | "intake" = "clear";
+let areaMode: "clear" | "ambiguous" | "down" | "junk" | "intake" | "research" | "off" = "clear";
 // How long the area stand-in waits before it answers (0: at once). A wait stops when the request is cancelled.
 let areaDelayMs = 0;
 let areaAborts = 0;
@@ -44,6 +44,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (areaMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
     if (areaMode === "junk") return answer("I think it is about matters.");
     if (areaMode === "ambiguous") return answer("```json\n{\"area\": \"\", \"confidence\": \"ambiguous\", \"options\": [\"billing\", \"client_intake\"], \"reason\": \"Could be either.\"}\n```");
+    if (areaMode === "research") return answer("{\"area\": \"legal_research_drafting\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It is research for a memo.\"}");
+    if (areaMode === "off") return answer("{\"area\": \"risk_compliance\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"A policy check.\"}");
     if (areaMode === "intake") return answer("{\"area\": \"client_intake\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It starts with a new client.\"}");
     return answer("{\"area\": \"matter_management\", \"confidence\": \"clear\", \"options\": [], \"reason\": \"It opens a matter.\"}");
   }
@@ -94,6 +96,8 @@ Deno.test("setup", async () => {
   await setSwitch("library_sources", "off");
   [own, ed, vw, other] = [await member(1), await member(2), await member(3), await member(4)];
   org = (await pool.query("select dela_side_org($1, 'attorney') o", [own.id])).rows[0].o;
+  // Step 113: every area starts on, so this firm turns Risk & compliance off itself
+  await pool.query("insert into library_org_areas (org_id, area_key, enabled, retired_at) values ($1, 'risk_compliance', false, now()) on conflict (org_id, area_key) do update set enabled = false", [org]);
   await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member') on conflict do nothing", [org, ed.id, vw.id]);
   await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, 'editor', $4), ($1, $3, 'viewer', $4)", [org, ed.id, vw.id, own.id]);
   fGuide = await file(org, own.id, "Visa matter opening guide.docx", "docx", "matter_management", "GUIDE-TEXT: create the matter, then the folder.");
@@ -180,7 +184,7 @@ Deno.test("switch off: /documents/draft and /imports/build with area_key and sou
   assertEquals(Object.keys(b2).sort(), Object.keys(b1).sort(), "the same answer as without them");
   assert(!("area" in b2) && !sent.at(-1)!.user.includes("FORM-TEXT"));
   assertEquals((await pool.query("select area_key from playbooks where id = $1", [b2.playbook_id])).rows[0].area_key, null);
-  assertEquals(areaCalls(), n, "DELA is not asked for an area with the switch off");
+  assertEquals(areaCalls(), n, "Dela AI is not asked for an area with the switch off");
   await setSwitch("scribe_import", saved["scribe_import"]);
   await setSwitch("document_standard", saved["document_standard"]);
 });
@@ -221,7 +225,7 @@ Deno.test("attached files (file_ids): the old reading with the switch off, the s
   }
 });
 
-Deno.test("switch on: the member's own area is kept and DELA is not asked", async () => {
+Deno.test("switch on: the member's own area is kept and Dela AI is not asked", async () => {
   await setSwitch("library_sources", "everyone");
   // The page reads the picker's limit from the Library list (the setting library.source_max), never from its own code
   const lo = (await call("GET", `/library?org=${org}`, own.token)).body.list;
@@ -245,14 +249,32 @@ Deno.test("switch on: a clear suggestion, free and logged", async () => {
   assertEquals(r.area, { key: "matter_management", method: "ai", reason: "It opens a matter.", options: [] });
   assertEquals(areaCalls(), n + 1);
   const ask = sent.filter((x) => x.system.startsWith(AREA_SYSTEM_MARK)).at(-1)!;
-  assert(ask.user.includes("Title: Open a visa matter") && ask.user.includes("1. Create the matter in the system"), "the task and its steps go to DELA");
+  assert(ask.user.includes("Title: Open a visa matter") && ask.user.includes("1. Create the matter in the system"), "the task and its steps go to Dela AI");
   assert(ask.system.includes("matter_management") && !ask.system.includes("risk_compliance"), "only enabled areas");
+  // Step 113: DELA is given the same twelve areas as the Area box, less any the firm turned off
+  for (const k of ["client_intake", "matter_management", "legal_research_drafting", "billing", "firm_operations", "people_training", "marketing", "technology_security", "discovery_litigation", "filings_deadlines", "transactions_closings"]) assert(ask.system.includes("- " + k + ": "), "Dela AI is offered " + k);
+  assert(ask.system.includes("Legal research & drafting") && ask.system.includes("HR & training") && ask.system.includes("IT & systems"), "with the names the screens show");
   const u = (await pool.query("select credits, ok, source from ai_usage where person_id = $1 and task = 'area' order by id desc limit 1", [own.id])).rows[0];
   assertEquals(u, { credits: 0, ok: true, source: "lawfecta" });
   // A double click makes one playbook and asks DELA once
   const again = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-clear", description: "Open a visa matter" })).body;
   assertEquals([again.duplicate, again.id, again.area.key], [true, r.id, "matter_management"]);
   assertEquals(areaCalls(), n + 1);
+  // Step 113 (AI review issue 43): DELA may answer one of the four new areas, and the playbook is saved there as DELA's
+  areaMode = "research";
+  const rs = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-research", description: "Write a research memo" })).body;
+  assertEquals([rs.area.key, rs.area.method], ["legal_research_drafting", "ai"]);
+  assertEquals((await pool.query("select area_key, area_method from playbooks where id = $1", [rs.id])).rows[0], { area_key: "legal_research_drafting", area_method: "ai" });
+  // A person files a playbook under another new area by hand; a file too
+  const rsNow = (await call("GET", "/playbooks/get?id=" + rs.id, own.token)).body;
+  const moved = (await call("POST", "/playbooks/area", own.token, { id: rs.id, key: "discovery_litigation", expected: rsNow.playbook.updated_at })).body;
+  assertEquals([moved.ok, moved.changed, moved.area_key], [true, true, "discovery_litigation"]);
+  // An area this firm turned off is never taken from DELA, even when DELA names it
+  areaMode = "off";
+  const ro = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "on-off", description: "Check the policy" })).body;
+  assert(ro.ok && (!ro.area || !ro.area.key), "an area the firm turned off is not used: " + JSON.stringify(ro.area));
+  assertEquals((await pool.query("select area_key from playbooks where id = $1", [ro.id])).rows[0].area_key, null);
+  areaMode = "clear";
   // A late suggestion after a manual choice is refused
   const cur = (await call("GET", "/playbooks/get?id=" + r.id, own.token)).body;
   assertEquals((await call("POST", "/playbooks/area", ed.token, { id: r.id, key: "billing", expected: cur.playbook.updated_at })).body.area_method, "manual");
@@ -295,7 +317,7 @@ async function capPerson(n: number) {
 }
 async function setCap(v: string) { await pool.query("update settings set value = $1 where key = 'library.area_suggest_daily'", [v]); }
 
-Deno.test("Ask DELA to suggest an area: capped per day on Lawfecta's key, not on the member's own key, none with no DELA actions left", async () => {
+Deno.test("Ask Dela AI to suggest an area: capped per day on Lawfecta's key, not on the member's own key, none with no Dela AI actions left", async () => {
   areaMode = "clear";
   const was = (await pool.query("select value from settings where key = 'library.area_suggest_daily'")).rows[0].value;
   await setCap("2");
@@ -310,7 +332,7 @@ Deno.test("Ask DELA to suggest an area: capped per day on Lawfecta's key, not on
     const calls = areaCalls();
     const third = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-ask-3" })).body;
     assertEquals([third.ok, third.reason], [false, "area_suggest_limit"]);
-    assertEquals(areaCalls(), calls, "refused before DELA is asked");
+    assertEquals(areaCalls(), calls, "refused before Dela AI is asked");
     // The same request again is not a new ask: DELA is not asked twice and nothing more is counted
     const again = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "cap-ask-2" })).body;
     assertEquals([again.ok, again.area.key], [true, "matter_management"]);
@@ -351,7 +373,7 @@ Deno.test("Ask DELA to suggest an area: capped per day on Lawfecta's key, not on
   }
 });
 
-Deno.test("Ask DELA to suggest an area: six asks at the same moment with the cap at 2, exactly 2 go through", async () => {
+Deno.test("Ask Dela AI to suggest an area: six asks at the same moment with the cap at 2, exactly 2 go through", async () => {
   areaMode = "clear";
   const was = (await pool.query("select value from settings where key = 'library.area_suggest_daily'")).rows[0].value;
   await setCap("2");
@@ -366,7 +388,7 @@ Deno.test("Ask DELA to suggest an area: six asks at the same moment with the cap
     const oks = all.filter((r) => r.body.ok === true).length;
     const capped = all.filter((r) => r.body.reason === "area_suggest_limit").length;
     assertEquals([oks, capped], [2, 4], JSON.stringify(all.map((r) => r.body)));
-    assertEquals(areaCalls() - calls, 2, "DELA was asked exactly twice");
+    assertEquals(areaCalls() - calls, 2, "Dela AI was asked exactly twice");
     assertEquals((await pool.query("select count(*)::int n from area_asks where person_id = $1", [cp.id])).rows[0].n, 2);
   } finally {
     areaDelayMs = 0;
@@ -374,7 +396,7 @@ Deno.test("Ask DELA to suggest an area: six asks at the same moment with the cap
   }
 });
 
-Deno.test("Ask DELA to suggest an area: a playbook that may hold client information is asked about first, and nothing goes to DELA", async () => {
+Deno.test("Ask Dela AI to suggest an area: a playbook that may hold client information is asked about first, and nothing goes to Dela AI", async () => {
   areaMode = "clear";
   const cp = await capPerson(7);
   const pb = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "ci-1", title: "Client call" })).body;
@@ -389,14 +411,14 @@ Deno.test("Ask DELA to suggest an area: a playbook that may hold client informat
   const r = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "ci-ask-1" })).body;
   assertEquals([r.ok, r.reason], [false, "looks_like_client_info"]);
   assert(Array.isArray(r.kinds) && r.kinds.includes("client_name"), JSON.stringify(r));
-  assertEquals(sent.length, n, "nothing was sent to DELA");
+  assertEquals(sent.length, n, "nothing was sent to Dela AI");
   assertEquals((await pool.query("select count(*)::int n from area_asks where person_id = $1", [cp.id])).rows[0].n, 0, "and nothing counted");
   // The member says it has no client information: DELA is asked
   const r2 = (await call("POST", "/playbooks/area-suggest", cp.token, { id: pb.id, request_id: "ci-ask-2", confirm_no_client_info: true })).body;
   assertEquals([r2.ok, r2.area.key], [true, "matter_management"]);
 });
 
-Deno.test("DELA takes too long: the draft comes back with no area, the request is cancelled and a provider_down line is written", async () => {
+Deno.test("Dela AI takes too long: the draft comes back with no area, the request is cancelled and a provider_down line is written", async () => {
   areaMode = "clear";
   const was = (await pool.query("select value from settings where key = 'library.area_wait_seconds'")).rows[0].value;
   await pool.query("update settings set value = '1' where key = 'library.area_wait_seconds'");
@@ -408,7 +430,7 @@ Deno.test("DELA takes too long: the draft comes back with no area, the request i
     const r = (await call("POST", "/playbooks/create", cp.token, { org_id: cp.lib, request_id: "slow-1", description: "Open a visa matter" })).body;
     const took = Date.now() - t0;
     assertEquals([r.ok, r.area], [true, { key: null, method: null, reason: null, options: [] }]);
-    assert(took < 2900, "the answer did not wait for DELA (" + took + " ms)");
+    assert(took < 2900, "the answer did not wait for Dela AI (" + took + " ms)");
     assertEquals(areaAborts, aborts + 1, "the provider request was cancelled when the wait ran out");
     assertEquals((await pool.query("select ok, error from ai_usage where person_id = $1 and task = 'area' order by id desc limit 1", [cp.id])).rows[0], { ok: false, error: "provider_down" });
     assertEquals((await pool.query("select area_key, area_method from playbooks where id = $1", [r.id])).rows[0], { area_key: null, area_method: null });
@@ -426,7 +448,7 @@ Deno.test("another firm's Library answers not_found before its area settings are
     assertEquals((await call("POST", "/playbooks/create", other.token, { org_id: org, request_id: "xd-" + area, description: "Open a visa matter", area_key: area })).body, { ok: false, reason: "not_found" });
   }
   assertEquals((await call("POST", "/playbooks/create", vw.token, { org_id: org, request_id: "x-vw", title: "x", area_key: "risk_compliance" })).body, { ok: false, reason: "not_allowed" });
-  assertEquals(sent.length, n, "nothing went to DELA");
+  assertEquals(sent.length, n, "nothing went to Dela AI");
 });
 
 Deno.test("switch on: source files are checked, read, recorded and reported", async () => {
@@ -436,7 +458,7 @@ Deno.test("switch on: source files are checked, read, recorded and reported", as
     { ok: false, reason: "too_many_sources", max: 3 });
   assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "src-noarea", description: "x", source_ids: [fGuide] })).body.reason, "no_area");
   assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "src-bad", description: "x", area_key: "matter_management", source_ids: ["nope"] })).body.reason, "bad_request");
-  assertEquals(sent.length, before, "nothing was sent to DELA for a refused request");
+  assertEquals(sent.length, before, "nothing was sent to Dela AI for a refused request");
   assertEquals((await call("POST", "/playbooks/create", vw.token, { org_id: org, request_id: "src-vw", description: "x", area_key: "matter_management", source_ids: [fGuide] })).body.reason, "not_allowed");
 
   const r = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "src-1", description: "Open a visa matter", area_key: "matter_management",
@@ -512,7 +534,7 @@ Deno.test("library.source_max 0 turns source files off everywhere; library.sourc
     const n = sent.length;
     assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "max0-1", description: "Open a visa matter", area_key: "matter_management", source_ids: [fGuide] })).body,
       { ok: false, reason: "source_files_off" });
-    assertEquals(sent.length, n, "nothing went to DELA");
+    assertEquals(sent.length, n, "nothing went to Dela AI");
     // Without files a draft is still made
     const r = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "max0-2", description: "Open a visa matter", area_key: "matter_management" })).body;
     assertEquals([r.ok, r.sources_used, r.sources_skipped], [true, [], []]);
@@ -530,7 +552,7 @@ Deno.test("library.source_max 0 turns source files off everywhere; library.sourc
   }
 });
 
-Deno.test("imports and standard documents: the member's area or DELA's suggestion, and sources", async () => {
+Deno.test("imports and standard documents: the member's area or Dela AI's suggestion, and sources", async () => {
   await setSwitch("scribe_import", "everyone");
   areaMode = "clear";
   const steps = [{ text: "Click New matter" }, { text: "Fill in the visa type" }];

@@ -7,7 +7,7 @@ kind: article
 switch: flex_gigs
 screen: ""
 sort: 19
-summary: Read the proposals on your gig side by side, let DELA compare them, and choose one to start the agreement.
+summary: Read the proposals on your gig side by side, let Dela AI compare them, and choose one to start the agreement.
 ---
 ## What this guide covers
 How to review proposals, compare them, and choose.
@@ -28,7 +28,7 @@ Choose the best fit with the facts side by side, not the first to answer.
 You pick a freelancer with confidence and the agreement is on its way.
 
 ## Use it to full capacity
-- Compare up to {num:ai.compare_max_proposals} proposals at once. DELA does not rank people; it lays out the differences.
+- Compare up to {num:ai.compare_max_proposals} proposals at once. Dela AI does not rank people; it lays out the differences.
 - "Subscribes when hired" means the freelancer is on a free plan and will subscribe before signing. You are never charged before both of you sign.
 
 ## Rules and common mistakes

@@ -37,4 +37,4 @@ No client is affected by a plan change.
 
 ## Related
 - [Change your plan](help:change-plan)
-- [Run your agency on DELA](help:run-your-agency)
+- [Run your agency on Dela AI](help:run-your-agency)

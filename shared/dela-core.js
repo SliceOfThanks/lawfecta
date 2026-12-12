@@ -77,7 +77,7 @@
   // Storage allowances are kept in MB, 1024 to the GB: 51200 reads "50 GB" (Stacey's Subscription pictures, 2026-11-12)
   D.mbText = function (mb) { return mb >= 1024 ? (Math.round(mb / 1024 * 10) / 10) + " GB" : mb + " MB"; };
   // What members call a plan feature: the AI allowance is "DELA actions" everywhere
-  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "DELA actions a month on Lawfecta's AI" : (f && f.label) || ""; };
+  D.featLabel = function (f) { return f && f.key === "ai.runs" ? "Dela AI actions a month on Lawfecta's AI" : (f && f.label) || ""; };
   D.limitText = function (e) {
     if (e.kind === "flag") return e.enabled ? "Included" : "Not in your plan";
     if (!e.enabled) return "Not in your plan";
@@ -254,17 +254,17 @@
     bench: "Freelancers an agency hires for its own clients' work under a signed bench agreement. They never use a team seat, and the attorney never sees the agency's share.",
     platform_fee: "Lawfecta's fee on each engagement: a percentage of the price, with a minimum. The client's fee is added to what they pay; the freelancer's fee comes out of their payouts.",
     milestone: "A portion of work with its own price, due date and review. Funds are released after acceptance.",
-    checklist: "The points DELA checks in each milestone's completion statement before the client reviews it. It is agreed at signing. DELA's check is not a legal review.",
-    dela_check: "DELA scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
+    checklist: "The points Dela AI checks in each milestone's completion statement before the client reviews it. It is agreed at signing. Dela AI's check is not a legal review.",
+    dela_check: "Dela AI scores the completion statement against the checklist. A pass needs the agreed score and every required point. The client still reviews the work.",
     dispute: "A way to settle a problem with held money. You talk it through in Messages for the notice period, then the Lawfecta Team decides. It is not a court or arbitration.",
     weekly_units: "How a monthly engagement is checked and paid: the month splits into units, each accepted and paid out like a milestone. They are not a weekly limit.",
     billing_day: "The day of the month a monthly engagement renews, set by the day month 1 is paid. The saved payment method is charged once on that day.",
-    dela_actions: "DELA's AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
+    dela_actions: "Dela AI use on Lawfecta's AI each month. A larger task, such as drafting a whole document, uses more than a short answer. Your own AI key uses none.",
     read_only: "Your plan saves fewer documents than you have. The most recently edited ones stay editable; the rest can be viewed, exported and assigned, not edited.",
-    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to DELA; link to your own storage.",
+    sensitive: "Social Security and ID numbers, financial account numbers, health information, biometric data, and logins or passwords. Never upload them to Dela AI; link to your own storage.",
     confidential: "A private area on an engagement for client files and secure links, open only to the attorney and the hired freelancer, after signing and the first payment.",
     subcontractors: "Vetted Lawfecta freelancers an agency brings onto a job. The agency stays responsible for them, and everyone is listed under Who's working on this.",
-    quality_check: "Checks DELA runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
+    quality_check: "Checks Dela AI runs on how a document is written. Items marked Required before approval block export, approval and gigs until fixed. Items marked Suggestion do not block anything.",
     raci: "Who does each step: R does the work, A is accountable and approves (exactly one per step), C is consulted, I is kept informed.",
     doc_types: "Policy: a rule the firm follows. Workflow: steps across roles. SOP: one task, step by step. Playbook: how to handle a situation that needs judgment.",
     next_review: "The date the document should be checked again: 12 months after approval, or 3 months for high-risk documents about trust money, conflicts or deadlines.",
@@ -329,10 +329,10 @@
   D.errorText = function (code) {
     var map = {
       forbidden: "Only the Lawfecta Team owner can do that.",
-      billing_not_allowed: "The Lawfecta website did not let DELA read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
-      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let DELA use its bookmarks. The Lawfecta Team has been asked to allow it.",
+      billing_not_allowed: "The Lawfecta website did not let Dela AI read your billing. The Lawfecta Team has been asked to allow it.", billing_unreachable: "The Lawfecta website's billing could not be reached just now.",
+      bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let Dela AI use its bookmarks. The Lawfecta Team has been asked to allow it.",
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
-      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in DELA. Keep it in your own storage and share a link instead.",
+      sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
       document_read_only: "This document is read-only on your plan. Upgrade to edit it.", no_subscription_id: "Brilliant Directories did not say which plan this member is on.",
       bd_member_not_found: "Brilliant Directories has no member with this number.",
@@ -340,18 +340,18 @@
       move_off: "The member move is switched off (Switches, \"Move members from the old website\").", plan_not_on_new_site: "That plan is not on this website. Read the old site again to refresh the list.", category_not_on_new_site: "That category is not on this website.",
       wrong_type: "That value is the wrong kind (for example, words where a number goes).",
       bad_member_id: "Enter the member's BD member ID (a number).",
-      never_signed_in: "That member has not opened DELA yet. Ask them to open DELA once, then try again.",
-      last_owner: "DELA needs at least one owner.",
-      bd_plan_in_use: "That BD plan ID is already linked to another DELA plan.",
+      never_signed_in: "That member has not opened Dela AI yet. Ask them to open Dela AI once, then try again.",
+      last_owner: "Dela AI needs at least one owner.",
+      bd_plan_in_use: "That BD plan ID is already linked to another Dela AI plan.",
       locked_setting: "That setting can only be changed at setup.",
       bad_value: "That value is not allowed.",
       not_a_draft: "That plan version is not a draft.",
       bad_plan: "That plan does not fit this workspace.",
       signed_out: "Your sign in ended. Refresh the page.",
       // AI and files (Step 2a)
-      ai_off: "DELA's AI is not open for your account yet.",
+      ai_off: "Dela AI is not open for your account yet.",
       voice_off: "Talking to the AI is not open for your account yet. You can type instead.",
-      paused: "This part of DELA is paused for a moment. Please try again soon.",
+      paused: "This part of Dela AI is paused for a moment. Please try again soon.",
       on_hold: "Some actions are paused on your account. Contact the Lawfecta Team.",
       test_account: "This is a test account. Test accounts cannot pay or set up payouts.",
       standard_fee: "Every standard plan charges the same fee. It cannot be changed on one plan.",
@@ -362,15 +362,15 @@
       bad_date: "Type the end date as year-month-day, for example 2027-06-30.",
       date_passed: "The end date has already passed. Choose a later date, or leave it empty.",
       not_approved: "This custom plan is not approved yet. Approve it first.",
-      no_member: "No DELA member has this member number.",
-      no_side: "This member does not have that workspace (attorney or freelancer) in DELA.",
+      no_member: "No Dela AI member has this member number.",
+      no_side: "This member does not have that workspace (attorney or freelancer) in Dela AI.",
       bad_plan_number: "Type the website plan number as a whole number.",
-      ai_not_set_up: "DELA's AI is still being set up. Please try again later.",
-      no_credits_left: "You have used this month's included DELA actions. Add your own AI key in AI settings, or upgrade your plan.",
-      ai_busy: "DELA's AI could not start this time. No DELA action was used. Please try again.",
+      ai_not_set_up: "Dela AI is still being set up. Please try again later.",
+      no_credits_left: "You have used this month's included Dela AI actions. Add your own AI key in AI settings, or upgrade your plan.",
+      ai_busy: "Dela AI could not start this time. No Dela AI action was used. Please try again.",
       no_key: "You chose to use your own key, but no key is saved. Add one in AI settings, or switch back to Lawfecta's AI.",
-      no_backup_credits: "Lawfecta's DELA actions cannot be used as a backup right now.",
-      key_unreadable: "DELA could not read your saved key. Please add it again in AI settings.",
+      no_backup_credits: "Lawfecta's Dela AI actions cannot be used as a backup right now.",
+      key_unreadable: "Dela AI could not read your saved key. Please add it again in AI settings.",
       encryption_not_set_up: "Adding your own key is not ready yet. Please try again later.",
       byok_off: "Adding your own key opens soon.",
       not_firm_owner: "Only the firm owner on a Business plan can add a key for the whole firm.",
@@ -393,7 +393,7 @@
       not_found: "That item is no longer here. Refresh the page.",
       not_available: "That file is not available right now.",
       storage_not_set_up: "File storage is still being set up. Please try again later.",
-      not_uploaded: "The upload did not reach DELA. Check your connection and upload the file again.",
+      not_uploaded: "The upload did not reach Dela AI. Check your connection and upload the file again.",
       upload_failed: "The upload did not finish. Check your connection and try again.",
       catalog_empty: "The file has no tools in it.",
       sheet_link_not_csv: "That is not a link published as CSV. In the Google Sheet: File, Share, Publish to the web, choose the Tools tab and \"Comma-separated values (.csv)\", click Publish, and paste that link.",
@@ -406,11 +406,11 @@
       server_error: "Something went wrong. Please try again.",
       // Profiles and verification (Step 3)
       profiles_off: "Profiles open soon.",
-      no_side: "Choose your DELA workspace first.",
+      no_side: "Choose your Dela AI workspace first.",
       changed_elsewhere: "Your profile was changed in another tab or window. Refresh the page to see the latest, then make your change again.",
       looks_like_client_info: "This looks like it may include client information. Take it out, or tick that it is not client information.",
       verification_off: "Verification opens soon.",
-      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using DELA's planning tools.",
+      country_not_yet: "For now the Lawfecta Team checks US licenses. Your profile is saved and you can keep using Dela AI's planning tools.",
       bad_region: "Choose the state that issued the license.",
       bad_bar_number: "Enter the bar number as it appears on the state bar record.",
       name_needed: "Enter your name exactly as it appears on the state bar record.",
@@ -432,9 +432,9 @@
       verify_first: "Your license needs to be verified before you can name firm staff.",
       not_on_team: "Add that person to your team first (Library, Team).",
       freelancers_only: "That is for freelancers.",
-      tell_us_more: "Tell DELA a little more about your work first (a few sentences).",
-      directory_not_allowed: "DELA cannot read your Lawfecta listing yet. You can fill in the form yourself.",
-      directory_not_found: "DELA could not find your Lawfecta listing. You can fill in the form yourself.",
+      tell_us_more: "Tell Dela AI a little more about your work first (a few sentences).",
+      directory_not_allowed: "Dela AI cannot read your Lawfecta listing yet. You can fill in the form yourself.",
+      directory_not_found: "Dela AI could not find your Lawfecta listing. You can fill in the form yourself.",
       both_checks_needed: "Tick both: the name matches, and LinkedIn shows its verified badge.",
       identity_needed: "Choose how the attorney showed the license is theirs.",
       email_not_confirmed: "The attorney has not confirmed the email yet. Wait for it, or use the video call.",
@@ -453,8 +453,8 @@
       area_not_enabled: "Your firm has not turned on that area. Choose one from the list, or ask your Library administrator to turn it on in Library settings.",
       needs_area: "Choose an area for this playbook before it is approved.",
       stale: "Someone changed this a moment ago. The saved value is shown again. Make your change again if you still want it.",
-      manual_kept: "The area a person chose stays. DELA does not replace it.",
-      area_suggest_limit: "DELA has suggested an area as many times as it can today. Choose the area from the list.",
+      manual_kept: "The area a person chose stays. Dela AI does not replace it.",
+      area_suggest_limit: "Dela AI has suggested an area as many times as it can today. Choose the area from the list.",
       areas_off: "Library areas are not turned on.",
       sources_off: "Source files are not turned on.",
       source_files_off: "Source files are turned off for drafts right now. Draft without files, or try again later.",
@@ -465,8 +465,8 @@
       source_held: "This file is waiting for a check for client information. Open Files to confirm it, or choose another file.",
       source_not_ready: "This file is still being checked. Try again in a minute, or choose another file.",
       source_other_area: "This file is not in the chosen area. Remove it, or change the area back.",
-      source_unreadable: "DELA could not read any text in this file, so it cannot draft from it. Choose another file.",
-      source_not_usable: "Files saved from a job are not used by DELA. Choose another file.",
+      source_unreadable: "Dela AI could not read any text in this file, so it cannot draft from it. Choose another file.",
+      source_not_usable: "Files saved from a job are not used by Dela AI. Choose another file.",
       bad_version: "That version of the playbook is not there. Reload the page and try again.",
       checklists_off: "Checklists are not turned on.",
       checklist_not_approved: "Approve the checklist before approving this SOP.",
@@ -492,7 +492,7 @@
       bad_milestone: "Choose one of the gig's milestones.",
       bad_state: "That change is not possible. Reload the page and try again.",
       bad_kind: "That change is not possible. Reload the page and try again.",
-      busy: "DELA is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No DELA action was used for this click.",
+      busy: "Dela AI is already suggesting milestones for this checklist, from another tab or window. Wait a moment, then reload the page. No Dela AI action was used for this click.",
       checklist_items_needed: "Add at least one item.",
       checklist_settings_missing: "A checklist setting is missing in Settings, so this cannot be done yet. The Lawfecta Team has to fix it.",
     };
@@ -576,18 +576,18 @@ D.openTab = function (getUrl, onFail, opts) {
     // Directories member dashboard, which members should not be sent into. So by default (both page settings empty) the
     // card offers the website's password reset by email, and an email change goes through the Lawfecta Team.
     var card = h("div", { class: "card acct", id: "set-account" }, h("h2", { text: "Account and security" }),
-      h("p", { class: "small muted", text: "You sign in to DELA with your Lawfecta website account. DELA never sees or stores your password." }));
+      h("p", { class: "small muted", text: "You sign in to Dela AI with your Lawfecta website account. Dela AI never sees or stores your password." }));
     card.appendChild(row("Sign-in email", em || "Not known yet. Sign out and sign in again.",
-      ["This is the address your Lawfecta account had when you last signed in. DELA sends your emails to it.",
-        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and DELA shows the new address."
+      ["This is the address your Lawfecta account had when you last signed in. Dela AI sends your emails to it.",
+        a.change_email ? "Your current address stays in use until you save a new one on the Lawfecta website. After that, sign out and sign in again and Dela AI shows the new address."
           : "To change it, ask the Lawfecta Team: open Help in the menu, then \"Contact the Lawfecta Team\". Your current address stays in use until the team confirms the change."],
       [link(a.change_email, "Change email", true)]));
     card.appendChild(row("Password", "",
-      [a.change_password ? "DELA cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
-        : a.forgot_password ? "DELA cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
+      [a.change_password ? "Dela AI cannot show your password. You type the new one on the Lawfecta website, where your password manager can fill it in."
+        : a.forgot_password ? "Dela AI cannot show your password. To set a new one, click \"Reset password by email\". The Lawfecta website emails you a link, and you choose the new password there."
           // The website's reset page only opens for someone who is signed out (Stacey 2026-11-12: signed in, it lands in
           // the member dashboard), so with no page set the card gives the steps and no button.
-          : "DELA cannot show your password. To set a new one:"].concat(
+          : "Dela AI cannot show your password. To set a new one:"].concat(
         a.google ? ["If you sign in with Google, Google keeps your password. Change it in your Google account."] : []),
       [link(a.change_password, "Change password", true), link(a.forgot_password, a.change_password ? "Forgot password" : "Reset password by email", !a.change_password),
         a.google ? link("https://myaccount.google.com/security", "Google account security", false) : null]));
@@ -724,6 +724,7 @@ D.openTab = function (getUrl, onFail, opts) {
     "@container (min-width:760px){.dw-cols{grid-template-columns:minmax(0,2.4fr) minmax(270px,1fr)}.dw-3{grid-template-columns:minmax(0,2fr) minmax(260px,1fr)}.dw-3>.dw-nav{grid-column:1 / -1}}@container (min-width:900px){.dw-3{grid-template-columns:208px minmax(0,1.9fr) minmax(236px,1fr)}.dw-3>.dw-nav{grid-column:auto}}@container (min-width:1120px){.dw-3{grid-template-columns:224px minmax(0,2.2fr) minmax(260px,1fr)}}" +
     ".dw-cap{font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;margin:0 0 8px}.dw-cap2{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.dw-chats{list-style:none;margin:0;padding:0}.dw-kept{margin:12px 0 0}" +
     ".dela .dw-item,.dela .dw-chat{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:10px;padding:9px 12px;min-height:40px;color:var(--ink);font-weight:600;font-size:14px}.dela .dw-item[aria-current=page]{background:var(--pink);color:var(--pink-ink)}.dela .dw-chat{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dela .dw-chat[aria-current=true]{background:var(--sel);font-weight:700}" +
+    ".dw-build-t{margin:0 0 2px}.dw-build-l{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}.dw-build-l li{display:flex;gap:8px;align-items:baseline;font-size:14px}.dw-build-l li.todo{color:var(--muted)}.dw-build-m{width:16px;flex:0 0 16px;text-align:center;font-weight:700}.dw-build-l li.ok .dw-build-m{color:var(--ok,#1a7f4b)}.dw-build-s{margin-left:auto;font-size:12px;white-space:nowrap}.dw-build button.blue{display:inline-flex;gap:8px;align-items:center;justify-content:center;width:100%;min-height:44px}.dw-linkform{display:flex;flex-direction:column;gap:6px;width:100%}" +
     ".dw-ask{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:8px 0}.dw-ask-h{color:var(--pink-ink);font-size:13px}.dw-chat-top{margin-bottom:8px}.dw-tablehead{margin-bottom:8px}.dw-tablehead input{flex:0 1 280px}" +
     ".dw-ctx{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-direction:column;gap:4px;align-items:stretch}.dw-ctx .linkish{align-self:flex-start}.dela .dw-wide{width:100%;justify-content:center}.dw-tag{white-space:normal;max-width:100%;text-align:left}.dw-line>.dw-tag{flex:0 1 auto;max-width:55%}.badge.dw-blue{background:var(--bluebg);color:#0b5c9e;border-color:#b9d9f4}" +
     ".dela .dw-act{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 4px;color:var(--ink);font-weight:400}.dela .dw-act:first-of-type{border-top:0}.dw-act .hsub{display:block}.dw-chev{font-size:20px;color:var(--muted)}" +
@@ -825,6 +826,10 @@ D.openTab = function (getUrl, onFail, opts) {
     ".st-doc{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px 16px}.dela.nl .st-doc svg.ic{width:28px;height:28px;flex:none;color:var(--dw-ctx-ic)}.dela.nl .dw-wrap .st-doc h3{margin:0 0 4px;font-size:18px}.st-doc p{margin:0}" +
     // Step 80: the document edited in place. A page of text that is typed into where it stands.
     ".nl-sub{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px;border-bottom:1px solid var(--line)}.dela .nl-sub-b{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);font-weight:700;padding:8px 14px;min-height:40px}.dela .nl-sub-b[aria-current=page]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.dela .nl-sub-b:focus-visible{outline:2px solid var(--pink-ink);outline-offset:-2px}" +
+    ".ew-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}.ew-stages{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0;padding:0}.ew-stages li{padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--muted);background:#fff}.ew-stages li.done{color:var(--ink)}.ew-stages li.done::before{content:'✓ '}.ew-stages li.now{border-color:var(--pink-ink);color:var(--pink-ink);font-weight:700}" +
+    ".ew-togs{display:flex;gap:6px;flex-wrap:wrap}.dela .ew-tog.on{border-color:var(--pink-ink);color:var(--pink-ink);background:#fbeef2}.ew-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}.ew-grid.o{grid-template-columns:200px minmax(0,1fr)}.ew-grid.a{grid-template-columns:minmax(0,1fr) 340px}.ew-grid.o.a{grid-template-columns:200px minmax(0,1fr) 340px}" +
+    ".ew-outline,.ew-ask{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}.dela .ew-h{margin:0;font-size:1rem}.ew-list{list-style:none;margin:8px 0 0;padding:0}.dela .ew-link{display:flex;gap:6px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0;padding:6px 8px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;min-height:0}.dela .ew-link:hover{background:var(--soft,#f6f2f4)}.dela .ew-link.on{border-left-color:var(--pink-ink);font-weight:700}.ew-name{flex:1;min-width:0;overflow-wrap:anywhere}.ew-flag{font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}" +
+    ".ew-close{display:none}.ew-grid.narrow,.ew-grid.narrow.o,.ew-grid.narrow.a{grid-template-columns:minmax(0,1fr)}.ew-grid.narrow .ew-outline,.ew-grid.narrow .ew-ask{top:0;z-index:5;max-height:70vh;box-shadow:0 8px 24px rgba(0,0,0,.18)}.ew-grid.narrow .ew-close{display:inline-flex}.ew-askbody .chat{max-height:45vh;overflow:auto}.ew-hide{display:none!important}.rv-ind{background:#e7f4eb;color:#225839}.rv-packet{margin:8px 0}.rv-packet summary{cursor:pointer;font-size:14px;font-weight:600}.rv-packet ul{margin:6px 0 0;padding-left:18px}.rv-item{border-top:1px solid var(--line);padding:10px 0}.rv-item.set{opacity:.75}.dela .rv-quote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);background:#f7f5f6;border-radius:0 8px 8px 0}.rv-result.old .rv-item{opacity:.7}.rv-here{outline:2px solid var(--pink-ink);outline-offset:4px;border-radius:8px}.ew-tabs{display:flex;gap:4px;margin:10px 0;border-bottom:1px solid var(--line)}.dela .ew-tab{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 10px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;min-height:0}.dela .ew-tab[aria-selected=true]{color:var(--pink-ink);border-bottom-color:var(--pink-ink)}.ew-count{font-size:12px;font-weight:700;background:#fbeef2;color:var(--pink-ink);border-radius:999px;padding:1px 7px}.dela .ew-sub{margin:4px 0 8px;font-size:.95rem}.ew-askbody{display:flex;flex-direction:column;gap:12px}.dela.nl .ew-askbody .card{margin:0}@container (min-width:900px){.dp-grid.solo{grid-template-columns:minmax(0,1fr)}}.dela.ew-fs,.ew-fs{background:var(--bg,#fff);overflow:auto}" +
     ".dp-wrap{container-type:inline-size}.dp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}@container (min-width:900px){.dp-grid{grid-template-columns:minmax(0,1fr) 300px}.dp-grid.panel{grid-template-columns:minmax(0,1fr) 380px}.dp-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}" +
     ".dp-main{min-width:0;display:flex;flex-direction:column;gap:14px}.dp-side{display:flex;flex-direction:column;gap:14px;min-width:0}.dela.nl .dp-side .card{margin:0}.dp-top{align-items:center}.dp-status{font-size:13px;color:var(--muted)}.dp-status.bad{color:var(--bad);font-weight:700}.dela .dp-top button.on{border-color:var(--pink-ink);color:var(--pink-ink)}.dela .dp-tabs{border-radius:14px;margin:10px 0}" +
     ".dp-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}.dela.nl .dp-panel .card{margin:0}.dp-kv{grid-template-columns:1fr}" +
@@ -832,7 +837,7 @@ D.openTab = function (getUrl, onFail, opts) {
     ".dp-t{outline:0;border-radius:6px;padding:2px 6px;margin:0 -6px;min-height:1.6em;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;transition:background .12s}.dp-page:not(.ro) .dp-t:hover{background:var(--soft)}.dp-page:not(.ro) .dp-t:focus{background:var(--card);box-shadow:0 0 0 2px var(--pink-ink)}" +
     ".dp-t:empty::before{content:attr(data-ph);color:#6b7280;font-style:italic}.dp-empty{color:var(--muted);font-style:italic}.dela.nl .dp-page h1.dp-title{font-size:30px;line-height:1.2;font-weight:800;margin:0 0 6px;padding:4px 6px}" +
     ".dp-t.rich a,#approved-body a{color:var(--pink-ink);text-decoration:underline}.dp-t ul.dp-ul,#approved-body ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t ul.dp-ul li,#approved-body ul.dp-ul li{margin:1px 0}" +
-    ".dp-fmt{position:fixed;z-index:70;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.18);padding:4px;font-size:14px;max-width:calc(100vw - 16px)}.dp-fmt-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.dp-fmt-row2{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}.dela .dp-fmt input.dp-fmt-num{width:64px;min-height:32px;height:32px;padding:2px 6px;margin:0 0 0 6px;font-size:14px}.dela .dp-fmt input.dp-fmt-vt{width:170px}.dp-media{position:relative;margin:10px 0;white-space:normal;user-select:none}.dela figure.dp-img{max-width:100%;padding:0}.dela figure.dp-img img{display:block;max-width:100%;max-height:460px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.dela figure.dp-img figcaption{font-size:13px;color:var(--muted);font-style:italic;margin-top:4px}.dp-vid{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft)}.dp-vid-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.dp-vid-t{flex:1;min-width:160px}.dp-vid-frame:empty{display:none}.dp-vid-frame{margin-top:10px;position:relative;padding-top:56.25%}.dp-vid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.dp-mx{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:2}.dp-t[contenteditable=true] .dp-media:hover .dp-mx,.dp-t[contenteditable=true] .dp-media:focus-within .dp-mx,.dp-t[contenteditable=true]:focus .dp-mx{display:inline-flex}.dela .dp-mx button{min-height:0;height:26px;padding:0 8px;font-size:13px;background:var(--card)}.dp-fmt-lab{display:inline-flex;align-items:center;font-size:13px;font-weight:600;margin:0 4px}.dp-fmt-trow>.small{padding:0 4px}.dela table.dp-tbl{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0;font-size:15px;white-space:normal}.dela table.dp-tbl th,.dela table.dp-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;min-width:40px;font-weight:400}.dela table.dp-tbl th{background:var(--soft);font-weight:700}@media (max-width:640px){.dela table.dp-tbl{display:block;overflow-x:auto;table-layout:auto}.dela table.dp-tbl th,.dela table.dp-tbl td{min-width:110px}}.dp-fmt-gap{width:1px;height:20px;background:var(--line);margin:0 4px}.dela .dp-fmt select.dp-fmt-sel{width:auto;min-height:32px;height:32px;padding:2px 26px 2px 8px;margin:0;font-size:14px;font-weight:600;border-radius:7px}.dp-fmt button.dp-fmt-b.u{text-decoration:underline}.dp-al-ic{display:inline-flex;flex-direction:column;gap:3px;width:16px;vertical-align:middle}.dp-al-ic i{display:block;height:2px;background:currentColor;border-radius:1px;width:100%}.dp-al-ic i:nth-child(2){width:62%}.dp-al-ic.c{align-items:center}.dp-al-ic.r{align-items:flex-end}.dp-al-ic.j i{width:100%}.dp-t ol.dp-ol,#approved-body ol.dp-ol,.drawer ol.dp-ol{margin:4px 0;padding:0 0 0 24px;list-style:decimal}.dp-t ol.dp-ol li,#approved-body ol.dp-ol li{margin:1px 0}.dela .dp-t h3,.dela .dp-read h3,.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h3,.dela #approved-body li h4{margin:10px 0 2px;line-height:1.3;color:var(--ink);font-weight:800}.dela .dp-t h3,.dela .dp-read h3,.dela #approved-body li h3{font-size:18px}.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h4{font-size:16px}.dp-read{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.dp-read ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t u,.dp-read u{text-decoration:underline}" +
+    ".md-vid{position:relative;padding-top:56.25%;margin:10px 0}.md-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.md-vid.md-vid-edit{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);user-select:none;overflow-wrap:anywhere}.md-vid-ic{font-weight:700}.art-ed .md-rich{min-height:320px}.art-list .tp-item{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}.art-list .grow{flex:1;min-width:200px}.dp-fmt{position:fixed;z-index:70;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(11,18,32,.18);padding:4px;font-size:14px;max-width:calc(100vw - 16px)}.dp-fmt-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.dp-fmt-row2{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}.dela .dp-fmt input.dp-fmt-num{width:64px;min-height:32px;height:32px;padding:2px 6px;margin:0 0 0 6px;font-size:14px}.dela .dp-fmt input.dp-fmt-vt{width:170px}.dp-media{position:relative;margin:10px 0;white-space:normal;user-select:none}.dela figure.dp-img{max-width:100%;padding:0}.dela figure.dp-img img{display:block;max-width:100%;max-height:460px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.dela figure.dp-img figcaption{font-size:13px;color:var(--muted);font-style:italic;margin-top:4px}.dp-vid{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft)}.dp-vid-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.dp-vid-t{flex:1;min-width:160px}.dp-vid-frame:empty{display:none}.dp-vid-frame{margin-top:10px;position:relative;padding-top:56.25%}.dp-vid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}.dp-mx{display:none;position:absolute;top:6px;right:6px;gap:4px;z-index:2}.dp-t[contenteditable=true] .dp-media:hover .dp-mx,.dp-t[contenteditable=true] .dp-media:focus-within .dp-mx,.dp-t[contenteditable=true]:focus .dp-mx{display:inline-flex}.dela .dp-mx button{min-height:0;height:26px;padding:0 8px;font-size:13px;background:var(--card)}.dp-fmt-lab{display:inline-flex;align-items:center;font-size:13px;font-weight:600;margin:0 4px}.dp-fmt-trow>.small{padding:0 4px}.dela table.dp-tbl{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0;font-size:15px;white-space:normal}.dela table.dp-tbl th,.dela table.dp-tbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;min-width:40px;font-weight:400}.dela table.dp-tbl th{background:var(--soft);font-weight:700}@media (max-width:640px){.dela table.dp-tbl{display:block;overflow-x:auto;table-layout:auto}.dela table.dp-tbl th,.dela table.dp-tbl td{min-width:110px}}.dp-fmt-gap{width:1px;height:20px;background:var(--line);margin:0 4px}.dela .dp-fmt select.dp-fmt-sel{width:auto;min-height:32px;height:32px;padding:2px 26px 2px 8px;margin:0;font-size:14px;font-weight:600;border-radius:7px}.dp-fmt button.dp-fmt-b.u{text-decoration:underline}.dp-al-ic{display:inline-flex;flex-direction:column;gap:3px;width:16px;vertical-align:middle}.dp-al-ic i{display:block;height:2px;background:currentColor;border-radius:1px;width:100%}.dp-al-ic i:nth-child(2){width:62%}.dp-al-ic.c{align-items:center}.dp-al-ic.r{align-items:flex-end}.dp-al-ic.j i{width:100%}.dp-t ol.dp-ol,#approved-body ol.dp-ol,.drawer ol.dp-ol{margin:4px 0;padding:0 0 0 24px;list-style:decimal}.dp-t ol.dp-ol li,#approved-body ol.dp-ol li{margin:1px 0}.dela .dp-t h3,.dela .dp-read h3,.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h3,.dela #approved-body li h4{margin:10px 0 2px;line-height:1.3;color:var(--ink);font-weight:800}.dela .dp-t h3,.dela .dp-read h3,.dela #approved-body li h3{font-size:18px}.dela .dp-t h4,.dela .dp-read h4,.dela #approved-body li h4{font-size:16px}.dp-read{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.dp-read ul.dp-ul{margin:4px 0;padding:0 0 0 22px;list-style:disc}.dp-t u,.dp-read u{text-decoration:underline}" +
     ".dela.nl .dp-fmt button.dp-fmt-b{background:transparent;border:1px solid transparent;border-radius:7px;min-width:34px;min-height:32px;padding:2px 9px;color:var(--ink);font-weight:600;font-size:14px;box-shadow:none}.dela.nl .dp-fmt button.dp-fmt-b:hover,.dela.nl .dp-fmt button.dp-fmt-b:focus-visible{background:var(--soft);border-color:var(--line)}" +
     ".dela.nl .dp-fmt button.dp-fmt-b.b{font-weight:800}.dela.nl .dp-fmt button.dp-fmt-b.i{font-style:italic;font-family:Georgia,serif}.dela.nl .dp-fmt button.dp-fmt-b.on{background:var(--pink-ink);color:#fff}.dela.nl .dp-fmt input.dp-fmt-url{width:260px;max-width:60vw;min-height:32px;padding:2px 8px;margin:0;font-size:14px}.dp-fmt-note{color:var(--bad);flex-basis:100%;padding:0 4px}.dp-fmt-note:empty{display:none}" +
     ".mp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin:10px 0}.dela.nl .mp-grid .card.mp-card{margin:0;display:flex;flex-direction:column;gap:10px}.dela.nl .mp-card h3.mp-title{font-size:17px;line-height:1.3;margin:0;overflow-wrap:anywhere}.mp-text{margin:0;color:var(--ink);overflow-wrap:anywhere}.mp-price{font-weight:800;font-size:16px}" +
@@ -1340,7 +1345,7 @@ D.openTab = function (getUrl, onFail, opts) {
   // The site's own name in the help text, so it stays right when the address changes (lawfecta.co since 2026-11-11)
   var SITE_HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "this website").split("www.").join("");
   D.LOGIN_CONFLICT_TEXT = [
-    "This browser has more than one website login saved, so DELA cannot tell which account is yours and does not sign anyone in.",
+    "This browser has more than one website login saved, so Dela AI cannot tell which account is yours and does not sign anyone in.",
     "To fix it: 1. Log out of the website. 2. Clear this website's cookies: in Chrome, click the icon left of the web address, then Cookies and site data, then Manage on-device site data, and delete every " + SITE_HOST + " entry. In Safari or Firefox, open Settings, then Privacy, and remove the data for " + SITE_HOST + ". 3. Log in again with your own account and reload this page.",
     "Tip: test accounts are easiest in a private window, so your own login stays separate.",
   ];
@@ -1451,13 +1456,33 @@ D.openTab = function (getUrl, onFail, opts) {
     return svg;
   };
   // Step 50: light formatting in the profile's long text, turned into page elements one by one (never as HTML)
-  D.MD_IMG = /!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\)/;
+  D.MD_IMG = /!\[([^\]\n]{0,160})\]\(((?:img|art):[0-9a-f-]{36}\.(?:png|jpg)|web:\/[A-Za-z0-9._~%\/-]{1,300})\)/;
+  // Step 114: a video in a community article, on a line of its own: !video(<YouTube, Vimeo or Loom address>)
+  D.MD_VIDEO = /^!video\((https:\/\/[^\s()]{1,300})\)$/;
+  D.videoEmbed = function (url) {
+    var u = String(url || "").trim(), m;
+    if (!/^https:\/\/[^\s<>"]+$/.test(u)) return null;
+    m = /^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})(?:[?&#\/][^\s]*)?$/.exec(u) || /^https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?:[?&#\/][^\s]*)?$/.exec(u);
+    if (m) return { site: "YouTube", embed: "https://www.youtube-nocookie.com/embed/" + m[1] };
+    m = /^https:\/\/(?:www\.)?vimeo\.com\/(\d{6,12})(?:\/([0-9a-f]{6,16}))?(?:[?#][^\s]*)?$/.exec(u) || /^https:\/\/player\.vimeo\.com\/video\/(\d{6,12})(?:\?h=([0-9a-f]{6,16}))?$/.exec(u);
+    if (m) return { site: "Vimeo", embed: "https://player.vimeo.com/video/" + m[1] + (m[2] ? "?h=" + m[2] : "") };
+    m = /^https:\/\/(?:www\.)?loom\.com\/(?:share|embed)\/([0-9a-f]{32})(?:[?#][^\s]*)?$/.exec(u);
+    if (m) return { site: "Loom", embed: "https://www.loom.com/embed/" + m[1] };
+    return null;
+  };
+  // edit: the block shown inside the article editor (no player, so typing around it stays easy)
+  D.mdVideo = function (url, edit) {
+    var h = D.h, v = D.videoEmbed(url);
+    if (!v) return null;
+    if (edit) return h("div", { class: "md-vid md-vid-edit", contenteditable: "false", "data-vid": url }, h("span", { class: "md-vid-ic", "aria-hidden": "true", text: "▶" }), h("span", { text: " " + v.site + " video " }), h("span", { class: "small muted", text: url }));
+    return h("div", { class: "md-vid", "data-vid": url }, h("iframe", { src: v.embed, title: v.site + " video", sandbox: "allow-scripts allow-same-origin allow-presentation allow-popups", allow: "fullscreen; picture-in-picture; encrypted-media", allowfullscreen: "", referrerpolicy: "strict-origin-when-cross-origin", loading: "lazy" }));
+  };
   D.mdPicture = function (alt, ref, images) {
     var url = (images || {})[ref];
     return url ? D.h("img", { class: "md-img", src: url, alt: alt || "Picture on this profile", loading: "lazy", "data-ref": ref }) : D.h("span", { class: "small muted", text: "[Picture: " + (alt || "not available") + "]" });
   };
   D.mdInline = function (text, images) {
-    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)|(!\[([^\]\n]{0,160})\]\((img:[0-9a-f-]{36}\.(?:png|jpg))\))/;
+    var out = [], rest = String(text || ""), re = /(\*\*([^*\n]+)\*\*)|(\*([^*\n]+)\*)|(!\[([^\]\n]{0,160})\]\(((?:img|art):[0-9a-f-]{36}\.(?:png|jpg)|web:\/[A-Za-z0-9._~%\/-]{1,300})\))/;
     while (rest) {
       var m = re.exec(rest);
       if (!m) { out.push(document.createTextNode(rest)); break; }
@@ -1479,6 +1504,7 @@ D.openTab = function (getUrl, onFail, opts) {
     lines.forEach(function (raw) {
       var l = raw.trim(), m;
       if (!l) { list = null; kind = ""; return; }
+      if (opts.videos && (m = D.MD_VIDEO.exec(l))) { var vb = D.mdVideo(m[1], opts.videos === "edit"); if (vb) { list = null; kind = ""; box.appendChild(vb); return; } }
       if ((m = /^(#{1,4}) (.+)$/.exec(l))) put(m[1].length <= 2 ? "h3" : "h4", "md-h", m[2]);
       else if ((m = /^[-*] (.+)$/.exec(l))) item("ul", "tp-lines", m[1]);
       else if ((m = /^[0-9]{1,2}[.)] (.+)$/.exec(l))) item("ol", "md-ol", m[1]);
@@ -1539,8 +1565,14 @@ D.openTab = function (getUrl, onFail, opts) {
     var promos = x.promotions || [];
     var arts = x.articles || null;
     var tab = o.tab || "overview";
-    var TABS = [["overview", "Overview"], ["services", "Services"], ["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]]
+    // Step 112 (Stacey 2026-12-10): a Promotions tab. Shown when the member has a current promotion, and always to the
+    // member while editing their own page (o.promotionsOwn), so they can add one; attorneys and the attorney preview
+    // never see an empty one.
+    // The tab is behind the switch fl_promotions (x.promotions_tab, the viewer's switch); off, promotions stay inside Services
+    var promoTab = x.promotions_tab === true, promoSelf = promoTab && self && !!o.promotionsOwn;
+    var TABS = [["overview", "Overview"], ["services", "Services"]].concat(promoTab ? [["promotions", "Promotions" + (promos.length ? " (" + promos.length + ")" : "")]] : []).concat([["experience", "Experience"], ["portfolio", "Work samples"], ["articles", "Articles" + (arts && arts.length ? " (" + arts.length + ")" : "")], ["reviews", "Reviews" + (n ? " (" + n + ")" : "")]])
       .filter(function (tb) { return tb[0] !== "portfolio" || self || o.claim || !x.samples_allowed || (x.samples || []).length > 0; })
+      .filter(function (tb) { return tb[0] !== "promotions" || promos.length > 0 || promoSelf; })
       .filter(function (tb) { return tb[0] !== "articles" || (arts && (arts.length > 0 || own)); });
     if (!TABS.some(function (tb) { return tb[0] === tab; })) tab = "overview";
     var panel = h("div", { class: "tp-panel", role: "tabpanel", id: "tp-panel", tabindex: "0" });
@@ -1626,7 +1658,7 @@ D.openTab = function (getUrl, onFail, opts) {
         if (promos.length) {
           var pc = into(right, promos.length === 1 ? "Current promotion" : "Current promotions");
           promos.slice(0, 2).forEach(function (pr) { pc.appendChild(h("p", { style: "margin:4px 0" }, h("b", { text: pr.title }), pr.example ? " " : null, exMark(pr.example), pr.ends ? h("span", { class: "small muted", text: " Through " + D.date(pr.ends) }) : null)); });
-          pc.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { pick(1, true); } }, "See promotions"));
+          pc.appendChild(h("button", { class: "ghost small", type: "button", id: "tp-see-promotions", onclick: function () { var i = TABS.map(function (t) { return t[0]; }).indexOf(promoTab ? "promotions" : "services"); if (i >= 0) pick(i, true); } }, "See promotions"));
         }
       },
       services: function () {
@@ -1639,7 +1671,7 @@ D.openTab = function (getUrl, onFail, opts) {
           c.appendChild(svcRow(sv, true, eb));
         });
         if (self && !dirty && o.editPart) { var add = h("button", { class: "ghost small tp-add", type: "button", id: "tp-edit-services", "aria-label": "Add or edit services" }, icon("plus"), " Add service"); add.addEventListener("click", function () { o.editPart("services", c, add); }); c.appendChild(add); }
-        SECTIONS.promotions();
+        if (!promoTab && promos.length) SECTIONS.promotions();
       },
       experience: function () {
         var left = h("div"), right = h("div");
@@ -1668,7 +1700,11 @@ D.openTab = function (getUrl, onFail, opts) {
       articles: function () {
         var c = card("Articles");
         // Stacey 2026-12-01: the website's own article pages (the dashboard menu is hidden there), only for plans that may write one
-        if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+        // Step 114: with the article editor on, both buttons open DELA's own screens (never the website's member area)
+        if (own && o.articlesWrite && o.articleEditor) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
+          h("button", { class: "blue small", type: "button", id: "tp-article-write", onclick: function () { o.articleEditor(""); } }, "Write an article"),
+          h("button", { class: "ghost small", type: "button", id: "tp-article-manage", onclick: function () { o.articleManage(); } }, "Manage my articles")));
+        else if (own && o.articlesWrite) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
           h("a", { class: "btn small blue", id: "tp-article-write", href: o.articlesWrite, target: "_blank", rel: "noopener" }, "Write an article on the Lawfecta website"),
           o.articlesManage ? h("a", { class: "btn small ghost", id: "tp-article-manage", href: o.articlesManage, target: "_blank", rel: "noopener" }, "Manage my articles") : null,
           h("span", { class: "small muted", text: "Opens in a new tab. New articles show here within the hour." })));
@@ -1677,6 +1713,15 @@ D.openTab = function (getUrl, onFail, opts) {
         if (x.articles_ok === false) { none(c, "The articles could not be read from the website just now."); return; }
         if (!arts.length) { none(c, own ? "You have not published a community article yet." : x.name + " has not published an article yet."); return; }
         arts.forEach(function (a) {
+          // Step 114: an article written in DELA shows with its headings, pictures and videos
+          if (a.body) {
+            var full = D.mdRender(a.body, { images: a.images || {}, videos: true }), shortTxt = a.text.length > 400;
+            var wrapA = h("div", { class: "tp-art-body", style: "margin:6px 0 0" }, shortTxt ? h("p", { style: "white-space:pre-wrap;margin:0", text: a.text.slice(0, 400) + "..." }) : full);
+            var moreA = shortTxt ? h("button", { class: "linkish small", type: "button", "aria-expanded": "false" }, "Read the whole article") : null;
+            if (moreA) moreA.addEventListener("click", function () { var open = moreA.getAttribute("aria-expanded") === "true"; D.clear(wrapA); wrapA.appendChild(open ? h("p", { style: "white-space:pre-wrap;margin:0", text: a.text.slice(0, 400) + "..." }) : full); moreA.textContent = open ? "Read the whole article" : "Show less"; moreA.setAttribute("aria-expanded", String(!open)); });
+            c.appendChild(h("div", { class: "tp-item" }, h("b", { text: a.title }), a.at ? h("span", { class: "small muted", text: " " + D.date(a.at) }) : null, wrapA, moreA));
+            return;
+          }
           var long = a.text.length > 400, body = h("p", { style: "white-space:pre-wrap;margin:6px 0 0", text: long ? a.text.slice(0, 400) + "..." : a.text });
           var more = long ? h("button", { class: "linkish small", type: "button", "aria-expanded": "false" }, "Read the whole article") : null;
           if (more) more.addEventListener("click", function () { var open = more.getAttribute("aria-expanded") === "true"; body.textContent = open ? a.text.slice(0, 400) + "..." : a.text; more.textContent = open ? "Read the whole article" : "Show less"; more.setAttribute("aria-expanded", String(!open)); });
@@ -1706,8 +1751,16 @@ D.openTab = function (getUrl, onFail, opts) {
         o.loadReviews(box, rv.average);
       },
       promotions: function () {
-        if (!promos.length) return;
         var c = card("Promotions");
+        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
+        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
+          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
+          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+          h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
+        if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
+        if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),

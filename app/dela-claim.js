@@ -41,7 +41,7 @@
     website_unreachable: "The website did not answer, so nothing was changed. Please try again in a few minutes.",
     password_short: "Use at least 10 characters, with a letter and a number.",
     password_link: "This step has run out. Use \"Forgot password\" on the website's sign-in page instead.",
-    paused: "DELA is paused for a moment. Please try again in a few minutes."
+    paused: "Dela AI is paused for a moment. Please try again in a few minutes."
   };
   function say(box, reason, bad) {
     D.clear(box).appendChild(h("p", { class: "notice" + (bad === false ? " ok" : " bad"), role: "alert", text: WORDS[reason] || reason || "That did not go through. Please try again in a minute." }));
@@ -165,14 +165,14 @@
         save.disabled = false;
         if (!x || !x.ok) { say(status, x && x.reason); return; }
         page([band(), h("div", { class: "card" }, h("h2", { text: "Your password is saved" }),
-          h("p", { text: "Sign in on the website with " + (r.email_hint || "your email") + " and the password you just chose. DELA opens after you sign in." }),
+          h("p", { text: "Sign in on the website with " + (r.email_hint || "your email") + " and the password you just chose. Dela AI opens after you sign in." }),
           h("div", { class: "cl-acts" }, h("a", { class: "btn blue", id: "cl-signin", href: x.login_url || "/login" }, "Sign in")))]);
       }).catch(function () { save.disabled = false; say(status, ""); });
     };
     page([band(), h("div", { class: "card" },
       h("h2", { text: "Your listing is yours" }),
       h("p", { text: r.trial_started ? "You are on the Free plan with a " + r.trial_days + "-day " + r.trial_plan + " trial." : "You are on the Free plan." }),
-      r.kind === "attorney" ? h("p", { text: "Attorneys do not show in Talent. You can post gigs and hire from DELA." })
+      r.kind === "attorney" ? h("p", { text: "Attorneys do not show in Talent. You can post gigs and hire from Dela AI." })
         : h("p", { text: "Attorneys can find you in Talent once your profile is ready: finish your profile, pass the LinkedIn check and confirm your availability." }),
       form)]);
   }
@@ -186,11 +186,11 @@
       var box = h("div", { class: "tp", id: "pp-profile" });
       D.profilePage(box, r.profile, { claim: false });
       page([h("div", { class: "hero" }, h("p", { class: "eyebrow", text: "Lawfecta" }), h("h1", { text: r.profile.name }),
-          h("p", { text: "A legal professional on Lawfecta. Attorneys invite and hire through DELA, Lawfecta's workspace." })),
+          h("p", { text: "A legal professional on Lawfecta. Attorneys invite and hire through Dela AI, Lawfecta's workspace." })),
         box,
         h("div", { class: "card", id: "pp-hire" }, h("h2", { text: "Work with " + String(r.profile.name || "").split(" ")[0] }),
-          h("p", { text: "Attorneys on Lawfecta invite, message and hire from this profile in DELA. Sign in to continue." }),
-          h("div", { class: "cl-acts" }, h("a", { class: "btn blue", id: "pp-open", href: r.hire_url || "/dela" }, "Open in DELA")))]);
+          h("p", { text: "Attorneys on Lawfecta invite, message and hire from this profile in Dela AI. Sign in to continue." }),
+          h("div", { class: "cl-acts" }, h("a", { class: "btn blue", id: "pp-open", href: r.hire_url || "/dela" }, "Open in Dela AI")))]);
       return;
     }
     var c = r.card || {}, place = [c.city, c.state].filter(Boolean).join(", ");

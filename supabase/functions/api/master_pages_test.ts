@@ -153,7 +153,7 @@ Deno.test("Promotions: current offers only, from the same people; the copy is re
   assert(!String(first.name).includes("Lastname") && r.fetched_at && r.website_ok === true);
   assertEquals(calls.filter((c) => c.includes("/data_posts/get")).length, 3, "the website was asked once for each kind (promotions, articles, events)");
   await get("/master/promotions", att);
-  assertEquals(calls.filter((c) => c.includes("/data_posts/get")).length, 3, "a second visit reads DELA's copy, not the website");
+  assertEquals(calls.filter((c) => c.includes("/data_posts/get")).length, 3, "a second visit reads Dela AI's copy, not the website");
   const q = async (s: string) => titles((await get("/master/promotions?limit=50&" + s, att)).promotions);
   assertEquals(await q("sort=ending"), ["15% off a custody package", "Free rush upgrade"], "ending soonest first");
   assertEquals(await q("category=p40"), ["15% off a custody package"], "filtered by the provider's category, any level");
@@ -166,7 +166,7 @@ Deno.test("Promotions: current offers only, from the same people; the copy is re
   assertEquals(await q(""), ["Free rush upgrade", "15% off a custody package"], "the last copy is shown while it is refreshed");
   assert((await one("select count(*)::int n from jobs where kind = 'posts_sync' and status = 'queued'")).n >= 1, "a refresh job waits");
   await worker();
-  assertEquals(await q(""), ["Free rush upgrade"], "a promotion taken down on the website leaves DELA with the next refresh");
+  assertEquals(await q(""), ["Free rush upgrade"], "a promotion taken down on the website leaves Dela AI with the next refresh");
   // The website refuses: nothing is lost, and the page says the copy may be out of date
   site = "refuse";
   await pool.query("update bd_posts_state set tried_at = now() - interval '2 hours'");

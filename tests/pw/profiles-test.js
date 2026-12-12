@@ -69,7 +69,7 @@ async function waitFor(page, words, ms) {
     let p = s.page;
     await click(p, "Set up your profile and verification");
     let t = await waitFor(p, "Profile and verification");
-    ok(!t.includes("DELA is for operations work"), "the profile page has no client information banner (Stacey 2026-11-05)");
+    ok(!t.includes("Dela AI is for operations work"), "the profile page has no client information banner (Stacey 2026-11-05)");
     ok(t.includes("Not complete") && t.includes("Firm name") && t.includes("Where you are licensed or practice"), "the attorney sees exactly what is missing");
     ok(t.includes("Posting work and hiring need a verified license"), "the page says hiring needs verification");
     // Step 8b Part C (R09): the firm essentials come first, with what is missing at the top; long parts are folded
@@ -86,15 +86,23 @@ async function waitFor(page, words, ms) {
     ok(await dela(p).getByRole("button", { name: "Change logo", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Remove logo", exact: true }).count() === 1 && await dela(p).getByAltText("Firm logo").count() === 1, "the logo shows, with Change logo and Remove logo");
     ok(/^firms\/[0-9a-f-]{36}\/logo-[0-9a-f-]{36}\.png$/.test((await sql(`select fp.body->>'logo_file' f from firm_profiles fp join side_profiles sp on sp.org_id = fp.org_id and sp.side = 'attorney' join people pe on pe.id = sp.person_id where pe.bd_member_id = 2500`))[0].f), "the logo is saved with the firm, without a Save click");
     ok(await dela(p).locator("#prof-areas > summary").innerText() === "Practice areas (0 selected)" && await label(p, "Find a practice area").count() === 1, "practice areas are folded, with a count and a search box");
+    // Step 115 (Stacey 2026-12-11): one profile. No "Fill from my Lawfecta listing" button, no tick box, no "DELA only" save
+    t = await text(p);
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to Dela AI only") && !t.includes("Directory updates"), "the attorney's profile form has no listing tick box and no Dela AI-only save");
+    ok(!t.includes("4111"), "nothing from the listing reaches the page");
+    // Stacey 2026-12-11: the button "Fill from my Lawfecta listing" is back until she says to remove it
     await click(p, "Fill from my Lawfecta listing");
     await waitFor(p, "Filled");
     ok(await label(p, "First name").inputValue() === "Lia" && await label(p, "Firm name").inputValue() === "Listing Law", "the form fills from the Lawfecta listing");
-    ok(!(await text(p)).includes("4111"), "nothing else from the listing reaches the page");
-    // Filling again after clearing one box fills just that one, in plain words (Stacey's Step 3 test, 2026-11-05)
     await label(p, "City").fill("");
     await click(p, "Fill from my Lawfecta listing");
     await waitFor(p, "Filled 1 item from your listing.");
-    ok(await label(p, "City").inputValue() === "Dallas", "filling again says \"Filled 1 item\" and fills only the empty box");
+    ok(await label(p, "City").inputValue() === "Dallas" && !(await text(p)).includes("Also update my Lawfecta directory listing"), "filling again fills only the empty box, and its words do not name the old tick box");
+    await label(p, "First name").fill("Lia");
+    await label(p, "Last name").fill("Listing");
+    await label(p, "Firm name").fill("Listing Law");
+    await label(p, "City").fill("Dallas");
+    await label(p, "State").fill("TX");
     await unfold(p, "prof-areas");
     await click(p, "Family law");
     await label(p, "Where you are licensed or practice").fill("TX");
@@ -152,11 +160,11 @@ async function waitFor(page, words, ms) {
     await click(p, "Profile");
     t = await waitFor(p, "Your availability");
     ok(t.includes("LinkedIn check") && t.includes("At least one service") && t.includes("Profile documents"), "the freelancer page has availability, the LinkedIn check, the checklist and documents");
-    await dela(p).getByText("Let DELA draft your headline, summary and services").click();
-    await label(p, "Tell DELA about your work").fill("Eight years of litigation support for solo attorneys in Texas, mostly e-filing and discovery, in Clio.");
-    await click(p, "Draft with DELA");
-    await waitFor(p, "DELA filled in a draft");
-    ok(await label(p, "Headline").inputValue() === "Litigation paralegal for solo attorneys", "DELA drafts the headline");
+    await dela(p).getByText("Let Dela AI draft your headline, summary and services").click();
+    await label(p, "Tell Dela AI about your work").fill("Eight years of litigation support for solo attorneys in Texas, mostly e-filing and discovery, in Clio.");
+    await click(p, "Draft with Dela AI");
+    await waitFor(p, "Dela AI filled in a draft");
+    ok(await label(p, "Headline").inputValue() === "Litigation paralegal for solo attorneys", "Dela AI drafts the headline");
     ok(await label(p, "Service 1 name").inputValue() === "E-filing", "and a first service");
     await label(p, "First name").fill("Fran");
     await label(p, "Last name").fill("Freelancer");
@@ -180,13 +188,13 @@ async function waitFor(page, words, ms) {
     ok((await q.getAttribute("aria-expanded")) === "true", "Enter opens it again");
     ok(await p.evaluate((id) => { const b = document.querySelector(".dela-host").shadowRoot.getElementById(id); return getComputedStyle(b).position === "fixed" && b.getBoundingClientRect().width <= 300; }, noteId), "the note floats by the ? and is at most 300 pixels wide (step 39)");
     await p.keyboard.press("Escape");
-    const writeBtns = await dela(p).getByRole("button", { name: "✦ Write with DELA" }).count();
-    ok(writeBtns === 4, "Headline, Summary, Experience and Education each have Write with DELA (" + writeBtns + ")");
-    await dela(p).getByRole("button", { name: "✦ Write with DELA" }).nth(2).click();
-    await label(p, "Facts for DELA about your experience").fill("Senior paralegal at a family law firm since 2019");
+    const writeBtns = await dela(p).getByRole("button", { name: "✦ Write with Dela AI" }).count();
+    ok(writeBtns === 4, "Headline, Summary, Experience and Education each have Write with Dela AI (" + writeBtns + ")");
+    await dela(p).getByRole("button", { name: "✦ Write with Dela AI" }).nth(2).click();
+    await label(p, "Facts for Dela AI about your experience").fill("Senior paralegal at a family law firm since 2019");
     await click(p, "Write it");
-    await waitFor(p, "DELA wrote this from your facts");
-    ok(await label(p, "Experience").inputValue() === "Senior paralegal, family law firm, 2019 to now.", "Write with DELA fills just that box, unsaved");
+    await waitFor(p, "Dela AI wrote this from your facts");
+    ok(await label(p, "Experience").inputValue() === "Senior paralegal, family law firm, 2019 to now.", "Write with Dela AI fills just that box, unsaved");
     const groups = await dela(p).locator("details.tool-group summary").allInnerTexts();
     ok(groups.length === 8 && groups[0].includes("Practice and case management") && groups[0].includes("1 chosen"), "tech tools are grouped, and a group shows how many are chosen (" + groups[0].split("\n").join(" ") + ")");
     ok(!(await dela(p).getByRole("button", { name: "Westlaw" }).isVisible()), "groups with nothing chosen start closed");
@@ -394,7 +402,7 @@ async function waitFor(page, words, ms) {
       ok((await text(q)).includes("You leave Talent search and gig matches until you choose one of the other two. Work you already have is not affected."), "the help mark says what the choice does");
       await q.keyboard.press("Escape");
       ok(await label(q, "First name").isVisible() && await label(q, "Summary").isHidden() && await label(q, "City").isHidden(), "one section shows at a time: Basics first");
-      ok(v.includes("Visibility & publishing") && v.includes("Directory updates") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
+      ok(v.includes("Visibility & publishing") && !v.includes("Directory updates") && v.includes("Required for matching"), "the publishing cards sit beside the form, and the section says it is required for matching");
       // Stacey 2026-11-19: "make the profile form page warmer too"
       const warm = await q.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, cs = (sel) => getComputedStyle(r.querySelector(sel));
         return { strip: cs(".pf-ready").backgroundImage, tab: cs("#pf-tab-public").backgroundColor, nav: cs("#pf-nav-basics").backgroundColor, tag: cs(".pf-sec-h .badge").backgroundColor, navMarks: r.querySelectorAll(".pf-nav button svg.ic").length, eye: !!r.querySelector("#prof-live svg.ic"), h1: parseFloat(cs(".pf-head h1").fontSize) }; });
@@ -472,7 +480,7 @@ async function waitFor(page, words, ms) {
     await dela(ap).getByRole("tab", { name: "Verification" }).click();
     t = await waitFor(ap, "Freelancer LinkedIn checks (1)");
     ok(await dela(ap).locator("a[href='https://www.linkedin.com/in/fran-freelancer']").count() === 1, "a LinkedIn address is a link");
-    ok(t.includes("Name on the DELA profile: Fran Freelancer"), "the team sees the LinkedIn profile next to the DELA name");
+    ok(t.includes("Name on the Dela AI profile: Fran Freelancer"), "the team sees the LinkedIn profile next to the Dela AI name");
     await click(ap, "Checked");
     await waitFor(ap, "Tick both: the name matches");
     await dela(ap).getByText("The name on LinkedIn matches", { exact: true }).click();
@@ -502,14 +510,16 @@ async function waitFor(page, words, ms) {
     // The listing update, when the switch is on and the box stays ticked
     await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
     await p.reload();
-    await waitFor(p, "Also update my Lawfecta directory listing");
+    await waitFor(p, "Every save updates your directory listing.");
     await label(p, "Usual hours").fill("Weekdays 9 to 5 Central");
-    // The Save button says where the change goes, and which boxes change on the listing (UX review R02)
-    await label(p, "Also update my Lawfecta directory listing").uncheck();
-    ok(await dela(p).getByRole("button", { name: "Save to DELA only", exact: true }).count() === 1, "unticked, the button says Save to DELA only");
-    await label(p, "Also update my Lawfecta directory listing").check();
+    // Step 115 (Stacey 2026-12-11): the member has no choice left. The stored "do not update" of the old tick box
+    // (as on a profile that stopped in sign-up) no longer keeps a save from the listing.
+    await sql("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = 2501); select 1");
+    t = await text(p);
+    ok(!t.includes("Also update my Lawfecta directory listing") && !t.includes("Save to Dela AI only") && !t.includes("Your choice is remembered"), "no tick box, no \"Save to Dela AI only\"");
+    ok(await dela(p).getByRole("button", { name: "Save and update my directory listing", exact: true }).count() === 1 && await dela(p).getByRole("checkbox", { name: /directory listing/ }).count() === 0, "the one save button reads \"Save and update my directory listing\"");
     const dirNote = await dela(p).locator("#directory-fields").innerText();
-    ok(dirNote.includes("These boxes also change on your directory listing:") && dirNote.includes("First name"), "ticked, it lists the boxes that change on the listing: " + dirNote);
+    ok(dirNote.includes("These boxes also change on your directory listing:") && dirNote.includes("First name"), "it lists the boxes that change on the listing: " + dirNote);
     await click(p, "Save and update my directory listing");
     await waitFor(p, "Your listing is being updated");
     await worker(1);
@@ -543,7 +553,7 @@ async function waitFor(page, words, ms) {
     await Promise.all([p.waitForURL(/\/logout/, { timeout: 10000 }), dela(p).getByRole("menuitem", { name: "Sign out" }).click()]);
     ok(loggedOut, "sign out goes on to the Lawfecta log out page");
     const last = (await sql("select s.revoked_at is not null r from sessions s join people pe on pe.id = s.person_id where pe.bd_member_id = 2500 order by s.created_at desc limit 1"))[0].r;
-    ok(last === true, "and the DELA session is ended");
+    ok(last === true, "and the Dela AI session is ended");
     await s.ctx.close();
 
     // The Notices panel opens above the Lawfecta site's own header, with an X, and closes by clicking outside it,
@@ -661,7 +671,7 @@ async function waitFor(page, words, ms) {
     s = await open(browser, 2509, "tab=profile");
     p = s.page;
     const lst = await dela(p).evaluate((host) => { const r = host.shadowRoot, m = r.querySelector("#photo-msg"), d = r.querySelector("#prof-avatars"); return { msg: m ? m.textContent : "", up: (r.querySelector("#photo-upload") || {}).textContent || "", open: !!d && d.open }; });
-    ok(lst.msg === "This photo comes from your Lawfecta listing. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown and says where it came from, with no button to click: " + JSON.stringify(lst));
+    ok(lst.msg === "Your profile photo. Upload another photo or pick a ready-made picture to change it." && lst.up === "Change photo", "a photo taken from the website listing is shown as the profile photo, with no button to click: " + JSON.stringify(lst));
     // AI review 2026-12-04: "Use the default picture" then "Save my picture" keeps the listing photo off for good
     const clickText = (t) => dela(p).evaluate((host, t) => { const b = [...host.shadowRoot.querySelectorAll("button")].find((x) => x.textContent.trim() === t); if (b) b.click(); return !!b; }, t);
     ok(await clickText("Use the default picture"), "the member can remove the listing photo");
@@ -694,6 +704,26 @@ async function waitFor(page, words, ms) {
     t = await waitFor(p, "Previewing as an attorney");
     ok(!t.includes("with the Lawfecta Team") && !t.includes("LinkedIn check in progress") && t.includes("Attorneys cannot find this profile in Talent search yet. Ask for the LinkedIn check on the profile form."), "with no check asked for, nothing says the check is with the Team, and the bar says to ask for it");
     ok(t.includes("Not taking new work right now"), "a member who chose not to take new work still shows the badge");
+    await s.ctx.close();
+
+    // ---------- Step 116 (Stacey 2026-12-11): the form and the public page reflect one another ----------
+    // Prepared: the freelancer's profile matched the public page earlier (a remembered snapshot), and the company
+    // name was then changed on the website (the test website says "Listing Law").
+    await sql(`update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way');
+      update member_profiles set bd_state = 'done', bd_snapshot = '{"firm_name":"An older company name","first_name":"Lia","last_name":"Listing","city":"Dallas","state":"TX","summary":"From the directory."}'::jsonb
+        where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'; select 1`);
+    s = await open(browser, 2501, "tab=profile");
+    p = s.page;
+    try {
+    t = await waitFor(p, "Updated from your public page:");
+    ok((await dela(p).locator("#pf-pulled").innerText()).includes("Company or agency") && (await sql("select body->>'firm_name' f from member_profiles where person_id = (select id from people where bd_member_id = 2501) and side = 'freelancer'"))[0].f === "Listing Law", "a box changed on the public page shows in the form, and the form says which: " + (await dela(p).locator("#pf-pulled").innerText()));
+    ok((await dela(p).locator("#pf-two-way").innerText()).includes("This form and your public page always match") && !t.includes("Clearing a box here does not clear it"), "the Directory listing card says the two always match");
+    await p.reload();
+    t = await waitFor(p, "Every save updates your directory listing.");
+    ok(!t.includes("Updated from your public page:"), "the line shows once, not on the next visit");
+    } finally {
+      await sql("update feature_switches set state = 'off' where key in ('bd_profile_sync', 'profile_two_way'); select 1");
+    }
     await s.ctx.close();
 
     console.log("\n" + passed + " checks passed");

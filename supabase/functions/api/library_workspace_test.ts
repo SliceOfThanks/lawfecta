@@ -83,7 +83,7 @@ Deno.test("the approved version's purpose is shown while a new draft is open", a
   assertEquals(p.purpose, "Approved purpose.");
 });
 
-Deno.test("What would you like to document? DELA suggests the structure in code, with a matching starter", async () => {
+Deno.test("What would you like to document? Dela AI suggests the structure in code, with a matching starter", async () => {
   const conflict = (await call("POST", "/documents/suggest", att.token, { text: "How we check for conflicts before accepting a new client" })).body;
   assertEquals([conflict.ok, conflict.type, conflict.starter?.id, conflict.group], [true, "sop", "int-conflict", "Client intake"]);
   assert(conflict.reason.includes("step-by-step procedure (SOP)"));

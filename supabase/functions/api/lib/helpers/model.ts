@@ -121,7 +121,7 @@ export function readCompare(j: any, ids: string[]): Compared[] {
   const list = (v: unknown) => (Array.isArray(v) ? v : []).map((t) => clean(t, 200)).filter(Boolean).slice(0, 4);
   return ids.map((id) => {
     const x = got.get(id) ?? {};
-    return { id, covers: clean(x.covers, 400) || "DELA could not summarize this proposal. Read it in the table.", missing: list(x.missing), ask: list(x.ask) };
+    return { id, covers: clean(x.covers, 400) || "Dela AI could not summarize this proposal. Read it in the table.", missing: list(x.missing), ask: list(x.ask) };
   });
 }
 

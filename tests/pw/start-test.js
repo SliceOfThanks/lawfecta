@@ -81,19 +81,19 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok(!t.includes("Get started") && (await dela(p).locator("#home-start").count()) === 0 && t.includes("Continue setup"), "switch off: Home opens as before, with no guided path");
     await p.goto(`${BASE}/page/DELA-App?uid=${FL}&plan=&tab=start`);
     t = await text(p);
-    ok(!t.includes("Tell DELA about your work"), "switch off: the address of the path shows nothing of it");
+    ok(!t.includes("Tell Dela AI about your work"), "switch off: the address of the path shows nothing of it");
     await s.ctx.close();
 
     // ---------- Switch on: a new freelancer lands on screen 1 ----------
     await sql("update feature_switches set state = 'everyone' where key = 'guided_onboarding'; select 1");
     s = await open(browser, FL, "&tab=home"); p = s.page;
-    t = await waitFor(p, "Tell DELA about your work");
-    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA writes for you") && t.includes("Not sure where to start?"), "a new freelancer with an empty profile lands on \"Get started\", screen 1 of 5");
+    t = await waitFor(p, "Tell Dela AI about your work");
+    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What Dela AI writes for you") && t.includes("Not sure where to start?"), "a new freelancer with an empty profile lands on \"Get started\", screen 1 of 5");
     ok((await sr(p, "return r.querySelector('#st-notes-hint').textContent")).includes("never ID numbers, account numbers or passwords"), "the sensitive data notice is under \"About your work\", where a resume is pasted (QA review M2, worded by the onboarding final pass)");
     // Michelle's sign-up test (2026-12-04): what the member typed on the website listing is not asked twice. The test
     // website's listing for this member is "Lia Listing", Dallas, with the About "From the directory."
     ok((await val(p, "#st-first")) === "Lia" && (await val(p, "#st-last")) === "Listing", "the first and last name come from the website listing, so the last name is never typed twice");
-    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Taken from your Lawfecta listing. Edit it, or draft your profile from it.", "the listing's About is in the box DELA drafts from, and the page says where it came from");
+    ok((await val(p, "#st-notes")) === "From the directory." && (await sr(p, "const e = r.querySelector('#st-notes-from'); return e ? e.textContent : ''")) === "Your About text from your profile. Edit it, or draft your profile from it.", "the listing's About is in the box Dela AI drafts from, and the page says where it came from");
     await dela(p).locator("#st-first").fill("Sam");
     await dela(p).locator("#st-last").fill("Start");
     await dela(p).locator("#st-notes").fill("");
@@ -113,7 +113,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // Sensitive data is stopped
     await dela(p).locator("#st-notes").fill(NOTES + " My SSN is 123-45-6789.");
     await dela(p).locator("#st-draft").click();
-    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#st-draft-status"); return e && e.textContent && !e.textContent.includes("DELA is reading"); });
+    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#st-draft-status"); return e && e.textContent && !e.textContent.includes("Dela AI is reading"); });
     t = await text(p);
     ok(t.includes("Step 1 of 5") && (await sql(`select drafts from start_progress where person_id = ${person(FL)}`)).every((x) => x.drafts === 0), "text with a Social Security number is not drafted from");
 
@@ -125,7 +125,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok((await focusId(p)) === "st-h", "the keyboard and a screen reader are put on the new screen's title");
     ok((await val(p, "#st-headline")) === "Litigation paralegal for small Texas firms" && (await val(p, "#st-summary")).includes("draft discovery") && (await val(p, "#st-experience")).includes("eight years"), "the headline, summary and experience are written and stand in boxes that can be typed into");
     let tags = await sr(p, "return { areas: [...r.querySelectorAll('#st-areas .st-tag span')].map((x) => x.textContent), tools: [...r.querySelectorAll('#st-tools .st-tag span')].map((x) => x.textContent), q: (r.querySelector('#st-questions') || {}).textContent || '' }");
-    ok(tags.areas.join() === "Family law" && tags.tools.join() === "Clio" && tags.q.includes("Which courts do you file in?"), "practice areas and tools are tags, and DELA says what it could not tell: " + JSON.stringify(tags));
+    ok(tags.areas.join() === "Family law" && tags.tools.join() === "Clio" && tags.q.includes("Which courts do you file in?"), "practice areas and tools are tags, and Dela AI says what it could not tell: " + JSON.stringify(tags));
     await saved(p);
     let row = (await sql(`select dela_profile_get(${person(FL)}, 'freelancer') -> 'body' b`))[0].b;
     ok(row.first_name === "Sam" && row.last_name === "Start" && row.headline === "Litigation paralegal for small Texas firms" && row.services.length === 2, "the draft and the name are saved as the profile when the member moves on");
@@ -143,14 +143,14 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     ok(tags.join() === "Personal injury" && (await focusId(p)) === "st-areas-add", "a practice area is added from the list and removed with its own button; the keyboard stays in the list");
     await dela(p).locator("#st-summary-ai").click();
     await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-summary").value.includes("Senior paralegal"));
-    ok(true, "\"Rewrite with DELA\" changes the summary in place");
+    ok(true, "\"Rewrite with Dela AI\" changes the summary in place");
     await dela(p).locator("#st-summary").fill("I draft discovery and prepare e-filings for small Texas firms.");
     await saved(p);
 
     // ---------- Screen 3: services and prices ----------
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 3 of 5");
-    ok(t.includes("Your services and prices") && (await val(p, "#st-svc-1-title")) === "Draft discovery responses" && (await val(p, "#st-svc-1-from")) === "45" && (await val(p, "#st-svc-1-to")) === "60" && (await val(p, "#st-svc-1-unit")) === "hour", "the service DELA wrote, with the price the member named, per hour");
+    ok(t.includes("Your services and prices") && (await val(p, "#st-svc-1-title")) === "Draft discovery responses" && (await val(p, "#st-svc-1-from")) === "45" && (await val(p, "#st-svc-1-to")) === "60" && (await val(p, "#st-svc-1-unit")) === "hour", "the service Dela AI wrote, with the price the member named, per hour");
     ok((await val(p, "#st-svc-2-from")) === "" && t.includes("No price yet"), "a service the member gave no price for has none");
     await dela(p).locator("#st-svc-1-to").fill("65");
     await dela(p).locator("#st-svc-add").click();
@@ -255,13 +255,30 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
 
     // ---------- By hand, put away, and taken up again ----------
     s = await open(browser, FL2, "&tab=home"); p = s.page;
-    await waitFor(p, "Tell DELA about your work");
+    await waitFor(p, "Tell Dela AI about your work");
     await dela(p).locator("#st-skip-draft").click();
     t = await waitFor(p, "Step 2 of 5");
     ok((await val(p, "#st-headline")) === "" && t.includes("None yet. Choose from the list below."), "without a draft every screen still works, with empty boxes");
+    // Step 115 (Stacey 2026-12-11, AI review issue 48): a save made while typing stays in DELA; finishing the screen
+    // updates the directory listing, so a member who stops partway is still on their public page
+    const push = async () => (await sql(`select count(*)::int c from jobs where kind = 'bd_profile_push' and payload->>'person_id' = ${person(FL2)}::text`))[0].c;
+    await p.waitForTimeout(2500); // let the save made by leaving screen 1 land before the switch goes on
+    await sql("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'; select 1");
+    const pushBefore = await push();
+    await dela(p).locator("#st-headline").fill("Paralegal for small firms");
+    let typedSaved = false;
+    for (let i = 0; i < 40 && !typedSaved; i++) { // the typing save runs on a timer; a slow machine needs longer
+      await p.waitForTimeout(500);
+      const row = (await sql(`select body->>'headline' h from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0];
+      typedSaved = !!row && row.h === "Paralegal for small firms";
+    }
+    const pushTyped = await push();
+    ok(typedSaved && pushTyped === pushBefore, "typing saves the profile in Dela AI and does not write the directory listing: " + JSON.stringify({ typedSaved, pushBefore, pushTyped }));
     await dela(p).locator("#st-notools").check();
     await dela(p).locator("#st-next").click();
     await waitFor(p, "Step 3 of 5");
+    ok((await push()) > pushTyped && (await sql(`select directory d, bd_state b from member_profiles where person_id = ${person(FL2)} and side = 'freelancer'`))[0].b === "waiting", "Continue sends the profile to the directory listing, before the sign-up is finished");
+    await sql("update feature_switches set state = 'off' where key = 'bd_profile_sync'; select 1");
     ok((await text(p)).includes("No services yet."), "Continue moves on with empty boxes");
     await dela(p).locator("#st-own").click();
     t = await waitFor(p, "Your profile");
@@ -269,7 +286,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await s.ctx.close();
     s = await open(browser, FL2, "&tab=home"); p = s.page;
     t = await waitFor(p, "Complete your profile");
-    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let DELA fill in my profile") && t.includes("Open the full profile"), "the path does not come back by itself; Home offers it as one button");
+    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let Dela AI fill in my profile") && t.includes("Open the full profile"), "the path does not come back by itself; Home offers it as one button");
     await dela(p).locator("#home-start").click();
     await waitFor(p, "Step 3 of 5");
     ok((await sql(`select dismissed_at is null d from start_progress where person_id = ${person(FL2)}`))[0].d === true, "the button takes the path up again at the screen it was left on");
@@ -278,14 +295,14 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     // ---------- An attorney never sees it (step 96b: they get their own path, start-attorney-test.js) ----------
     s = await open(browser, ATT, "&tab=start"); p = s.page;
     t = await text(p);
-    ok(!t.includes("Tell DELA about your work") && !t.includes("Your services and prices"), "an attorney does not get the freelancer path");
+    ok(!t.includes("Tell Dela AI about your work") && !t.includes("Your services and prices"), "an attorney does not get the freelancer path");
     await s.ctx.close();
 
     // ---------- The counts in the admin area ----------
     s = await open(browser, OWNER, "&tab=jobs", "DELA-Admin"); p = s.page;
     await dela(p).locator("#start-funnel").waitFor({ timeout: 8000 });
     t = await sr(p, "return r.querySelector('#start-funnel').innerText");
-    ok(t.includes("Guided path for new freelancers") && t.includes("on for everyone") && /Opened the first screen\s+2/.test(t) && /Finished\s+1 \(50%\)/.test(t) && /Chose to fill in the profile themselves\s+0/.test(t) && /Had DELA draft the profile\s+1/.test(t), "the Jobs page counts how far members got, without names: " + t.replace(/\n/g, " | "));
+    ok(t.includes("Guided path for new freelancers") && t.includes("on for everyone") && /Opened the first screen\s+2/.test(t) && /Finished\s+1 \(50%\)/.test(t) && /Chose to fill in the profile themselves\s+0/.test(t) && /Had Dela AI draft the profile\s+1/.test(t), "the Jobs page counts how far members got, without names: " + t.replace(/\n/g, " | "));
     ok(!t.includes("Sam") && !t.includes("Hana"), "no member is named in the counts");
     await s.ctx.close();
 
@@ -293,7 +310,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await makeMember(FL3, "freelancer", "fl_free", "Mia Manila");
     await sql(`delete from start_progress where person_id = ${person(FL3)}; select 1`);
     s = await open(browser, FL3, "&tab=start", null, "Asia/Manila"); p = s.page;
-    await waitFor(p, "Tell DELA about your work");
+    await waitFor(p, "Tell Dela AI about your work");
     await dela(p).locator("#st-notes").fill(NOTES);
     await dela(p).locator("#st-draft").click();
     await waitFor(p, "Step 2 of 5", 15000);
@@ -308,7 +325,7 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await makeMember(FL5, "freelancer", "fl_free", "Uma Utc");
     await sql(`delete from start_progress where person_id = ${person(FL5)}; select 1`);
     s = await open(browser, FL5, "&tab=start", null, "Etc/UTC"); p = s.page;
-    await waitFor(p, "Tell DELA about your work");
+    await waitFor(p, "Tell Dela AI about your work");
     await dela(p).locator("#st-notes").fill(NOTES);
     await dela(p).locator("#st-draft").click();
     await waitFor(p, "Step 2 of 5", 15000);
@@ -322,10 +339,10 @@ const NOTES = "I have been a litigation paralegal for eight years at small firms
     await makeMember(FL4, "freelancer", "fl_free", "Pia Photo");
     await sql(`delete from start_progress where person_id = ${person(FL4)}; select 1`);
     s = await open(browser, FL4, "&tab=start"); p = s.page;
-    t = await waitFor(p, "Tell DELA about your work");
+    t = await waitFor(p, "Tell Dela AI about your work");
     await dela(p).locator("#st-photo").waitFor();
-    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("This photo comes from your Lawfecta listing."), "the photo on the listing is on the first screen with no click, and says where it comes from");
-    ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into DELA");
+    ok((await sr(p, "return r.querySelector('#st-photo-h').textContent")) === "Your photo" && t.includes("Your profile photo. Upload another photo") && !t.includes("Lawfecta listing"), "the photo on the listing is on the first screen with no click, and says where it comes from");
+    ok(await sr(p, "const i = r.querySelector('#st-photo img'); return !!i && i.src.includes('/listing-') && i.src.includes('.webp')"), "it is the listing's own picture, copied into Dela AI");
     ok(await sr(p, "const d = r.querySelector('#st-avatars-more'); return !!d && !d.open"), "the ready-made pictures are folded away while there is a photo");
     ok((await val(p, "#st-first")) === "Pia" && (await val(p, "#st-last")) === "Photo", "the name comes from the listing too");
     await dela(p).locator("#st-notes").fill(NOTES);

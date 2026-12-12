@@ -96,7 +96,7 @@ Deno.test("too little, or sensitive data, is stopped before the AI sees it", asy
   assertEquals((await call("GET", "/start", fl.token)).body.free_drafts_left, 1, "a refused text does not use the free draft");
 });
 
-Deno.test("the first draft is free, keeps only DELA's own list names, and writes a price only as cents", async () => {
+Deno.test("the first draft is free, keeps only Dela AI's own list names, and writes a price only as cents", async () => {
   const before = await usage(fl);
   const r = (await call("POST", "/start/draft", fl.token, { notes: NOTES })).body;
   assertEquals(r.ok, true, JSON.stringify(r));

@@ -1,5 +1,5 @@
 -- Step 109b tests: which files may be a source, the source picker (ranking, suggestions, pages), the record of the files
--- used (idempotent, append-only), the Sources card, DELA's area suggestion and the Library search.
+-- used (idempotent, append-only), the Sources card, Dela AI's area suggestion and the Library search.
 -- Run with tools/dbtest.sh. Leaves every switch and setting as it found them.
 \set ON_ERROR_STOP 1
 
@@ -57,6 +57,8 @@ begin
   f_pdf := t_lsfile(org, own, 'Visa matter intake checklist.pdf', 'pdf', 'ready', 'clear', 'matter_management', 'A blank form for a new visa matter.');
   f_docx := t_lsfile(org, own, 'Matter opening guide.docx', 'docx', 'ready', 'confirmed', 'matter_management', 'How we open a matter.');
   f_txt := t_lsfile(org, own, 'Old notes.txt', 'txt', 'ready', 'clear', 'matter_management', 'The quarterly zebra report notes.');
+  -- Step 113: every area starts on, so this firm turns Risk & compliance off itself
+  insert into library_org_areas (org_id, area_key, enabled, retired_at) values (org, 'risk_compliance', false, now());
   f_md := t_lsfile(org, own, 'Visa notes.md', 'md', 'ready', 'clear', 'matter_management', 'Notes about **visa** steps.');
   f_pct := t_lsfile(org, own, '100% done_list.txt', 'txt', 'ready', 'clear', 'matter_management', 'Done list.');
   f_held := t_lsfile(org, own, 'Held visa.pdf', 'pdf', 'held', 'flagged', 'matter_management', 'Held zebra text.');
@@ -190,7 +192,7 @@ begin
   perform dela_pb_draft_purge(pb2);
   perform t_ok(not exists (select 1 from playbooks where id = pb2) and not exists (select 1 from playbook_sources where playbook_id = pb2), 'purged with its sources');
 
-  -- ---------- DELA's area suggestion ----------
+  -- ---------- Dela AI's area suggestion ----------
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Suggest A', 'ls-a', own) returning id into pa;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pa, 1, '{"title":"Suggest A"}', own);
   perform t_ok(dela_pb_area_suggest(vw, 'attorney', pa, 'billing', 'r', null)->>'reason' = 'not_allowed', 'a reader cannot');
@@ -201,7 +203,7 @@ begin
   perform t_ok((select count(*) from audit_log where action = 'playbook_area_suggested' and object_id = pa::text) = 1, 'audit line');
   r := dela_pb_area_of(vw, pa);
   perform t_ok(r->>'area_reason' = 'Opens a matter. Second line' and r->'area_options' = '[]'::jsonb, 'the reason shows');
-  perform t_ok((dela_pb_area_suggest(ed, 'attorney', pa, 'billing', 'r2', null)->>'ok')::boolean, 'DELA may replace its own suggestion');
+  perform t_ok((dela_pb_area_suggest(ed, 'attorney', pa, 'billing', 'r2', null)->>'ok')::boolean, 'Dela AI may replace its own suggestion');
   select updated_at into t from playbooks where id = pa;
   perform dela_pb_area_set(ed, 'attorney', pa, 'client_intake', t);
   r := dela_pb_area_suggest(ed, 'attorney', pa, 'billing', 'late', null);
@@ -218,41 +220,41 @@ begin
   perform t_ok(dela_pb_area_suggest(ed, 'attorney', pm, 'client_intake', 'r', null)->>'reason' = 'manual_kept', 'never replaces a migrated area');
   insert into playbooks (org_id, title, request_id, created_by, status, approved_version, area_key, area_method) values (org, 'Approved AI', 'ls-ap', own, 'approved', 1, 'billing', 'ai') returning id into pap;
   r := dela_pb_area_suggest(ed, 'attorney', pap, null, 'unsure', array['client_intake']);
-  perform t_ok(r->>'area_key' = 'billing', 'an approved playbook keeps its area when DELA is unsure');
+  perform t_ok(r->>'area_key' = 'billing', 'an approved playbook keeps its area when Dela AI is unsure');
 
-  -- ---------- A person's change right after DELA's answer ----------
-  -- The page loaded (t0), DELA answered, then the person chose: the person's choice is saved, not refused as stale
+  -- ---------- A person's change right after Dela AI's answer ----------
+  -- The page loaded (t0), Dela AI answered, then the person chose: the person's choice is saved, not refused as stale
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 1', 'ls-r1', own) returning id into pr;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 1"}', own);
   select updated_at into t0 from playbooks where id = pr;
-  perform t_ok((dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null)->>'ok')::boolean, 'DELA answers');
+  perform t_ok((dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null)->>'ok')::boolean, 'Dela AI answers');
   r := dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0);
-  perform t_ok((r->>'ok')::boolean and r->>'area_key' = 'client_intake' and r->>'area_method' = 'manual', 'a manual choice after DELA''s answer is saved: ' || r::text);
-  perform t_ok(dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'late', null)->>'reason' = 'manual_kept', 'and DELA never replaces it');
-  -- Two DELA answers in a row (the draft's, then the member's ask) since the page loaded
+  perform t_ok((r->>'ok')::boolean and r->>'area_key' = 'client_intake' and r->>'area_method' = 'manual', 'a manual choice after Dela AI''s answer is saved: ' || r::text);
+  perform t_ok(dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'late', null)->>'reason' = 'manual_kept', 'and Dela AI never replaces it');
+  -- Two Dela AI answers in a row (the draft's, then the member's ask) since the page loaded
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 2', 'ls-r2', own) returning id into pr;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 2"}', own);
   select updated_at into t0 from playbooks where id = pr;
   perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
   perform dela_pb_area_suggest(ed, 'attorney', pr, 'client_intake', 'r2', null);
-  perform t_ok((dela_pb_area_set(ed, 'attorney', pr, 'matter_management', t0)->>'ok')::boolean, 'after two DELA answers in a row');
-  -- Another change before DELA's answer: still stale
+  perform t_ok((dela_pb_area_set(ed, 'attorney', pr, 'matter_management', t0)->>'ok')::boolean, 'after two Dela AI answers in a row');
+  -- Another change before Dela AI's answer: still stale
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 3', 'ls-r3', own) returning id into pr;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 3"}', own);
   select updated_at into t0 from playbooks where id = pr;
   update playbooks set title = 'Race 3 renamed', updated_at = clock_timestamp() where id = pr;
   perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
   r := dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0);
-  perform t_ok(r->>'reason' = 'stale' and r->>'area_key' = 'billing', 'a change by someone else before DELA''s answer keeps the stale check: ' || r::text);
-  -- Another change after DELA's answer: still stale
+  perform t_ok(r->>'reason' = 'stale' and r->>'area_key' = 'billing', 'a change by someone else before Dela AI''s answer keeps the stale check: ' || r::text);
+  -- Another change after Dela AI's answer: still stale
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 4', 'ls-r4', own) returning id into pr;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 4"}', own);
   select updated_at into t0 from playbooks where id = pr;
   perform dela_pb_area_suggest(ed, 'attorney', pr, 'billing', 'r', null);
   update playbooks set title = 'Race 4 renamed', updated_at = clock_timestamp() where id = pr;
-  perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0)->>'reason' = 'stale', 'a change after DELA''s answer keeps the stale check');
+  perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', t0)->>'reason' = 'stale', 'a change after Dela AI''s answer keeps the stale check');
   perform t_ok(dela_pb_area_set(ed, 'attorney', pr, 'client_intake', null)->>'reason' = 'stale', 'a manual change without the page''s time is stale');
-  -- A person's own earlier choice, then DELA cannot answer, then a second person's change from an old page: stale
+  -- A person's own earlier choice, then Dela AI cannot answer, then a second person's change from an old page: stale
   insert into playbooks (org_id, title, request_id, created_by) values (org, 'Race 5', 'ls-r5', own) returning id into pr;
   insert into playbook_versions (playbook_id, version, body, created_by) values (pr, 1, '{"title":"Race 5"}', own);
   select updated_at into t0 from playbooks where id = pr;
@@ -275,7 +277,7 @@ begin
     perform t_ok(dela_pb_file_texts_side(own, 'attorney', array[f_pdf]) is not null and dela_pb_file_texts_side(own, 'freelancer', array[f_pdf]) is null, 'an attorney''s file: attorney side only');
     perform t_ok(dela_pb_file_texts_side(other, 'attorney', array[f_pdf]) is null, 'another firm''s member reads nothing');
     perform t_ok(dela_lib_source_ok(ag, 'freelancer', org3, f_ag, 'matter_management'), 'the agency''s file may be a source on the freelancer side');
-    -- A file the agency saved from a job is never read by DELA's AI, on either side
+    -- A file the agency saved from a job is never read by Dela AI, on either side
     f_flag := t_lsfile(org3, ag, 'Agency job file.pdf', 'pdf', 'ready', 'clear', 'matter_management', 'Agency job text.', true, true);
     perform t_ok(dela_pb_file_texts_side(ag, 'freelancer', array[f_flag]) is null and dela_pb_file_texts_side(ag, 'attorney', array[f_flag]) is null, 'an agency''s job file: refused on both sides');
     raise exception using errcode = 'LS001', message = 'roll back the agency block';
@@ -409,7 +411,7 @@ begin
   perform t_ok(jsonb_array_length(dela_lib_sources(own, 'attorney', org, 'matter_management', '', '', 1)->'files') = least((r->>'total')::int, dela_int_setting('library.source_page', 10)), '"Find more in this area" still lists them');
   update settings set value = v_sugg where key = 'library.source_suggestions';
 
-  -- ---------- "Ask DELA to suggest an area": counted and recorded in one locked step ----------
+  -- ---------- "Ask Dela AI to suggest an area": counted and recorded in one locked step ----------
   select value into v_cap from settings where key = 'library.area_suggest_daily';
   update settings set value = '2' where key = 'library.area_suggest_daily';
   a1 := dela_lib_area_ask_start(ed, 'attorney', 'ask-1');
@@ -417,7 +419,7 @@ begin
   a2 := dela_lib_area_ask_start(ed, 'attorney', 'ask-1');
   perform t_ok((a2->>'again')::boolean and a2->>'id' = a1->>'id', 'the same request again is the same ask');
   perform t_ok((dela_lib_area_ask_start(ed, 'attorney', 'ask-2')->>'ok')::boolean, 'a second ask');
-  perform t_ok(dela_lib_area_ask_start(ed, 'attorney', 'ask-3')->>'reason' = 'area_suggest_limit', 'a started ask counts: the third is refused before DELA is asked');
+  perform t_ok(dela_lib_area_ask_start(ed, 'attorney', 'ask-3')->>'reason' = 'area_suggest_limit', 'a started ask counts: the third is refused before Dela AI is asked');
   perform t_ok((select count(*) from area_asks where person_id = ed) = 2, 'two rows');
   -- The end call and the state check are separate statements: a statement does not see its own function's update.
   a2 := dela_lib_area_ask_end((a1->>'id')::uuid, true);

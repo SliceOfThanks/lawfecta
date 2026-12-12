@@ -319,6 +319,6 @@ Deno.test("step 72: a step says where it comes from; code never trusts a label o
   // DELA's answer goes through the same rule
   const read = readDocAnswer({ document: { type: "sop", title: "T", roles, steps: [{ text: "Call the client. Check this: which number?", basis: "said" }, { text: "Log the call.", basis: "source" }] } });
   assertEquals(read.body!.steps.map((s) => s.basis), ["unknown", "source"]);
-  assert(RULES.includes('"proposed": it is your own suggestion') && RULES.includes("a step nobody stated is \"proposed\""), "DELA is told to label its own suggestions as such");
+  assert(RULES.includes('"proposed": it is your own suggestion') && RULES.includes("a step nobody stated is \"proposed\""), "Dela AI is told to label its own suggestions as such");
   assertEquals(gigPrereqs(doc, [2, 3]).map((x) => x.no), [1]);
 });

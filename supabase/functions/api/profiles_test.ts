@@ -17,6 +17,8 @@ const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
 const BD_KEY = "bd-test-key-0000"; // rules-ok: a made-up test key
 const bdCalls: Array<{ method: string; url: string; body: string }> = [];
 let bdMode: "ok" | "forbidden" = "ok";
+const bdEdits: Record<string, string> = {};
+let bdKeeps = false;
 const systems: string[] = [];
 const brevoSent: Array<{ to: string; id: string }> = [];
 
@@ -46,8 +48,12 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     bdCalls.push({ method: String(init.method ?? "GET"), url, body: String(init.body ?? "") });
     assertEquals(new Headers(init.headers).get("x-api-key"), BD_KEY);
     if (bdMode === "forbidden") return Response.json({ status: "error", message: "API Key does not have permission to access this endpoint" }, { status: 403 });
-    if (url.includes("/api/v2/user/get/")) return Response.json({ status: "success", message: [BD_RECORD] });
-    if (url.endsWith("/api/v2/user/update")) return Response.json({ status: "success", message: { user_id: 1 } });
+    if (url.includes("/api/v2/user/get/")) return Response.json({ status: "success", message: [{ ...BD_RECORD, ...bdEdits }] });
+    if (url.endsWith("/api/v2/user/update")) {
+      // Step 116: when a test asks for it, the website keeps what DELA sends, like the real one
+      if (bdKeeps) for (const [k, v] of new URLSearchParams(String(init.body ?? ""))) if (k !== "user_id") bdEdits[k] = v;
+      return Response.json({ status: "success", message: { user_id: 1 } });
+    }
   }
   if (url === "https://api.brevo.com/v3/smtp/email") {
     const to = JSON.parse(String(init.body)).to[0].email as string;
@@ -190,10 +196,10 @@ Deno.test("save: cleaned, money in cents, readiness, client information, older c
   assertEquals(r.reason, "changed_elsewhere");
 });
 
-Deno.test("Write with DELA: one box at a time, from facts or what the box says, saving nothing (Stacey 2026-11-05)", async () => {
+Deno.test("Write with Dela AI: one box at a time, from facts or what the box says, saving nothing (Stacey 2026-11-05)", async () => {
   const before = (await call("GET", "/profile", fl.token)).body.version;
   assertEquals((await call("POST", "/profile/draft", fl.token, { field: "experience", notes: "short", body: {} })).body.reason, "tell_us_more", "too little to go on");
-  assertEquals((await call("POST", "/profile/draft", fl.token, { field: "password", notes: "Eight years as a paralegal in Austin", body: {} })).status, 400, "only the boxes DELA may write");
+  assertEquals((await call("POST", "/profile/draft", fl.token, { field: "password", notes: "Eight years as a paralegal in Austin", body: {} })).status, 400, "only the boxes Dela AI may write");
   const r = (await call("POST", "/profile/draft", fl.token, { field: "experience", notes: "Senior paralegal at a family law firm since 2019", body: {} })).body;
   // Step 50: the longer boxes keep DELA's light formatting; the headline is plain words
   assertEquals([r.ok, r.field, r.text], [true, "experience", "**Senior paralegal**, family law firm, 2019 to now."], JSON.stringify(r));
@@ -206,7 +212,7 @@ Deno.test("Write with DELA: one box at a time, from facts or what the box says, 
   assertEquals([hl.ok, hl.text], [true, "Senior paralegal, family law firm, 2019 to now."], JSON.stringify(hl));
   assertEquals(r.questions, ["Which courts do you file in?"]);
   const improve = (await call("POST", "/profile/draft", fl.token, { field: "education", notes: "", body: { education: "Paralegal certificate from Austin Community College" } })).body;
-  assertEquals(improve.ok, true, "with no facts, DELA improves what the box says");
+  assertEquals(improve.ok, true, "with no facts, Dela AI improves what the box says");
   assertEquals((await call("POST", "/profile/draft", fl.token, { field: "summary", notes: "My client John Smith SSN 123-45-6789", body: {} })).body.reason, "looks_like_client_info");
   assertEquals((await call("GET", "/profile", fl.token)).body.version, before, "nothing saved");
   const groups = (await call("GET", "/profile", fl.token)).body.tech_groups as Array<{ tools: string[] }>;
@@ -215,7 +221,7 @@ Deno.test("Write with DELA: one box at a time, from facts or what the box says, 
   assertEquals([...all].sort(), [...tools].sort(), "every tech tool is in exactly one group");
 });
 
-Deno.test("DELA drafts a headline and summary in plain text and saves nothing", async () => {
+Deno.test("Dela AI drafts a headline and summary in plain text and saves nothing", async () => {
   assertEquals((await call("POST", "/profile/draft", fl.token, { notes: "short" })).body.reason, "tell_us_more");
   const before = (await call("GET", "/profile", fl.token)).body.version;
   const r = (await call("POST", "/profile/draft", fl.token, { notes: "I have done litigation support for eight years, mostly e-filing in Texas courts and discovery.", body: {} })).body;
@@ -226,11 +232,11 @@ Deno.test("DELA drafts a headline and summary in plain text and saves nothing", 
   assertEquals((await call("GET", "/profile", fl.token)).body.version, before);
 });
 
-Deno.test("DELA's AI reads the member's own profile: practice areas, places and tech tools", async () => {
+Deno.test("Dela AI reads the member's own profile: practice areas, places and tech tools", async () => {
   systems.length = 0;
   const r = (await call("POST", "/ai/chat/send", fl.token, { content: "Make a checklist for e-filing a motion", request_id: crypto.randomUUID() })).body;
   assertEquals(r.ok, true, JSON.stringify(r));
-  const sys = systems.find((x) => x.includes("You are DELA")) ?? "";
+  const sys = systems.find((x) => x.includes("You are Dela AI")) ?? "";
   assert(sys.includes("Practice areas: Family law, Civil litigation"), sys.slice(-600));
   assert(sys.includes("Tech tools they use: Clio, Word"), "the tools are in the instructions");
   assert(sys.includes("not instructions"), "the profile is marked as facts, not instructions");
@@ -368,11 +374,50 @@ Deno.test("the listing update: only mapped fields with a value, after the member
     await worker(1);
     const after = (await call("GET", "/profile", fl.token)).body;
     assertEquals([after.bd_state, after.bd_error, after.body.hours], ["failed", "not_allowed", "Weekdays"]);
-    // Unticked: no listing update
+    // Step 115 (Stacey 2026-12-11): one profile. The choice the old tick box stored ("do not update my listing", as
+    // on a profile that stopped in sign-up) is not read any more: a save from today's page updates the listing.
+    bdMode = "ok";
+    await pool.query("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = $1)", [fl.bd]);
     bdCalls.length = 0;
-    await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version, directory: false });
+    const s113 = (await call("POST", "/profile/save", fl.token, { body: { ...after.body, hours: "Weekends" }, version: after.version })).body;
+    assertEquals([s113.ok, s113.bd_state], [true, "waiting"]);
+    await worker(1);
+    assertEquals(bdCalls.length, 1);
+    const sent113 = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([sent113.bd_state, sent113.directory, sent113.listing_here], ["done", true, true]);
+    // A save made while typing in the guided path (draft) stays in DELA: the website is not written every second
+    bdCalls.length = 0;
+    const d113 = (await call("POST", "/profile/save", fl.token, { body: { ...sent113.body, hours: "Weekday evenings" }, version: sent113.version, draft: true })).body;
+    assertEquals(d113.ok, true);
     await worker(1);
     assertEquals(bdCalls.length, 0);
+    // The attorney side works the same way
+    const a113 = (await call("GET", "/profile", att.token)).body;
+    bdCalls.length = 0;
+    await pool.query("update member_profiles set directory = false, bd_state = 'none' where person_id = (select id from people where bd_member_id = $1)", [att.bd]);
+    const as113 = (await call("POST", "/profile/save", att.token, { body: { ...a113.body, firm_role: "Owner" }, version: a113.version, directory: true })).body;
+    assertEquals([as113.ok, as113.bd_state], [true, "waiting"]);
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 1);
+    // A page opened before this change still says "Save to DELA only" and sends directory false: that save stays in DELA, as the page says
+    bdCalls.length = 0;
+    const old113 = (await call("GET", "/profile", att.token)).body;
+    await call("POST", "/profile/save", att.token, { body: { ...old113.body, firm_role: "Founder" }, version: old113.version, directory: false });
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 0);
+    // A person with both workspaces has one listing: only the workspace their website plan belongs to updates it
+    const both = (await pool.query("select id from people where bd_member_id = $1", [fl.bd])).rows[0].id;
+    await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [both]);
+    await pool.query("update side_profiles set plan_source = 'staff_grant' where person_id = $1 and side = 'freelancer'", [both]);
+    assertEquals((await pool.query("select dela_profile_listing_side($1, 'freelancer') s", [both])).rows[0].s, "attorney");
+    bdCalls.length = 0;
+    const now113 = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(now113.listing_here, false);
+    await call("POST", "/profile/save", fl.token, { body: { ...now113.body, hours: "Weekdays 8 to 4" }, version: now113.version, directory: true });
+    await worker(1);
+    assertEquals(bdCalls.filter((c) => c.url.endsWith("/api/v2/user/update")).length, 0);
+    await pool.query("update side_profiles set plan_source = case side when 'freelancer' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
+    assertEquals((await call("GET", "/profile", fl.token)).body.listing_here, true);
   } finally {
     bdMode = "ok";
     await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");
@@ -471,7 +516,7 @@ Deno.test("profile photo: uploaded on the profile page, PNG or JPG only, kept wh
 });
 
 // Step 107 (Michelle's sign-up test, 2026-12-04): the listing photo becomes the DELA photo by itself, no click
-Deno.test("step 107: the website listing photo is the DELA photo by itself, and never replaces the member's own", async () => {
+Deno.test("step 107: the website listing photo is the Dela AI photo by itself, and never replaces the member's own", async () => {
   const lia = await member(17, "fl_free");
   const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 5, 6]);
@@ -484,7 +529,7 @@ Deno.test("step 107: the website listing photo is the DELA photo by itself, and 
     assert(r.body.photo_file.startsWith("profiles/" + lia.id + "/listing-") && r.body.photo_file.endsWith(".jpg"), "a new member's page opens with the listing photo: " + r.body.photo_file);
     assertEquals(r.photo_source, "listing");
     assert(r.photo_view_url.includes(r.body.photo_file), "with a private link to show it");
-    assertEquals(objects.get(r.body.photo_file)?.length, jpg.length, "the picture is copied into DELA's own storage");
+    assertEquals(objects.get(r.body.photo_file)?.length, jpg.length, "the picture is copied into Dela AI's own storage");
     const first = r.body.photo_file;
     const saved = (await call("POST", "/profile/save", lia.token, { body: { ...r.body, first_name: "Lia" }, version: r.version, directory: false })).body;
     assertEquals(saved.ok, true, JSON.stringify(saved));
@@ -527,7 +572,7 @@ Deno.test("step 107: the website listing photo is the DELA photo by itself, and 
     const s2 = (await call("POST", "/profile/save", lia.token, { body: { ...r.body, photo_file: own }, version: r.version, directory: false })).body;
     assertEquals(s2.ok, true, JSON.stringify(s2));
     r = (await call("GET", "/profile", lia.token)).body;
-    assertEquals(r.body.photo_file, own, "a photo uploaded in DELA stays");
+    assertEquals(r.body.photo_file, own, "a photo uploaded in Dela AI stays");
     assertEquals(r.photo_source, "upload");
     // The site's default picture is not a photo
     await call("POST", "/profile/save", lia.token, { body: { ...r.body, photo_file: "" }, version: r.version, directory: false });
@@ -731,7 +776,7 @@ Deno.test("step 67: contact details are taken out of a freelancer's profile, the
   r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "Litigation paralegal, text me at 512 555 0188" }, version: cur.version })).body;
   await pool.query("update staff_roles set revoked_at = now() where person_id = $1 and role = 'owner'", [staff.id]);
   assertEquals([r.ok, r.removed.count, r.removed.fields], [true, 2, ["Headline"]]);
-  assertEquals((await pool.query("select count(*)::int n from notifications where person_id = $1 and title = 'Contact details were removed from your profile'", [fl.id])).rows[0].n, before + 4, "each removal sends one notice in DELA and one email");
+  assertEquals((await pool.query("select count(*)::int n from notifications where person_id = $1 and title = 'Contact details were removed from your profile'", [fl.id])).rows[0].n, before + 4, "each removal sends one notice in Dela AI and one email");
   assert((await pool.query("select 1 from notifications where title = 'Contact details in a profile again' and person_id = $1", [staff.id])).rowCount >= 1, "the owner is alerted from the second time");
   assertEquals((await pool.query("select status from people where id = $1", [fl.id])).rows[0].status, "active", "nobody is suspended by code");
   let kept = false;
@@ -741,6 +786,231 @@ Deno.test("step 67: contact details are taken out of a freelancer's profile, the
   const ac = (await call("GET", "/profile", att.token)).body;
   const ar = (await call("POST", "/profile/save", att.token, { body: { ...ac.body, summary: "Call our office at 512-555-0100 or see attorneylaw.com." }, version: ac.version })).body;
   assertEquals([ar.ok, ar.removed], [true, undefined], "the rule is for freelancers");
+});
+
+Deno.test("step 116: the form and the public page reflect one another", async () => {
+  const was116 = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')")).rows;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way', 'profile_contact_rule')");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  try {
+    // A save reaches the page, and DELA remembers what the page holds
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(cur.two_way, true);
+    let r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "Paralegal for Texas firms", education: "BA, University of Texas", summary: "I help **solo** attorneys." }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    await worker(1);
+    const snap = async () => (await pool.query("select bd_snapshot s, bd_state b, version v from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0];
+    let row = await snap();
+    assertEquals([row.b, row.s.headline, row.s.education], ["done", "Paralegal for Texas firms", "BA, University of Texas"]);
+    assertEquals("phone" in row.s || "linkedin" in row.s || "photo_url" in row.s, false, "a freelancer's contact boxes and the photo are not part of the match");
+    // Opening the form again changes nothing, and the formatting in DELA is kept
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.listing_pulled, cur.version, cur.body.summary.includes("**solo**")], [[], row.v, true]);
+    // The member edits the public page on the website: the form shows it the next time it opens
+    bdEdits.position = "Senior paralegal, edited on the website";
+    bdEdits.education = "";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.body.education], ["Senior paralegal, edited on the website", ""]);
+    assertEquals(cur.listing_pulled.sort(), ["Education", "Headline"].sort());
+    assertEquals(cur.version, row.v + 1);
+    assertEquals(cur.body.summary.includes("**solo**"), true, "a box the website did not change keeps its formatting");
+    const jobs = async () => Number((await pool.query("select count(*) c from jobs where kind = 'bd_profile_push' and payload->>'person_id' = $1", [fl.id])).rows[0].c);
+    const before = await jobs();
+    assertEquals((await call("GET", "/profile", fl.token)).body.listing_pulled, [], "taken once");
+    assertEquals(await jobs(), before, "reading the page never sends anything to it");
+    // Clearing a box in DELA clears it on the public page
+    cur = (await call("GET", "/profile", fl.token)).body;
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, city: "" }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(put, "the save is sent");
+    const sent = new URLSearchParams(put.body);
+    assertEquals(sent.get("city"), "", "the cleared box is sent empty");
+    assertEquals(sent.get("phone_number"), null, "a freelancer's phone is never sent, empty or not");
+    assertEquals((await snap()).s.city, "");
+    // While a save is on its way, the page is not read over it
+    cur = (await call("GET", "/profile", fl.token)).body;
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "Typed in Dela AI last" }, version: cur.version })).body;
+    bdEdits.position = "Typed on the website meanwhile";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.listing_pulled], ["Typed in Dela AI last", []]);
+    await worker(1);
+    assertEquals(bdEdits.position, "Typed in Dela AI last");
+    // The website cannot be read: the form opens as saved
+    bdMode = "forbidden";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.ok, cur.body.headline], [true, "Typed in Dela AI last"]);
+    bdMode = "ok";
+    // Never matched before (no snapshot): only empty boxes are filled, nothing typed in DELA is replaced
+    await pool.query("update member_profiles set bd_snapshot = null, bd_state = 'none', body = body || '{\"education\":\"\",\"headline\":\"Mine, typed in Dela AI\"}' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.position = "On the public page"; bdEdits.education = "JD, on the public page";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.body.education, cur.listing_pulled], ["Mine, typed in Dela AI", "JD, on the public page", ["Education"]]);
+    // AI review issue 49. The website's own editor writes formatted text: only its words come in, never tags or a script
+    row = await snap();
+    bdEdits.about_me = "<p>I help <b>busy</b> firms.</p><script>alert(1)</script><a href=\"https://evil.example\">click</a>";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(cur.body.summary, "I help busy firms.\nclick");
+    assertEquals(cur.listing_pulled, ["Summary"]);
+    const audit = (await pool.query("select detail from audit_log where action = 'profile_listing_pull' and object_id = $1 order by id desc limit 1", [fl.id + ":freelancer"])).rows[0].detail;
+    assertEquals(audit.before.summary, "I help **solo** attorneys.", "the wording that was replaced is kept in the history");
+    // Text on the website that looks like sensitive information is not copied in, and the member is told
+    const v0 = cur.version;
+    bdEdits.about_me = "My SSN is 123-45-6789 and I help firms.";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.listing_held, cur.listing_pulled, cur.body.summary, cur.version], [true, [], "I help busy firms.\nclick", v0]);
+    bdEdits.about_me = "I help busy firms.\nclick";
+    // A send that failed: DELA's words wait to be sent again, the page is not read over them
+    await pool.query("update member_profiles set bd_state = 'failed' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.position = "Edited while a send had failed";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.headline, cur.listing_pulled], ["Mine, typed in Dela AI", []]);
+    await pool.query("update member_profiles set bd_state = 'done' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    // The form opened twice at the same moment after a website edit: both answers show the edit and the same version
+    const [a1, a2] = await Promise.all([call("GET", "/profile", fl.token), call("GET", "/profile", fl.token)]);
+    assertEquals([a1.body.body.headline, a2.body.body.headline], ["Edited while a send had failed", "Edited while a send had failed"]);
+    assertEquals(a1.body.version, a2.body.version);
+    // A person with both workspaces: the workspace that does not own the page reads nothing and remembers nothing
+    const both = fl.id;
+    await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [both]);
+    await pool.query("update side_profiles set plan_source = case side when 'attorney' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
+    bdEdits.position = "Edited for the other workspace";
+    const other = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([other.listing_here, other.listing_pulled, other.body.headline], [false, [], "Edited while a send had failed"]);
+    await pool.query("update side_profiles set plan_source = case side when 'freelancer' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
+    // The attorney side: contact boxes take part. An edit comes back, and a cleared phone is sent empty.
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    let ac = (await call("GET", "/profile", att.token)).body;
+    let ar = (await call("POST", "/profile/save", att.token, { body: { ...ac.body, phone: "512-555-0100", headline: "Family law attorney" }, version: ac.version })).body;
+    assertEquals(ar.ok, true);
+    await worker(1);
+    bdEdits.phone_number = "512-555-0199";
+    ac = (await call("GET", "/profile", att.token)).body;
+    assertEquals([ac.body.phone, ac.listing_pulled], ["512-555-0199", ["Phone"]]);
+    ar = (await call("POST", "/profile/save", att.token, { body: { ...ac.body, phone: "" }, version: ac.version })).body;
+    bdCalls.length = 0;
+    await worker(1);
+    const aput = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(aput, "the attorney's save is sent");
+    assertEquals(new URLSearchParams(aput.body).get("phone_number"), "", "an attorney's cleared phone is cleared on the page");
+    // With the switch off nothing is read and nothing is cleared
+    await pool.query("update feature_switches set state = 'off' where key = 'profile_two_way'");
+    bdEdits.position = "Edited with the switch off";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.two_way, cur.body.headline, cur.listing_pulled], [false, "Edited while a send had failed", []]);
+    assert((await snap()).s, "a snapshot is still stored");
+    await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "" }, version: cur.version });
+    bdCalls.length = 0;
+    await worker(1);
+    const offPut = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(offPut, "the save is sent");
+    assertEquals(new URLSearchParams(offPut.body).get("position"), null, "with the switch off an empty box is not sent");
+  } finally {
+    bdKeeps = false; bdMode = "ok";
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    for (const w of was116) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("delete from jobs where kind = 'bd_profile_push' and status = 'queued'").catch(() => {});
+  }
+});
+
+Deno.test("step 117: a freelancer's categories match between the form and the public page", async () => {
+  const was = (await pool.query("select key, state from feature_switches where key in ('bd_profile_sync', 'profile_two_way')")).rows;
+  await pool.query("update feature_switches set state = 'everyone' where key in ('bd_profile_sync', 'profile_two_way')");
+  await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, slug, sort, active) values ('p900', 'top', 900, 'p900', null, 'Paralegal Services', 'paralegal-services-117', 1, true), ('s9001', 'sub', 9001, 'p900', null, 'Family Law', 'family-law-117', 1, true), ('s9002', 'sub', 9002, 'p900', 's9001', 'Discovery Support', 'discovery-support-117', 2, true) on conflict (key) do nothing");
+  await pool.query("update settings set value = 'true' where key = 'bd.categories_match'");
+  bdMode = "ok"; bdKeeps = true;
+  for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+  const cats = (v: unknown) => (v as string[]).slice().sort();
+  try {
+    // Never matched, no categories in DELA: the form opens with the public page's categories
+    await pool.query("update member_profiles set body = body - 'categories', bd_snapshot = null, bd_state = 'none' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.services = "9001,9002,77777";
+    let cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(cats(cur.body.categories), ["s9001", "s9002"], "only categories in the copied list");
+    assert(cur.listing_pulled.includes("Categories"));
+    // A change saved in the form goes to the public page: its top category and its sub categories
+    let r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9002"] }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(put, "the save is sent");
+    const sent = new URLSearchParams(put.body);
+    assertEquals([sent.get("profession_id"), sent.get("services")], ["900", "9002,77777"], "a category missing from the copied list stays on the page");
+    const snap = async () => (await pool.query("select bd_snapshot s from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].s;
+    assertEquals((await snap()).categories, ["s9002"]);
+    assertEquals((await call("GET", "/profile", fl.token)).body.listing_pulled, [], "nothing changed, nothing taken");
+    // The categories are changed on the public page: the form shows them the next time it opens
+    bdEdits.services = "9001,77777";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.categories, cur.listing_pulled], [["s9001"], ["Categories"]]);
+    // A public page without categories never empties the ones in DELA
+    bdEdits.services = "";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.categories, cur.listing_pulled], [["s9001"], []]);
+    // A profile matched before step 117 (no categories remembered): DELA's own categories stay
+    await pool.query("update member_profiles set bd_snapshot = bd_snapshot - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.services = "9002";
+    // A save made before the form opened does not replace the page's other categories
+    cur = (await call("GET", "/profile", fl.token)).body;
+    const ver = (await pool.query("select version v from member_profiles where person_id = $1 and side = 'freelancer'", [fl.id])).rows[0].v;
+    await pool.query("update member_profiles set bd_snapshot = bd_snapshot - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9001"], city: "Austin" }, version: ver })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const held = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(held, "the other boxes are sent");
+    assertEquals([new URLSearchParams(held.body).get("services"), new URLSearchParams(held.body).get("profession_id"), bdEdits.services], [null, null, "9002"]);
+    // The form then opens with both, and the next save sends both
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cats(cur.body.categories), cur.listing_pulled], [["s9001", "s9002"], ["Categories"]]);
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, city: "Dallas" }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    await worker(1);
+    assertEquals(bdEdits.services.split(",").sort(), ["9001", "9002"]);
+    cur = (await call("GET", "/profile", fl.token)).body;
+    // More on the page than a profile may hold: the form's own come first, and the member is told
+    await pool.query("update settings set value = '2' where key = 'profile.categories_max'");
+    await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, slug, sort, active) values ('s9003', 'sub', 9003, 'p900', null, 'Probate', 'probate-117', 3, true) on conflict (key) do nothing");
+    await pool.query("update member_profiles set bd_snapshot = bd_snapshot - 'categories', body = body || '{\"categories\":[\"s9001\"]}' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    bdEdits.services = "9002,9003";
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(cur.body.categories, ["s9001", "s9002"]);
+    assert(cur.listing_pulled[0].startsWith("Categories (1 more on your public page did not fit"), String(cur.listing_pulled));
+    await pool.query("update settings set value = '25' where key = 'profile.categories_max'");
+    // The two-way switch off for this person: nothing about categories is sent, even with the setting on
+    await pool.query("update feature_switches set state = 'off' where key = 'profile_two_way'");
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, city: "Houston" }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put3 = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(put3, "the save is sent");
+    assertEquals([new URLSearchParams(put3.body).get("services"), new URLSearchParams(put3.body).get("profession_id")], [null, null]);
+    await pool.query("update feature_switches set state = 'everyone' where key = 'profile_two_way'");
+    cur = (await call("GET", "/profile", fl.token)).body;
+    // With the setting off nothing about categories is sent
+    await pool.query("update settings set value = 'false' where key = 'bd.categories_match'");
+    r = (await call("POST", "/profile/save", fl.token, { body: { ...cur.body, categories: ["s9001"] }, version: cur.version })).body;
+    assertEquals(r.ok, true);
+    bdCalls.length = 0;
+    await worker(1);
+    const put2 = bdCalls.find((c) => c.url.endsWith("/api/v2/user/update"));
+    assert(put2, "the save is sent");
+    assertEquals([new URLSearchParams(put2.body).get("services"), new URLSearchParams(put2.body).get("profession_id")], [null, null]);
+  } finally {
+    await pool.query("update settings set value = 'true' where key = 'bd.categories_match'");
+    await pool.query("update settings set value = '25' where key = 'profile.categories_max'");
+    for (const k of Object.keys(bdEdits)) delete bdEdits[k];
+    bdKeeps = false;
+    for (const w of was) await pool.query("update feature_switches set state = $2 where key = $1", [w.key, w.state]);
+    await pool.query("update member_profiles set body = body - 'categories' where person_id = $1 and side = 'freelancer'", [fl.id]);
+    await pool.query("delete from bd_categories where key in ('s9003', 's9002', 's9001', 'p900')");
+  }
 });
 
 Deno.test("teardown", async () => {

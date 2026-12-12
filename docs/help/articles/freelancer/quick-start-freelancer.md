@@ -12,7 +12,7 @@ summary: Five steps that take you from a new account to your first paid job: com
 The five things to do in your first week, in order, and where each one lives.
 
 ## What it is
-A short path through DELA for a new freelancer. When all five are done you are **match-ready**: attorneys can find you, and DELA shows you gigs that fit.
+A short path through Dela AI for a new freelancer. When all five are done you are **match-ready**: attorneys can find you, and Dela AI shows you gigs that fit.
 
 [[flow: Complete your profile > LinkedIn check > Confirm availability > Send a proposal > Set up payouts]]
 
@@ -20,7 +20,7 @@ A short path through DELA for a new freelancer. When all five are done you are *
 Attorneys only see match-ready freelancers. These steps get you in front of them.
 
 ## How to use it
-1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. DELA can draft them from a few lines, your LinkedIn About or a resume.
+1. **Complete your profile.** Open **Profile** and fill in the required items: headline, summary, services with prices, experience, software, time zone and hours. Dela AI can draft them from a few lines, your LinkedIn About or a resume.
 ![Your Profile](shot:quick-start-freelancer/1.png)
 2. **Pass the LinkedIn check.** Add your LinkedIn address. The Lawfecta Team checks the name matches.
 3. **Confirm availability.** Say you are available. You confirm again every {num:profile.availability_reconfirm_days} days to stay in matches.
@@ -44,6 +44,6 @@ You are match-ready, your first proposal is out, and payouts are ready before yo
 - **"You are not match-ready yet":** your Profile lists exactly what is missing.
 
 ## Related
-- [What DELA is](help:what-is-dela)
+- [What Dela AI is](help:what-is-dela)
 - [Fees, minimums and refunds](help:fees-minimums-refunds)
 - [Agreements and signing](help:agreements-and-signing)

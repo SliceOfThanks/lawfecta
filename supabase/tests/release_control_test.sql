@@ -97,7 +97,7 @@ begin
   r := dela_release_approve_coded(owner_id, c, 'push', 'Control-Pass-2026', null, false);
   perform dela_release_claim(c, r->>'nonce');
   perform dela_release_finish(c, false, 'migration error');
-  perform t_ok(exists (select 1 from notifications where title = 'DELA rc-3 did not go live'), 'failed push alert');
+  perform t_ok(exists (select 1 from notifications where title = 'Dela AI rc-3 did not go live'), 'failed push alert');
   perform t_ok(not exists (select 1 from jobs where kind = 'send_sms' and payload->>'text' like '%rc-3%'), 'no text when text alerts are off');
   update settings set value = 'true' where key = 'alerts.sms';
 

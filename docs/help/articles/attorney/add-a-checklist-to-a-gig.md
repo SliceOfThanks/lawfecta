@@ -7,10 +7,10 @@ kind: article
 switch: library_checklists
 screen: projects
 sort: 7
-summary: Attach a Library checklist to a gig, choose which items the freelancer does, let DELA suggest milestones from them, and follow the freelancer's progress on the job.
+summary: Attach a Library checklist to a gig, choose which items the freelancer does, let Dela AI suggest milestones from them, and follow the freelancer's progress on the job.
 ---
 ## What this guide covers
-How to attach a checklist while you draft a gig, split its items between the freelancer and your firm, let DELA group the freelancer's items into milestones, and follow the progress once the job starts.
+How to attach a checklist while you draft a gig, split its items between the freelancer and your firm, let Dela AI group the freelancer's items into milestones, and follow the progress once the job starts.
 
 ## What it is
 The **Checklist for this gig** card sits on the gig draft, under **Budget, deadline and milestones**. You attach a checklist from your **Library**, then choose for each item **Freelancer does this** or **Stays with the firm**.
@@ -19,14 +19,14 @@ When you and the freelancer both sign, the checklist as it is then is saved with
 
 ## Why you would use it
 - The freelancer knows exactly what is in their scope, item by item.
-- DELA turns the items into milestones around a deliverable or handoff, so you do not have to.
+- Dela AI turns the items into milestones around a deliverable or handoff, so you do not have to.
 - You see progress by milestone without asking.
 
 ## How to use it
 1. **Open the gig draft:** in **Projects**, open the gig. Scroll to the **Checklist for this gig** card, under **Budget, deadline and milestones**.
 2. **Attach a checklist:** click **Use the checklist linked to this playbook** if the gig's SOP has one, or click **Choose a checklist from the Library**, pick it in the **Checklist** list and click **Attach checklist**.
 3. **Choose who does each item:** for each item, choose **Freelancer does this** or **Stays with the firm**. An Attorney only item always stays with the firm. The card shows how many items are for the freelancer.
-4. **Let DELA suggest milestones:** click **✦ Suggest milestones from the checklist**. DELA groups the freelancer's items into milestones and shows each milestone with its items under **Suggested milestones**.
+4. **Let Dela AI suggest milestones:** click **✦ Suggest milestones from the checklist**. Dela AI groups the freelancer's items into milestones and shows each milestone with its items under **Suggested milestones**.
 5. **Move items:** to put an item under another milestone, choose it in that item's **Move to** list.
 6. **Use them:** click **Use these milestones**. The milestones go into **Milestones (private)**, each item is kept under its milestone, and the gig is saved. Click **Dismiss** to keep your own milestones instead.
 7. **Post the gig:** click **Post the gig** as usual.
@@ -46,15 +46,15 @@ The job's **Checklist** card shows each milestone with its items and progress, a
 ## Rules and common mistakes
 - A gig with a checklist needs at least one item for the freelancer before it can be posted. Choose one, or click **Remove checklist**. Once the gig is posted, at least one item stays with the freelancer; you can still remove the whole checklist until both of you sign.
 - If a milestone of the job is canceled, its items show under **Not under a milestone** on the job's **Checklist** card.
-- **Suggest milestones from the checklist** uses DELA actions on Lawfecta's AI, the same as DELA's gig draft, and none on your own AI key. Only the freelancer's items are sent to the AI.
+- **Suggest milestones from the checklist** uses Dela AI actions on Lawfecta's AI, the same as Dela AI's gig draft, and none on your own AI key. Only the freelancer's items are sent to the AI.
 - After both signatures the checklist on the job is fixed. Edit the Library checklist for your next gigs.
 - A checklist never holds up payment: an open item is a warning on the submission, never a block.
-- Never put sensitive data in a checklist. See [What never goes in DELA](help:sensitive-data).
+- Never put sensitive data in a checklist. See [What never goes in Dela AI](help:sensitive-data).
 
 ## If something goes wrong
 - **"Choose at least one checklist item for the freelancer, or remove the checklist...":** set at least one item to **Freelancer does this**, then click **Post the gig** again. On a posted gig, keep at least one item with the freelancer, or click **Remove checklist**.
 - **"Someone changed this a moment ago":** the card was changed in another tab or by a colleague. It shows the saved choices again; make your change again.
-- **DELA could not suggest milestones:** nothing changed. Try again, or type your milestones in **Milestones (private)**.
+- **Dela AI could not suggest milestones:** nothing changed. Try again, or type your milestones in **Milestones (private)**.
 - **Your Library has no approved checklist yet:** write one first. See [Write a checklist and link it to an SOP](help:write-a-checklist-and-link-it-to-an-sop).
 
 ## Related

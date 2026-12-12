@@ -429,7 +429,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   add("sections", "Every required section is filled in", missing.length > 0, "Missing: " + missing.join(", ") + ".", "ai");
   // Questions the attorney skipped
   const skipped = [...new Set([...c.skipped, ...b.skipped])];
-  add("skipped", "The process questions are answered", skipped.length > 0, "You skipped: " + skipped.join(", ") + ". DELA left these parts general; add them for a better document.", "");
+  add("skipped", "The process questions are answered", skipped.length > 0, "You skipped: " + skipped.join(", ") + ". Dela AI left these parts general; add them for a better document.", "");
   const text = docText(b);
   const vague = vagueWords(text);
   add("vague", "No vague words without a value", vague.length > 0, "Found: " + vague.map((w) => "\"" + w + "\"").join(", ") + ". Say exactly what and when.", "ai");
@@ -459,7 +459,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     // Step 102: any "[Add ... path ...]" wording counts, not only the one exact placeholder (check 44: "[Add the Clio Manage
     // menu path in your system]" passed), and a help center's home page is not a path
     const noPath = b.steps.map((st, i) => (PATH_PLACEHOLDER.test(st.menu_path) || PATH_PLACEHOLDER.test(st.text) || helpHomePath(st.menu_path) ? i + 1 : 0)).filter(Boolean);
-    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". DELA never invents one.", "", "attention", noPath);
+    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". Dela AI never invents one.", "", "attention", noPath);
     // Step 102: what each step hands on, where the next step belongs to someone else (an SOP; a workflow has its own check)
     if (b.type === "sop") {
       const noHand = b.steps.map((st, i) => (i < b.steps.length - 1 && st.role && b.steps[i + 1].role && st.role !== b.steps[i + 1].role && !st.handoff.trim() ? i + 1 : 0)).filter(Boolean);
@@ -493,7 +493,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
   const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
-    [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. DELA copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
+    [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. Dela AI copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
   const stale = [...b.steps.map((x) => x.rule), b.timing_rule].filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
   // KPIs (workflows)
@@ -514,7 +514,7 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     if (noCap.length) items[items.length - 1].images = noCap.map((x) => x.id);
     const unchecked = placed.filter((x) => !c.images?.[x.id]?.confirmed);
     add("image_checks", "Every image has a confirmed client-data check", unchecked.length > 0,
-      unchecked.map((x) => x.where + " image has no client-data check" + (c.images?.[x.id]?.held ? " (DELA's check thinks it may show client information)" : "") + ".").join(" "), "image", "blocking");
+      unchecked.map((x) => x.where + " image has no client-data check" + (c.images?.[x.id]?.held ? " (Dela AI's check thinks it may show client information)" : "") + ".").join(" "), "image", "blocking");
     if (unchecked.length) items[items.length - 1].images = unchecked.map((x) => x.id);
     const per = c.imagesPerSlot ?? 3;
     const slots = new Map<string, number>();
@@ -730,7 +730,7 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   return out;
 }
 
-const footerText = (m: DocMeta) => `${m.firm ? m.firm + " | " : ""}${m.doc_id ? m.doc_id + " | " : ""}Version ${m.version}${approved(m) ? "" : " | " + DRAFT_BANNER} | Exported ${m.date} from Lawfecta DELA`;
+const footerText = (m: DocMeta) => `${m.firm ? m.firm + " | " : ""}${m.doc_id ? m.doc_id + " | " : ""}Version ${m.version}${approved(m) ? "" : " | " + DRAFT_BANNER} | Exported ${m.date} from Lawfecta Dela AI`;
 const NOT_SET = "Not filled in yet";
 
 export function docToMarkdown(b: DocBody, m: DocMeta): string {
@@ -902,7 +902,7 @@ export function docToDocx(b: DocBody, m: DocMeta, imgs?: ExportImages): Uint8Arr
 
 export function docFileName(b: DocBody, m: DocMeta, ext: string): string {
   const t = (b.title || "Document").replace(/[^A-Za-z0-9 ._-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 70) || "Document";
-  return `DELA - ${m.doc_id ? m.doc_id + " " : ""}${t} - v${m.version} - ${m.date}.${ext}`;
+  return `Dela AI - ${m.doc_id ? m.doc_id + " " : ""}${t} - v${m.version} - ${m.date}.${ext}`;
 }
 
 // What changed between two versions, in plain words, for the change log

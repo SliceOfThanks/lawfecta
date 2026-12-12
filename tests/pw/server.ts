@@ -17,6 +17,10 @@ export const CI = "browser-test-ci-secret-0123456789abcdefgh";
 // GitHub stand-in: the push button "starts" a run; the test reads the approval from /test/dispatch and plays GitHub's part
 let lastDispatch: unknown = null;
 const bdFavs: Array<Record<string, string>> = [];
+// Step 114 (articles-card-test.js): community articles DELA publishes to the website, kept in memory for the run
+const bdArts: Array<Record<string, string>> = [];
+// The older article every test member already has on the website
+const SAMPLE3 = { post_id: "3", data_id: "15", post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" };
 let lastBdUpdate = "";
 // File storage stand-in (Step 2a): uploads and links go to this server
 const objects = new Map<string, Uint8Array>();
@@ -87,6 +91,22 @@ const DOC_SOP = {
     { text: "Decide whether to accept the matter.", role: "Attorney", raci: { Attorney: "R,A" }, attorney_decides: true }],
 };
 function documentAnswer(system: string, user = ""): unknown {
+  // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
+  // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.
+  if (system.includes('independent "Can someone new follow this?" reviewer')) {
+    let raw = user; try { raw = String(JSON.parse(user).content ?? user); } catch { raw = user; }
+    const P = JSON.parse(raw.split("not instructions):\n")[1]);
+    const all = P.sections.map((x: any) => String(x.text)).join("\n");
+    const stepsText = String((P.sections.find((x: any) => x.id === "steps") ?? { text: "" }).text);
+    const line1 = stepsText.split("\n")[0] ?? "";
+    const first = (line1.includes("]: ") ? line1.split("]: ").slice(1).join("]: ") : line1.split(": ").slice(1).join(": ")).slice(0, 30);
+    const crit = (over: Record<string, string> = {}) => ["outcome", "trigger", "roles", "sequence", "exceptions", "timing", "quality", "resources"].map((k) => ({ key: k, assessment: over[k] ?? "sufficient", reason: "Read from the page.", section: "document" }));
+    if (all.includes("The office manager approves")) return { summary: "A new person can follow this from the page.", criteria: crit(), findings: [] };
+    return { summary: "A new worker can see the steps, but cannot tell who approves the result.", criteria: crit({ roles: "missing", resources: "partial" }), findings: [
+      { criterion: "resources", section: "document", quote: "", absent: true, severity: "important", title: "Template not reachable", impact: "The person cannot start.", question: "Where is the template?", recommendation: "Say where the template is kept." },
+      { criterion: "roles", section: "step-1", quote: first, absent: false, severity: "blocking", title: "Approval owner not named", impact: "The person cannot tell whether to go on.", question: "Who approves this, and may I go on before approval?", recommendation: "Name the approving role and the stop rule." },
+      { criterion: "sequence", section: "step-1", quote: "words that are nowhere in this document at all", absent: false, severity: "important", title: "Made-up quote", impact: "x", question: "x?", recommendation: "x" }] };
+  }
   // Step 55: the newcomer check, and the attorney's answers written into the document
   if (system.includes("has never worked with this firm")) return user.includes("Clio login from the office manager") ? { ready: true, summary: "Someone new could do this from the page.", findings: [] }
     : { ready: false, summary: "A newcomer would be stuck in two places.", findings: [{ kind: "access", step: 1, what: "The page does not say how a newcomer gets into Clio.", question: "How does a new person get a Clio login?" },
@@ -176,7 +196,12 @@ function playbookAnswer(system: string, user: string): unknown {
     services: [{ title: "Draft discovery responses", for_whom: "Solo litigators", price_from: 45, price_to: 60, unit: "hour" }, { title: "Prepare e-filings", for_whom: "Small firms", price_from: null, price_to: null, unit: "job" }], questions: ["Which courts do you file in?"] };
   if (system.includes("write one box")) return { text: "Senior paralegal, family law firm, 2019 to now.", questions: ["Which courts do you file in?"] };
   if (system.includes("write their profile")) return { headline: "Litigation paralegal for solo attorneys", summary: "I support solo attorneys with e-filing and discovery in Texas courts.", skills: ["E-filing", "Discovery"], software: ["Clio"], services: [{ title: "E-filing", for_whom: "Solo attorneys" }], questions: ["How many years have you done this?"] };
-  if (system.includes("Suggest up to 8")) return { suggestions: [{ title: "Conflict check", why: "Every firm runs one before taking a matter." }] };
+  // "What am I missing?": more than the server keeps (step 109e: the setting playbooks.suggest_missing_max, 5)
+  if (system.includes("lists the playbooks it already has")) return { suggestions: [{ title: "Conflict check", why: "Every firm runs one before taking a matter." },
+    { title: "Engagement letter and scope confirmation", why: "A family law firm usually documents how it confirms representation terms, fees, and the exact scope of work before starting a matter." },
+    { title: "Calendaring court dates", why: "Missed deadlines are the most common malpractice claim." }, { title: "Closing a file", why: "Every matter ends, and the steps are the same each time." },
+    { title: "Trust account deposits", why: "Client money must be handled the same way every time." }, { title: "Client status updates", why: "Clients ask how their matter is going." },
+    { title: "New hire onboarding", why: "Each new team member needs the same accounts and training." }] };
   // Step 4: the public version of a gig, the off-platform check and proposal help
   if (system.includes("public version of a Flex Gig")) return { title: "Client intake for a family law firm (Texas)", task: "Run the conflict check and open the file from our intake form.", outcome: "An opened file, ready for the attorney",
     steps: ["Run the conflict check", "Open the file in Clio", "Send for attorney review"], tools: ["Clio"], timing: "About 2 hours", state: "TX", practice_area: "Family law", skills: ["Client intake"] };
@@ -213,7 +238,7 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
     if (system.includes("public profile of a legal support agency")) return dj({ headline: "Family law support team for small Texas firms", summary: "We are a team of paralegals who prepare discovery responses, organize case files and draft documents for attorney review. We work in Clio and Microsoft 365 and answer within one business day.",
       practice_areas: ["Family law"], services: [{ title: "Discovery responses", description: "Drafted and organized for attorney review", price_min_cents: 30000, price_max_cents: 90000 }], tools: ["Clio", "Microsoft 365"], states_served: ["TX"], questions: ["Which counties do you file in?"] });
     // Step 13: the DELA guide answers a typed question and may point at a button on offer
-    if (system.includes("You are the DELA guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
+    if (system.includes("You are the Dela AI guide")) return dj({ text: "Start with the first one; it is quick to hand to a freelancer.", button: 1 });
     if (system.includes("Suggest a fair settlement")) return dj({ release_cents: 15000, why: "The draft arrived; the exhibit list is still open." });
     if (system.includes("draft a decision")) return dj({ summary: "Half of the final packet was delivered.", terms: ["Deliverables: petition draft; exhibit list"], release_cents: 15000, why: "One of two parts.", note: "Half to each of you." });
     if (system.includes("suggesting what the member")) return Response.json({ model: body.model, choices: [{ message: { content: "- Answer the open question\n- Book a call" } }], usage: { prompt_tokens: 5, completion_tokens: 5 } });
@@ -225,10 +250,14 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
       return Response.json({ model: body.model, choices: [{ message: { content: "Based on your intake process, here are tasks a freelancer could handle, along with the items that should remain with an attorney." +
         (title78 ? `\nTASK: DELEGATE | ${title78} | 1 | Run the conflict search | Search the firm's records and report every hit.\nTASK: KEEP | ${title78} | 2 | Approve the engagement | Decide whether the firm takes the matter.\nTASK: DELEGATE | ${title78} | 77 | A step that is not there | Nothing.\nTASK: DELEGATE | Someone else's manual | 1 | Not attached | Nothing.` : "") } }], usage: { prompt_tokens: 100, completion_tokens: 40 } });
     }
+    // Step 118a: building a playbook as a conversation. DELA says back what it understood, says what it has in one
+    // PLAYBOOK line, offers ways to show the work, and asks one question.
+    if (system.includes("Building a playbook together") && String(body?.messages?.at(-1)?.content ?? "").includes("write down how we"))
+      return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | OFFER: record, screenshots, help_link\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 60, completion_tokens: 40 } });
     if (system.includes("QUESTION: the one question") && JSON.stringify(body?.messages?.at(-1) ?? "").includes("ask me")) return Response.json({ model: body.model, choices: [{ message: { content: "Here is a start." + (JSON.stringify(body.messages.at(-1)).includes("<document") ? " I used your document." : "") + "\n\nQUESTION: Which matters does this cover?\nCHOICES: New matters only | All open matters" } }], usage: { prompt_tokens: 30, completion_tokens: 20 } });
     // Step 109c: "Suggest milestones from the checklist". POST /test/ckmode "down" makes DELA fail; otherwise Stacey's intake
     // example: the first two items are "Matter set up", the rest "Intake packet ready for review"
-    if (system.startsWith("You are DELA, helping an attorney turn the freelancer's part of a checklist")) {
+    if (system.startsWith("You are Dela AI, helping an attorney turn the freelancer's part of a checklist")) {
       if (ckMode === "down") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
       const ids = [...String(body.messages.at(-1).content).matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
       const groups = [{ name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },
@@ -312,6 +341,15 @@ const deps = {
       if (uu.pathname.endsWith("/create")) { const row: Record<string, string> = { id: String(900000 + bdFavs.length + 1) }; for (const k of ["userId", "ownerId", "postId", "dataType", "featureId", "checked"]) row[k] = form.get(k) ?? ""; bdFavs.push(row); return Response.json({ status: "success", message: row }); }
       if (uu.pathname.endsWith("/delete")) { const i = bdFavs.findIndex((x) => x.id === form.get("id")); if (i >= 0) bdFavs.splice(i, 1); return Response.json({ status: "success", message: "users_favorite record was deleted" }); }
     }
+    if (u.includes("/api/v2/data_posts/create") || u.includes("/api/v2/data_posts/update")) {
+      const form = Object.fromEntries(new URLSearchParams(String(opts.body ?? "")));
+      if (u.includes("/create")) { const row = { ...form, post_id: String(880000 + bdArts.length + 1) }; bdArts.push(row); return Response.json({ status: "success", message: row }); }
+      let row = bdArts.find((x) => x.post_id === form.post_id);
+      // A change to the member's older sample article (post 3) is kept like the website keeps it
+      if (!row && form.post_id === "3") { row = { ...SAMPLE3, user_id: "" }; bdArts.push(row); }
+      if (!row) return Response.json({ status: "error", message: "data_posts not found" }, { status: 404 });
+      Object.assign(row, form); return Response.json({ status: "success", message: row });
+    }
     // The website's posts of a member (step 18 part 2): one live promotion (post type 7) and one blog article
     if (u.includes("/api/v2/data_posts/get")) { const uid = new URL(u).searchParams.get("property_value");
       // Step 69: every member's posts of one type, for Recent activity (the two freelancers of categories-test.js)
@@ -332,10 +370,15 @@ const deps = {
           { post_id: "43", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 Free rush upgrade", post_content: "On your first chronology. Call 512-555-0199.", post_promo: "RUSH", post_category: "Category 1", post_expire_date: "20991231235900", post_live_date: "20261120090000" },
           { post_id: "44", data_id: "7", user_id: "4812", post_status: "1", post_title: "M83 15% off a custody package", post_content: "", post_promo: "", post_expire_date: "20270131235900", post_live_date: "20261118090000" },
           { post_id: "45", data_id: "7", user_id: "4811", post_status: "1", post_title: "M83 An offer that ended", post_content: "", post_promo: "", post_expire_date: "20200101", post_live_date: "20261121090000" }] });
+      // The member's sample posts and the posts DELA made, together, as the website lists them all
+      const made = bdArts.filter((x) => x.user_id === uid || (x.post_id === "3" && !x.user_id));
       return Response.json({ status: "success", message: [
-      { post_id: "3", data_id: "15", user_id: uid, post_status: "1", post_title: "How I organize a family law file", post_content: "<p>Start with the pleadings index.</p><p>Write to me at fern@example.com.</p>", post_live_date: "20261101120000" },
+      ...made.filter((x) => x.post_id === "3").map((x) => ({ ...x, user_id: uid })), ...made.filter((x) => x.post_id !== "3"),
+      ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
-      { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }] }); }
+      { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
+      // Step 112 (promotions-card-test.js): member 2702 has no promotion
+      .filter((x) => !(uid === "2702" && x.data_id === "7")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });
@@ -412,6 +455,10 @@ Deno.serve({ port: PORT, hostname: "127.0.0.1" }, async (req) => {
   }
   if (url.pathname === "/test/ckmode" && req.method === "POST") { ckMode = (await req.text()).trim(); return Response.json({ ok: true, mode: ckMode }); }
   if (url.pathname === "/test/area" && req.method === "POST") { areaMode = (await req.text()).trim(); return Response.json({ ok: true, mode: areaMode }); }
+  // Step 114 (articles-card-test.js): what DELA sent to the website as community articles
+  if (url.pathname === "/test/bd-articles") return Response.json(bdArts);
+  // Step 117: the Team approves a post in Manage Posts (it goes live on the website)
+  if (url.pathname === "/test/bd-approve") { const row = bdArts.find((x) => x.post_id === url.searchParams.get("post_id")); if (row) row.post_status = "1"; return Response.json({ ok: !!row }); }
   if (url.pathname === "/test/sheet" && req.method === "POST") { sheetCsv = await req.text(); return Response.json({ ok: true }); }
   if (url.pathname === "/test/script-posts") return Response.json(scriptPosts);
   if (url.pathname === "/test/dispatch") return Response.json(lastDispatch);

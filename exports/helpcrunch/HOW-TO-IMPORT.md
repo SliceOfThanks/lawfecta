@@ -1,6 +1,6 @@
-# How to add the DELA help articles to HelpCrunch
+# How to add the Dela AI help articles to HelpCrunch
 
-84 articles, in 15 new sections inside the 4 categories you already have. Prices and limits were filled in from DELA's settings on 2026-11-30.
+84 articles, in 15 new sections inside the 4 categories you already have. Prices and limits were filled in from Dela AI's settings on 2026-11-30.
 
 Open index.html in this folder (double-click it). It lists every category, section and article in order. Then, in HelpCrunch, Knowledge base, Articles:
 
