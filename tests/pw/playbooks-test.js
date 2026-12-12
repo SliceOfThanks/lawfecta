@@ -1045,7 +1045,7 @@ async function makeMember(bd, side, plan) {
           ok(bold11 === 1 && st.b && st.saved === "Saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says \"Saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
           await s.ctx.close();
           // Switch off: the old screen, with its row of tabs and no new header
-          await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
           s = await open9();
           st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), bar: !!r.querySelector("#ew-toolbar"), tabs: [].map.call(r.querySelectorAll(".dp-tabs [role=tab]"), (b) => b.textContent.replace(/ \(\d+\)/, "")).join("|") }));
           ok(!st.head && !st.bar && st.tabs === "Document|Chat|Suggested edits|Comments|Activity|Versions|Files", "with editor_workspace off the old screen shows, with its row of tabs: " + JSON.stringify(st));
