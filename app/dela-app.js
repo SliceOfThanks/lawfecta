@@ -19683,7 +19683,11 @@
       h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
       btn("• List", "Bulleted list", function () { run("insertUnorderedList"); }),
       btn("Link", "Link the chosen words", function () { var el = target(); if (!el || !el.classList.contains("rich")) { say("Choose the words to link in one of the longer text boxes first."); return; } if (fmtBar && fmtBar.openLink) fmtBar.openLink(); else say("Choose the words to link first."); }),
-      h("span", { class: "ew-tb-gap", "aria-hidden": "true" })),
+      h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
+      // Step 119g: the tools that open once the cursor is in a longer text box are named here from the start, so it is
+      // plain that headings, tables, pictures and videos can be added
+      fmtTools() ? ["Heading", "Table", "Picture", "Video"].map(function (w) { return btn(w, w + ": click in the text first", function () { say("Click in the text where the " + w.toLowerCase() + " should go first."); }, "later"); }) : null,
+      fmtTools() ? h("span", { class: "ew-tb-gap", "aria-hidden": "true" }) : null),
       h("span", { class: "ew-tb-undo" }, btn("Undo", "Undo", function () { run("undo"); })));
   }
   function drawDocument2() {
@@ -19843,8 +19847,21 @@
     lib2Decorate();
     // Nothing left beside the document (it all moved into the Ask DELA tabs): the page takes the width
     if (inPane) { var dg = libEl.querySelector(".dp-grid"); if (dg) dg.classList.toggle("solo", !side.firstChild); }
+    ewFit();
     rvAuto(false);
   }
+  // Step 119g: the "Ask Dela AI" card ends at the bottom of the screen wherever the page is scrolled to, so "Send" is
+  // always in view and the card itself never scrolls
+  function ewFit() {
+    var pane = libEl && libEl.querySelector("#ew-ask");
+    if (!pane) return;
+    if (pane.parentNode && pane.parentNode.classList.contains("narrow")) { pane.style.height = ""; return; }
+    var top = Math.max(pane.getBoundingClientRect().top, 12);
+    pane.style.height = Math.max(window.innerHeight - top - 12, 320) + "px";
+  }
+  window.addEventListener("scroll", ewFit, { passive: true });
+  window.addEventListener("resize", ewFit, { passive: true });
+  app.addEventListener("scroll", ewFit, { passive: true });
   // Leaving the browser tab: what was typed is kept on the server at once
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && dpOn() && lib.dp && lib.doc && tab === "library") dpKeep(); });
 
