@@ -7,6 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## The new Library is open to ALL members, 2026-12-12 (Stacey: "i want to release to everyone")
+- Switches library_areas, library_sources and library_checklists are on "everyone". The ChatGPT check was NOT run, on Stacey's word; retest and revision are on the roadmap for 2027 (docs/ROADMAP.md, "2027 review: the new Library").
+- library_areas was already on "everyone" when Claude looked on 2026-12-12 (set outside this chat); Claude set the other two.
+- Fix only what stops a member from using the Library; the rest waits for the 2027 review.
+
 ## Step 109e, 2026-12-11: four Library fixes, RELEASED 2026-12-12 behind library_areas (commit ec2ae6c, migrations 0297, 0298 and 0305, server function 225, GitHub Tests run 48900886324)
 - Stacey 2026-12-11, from screenshots of the bottom of the Library: (1) "Documents firms like yours often have" shows at most 5 (setting playbooks.suggest_missing_max); (2) each suggestion has "Start a draft", which opens the drafting page with "What would you like to document?" filled in; (3) "Library settings" invites people by email address or a copied link in place of the BD member ID box (table library_invites, functions dela_lib_*, routes /library/team, /library/invite, /library/invite/link, /library/invite/cancel, /library/invite/get, /library/invite/answer, /library/member/remove; settings library.invite_days 14 and library.invites_waiting_max 10); (4) "Recently deleted", "Recordings" and "What am I missing?" open one at a time, and the suggestions are remembered for the visit.
 - Brief docs/briefs/step-109e-library-fixes.md. Help: new "Invite someone to your Library" (wave 21), "Who can see and edit your Library" revised. Hand-off docs/handoff/release-step-109e-library-invites.md. Check file: steps D27 to D32 added to docs/tests/step-109-library-chatgpt-prompt.md.

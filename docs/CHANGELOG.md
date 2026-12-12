@@ -23,6 +23,27 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version steps 109a to 109e · The new Library is open to all attorneys
+For: attorneys (freelancers see the checklist inside a job they were hired for)
+Where: Live (www.lawfecta.co), for all members
+
+Summary: The new Library is now on for every attorney. It was shown only to the Lawfecta Team and test accounts until today.
+
+What is new:
+- Browse by area. The Library (https://www.lawfecta.co/dela?tab=library) has the tabs "Playbooks" and "Files", a "Browse by area" list on the left, and the views "Ready to use", "Drafts" and "Needs your review" with counts. One search box looks through playbooks and files.
+- Dela AI suggests the area and uses your files. When you start a playbook with "New playbook", Dela AI suggests its area, and under "Source files (optional)" you can pick up to three of your firm's files from that area for Dela AI to draft from. The playbook then lists them under "Sources".
+- Checklists. A checklist is a Library document you write once and reuse. You can link it to a playbook, run it on its own, and attach it to a gig: you choose which items the freelancer does and which stay with the firm, Dela AI suggests milestones from the freelancer's items, and the hired freelancer ticks items off inside the job while you see progress per milestone.
+- Invite people to your Library by email or by link, in "Library settings" at the bottom of the Library.
+- "What am I missing?" lists up to 5 suggestions, each with a "Start a draft" button.
+
+Things to know:
+- Your existing playbooks and files are all still there. Playbooks were placed in an area from their old category; any without one show under "Needs an area" for editors.
+- Later edits to a Library checklist apply to future gigs only. A job keeps the checklist it was signed with.
+- Seats per plan and the platform fee did not change.
+- Never put sensitive data in Dela AI: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to it from your firm's own storage instead.
+
+Help Center: "Find your way around the Library", "Draft from your firm's files", "Write a checklist and link it to an SOP" and "Invite someone to your Library", in Dela AI's Help Center at https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-12 · Version step 109e · Library: invite people by email or link, start a draft from Dela AI's suggestions
 For: attorneys
 Where: Live (www.lawfecta.co), shown only to the Lawfecta Team and the test accounts for now. It is part of the new Library, which is not open to all members yet.
