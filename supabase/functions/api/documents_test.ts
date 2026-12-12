@@ -542,6 +542,18 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   assertEquals([now3.working?.stale, now3.working?.same], [true, true], "an old working copy with nothing of its own is marked as the same");
   await pool.query("update playbook_working set body = $3 where playbook_id = $1 and person_id = $2", [sop, att.id, JSON.stringify({ ...now1.body, scope: "Typed by the member on the old version." })]);
   assertEquals((await get()).working?.same, undefined, "an old working copy with the member's own words is still given back");
+  // AI review of the step 119e fixes: a copy whose only change is a picture is the member's own work, and is given back
+  await pool.query("update playbook_working set body = $3 where playbook_id = $1 and person_id = $2", [sop, att.id, JSON.stringify({ ...now1.body, section_images: { before_you_start: [{ id: "11111111-2222-4333-8444-555555555555", caption: "The intake screen" }] } })]);
+  assertEquals((await get()).working?.same, undefined, "an old working copy that only adds a picture is still given back");
+  // 4. AI review of the step 119e fixes: "Accept" leaves a working copy that holds the member's own typing (typed in another tab)
+  const now4 = await get();
+  await pool.query("update playbook_working set base_version = $3, body = $4 where playbook_id = $1 and person_id = $2", [sop, att.id, now4.playbook.version, JSON.stringify({ ...now4.body, scope: "Typed in the other tab and not saved." })]);
+  const sg4 = (await pool.query("select dela_pb_suggest($1::jsonb) r", [JSON.stringify({ person_id: att.id, id: sop, kind: "ai", note: "Purpose again", proposed: { ...now4.body, purpose: "A second accepted purpose." } })])).rows[0].r;
+  assertEquals(sg4.ok, true, JSON.stringify(sg4));
+  assertEquals((await call("POST", "/playbooks/decide", att.token, { suggestion_id: sg4.suggestion_id, accept: true })).body.ok, true);
+  const now5 = await get();
+  assertEquals([now5.playbook.version, now5.working?.stale, now5.working?.same], [now4.playbook.version + 1, true, undefined], "the typing is kept, marked as written for an older version");
+  assert(now5.working.body.scope.startsWith("Typed in the other tab"), "the member's own words are still in the working copy");
   await call("POST", "/playbooks/working/discard", att.token, { id: sop });
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });

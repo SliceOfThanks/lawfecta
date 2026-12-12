@@ -1883,9 +1883,7 @@ async function pbGet(ctx: Ctx) {
         r.working = { base_version: w.base_version, updated_at: w.updated_at, stale: !!w.stale, body: normalizeDoc(w.body) };
         // Written for an older version and holding only that version's words: nothing of the member's own is in it
         if (w.stale && isDoc(r.body)) {
-          const old = await rpc<Record<string, any> | null>(ctx, "dela_pb_version", { p_person: s.person_id, p_id: id, p_version: w.base_version }).catch(() => null);
-          const ob = old?.body ?? old?.version?.body;
-          if (sameDoc(withoutImages(r.working.body), withoutImages(normalizeDoc(r.body))) || (isDoc(ob) && sameDoc(withoutImages(r.working.body), withoutImages(normalizeDoc(ob))))) r.working.same = true;
+          if (await workingHoldsNothing(ctx, s.person_id, id, w, r.body, r.playbook.version)) r.working.same = true;
         }
       }
     }
@@ -2017,6 +2015,17 @@ async function pbSave(ctx: Ctx) {
   return json(ctx, await rpc(ctx, "dela_pb_save", { p: { person_id: s.person_id, id, base_version: int(ctx.body.base_version), body, ...meta(body), note: str(ctx.body.note, 300) } }));
 }
 
+// A working copy holds nothing of the member's own when it says what the current version says, or what the version it
+// was written for says. Images count: a copy that only adds or removes a picture is the member's own work.
+async function workingHoldsNothing(ctx: Ctx, person: string, id: string, w: Record<string, any> | null, curBody: unknown, curVersion: number): Promise<boolean> {
+  if (!w || !isDoc(w.body)) return true;
+  const wb = normalizeDoc(w.body);
+  if (isDoc(curBody) && sameDoc(wb, normalizeDoc(curBody))) return true;
+  if (int(w.base_version) === curVersion) return false;
+  const old = await rpc<Record<string, any> | null>(ctx, "dela_pb_version", { p_person: person, p_id: id, p_version: w.base_version }).catch(() => null);
+  const ob = old?.body ?? old?.version?.body;
+  return isDoc(ob) && sameDoc(wb, normalizeDoc(ob));
+}
 // Step 80: the editor saves as the member types. What they type is kept as their own working copy, prepared exactly as
 // a save would prepare it (normalized, images checked against the firm's own), and the quality check comes back with
 // it, so the page shows the check for what is on the screen. No version is made and nobody else sees it.
@@ -2029,7 +2038,7 @@ async function pbWorking(ctx: Ctx) {
   if (dela_rank(prev.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   const prep = await docPrepare(ctx, await docFirm(ctx, s), ctx.body.body, isDoc(prev.body) ? normalizeDoc(prev.body) : null, prev.playbook.org_id);
   // A working copy that says what the saved version says holds nothing: it is not kept (check of 2026-12-12)
-  if (int(ctx.body.base_version) === prev.playbook.version && isDoc(prev.body) && sameDoc(withoutImages(prep.body), withoutImages(normalizeDoc(prev.body)))
+  if (int(ctx.body.base_version) === prev.playbook.version && isDoc(prev.body) && sameDoc(prep.body, normalizeDoc(prev.body))
     && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_v2", p_person: s.person_id }).catch(() => false) === true) {
     await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: id });
     return json(ctx, { ok: true, current_version: prev.playbook.version, stale: false, saved_at: new Date().toISOString(), cleared: true, check: prep.check, notices: prep.notices });
@@ -2161,12 +2170,19 @@ async function pbDecide(ctx: Ctx) {
     const base = isDoc(sg.body) ? normalizeDoc(sg.body) : null;
     const nb = sg.kind === "ai" ? normalizeDoc(sg.proposed) : applyDocPart(base!, sg.part, String(sg.proposed?.text ?? ""));
     const prep = await docPrepare(ctx, firm, nb, base, sg.playbook_id ? await rpc<string | null>(ctx, "dela_pb_org", { p_id: sg.playbook_id }) : null);
+    // Looked at before the decision: a working copy with the member's own words in it (typed in another tab) is kept
+    let wkEmpty = false;
+    if (sg.playbook_id) {
+      const cur0 = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: sg.playbook_id }).catch(() => null);
+      const w0 = await rpc<Record<string, any> | null>(ctx, "dela_pb_working_get", { p_person: s.person_id, p_id: sg.playbook_id }).catch(() => null);
+      wkEmpty = !!cur0?.ok && !!w0 && await workingHoldsNothing(ctx, s.person_id, sg.playbook_id, w0, cur0.body, cur0.playbook.version);
+    }
     const r = await rpc<Record<string, any>>(ctx, "dela_pb_decide", { p_person: s.person_id, p_suggestion: sid, p_accept: true, p_body: prep.body, p_meta: prep.meta, p_note: str(ctx.body.note, 500) });
     if (r?.ok && sg.playbook_id) await rpc(ctx, "dela_doc_apply", { p_id: sg.playbook_id, p: { ...prep.doc, person_id: s.person_id, what_changed: "Accepted a suggestion. " + prep.doc.what_changed } });
     // Check of 2026-12-12: the decider's working copy was written for the version before this one. Left in place, it
-    // came back as "unsaved changes" and the next save put the old wording over the accepted one. The browser refuses
-    // "Accept" while real typing waits, so nothing a member typed is lost here.
-    if (r?.ok && sg.playbook_id) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: sg.playbook_id }).catch(() => null);
+    // came back as "unsaved changes" and the next save put the old wording over the accepted one. It is cleared only
+    // when it held nothing of the member's own; real typing stays, marked as written for an older version.
+    if (r?.ok && sg.playbook_id && wkEmpty) await rpc(ctx, "dela_pb_working_clear", { p_person: s.person_id, p_id: sg.playbook_id }).catch(() => null);
     return json(ctx, { ...r, check: prep.check });
   }
   let body: Body | null = null;

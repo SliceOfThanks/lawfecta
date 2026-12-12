@@ -1090,7 +1090,7 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-more").click();
           await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
           await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
-          st = await inShadow(s.page, (r) => ({ sub: r.querySelector("#dp-id").textContent, list: r.textContent.includes("Version " + r.querySelector("#dp-id").textContent.split("Version ").pop()) }));
+          st = await inShadow(s.page, (r) => ({ sub: r.querySelector("#dp-id").textContent, list: (function () { var n = Number(r.querySelector("#dp-id").textContent.split("Version ").pop()); var c = r.querySelector("#dp-id").closest(".ew-head, .card, header") ; var t = ""; [].forEach.call(r.querySelectorAll("*"), function (e) { if (!e.children.length && !(c && c.contains(e))) t += " " + e.textContent; }); return t.includes("Version " + n) && !t.includes("Version " + (n + 1)); })() }));
           ok(await cur9() === v12 + 1 && st.sub.endsWith("Version " + (v12 + 1)) && st.list, "\"Versions\" lists the same newest version the header names, and opening it saved nothing more: " + JSON.stringify(st));
           await dela(s.page).locator("#ew-back").click();
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
