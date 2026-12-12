@@ -19557,7 +19557,8 @@
     var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id);
     var rowA = lib2On() ? lib2Row(P.id) : null; if (rowA && rowA.area_key) sub.push(lib2Label(rowA.area_key));
     sub.push("Version " + (onAV ? AV.version : P.version));
-    if (rowA && lib.view === "read") menu.insertBefore(item("Area", function () { ewState().area = !ewState().area; lib2Decorate({ focus: !!ewState().area }); }), menu.lastChild);
+    // Opened from a link, the Library list (and with it the row) arrives after this header is drawn: "Area" is in the menu anyway
+    if (lib2On() && lib.view === "read") menu.insertBefore(item("Area", function () { ewState().area = !ewState().area; lib2Decorate({ focus: !!ewState().area }); }), menu.lastChild);
     return h("div", { class: "ew-head", id: "ew-head" },
       h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
         h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
