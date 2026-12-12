@@ -9,7 +9,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-10: step 107b fixes live as 2428a68 (api 213, release 14, health ok, includes d506796). Next: Stacey's one ChatGPT retest (docs/tests/step-107b-freelancer-signup-retest-chatgpt-prompt.md), then Michelle.
 
-- 2026-12-12: the welcome email link landed on /account/contact (Stacey). widgets/DELA-No-Website-Dashboard.html 1.2.0 sends every /account page to /dela except the list kept_open (upgrade and its sub-pages, usage, favorite-members, articles/add, articles/view); tests/pw/no-website-dashboard-test.js. Waiting on Stacey: the website connector installs 1.2.0 in the head box and sets the after-verification page to /dela. The retest (step 107b) now adds the photo and About text in DELA, not on the website listing.
+- 2026-12-12: the welcome email link landed on /account/contact (Stacey). widgets/DELA-No-Website-Dashboard.html 1.2.0 sends every /account page to /dela except the list kept_open (upgrade and its sub-pages, usage, favorite-members, articles/add, articles/view); tests/pw/no-website-dashboard-test.js. Installed by the website connector 2026-12-12 (checked on the live login page: version 1.2.0). The connector has no setting for the page after the email link; the script covers it. Login redirects on all plans were already /dela. The retest (step 107b) now adds the photo and About text in DELA, not on the website listing.
 
 ## Fix, 2026-12-09: support chat off the phone menu (branch claude/funny-bohr-on70gr, no migration, api function unchanged)
 - Stacey 2026-12-09: the HelpCrunch bubble and "What's your question?" covered DELA's bottom menu on phones. Brief docs/briefs/fix-support-chat-phone.md (acceleration mode, 8 questions answered).
