@@ -200,10 +200,10 @@ async function makeMember(bd, side, plan) {
     ok(await dela(p).locator(".basis-tag").first().innerText() === "Confirmed by the firm" && await dela(p).getByLabel("Where step 1 comes from").inputValue() === "said", "step 72: changing a suggested step's words makes it the firm's own");
 
     // ---------- Break the RACI: two owners means no owner, and everything is blocked ----------
-    await dela(p).getByRole("button", { name: "Step 1, Attorney: empty" }).click();
-    await dela(p).getByRole("button", { name: "Step 1, Attorney: R" }).click();
+    // Step 119h (K): each cell of the "Who does what" card is a dropdown, and the warning is a line under the step
+    await dela(p).getByLabel("Step 1, Attorney", { exact: true }).selectOption("A");
     t = await text(p);
-    ok(t.includes("(needs exactly one A)"), "the RACI grid marks a step with two A's");
+    ok(t.includes("Pick exactly one person who signs off (A)") && t.includes("Who does what"), "the RACI grid marks a step with two A's");
     await click(p, "Save");
     t = await waitFor(p, "Required before approval");
     ok(t.includes("Export, approval and Flex Gigs are blocked"), "the quality panel blocks a missing or double A");
