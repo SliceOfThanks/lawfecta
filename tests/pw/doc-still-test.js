@@ -40,6 +40,8 @@ async function waitFor(page, words, ms) {
 // Runs a function inside the widget (r is its root)
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
 const btn = (page, name) => dela(page).getByRole("button", { name, exact: true }).first();
+// Step 119h (S): the rare actions of a step sit behind its "..." menu
+const stepMenu = async (page, n, action) => { await btn(page, "More actions for step " + n).click(); await dela(page).getByRole("menuitem", { name: action, exact: true }).click(); };
 // Where a thing is on the screen, and how far the window is scrolled
 const topOf = (page, sel) => inShadow(page, (r, s) => { const e = r.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top * 10) / 10 : null; }, sel);
 const stepSel = (i) => '.dp-step[data-i="' + i + '"]';
@@ -94,7 +96,7 @@ const DOC = {
     ok(y0 > 150 && y0 < 750 && w0 > 0, "the page is scrolled so that step 2 is in the middle of the screen (top at " + y0 + ", scrolled " + w0 + ")");
     await btn(p, "Details of step 2").click();
     let st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), d = c.querySelector(".dp-details"), b = c.querySelector(".dp-det"); return { open: !!d && d.offsetHeight > 0, word: b.textContent, exp: b.getAttribute("aria-expanded"), others: r.querySelectorAll(".dp-page .dp-details").length }; }, stepSel(1));
-    ok(st.open && st.word === "Hide details" && st.exp === "true" && st.others === 1, "\"Details\" opens the details under step 2 and the button reads \"Hide details\": " + JSON.stringify(st));
+    ok(st.open && st.word === "Details" && st.exp === "true" && st.others === 1, "\"Details\" opens the details under step 2 and the button says it is open: " + JSON.stringify(st));
     ok(await samePage(p), "opening \"Details\" does not draw the page again");
     ok(near(await topOf(p, stepSel(1)), y0) && await p.evaluate(() => window.scrollY) === w0, "after \"Details\" step 2 sits where it was (" + y0 + " then " + await topOf(p, stepSel(1)) + ")");
     await dela(p).getByLabel("System for step 2", { exact: true }).fill("Clio");
@@ -109,23 +111,23 @@ const DOC = {
     const yDone = await topOf(p, stepSel(1));
     await done.click();
     st = { same: await samePage(p), open: await dela(p).locator(".dp-page .dp-details").count(), top: await topOf(p, stepSel(1)) };
-    ok(st.same && st.open === 0 && near(st.top, yDone), "\"Done\" closes the details in place too: " + JSON.stringify(st));
+    ok(st.same && st.open === 0 && near(st.top, yDone), "\"Done\" closes the details in place too: " + JSON.stringify(st) + " from " + yDone);
 
     // ---------- Q. Moving a step: the screen follows it ----------
     await center(p, stepSel(1));
     y0 = await topOf(p, stepSel(1));
-    await btn(p, "Move step 2 down").click();
+    await stepMenu(p, 2, "Move down");
     ok(await stepText(p, 2) === "Send the closing letter to the client." && await stepText(p, 1) === "Return the original documents to the client.", "\"Move step 2 down\" makes it step 3");
     ok(near(await topOf(p, stepSel(2)), y0), "the step that moved down sits where it was on the screen (" + y0 + " then " + await topOf(p, stepSel(2)) + ")");
-    await btn(p, "Move step 3 up").click();
+    await stepMenu(p, 3, "Move up");
     ok(await stepText(p, 1) === "Send the closing letter to the client." && near(await topOf(p, stepSel(1)), y0), "moved up again, it is step 2 and sits where it was (" + y0 + " then " + await topOf(p, stepSel(1)) + ")");
 
     // ---------- Q. "Confirm" on a "Not known yet" line ----------
     await center(p, stepSel(2));
     y0 = await topOf(p, stepSel(2));
-    ok((await dela(p).locator(stepSel(2) + " .basis-tag").innerText()) === "Not known yet", "step 3 carries the tag \"Not known yet\"");
-    await btn(p, "Confirm step 3").click();
-    ok(await dela(p).locator(stepSel(2) + " .basis-tag").count() === 0 && await dela(p).locator(stepSel(2) + " .dp-confirm").count() === 0, "\"Confirm\" clears the tag and the button");
+    ok((await dela(p).locator(stepSel(2) + " .dp-basis-t").innerText()) === "Nobody has confirmed this step yet.", "step 3 carries the line \"Nobody has confirmed this step yet.\"");
+    await dela(p).locator(stepSel(2) + " .dp-confirm").click();
+    ok(await dela(p).locator(stepSel(2) + " .dp-basis-t").count() === 0 && await dela(p).locator(stepSel(2) + " .dp-confirm").count() === 0, "\"Confirm this step\" clears the line and the button");
     ok(near(await topOf(p, stepSel(2)), y0), "after \"Confirm\" step 3 sits where it was (" + y0 + " then " + await topOf(p, stepSel(2)) + ")");
 
     // ---------- Q. Adding a step between two steps, and removing it ----------
@@ -136,8 +138,10 @@ const DOC = {
     ok(near(await topOf(p, addSel), y0), "the place that was clicked sits where it was (" + y0 + " then " + await topOf(p, addSel) + ")");
     ok(await inShadow(p, (r, sel) => r.activeElement === r.querySelector(sel + " .dp-step-text"), stepSel(3)), "the new step has the cursor");
     y0 = await topOf(p, stepSel(3));
-    await btn(p, "Remove step 4").click();
-    ok(await dela(p).locator(".dp-page .dp-step").count() === 8 && await stepText(p, 3) === "Move the file to the closed matters folder.", "the \"x\" removes the empty step");
+    await stepMenu(p, 4, "Delete step");
+    y0 = await topOf(p, stepSel(3));
+    await dela(p).locator(".dela-modal").getByRole("button", { name: "Delete step", exact: true }).click();
+    ok(await dela(p).locator(".dp-page .dp-step").count() === 8 && await stepText(p, 3) === "Move the file to the closed matters folder.", "\"Delete step\" removes the empty step");
     ok(near(await topOf(p, stepSel(3)), y0), "the next step takes its place on the screen (" + y0 + " then " + await topOf(p, stepSel(3)) + ")");
 
     // ---------- K. The "Who does what" card ----------

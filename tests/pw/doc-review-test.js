@@ -54,6 +54,7 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
 
 (async () => {
   const browser = await chromium.launch();
+  const was0 = await sql("select key, state from feature_switches");
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('ai_generation', 'playbook_library', 'document_standard', 'handoff_kit'); select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${BD}, 'Member ${BD}', '${BD}@test.invalid') on conflict (bd_member_id) do nothing;
@@ -257,5 +258,6 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
     console.log("\n" + passed + " browser checks passed");
   } finally {
     await browser.close();
+    for (const w of was0) await sql("update feature_switches set state = '" + w.state + "' where key = '" + w.key + "'; select 1");
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

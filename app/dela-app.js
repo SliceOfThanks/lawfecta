@@ -19070,6 +19070,71 @@
   var DP_DECISIONS = { word: "decision point", add: "a decision point", attorney: true, blank: { if: "", then: "", attorney_decides: false, escalate_to: "" }, cols: [["if", "If", "What happens"], ["then", "Then", "What to do"], ["escalate_to", "Escalate to (role)", "A role"]] };
   var DP_LINKS = { word: "link", add: "a link", blank: { label: "", url: "" }, cols: [["label", "Link", "Template, form, policy or SOP"], ["url", "Address", "https:// or a document ID such as INT-01"]] };
   var DP_ESCALATION = { word: "escalation", add: "an escalation", blank: { issue: "", decider_role: "", how_fast: "" }, cols: [["issue", "Issue", "What comes up"], ["decider_role", "Who decides (role)", "A role"], ["how_fast", "How fast", "For example the same day"]] };
+  // Step 119h (V): each decision is its own card, numbered, with three labeled rows ("If", "Then", "Escalate to"), its
+  // own "The attorney decides this" line inside the border and a "..." menu like a step's. What is saved is unchanged:
+  // if, then, attorney_decides and escalate_to. Someone who only reads sees each card as one sentence.
+  function dpDecisions(d, ro) {
+    var arr = d.decisions || (d.decisions = []), box = h("div", { class: "dp-rows dp-decs", id: "dp-rows-decisions" });
+    var sel = function (i) { return '.dp-dec[data-i="' + i + '"]'; };
+    var cut = function (t) { t = String(t || "").trim(); while (t && ".,;:".indexOf(t.charAt(t.length - 1)) >= 0) t = t.slice(0, -1).trim(); return t; };
+    arr.forEach(function (x, i) {
+      var n = i + 1, card = h("div", { class: "dp-dec", "data-i": String(i), role: "group", "aria-label": "Decision " + n });
+      var mark = h("span", { class: "badge bad dp-dec-mark", text: "Attorney decides" });
+      var head = h("div", { class: "dp-dec-top" }, h("span", { class: "dp-dec-n", text: "Decision " + n }));
+      var showMark = function () { if (x.attorney_decides) head.insertBefore(mark, head.children[1] || null); else mark.remove(); };
+      card.appendChild(head);
+      if (ro) {
+        showMark();
+        var iff = cut(x.if), then = String(x.then || "").trim(), to = cut(x.escalate_to);
+        if (iff.toLowerCase().indexOf("if ") === 0) iff = iff.slice(3).trim();
+        var line = h("p", { class: "dp-t dp-dec-read" });
+        if (iff) { line.appendChild(h("b", { text: "If " })); line.appendChild(document.createTextNode(iff + (then ? ", " : "."))); }
+        if (then) { line.appendChild(h("b", { text: iff ? "then " : "Then " })); line.appendChild(document.createTextNode(then + (".!?".indexOf(then.charAt(then.length - 1)) >= 0 ? "" : "."))); }
+        if (to) { line.appendChild(document.createTextNode(" ")); line.appendChild(h("b", { text: "Escalate to: " })); line.appendChild(document.createTextNode(to + ".")); }
+        card.appendChild(line);
+        box.appendChild(card);
+        return;
+      }
+      var move = function (to) { var y = arr.splice(i, 1)[0]; arr.splice(to, 0, y); dpStill(sel(i), dpChanged, sel(to)); dwSay("Decision moved to place " + (to + 1) + "."); };
+      head.appendChild(dpMenu("More actions for decision " + n, [
+        { text: "Move up", off: i === 0, run: function () { move(i - 1); } },
+        { text: "Move down", off: i === arr.length - 1, run: function () { move(i + 1); } },
+        { text: "Delete decision", bad: true, run: function (back) {
+          dpAsk("Delete decision " + n + "?", "Delete decision", back, function () {
+            // The next card takes its place on the screen; when the last one goes, the one before stays where it is
+            var keep = i < arr.length - 1 ? sel(i) : i > 0 ? sel(i - 1) : "#dp-rows-decisions";
+            arr.splice(i, 1); dpStill(keep, dpChanged);
+          });
+        } }], card));
+      showMark();
+      // "Escalate to" lists the document's roles. A role typed earlier that is not in the list stays as a choice.
+      var role = h("select", { class: "dp-dec-role", "aria-label": "Escalate to, decision " + n });
+      var fill = function () {
+        var cur = String(x.escalate_to || ""), list = (d.roles || []).filter(function (r) { return !!r; });
+        if (cur && list.indexOf(cur) < 0) list = list.concat([cur]);
+        D.clear(role);
+        role.appendChild(h("option", { value: "", text: "Choose a role" }));
+        list.forEach(function (r) { role.appendChild(h("option", { value: r, text: r })); });
+        role.value = cur;
+      };
+      fill();
+      // The roles may have been changed higher up on the page since this card was drawn
+      role.addEventListener("focus", fill);
+      role.addEventListener("change", function () { x.escalate_to = role.value; dpTouch(); });
+      var pair = function (label, node) { return h("div", { class: "dp-dec-row" }, h("span", { class: "dp-dec-l", text: label }), node); };
+      card.appendChild(h("div", { class: "dp-dec-rows" },
+        pair("If", dpText(x, "if", "If, decision " + n, { ph: "What happens" })),
+        pair("Then", dpText(x, "then", "Then, decision " + n, { ph: "What to do" })),
+        pair("Escalate to", role)));
+      var ad = h("input", { type: "checkbox", checked: !!x.attorney_decides, "aria-label": "The attorney decides this, decision " + n });
+      ad.addEventListener("change", function () { x.attorney_decides = ad.checked; showMark(); dpTouch(); });
+      card.appendChild(h("label", { class: "dp-dec-ck" }, ad, h("span", { text: "The attorney decides this" })));
+      box.appendChild(card);
+    });
+    if (ro && !arr.length) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
+    if (!ro) box.appendChild(h("button", { class: "ghost small dp-row-add", type: "button", onclick: function () { arr.push(JSON.parse(JSON.stringify(DP_DECISIONS.blank))); lib.dp.focusRow = "decisions"; dpChanged(); } }, "+ Add a decision"));
+    return box;
+  }
   function dpRowsOf(d, key, spec, ro) { var o = {}; Object.keys(spec).forEach(function (k) { o[k] = spec[k]; }); o.ro = ro; return dpRows(d, key, o); }
   function dpSec(title, kids, id) { var x = h("section", { class: "dp-sec", id: id || null }, h("h2", { class: "dp-h", text: title })); (kids || []).forEach(function (k) { if (k) x.appendChild(k); }); return x; }
   function dpPair(label, node) { return h("div", { class: "dp-pair" }, h("span", { class: "dp-pair-l", text: label }), node); }
@@ -19094,7 +19159,7 @@
       box.appendChild(h("p", { class: "notice", role: "note", id: "basis-summary" },
         (nProp ? nProp + (nProp === 1 ? " " + word + " is" : " " + word + "s are") + " Dela AI's own suggestion that nobody at the firm has confirmed. " : "") +
         (nUnk ? nUnk + (nUnk === 1 ? " " + word + " has" : " " + word + "s have") + " something Dela AI could not know. " : "") +
-        (ro ? "Each one carries a tag." : "Read each one. Changing its words, or clicking \"Confirm\" on it, confirms it."), all));
+        (ro ? "Each one carries a tag." : "Read each one. Changing its words, or clicking \"Yes, it is right\" or \"Confirm this " + word + "\" under it, confirms it."), all));
     }
     var add = function (at) {
       if (ro) return null;
@@ -19110,8 +19175,7 @@
       var textEl = dpText(st, "text", Word + " " + n, { multi: true, rich: true, ro: ro, cls: "dp-step-text", ph: "Describe one action, starting with a verb", onInput: function () {
         if (st.basis === "proposed" || st.basis === "unknown") {
           st.basis = "said";
-          var tg = c.querySelector(".basis-tag"); if (tg) { tg.textContent = BASIS.said[0]; tg.className = "badge basis-tag ready"; }
-          var cf = c.querySelector(".dp-confirm"); if (cf) cf.remove();
+          fillBasis();
           var bs = c.querySelector(".basis-sel"); if (bs) bs.value = "said";
         }
       } });
@@ -19142,7 +19206,7 @@
       // Drawn again in place when "Details" opens or closes, so what was set there shows as tags without a new page
       var fillTags = function () {
         D.clear(tags);
-        var showBasis = st.basis && BASIS[st.basis] && (st.basis === "proposed" || st.basis === "unknown" || !!s.open[i]);
+        var showBasis = ro && st.basis && BASIS[st.basis] && (st.basis === "proposed" || st.basis === "unknown");
         if (st.attorney_decides) tags.appendChild(h("span", { class: "badge bad", text: "Attorney decides" }));
         if (st.role) tags.appendChild(h("span", { class: "dp-tag", text: st.role }));
         if (st.system) tags.appendChild(h("span", { class: "dp-tag", text: st.system }));
@@ -19154,38 +19218,62 @@
         if (showBasis) tags.appendChild(h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }));
         // Step 96b-2: a step that follows a tool's help page links to it
         if (st.source_url || st.source_label) tags.appendChild(sourceTag(st, word + " " + n));
-        if (!ro && (st.basis === "proposed" || st.basis === "unknown")) tags.appendChild(h("button", { class: "linkish dp-confirm", type: "button", "aria-label": "Confirm " + word + " " + n, onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, "Confirm"));
       };
       fillTags();
-      var tools = ro ? null : h("div", { class: "dp-tools" },
-        h("button", { class: "linkish dp-det", type: "button", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { setOpen(!s.open[i]); } }, open ? "Hide details" : "Details"),
-        slot && imagesOn(d) ? addImageButton(slot, word + " " + n) : null,
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Move " + word + " " + n + " up", disabled: i === 0, onclick: function () { dpMoveStep(d, i, i - 1); } }, "↑"),
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Move " + word + " " + n + " down", disabled: i === d.steps.length - 1, onclick: function () { dpMoveStep(d, i, i + 1); } }, "↓"),
-        h("button", { class: "dp-ic", type: "button", "aria-label": "Remove " + word + " " + n, onclick: function (e) {
-          var b = e.currentTarget;
-          if (st.text || st.images.length) {
-            if (b.getAttribute("data-sure") !== "1") {
-              b.setAttribute("data-sure", "1"); b.textContent = "Remove?"; b.classList.add("sure");
-              setTimeout(function () { if (b.isConnected) { b.removeAttribute("data-sure"); b.textContent = "✕"; b.classList.remove("sure"); } }, 4000);
-              return;
-            }
-          }
-          // The next one takes its place on the screen (the one before, when the last is removed)
-          d.steps.splice(i, 1); s.open = {}; dpStill(dpStepSel(i), dpChanged, dpStepSel(Math.max(0, Math.min(i, d.steps.length - 1))));
-        } }, "✕"));
+      // Step 119h (S): where the step comes from is one plain line at the bottom of the step, in the same place on
+      // every step. A suggestion or a step nobody confirmed asks its question; a confirmed one shows a small tick.
+      var basis = h("div", { class: "dp-basis" });
+      var fillBasis = function () {
+        D.clear(basis); basis.className = "dp-basis";
+        var b = st.basis, done = b === "said" || b === "source";
+        if (done && (!ro || nProp || nUnk)) { basis.classList.add("ok"); basis.appendChild(h("span", { class: "dp-basis-ok" }, icon("check"), h("span", { text: "Confirmed" }))); }
+        if (ro || (b !== "proposed" && b !== "unknown")) return;
+        basis.classList.add("ask");
+        basis.appendChild(h("span", { class: "dp-basis-t", text: b === "proposed" ? "Dela AI wrote this " + word + ". Is it right?" : "Nobody has confirmed this " + word + " yet." }));
+        var yes = b === "proposed" ? "Yes, it is right" : "Confirm this " + word;
+        basis.appendChild(h("button", { class: "ghost small dp-confirm", type: "button", "aria-label": yes + " (" + word + " " + n + ")", onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, yes));
+        basis.appendChild(h("button", { class: "linkish dp-change", type: "button", "aria-label": "Change it (" + word + " " + n + ")", onclick: function () { dpCursorEnd(textEl); } }, "Change it"));
+      };
+      fillBasis();
+      // Step 119h (S): one toolbar at the right end of the step's top line, all in one quiet style. "Details" opens in
+      // place, "Add image" picks a picture, and the rare actions sit behind "..." with words.
+      var imgB = !ro && slot && imagesOn(d) ? addImageButton(slot, word + " " + n) : null;
+      if (imgB) { imgB.className = "dp-tb img-add"; imgB.title = "Add image"; D.clear(imgB); imgB.appendChild(icon("image")); }
+      var tools = ro ? null : h("div", { class: "dp-tools", role: "toolbar", "aria-label": "Tools for " + word + " " + n },
+        h("button", { class: "dp-tb dp-det", type: "button", title: "Details", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { setOpen(!s.open[i]); } }, h("span", { text: "Details" }), h("span", { class: "dp-det-a", "aria-hidden": "true" }, icon("down"))),
+        imgB,
+        dpMenu("More actions for " + word + " " + n, [
+          { text: "Move up", off: i === 0, run: function () { dpMoveStep(d, i, i - 1); } },
+          { text: "Move down", off: i === d.steps.length - 1, run: function () { dpMoveStep(d, i, i + 1); } },
+          // The copy sits right after the step and counts as written by a person
+          { text: "Duplicate " + word, run: function () {
+            var copy = JSON.parse(JSON.stringify(st)); copy.basis = "said";
+            d.steps.splice(i + 1, 0, copy); s.open = {}; dpStill(dpStepSel(i), dpChanged);
+            dwSay(Word + " " + n + " was copied. The copy is " + word + " " + (n + 1) + ".");
+          } },
+          { text: "Delete " + word, bad: true, run: function (back) {
+            dpAsk("Delete " + word + " " + n + "?", "Delete " + word, back, function () {
+              // The next one takes its place on the screen (the one before, when the last is removed)
+              d.steps.splice(i, 1); s.open = {}; dpStill(dpStepSel(i), dpChanged, dpStepSel(Math.max(0, Math.min(i, d.steps.length - 1))));
+            });
+          } }], c));
+      if (open && !ro) c.classList.add("dp-open");
       var body = h("div", { class: "dp-step-b" },
-        wf ? dpText(st, "stage", "Stage name " + n, { ro: ro, cls: "dp-stage", ph: "Name this stage" }) : null,
-        textEl, h("div", { class: "dp-meta" }, tags, tools));
+        h("div", { class: "dp-step-top" }, h("div", { class: "dp-step-main" }, wf ? dpText(st, "stage", "Stage name " + n, { ro: ro, cls: "dp-stage", ph: "Name this stage" }) : null, textEl), tools),
+        tags);
       // "Details" opens and closes in place under its step: nothing else on the page is drawn again
       var setOpen = function (on) {
         s.open[i] = !!on;
+        // The step keeps its place on the screen, whatever the browser would do with the room the form frees
+        var still = dpHold(function () { return c; });
         var was = body.querySelector(".dp-details"), btn = body.querySelector(".dp-det");
         if (was) was.remove();
-        if (on) body.insertBefore(details(), slot ? slot.el : null);
-        if (btn) { btn.textContent = on ? "Hide details" : "Details"; btn.setAttribute("aria-expanded", on ? "true" : "false"); }
+        if (on) body.insertBefore(details(), slot ? slot.el : basis);
+        c.classList.toggle("dp-open", !!on);
+        if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
         fillTags();
         if (!on && btn) { try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); } }
+        still();
       };
       var details = function () {
         var basisSel = h("select", { "aria-label": "Where " + word + " " + n + " comes from", class: "basis-sel" }, [["", "Not labeled"], ["said", BASIS.said[0]], ["source", BASIS.source[0]], ["proposed", BASIS.proposed[0]], ["unknown", BASIS.unknown[0]]].map(function (o2) { return h("option", { value: o2[0], text: o2[1], selected: (st.basis || "") === o2[0] }); }));
@@ -19196,17 +19284,21 @@
         ad.addEventListener("change", function () { st.attorney_decides = ad.checked; if (ad.checked) st.not_judgment = false; dpStill(dpStepSel(i), dpChanged); });
         var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, "aria-label": "Not a judgment step, " + word + " " + n });
         nj.addEventListener("change", function () { st.not_judgment = nj.checked; });
+        var wide = function (x) { if (x) x.classList.add("wide"); return x; };
         return h("div", { class: "dp-details", role: "group", "aria-label": "Details of " + word + " " + n },
-          h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
-          wf ? h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {})), field("Target time", tIn(st, "target_time", "Target time " + n, {})), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" }))) : h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
-          h("div", { class: "row", style: "flex-wrap:wrap" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
+          field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})),
+          wide(field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
+          wf ? wide(field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {}))) : wide(field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
+          wf ? field("Target time", tIn(st, "target_time", "Target time " + n, {})) : null, wf ? field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" })) : null,
+          h("div", { class: "dp-details-ck wide" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
             st.attorney_decides ? null : h("label", { style: "display:flex;gap:6px;font-weight:400" }, nj, h("span", { text: "Not a judgment step" }))),
-          ruleFields(st, "rule", false),
+          wide(ruleFields(st, "rule", false)),
           field("Where this " + word + " comes from", basisSel),
-          h("div", { class: "row" }, h("button", { class: "ghost small", type: "button", onclick: function () { setOpen(false); } }, "Done")));
+          h("div", { class: "row wide dp-details-end" }, h("button", { class: "ghost small", type: "button", onclick: function () { setOpen(false); } }, "Done")));
       };
       if (open && !ro) body.appendChild(details());
       if (slot) { body.appendChild(slot.el); if (!ro && imagesOn(d)) slot.wire(c); }
+      body.appendChild(basis);
       c.appendChild(h("div", { class: "dp-step-n" }, handle, h("span", { class: "dp-num", "aria-hidden": "true", text: String(n) })));
       c.appendChild(body);
       var a = add(i); if (a) box.appendChild(a);
@@ -19223,6 +19315,59 @@
     // The screen follows the step that moved
     dpStill(dpStepSel(from), dpChanged, dpStepSel(to));
     dwSay((d.type === "workflow" ? "Stage" : "Step") + " moved to place " + (to + 1) + ".");
+  }
+  // Step 119h (S, V): the "..." menu of a step or a decision. The rare actions, each with its words. The arrow keys move
+  // between them, Escape closes the menu and gives the button the focus back. `host` (the step or the card) carries the
+  // class "dp-menu-on" while it is open, so its tools stay in view. An action gets a function that puts the focus back.
+  function dpMenu(label, items, host) {
+    var wrap = h("span", { class: "dp-menu-box" }), pop = null;
+    var b = h("button", { class: "dp-tb dp-more", type: "button", title: "More actions", "aria-label": label, "aria-haspopup": "menu", "aria-expanded": "false" }, icon("more"));
+    var back = function () { if (b.isConnected) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } };
+    var out = function (e) { var t = e.composedPath ? e.composedPath()[0] : e.target; if (pop && !wrap.contains(t)) close(false); };
+    var close = function (focus) {
+      if (!pop) return;
+      pop.remove(); pop = null; b.setAttribute("aria-expanded", "false");
+      if (host) host.classList.remove("dp-menu-on");
+      document.removeEventListener("pointerdown", out, true);
+      if (focus) back();
+    };
+    var openMenu = function () {
+      pop = h("div", { class: "dp-menu", role: "menu", "aria-label": label });
+      items.forEach(function (it) {
+        pop.appendChild(h("button", { class: "dp-menu-i" + (it.bad ? " bad" : ""), type: "button", role: "menuitem", disabled: !!it.off, onclick: function () { close(true); it.run(back); } }, it.text));
+      });
+      pop.addEventListener("keydown", function (e) {
+        var list = [].slice.call(pop.querySelectorAll(".dp-menu-i:not([disabled])")), at = list.indexOf(dwRoot().activeElement);
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var nx = list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]; if (nx) nx.focus(); }
+        else if (e.key === "Home" || e.key === "End") { e.preventDefault(); var ed = list[e.key === "Home" ? 0 : list.length - 1]; if (ed) ed.focus(); }
+        else if (e.key === "Tab") close(false);
+      });
+      wrap.appendChild(pop); b.setAttribute("aria-expanded", "true");
+      if (host) host.classList.add("dp-menu-on");
+      document.addEventListener("pointerdown", out, true);
+      var first = pop.querySelector(".dp-menu-i:not([disabled])"); if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+    };
+    b.addEventListener("click", function () { if (pop) close(true); else openMenu(); });
+    b.addEventListener("keydown", function (e) { if (e.key === "ArrowDown" && !pop) { e.preventDefault(); openMenu(); } });
+    wrap.appendChild(b);
+    return wrap;
+  }
+  // A question before something is deleted: "Cancel" has the focus, Escape and "Cancel" change nothing
+  function dpAsk(title, yesWord, back, yes) {
+    var m = modal(title);
+    m.body.appendChild(h("p", { text: "It stays in older versions of this document." }));
+    var no = h("button", { class: "ghost", type: "button", onclick: function () { m.close(); if (back) back(); } }, "Cancel");
+    m.foot.appendChild(no);
+    m.foot.appendChild(h("button", { class: "danger", type: "button", onclick: function () { m.close(); yes(); } }, yesWord));
+    m.box.addEventListener("keydown", function (e) { if (e.key === "Escape" && back) back(); });
+    try { no.focus({ preventScroll: true }); } catch (e) { no.focus(); }
+  }
+  // Puts the cursor at the end of a text that is typed in place
+  function dpCursorEnd(el) {
+    if (!el) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    try { var sel = fmtSel(), rg = document.createRange(); rg.selectNodeContents(el); rg.collapse(false); sel.removeAllRanges(); sel.addRange(rg); } catch (e2) { /* the focus is enough */ }
   }
   // Step 119h (Q): a small action inside the document must not make the page jump. dpHold notes where one thing is on
   // the screen (a selector inside the Library area, or a function that finds it) and gives back a function that, after
@@ -19257,7 +19402,7 @@
     }
     // So does a decision point, an escalation or a link that was just added (step 80c)
     if (lib.dp && lib.dp.focusRow) {
-      var rows = libEl.querySelectorAll("#dp-rows-" + lib.dp.focusRow + " .dp-row"), firstT = rows.length ? rows[rows.length - 1].querySelector(".dp-t") : null;
+      var rows = libEl.querySelectorAll("#dp-rows-" + lib.dp.focusRow + " .dp-row, #dp-rows-" + lib.dp.focusRow + " .dp-dec"), firstT = rows.length ? rows[rows.length - 1].querySelector(".dp-t") : null;
       lib.dp.focusRow = null;
       if (firstT) { firstT.focus(); return; }
     }
@@ -19287,7 +19432,7 @@
       page.appendChild(dpSec("Steps", [dpSteps(d, ro),
         helper("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
           { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; dpChanged(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } })], "dp-steps-sec"));
-      page.appendChild(dpSec("Decision points and escalation", [dpRowsOf(d, "decisions", DP_DECISIONS, ro)]));
+      page.appendChild(dpSec("Decision points and escalation", [dpDecisions(d, ro)]));
       page.appendChild(dpSec("Timing", [dpText(d, "timing", "Timing", { multi: true, rich: true, ro: ro, ph: "How long it should take, or the deadline" }), dpRule(d, ro)]));
       page.appendChild(dpSec("Quality check", [dpList(d, "quality_check", "Quality check", { ro: ro, ph: "How someone checks it was done right" }), dpPair("Reviewed by (role)", dpText(d, "quality_reviewer_role", "Reviewed by (role)", { ro: ro, ph: "A role" }))]));
       page.appendChild(dpSec("Done when", [dpText(d, "done_when", "Done when", { multi: true, rich: true, ro: ro, ph: "What finished looks like" }), dpPair("Saved in", dpText(d, "saved_in", "Saved in", { ro: ro, ph: "Where the result is kept" }))]));
@@ -19298,7 +19443,7 @@
       var chart = dpImages(d, "chart", "Swimlane chart", ro);
       if (chart) page.appendChild(dpSec("Swimlane chart", [ro ? null : h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
       page.appendChild(dpSec("Stages, handoffs, target times and linked SOPs", [dpSteps(d, ro)], "dp-steps-sec"));
-      page.appendChild(dpSec("Decision points", [dpRowsOf(d, "decisions", DP_DECISIONS, ro)]));
+      page.appendChild(dpSec("Decision points", [dpDecisions(d, ro)]));
     } else if (d.type === "playbook") {
       page.appendChild(dpSec("Situations covered", [dpList(d, "situations", "Situations covered", { ro: ro })]));
       page.appendChild(dpSec("Guiding principles", [dpList(d, "principles", "Guiding principles", { ro: ro })]));
@@ -19321,6 +19466,7 @@
     return page;
   }
   function dpQuality() {
+    ewGuidePaint();
     var host = libEl && libEl.querySelector("#dp-quality"); if (!host || !lib.pb) return;
     var P = lib.pb.playbook, d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id) && !(lib.pb.approved && lib.pb.approved.current && lib.editDraft !== P.id);
@@ -19346,7 +19492,7 @@
   // Step 119a (docs/briefs/step-119a-editor-workspace.md): the editor workspace. The document page gets an outline on
   // the left and Ask DELA on the right, two switches for the four ways to see it, and a full screen. The page itself,
   // its saving and its approval are the same code as before; this only lays them out.
-  var EW_KEY = "dela_editor_layout3", EW_STAGES = ["Build", "Review", "Approve", "Delegate"];
+  var EW_KEY = "dela_editor_layout3", EW_STAGES = ["Build", "Review", "Approve", "Delegate"], EW_ASK_W = [320, 520, 340];
   function ewOn() { return !!((me.switches || {}).editor_workspace && dpOn()); }
   function ewState() {
     if (!lib.ew) {
@@ -19354,11 +19500,14 @@
       try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
       // Step 119h: on a wide screen both parts are on until the person turns one off; on a tablet-size screen one
       // opens at a time and the page remembers which
-      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "outline" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "" };
+      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "outline" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "",
+        // Plan section U: the score card made small, and the width the person dragged "Ask Dela AI" to (0 = the usual width)
+        fold: p.fold === true, askW: ewAskClamp(p.askW) };
     }
     return lib.ew;
   }
-  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask, tablet: e.tablet || "" })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
+  function ewAskClamp(w) { w = Math.round(Number(w)); return w ? Math.min(EW_ASK_W[1], Math.max(EW_ASK_W[0], w)) : 0; }
+  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask, tablet: e.tablet || "", fold: !!e.fold, askW: e.askW || 0 })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
   // Step 119h (Stacey 2026-12-12, "mobile version is an absolute mess"): the layout follows the screen. Three sizes, from the
   // width of the Library area: wide (1000 pixels and up), tablet (640 to 999) and phone (under 640).
   function ewMode() {
@@ -19401,12 +19550,95 @@
   // Where the document stands, from its own record: a draft is being built, one sent for review is in review, and an
   // approved one is ready to delegate. Nothing here approves or blocks anything.
   function ewStage(P, onAV) { return onAV || P.status === "approved" ? 3 : P.status === "in_review" ? 1 : 0; }
+  // Plan section N: the stage line is a guide. Numbered steps with the current one marked, each a button that opens a
+  // short box about that step; under them one line that says where the document stands and what to do next, with the
+  // buttons that do it (ewGuide).
   function ewStageLine(P, onAV) {
-    var at = ewStage(P, onAV);
+    var at = ewStage(P, onAV), e = ewState();
     return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, EW_STAGES.map(function (w, i) {
       return h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null },
-        h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "Now: " : "Later: " }), h("span", { text: w }));
+        h("button", { class: "ew-stage-b", type: "button", id: "ew-stage-b-" + i, "aria-expanded": e.stageBox === i ? "true" : "false", "aria-controls": "ew-stage-box", title: "About the " + w + " stage", onclick: function () { ewStageBoxSet(e.stageBox === i ? null : i); } },
+          h("span", { class: "ew-stage-n", "aria-hidden": "true", text: i < at ? "✓" : String(i + 1) }),
+          h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "You are here: " : "Later: " }), h("span", { text: w })));
     }));
+  }
+  // What each stage means, who can do it and what happens next: what the code does today (dela_pb_status in the
+  // database: an editor sends for review; the author or the Library administrator approves, from a draft or from review;
+  // saving a change to a document in review makes it a draft again)
+  var EW_STAGE_SAY = [
+    ["The document is a draft and is not in use yet. You write it and fix it here. The AI review, with its score, and the \"Checklist\" tab help while you build.",
+      "Anyone who can edit the document.",
+      "\"Send for review\" asks the author and the Library administrator to read it. The author or the administrator can also approve it straight from here."],
+    ["Someone clicked \"Send for review\". The author and the Library administrator are asked to read the draft. This is a person reading it. It is separate from the AI review and its score.",
+      "Anyone who can edit the document can send it for review.",
+      "The author or the Library administrator approves it. A change that is saved while it waits makes it a draft again."],
+    ["Approving makes that version the one your team and freelancers follow. A document cannot be approved while the \"Checklist\" tab lists something under \"Fix before approval\".",
+      "The author of the document, or the Library administrator.",
+      "The approved version stays in use until a newer draft is approved. \"Edit\" at the top starts a new draft."],
+    ["An approved document can be handed to someone who does the work. \"Delegate\" opens the ways to hand it on.",
+      "What you can do there depends on your role and on the kind of document. For example, the Library administrator can post an approved SOP or Workflow as a Flex Gig.",
+      "The approved version is what the other person follows. A new draft changes nothing for them until it is approved."]];
+  function ewStageBox(i) {
+    var say = EW_STAGE_SAY[i], line = function (lab, t) { return h("p", null, h("b", { text: lab + " " }), h("span", { text: t })); };
+    return h("div", { class: "ew-stage-box", id: "ew-stage-box", role: "region", "aria-label": "About the " + EW_STAGES[i] + " stage" },
+      h("div", { class: "row" }, h("h3", { class: "grow", id: "ew-stage-box-h", text: "Step " + (i + 1) + ": " + EW_STAGES[i] }),
+        h("button", { class: "ghost small", type: "button", id: "ew-stage-box-x", "aria-label": "Close: about the " + EW_STAGES[i] + " stage", onclick: function () { ewStageBoxSet(null, true); } }, "Close")),
+      line("What it means:", say[0]), line("Who can do it:", say[1]), line("What happens next:", say[2]),
+      helpOn() ? h("p", null, h("a", { id: "ew-stage-help", href: location.pathname + "?tab=help&article=document-stages", target: "_blank", rel: "noopener", text: "How a document moves from draft to delegated" })) : null);
+  }
+  // Opens or closes the box about a step, without drawing the document again
+  function ewStageBoxSet(i, focusBack) {
+    var e = ewState(), was = e.stageBox;
+    e.stageBox = i === null || i === undefined ? null : i;
+    ewGuidePaint();
+    if (focusBack && was !== null && was !== undefined) { var b = libEl.querySelector(e.mode === "phone" ? "#ew-stage1" : "#ew-stage-b-" + was); if (b) b.focus(); }
+  }
+  // "Delegate" on the line does what "Delegate" in the header does (on a phone it is in "More"), and shows the panel
+  function ewDelegateGo() {
+    var s = dpState();
+    if (s.panel !== "delegate") { var b = libEl.querySelector("#dp-open-delegate") || libEl.querySelector("#ew-more-delegate"); if (b) b.click(); else { s.panel = "delegate"; dpRedraw(); } }
+    var pn = libEl.querySelector("#dp-panel"); if (pn) pn.scrollIntoView({ block: "nearest" });
+  }
+  // The line under the steps: where the document stands, what to do next, and the buttons this person may use. The
+  // buttons are the ones of the "Checklist" tab (docMoves): the same rule, the same code path.
+  function ewGuide(P, onAV) {
+    var e = ewState(), at = ewStage(P, onAV), ck = lib.pb.check || { items: [], blocking: 0 }, mv = docMoves(P, ck), here = lib.view === "read";
+    var say = "", acts = h("div", { class: "ew-guide-acts" }), alone = null, stop = "";
+    var btn = function (id, cls, label, off, why, fn) { acts.appendChild(h("span", { title: off ? why : null }, h("button", { class: cls + " small", type: "button", id: id, disabled: off ? "disabled" : null, onclick: fn }, label))); };
+    var things = mv.nf + (mv.nf === 1 ? " thing" : " things") + " to fix before approval.";
+    var imgWhy = "Mark every image \"Still current\" or replace it in \"Check images\" first";
+    if (P.status === "trash") say = "This document is in the trash.";
+    else if (P.status === "archived") say = "This document is archived.";
+    else if (at === 3) {
+      say = "Approved. Version " + (onAV && lib.pb.approved ? lib.pb.approved.version : P.approved_version || P.version) + " is the one in use.";
+      if (here && can(3)) btn("ew-go-delegate", "blue", "Delegate", false, "", ewDelegateGo);
+    } else {
+      if (at === 1) say = "Waiting for the author or the administrator to read it.";
+      else say = mv.approve ? "You are writing this document. When it is ready, send it to be read or approve it." : mv.send ? "You are writing this document. When it is ready, send it to be read." : "This document is being written. It is not approved yet.";
+      if (here && (mv.send || mv.approve)) {
+        if (mv.blocked) stop = things;
+        else if (mv.imgDue && mv.approve) stop = "Approval is off until every image is marked \"Still current\" or replaced in \"Check images\".";
+        if (mv.send) btn("ew-go-send", mv.approve ? "ghost" : "blue", "Send for review", mv.blocked, "Fix the blocking items first", mv.doSend);
+        if (mv.approve) btn("ew-go-approve", "blue", "Approve", mv.blocked || mv.imgDue, mv.blocked ? "Fix the blocking items first" : imgWhy, mv.doApprove);
+        // Review is not forced: someone who may do both can approve a draft without sending it for review
+        if (at === 0 && mv.send && mv.approve && !mv.blocked) alone = h("p", { class: "small ew-guide-alone", id: "ew-guide-alone", text: "Working alone? You can approve without sending it for review." });
+      }
+    }
+    return h("div", { class: "ew-guide", id: "ew-guide" },
+      h("div", { class: "ew-guide-row" }, h("p", { class: "ew-guide-say", id: "ew-guide-say" }, h("span", { text: say }),
+        stop ? h("b", { class: "ew-guide-stop", id: "ew-guide-stop", text: " " + stop }) : null,
+        stop && mv.blocked ? h("span", null, " ", h("button", { class: "linkish", type: "button", id: "ew-go-see", "aria-label": "See them: " + things, onclick: function () { ewShowTab("checklist"); var hd = libEl.querySelector("#qc-fix-h"), tb = libEl.querySelector("#ew-tab-checklist"); if (hd) hd.scrollIntoView({ block: "nearest" }); if (tb) tb.focus(); } }, "See them")) : null),
+        acts.firstChild ? acts : null),
+      alone, e.stageBox !== null && e.stageBox !== undefined ? ewStageBox(e.stageBox) : null);
+  }
+  // The line follows the checklist (a save can add or lift a blocking item) without drawing the document again
+  function ewGuidePaint() {
+    var old = libEl && libEl.querySelector("#ew-guide"), e = lib.ew;
+    if (!old || !lib.pb || !e) return;
+    var had = old.contains(dwRoot().activeElement) ? dwRoot().activeElement.id : "";
+    old.parentNode.replaceChild(ewGuide(lib.pb.playbook, lib.view === "approved"), old);
+    [].forEach.call(libEl.querySelectorAll(".ew-stage-b, #ew-stage1"), function (b) { var on = b.id === "ew-stage1" ? e.stageBox !== null && e.stageBox !== undefined : b.id === "ew-stage-b-" + e.stageBox; b.setAttribute("aria-expanded", on ? "true" : "false"); });
+    if (had) { var again = libEl.querySelector("#" + had); if (again && !again.disabled) again.focus(); }
   }
   // Full screen hides DELA's own menus around the document and asks the browser for its full screen. Leaving the
   // document always puts everything back.
@@ -19448,7 +19680,7 @@
       document.documentElement.classList.toggle("dela-hc-doc", !!on && !hcChat.open);
     } catch (e) { /* the chat must never stop DELA */ }
   }
-  function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) { lib.ew.drawer = ""; lib.ew.mode = ""; } ewWatch(null); }
+  function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) { lib.ew.drawer = ""; lib.ew.mode = ""; lib.ew.stageBox = null; } ewWatch(null); }
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
   // The outline marks the section at the top of the screen
   var ewSpy = null;
@@ -19511,11 +19743,15 @@
     if (!box) { box = h("div", { id: "ew-sg-loose" }); var first = page.querySelector(".dp-sec"); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else page.appendChild(box); }
     return box;
   }
+  // Opens one tab of Ask Dela AI: beside the document on a wide screen, over it on a smaller one
+  function ewShowTab(k) {
+    var e = ewState(), narrow = ewMode() !== "wide";
+    e.tab = k; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
+    dpRedraw();
+  }
   // Opens the "Review" tab of Ask Dela AI, at one suggestion
   function ewShowReview(id) {
-    var e = ewState(), narrow = ewMode() !== "wide";
-    e.tab = "review"; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
-    dpRedraw();
+    ewShowTab("review");
     var el = libEl.querySelector("#sg-item-" + id); if (el) el.scrollIntoView({ block: "center" });
   }
   // "Close" on a part: on a wide screen it turns the part off; on a smaller one it only closes what lay over the document
@@ -19642,8 +19878,39 @@
     var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
+    if (e.mode === "wide") pane.appendChild(ewGrip(pane));
     fill();
     return pane;
+  }
+  // Plan section U: a handle on the left edge of "Ask Dela AI" (wide screens). Dragging it, or the left and right
+  // arrow keys, makes the pane wider or narrower between 320 and 520 pixels; the document takes what is left. The
+  // width is kept for this person on this browser, like "Outline" and "Ask Dela AI".
+  function ewAskWidth(w, keep) {
+    var e = ewState(), grid = libEl.querySelector("#ew-grid"), g = libEl.querySelector("#ew-grip");
+    e.askW = ewAskClamp(w) || EW_ASK_W[2];
+    // The document keeps at least 300 pixels (the same limit as the grid's own rule in shared/dela-core.js)
+    if (grid) { e.askW = Math.max(EW_ASK_W[0], Math.min(e.askW, Math.round(grid.getBoundingClientRect().width) - (grid.classList.contains("o") ? 532 : 316))); grid.style.setProperty("--ew-ask-w", e.askW + "px"); }
+    if (g) g.setAttribute("aria-valuenow", String(e.askW));
+    if (keep) { ewKeep(); ewFit(); }
+  }
+  function ewGrip(pane) {
+    var e = ewState(), from = null;
+    var g = h("div", { class: "ew-grip", id: "ew-grip", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Width of Ask Dela AI. The left arrow key makes it wider, the right arrow key makes it narrower.",
+      "aria-valuemin": String(EW_ASK_W[0]), "aria-valuemax": String(EW_ASK_W[1]), "aria-valuenow": String(e.askW || EW_ASK_W[2]), title: "Drag to make Ask Dela AI wider or narrower" });
+    g.addEventListener("pointerdown", function (ev) {
+      if (ev.button) return;
+      from = { x: ev.clientX, w: pane.getBoundingClientRect().width };
+      try { g.setPointerCapture(ev.pointerId); } catch (x) { /* the drag still works while the pointer is on the handle */ }
+      g.classList.add("on"); ev.preventDefault();
+    });
+    g.addEventListener("pointermove", function (ev) { if (from) ewAskWidth(from.w + from.x - ev.clientX, false); });
+    var end = function () { if (!from) return; from = null; g.classList.remove("on"); ewAskWidth(e.askW, true); };
+    g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+    g.addEventListener("keydown", function (ev) {
+      if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+      ev.preventDefault(); ewAskWidth((e.askW || EW_ASK_W[2]) + (ev.key === "ArrowLeft" ? 20 : -20), true);
+    });
+    return g;
   }
   // Step 119f: the independent review in view, as in the mockup: the number and its words, or one button to run it.
   // The findings stay on the "Review" tab; toReview opens that tab and returns its body.
@@ -19689,12 +19956,16 @@
   function rvPaint() {
     if (!libEl || tab !== "library" || !lib.pb || !lib.doc || lib.view !== "read") return;
     if (!ewOn()) { if (!dpDirty()) dpRedraw(); return; }
-    var old = libEl.querySelector("#ew-score"), P = lib.pb.playbook;
-    if (old && lib.ewToReview) { var fresh = ewScore(P, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
+    ewScorePaint();
     if (lib.ewFill && ewState().tab === "review" && libEl.querySelector("#ew-askbody")) lib.ewFill();
     if (lib.ewCount && libEl.querySelector("#ew-tab-review")) lib.ewCount();
     // On a phone the score is also on the bottom bar: it changes the moment the review does
     var dk = libEl.querySelector(".ew-dock #ew-t-ask"); if (dk) dk.textContent = ewDockAsk();
+  }
+  // The score card alone, as it stands now (folded or open, as the person left it)
+  function ewScorePaint() {
+    var old = libEl && libEl.querySelector("#ew-score");
+    if (old && lib.pb && lib.ewToReview) { var fresh = ewScore(lib.pb.playbook, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
   }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
@@ -19704,8 +19975,32 @@
     // never reviewed shows no number.
     var L = st.latest || null, dirty = dpDirty();
     lib.rvDirtyShown = dirty;
-    var box = h("div", { class: "ew-score", id: "ew-score" }, h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }));
+    // Plan section U: the arrow at the top right makes the card one thin line, and opens it again. The choice is kept
+    // for this person on this browser; the card never folds by itself, and a finished review keeps it as it was.
+    var e = ewState(), fold = !!e.fold;
+    var arrow = h("button", { class: "ew-fold", type: "button", id: "ew-score-fold", "aria-expanded": fold ? "false" : "true", "aria-label": fold ? "Open the card \"Can someone new follow this?\"" : "Make the card \"Can someone new follow this?\" small", title: fold ? "Open" : "Make small",
+      onclick: function () {
+        e.fold = !e.fold; ewKeep();
+        ewScorePaint();
+        var b = libEl.querySelector("#ew-score-fold"); if (b) b.focus();
+        ewFit();
+      } }, h("span", { "aria-hidden": "true", text: fold ? "\u25be" : "\u25b4" }));
+    var box = h("div", { class: "ew-score" + (fold ? " folded" : ""), id: "ew-score" }, h("div", { class: "ew-score-top" }, fold ? null : h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }), fold ? null : arrow));
     var open = function () { var b = toReview(), c = b.querySelector("#review-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return b; };
+    if (fold) {
+      var L0 = st.latest || null, parts = [], n0 = L0 ? rvToFix().length : 0;
+      if (L0 && st.score_on && L0.score !== null && L0.score !== undefined) parts.push("Score " + L0.score + "/100");
+      if (lib.rvBusy) parts.push("Updating...");
+      else if (!L0) parts.push("No review yet");
+      else parts.push((RV_BAND[L0.band] && parts.length ? RV_BAND[L0.band] : RV_STATUS[L0.status] || RV_STATUS.incomplete)[0]);
+      var top = box.firstChild;
+      top.appendChild(h("p", { class: "ew-score-line", id: "ew-score-line", role: "status" }, h("span", { class: "sr", text: "Can someone new follow this? " }), h("span", { id: "ew-score-words", text: parts.join(" \u00b7 ") }),
+        L0 && !lib.rvBusy ? h("span", null, " \u00b7 ", h("button", { class: "linkish", type: "button", id: "ew-score-open", onclick: open }, n0 ? n0 + " to fix" : "See the review")) : null));
+      top.appendChild(arrow);
+      if (lib.rvNote && lib.rvNoteFor === P.id) box.appendChild(h("p", { class: "small", id: "ew-score-note", role: "status", style: "margin:6px 0 0", text: lib.rvNote }));
+      lib.rvDirtyShown = dpDirty();
+      return box;
+    }
     var runB = function (label, main) {
       // AI review of step 119f (payments 2): one review per click. The button is off while a review runs.
       return st.can_run ? h("button", { class: (main ? "blue" : "ghost") + " small ai-btn", type: "button", id: "ew-score-run", disabled: lib.rvBusy ? "disabled" : null, onclick: function (ev) {
@@ -19752,15 +20047,19 @@
   function ewBar(P, onAV, narrow) {
     var e = ewState();
     // Step 119h: on a phone the line is one short line; "Outline" and "Ask Dela AI" are in the bar at the bottom
-    if (e.mode === "phone") return h("div", { class: "ew-bar phone", id: "ew-bar" }, h("p", { class: "ew-stage1", id: "ew-stage1", text: "Step " + (ewStage(P, onAV) + 1) + " of " + EW_STAGES.length + ": " + EW_STAGES[ewStage(P, onAV)] }));
+    // Plan section N: Escape closes the box about a step
+    var esc = function (ev) { if (ev.key === "Escape" && e.stageBox !== null && e.stageBox !== undefined) { ev.stopPropagation(); ewStageBoxSet(null, true); } };
+    if (e.mode === "phone") return h("div", { class: "ew-bar phone", id: "ew-bar", onkeydown: esc },
+      h("button", { class: "ew-stage1", type: "button", id: "ew-stage1", "aria-expanded": e.stageBox !== null && e.stageBox !== undefined ? "true" : "false", "aria-controls": "ew-stage-box", onclick: function () { ewStageBoxSet(e.stageBox !== null && e.stageBox !== undefined ? null : ewStage(P, onAV)); }, text: "Step " + (ewStage(P, onAV) + 1) + " of " + EW_STAGES.length + ": " + EW_STAGES[ewStage(P, onAV)] }),
+      ewGuide(P, onAV));
     var tog = function (id, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, label); };
     var flip = function (k) { return function () { ewFlip(k); }; };
-    return h("div", { class: "ew-bar", id: "ew-bar" }, ewStageLine(P, onAV), h("span", { class: "grow" }),
+    return h("div", { class: "ew-bar", id: "ew-bar", onkeydown: esc }, ewStageLine(P, onAV), h("span", { class: "grow" }),
       h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
         tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
         tog("ew-t-ask", "Ask Dela AI", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
         tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })),
-      h("span", { class: "badge ew-stage-pill", id: "ew-stage-pill", text: EW_STAGES[ewStage(P, onAV)] + " stage" }));
+      ewGuide(P, onAV));
   }
   // Step 119e (docs/briefs/step-119e-editor-matches-mockups.md): the header of the mockup. The title, a line with the
   // type and the version, the status and "Saved" pills, and the buttons. The pages that the row of tabs held are in "More".
@@ -20036,7 +20335,7 @@
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
       var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
-      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid" });
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
       if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
       grid.appendChild(wrap);
       if (showA) grid.appendChild(ewAsk(P, edit));
@@ -20574,11 +20873,14 @@
         req = req || newId();
         var fail = function (x) {
           lib.rvBusy = false; both(false, label);
+          if (ewOn() && ewState().fold) ewScorePaint();
           msg.textContent = x && x.reason === "feature_off" ? "This review is not turned on for your account." : x && x.reason === "not_allowed" ? "Only someone who can edit this document can run the review." : x && x.reason === "not_a_document" ? "This kind of document cannot be reviewed this way." : "";
           if (!msg.textContent) pbFail(x);
         };
         var send = function () {
           both(true, "The reviewer is reading the document...");
+          // Plan section U: a folded score card says "Updating..." while a review started here runs
+          if (ewOn() && ewState().fold) ewScorePaint();
           api.post("/documents/review", { id: P.id, audience: audience, request_id: req }).then(function (r) {
             if (!r.ok) throw r;
             req = null; lib.rvBusy = false; lib.doc = null; lib.dp = null;
@@ -20799,11 +21101,21 @@
     if (acts.firstChild) row.appendChild(acts);
     return row;
   }
+  // Plan section N: what moves a document forward, who may do it and what stops it. The "Checklist" tab and the line
+  // under the stage steps both read this, so their buttons follow one rule and run one code path.
+  function docMoves(P, ck) {
+    var open = P.status === "draft" || P.status === "in_review";
+    return { blocked: ck.blocking > 0, nf: (ck.items || []).filter(function (it) { return it.status === "blocking"; }).length || ck.blocking || 0, open: open,
+      imgDue: !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length),
+      send: can(3) && P.status === "draft", approve: canApprove() && open,
+      doSend: function () { status("submit", "Sent to the author and the administrator for review"); },
+      doApprove: function () { status("approve", "Approved"); } };
+  }
   function qualityTab(P, d, ck, edit) {
     var items = ck.items || [], fixes = items.filter(function (it) { return it.status === "blocking"; }), sugg = items.filter(function (it) { return it.status === "attention"; }), passed = items.filter(function (it) { return it.status === "pass"; });
-    var blocked = ck.blocking > 0, nf = fixes.length || ck.blocking || 0, ns = sugg.length;
-    var imgDue = !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length);
-    var mayApprove = P.status === "draft" || P.status === "in_review";
+    var mv = docMoves(P, ck), blocked = mv.blocked, nf = mv.nf, ns = sugg.length;
+    var imgDue = mv.imgDue;
+    var mayApprove = mv.open;
     var things = nf + (nf === 1 ? " thing" : " things") + " to fix before approval", optional = ns ? " " + ns + " optional suggestion" + (ns === 1 ? "." : "s.") : "";
     var answer = blocked ? things + "." : (imgDue && mayApprove ? "Check the images before approval." : mayApprove ? "Ready to approve." : "Nothing to fix.") + (optional || (imgDue && mayApprove ? "" : " Every check passes."));
     var qp = h("div", { class: "qc", id: "quality-check" }, h("p", { class: "qc-answer " + (blocked ? "bad" : "ok"), id: "qc-answer", text: answer }));
@@ -20816,9 +21128,9 @@
     // Next step: only the buttons this person may use, each with one line that says what happens
     var next = h("div", { class: "qc-next" }), wait = "Off until you fix the " + nf + (nf === 1 ? " thing" : " things") + " under \"Fix before approval\".";
     var step = function (id, btn, line) { btn.id = id; btn.setAttribute("aria-describedby", id + "-say"); next.appendChild(h("div", { class: "qc-step" }, btn, h("p", { class: "small", id: id + "-say", text: line }))); };
-    if (can(3) && P.status === "draft") step("qc-send", h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"),
+    if (mv.send) step("qc-send", h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: mv.doSend }, "Send for review"),
       blocked ? wait : "Asks the author and the administrator to read this draft. Nothing is approved yet.");
-    if (canApprove() && mayApprove) step("qc-approve", h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: function () { status("approve", "Approved"); } }, "Approve this document"),
+    if (mv.approve) step("qc-approve", h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: mv.doApprove }, "Approve this document"),
       blocked ? wait : imgDue ? "Off until every image is marked \"Still current\" or replaced in \"Check images\"." : "Makes version " + (P.version + (dpDirty() ? 1 : 0)) + " the approved procedure your team and freelancers follow.");
     if (P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) step("qc-gig", h("button", { class: "blue small", type: "button", disabled: blocked, onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig"),
       blocked ? wait : "Starts a new Flex Gig from this approved document, so a freelancer can do the work.");
