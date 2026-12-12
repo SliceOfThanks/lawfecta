@@ -23,6 +23,32 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 109e · Library: invite people by email or link, start a draft from Dela AI's suggestions
+For: attorneys
+Where: Live (www.lawfecta.co), shown only to the Lawfecta Team and the test accounts for now. It is part of the new Library, which is not open to all members yet.
+
+Summary: A Library administrator can now invite someone to the firm's Library with only an email address, or by copying a link and sending it. Dela AI's "What am I missing?" suggestions are shorter and each one has a button that starts a draft. The bottom of the Library page now opens one section at a time.
+
+What is new:
+- Invite someone by email or by link. In the Library (https://www.lawfecta.co/dela?tab=library), scroll to the bottom and click "Library settings". In the "Library team" panel, under "Invite someone", type the person's email address in "Email address", choose a "Role" (Editor, Commenter, Viewer or Administrator) and click "Send invite". Dela AI emails the person a link. The panel also shows the link with a "Copy invite link" button, so you can send it yourself in a message. This replaces the old box that asked for a member ID from the Lawfecta website, which nobody had at hand.
+- What the invited person does. They open the link, log in to Lawfecta or create a free account first, and see a card "Library invitation" naming the firm, the role and who invited them. They click "Accept" or "Decline". When they accept, you get a notice and an email saying who now has access. When they decline, you get a notice.
+- See and manage invitations that are waiting. Under "Invitations waiting" in the same panel, each row shows the email address, the role and the date the invitation expires. "Copy invite link" makes a fresh link for that invitation (the earlier link stops working). "Cancel invite" cancels it.
+- Remove someone without a pop-up. In the list of people at the top of the panel, click "Remove", then "Yes, remove". They lose access straight away. "Keep" leaves them.
+- At most 5 suggestions. "What am I missing?" at the bottom of the Library now lists up to 5 documents that firms like yours often have. Before, it listed up to 8.
+- "Start a draft" on every suggestion. Each suggestion has a "Start a draft" button on its right. It opens Dela AI's drafting page with the box "What would you like to document?" already filled in with that suggestion, so Dela AI writes the draft for your firm from your firm profile, tools and roles. Nothing is used from your Dela AI actions until you continue on that page.
+- One section open at a time. At the bottom of the Library, "Recently deleted", "Recordings" and "What am I missing?" now share one place. Opening one closes the other, and clicking the open one closes it. Dela AI remembers its suggestions while you stay on the page, so opening them again does not use another Dela AI action. "Ask again" gets a fresh answer.
+
+Things to know:
+- Only Library administrators see "Library settings" and can invite or remove people.
+- An invitation link works once and for 14 days. It works for the first logged-in member who accepts it, whatever email address their Lawfecta account uses. Send it only to the person you mean. If the wrong person accepts, remove them and invite again.
+- Invitations that are waiting hold a place: an Editor or Administrator invitation holds a seat on your plan, and a Commenter or Viewer invitation holds a guest place. At most 10 invitations can wait at once in one Library.
+- To change someone's role, remove them and invite them again with the new role.
+- The invited person needs an attorney workspace in Dela AI to open the Library page. A member who only has a freelancer workspace can accept an invitation but cannot open the Library page yet.
+- Seats per plan and the platform fee did not change.
+- Never put sensitive data in Dela AI: Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. An invitation only holds an email address and a role.
+
+Help Center: "Invite someone to your Library" (new) and "Who can see and edit your Library" (updated), both in Dela AI's Help Center at https://www.lawfecta.co/dela?tab=help
+
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
 Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.

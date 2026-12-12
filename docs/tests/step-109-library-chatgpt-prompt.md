@@ -1,4 +1,4 @@
-You are checking DELA on the Lawfecta site, www.lawfecta.co. This is step 109, the new Library: areas and one search (109a), DELA's suggested area and source files (109b), and checklists that are written once in the Library, run by a team, attached to a gig and ticked off on the job (109c). Four test accounts are used. Each logs in once, in the order below.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This is step 109, the new Library: areas and one search (109a), Dela AI's suggested area and source files (109b), and checklists that are written once in the Library, run by a team, attached to a gig and ticked off on the job (109c). Four test accounts are used. Each logs in once, in the order below.
 
 Logins (I log in for you each time; ask me when a group says "Log in as"):
 - second test freelancer (Freelancer Free): stacey+test-freelancer2@lawfecta.com
@@ -21,9 +21,9 @@ HOW TO WORK (read this first; it saves time and credits)
 2. When a step says "Go to", type that link into the browser's address bar and press Enter. Do not get there by clicking around.
 3. Every button, box and link is named in quotes, exactly as the screen writes it, with where it is. First scroll to the card heading the step names, then look for the item.
 4. If you cannot see it after scrolling to that heading: press Ctrl+F (Cmd+F on a Mac), type the name without the quotes, press Enter, and use the highlighted match. If it is still not there, take one screenshot, write FAIL for that step with what you saw, and go on to the next step. Never try more than this one other way.
-5. When a step says DELA is writing or checking, wait up to 60 seconds without clicking anything else.
-6. What every DELA page looks like:
-   - A menu down the left side of the page, with a small picture and a name on each line. Freelancers see "Home", "Work", "Earnings", "Community", then "Notifications", "Meetings", "Profile" and "Subscription" (and "Agency" on some accounts; a freelancer who owns an agency also sees "Projects", "Library" and "Talent"), and at the bottom "Settings", "Help" and "Collapse sidebar". Attorneys see "Home", "Projects", "Ask DELA", "Library", then "Talent", "Notifications", "Meetings", "Files", "Get set up" (only until setup is finished), "Profile", "Subscription", and at the bottom "Settings", "Help" and "Collapse sidebar". The page you are on is pink with a dark red line at its left.
+5. When a step says Dela AI is writing or checking, wait up to 60 seconds without clicking anything else.
+6. What every Dela AI page looks like:
+   - A menu down the left side of the page, with a small picture and a name on each line. Freelancers see "Home", "Work", "Earnings", "Community", then "Notifications", "Meetings", "Profile" and "Subscription" (and "Agency" on some accounts; a freelancer who owns an agency also sees "Projects", "Library" and "Talent"), and at the bottom "Settings", "Help" and "Collapse sidebar". Attorneys see "Home", "Projects", "Ask Dela AI", "Library", then "Talent", "Notifications", "Meetings", "Files", "Get set up" (only until setup is finished), "Profile", "Subscription", and at the bottom "Settings", "Help" and "Collapse sidebar". The page you are on is pink with a dark red line at its left.
    - A light bar across the top of the page, to the right of the menu: the page name on the left; on the right an "Inbox" button, a bell (Notifications) and a round dark red button with your initials.
    - There is no row of tabs across the top.
    - The page is made of white boxes called cards. Each card has a bold heading at its top left. Steps say "in the card titled ...".
@@ -132,11 +132,11 @@ Expect: it stays ticked and a short saved message shows at the bottom of the scr
 D8. Go to: https://www.lawfecta.co/dela?tab=library
 Expect: "People and training" is now in the list under "Browse by area".
 
-A new playbook with DELA's source files (109b)
+A new playbook with Dela AI's source files (109b)
 
 D9. On the Library page.
 Do: click "Billing" under "Browse by area", then click "New playbook" at the top right.
-Expect: the page "New playbook" with three choices: "Draft with DELA", "Import a guide" and "Record a process", and also "Checklist". The "Area" box near the top shows "Billing". Under it is "Source files (optional)" with a line that there are no files in this area (for example "No files in this area.").
+Expect: the page "New playbook" with three choices: "Draft with Dela AI", "Import a guide" and "Record a process", and also "Checklist". The "Area" box near the top shows "Billing". Under it is "Source files (optional)" with a line that there are no files in this area (for example "No files in this area.").
 Do: in the "Area" box choose the empty first choice if there is one. If there is none, skip this Do.
 Expect (only if you could clear it): the line "Choose an area to see its files."
 Do: do not draft anything. Go on to the next step.
@@ -198,7 +198,7 @@ Expect: 4 items for the freelancer again.
 
 D21. In the same card.
 Do: click "✦ Suggest milestones from the checklist" and wait up to 60 seconds.
-Expect: a heading "Suggested milestones" with two or more milestones, each with a name and its items under it. All four freelancer items appear exactly once. "Confirm the conflict check" is not under any milestone. A good answer looks like "Matter set up" with the first two items and "Intake packet ready for review" with the last two; other sensible names are a PASS. Write the names DELA gave in your report.
+Expect: a heading "Suggested milestones" with two or more milestones, each with a name and its items under it. All four freelancer items appear exactly once. "Confirm the conflict check" is not under any milestone. A good answer looks like "Matter set up" with the first two items and "Intake packet ready for review" with the last two; other sensible names are a PASS. Write the names Dela AI gave in your report.
 
 D22. Under "Suggested milestones".
 Do: in the "Move to" list of the item "Organize the received documents", choose the other milestone.
@@ -231,7 +231,48 @@ Expect: the articles "Write a checklist and link it to an SOP", "Run a checklist
 Do: open "Add a checklist to a gig".
 Expect: the article opens with headings such as "What this guide covers" and "How to use it".
 
-D27. Sign out.
+D27. Go to: https://www.lawfecta.co/dela?tab=library
+Find: the row of links at the very bottom of the Library page, under the list of playbooks: "Recordings", "What am I missing?" and "Library settings".
+Do: click "Recordings".
+Expect: a "Recordings" card opens under the links.
+Do: click "What am I missing?".
+Expect: the "Recordings" card closes. In its place, after a few seconds of "Dela AI is looking at your library...", the heading "Documents firms like yours often have" shows with a list of suggestions. Count them: there are 5 or fewer. Each suggestion has a "Start a draft" button on its right.
+Do: click "What am I missing?" again.
+Expect: the suggestions close. Nothing else opens.
+Do: click "What am I missing?" once more.
+Expect: the same suggestions come back straight away, without the "Dela AI is looking at your library..." line. A link "Ask again" is in that section.
+Do: click "Recordings".
+Expect: the suggestions close and the "Recordings" card opens. Only one of the two is open at any time.
+
+D28. On the same page.
+Do: click "What am I missing?", note the title and the sentence of the first suggestion, then click its "Start a draft" button.
+Expect: Dela AI's drafting page opens. The box "What would you like to document?" already holds that suggestion: its title, a colon, then its sentence. Dela AI has not started writing anything yet.
+Do: do not press "Next". Click "← Library" at the top left.
+Expect: the Library list is back.
+
+D29. Go to: https://www.lawfecta.co/dela?tab=library
+Find: the same row of links at the very bottom of the page.
+Do: click "Library settings".
+Expect: a panel "Library team" opens on the right. Under the list of people there is a heading "Invite someone" with a box labelled "Email address", a list labelled "Role" and a button "Send invite". The words "BD member ID" are nowhere in the panel.
+Do: type "not an email" in the "Email address" box and click "Send invite".
+Expect: the message "That does not look like an email address." No invitation is added.
+
+D30. In the same panel.
+Do: clear the "Email address" box, type "stacey+test-freelancer2@lawfecta.com", choose "Viewer" in the "Role" list and click "Send invite".
+Expect: the message "Invitation sent". A line "Invitation sent to stacey+test-freelancer2@lawfecta.com." shows with a box holding a link that starts with "https://www.lawfecta.co/dela?tab=library&lib_invite=", a button "Copy invite link" and the sentence "The link works once and for 14 days." Below it, a heading "Invitations waiting" lists that address with "Viewer", an expiry date and the buttons "Copy invite link" and "Cancel invite".
+Do: copy the whole link from the box (select the text in the box and copy it). Keep it for the next step.
+
+D31. Go to: the link you copied in D30 (paste it into the address bar).
+Expect: a card "Library invitation" shows at the top of the page with the sentence "This is your own Library." and a "Close" button. There is no "Accept" button, because you are logged in as the firm that sent it.
+Do: click "Close".
+Expect: the card goes away and the address in the address bar no longer contains "lib_invite".
+
+D32. Go to: https://www.lawfecta.co/dela?tab=library
+Do: click "Library settings" at the very bottom of the page. In the panel, under "Invitations waiting", click "Cancel invite" on the row for stacey+test-freelancer2@lawfecta.com.
+Expect: the message "Invitation canceled". The row is gone. If it was the only one, the heading "Invitations waiting" is gone too.
+Do: click "Close" at the top right of the panel.
+
+D33. Sign out.
 
 REPORT
-One line per step (A1 to D27): the step number, PASS or FAIL, and a few words. Then: every FAIL with a screenshot, every message that was confusing, the milestone names DELA suggested in D21, and anything that took longer than 60 seconds. Put the whole report in a plain text file named DELA-test-report.txt and give me a link to download it.
+One line per step (A1 to D33): the step number, PASS or FAIL, and a few words. Then: every FAIL with a screenshot, every message that was confusing, the milestone names Dela AI suggested in D21, and anything that took longer than 60 seconds. Put the whole report in a plain text file named DELA-test-report.txt and give me a link to download it.
