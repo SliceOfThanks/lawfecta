@@ -754,7 +754,7 @@ async function makeMember(bd, side, plan) {
         await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
         s = await openDoc(1500);
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
-        // Step 119f: the simple page. At first the document and Ask Dela AI show, the outline is closed, and the workflow
+        // Step 119f: the simple page. At first the document, the outline and Ask Dela AI show (step 119h: both parts are on until the person turns one off), and the workflow
         // card, the line of links, the Area line, the big notice and the plan banner are off the page.
         await s.page.waitForTimeout(1500);
         let st = await inShadow(s.page, (r) => {
@@ -763,7 +763,7 @@ async function makeMember(bd, side, plan) {
             wf: seen("#wf-card"), crumb: seen(".lib2-crumb"), big: seen(".notice-wrap"), banner: seen(".limit-banner"), back: seen("#ew-head button.ghost.small"),
             notes: [].map.call(r.querySelectorAll(".ew-note summary"), (x) => x.textContent), hint: (r.querySelector("#ew-chat-hint") || {}).textContent || "", sub: r.querySelector("#dp-id").textContent };
         });
-        ok(st.pressed === "Outline=false,Ask Dela AI=true,Full screen=false" && !st.outline && st.ask, "at first the document and Ask Dela AI show, and the outline is closed: " + st.pressed);
+        ok(st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false" && st.outline && st.ask, "at first the document shows with the outline and Ask Dela AI both on: " + st.pressed);
         ok(!st.wf && !st.crumb && !st.big && !st.banner && st.back, "the workflow card, the line of links, the big notice and the plan banner are off the page, and \"← Library\" is in the header: " + JSON.stringify(st));
         ok(st.notes.length === 2 && st.notes.every((t) => t === "Never enter sensitive data. What counts") && st.hint.startsWith("Ask a question or ask for a change."), "the sensitive data rule is one line above the document and above the chat box, and the chat starts with one sentence: " + JSON.stringify([st.notes, st.hint]));
         await dela(s.page).locator(".ew-note summary").first().click();
@@ -779,7 +779,6 @@ async function makeMember(bd, side, plan) {
         await s.page.screenshot({ path: path.join(SHOTS, "119f-page-dark.png"), fullPage: true });
         await inShadow(s.page, (r) => r.querySelector("#ew-more").click());
         await s.page.emulateMedia({ colorScheme: "light" });
-        await dela(s.page).locator("#ew-t-outline").click();
         st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
           pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,AI review=false,Checklist=false" }));
@@ -825,8 +824,8 @@ async function makeMember(bd, side, plan) {
         // A message being typed to DELA survives hiding the outline; the choice is remembered
         await dela(s.page).locator("#ew-ask textarea").fill("Who does step 2?");
         await dela(s.page).locator("#ew-t-outline").click();
-        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout2") }));
-        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
+        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout3") }));
+        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true,\"tablet\":\"\"}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
         await dela(s.page).locator("#ew-t-ask").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), page: !!r.querySelector(".dp-page"), grid: r.querySelector("#ew-grid").className }));
         ok(!st.outline && !st.ask && st.page && st.grid === "ew-grid", "with both off, the document is alone");
