@@ -112,7 +112,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(st.row2Text.startsWith("Draft Saved") && st.row2.h <= 44 && st.head.h <= 120, "row 2 of the header: the status and \"Saved\" (and the area when the document has one): " + JSON.stringify([st.row2Text, st.head]));
     ok(st.stage === "Step 1 of 4: Build" && !st.stages && !st.pill && !st.full, "the stage is one short line, \"Step 1 of 4: Build\", with no \"Build stage\" pill and no \"Full screen\": " + st.stage);
     ok(st.note === "Draft, not approved. Not in use yet." && st.noteH <= 40, "the draft notice is one small line: " + st.note + " (" + st.noteH + " pixels)");
-    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.62 && st.h1.t < st.dock.t - 40, "the document's first heading is in view near the top, above the bar at the bottom: " + JSON.stringify([st.h1, st.dock, st.vh]));
+    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.72 && st.h1.t < st.dock.t - 40, "the document's first heading is in view, under the line that says what to do next and above the bar at the bottom: " + JSON.stringify([st.h1, st.dock, st.vh]));
     await p.screenshot({ path: path.join(SHOTS, "119h-phone-document.png") });
 
     // ---------- "Ask Dela AI": a sheet that covers the screen ----------
@@ -204,7 +204,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(await inShadow(p, (r) => !!r.querySelector("#ew-head #dp-open-delegate") && !r.querySelector("#ew-more-delegate") && r.querySelector("#ew-head #dp-open-delegate").textContent === "Delegate"), "on a wide screen \"Delegate\" is in the header, not in \"More\"");
     await dela(p).locator("#ew-t-outline").click();
     st = await layout(p);
-    ok(st.grid === "ew-grid a" && !st.outline && st.ask && await p.evaluate(() => localStorage.getItem("dela_editor_layout3")) === "{\"outline\":false,\"ask\":true,\"tablet\":\"\"}", "\"Outline\" turns the outline off and the browser remembers it");
+    ok(st.grid === "ew-grid a" && !st.outline && st.ask && await p.evaluate(() => localStorage.getItem("dela_editor_layout3")) === "{\"outline\":false,\"ask\":true,\"tablet\":\"\",\"fold\":false,\"askW\":0}", "\"Outline\" turns the outline off and the browser remembers it");
     await p.reload();
     await docReady(p);
     st = await layout(p);
