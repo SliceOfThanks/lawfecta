@@ -1757,6 +1757,24 @@
           "note": "A longer answer counts as one Dela AI action, so a full answer can never pass as a question."
         },
         {
+          "key": "ai.training.max_chars",
+          "label": "Most training text, in characters, Dela AI is sent for one answer",
+          "value": 6000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "The Live training entries of the chat's categories are cut to this length together. State rules are sent in full after them."
+        },
+        {
+          "key": "ai.training.max_categories",
+          "label": "Most top-level categories one chat with Dela AI can use training material from",
+          "value": 2,
+          "unit": "categories",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "Dela AI picks the categories from the conversation and shows them as its focus. The member can change them."
+        },
+        {
           "key": "review.independent.min_chars",
           "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
           "value": 200,
@@ -2420,6 +2438,11 @@
       "key": "independent_review_score",
       "label": "Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers",
       "gate": "Stacey decides after the pilot"
+    },
+    {
+      "key": "dela_training",
+      "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
     }
   ]
 }

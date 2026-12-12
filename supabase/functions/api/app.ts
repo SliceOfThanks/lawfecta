@@ -65,6 +65,7 @@ import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
+import { entryInput, inputText, ruleInput } from "./lib/ai/training.ts";
 
 export const VERSION = "api-0.9.0";
 
@@ -9484,6 +9485,14 @@ async function partnero(ctx: Ctx, kind: string, id: number) {
   return res.ok ? { ok: true } : { ok: false, retry: res.retry, error: res.error };
 }
 
+// Step 122b: one save for both forms of "Dela AI training". The role is checked before anything is read from the form.
+async function trainingSave(c: Ctx, a: string, fn: string, form: Record<string, unknown>) {
+  await rpc(c, "dela_training_staff", { p_actor: a });
+  const kinds = blockedKinds(inputText(form));
+  if (kinds.length) return { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) };
+  return rpc(c, fn, { p_actor: a, p_id: c.body.id == null ? null : need(uuid(c.body.id)), p: form, p_version: Number.isInteger(c.body.version) ? c.body.version : null, p_request_id: str(c.body.request_id, 80) });
+}
+
 const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/trial": (c, a) => rpc(c, "dela_admin_trial", { p_actor: a }),
   "/admin/overview": (c, a) => rpc(c, "dela_admin_overview", { p_actor: a }),
@@ -9555,6 +9564,10 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/agencies": (c, a) => rpc(c, "dela_admin_agencies", { p_actor: a }),
   // Step 98: every check waiting on the Lawfecta Team, the latest daily summary and this person's summary choices
   "/admin/todo": (c, a) => rpc(c, "dela_admin_todo", { p_actor: a }),
+  // Step 122b: the page "Dela AI training" (training material per top-level category, and state rules)
+  "/admin/training": (c, a) => rpc(c, "dela_admin_training_list", { p_actor: a }),
+  "/admin/training/categories": (c, a) => rpc(c, "dela_admin_training_categories", { p_actor: a }),
+  "/admin/training/rules": (c, a) => rpc(c, "dela_admin_state_rules_list", { p_actor: a }),
   // Step 99: the Help tab
   "/admin/help": (c, a) => rpc(c, "dela_admin_help_list", { p_actor: a }),
   "/admin/help/article": (c, a) => rpc(c, "dela_admin_help_get", { p_actor: a, p_slug: (c.url.searchParams.get("slug") ?? "").slice(0, 80) }),
@@ -9614,6 +9627,12 @@ const ADMIN_POST: Record<string, AdminRoute> = {
     p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_cents: need(int(c.body.cents), "bad_amount"), p_reason: str(c.body.reason, 300), p_idem: need(str(c.body.idem, 80)),
   }),
   "/admin/referrals/block": (c, a) => rpc(c, "dela_admin_referral_block", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_blocked: c.body.blocked === true, p_reason: str(c.body.reason, 300) }),
+  // Step 122b: write training material and state rules, and make them Live. Any Lawfecta Team admin; the database
+  // checks the role at each call, keeps every version and writes the audit record. Sensitive data is refused first.
+  "/admin/training/save": (c, a) => trainingSave(c, a, "dela_admin_training_save", entryInput(c.body.entry)),
+  "/admin/training/status": (c, a) => rpc(c, "dela_admin_training_status", { p_actor: a, p_id: need(uuid(c.body.id)), p_status: str(c.body.status, 20), p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
+  "/admin/training/rules/save": (c, a) => trainingSave(c, a, "dela_admin_state_rule_save", ruleInput(c.body.rule)),
+  "/admin/training/rules/status": (c, a) => rpc(c, "dela_admin_state_rule_status", { p_actor: a, p_id: need(uuid(c.body.id)), p_status: str(c.body.status, 20), p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
   // Step 99: write, publish and restore help articles. Owners and support (the database checks the role).
   "/admin/help/save": (c, a) => {
     const b = c.body.article && typeof c.body.article === "object" ? c.body.article as Record<string, unknown> : {};
