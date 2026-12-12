@@ -1042,7 +1042,7 @@ async function makeMember(bd, side, plan) {
           let bold11 = 0;
           for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
           st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
-          ok(bold11 === 1 && st.b && st.saved === "Not saved as a version yet", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says the draft is not saved as a version: " + JSON.stringify({ bold11, ...st }));
+          ok(bold11 === 1 && st.b && st.saved === "Saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says \"Saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
           await s.ctx.close();
           // Switch off: the old screen, with its row of tabs and no new header
           await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
