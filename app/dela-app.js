@@ -166,6 +166,7 @@
     hcChat.open = false; hcChat.max = 0; hcChat.seen = false; hcChat.failed = 0;
     if (hcChat.timer) { clearInterval(hcChat.timer); hcChat.timer = null; }
     document.documentElement.classList.add("dela-hc-off");
+    if (app.querySelector(".wrap.ew-doc")) document.documentElement.classList.add("dela-hc-doc");
     hcDot();
   }
   // The biggest HelpCrunch box on the page: a closed chat is a small bubble, an open one is large
@@ -192,7 +193,7 @@
   }
   function hcShow() {
     hcChat.open = true; hcChat.max = 0; hcChat.seen = false; hcChat.since = Date.now(); hcChat.failed = 0; hcDot();
-    document.documentElement.classList.remove("dela-hc-off");
+    document.documentElement.classList.remove("dela-hc-off"); document.documentElement.classList.remove("dela-hc-doc");
     if (hcChat.timer) clearInterval(hcChat.timer);
     // HelpCrunch says when the chat closes (onChatClose). As a second way, the page sees the window shrink: an open chat
     // is taller than 300 pixels, and a closed one (bubble and pop-up) is well under that. If the chat never opened (the
@@ -7791,7 +7792,9 @@
     // chosen, when something about it went wrong, or when "Area" was picked in the "More" menu.
     if (ew9) {
       ewSubSet();
-      if (!(o.err || o.say || (lib.ew && lib.ew.area) || (edit && !row.area_key))) line.classList.add("ew-hide");
+      // Step 119g: the dropdown is in the header. This line shows only what the header cannot: something that went
+      // wrong, or Dela AI's question about which area fits.
+      if (!(o.err || unsure.length)) line.classList.add("ew-hide"); else line.classList.add("ew-areamsg");
     }
     var badge = byDela ? h("span", { class: "lib2-badge lib2-ai", id: "lib2-area-ai", text: "Suggested by Dela AI" }) : null;
     var whyBox = byDela && why ? h("details", { class: "lib2-why", id: "lib2-area-why" }, h("summary", { text: "Why Dela AI suggested it" }), h("p", { text: why })) : null;
@@ -9356,6 +9359,8 @@
       if (!log.length && ewOn()) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0 0 8px", text: "Ask a question or ask for a change. Nothing changes until " + (can(3) ? "you accept it." : "an editor accepts it.") }));
       else if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). Dela AI proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
       log.forEach(function (m) { list.appendChild(h("div", { class: "msg " + m.role, text: m.text })); });
+      // The newest message is the one in view
+      setTimeout(function () { list.scrollTop = list.scrollHeight; }, 0);
     }
     drawLog();
     var ta = h("textarea", { "aria-label": "Message about this document", style: "width:100%;min-height:70px" });
@@ -18385,6 +18390,8 @@
       s.key = P.id + ":" + P.version; lib.doc._id = s.key; s.base = json; s.kept = ""; s.at = new Date().toISOString(); s.restored = null;
       if (r.check) lib.pb.check = r.check;
       dpSay("Saved " + dpTime(s.at) + " as version " + r.version);
+      // Step 119g: a saved version gets its review (after the caller has done what it does with the save)
+      setTimeout(function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id && lib.pb.review && lib.pb.review.latest) lib.pb.review.latest.stale = true; rvAuto(true); }, 0);
       return r;
     });
   }
@@ -19325,16 +19332,17 @@
     } catch (x) { /* no full screen in this browser */ }
   }
   // Step 119f: the line under the title names the area once the Library list has it
-  function ewSubSet() {
-    var el = libEl && libEl.querySelector("#ew-head #dp-id"), P = lib.pb && lib.pb.playbook, row = P && lib2Row(P.id);
-    if (!el || !row || !row.area_key) return;
-    var parts = el.textContent.split(" · "), lab = lib2Label(row.area_key), ver = parts.pop();
-    parts = parts.filter(function (x) { return x !== lab && !/^Version /.test(x); });
-    if (el.getAttribute("data-area")) parts = parts.filter(function (x) { return x !== el.getAttribute("data-area"); });
-    el.setAttribute("data-area", lab);
-    el.textContent = parts.concat([lab, ver]).join(" · ");
+  function ewSubSet() { ewAreaFill(lib.pb && lib.pb.playbook); }
+  function ewPageClass(on) {
+    var m = app.querySelector(".wrap"); if (m) m.classList.toggle("ew-doc", !!on);
+    // Step 119g: the support bubble sat on top of "Send" beside the document. It is hidden on this page (the chat
+    // still opens from "Support" and the Help page) and comes back on every other page.
+    try {
+      if (on && !document.getElementById("dela-hc-doc")) document.head.appendChild(h("style", { id: "dela-hc-doc", text: "html.dela-hc-doc " + HC_SEL.split(", ").join(", html.dela-hc-doc ") + "{display:none !important}" }));
+      if (on) hcMark();
+      document.documentElement.classList.toggle("dela-hc-doc", !!on && !hcChat.open);
+    } catch (e) { /* the chat must never stop DELA */ }
   }
-  function ewPageClass(on) { var m = app.querySelector(".wrap"); if (m) m.classList.toggle("ew-doc", !!on); }
   function ewLeave() { ewPageClass(false); if (lib.ew) lib.ew.area = false; if (lib.ew && lib.ew.full) ewFullSet(false); if (lib.ew) lib.ew.drawer = ""; ewWatch(null); }
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && lib.ew && lib.ew.full) { ewFullSet(false); if (dpOn() && tab === "library" && lib.doc) dpRedraw(); } });
   // The outline marks the section at the top of the screen
@@ -19460,6 +19468,7 @@
     var fill = function () {
       D.clear(body);
       body.setAttribute("aria-labelledby", "ew-tab-" + e.tab);
+      body.classList.toggle("chatty", e.tab === "chat");
       EW_TABS.forEach(function (t) { btns[t[0]].setAttribute("aria-selected", String(e.tab === t[0])); btns[t[0]].tabIndex = e.tab === t[0] ? 0 : -1; });
       if (e.tab === "review") {
         body.appendChild(h("h3", { class: "ew-sub", text: "Suggested edits" }));
@@ -19485,7 +19494,8 @@
       btns[t[0]] = b;
       return b;
     }));
-    var sc = ewScore(P, function () { ewTyped(); e.tab = "review"; fill(); return body; });
+    lib.ewToReview = function () { ewTyped(); e.tab = "review"; fill(); return body; }; lib.ewFill = fill;
+    var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
     fill();
@@ -19495,6 +19505,38 @@
   // The findings stay on the "Review" tab; toReview opens that tab and returns its body.
   var RV_BAND = { ready: ["Ready", "ready"], nearly_ready: ["Nearly ready", "held"], needs_work: ["Needs work", "held"], not_ready: ["Not ready", "bad"] };
   var RV_TIP = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
+  // Step 119g (Stacey 2026-12-12): the review runs by itself when a document is opened without a current review and
+  // each time it is saved. It counts as a review run by hand does. Once per saved version, never while one is running,
+  // and never for someone who cannot run a review or who turned "Automatic review" off.
+  function rvAuto(saved) {
+    var st = lib.pb && lib.pb.review, P = lib.pb && lib.pb.playbook;
+    if (!P || !st || !reviewOn() || !st.can_run || !st.auto || lib.rvBusy) return;
+    if (P.status === "trash" || P.status === "archived" || !(st.packet || {}).reviewable) return;
+    var L = st.latest || null;
+    if (!saved && L && !L.stale) return;
+    if (dpOn() && dpDirty()) return;
+    lib.rvTried = lib.rvTried || {};
+    var key = P.id + ":" + P.version;
+    if (lib.rvTried[key]) return;
+    lib.rvTried[key] = 1;
+    lib.rvBusy = true; lib.rvNote = ""; rvPaint();
+    var here = function () { return lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id; };
+    api.post("/documents/review", { id: P.id, audience: L ? L.audience || "" : "", request_id: newId(), auto: true }).then(function (r) {
+      lib.rvBusy = false;
+      if (r && r.ok && r.review) { if (here()) lib.pb.review = r.review; }
+      else { lib.rvNoteFor = P.id; lib.rvNote = "The automatic review did not run: " + failText(r || {}) + " Nothing was used."; }
+      if (here()) rvPaint();
+      loadUsage();
+    }).catch(function () { lib.rvBusy = false; lib.rvNoteFor = P.id; lib.rvNote = "The automatic review could not run. Use \"Run review\" on the \"Review\" tab."; if (here()) rvPaint(); });
+  }
+  // The score card and the "Review" tab show the new state without drawing the document again (typing is not disturbed)
+  function rvPaint() {
+    if (!libEl || tab !== "library" || !lib.pb || !lib.doc || lib.view !== "read") return;
+    if (!ewOn()) { if (!dpDirty()) dpRedraw(); return; }
+    var old = libEl.querySelector("#ew-score"), P = lib.pb.playbook;
+    if (old && lib.ewToReview) { var fresh = ewScore(P, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
+    if (lib.ewFill && ewState().tab === "review" && libEl.querySelector("#ew-askbody")) lib.ewFill();
+  }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
     if (!reviewOn()) return null;
@@ -19511,8 +19553,13 @@
     // AI review of step 119f (tests 1, must fix): someone who cannot run a review gets no button. Adding "nothing" to the
     // page stopped the whole document from drawing.
     var add = function (el) { if (el) box.appendChild(el); };
-    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review has been run yet." })); add(runB("Run review", true)); return box; }
-    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: "The document changed since the last review." })); add(runB("Run review again", true)); return box; }
+    // Step 119g: the review runs by itself after a save (unless the person turned that off), so the card says what
+    // is happening, and why when an automatic review did not run
+    var auto = !!(st.can_run && st.auto);
+    if (lib.rvNote && lib.rvNoteFor === P.id) box.appendChild(h("p", { class: "small", id: "ew-score-note", role: "status", style: "margin:2px 0 8px", text: lib.rvNote }));
+    if (lib.rvBusy && auto) { box.appendChild(h("p", { class: "small muted", id: "ew-score-busy", role: "status", style: "margin:2px 0 0", text: "Reviewing..." })); return box; }
+    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review yet. Someone who can edit this document can run one." })); add(runB("Run review", true)); return box; }
+    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: auto && dpDirty() ? "The score updates when the document is saved." : "The document changed since the last review." })); add(runB("Run review again", !auto)); return box; }
     var n = reviewOpen().length, band = RV_BAND[L.band] || null, rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
     if (st.score_on && L.score !== null && L.score !== undefined) {
       box.appendChild(h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + RV_TIP, title: RV_TIP, text: "i" })));
@@ -19555,15 +19602,61 @@
     // The pill says the same on every draw: what was typed is kept, is being kept, or could not be kept
     var pillW = lib.dp && /^Saving/.test(lib.dp.say || "") ? "Saving..." : lib.dp && lib.dp.sayBad ? "Not saved" : "Saved";
     var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id);
-    var rowA = lib2On() ? lib2Row(P.id) : null; if (rowA && rowA.area_key) sub.push(lib2Label(rowA.area_key));
     sub.push("Version " + (onAV ? AV.version : P.version));
-    // Opened from a link, the Library list (and with it the row) arrives after this header is drawn: "Area" is in the menu anyway
-    if (lib2On() && lib.view === "read") menu.insertBefore(item("Area", function () { ewState().area = !ewState().area; lib2Decorate({ focus: !!ewState().area }); }), menu.lastChild);
+    // Step 119g: "Export" has its own place in "More" (it was at the bottom of the checklist)
+    var ck9 = lib.pb.check || { blocking: 0 }, apprX = onAV || inUse, draftX = !apprX && !!(lib.pb.approved && P.status !== "approved"), stopX = !apprX && ck9.blocking > 0;
+    menu.appendChild(h("div", { class: "ew-menu-h", id: "ew-export-h", text: draftX ? "Export this draft (marked DRAFT)" : "Export" }));
+    [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].forEach(function (f) {
+      var b = item(f[1], function () { dpThen(function () { doExport(f[0], draftX ? "draft" : ""); }); });
+      b.id = "ew-export-" + f[0]; b.setAttribute("aria-label", "Export as " + f[1]);
+      if (stopX) { b.disabled = true; b.title = "Fix the blocking items on the \"Checklist\" tab first"; }
+      menu.appendChild(b);
+    });
+    var xl9 = exportsLeftText(); if (xl9) menu.appendChild(h("p", { class: "small muted ex-left ew-menu-note", role: "status", text: xl9 }));
+    // Someone who can only read sees that plainly; an approved document in use gets one button to change it
+    var mayEdit = can(3) && P.status !== "trash" && P.status !== "archived";
+    var viewOnly = !mayEdit ? h("span", { class: "badge", id: "ew-viewonly", title: "You can read this document. Its editors can change it.", text: "View only" }) : null;
+    var editNew = inUse && mayEdit && !docLocked(P.id) ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", title: "Opens a new draft. The approved version stays in use until the draft is approved.", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit") : null;
     return h("div", { class: "ew-head", id: "ew-head" },
       h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
         h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
         parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (pillW === "Saved" ? " ready" : pillW === "Not saved" ? " off" : ""), id: "ew-saved", role: "status", text: pillW }) : null,
-        parts.status, parts.save, parts.delegate, h("span", { class: "ew-more-box" }, more, menu)));
+        viewOnly, ewAreaBox(P), parts.status, editNew, parts.save, parts.delegate, h("span", { class: "ew-more-box" }, more, menu)));
+  }
+  // Step 119g (Stacey 2026-12-12): the area is always in the header, between the status and "Delegate": a dropdown
+  // for someone who may change it, plain words for a reader. The Library list brings the areas, so the box is filled
+  // again when that list arrives.
+  function ewAreaBox(P) { var box = h("span", { class: "ew-area", id: "ew-area" }); ewAreaFill(P, box); return box; }
+  function ewAreaFill(P, box) {
+    box = box || (libEl && libEl.querySelector("#ew-area"));
+    if (!box) return;
+    var had = box.contains(dwRoot().activeElement);
+    D.clear(box);
+    var row = lib2On() && P ? lib2Row(P.id) : null, ar = lib.ar;
+    if (!row || lib.org !== P.org_id) return;
+    if (!(can(3) && P.status !== "trash")) { if (row.area_key) box.appendChild(h("span", { class: "badge", id: "ew-area-ro", title: "Area", text: lib2Label(row.area_key) })); return; }
+    var opts = ((lib.data.list || {}).areas || []).filter(function (a) { return a.enabled || a.key === row.area_key; });
+    var sel = h("select", { id: "ew-area-sel", class: "ew-area-sel", "aria-label": "Area", title: "Area" }, row.area_key ? null : h("option", { value: "", text: "Choose an area", selected: true }),
+      opts.map(function (a) { return h("option", { value: a.key, selected: a.key === row.area_key, text: a.label + (a.enabled ? "" : " (turned off)") }); }));
+    sel.addEventListener("change", function () {
+      var key = sel.value;
+      if (!key || key === row.area_key) return;
+      ar.areaGen++; sel.disabled = true;
+      api.post("/playbooks/area", { id: P.id, key: key, expected: P.updated_at }).then(function (r) {
+        if (r && r.ok) {
+          P.updated_at = r.updated_at; row.area_key = r.area_key; row.area_method = r.area_method; row.updated_at = r.updated_at;
+          var ae = libEl.querySelector("#lib2-approve-err"); if (ae) ae.remove();
+          lib2Decorate(); D.toast(app, "Area saved");
+          var f = libEl.querySelector("#ew-area-sel"); if (f) f.focus();
+          return;
+        }
+        var reason = (r && r.reason) || "server_error";
+        if (reason === "stale" && r.updated_at) { P.updated_at = r.updated_at; row.updated_at = r.updated_at; row.area_key = r.area_key || null; row.area_method = r.area_method || row.area_method; }
+        lib2Decorate({ err: D.errorText(reason) });
+      }).catch(function (e) { lib2Decorate({ err: D.errorText(e.message) }); });
+    });
+    box.appendChild(sel);
+    if (had) sel.focus();
   }
   // Step 119e: the formatting bar of the mockup, above the document. It acts on the text box the cursor is in; the
   // small bar that opens at a text box keeps the rarer tools (headings, tables, alignment).
@@ -19631,8 +19724,8 @@
     libEl.appendChild(h("div", { id: "dp-stale" }));
     if (s.restored && !s.stale) libEl.appendChild(h("p", { class: "notice", role: "status", id: "dp-restored" }, "Your changes from " + D.date(s.restored) + ", " + dpTime(s.restored) + " are back in the document. They become a version when you click Save or leave the document. ",
       h("button", { class: "linkish", type: "button", onclick: function () { api.post("/playbooks/working/discard", { id: P.id }).then(function () { lib.doc = null; lib.dp = null; openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Drop them")));
-    if (inUse) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "dp-inuse" }, h("b", { text: "Approved version " + P.approved_version + ", in use. " }), h("span", { text: "To change it, start a new draft. The approved version stays in use until the draft is approved. " }),
-      can(3) && !locked ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit a new draft") : null));
+    if (inUse) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "dp-inuse" }, h("b", { text: "Approved version " + P.approved_version + ", in use. " }), h("span", { text: (ew ? (can(3) && !locked ? "To change it, click \"Edit\" at the top. " : "") : "To change it, start a new draft. ") + "The approved version stays in use until the draft is approved. " }),
+      can(3) && !locked && !ew ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit a new draft") : null));
     else if (lib.view === "approved") { /* the approved page says which version is in use */ }
     else if (P.status !== "approved") {
       if (ew && P.approved_version) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "ew-approved-line", text: "Approved version " + P.approved_version + " remains in use until this draft is approved." }));
@@ -19750,6 +19843,7 @@
     lib2Decorate();
     // Nothing left beside the document (it all moved into the Ask DELA tabs): the page takes the width
     if (inPane) { var dg = libEl.querySelector(".dp-grid"); if (dg) dg.classList.toggle("solo", !side.firstChild); }
+    rvAuto(false);
   }
   // Leaving the browser tab: what was typed is kept on the server at once
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && dpOn() && lib.dp && lib.doc && tab === "library") dpKeep(); });
@@ -20125,6 +20219,22 @@
     else if (stale) { state.appendChild(h("span", { class: "badge held", id: "rv-badge", text: "Out of date" })); state.appendChild(h("span", { class: "small", text: "The document changed after this review (version " + L.version + ", " + D.dateTime(L.created_at) + "). Review again to check it as it is now." })); }
     else { var rs = RV_STATUS[L.status] || RV_STATUS.incomplete; state.appendChild(h("span", { class: "badge " + rs[1], id: "rv-badge", text: rs[0] })); state.appendChild(h("span", { class: "small muted", text: "Review of version " + L.version + ", the document's own text only, " + D.dateTime(L.created_at) })); }
     card.appendChild(state);
+    if (canRun) {
+      var autoBox = h("input", { type: "checkbox", id: "rv-auto", role: "switch", checked: !!st.auto });
+      var autoSay = h("span", { class: "small muted", id: "rv-auto-say", role: "status" });
+      autoBox.addEventListener("change", function () {
+        var on = autoBox.checked; autoBox.disabled = true;
+        api.post("/documents/review-auto", { on: on }).then(function (r) {
+          autoBox.disabled = false;
+          if (!r || !r.ok) throw r || {};
+          st.auto = !!r.auto; autoSay.textContent = st.auto ? "On" : "Off";
+          if (st.auto) rvAuto(false);
+          var sc = libEl.querySelector("#ew-score"); if (sc && lib.ewToReview) { var fr = ewScore(P, lib.ewToReview); if (fr) sc.parentNode.replaceChild(fr, sc); }
+        }).catch(function (x) { autoBox.disabled = false; autoBox.checked = !!st.auto; autoSay.textContent = "Not saved. " + failText(x || {}); });
+      });
+      card.appendChild(h("div", { class: "rv-auto", id: "rv-auto-row" }, h("label", { class: "rv-auto-l", for: "rv-auto" }, autoBox, h("b", { text: "Automatic review" })), autoSay,
+        h("p", { class: "small muted", style: "margin:2px 0 0", text: "On: Dela AI reviews the document each time it is saved. Off: you run the review with the button below." })));
+    }
     card.appendChild(h("p", { class: "small muted", id: "rv-scope", text: "This reviewer sees only this document's own words. It does not know your firm's conversations, policies or history. It checks what someone new would need to follow the written instructions. It does not check that the document is legally correct, it changes nothing and it approves nothing. Each review uses a Dela AI action (or your own AI key)." }));
     // What the reviewer is given, before a run
     var aud = h("select", { id: "rv-audience", "aria-label": "Who this document is written for" }, [h("option", { value: "", text: "Not stated" })].concat((st.audiences || []).map(function (a) { return h("option", { value: a, text: a, selected: !!(L && L.audience === a) }); })));
@@ -20273,8 +20383,8 @@
     var draftEx = !!(lib.pb.approved && P.status !== "approved");
     var ex = h("div", { class: "row", style: "flex-wrap:wrap;margin-top:6px" }, h("span", { class: "small", text: draftEx ? "Export this draft (marked DRAFT on every page): " : "Export: " }),
       [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].map(function (f) { return h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { dpThen(function () { doExport(f[0], draftEx ? "draft" : ""); }); } }, f[1]); }));
-    qp.appendChild(ex);
-    var exLeftQ = exportsLeftLine(); if (exLeftQ) qp.appendChild(exLeftQ);
+    // Step 119g: in the editor workspace "Export" is in the "More" menu
+    if (!ewOn()) { qp.appendChild(ex); var exLeftQ = exportsLeftLine(); if (exLeftQ) qp.appendChild(exLeftQ); }
     return qp;
   }
 
@@ -23466,9 +23576,14 @@
     return (me.sides || []).some(function (x) { return x.side === want; }) ? want : "";
   }
   // "to" is the page to land on: the wrong-side page passes the page the link asked for, so the member arrives there
+  // What only the full record carries stays on the page until the full record is back
+  function meKeep(next) { if (next && me && !next.appearance && me.appearance) next.appearance = me.appearance; return next; }
+  function meFull() { api.get("/me").then(function (g) { if (g && g.me && g.me.side === me.side) { me = g.me; applyTheme(); } }).catch(function () { /* the short record still works */ }); }
   function switchSide(side, to) {
     if (side === me.side) return;
-    api.post("/me/side", { side: side }).then(function (r) { me = r.me; sideMemo(me.side); tab = to || "home"; draw(); }).catch(function (e) { D.toast(app, D.errorText(e.message), true); });
+    // Step 119g: the answer to a side switch is a short record (no "Appearance" choice among other things), so the
+    // full one is read right after it
+    api.post("/me/side", { side: side }).then(function (r) { me = meKeep(r.me); sideMemo(me.side); tab = to || "home"; draw(); meFull(); }).catch(function (e) { D.toast(app, D.errorText(e.message), true); });
   }
 
   // Sign out ends the DELA session, then logs out of Lawfecta too (BD's own log out page), so the next person or
@@ -23790,7 +23905,7 @@
   else if (boot.route === "here" && me) {
     D.whoSeen(me);
     var keepSide = sideWanted();
-    if (keepSide) api.post("/me/side", { side: keepSide }).then(function (r) { if (r && r.me) me = r.me; draw(); }).catch(function () { draw(); });
+    if (keepSide) api.post("/me/side", { side: keepSide }).then(function (r) { if (r && r.me) me = meKeep(r.me); draw(); meFull(); }).catch(function () { draw(); });
     else draw();
     // Onboarding review 2026-11-30: three test runs shared one browser, and each tab took the others' logins for a data
     // mix-up. A page keeps working for the account it was opened for (its session lives only in this page), but the

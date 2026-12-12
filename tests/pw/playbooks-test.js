@@ -872,6 +872,9 @@ async function makeMember(bd, side, plan) {
 
         // ---------- Step 121 (docs/briefs/step-121-independent-reviewer.md): the independent review ----------
         await sql("update feature_switches set state = 'everyone' where key = 'independent_review'; select 1");
+        // Step 119g: the review runs by itself unless the person turned that off. The checks below run it by hand,
+        // so it is off for them; the automatic review has its own checks further down.
+        await sql("insert into person_review_auto (person_id, auto) select id, false from people on conflict (person_id) do update set auto = false; select 1");
         try {
           s = await openDoc(1400);
           await dela(s.page).locator("#ew-tab-review").click();
@@ -977,7 +980,7 @@ async function makeMember(bd, side, plan) {
             await dela(x.page).getByText("Closing a matter").first().click();
             await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
             const b = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
-            ok(a.page && !a.btn && a.text.includes("No review has been run yet.") && b.page && !b.btn && b.text.includes("The document changed since the last review."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
+            ok(a.page && !a.btn && a.text.includes("No review yet.") && b.page && !b.btn && b.text.includes("The document changed since the last review."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
             // Leaving the document brings the page notice and the plan banner back: the page is no longer marked
             await click(x.page, "← Library");
             const l1 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
@@ -1013,15 +1016,77 @@ async function makeMember(bd, side, plan) {
               await sql("update playbooks set area_key = 'matter_management' where id = '" + docA + "'; select 1");
               await openA();
               const a2 = await line();
-              await dela(z.page).locator("#ew-more").click();
-              await dela(z.page).getByRole("menuitem", { name: "Area", exact: true }).click();
-              const a3 = await line();
-              await dela(z.page).locator("#ew-more").click();
-              await dela(z.page).getByRole("menuitem", { name: "Area", exact: true }).click();
-              const a4 = await line();
-              ok(a1.shown && !a2.shown && a2.sub.includes("Matter management") && a3.shown && !a4.shown, "the area is named under the title; the Area line shows by itself while no area is chosen, and \"Area\" in \"More\" opens and closes it: " + JSON.stringify([a1, a2, a3, a4]));
+              // Step 119g: the area is a dropdown in the header, between the status and "Delegate"; "More" has no "Area"
+              const head = () => inShadow(z.page, (r) => {
+                const kids = [].slice.call(r.querySelector(".ew-head-top").children), at = (q) => kids.findIndex((k) => k.matches(q) || !!k.querySelector(q));
+                const sel = r.querySelector("#ew-area-sel");
+                return { order: [at("#dp-state"), at("#ew-area-sel"), at("#dp-open-delegate")], value: sel ? sel.value : null, label: sel ? sel.options[sel.selectedIndex].textContent : "", sub: r.querySelector("#dp-id").textContent,
+                  menu: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent).join("|") };
+              });
+              const a3 = await head();
+              ok(a1.shown === false && a2.shown === false && a3.order[0] >= 0 && a3.order[0] < a3.order[1] && a3.order[1] < a3.order[2] && a3.value === "matter_management" && !a3.sub.includes("Matter management") && !/(^|\|)Area(\||$)/.test(a3.menu),
+                "the area is a dropdown in the header between the status and \"Delegate\", the line at the top left is gone and \"More\" has no \"Area\": " + JSON.stringify([a1, a2, a3]));
+              const other = await inShadow(z.page, (r) => { const o = [].find.call(r.querySelector("#ew-area-sel").options, (x) => x.value && x.value !== "matter_management"); return o.value; });
+              await dela(z.page).locator("#ew-area-sel").selectOption(other);
+              await waitFor(z.page, "Area saved");
+              const a4 = await head();
+              ok((await sql("select area_key k from playbooks where id = '" + docA + "'"))[0].k === other && a4.value === other, "choosing another area in the dropdown saves it: " + other);
+              await sql("update playbooks set area_key = null where id = '" + docA + "'; select 1");
+              await openA();
+              const a5 = await head();
+              ok(a5.value === "" && a5.label === "Choose an area", "a document with no area shows \"Choose an area\" in the same dropdown: " + JSON.stringify(a5));
               await z.ctx.close();
             } finally { await sql("update feature_switches set state = '" + la0 + "' where key = 'library_areas'; update playbooks set area_key = " + (areaA ? "'" + areaA + "'" : "null") + " where id = '" + docA + "'; select 1"); }
+          }
+          // ---------- Step 119g (Stacey 2026-12-12): one scrolling area, Export in "More", the automatic review ----------
+          {
+            const meG = "(select id from people where bd_member_id = 2200)";
+            const docG = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0].id;
+            const runsG = async () => (await sql("select count(*)::int n from doc_independent_reviews where playbook_id = '" + docG + "'"))[0].n;
+            const until = async (fn, ms) => { const end = Date.now() + (ms || 30000); while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
+            const g = await open(browser, 2200, { width: 1500, height: 950 });
+            const openG = async () => { const u = new URL(g.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docG); await g.page.goto(u.toString()); await dela(g.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await g.page.waitForTimeout(1200); };
+            const typeAndSave = async (words) => { await dela(g.page).locator(".dp-page .dp-t.rich").first().click(); await g.page.keyboard.press("End"); await g.page.keyboard.type(words); await dela(g.page).locator("#dp-save").click(); };
+            try {
+              await openG();
+              const sc = await inShadow(g.page, (r) => {
+                const oy = (q) => { const e = r.querySelector(q); return e ? getComputedStyle(e).overflowY : null; };
+                const pane = r.querySelector("#ew-ask").getBoundingClientRect(), send = [].find.call(r.querySelectorAll("#ew-askbody .composer button"), (b) => b.textContent === "Send").getBoundingClientRect();
+                return { pane: oy("#ew-ask"), body: oy("#ew-askbody"), chat: oy("#ew-askbody .chat"), inside: send.bottom <= pane.bottom + 1 && send.bottom <= window.innerHeight, paneFits: pane.bottom <= window.innerHeight + 1, hc: document.documentElement.classList.contains("dela-hc-doc") };
+              });
+              ok(sc.pane === "hidden" && sc.body === "hidden" && sc.chat === "auto" && sc.inside && sc.paneFits && sc.hc, "beside the document only the messages scroll: the card and the tab do not, \"Send\" stays inside the card, and the support bubble is off this page: " + JSON.stringify(sc));
+              await dela(g.page).locator("#ew-tab-checklist").click();
+              const ckText = await inShadow(g.page, (r) => r.querySelector("#ew-askbody").innerText);
+              await dela(g.page).locator("#ew-more").click();
+              const ex = await inShadow(g.page, (r) => ({ h: (r.querySelector("#ew-export-h") || {}).textContent, n: r.querySelectorAll("#ew-more-menu [id^=ew-export-]").length - 1 }));
+              await dela(g.page).locator("#ew-more").click();
+              ok(!/Export/.test(ckText) && /^Export/.test(ex.h || "") && ex.n === 5, "\"Export\" is in the \"More\" menu with its five formats, and no longer under the checklist: " + JSON.stringify(ex));
+              // The automatic review: on for this person, a saved version gets its review with no click
+              await sql("update person_review_auto set auto = true where person_id = " + meG + "; select 1");
+              await openG();
+              await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
+              const r0 = await runsG();
+              await typeAndSave(" Auto one.");
+              ok(await until(async () => (await runsG()) === r0 + 1, 30000), "with \"Automatic review\" on, saving the document runs one review with no click");
+              await dela(g.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+              await g.page.waitForTimeout(1500);
+              ok((await runsG()) === r0 + 1 && !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-run"))), "the new score shows by itself, once, and the card has no button to press");
+              // Off under "Review": nothing runs by itself, and the button is back
+              await dela(g.page).locator("#ew-tab-review").click();
+              const sw = await inShadow(g.page, (r) => ({ on: r.querySelector("#rv-auto").checked, text: r.querySelector("#rv-auto-row").innerText.replace(/\s+/g, " ") }));
+              ok(sw.on && sw.text.includes("Automatic review"), "the \"Review\" tab has the \"Automatic review\" switch, on: " + JSON.stringify(sw));
+              await dela(g.page).locator("#rv-auto").click();
+              ok(await until(async () => (await sql("select auto from person_review_auto where person_id = " + meG))[0].auto === false, 10000), "turning the switch off is saved for the person");
+              await typeAndSave(" Auto two.");
+              await dela(g.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
+              await g.page.waitForTimeout(2500);
+              ok((await runsG()) === r0 + 1 && (await inShadow(g.page, (r) => r.querySelector("#ew-score-run").textContent)) === "Run review again", "with the switch off a save runs no review, and the card offers \"Run review again\"");
+              // On again: the document changed since its review, so the review runs at once
+              await dela(g.page).locator("#ew-tab-review").click();
+              await dela(g.page).locator("#rv-auto").click();
+              ok(await until(async () => (await runsG()) === r0 + 2, 30000), "turning the switch back on reviews the changed document at once");
+              await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
+            } finally { await sql("update person_review_auto set auto = false where person_id = " + meG + "; select 1"); await g.ctx.close(); }
           }
           await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
@@ -1158,7 +1223,7 @@ async function makeMember(bd, side, plan) {
           ok(st.pill === String(st.now).replace("Now: ", "") + " stage" && !st.line, "a pill names the stage the document is in, and a draft that was never approved has no line about an approved version: " + st.pill);
           await dela(s.page).locator("#ew-more").click();
           st = await inShadow(s.page, (r) => ({ items: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent.replace(/\(\d+\)/, "(n)")).join("|"), exp: r.querySelector("#ew-more").getAttribute("aria-expanded") }));
-          ok(st.items === "Comments (n)|Activity|Versions|Files (n)|Details" && st.exp === "true", "\"More\" opens Comments, Activity, Versions, Files and Details: " + st.items);
+          ok(st.items === "Comments (n)|Activity|Versions|Files (n)|Details|Word|PDF|Markdown|Web page|Step checklist" && st.exp === "true", "\"More\" opens Comments, Activity, Versions, Files and Details, and holds \"Export\": " + st.items);
           await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
           await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ back: r.querySelector("#ew-back").textContent, h: r.querySelector("#ew-back-row h2").textContent, page: !!r.querySelector(".dp-page"), tabs: r.querySelectorAll(".dp-tabs").length, text: r.textContent.includes("Version 1") }));
@@ -1245,6 +1310,30 @@ async function makeMember(bd, side, plan) {
           ok(!st.head && !st.bar && st.tabs === "Document|Chat|Suggested edits|Comments|Activity|Versions|Files", "with editor_workspace off the old screen shows, with its row of tabs: " + JSON.stringify(st));
           await s.ctx.close();
           await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
+          // ---------- Step 119g: an approved document shows "Edit"; someone who can only read sees "View only" ----------
+          {
+            const docE = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' order by p.created_at desc limit 1"))[0].id;
+            const apr = (await sql("select dela_pb_status((select id from people where bd_member_id = 2200), '" + docE + "', 'approve') r"))[0].r;
+            ok(apr && apr.ok === true, "the test document is approved for this check: " + JSON.stringify(apr));
+            let viewer = false;
+            const e = await open(browser, 2200, { width: 1500, height: 950 });
+            await e.page.route("**/playbooks/get?*", async (route) => { const r = await route.fetch(); const j = await r.json(); if (viewer && j && j.role) { j.role = "viewer"; if (j.review) j.review.can_run = false; } await route.fulfill({ response: r, json: j }); });
+            const openE = async () => { const u = new URL(e.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docE); await e.page.goto(u.toString()); await dela(e.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await e.page.waitForTimeout(1000); };
+            const lookE = () => inShadow(e.page, (r) => ({ edit: (r.querySelector("#ew-head #dp-new-draft") || {}).textContent || "", only: (r.querySelector("#ew-viewonly") || {}).textContent || "", bar: !!r.querySelector("#ew-toolbar"), typing: r.querySelectorAll(".dp-page [contenteditable=true]").length, note: (r.querySelector("#dp-inuse") || { innerText: "" }).innerText.replace(/\s+/g, " ") }));
+            await openE();
+            const e1 = await lookE();
+            ok(e1.edit === "Edit" && !e1.only && !e1.bar && e1.typing === 0 && e1.note.includes("click \"Edit\" at the top"), "an approved document in use shows one \"Edit\" button in the header, and nothing can be typed yet: " + JSON.stringify(e1));
+            await dela(e.page).locator("#ew-head #dp-new-draft").click();
+            await dela(e.page).locator("#ew-toolbar").waitFor({ timeout: 15000 });
+            const e2 = await lookE();
+            ok(e2.bar && e2.typing > 0 && !e2.edit, "\"Edit\" opens a new draft with the formatting bar, ready to type in: " + JSON.stringify(e2));
+            ok((await sql("select status, approved_version v from playbooks where id = '" + docE + "'"))[0].status === "approved", "opening the draft changed nothing yet: the approved version is still in use");
+            viewer = true;
+            await openE();
+            const e3 = await lookE();
+            ok(e3.only === "View only" && !e3.edit && !e3.bar && e3.typing === 0, "someone who can only read sees \"View only\" and no \"Edit\": " + JSON.stringify(e3));
+            await e.ctx.close();
+          }
         }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }

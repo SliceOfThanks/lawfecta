@@ -2718,6 +2718,8 @@ async function docReviewState(ctx: Ctx, s: Session, id: string, body: DocBody) {
   if (!st?.ok || !st.on) return st;
   const now = buildPacket(body, String(st.latest?.audience ?? ""));
   st.audiences = AUDIENCES.filter((a) => a);
+  // Step 119g: whether the review runs by itself after a save (the person's choice, on until they turn it off)
+  st.auto = await rpc<boolean>(ctx, "dela_review_auto", { p_person: s.person_id }).catch(() => true) !== false;
   st.packet = { sections: now.sections.filter((x) => x.text).length, chars: now.chars, excluded: now.excluded, reviewable: now.sections.length > 0, titles: Object.fromEntries(now.sections.map((x) => [x.id, x.title])) };
   if (st.latest) {
     st.latest.stale = (await packetDigest(now)) !== st.latest.digest;
@@ -2754,6 +2756,9 @@ async function docReview(ctx: Ctx) {
   // from what was saved: no second AI call and no second DELA action
   const before = await rpc<Record<string, any>>(ctx, "dela_doc_review_get", { p_person: s.person_id, p_playbook: id });
   if (before?.latest && before.latest.request_id === requestId) return await done("");
+  // Step 119g: an automatic review of text that was already reviewed (a save that changed nothing the reviewer reads)
+  // is answered from that review: no AI call and no DELA action
+  if (ctx.body.auto === true && before?.latest && before.latest.digest === digest && before.latest.status !== "incomplete") return await done("");
   // Too little written to review: said plainly, with no AI call and no DELA action
   const min = Math.max(Number(await setting(ctx, "review.independent.min_chars", "0")) || 0, 0);
   if (packet.chars < min) {
@@ -10789,6 +10794,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/fix": return await docFix(ctx);
       case "POST /documents/newcomer": return await docNewcomer(ctx);
       case "POST /documents/newcomer/fill": return await docNewcomerFill(ctx);
+      case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }
       case "POST /documents/review": return await docReview(ctx);
       case "POST /documents/review/dismiss": return await docReviewDismiss(ctx);
       case "POST /documents/type": return await docChangeType(ctx);

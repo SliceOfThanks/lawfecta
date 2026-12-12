@@ -614,6 +614,15 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals((await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv1", audience: "Paralegal" })).body.review.runs, 1, "the same request kept twice is one run");
     assertEquals(prompts.length, sentBefore, "a repeat of the same request is answered from what was saved: the AI is not called again");
 
+    // Step 119g: the automatic review. Words that were already reviewed are answered from that review (no AI call, no
+    // new run), and the person's switch is on until they turn it off.
+    const ra = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-1", audience: "Paralegal", auto: true })).body;
+    assertEquals([ra.ok, ra.review.runs, ra.review.auto, prompts.length], [true, 1, true, sentBefore], "an automatic review of text already reviewed makes no AI call and no new run");
+    assertEquals((await call("POST", "/documents/review-auto", att.token, { on: false })).body, { ok: true, auto: false });
+    assertEquals((await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-2", audience: "Paralegal", auto: true })).body.review.auto, false, "the switch is off for this person after they turn it off");
+    assertEquals((await call("POST", "/documents/review-auto", other.token, { on: true })).body.ok, true, "each person has their own switch");
+    assertEquals((await call("POST", "/documents/review-auto", att.token, { on: true })).body, { ok: true, auto: true });
+
     // An answer that leaves out a criterion is refused whole: nothing is kept and nothing is shown
     reviewMode = "missing_criterion";
     const bad = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv2" })).body;

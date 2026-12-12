@@ -103,6 +103,21 @@ async function lowContrast(page) {
     ok(darkBand === "#2b303c", "the heading band of a card is #2B303C in the dark look: " + darkBand);
     await p.reload(); await text(p);
     ok(await theme(p) === "dark", "the choice stays after reloading");
+    // Step 119g (Stacey 2026-12-12): after a click on "Freelancer" or "Attorney" the account menu still offers the choice
+    await sql(`select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'freelancer', 'fl_free', 'staff_grant')`);
+    await p.reload(); await text(p);
+    await dela(p).getByRole("button", { name: "Freelancer", exact: true }).click();
+    await p.waitForTimeout(300);
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    t = await text(p);
+    ok(t.includes("Appearance") && t.includes("✓ Dark") && await theme(p) === "dark", "right after switching to the Freelancer workspace the account menu still offers Appearance, and the look stays dark");
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    await dela(p).getByRole("button", { name: "Attorney", exact: true }).click();
+    await p.waitForTimeout(1200);
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
+    t = await text(p);
+    ok(t.includes("Appearance") && t.includes("✓ Dark"), "and after switching back to the Attorney workspace");
+    await dela(p).getByRole("button", { name: "Account menu" }).click();
 
     // ---------- Dark text is readable on the main pages ----------
     for (const tb of ["home", "projects", "library", "talent", "delegate", "ai", "profile"]) {
