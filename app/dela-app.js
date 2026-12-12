@@ -9356,12 +9356,15 @@
     var list = h("div", { class: "chat" });
     function drawLog() {
       D.clear(list);
-      if (!log.length && ewOn()) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0 0 8px", text: "Ask a question or ask for a change. Nothing changes until " + (can(3) ? "you accept it." : "an editor accepts it.") }));
+      // Step 119h (H): an empty chat has its message box right under the opening line, with a few ways to start
+      if (ewOn()) { list.classList.toggle("empty", !log.length); area.classList.toggle("ew-empty", !log.length); if (starters) starters.style.display = log.length ? "none" : ""; }
+      if (!log.length && ewOn()) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0", text: "Ask a question or ask for a change." }));
       else if (!log.length) list.appendChild(h("div", { class: "card soft" }, h("p", { style: "margin:0", text: "Ask about this document (\"Who does step 4?\") or ask for a change (\"Add a conflict check before step 2\"). Dela AI proposes changes as suggestions; nothing changes until " + (can(4) ? "you or an editor accept it." : "an editor or the administrator accepts it.") })));
       log.forEach(function (m) { list.appendChild(h("div", { class: "msg " + m.role, text: m.text })); });
       // The newest message is the one in view
       setTimeout(function () { list.scrollTop = list.scrollHeight; }, 0);
     }
+    var starters = null;
     drawLog();
     var ta = h("textarea", { "aria-label": "Message about this document", style: "width:100%;min-height:70px" });
     // Step 59: a freelancer's note about the document arrives here as the start of a request to DELA
@@ -9390,7 +9393,7 @@
           return;
         }
         log.push({ role: "user", text: text });
-        log.push({ role: "assistant", text: r.reply + (r.suggestion_id ? "\n\nThis is a suggestion. Nothing has changed yet: " + (ewOn() ? "it shows under the section it changes, and on the \"Review\" tab." : "it is waiting on the \"Suggested edits\" tab.") + (r.removes_review ? " It removes an attorney review point, so only the administrator can accept it." : "") : "") });
+        log.push({ role: "assistant", text: r.reply + (r.suggestion_id ? "\n\nThis is a suggestion. Nothing has changed yet: " + (ewOn() ? "it shows under the section it changes, and on the \"AI review\" tab." : "it is waiting on the \"Suggested edits\" tab.") + (r.removes_review ? " It removes an attorney review point, so only the administrator can accept it." : "") : "") });
         ta.value = "";
         req = null;
         attempt = 0;
@@ -9402,6 +9405,16 @@
     btn.addEventListener("click", function () { send(); });
     area.appendChild(list);
     area.appendChild(h("div", { class: "composer" }, ewOn() ? aiNoticeShort() : aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
+    if (ewOn()) {
+      // A click puts the words in the box and sends them, as a typed message is sent
+      var fix = reviewOn() ? rvToFix() : [];
+      var starts = [["Make this more specific", ""], ["Find what is missing", ""], ["Add a section", ""]];
+      if (fix.length) starts.push(["Fix what the review found", ": " + fix.slice(0, 5).map(function (f) { return "(" + rvSectionName(f.section) + ") " + f.title; }).join("; ") + (fix.length > 5 ? "; and " + (fix.length - 5) + " more" : "") + ". Start with the first one: ask me what you need to know, then propose an edit."]);
+      starters = h("div", { class: "ew-starters", id: "ew-starters", role: "group", "aria-label": "Ways to start", style: log.length ? "display:none" : null }, starts.map(function (x) {
+        return h("button", { class: "ghost small ew-start", type: "button", onclick: function () { if (btn.disabled) return; ta.value = x[0] + x[1]; send(); } }, x[0]);
+      }));
+      area.appendChild(starters);
+    }
   }
 
   // What a suggestion would change, part by part
@@ -18353,6 +18366,7 @@
     if (s.timer) clearTimeout(s.timer);
     dpSay("Saving...");
     s.timer = setTimeout(dpKeep, 1800);
+    rvDirtyPaint();
   }
   // Keep the working copy on the server, and show the quality check for what is on the screen
   function dpKeep() {
@@ -18391,7 +18405,7 @@
       if (r.check) lib.pb.check = r.check;
       dpSay("Saved " + dpTime(s.at) + " as version " + r.version);
       // Step 119g: a saved version gets its review (after the caller has done what it does with the save)
-      setTimeout(function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id && lib.pb.review && lib.pb.review.latest) lib.pb.review.latest.stale = true; rvAuto(true); }, 0);
+      setTimeout(function () { if (lib.pb && lib.pb.playbook && lib.pb.playbook.id === P.id && lib.pb.review && lib.pb.review.latest) lib.pb.review.latest.stale = true; rvAuto(true); if (ewOn() && reviewOn() && !lib.rvBusy) rvPaint(); }, 0);
       return r;
     });
   }
@@ -19455,7 +19469,7 @@
   // Step 119b: the Ask DELA pane has three tabs. Each one shows a part of the page that already existed: the chat about
   // this document, the review (suggested edits and the check as someone new) and the checklist (the quality panel with
   // its actions, and DELA's open questions). No new AI call, and the rules of each part are its own.
-  var EW_TABS = [["chat", "Chat"], ["review", "Review"], ["checklist", "Checklist"]];
+  var EW_TABS = [["chat", "Chat"], ["review", "AI review"], ["checklist", "Checklist"]];
   function ewTyped() { var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t && t.value) lib.chatSeed = t.value; }
   function ewAsk(P, edit) {
     var e = ewState();
@@ -19463,9 +19477,11 @@
     var pane = h("aside", { class: "ew-ask", id: "ew-ask", "aria-label": "Ask Dela AI about this document" },
       h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Ask Dela AI" }),
         h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask Dela AI", onclick: function () { e.drawer = ""; e.ask = false; ewKeep(); dpRedraw(); } }, "Close")));
-    var ck = lib.pb.check || { items: [], blocking: 0 }, nc = reviewOn() ? reviewOpen().length : lib.pb.newcomer && lib.pb.newcomer.on && lib.pb.newcomer.check ? (lib.pb.newcomer.check.findings || []).length : 0;
-    var counts = { chat: 0, review: (lib.pb.suggestions || []).length + nc, checklist: ck.blocking || 0 };
-    var words = { review: function (n) { return n + (n === 1 ? " item to review" : " items to review"); }, checklist: function (n) { return n + (n === 1 ? " item to fix before approval" : " items to fix before approval"); } };
+    var ck = lib.pb.check || { items: [], blocking: 0 }, nc = reviewOn() ? rvToFix().length : lib.pb.newcomer && lib.pb.newcomer.on && lib.pb.newcomer.check ? (lib.pb.newcomer.check.findings || []).length : 0;
+    // Step 119h (G): with the independent review on, the number on the "AI review" tab is the things to fix that are
+    // still open, the same number as the heading "What to fix (n)"
+    var counts = { chat: 0, review: reviewOn() ? nc : (lib.pb.suggestions || []).length + nc, checklist: ck.blocking || 0 };
+    var words = { review: function (n) { return reviewOn() ? n + (n === 1 ? " thing to fix" : " things to fix") : n + (n === 1 ? " item to review" : " items to review"); }, checklist: function (n) { return n + (n === 1 ? " item to fix before approval" : " items to fix before approval"); } };
     var body = h("div", { class: "ew-askbody", id: "ew-askbody", role: "tabpanel" }), btns = {};
     var fill = function () {
       D.clear(body);
@@ -19473,8 +19489,9 @@
       body.classList.toggle("chatty", e.tab === "chat");
       EW_TABS.forEach(function (t) { btns[t[0]].setAttribute("aria-selected", String(e.tab === t[0])); btns[t[0]].tabIndex = e.tab === t[0] ? 0 : -1; });
       if (e.tab === "review") {
-        body.appendChild(h("h3", { class: "ew-sub", text: "Suggested edits" }));
-        docSuggestionsView(body);
+        // Step 119h (G): text changes that wait for "Accept" or "Reject" show only when there are some
+        var waiting = (lib.pb.suggestions || []).length;
+        if (waiting) { body.appendChild(h("h3", { class: "ew-sub", id: "ew-waiting-h", text: "Changes waiting for your OK (" + waiting + ")" })); docSuggestionsView(body); }
         var ncc = reviewOn() ? reviewerCard(P, edit) : newcomerCard(P, edit); if (ncc) body.appendChild(ncc);
       } else if (e.tab === "checklist") {
         body.appendChild(h("div", { id: "dp-quality" }));
@@ -19485,7 +19502,7 @@
     var bar = h("div", { class: "ew-tabs", role: "tablist", "aria-label": "Ask Dela AI: chat, review and checklist" }, EW_TABS.map(function (t) {
       var n = counts[t[0]];
       var b = h("button", { class: "ew-tab", type: "button", role: "tab", id: "ew-tab-" + t[0], "aria-controls": "ew-askbody" }, h("span", { text: t[1] }),
-        n ? h("span", { class: "ew-count", "aria-hidden": "true", text: String(n) }) : null, n ? h("span", { class: "sr", text: ", " + words[t[0]](n) }) : null);
+        h("span", { class: "ew-count", "aria-hidden": "true", style: n ? null : "display:none", text: String(n) }), h("span", { class: "sr", text: n ? ", " + words[t[0]](n) : "" }));
       b.addEventListener("click", function () { if (e.tab === t[0]) return; ewTyped(); e.tab = t[0]; fill(); });
       // Left and right arrows move between the tabs, as in any row of tabs
       b.addEventListener("keydown", function (ev) {
@@ -19497,6 +19514,8 @@
       return b;
     }));
     lib.ewToReview = function () { ewTyped(); e.tab = "review"; fill(); return body; }; lib.ewFill = fill;
+    // After a review that ran by itself, the number on the tab follows the new things to fix
+    lib.ewCount = function () { if (!reviewOn() || !btns.review) return; var n = rvToFix().length, c = btns.review.querySelector(".ew-count"), w = btns.review.querySelector(".sr"); c.textContent = String(n); c.style.display = n ? "" : "none"; w.textContent = n ? ", " + words.review(n) : ""; };
     var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
@@ -19550,11 +19569,16 @@
     var old = libEl.querySelector("#ew-score"), P = lib.pb.playbook;
     if (old && lib.ewToReview) { var fresh = ewScore(P, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
     if (lib.ewFill && ewState().tab === "review" && libEl.querySelector("#ew-askbody")) lib.ewFill();
+    if (lib.ewCount && libEl.querySelector("#ew-tab-review")) lib.ewCount();
   }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
     if (!reviewOn()) return null;
-    var L = st.latest || null, stale = !!(L && (L.stale || dpDirty()));
+    // Step 119h (M): the last score stays on the card. Unsaved changes dim it, a running review says "Updating...",
+    // and a saved change with "Automatic review" off says which version the score is from. Only a document that was
+    // never reviewed shows no number.
+    var L = st.latest || null, dirty = dpDirty();
+    lib.rvDirtyShown = dirty;
     var box = h("div", { class: "ew-score", id: "ew-score" }, h("h3", { class: "ew-score-h", text: "Can someone new follow this?" }));
     var open = function () { var b = toReview(), c = b.querySelector("#review-card"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return b; };
     var runB = function (label, main) {
@@ -19571,17 +19595,33 @@
     // is happening, and why when an automatic review did not run
     var auto = !!(st.can_run && st.auto);
     if (lib.rvNote && lib.rvNoteFor === P.id) box.appendChild(h("p", { class: "small", id: "ew-score-note", role: "status", style: "margin:2px 0 8px", text: lib.rvNote }));
-    if (lib.rvBusy && auto) { box.appendChild(h("p", { class: "small muted", id: "ew-score-busy", role: "status", style: "margin:2px 0 0", text: "Reviewing..." })); return box; }
-    if (!L) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review yet. Someone who can edit this document can run one." })); add(runB("Run review", true)); return box; }
-    if (stale) { box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: auto && dpDirty() ? "The score updates when the document is saved." : "The document changed since the last review." })); add(runB("Run review again", !auto)); return box; }
-    var n = reviewOpen().length, band = RV_BAND[L.band] || null, rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
+    if (!L) {
+      if (lib.rvBusy && auto) { box.appendChild(h("p", { class: "small muted", id: "ew-score-busy", role: "status", style: "margin:2px 0 0", text: "Reviewing..." })); return box; }
+      box.appendChild(h("p", { class: "small muted", style: "margin:2px 0 8px", text: st.can_run ? "Independent AI assessment" : "No review yet. Someone who can edit this document can run one." })); add(runB("Run review", true)); return box;
+    }
+    var how = rvHow(st, L), n = rvToFix().length, band = RV_BAND[L.band] || null, rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
+    var busy = how === "busy" ? h("span", { class: "small muted ew-score-busy", id: "ew-score-busy", role: "status", text: "Updating..." }) : null;
+    if (how) box.classList.add("old");
     if (st.score_on && L.score !== null && L.score !== undefined) {
-      box.appendChild(h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + RV_TIP, title: RV_TIP, text: "i" })));
+      box.appendChild(h("div", { class: "rv-num-row" }, h("span", { class: "rv-num", id: "rv-num", text: L.score + "/100" }), h("span", { class: "rv-tip", tabindex: "0", role: "img", "aria-label": "How the score is worked out: " + RV_TIP, title: RV_TIP, text: "i" }), busy));
       box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, band ? h("span", { class: "badge " + band[1], id: "ew-score-band", text: band[0] }) : h("span", { class: "badge " + rs[1], text: rs[0] }),
         h("a", { class: "small", id: "rv-score-help", href: location.pathname + "?tab=help&article=independent-review-score", target: "_blank", rel: "noopener", text: "How the score works" })));
-    } else box.appendChild(h("span", { class: "badge " + rs[1], id: "ew-score-status", text: rs[0] }));
+    } else box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("span", { class: "badge " + rs[1], id: "ew-score-status", text: rs[0] }), busy));
+    if (how && how !== "busy") box.appendChild(h("p", { class: "small ew-score-say", id: "ew-score-say", role: "status", text: rvHowText(how, L) }));
+    // With "Automatic review" on, a save reviews the document by itself: no button while changes are not saved
+    if (how === "stale" || (how === "unsaved" && !auto)) add(h("p", { style: "margin:8px 0 0" }, runB("Run review again", !auto)));
     box.appendChild(h("p", { style: "margin:8px 0 0" }, h("button", { class: "linkish small", type: "button", id: "ew-score-open", onclick: open }, n ? "See what to fix (" + n + ")" : "See the review")));
     return box;
+  }
+  // Step 119h (M): where the last review stands against the document on the screen. "" means it is current.
+  function rvHow(st, L) { return !L ? "" : dpDirty() ? "unsaved" : lib.rvBusy ? "busy" : L.stale ? "stale" : ""; }
+  function rvHowText(how, L) { return how === "unsaved" ? "You have unsaved changes. The score updates when you save." : how === "busy" ? "Updating..." : how === "stale" ? "From version " + L.version + ". The document changed since." : ""; }
+  // Called on every change to the document: the score card and the "AI review" tab are painted again only when the
+  // document goes from saved to changed or back
+  function rvDirtyPaint() {
+    if (!ewOn() || !reviewOn() || !libEl) return;
+    if (lib.rvDirtyT) clearTimeout(lib.rvDirtyT);
+    lib.rvDirtyT = setTimeout(function () { lib.rvDirtyT = null; if (lib.pb && lib.doc && reviewOn() && libEl.querySelector("#ew-score") && dpDirty() !== lib.rvDirtyShown) rvPaint(); }, 250);
   }
   // The line under the top row: where the document stands, and the switches
   function ewBar(P, onAV, narrow) {
@@ -20198,7 +20238,7 @@
   // edits nothing and approves nothing. A finding goes to the page ("Go to section") or to Ask DELA, which knows the
   // firm and proposes the edit; the reviewer never sees that conversation.
   var RV_STATUS = { needs_essential: ["Needs essential information", "held"], needs_clarification: ["Needs clarification", "held"], ready_for_attorney_review: ["Ready for attorney review", "ready"], incomplete: ["Review incomplete", ""] };
-  var RV_SEV = { blocking: "Blocking", important: "Important", improvement: "Improvement", verify: "Needs checking by a person" };
+  var RV_SEV = { blocking: "Blocking", important: "Important", improvement: "Improvement", verify: "Check with a person" };
   var RV_CRIT = { outcome: "Outcome and scope", trigger: "Start and what must be in place", roles: "Roles and authority", sequence: "Steps and order", exceptions: "Exceptions and escalation", timing: "Timing", quality: "Quality and completion", resources: "Resources" };
   var RV_ASSESS = { sufficient: "Enough", partial: "Partly there", missing: "Missing", contradictory: "Contradicts itself", not_applicable: "Does not apply" };
   function reviewOn() { var st = lib.pb && lib.pb.review; return !!(st && st.ok && st.on); }
@@ -20209,12 +20249,22 @@
     var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
     return (L.findings || []).filter(function (f) { return !(f.id in gone); });
   }
+  // Step 119h (G): the things to fix that are still open in the last review, also while that review is out of date.
+  // The number on the "AI review" tab, the heading "What to fix (n)" and the score card's link all count these.
+  function rvToFix() {
+    var st = lib.pb && lib.pb.review, L = st && st.latest;
+    if (!reviewOn() || !L) return [];
+    var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
+    return (L.findings || []).filter(function (f) { return !(f.id in gone); });
+  }
+  var RV_ORDER = ["blocking", "important", "verify", "improvement"];
+  function rvFirst(list) { return list.filter(function (f) { return f.severity === "blocking"; })[0] || list[0] || null; }
   function rvSectionName(id) {
     var titles = ((lib.pb.review || {}).packet || {}).titles || {}, m = /^step-(\d+)$/.exec(id || "");
     if (m) return (titles.steps || "Steps") + ", step " + m[1];
     return id === "document" || !titles[id] ? "The whole document" : titles[id];
   }
-  function rvGo(id) {
+  function rvGo(id, stay) {
     var e = lib.ew;
     var go = function () {
       var m = /^step-(\d+)$/.exec(id || ""), el = null, titles = ((lib.pb.review || {}).packet || {}).titles || {};
@@ -20229,27 +20279,51 @@
       setTimeout(function () { el.classList.remove("rv-here"); }, 2500);
     };
     // On a small screen the review is open over the document: it closes first
-    if (ewOn() && e && e.drawer) { e.drawer = ""; dpRedraw(); }
+    if (!stay && ewOn() && e && e.drawer) { e.drawer = ""; dpRedraw(); }
     go();
   }
   function rvAskDela(f) {
     lib.chatSeed = "A new person could not follow this part of the document (" + rvSectionName(f.section) + "): " + f.title + ". They would ask: " + f.question + " Ask me what you need to know, then propose an edit to that part.";
-    if (ewOn() && lib.ew && (lib.ew.ask || lib.ew.drawer === "ask")) { lib.ew.tab = "chat"; dpRedraw(); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) t.focus(); return; }
+    // Step 119h (I): the chat opens with the finding ready, and the document goes to the finding's section
+    if (ewOn() && lib.ew && (lib.ew.ask || lib.ew.drawer === "ask")) { lib.ew.tab = "chat"; dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
     dpThen(function () { lib.view = "chat"; drawDocument(); window.scrollTo(0, 0); });
   }
   function reviewerCard(P, edit) {
     var st = lib.pb.review;
     if (!reviewOn()) return null;
     var L = st.latest || null, canRun = !!st.can_run, pk = st.packet || {}, dirty = dpOn() && dpDirty();
-    var stale = !!(L && (L.stale || dirty));
+    var stale = !!(L && (L.stale || dirty)), how = rvHow(st, L), auto = !!(canRun && st.auto);
     var card = h("div", { class: "card rv-card", id: "review-card" });
-    card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "Can someone new follow this?" }), h("span", { class: "badge rv-ind", text: "Independent review" })));
-    card.appendChild(h("p", { class: "small", style: "margin:6px 0", text: "See whether a qualified person could follow this procedure without knowing your firm." }));
-    var state = h("div", { class: "row", id: "rv-state", style: "gap:6px;flex-wrap:wrap;align-items:center" });
+    // Step 119h (G): four parts, in the order a person needs them: the result, what to fix, the settings, about.
+    // Beside the document the score card above already has the title, so it is not repeated here.
+    if (!ewOn()) {
+      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, h("h2", { class: "grow", style: "margin:0", text: "Can someone new follow this?" }), h("span", { class: "badge rv-ind", text: "Independent review" })));
+      card.appendChild(h("p", { class: "small", style: "margin:6px 0", text: "See whether a qualified person could follow this procedure without knowing your firm." }));
+    }
+    // 1. Result
+    card.appendChild(h("h3", { class: "rv-h", id: "rv-result-h", text: "Result" }));
+    var state = h("div", { class: "row", id: "rv-state", style: "gap:8px;flex-wrap:wrap;align-items:center" });
     if (!L) state.appendChild(h("span", { class: "badge", id: "rv-badge", text: "Not reviewed yet" }));
-    else if (stale) { state.appendChild(h("span", { class: "badge held", id: "rv-badge", text: "Out of date" })); state.appendChild(h("span", { class: "small", text: "The document changed after this review (version " + L.version + ", " + D.dateTime(L.created_at) + "). Review again to check it as it is now." })); }
-    else { var rs = RV_STATUS[L.status] || RV_STATUS.incomplete; state.appendChild(h("span", { class: "badge " + rs[1], id: "rv-badge", text: rs[0] })); state.appendChild(h("span", { class: "small muted", text: "Review of version " + L.version + ", the document's own text only, " + D.dateTime(L.created_at) })); }
+    else {
+      var rs = RV_STATUS[L.status] || RV_STATUS.incomplete;
+      state.appendChild(h("span", { class: "badge " + rs[1], id: "rv-badge", text: rs[0] }));
+      if (ewOn() && st.score_on && L.score !== null && L.score !== undefined) state.appendChild(h("b", { class: "rv-res-num" + (how ? " old" : ""), id: "rv-res-num", text: L.score + "/100" }));
+      if (how === "busy") state.appendChild(h("span", { class: "small muted", id: "rv-busy", role: "status", text: "Updating..." }));
+    }
     card.appendChild(state);
+    if (L) card.appendChild(h("p", { class: "small muted rv-when", id: "rv-when", text: "Version " + L.version + " · " + D.dateTime(L.created_at) }));
+    if (L && how && how !== "busy") card.appendChild(h("p", { class: "small rv-say", id: "rv-say", role: "status", text: rvHowText(how, L) }));
+    var lim = (L && L.limits) || {};
+    // One or two sentences, no more
+    var brief = function (t) { var parts = String(t || "").split(". "); return parts.length > 2 ? parts.slice(0, 2).join(". ") + "." : String(t || ""); };
+    if (L && L.status === "incomplete") card.appendChild(h("p", { id: "rv-summary", class: "rv-sum", text: lim.why === "too_short" ? "Not enough is written yet for a review. Add the steps and what done looks like, then review again. No Dela AI action was used." : "The review could not be completed." }));
+    else if (L && L.summary) card.appendChild(h("p", { id: "rv-summary", class: "rv-sum", text: brief(L.summary) }));
+    var msg = h("p", { class: "small", role: "status", id: "rv-msg", style: "margin:6px 0 0" });
+    // 3. Review settings (built here, because "Run review" under "Result" presses the same button)
+    var settings = h("details", { class: "rv-sec", id: "rv-settings" }, h("summary", { class: "rv-h", text: "Review settings" }));
+    // Closed until clicked, and then it stays as the person left it while the tab is painted again
+    var keepOpen = function (d, k) { lib.rvShown = lib.rvShown || {}; d.open = !!lib.rvShown[k]; d.addEventListener("toggle", function () { lib.rvShown[k] = d.open; }); };
+    keepOpen(settings, "settings");
     if (canRun) {
       var autoBox = h("input", { type: "checkbox", id: "rv-auto", role: "switch", checked: !!st.auto });
       var autoSay = h("span", { class: "small muted", id: "rv-auto-say", role: "status" });
@@ -20263,37 +20337,27 @@
           var sc = libEl.querySelector("#ew-score"); if (sc && lib.ewToReview) { var fr = ewScore(P, lib.ewToReview); if (fr) sc.parentNode.replaceChild(fr, sc); }
         }).catch(function (x) { autoBox.disabled = false; autoBox.checked = !!st.auto; autoSay.textContent = "Not saved. " + failText(x || {}); });
       });
-      card.appendChild(h("div", { class: "rv-auto", id: "rv-auto-row" }, h("label", { class: "rv-auto-l", for: "rv-auto" }, autoBox, h("b", { text: "Automatic review" })), autoSay,
-        h("p", { class: "small muted", style: "margin:2px 0 0", text: "On: Dela AI reviews the document each time it is saved. Off: you run the review with the button below." })));
+      settings.appendChild(h("div", { class: "rv-auto", id: "rv-auto-row" }, h("label", { class: "rv-auto-l", for: "rv-auto" }, autoBox, h("b", { text: "Automatic review" })), autoSay,
+        h("p", { class: "small muted", style: "margin:2px 0 0", text: "Reviews the document each time it is saved." })));
     }
-    card.appendChild(h("p", { class: "small muted", id: "rv-scope", text: "This reviewer sees only this document's own words. It does not know your firm's conversations, policies or history. It checks what someone new would need to follow the written instructions. It does not check that the document is legally correct, it changes nothing and it approves nothing. Each review uses a Dela AI action (or your own AI key)." }));
-    // What the reviewer is given, before a run
     var aud = h("select", { id: "rv-audience", "aria-label": "Who this document is written for" }, [h("option", { value: "", text: "Not stated" })].concat((st.audiences || []).map(function (a) { return h("option", { value: a, text: a, selected: !!(L && L.audience === a) }); })));
-    var left = (pk.excluded || []);
-    var packet = h("details", { class: "rv-packet", id: "rv-packet" }, h("summary", { text: "What the reviewer is given" }),
-      h("ul", { class: "small" },
-        h("li", { text: "This document's own text, as last saved: " + plural(pk.sections || 0, "section") + " with text, about " + (pk.chars || 0) + " characters." }),
-        h("li", { text: "Who it is written for, as you choose below." }),
-        h("li", { id: "rv-left", text: left.length ? "Not given: " + left.join("; ") + ". The reviewer sees that a link exists, not what it opens." : "Nothing in this document was left out." }),
-        h("li", { text: "Never given: your firm profile, what Dela AI knows about you, your firm's tools, Dela AI's chats, other documents, comments and earlier reviews." })));
-    if (!L) packet.open = true;
-    card.appendChild(packet);
-    var msg = h("p", { class: "small", role: "status", id: "rv-msg", style: "margin:6px 0 0" });
+    var top = null;
     if (canRun) {
-      var label = dirty ? "Save and review" : L ? "Review again" : "Run independent review";
+      var label = dirty ? "Save and review" : L ? "Run review again" : "Run review";
       var run = h("button", { class: (L && !stale ? "ghost" : "blue") + " small ai-btn", type: "button", id: "rv-run" }, label), req = null;
+      var both = function (off, words) { run.disabled = off; run.textContent = words; if (top) { top.disabled = off; top.textContent = words; } };
       run.addEventListener("click", function () {
         if (run.disabled || lib.rvBusy) return;
-        run.disabled = true; lib.rvBusy = true; msg.textContent = "";
+        lib.rvBusy = true; msg.textContent = "";
         var audience = aud.value;
         req = req || newId();
         var fail = function (x) {
-          run.disabled = false; lib.rvBusy = false; run.textContent = label;
+          lib.rvBusy = false; both(false, label);
           msg.textContent = x && x.reason === "feature_off" ? "This review is not turned on for your account." : x && x.reason === "not_allowed" ? "Only someone who can edit this document can run the review." : x && x.reason === "not_a_document" ? "This kind of document cannot be reviewed this way." : "";
           if (!msg.textContent) pbFail(x);
         };
         var send = function () {
-          run.textContent = "The reviewer is reading the document...";
+          both(true, "The reviewer is reading the document...");
           api.post("/documents/review", { id: P.id, audience: audience, request_id: req }).then(function (r) {
             if (!r.ok) throw r;
             req = null; lib.rvBusy = false; lib.doc = null; lib.dp = null;
@@ -20301,22 +20365,36 @@
           }).catch(fail);
         };
         // The review reads what is saved, so anything still being typed is saved first
-        if (dpOn() && dpDirty()) { run.textContent = "Saving..."; dpCommit("").then(send).catch(fail); } else send();
+        if (dpOn() && dpDirty()) { both(true, "Saving..."); dpCommit("").then(send).catch(fail); } else send();
       });
-      if (lib.rvBusy) { run.disabled = true; run.textContent = "The reviewer is reading the document..."; }
-      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, h("label", { class: "small", for: "rv-audience", style: "font-weight:700", text: "Written for" }), aud, run));
-    }
+      // No review yet, or the review is out of date: the same button also sits under "Result"
+      if (!L || how === "stale" || (how === "unsaved" && !auto)) top = h("button", { class: "blue small ai-btn", type: "button", id: "rv-run-top", onclick: function () { run.click(); } }, label);
+      if (lib.rvBusy) both(true, "The reviewer is reading the document...");
+      if (top) card.appendChild(h("p", { style: "margin:8px 0 0" }, top));
+      settings.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, h("label", { class: "small", for: "rv-audience", style: "font-weight:700", text: "Written for" }), aud, run));
+    } else settings.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Someone who can edit this document can run the review." }));
     card.appendChild(msg);
-    if (!L) return card;
-    // The result
-    var res = h("div", { class: "rv-result" + (stale ? " old" : ""), id: "rv-result" });
-    if (stale) res.appendChild(h("p", { class: "small", style: "font-weight:700;margin:10px 0 4px", text: "From the earlier review, kept for reference:" }));
-    var lim = L.limits || {};
-    if (L.status === "incomplete") res.appendChild(h("p", { id: "rv-summary", text: lim.why === "too_short" ? "Not enough is written yet for a review. Add the steps and what done looks like, then review again. No Dela AI action was used." : "The review could not be completed." }));
-    else if (L.summary) res.appendChild(h("p", { id: "rv-summary", text: L.summary }));
+    // 4. About this review: what the reviewer is given and what it is not
+    var left = (pk.excluded || []);
+    var about = h("details", { class: "rv-sec", id: "rv-about" }, h("summary", { class: "rv-h", text: "About this review" }),
+      h("ul", { class: "small rv-about-list", id: "rv-scope" },
+        h("li", { text: "The reviewer sees only this document's own text, as last saved: " + plural(pk.sections || 0, "section") + " with text, about " + (pk.chars || 0) + " characters." }),
+        h("li", { text: "It is told who the document is written for, as chosen under \"Review settings\"." }),
+        h("li", { id: "rv-left", text: left.length ? "Not given: " + left.join("; ") + ". The reviewer sees that a link exists, not what it opens." : "Nothing in this document was left out." }),
+        h("li", { text: "Never given: your firm profile, what Dela AI knows about you, your firm's tools, Dela AI's chats, other documents, comments and earlier reviews." }),
+        h("li", { text: "It checks what someone new would need to follow the written instructions. It does not check that the document is legally correct." }),
+        h("li", { text: "It changes nothing and it approves nothing." }),
+        h("li", { text: "Each review uses a Dela AI action (or your own AI key)." })));
+    keepOpen(about, "about");
+    if (!L) { card.appendChild(settings); card.appendChild(about); return card; }
+    // 2. What to fix
+    var res = h("div", { class: "rv-result" + (L.stale ? " old" : ""), id: "rv-result" });
     var gone = {}; (L.dismissed || []).forEach(function (d) { gone[d.finding] = d.reason; });
     var list = L.findings || [], open = list.filter(function (f) { return !(f.id in gone); }), count = function (k) { return open.filter(function (f) { return f.severity === k; }).length; };
-    if (L.status !== "incomplete") res.appendChild(h("p", { class: "small", id: "rv-counts", text: "Blocking: " + count("blocking") + " · Important: " + count("important") + " · Needs checking by a person: " + count("verify") + " · Improvement: " + count("improvement") }));
+    res.appendChild(h("h3", { class: "rv-h", id: "rv-fix-h", text: "What to fix (" + open.length + ")" }));
+    var first = rvFirst(open);
+    if (canRun && edit && first) res.appendChild(h("p", { style: "margin:0 0 8px" }, h("button", { class: "blue small ai-btn", type: "button", id: "rv-work-all", onclick: function () { rvAskDela(first); } }, "Work through these with Dela AI")));
+    if (L.status !== "incomplete") res.appendChild(h("div", { class: "rv-counts", id: "rv-counts" }, RV_ORDER.map(function (k) { return h("span", { class: "rv-ct" + (count(k) ? " on" : ""), "data-kind": k }, h("b", { text: String(count(k)) }), h("span", { text: " " + RV_SEV[k] })); })));
     if (st.score_on && L.score !== null && L.score !== undefined && !stale && !ewOn()) {
       // Step 119e: the score as in the mockup, with how it is worked out one click away
       var tip = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
@@ -20329,20 +20407,28 @@
         h("details", { class: "rv-how" }, h("summary", { text: "How the score is worked out" }), h("p", { class: "small", style: "margin:6px 0", text: tip }),
           h("a", { class: "small", id: "rv-score-help", href: location.pathname + "?tab=help&article=independent-review-score", target: "_blank", rel: "noopener", text: "Read the help article on the score" }))));
     }
-    if (lim.dropped) res.appendChild(h("p", { class: "small muted", id: "rv-dropped", text: plural(lim.dropped, "finding") + (lim.dropped === 1 ? " was" : " were") + " left out because Dela AI could not match " + (lim.dropped === 1 ? "it" : "them") + " to the document's words." }));
+    // Which findings are open: the first blocking one when the tab opens, then whatever the person opened or closed
+    if (!lib.rvOpenF || lib.rvOpenF.id !== L.id) { lib.rvOpenF = { id: L.id, map: {} }; if (first && first.severity === "blocking") lib.rvOpenF.map[first.id] = true; }
+    var openMap = lib.rvOpenF.map;
+    var line = function (label, body) { return h("div", { class: "rv-line" }, h("div", { class: "rv-lab", text: label }), body); };
     var item = function (f) {
-      var set = f.id in gone, box = h("div", { class: "rv-item" + (set ? " set" : ""), "data-finding": f.id });
-      box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, h("span", { class: "badge " + (f.severity === "blocking" ? "held" : ""), text: (f.severity === "blocking" ? "⛔ " : f.severity === "important" ? "▲ " : f.severity === "verify" ? "🔎 " : "○ ") + RV_SEV[f.severity] }), h("span", { class: "badge", text: RV_CRIT[f.criterion] || "" })));
-      box.appendChild(h("p", { style: "margin:6px 0 2px;font-weight:700", text: f.title }));
-      box.appendChild(h("p", { class: "small muted", style: "margin:0", text: "In: " + rvSectionName(f.section) }));
-      box.appendChild(f.absent || !f.quote ? h("p", { class: "small rv-quote", text: "Nothing in this part of the document covers this." }) : h("blockquote", { class: "small rv-quote", text: "“" + f.quote + "”" }));
-      if (f.impact) box.appendChild(h("p", { class: "small", style: "margin:4px 0", text: f.impact }));
-      box.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: "A new person would ask: " }), h("span", { text: f.question })));
-      if (f.recommendation) box.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: "What the document needs to state: " }), h("span", { text: f.recommendation })));
-      if (set) { box.appendChild(h("p", { class: "small muted", style: "margin:4px 0", text: "Set aside as not applying: " + gone[f.id] })); return box; }
-      var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" });
+      var set = f.id in gone, isOpen = !!openMap[f.id], box = h("div", { class: "rv-item" + (set ? " set" : "") + (isOpen ? " open" : ""), "data-finding": f.id });
+      var more = h("div", { class: "rv-more", id: "rv-more-" + f.id });
+      var topB = h("button", { class: "rv-top", type: "button", "aria-expanded": String(isOpen), "aria-controls": "rv-more-" + f.id, onclick: function () {
+        var on = !box.classList.contains("open"); box.classList.toggle("open", on); topB.setAttribute("aria-expanded", String(on)); if (on) openMap[f.id] = true; else delete openMap[f.id];
+      } }, h("span", { class: "rv-caret", "aria-hidden": "true", text: "▸" }), h("span", { class: "rv-tt" }, h("span", { class: "rv-t", text: f.title }), h("span", { class: "small muted rv-in", text: rvSectionName(f.section) })));
+      box.appendChild(topB);
+      // Step 119h (I): the main button is on the closed row too
+      if (!set && canRun && edit) box.appendChild(h("button", { class: "blue small ai-btn rv-work", type: "button", onclick: function () { rvAskDela(f); } }, "Work on this with Dela AI"));
+      // The kind is the sub-heading the finding sits under; a finding set aside sits under none, so it says its kind
+      more.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, set ? h("span", { class: "badge " + (f.severity === "blocking" ? "held" : ""), text: RV_SEV[f.severity] }) : null, RV_CRIT[f.criterion] ? h("span", { class: "badge", text: RV_CRIT[f.criterion] }) : null));
+      more.appendChild(line("What the document says", f.absent || !f.quote ? h("p", { class: "small rv-quote", text: "Nothing in this part of the document covers this." }) : h("blockquote", { class: "small rv-quote", text: "“" + f.quote + "”" })));
+      more.appendChild(line("A new person would ask", h("p", { class: "small", text: f.question })));
+      if (f.recommendation || f.impact) more.appendChild(line("What to add", h("p", { class: "small", text: f.recommendation || f.impact })));
+      box.appendChild(more);
+      if (set) { more.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "Set aside as not applying: " + gone[f.id] })); return box; }
+      var acts = h("div", { class: "row rv-acts", style: "gap:6px;flex-wrap:wrap;margin-top:10px" });
       acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { rvGo(f.section); } }, "Go to section"));
-      if (canRun && edit) acts.appendChild(h("button", { class: "ghost small ai-btn", type: "button", onclick: function () { rvAskDela(f); } }, "Ask Dela AI to help fix this"));
       if (canRun && !stale) {
         var why = h("input", { type: "text", maxlength: "300", "aria-label": "Why this does not apply", placeholder: "Why this does not apply", style: "flex:1;min-width:140px" });
         var form = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px;display:none" }, why, h("button", { class: "ghost small", type: "button", onclick: function () {
@@ -20355,18 +20441,26 @@
         } }, "Save reason"));
         acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-expanded": "false", onclick: function (ev) { var on = form.style.display === "none"; form.style.display = on ? "flex" : "none"; ev.currentTarget.setAttribute("aria-expanded", String(on)); if (on) why.focus(); } }, "Does not apply"));
         form.appendChild(h("p", { class: "small muted", style: "flex-basis:100%;margin:0", text: "The reason is kept with the review. Never enter sensitive data." }));
-        box.appendChild(acts); box.appendChild(form); box.appendChild(h("p", { class: "small rv-why", role: "status", style: "margin:4px 0 0" }));
-      } else box.appendChild(acts);
+        more.appendChild(acts); more.appendChild(form); more.appendChild(h("p", { class: "small rv-why", role: "status", style: "margin:4px 0 0" }));
+      } else more.appendChild(acts);
       return box;
     };
-    open.forEach(function (f) { res.appendChild(item(f)); });
+    // Grouped by how much each one matters, in that order
+    RV_ORDER.forEach(function (k) {
+      var some = open.filter(function (f) { return f.severity === k; });
+      if (!some.length) return;
+      res.appendChild(h("div", { class: "rv-group", "data-kind": k }, h("h4", { class: "rv-g", text: RV_SEV[k] + " (" + some.length + ")" }), some.map(item)));
+    });
+    open.filter(function (f) { return RV_ORDER.indexOf(f.severity) < 0; }).forEach(function (f) { res.appendChild(item(f)); });
     if (L.status !== "incomplete" && !open.length && !stale) res.appendChild(h("p", { class: "small", id: "rv-none", text: "The reviewer found nothing that would stop or slow down a new person. This is not an approval: read the document yourself, then approve it in the usual way." }));
+    if (lim.dropped) res.appendChild(h("p", { class: "small muted", id: "rv-dropped", text: plural(lim.dropped, "finding") + (lim.dropped === 1 ? " was" : " were") + " left out because Dela AI could not match " + (lim.dropped === 1 ? "it" : "them") + " to the document's words." }));
     var aside = list.filter(function (f) { return f.id in gone; });
     if (aside.length) { var ad = h("details", { class: "rv-packet", id: "rv-aside" }, h("summary", { text: "Set aside (" + aside.length + ")" })); aside.forEach(function (f) { ad.appendChild(item(f)); }); res.appendChild(ad); }
     if ((L.criteria || []).length) res.appendChild(h("details", { class: "rv-packet", id: "rv-criteria" }, h("summary", { text: "How each area did" }),
       h("ul", { class: "small" }, L.criteria.map(function (c) { return h("li", null, h("b", { text: (RV_CRIT[c.key] || c.key) + ": " + (RV_ASSESS[c.assessment] || c.assessment) + ". " }), h("span", { text: c.reason || "" })); }))));
-    res.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"Ready for attorney review\" does not mean approved, safe to delegate or legally correct. Approval is still your own step." }));
     card.appendChild(res);
+    card.appendChild(settings); card.appendChild(about);
+    card.appendChild(h("p", { class: "small muted", style: "margin:8px 0 0", text: "\"Ready for attorney review\" does not mean approved, safe to delegate or legally correct. Approval is still your own step." }));
     return card;
   }
   // The quality check with its actions (save, send for review, approve, exports). Both document pages use it.
