@@ -67,7 +67,7 @@ async function run(label, head) {
   for (const p of ["/account/contact", "/Account/Contact/?verified=1", "/account/password", "/account/profile", "/account/billing"]) {
     await page.goto(SITE + p);
     await page.waitForURL(SITE + "/dela");
-    check((await page.textContent("h1")) === "DELA", label + ": opening " + p + " lands on /dela");
+    check((await page.textContent("h1")) === "Dela AI", label + ": opening " + p + " lands on /dela");
   }
   for (const p of ["/account/upgrade/checkout", "/account/usage", "/account/favorite-members", "/account/articles/add", "/account/articles/view"]) {
     await page.goto(SITE + p);
