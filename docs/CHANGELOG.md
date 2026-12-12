@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 119e · The document page has a new look: a header with a "More" menu, a formatting bar, short suggested edit cards and the review score
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: An open document in the Library now looks like a writing workspace. A header shows the title, the version and whether your changes are saved, a formatting bar sits above the text, and the old row of tabs is replaced by one "More" menu. A suggested edit is a short card that opens its wording on request, and the independent review can show a number out of 100 with an explanation of how it is worked out.
+
+What is new:
+- A header above the document. It shows the document's title, a line with its type, its ID and its version, a label such as "Draft", and a label that reads "Saved" once your changes are kept. At its right are "Save", "Delegate" and "More". Why it helps: you see at a glance what you are working on and that nothing is lost. Page: the Library, https://www.lawfecta.co/dela?tab=library, then open a document.
+- The stage line. Under the header, "Build", "Review", "Approve", "Delegate" are shown in one line with the current stage marked, and a label such as "Build stage" at the right, next to the buttons "Outline", "Ask Dela AI" and "Full screen".
+- A line about the approved version. When a document has an approved version and you are working on a new draft, a green line says "Approved version N remains in use until this draft is approved." Why it helps: nobody mistakes the draft for the procedure in use.
+- The "More" menu replaces the row of tabs. Click "More" at the top right of the header to open "Comments", "Activity", "Versions", "Files" or "Details". On any of those pages, click "← Back to the document". The chat and the suggested edits stay in the "Ask Dela AI" card at the right, on its tabs "Chat" and "Review".
+- A formatting bar above the document: "B" (bold), "I" (italic), "U" (underline), "• List", "Link" and "Undo". How to use it: click in one of the longer text boxes, choose the words, and click a button. Headings, tables, pictures and video stay on the small bar that appears at the text box. Word, PDF and web page exports show the formatting.
+- Short suggested edit cards. The pink card under a section shows what would change in one note, with "Accept" and "Reject". Click "Show the change" in the card to see the wording "Now, in this document" and "Proposed" before you decide. Why it helps: the document stays readable when several suggestions wait.
+- The score of the independent review. After "Run independent review" on the card "Can someone new follow this?" (in "Ask Dela AI" at the right, on the tab "Review"), a box headed "Independent AI assessment" shows a number out of 100 with the review's result beside it. Rest the pointer on the small "i", or click "How the score is worked out", to read the rule, and follow the link to the help article. The number comes from eight review areas with fixed weights that add up to 100: outcome and scope 15, start and what must be in place 15, roles and authority 15, steps and order 20, exceptions and escalation 15, timing 5, quality and completion 10, resources 5. An area covered fully counts in full, one covered in part counts half, and a missing one counts nothing.
+
+Things to know:
+- The score approves nothing, and a blocking gap counts whatever the number says. A document can score high and still say "Needs essential information".
+- No number shows when the review is out of date or could not be completed. Click "Review again".
+- "Accept" and "Reject" work as before: they decide the whole suggestion, accepting saves a new draft version, and nothing is approved.
+- Short boxes such as a title or a role take plain words only. Formatting works in the longer text boxes.
+- Freelancers see a document read-only in a gig or handoff, with its formatting, and cannot edit it there.
+- With the switches off, the document page looks as it did before.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" (revised), "Check whether someone new could follow a document" (revised) and "How the independent review score is worked out" (new), all at https://www.lawfecta.co/dela?tab=help. Each shows in Dela AI's Help Center once its switch is on.
+
 ## 2026-12-12 · Version step 119c, second fixes · A steadier playbook card, "Generate playbook now" on request, and suggested edits that always have a place
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
