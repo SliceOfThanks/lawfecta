@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });

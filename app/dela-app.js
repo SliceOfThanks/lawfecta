@@ -19270,11 +19270,13 @@
     var host = libEl && libEl.querySelector("#dp-quality"); if (!host || !lib.pb) return;
     var P = lib.pb.playbook, d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
     var edit = can(3) && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id) && !(lib.pb.approved && lib.pb.approved.current && lib.editDraft !== P.id);
-    var was = host.querySelector("details"), openD = was ? was.open : false;
+    var was = host.querySelector("details:not([data-k])"), openD = was ? was.open : false;
+    var openK = [].map.call(host.querySelectorAll("details[data-k]"), function (x) { return x.open ? x.getAttribute("data-k") : ""; });
     D.clear(host);
     var q = qualityCard(P, d, ck, edit);
     host.appendChild(q);
-    var dt = q.querySelector("details"); if (dt && openD) dt.open = true;
+    var dt = q.querySelector("details:not([data-k])"); if (dt && openD) dt.open = true;
+    [].forEach.call(q.querySelectorAll("details[data-k]"), function (x) { if (openK.indexOf(x.getAttribute("data-k")) >= 0) x.open = true; });
   }
   // The page: the document first, the rest beside it
   // Step 82b: a playbook the Lawfecta Team prepared from the firm's public website says so, on top of the page
@@ -20369,6 +20371,7 @@
   }
   // The quality check with its actions (save, send for review, approve, exports). Both document pages use it.
   function qualityCard(P, d, ck, edit) {
+    if (ewOn()) return qualityTab(P, d, ck, edit);
     var blocked = ck.blocking > 0;
     var qp = h("div", { class: "card", id: "quality-check" }, h("h2", null, D.term("Quality check", "quality_check")), h("p", { class: "small muted", text: "Items marked \"Required before approval\" must be fixed first. Items marked \"Suggestion\" are optional. These checks look at how the document is written; they do not confirm it is legally correct." }),
       h("p", { class: blocked ? "notice bad" : "small muted", text: blocked ? "Export, approval and Flex Gigs are blocked until the items marked \"Required before approval\" are fixed." : ck.attention ? "Nothing is required before approval. " + ck.attention + (ck.attention === 1 ? " suggestion is" : " suggestions are") + " left; each one makes the steps easier for someone new." : "Every check passes." }));
@@ -20414,6 +20417,97 @@
       [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].map(function (f) { return h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { dpThen(function () { doExport(f[0], draftEx ? "draft" : ""); }); } }, f[1]); }));
     // Step 119g: in the editor workspace "Export" is in the "More" menu
     if (!ewOn()) { qp.appendChild(ex); var exLeftQ = exportsLeftLine(); if (exLeftQ) qp.appendChild(exLeftQ); }
+    return qp;
+  }
+  // Plan section J: the same checks as the "Checklist" tab of Ask Dela AI (editor workspace on). One line that answers
+  // "can I approve?", what to fix, what is optional, what passed, and the next step with a line under each button.
+  // The checks, who may approve and what approval does are the ones above; only the layout differs.
+  function qcTitle(it) {
+    var det = String(it.detail || "").trim(), m = /^(\d+) placeholder/.exec(det), first = /^(.+?[.!?])(\s+(?=[A-Z"])|$)/.exec(det), t = "";
+    if (it.id === "skipped" && det.indexOf("You skipped: ") === 0) {
+      var n = det.slice(13).split(". Dela AI left")[0].split(", ").length;
+      t = "Answer " + n + " skipped process question" + (n === 1 ? "" : "s");
+    } else if (it.id === "placeholders" && m) t = "Fill in " + m[1] + " placeholder" + (m[1] === "1" ? "" : "s");
+    else if (first && first[1].length <= 110) t = first[1].replace(/[.]$/, "").replace(/(\d), (\d+)\b(?!,| and)/, function (x, a, b) { return a + " and " + b; });
+    else t = it.label;
+    return { title: t, more: first && first[1].length === det.length && t !== it.label ? "" : det };
+  }
+  // Where in the document an item is about: its first step, a section by its heading, or the first place that holds its words
+  function qcPlace(it) {
+    var page = libEl.querySelector(".dp-page"); if (!page) return null;
+    if (it.steps && it.steps.length) return page.querySelector('.dp-step[data-i="' + (it.steps[0] - 1) + '"]');
+    var secs = [].slice.call(page.querySelectorAll(".dp-sec")), head = function (x) { var hd = x.querySelector(".dp-h"); return hd ? hd.textContent : ""; };
+    var words = function (x) { return (x.textContent + " " + [].map.call(x.querySelectorAll("input,textarea"), function (i) { return i.value; }).join(" ")).toLowerCase(); };
+    var holds = function (needle) {
+      var sec = secs.filter(function (x) { return words(x).indexOf(needle) >= 0; })[0]; if (!sec) return null;
+      return [].filter.call(sec.querySelectorAll(".dp-step"), function (x) { return words(x).indexOf(needle) >= 0; })[0] || sec;
+    };
+    if (it.id === "branch_timing" || it.id === "rules") return secs.filter(function (x) { return head(x) === "Timing"; })[0] || null;
+    if (it.id === "kpis") return secs.filter(function (x) { return head(x).indexOf("KPI") >= 0; })[0] || null;
+    var q = /"([^"]+)"/.exec(it.detail || "");
+    if ((it.id === "placeholders" || it.id === "vague") && q) return holds(q[1].toLowerCase());
+    return null;
+  }
+  function qcGo(it) {
+    var e = lib.ew;
+    // On a small screen the checklist is open over the document: it closes first
+    if (e && e.drawer) { e.drawer = ""; dpRedraw(); }
+    var el = qcPlace(it); if (!el) return;
+    el.setAttribute("tabindex", "-1");
+    el.scrollIntoView({ block: "start" });
+    try { el.focus({ preventScroll: true }); } catch (x) { el.focus(); }
+    el.classList.add("rv-here");
+    setTimeout(function () { el.classList.remove("rv-here"); }, 2500);
+  }
+  // The item goes to "Chat" as the start of a request, the way a review finding does (rvAskDela)
+  function qcAsk(it) {
+    lib.chatSeed = "The checklist for this document says: " + it.label + ". " + (it.detail || "") + " Ask me what you need to know, then propose an edit that fixes it.";
+    lib.ew.tab = "chat"; dpRedraw();
+    var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) t.focus();
+  }
+  function qcRow(it, P, d, edit) {
+    var t = qcTitle(it), row = h("div", { class: "qc-row " + it.status, "data-check": it.id }, h("p", { class: "qc-title", text: t.title }));
+    if (t.more) row.appendChild(h("details", { class: "small qc-more", "data-k": "more-" + it.id }, h("summary", { text: "Details" }), h("p", { text: t.more })));
+    var acts = h("div", { class: "row qc-acts" });
+    if (qcPlace(it)) acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Go to it: " + t.title, onclick: function () { qcGo(it); } }, "Go to it"));
+    if (P.status !== "trash" && P.status !== "archived") acts.appendChild(h("button", { class: "ghost small ai-btn", type: "button", "aria-label": "Work on this with Dela AI: " + t.title, onclick: function () { qcAsk(it); } }, "Work on this with Dela AI"));
+    // The one-click fixes Dela AI already offers stay on the row
+    if (it.fix === "image" && edit) acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { fixImageItem(it, d); } }, fixLabel(it)));
+    else if (it.fix && edit) acts.appendChild(h("button", { class: "ghost small", type: "button", onclick: function (e) {
+      var b = e.target, label = it.fix === "split" ? "Split into linked SOPs" : fixLabel(it); b.disabled = true; b.textContent = it.fix === "split" ? "Splitting..." : "Fixing...";
+      (dpDirty() ? dpCommit("") : Promise.resolve()).then(function () { return api.post("/documents/fix", { id: P.id, check_id: it.id }); }).then(function (r) {
+        if (!r.ok) throw r;
+        lib.doc = null; lib.dp = null; lib.docNotices = (r.notices || []).concat(r.created && r.created.length ? ["Split into linked SOPs. New: " + r.created.map(function (c) { return c.title; }).join(", ") + "."] : []);
+        openPlaybook(P.id, "read");
+      }).catch(function (x) { b.disabled = false; b.textContent = label; pbFail(x); });
+    } }, it.fix === "split" ? "Split into linked SOPs" : fixLabel(it)));
+    if (acts.firstChild) row.appendChild(acts);
+    return row;
+  }
+  function qualityTab(P, d, ck, edit) {
+    var items = ck.items || [], fixes = items.filter(function (it) { return it.status === "blocking"; }), sugg = items.filter(function (it) { return it.status === "attention"; }), passed = items.filter(function (it) { return it.status === "pass"; });
+    var blocked = ck.blocking > 0, nf = fixes.length || ck.blocking || 0, ns = sugg.length;
+    var imgDue = !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length);
+    var mayApprove = P.status === "draft" || P.status === "in_review";
+    var things = nf + (nf === 1 ? " thing" : " things") + " to fix before approval", optional = ns ? " " + ns + " optional suggestion" + (ns === 1 ? "." : "s.") : "";
+    var answer = blocked ? things + "." : (imgDue && mayApprove ? "Check the images before approval." : mayApprove ? "Ready to approve." : "Nothing to fix.") + (optional || (imgDue && mayApprove ? "" : " Every check passes."));
+    var qp = h("div", { class: "qc", id: "quality-check" }, h("p", { class: "qc-answer " + (blocked ? "bad" : "ok"), id: "qc-answer", text: answer }));
+    qp.appendChild(h("details", { class: "small qc-about", "data-k": "about" }, h("summary", { text: "About this checklist" }),
+      h("p", { text: "These checks look at how the document is written. They do not confirm it is legally correct. Until everything under \"Fix before approval\" is done, the document cannot be approved, exported or posted as a Flex Gig. Suggestions are optional; each one makes the steps easier for someone new." })));
+    if (fixes.length) { qp.appendChild(h("h3", { class: "ew-sub", id: "qc-fix-h", text: "Fix before approval" })); fixes.forEach(function (it) { qp.appendChild(qcRow(it, P, d, edit)); }); }
+    if (sugg.length) { qp.appendChild(h("h3", { class: "ew-sub", id: "qc-sugg-h", text: "Suggestions (optional)" })); sugg.forEach(function (it) { qp.appendChild(qcRow(it, P, d, edit)); }); }
+    if (passed.length) qp.appendChild(h("details", { class: "small qc-passed", "data-k": "passed" }, h("summary", { text: passed.length + (passed.length === 1 ? " check passed" : " checks passed") }),
+      h("ul", null, passed.map(function (it) { return h("li", { text: it.label }); }))));
+    // Next step: only the buttons this person may use, each with one line that says what happens
+    var next = h("div", { class: "qc-next" }), wait = "Off until you fix the " + nf + (nf === 1 ? " thing" : " things") + " under \"Fix before approval\".";
+    var step = function (id, btn, line) { btn.id = id; btn.setAttribute("aria-describedby", id + "-say"); next.appendChild(h("div", { class: "qc-step" }, btn, h("p", { class: "small", id: id + "-say", text: line }))); };
+    if (can(3) && P.status === "draft") step("qc-send", h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"),
+      blocked ? wait : "Asks the author and the administrator to read this draft. Nothing is approved yet.");
+    if (canApprove() && mayApprove) step("qc-approve", h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: function () { status("approve", "Approved"); } }, "Approve this document"),
+      blocked ? wait : imgDue ? "Off until every image is marked \"Still current\" or replaced in \"Check images\"." : "Makes version " + (P.version + (dpDirty() ? 1 : 0)) + " the approved procedure your team and freelancers follow.");
+    if (P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) step("qc-gig", h("button", { class: "blue small", type: "button", disabled: blocked, onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig"),
+      blocked ? wait : "Starts a new Flex Gig from this approved document, so a freelancer can do the work.");
+    if (next.firstChild) { qp.appendChild(h("h3", { class: "ew-sub", id: "qc-next-h", text: "Next step" })); qp.appendChild(next); }
     return qp;
   }
 
