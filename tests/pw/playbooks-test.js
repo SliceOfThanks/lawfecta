@@ -667,6 +667,12 @@ async function makeMember(bd, side, plan) {
       ok(askCard.startsWith("Dela AI's question Who sends the closing letter?") && !t.includes("A useful next question") && (await dela(s.page).locator("#dw-ask-q").innerText()) === "Who sends the closing letter?", "the card is headed \"Dela AI's question\" and shows the question itself above its answers: " + askCard);
       const askBtns = await dela(s.page).locator("#dw-ask button").allInnerTexts();
       ok(askBtns.slice(-4).join("|") === "Not sure|Skip for now|Not applicable|Show me an example" && askBtns.length > 4, "every question also offers Not sure, Skip for now, Not applicable and Show me an example: " + askBtns.join("|"));
+      const card122 = (await dela(s.page).locator("#dw-build").innerText()).replace(/\s+/g, " ");
+      ok((await dela(s.page).locator("#dw-build-mode").innerText()) === "Writing down how your firm does it today" && card122.includes("Still to confirm where the closing letter template is saved who files the paper file These are marked \"To confirm\" in the draft.") && !card122.includes("<b>"),
+        "the card says what the attorney is doing and lists the points still to confirm, as plain text: " + card122);
+      const rules122 = (await dela(s.page).locator("#dw-build-rules").innerText()).replace(/\s+/g, " ");
+      ok(rules122.startsWith("Rules to keep in mind the attorney signs the closing letter Confirmed by you state rule on keeping closed files Attorney to verify") && !rules122.includes("dropped") && rules122.includes("Dela AI does not decide which rules apply."),
+        "the card lists the rules to keep in mind, each as confirmed or to verify: " + rules122);
       const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
       await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
       await s.page.waitForTimeout(300);

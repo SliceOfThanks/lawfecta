@@ -1,7 +1,7 @@
 // Step 2 API tests: build a playbook with the AI, fill it in, chat changes as suggestions, comments, exports, team, Scribe import.
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
-import { BUILD_PARTS, BUILD_QUESTIONS, NOW_REPLY, readBuild, settleBuild, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
+import { BUILD_PARTS, BUILD_QUESTIONS, BUILD_RULES, NOW_REPLY, readBuild, settleBuild, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
 import { keepUnshown, sameDoc, sectionNames } from "./lib/documents/model.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
@@ -738,8 +738,29 @@ Deno.test("step 118a: the PLAYBOOK line is read in code, from fixed lists only",
   assertEquals([r.build!.title, r.build!.type, r.build!.have, r.build!.offer], ["Closing a matter", "workflow", ["trigger", "steps", "attorney"], ["record", "help_link"]], "names outside the lists are dropped");
   assertEquals([...r.build!.have, ...r.build!.missing].sort(), [...BUILD_PARTS].sort(), "every part is either there or missing, never both");
   assertEquals(readBuild("Hello.\nPLAYBOOK: | sop | HAVE: steps").build, null, "no title, no card");
-  assertEquals(readBuild("PLAYBOOK: Intake | essay | HAVE: none | OFFER: none").build, { title: "Intake", type: "sop", have: [], missing: [...BUILD_PARTS], offer: [], na: [], ready: false }, "an unknown type is an SOP");
+  assertEquals(readBuild("PLAYBOOK: Intake | essay | HAVE: none | OFFER: none").build, { title: "Intake", type: "sop", have: [], missing: [...BUILD_PARTS], offer: [], na: [], ready: false, mode: "", open: [], tools: [], rules: [] }, "an unknown type is an SOP");
   assertEquals(readBuild("Just an answer.").build, null);
+});
+
+Deno.test("step 122a: what the member is doing, the tools they named and the open points are read in code", () => {
+  const b = readBuild("x\n\nPLAYBOOK: Intake | sop | HAVE: trigger | NA: none | OFFER: none | MODE: Now | TOOLS: Clio, Smith.ai; clio, <b>Google Calendar</b>, none | OPEN: where the template is saved; who approves the consult; see https://evil.example/x now ; none | READY: no").build!;
+  assertEquals([b.mode, b.tools, b.open], ["now", ["Clio", "Smith.ai", "Google Calendar"], ["where the template is saved", "who approves the consult", "see now"]], "names once, no markup, no links");
+  assertEquals(readBuild("PLAYBOOK: Intake | sop | HAVE: none | MODE: rewrite everything | TOOLS: none | OPEN: none").build!.mode, "", "a mode outside the list is dropped");
+  const many = readBuild("PLAYBOOK: Intake | sop | HAVE: none | TOOLS: a,b,c,d,e,f,g,h,i,j | OPEN: 1;2;3;4;5;6;7").build!;
+  assertEquals([many.tools.length, many.open.length], [8, 5], "the lists are short");
+  assertEquals(readBuild("PLAYBOOK: Intake | sop | HAVE: none | OPEN: " + "y".repeat(400)).build!.open[0].length, 120);
+  // The mode stays once said, and a tool named earlier stays on the list
+  const st = steadyBuild({ have: ["trigger"], mode: "improve", tools: ["Clio", "Lawmatics"] }, readBuild("PLAYBOOK: Intake | sop | HAVE: steps | MODE: unknown | TOOLS: clio, Smith.ai").build!);
+  assertEquals([st.mode, st.tools], ["improve", ["clio", "Smith.ai", "Lawmatics"]]);
+  assertEquals(steadyBuild({ mode: "made up" }, readBuild("PLAYBOOK: Intake | sop | HAVE: steps").build!).mode, "");
+  // Step 122b: the rules to keep in mind, each with one of three states; anything else is dropped
+  const ru = readBuild("PLAYBOOK: Ads | sop | HAVE: none | RULES: Confirmed: attorney approves every ad; verify: CA rule on AI use in research; maybe: something; na: court deadlines; confirmed: | READY: no").build!;
+  assertEquals(ru.rules, [{ status: "confirmed", text: "attorney approves every ad" }, { status: "verify", text: "CA rule on AI use in research" }, { status: "na", text: "court deadlines" }]);
+  const kept = steadyBuild({ rules: [{ status: "verify", text: "Attorney approves every ad" }, { status: "verify", text: "No guarantees in ads" }, { status: "made up", text: "x" }] }, ru);
+  assertEquals(kept.rules.map((r) => r.status + ":" + r.text), ["confirmed:attorney approves every ad", "verify:CA rule on AI use in research", "na:court deadlines", "verify:No guarantees in ads"], "a rule stays once raised, and the newest word on it wins");
+  assert(BUILD_RULES.includes("Within your first three questions, ask once whether there are legal, ethical, court, client or firm rules") && BUILD_RULES.includes("Never say on your own authority that a rule applies"));
+  // The rules tell Dela AI how to interview, and never to invent
+  for (const w of ["how the firm does it today", "Not sure", "Skip for now", "Show me an example", "Here is what I have:", "Still to confirm:", "Never invent a screen", "Never state a legal deadline", "MODE:", "TOOLS:", "OPEN:"]) assert(BUILD_RULES.includes(w), "the rules say: " + w);
 });
 
 Deno.test("step 118a fix: a loose answer still ends with exactly one question, and a ready playbook asks nothing", () => {

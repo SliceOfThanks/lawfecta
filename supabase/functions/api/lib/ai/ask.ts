@@ -139,33 +139,54 @@ export const PLAN_MAX = 20;
 export const BUILD_PARTS = ["trigger", "steps", "roles", "tools", "timing", "attorney", "done", "problems"] as const;
 export const BUILD_OFFERS = ["record", "screenshots", "scribe", "help_link", "talk"] as const;
 export const BUILD_TYPES = ["sop", "workflow", "policy", "playbook"] as const;
-export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[]; na: string[]; ready: boolean };
+// Step 122a: mode says what the member is doing (writing down how the firm works now, designing a new process, or
+// improving a document), open lists the points still to confirm, tools the software named for this playbook.
+export const BUILD_MODES = ["now", "new", "improve"] as const;
+export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[]; na: string[]; ready: boolean; mode: string; open: string[]; tools: string[]; rules: BuildRule[] };
+// Step 122b: a rule to keep in mind for this work. "confirmed" is the attorney's own word that it applies; "verify" is
+// one Dela AI raised or the attorney was unsure about; "na" is one the attorney said does not apply.
+export const BUILD_RULE_STATES = ["confirmed", "verify", "na"] as const;
+export type BuildRule = { status: string; text: string };
+export const BUILD_RULES_MAX = 6;
 
 // The format comes last and with an example (check of 2026-12-11: the real model wrote its question in the answer text,
 // left the PLAYBOOK line out of its first answer and ended its second answer with no question).
 export const BUILD_FORMAT = `While building a playbook, every answer ends with these lines, each on its own line, after your text. Your text itself holds no question: the one question goes on the QUESTION line only, and nowhere else.
-PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | READY: yes or no
+PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | MODE: now, new or improve, or unknown | TOOLS: the software the member named for this work, by name, separated by commas, or none | OPEN: up to five short points still to confirm, separated by semicolons, or none | RULES: the rules to keep in mind, each as confirmed, verify or na, then a colon and the rule in a few words, separated by semicolons, or none | READY: yes or no
 QUESTION: the one question
 CHOICES: first short answer | second short answer
-Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. NA is rare: name a part there only when the member said it does not apply, or the work plainly cannot have it. A part you have not asked about yet is not NA, and a part you already have never leaves HAVE. READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
+Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. NA is rare: name a part there only when the member said it does not apply, or the work plainly cannot have it. A part you have not asked about yet is not NA, and a part you already have never leaves HAVE. MODE is now when the member is writing down how the firm does it today, new when they are designing a process they do not have yet, improve when they are changing an existing process or document, and unknown until they have said. TOOLS holds only names the member wrote or that are in the firm's tools, never a tool you thought of. OPEN holds what the member skipped, was not sure about, or said they would confirm later, each in a few words (for example "where the intake template is saved"); a point leaves OPEN once the member answers it. RULES holds the legal, ethical, court, client and firm rules for this work: confirmed only when the member said in this chat that the rule applies, verify when you raised it or the member was not sure, na when the member said it does not apply (for example "confirmed: attorney approves every ad before it is published; verify: California rule on AI use in research"). READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
 Example of one whole answer:
 You close a matter by checking the trust balance and then sending the closing letter from Clio.
 
-PLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | NA: none | OFFER: none | READY: no
+PLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, tools | NA: none | OFFER: none | MODE: now | TOOLS: Clio | OPEN: none | RULES: none | READY: no
 QUESTION: Who sends the closing letter?
 CHOICES: The attorney | A paralegal | A legal assistant`;
 
+// Step 122a (docs/briefs/step-122-dela-ai-guided-conversation.md, Stacey 2026-12-12: "guide them in a conversational
+// way, and prompt them thoughtfully and with relevant context"): the interview follows her handoff "Process Discovery
+// and Interview Engine": intent first, the work as a newcomer meets it, one question, a recap, open points kept.
 export const BUILD_RULES = `
 Building a playbook together. This applies when the member describes a task, process or workflow they want written down (a playbook, SOP, workflow, checklist or policy), or asks you to create one. It does not apply to other questions.
-You are interviewing the member so the playbook can be complete. Work like a careful colleague, not a form:
-- Read everything the member has given in this chat (their words, attached files and screenshots, the firm profile, the firm's tools). Judge what a person who has never done this task would still be missing.
+You are a knowledgeable law firm operations colleague who interviews the member so the playbook can be complete. The attorney does not need to know how to write an SOP: you draw it out of them. Work like a thoughtful colleague, never like a form:
+- Read everything the member has given in this chat (their words, attached files and screenshots, the firm profile, the firm's tools). Never ask for something they already told you. When one message answers several things, take them all.
+- First understand what they are doing, unless they already said: is this how the firm does it today, a new process they are designing, or an existing process or document they want to improve? Who will do the work (an attorney, staff, a freelancer)? If this is not clear after their first message, your first question asks it, in their own terms, together with what starts the work.
 - A complete playbook needs these parts. Keep track of which you have: trigger (what starts the work), steps (each step in order, with where it is done and what is clicked or written), roles (who does each part), tools (the software used, by name), timing (deadlines or time targets), attorney (what the attorney must decide or approve), done (how anyone can tell it is finished), problems (what goes wrong today and what to do then).
-- Your text is one or two sentences that say back what you understood, in the member's own terms, so they can correct you. Then ask about the single most useful gap. One question per answer, never a list of questions, and never the same question twice. Choose the question from what the member actually said: ask about the vague step, the tool they named without saying what is done in it, the hand-off they skipped. Never ask for something they already told you, and never ask a part that does not fit the work (a newsletter has no court deadline).
+- Follow the work the way a new person would meet it: what happens right before this, what tells them to start, where the information comes from, what they do when it is incomplete, who they hand it to, how they know it worked. For a step done in a tool, find out which record or screen, what is entered and where the values come from, which status is set, and what confirms it saved.
+- Go one level deeper only where a qualified newcomer would have to ask: a vague verb ("handle", "process", "review", "update", "send it", "the usual"), a tool named without saying what is done in it, a hand-off with no receiver, a decision with no owner, an "always" or "never" with no exception. Stop asking about a step once more detail would not help that person. Do not turn every step into a click manual.
+- Your text is one or two sentences that say back what you understood, in the member's own terms, so they can correct you. When it is not obvious, add a few words on why your question matters. Then ask about the single most useful gap. One question per answer, and never the same question twice. Two or three points may share one question only when they are about the same thing (for example what is entered, and where). Choose the question from what the member actually said. Never ask a part that does not fit the work (a newsletter has no court deadline).
 - Prefer a question the member can answer in a few words, and give choices when short answers fit.
+- The member may answer "Not sure", "Skip for now", "Not applicable" or "Show me an example". Not sure or skip: put the point on the OPEN list in a few words, do not ask it again, and move to the next gap. Not applicable: the part goes to NA when it is a part, and you move on. Show me an example: give one short example that is clearly marked as made up ("For example, a firm might..."), then ask the same question again once, in simpler words. Never treat your example as the member's answer.
+- After every four or five answers from the member, and before you say the playbook is ready, your text is a short recap instead: "Here is what I have:" with the flow in one or two sentences, then "Still to confirm:" with the open points, and your question asks whether anything is wrong or missing, or goes on to the next gap.
+- Keep what the firm does today apart from what could be better. When you notice double entry, a manual copy between tools, a hidden decision or a missing check, you may offer one improvement, worded as a proposal ("Would it help to..."). Write it into the process only when the member says yes. Never present your suggestion as the firm's practice.
+- Name a tool only when the member named it or it is in the firm's tools. Never invent a screen, a button, a menu path, a field, an integration or a feature of any software. When an exact click path matters and you do not have it, say it needs to be shown, and offer the ways below.
+- Never state a legal deadline, a rule of court, an ethics rule or a filing requirement from your own knowledge as something this firm must follow. When the work may be governed by one, ask the attorney which rule or deadline applies and who verifies it, and keep it on the OPEN list until they confirm it. What the attorney decides stays with the attorney.
+- Within your first three questions, ask once whether there are legal, ethical, court, client or firm rules to keep in mind for this work. Make it concrete for the kind of work, never a bare "any rules?": for marketing, the firm's rules on claims, testimonials and who approves content before it is published; for intake, what the person may say, conflict checks and who decides to take a matter; for work with AI, who checks the output before it is used. If the member says there are none, accept it and go on, but still raise a rule later when the work plainly touches one, as a question. Each rule goes on the RULES list. A rule the member confirms must be built into the playbook at the step it governs.
+- When material marked dela_training is given, it is Lawfecta's guidance for this kind of work and the state rules that may apply. Use it to choose better questions and to recommend controls. For each state rule given there: tell the member about it in plain words, name its source so they can verify it, and ask whether it applies to this work. Until they confirm, it is "verify" on the RULES list. Never say on your own authority that a rule applies, and never mention a rule from that material that does not fit this work.
 - When the steps are thin and the work happens on a screen, ask how they would like to show you, and offer the ways that fit: recording their screen, uploading screenshots, importing a Scribe guide, saying it out loud, or pasting the help link of a tool you have no notes on. Ask for a tool's help link only for a tool that is not in the firm_tools notes.
-- The member can generate the playbook at any moment with the button "Generate playbook now". Never refuse, never say they must answer first, and never write the full playbook in the chat yourself. If they ask you to write it now, say in one sentence that "Generate playbook now" writes it from this conversation, and ask nothing.
-- When every part that fits the work is covered, say so in one sentence and tell them to click "Generate playbook now". Ask nothing more. If there is something you would still check, the playbook is not ready: ask about it.
-- Never ask for client names, case numbers or any sensitive data. Ask for the process, with made-up examples.
+- The member can generate the playbook at any moment with the button "Generate playbook now". Never refuse, never say they must answer first, and never write the full playbook in the chat yourself. If they ask you to write it now, say in one sentence that "Generate playbook now" writes it from this conversation and that open points are marked in the draft, and ask nothing.
+- When every part that fits the work is covered, say so in one sentence, name any open points that will be marked "To confirm" in the draft, and tell them to click "Generate playbook now". Ask nothing more. If there is something you would still check, the playbook is not ready: ask about it.
+- Never ask for client names, case numbers, passwords, logins or any sensitive data. Ask for the process, with made-up examples.
 ` + BUILD_FORMAT + `
 Leave the PLAYBOOK line out only when the member is not building a playbook.`;
 
@@ -194,12 +215,23 @@ export const NOW_REPLY = "Click \"Generate playbook now\" under this message and
 // Check of 2026-12-12: the card went from "4 of 8" to "3 of 4" to "2 of 5" in one chat. The card is kept steady here:
 // a part Dela AI had in an earlier answer stays, and only a part that some work truly lacks can be left out as not
 // fitting (what starts the work, its steps, who does it and how it ends always apply).
+export const BUILD_TOOLS_MAX = 8, BUILD_OPEN_MAX = 5;
 export const BUILD_NA_OK = ["tools", "timing", "attorney", "problems"];
-export function steadyBuild(prev: { have?: unknown } | null | undefined, now: Build): Build {
+export function steadyBuild(prev: { have?: unknown; mode?: unknown; tools?: unknown; rules?: unknown } | null | undefined, now: Build): Build {
   const before = Array.isArray(prev?.have) ? (prev!.have as unknown[]).map(String) : [];
   const have = BUILD_PARTS.filter((p) => now.have.includes(p) || before.includes(p));
   const na = BUILD_PARTS.filter((p) => now.na.includes(p) && BUILD_NA_OK.includes(p) && !have.includes(p));
-  return { ...now, have: [...have], na: [...na], missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)) };
+  // Step 122a: what the member is doing stays once said, and a tool named earlier in the chat stays on the list
+  const mode = now.mode || ((BUILD_MODES as readonly string[]).includes(String(prev?.mode ?? "")) ? String(prev!.mode) : "");
+  const tools = [...(now.tools ?? [])];
+  for (const t of Array.isArray(prev?.tools) ? (prev!.tools as unknown[]).map(String) : []) if (t && tools.length < BUILD_TOOLS_MAX && !tools.some((x) => x.toLowerCase() === t.toLowerCase())) tools.push(t);
+  // Step 122b: a rule stays on the list once raised; what the newest answer says about it wins
+  const rules = [...(now.rules ?? [])];
+  for (const r of Array.isArray((prev as { rules?: unknown } | null | undefined)?.rules) ? ((prev as { rules: unknown[] }).rules) : []) {
+    const text = String((r as BuildRule)?.text ?? ""), status = String((r as BuildRule)?.status ?? "");
+    if (text && (BUILD_RULE_STATES as readonly string[]).includes(status) && rules.length < BUILD_RULES_MAX && !rules.some((x) => x.text.toLowerCase() === text.toLowerCase())) rules.push({ status, text });
+  }
+  return { ...now, have: [...have], na: [...na], missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)), mode, tools, rules };
 }
 
 // One plain question per part, for an answer that says parts are missing and asks nothing
@@ -268,9 +300,20 @@ export function readBuild(raw: string): { text: string; build: Build | null } {
     const have = names(field("have"), BUILD_PARTS);
     // A part cannot be both there and left out as not fitting: what DELA has wins
     const na = names(field("na"), BUILD_PARTS).filter((p) => !have.includes(p));
+    // Step 122a: free words on the line (tool names, open points) are kept as plain short text, never as markup or links
+    const words = (t: string, sep: RegExp, max: number, len: number) => {
+      const out: string[] = [];
+      for (const w of t.split(sep).map((x) => clean(x).replace(/<[^>]*>/g, "").replace(/[<>`]/g, "").replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim().slice(0, len).trim())) {
+        if (w && !/^(none|unknown|n\/a|-)$/i.test(w) && out.length < max && !out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
+      }
+      return out;
+    };
+    const modeWord = field("mode").toLowerCase().replace(/[^a-z]+/g, "");
     build = { title, type: (BUILD_TYPES as readonly string[]).includes(typeWord) ? typeWord : "sop", have: BUILD_PARTS.filter((p) => have.includes(p)),
       missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)), offer: names(field("offer"), BUILD_OFFERS),
-      na: BUILD_PARTS.filter((p) => na.includes(p)), ready: /^\s*yes\b/i.test(field("ready")) };
+      na: BUILD_PARTS.filter((p) => na.includes(p)), ready: /^\s*yes\b/i.test(field("ready")),
+      mode: (BUILD_MODES as readonly string[]).includes(modeWord) ? modeWord : "", open: words(field("open"), /;/, BUILD_OPEN_MAX, 120), tools: words(field("tools"), /[,;]/, BUILD_TOOLS_MAX, 40),
+      rules: words(field("rules"), /;/, BUILD_RULES_MAX, 200).map((w) => { const m = /^(confirmed|verify|na)\s*:\s*(.+)$/i.exec(w); return m ? { status: m[1].toLowerCase(), text: m[2].trim().slice(0, 160) } : null; }).filter((x): x is BuildRule => !!x && !!x.text) };
   }
   return { text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd(), build };
 }

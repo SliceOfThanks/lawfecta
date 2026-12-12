@@ -2695,6 +2695,16 @@
   // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
   var BUILD_PARTS = [["trigger", "What starts it"], ["steps", "The steps, in order"], ["roles", "Who does each part"], ["tools", "The tools used"], ["timing", "Deadlines or time targets"],
     ["attorney", "What the attorney decides or approves"], ["done", "What done looks like"], ["problems", "What goes wrong today"]];
+  // Step 122a: what the member is doing, in the card's words, and the open points as they go to the draft writer
+  var BUILD_MODE = { now: "Writing down how your firm does it today", "new": "Designing a new process", improve: "Improving an existing process" };
+  var RULE_ST = { confirmed: ["Confirmed by you", "ready"], verify: ["Attorney to verify", "held"], na: ["Does not apply", "off"] };
+  function dwOpenText(b) {
+    var o = (b && b.open) || [], ru = (b && b.rules) || [];
+    var conf = ru.filter(function (r) { return r.status === "confirmed"; }), ver = ru.filter(function (r) { return r.status === "verify"; });
+    return (conf.length ? "\n\nRules the attorney confirmed for this work. Build each one into the step it governs: who does it, what they do, what record shows it was done, who approves, and when to stop and ask:\n" + conf.map(function (x) { return "- " + x.text; }).join("\n") : "") +
+      (ver.length ? "\n\nRules that may apply and that the attorney has not confirmed. Do not state that they apply. At the step each one touches, write \"[Attorney to verify: the rule]\":\n" + ver.map(function (x) { return "- " + x.text; }).join("\n") : "") +
+      (o.length ? "\n\nPoints the attorney has not confirmed yet. Do not guess them. Where a point belongs to a step or a section, write \"[To confirm: the point]\" there:\n" + o.map(function (x) { return "- " + x; }).join("\n") : "");
+  }
   function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
   // What DELA has so far: from its newest answer that was about a playbook
   function dwBuild() {
@@ -2727,7 +2737,7 @@
     var end = function () { dw.genBusy = false; };
     api.get("/library").then(function (L) {
       if (!L || !L.org_id) throw new Error("library_off");
-      return api.post("/documents/draft", { org_id: L.org_id, type: b.type || "sop", request_id: dw.genReq, text: chatTranscript(), from_chat: forChat, answers: { name: title } }).then(function (r) {
+      return api.post("/documents/draft", { org_id: L.org_id, type: b.type || "sop", request_id: dw.genReq, text: chatTranscript() + dwOpenText(b), from_chat: forChat, answers: { name: title } }).then(function (r) {
         end();
         if (r && r.ok) {
           dw.genReq = null; lib.org = L.org_id;
@@ -2963,11 +2973,18 @@
       side.push(h("section", { class: "card dw-build", id: "dw-build", "aria-labelledby": "dw-build-h" },
         h("div", { class: "dw-ctx-top" }, icon("book"), h("h2", { id: "dw-build-h", text: "Your playbook so far" })),
         h("p", { class: "dw-build-t" }, h("b", { text: build.title })),
+        BUILD_MODE[build.mode] ? h("p", { class: "small muted", id: "dw-build-mode", style: "margin:0 0 6px", text: BUILD_MODE[build.mode] }) : null,
         h("p", { class: "small muted", id: "dw-build-n", text: "Dela AI has " + haveN + " of " + fitN + " parts." + (naL.length ? " " + naL.length + (naL.length === 1 ? " part does" : " parts do") + " not apply to this work." : "") }),
         h("ul", { class: "dw-build-l" }, BUILD_PARTS.map(function (p) {
           var ok = (build.have || []).indexOf(p[0]) >= 0, na = !ok && naL.indexOf(p[0]) >= 0;
           return h("li", { class: ok ? "ok" : na ? "na" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : na ? "\u2013" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "Dela AI has this" : na ? "Does not apply" : "Not yet" }));
         })),
+        (build.rules || []).length ? h("div", { class: "dw-build-open", id: "dw-build-rules" }, h("b", { class: "small", text: "Rules to keep in mind" }),
+          h("ul", { class: "dw-build-rl" }, build.rules.map(function (r) { var st = RULE_ST[r.status] || RULE_ST.verify; return h("li", null, h("span", { text: r.text }), h("span", { class: "badge " + st[1], text: st[0] })); })),
+          h("p", { class: "small muted", style: "margin:4px 0 0", text: "A confirmed rule is written into the step it governs. A rule to verify is marked \"Attorney to verify\" in the draft. Dela AI does not decide which rules apply." })) : null,
+        (build.open || []).length ? h("div", { class: "dw-build-open", id: "dw-build-open" }, h("b", { class: "small", text: "Still to confirm" }),
+          h("ul", null, build.open.map(function (o) { return h("li", { text: o }); })),
+          h("p", { class: "small muted", style: "margin:4px 0 0", text: "These are marked \"To confirm\" in the draft. Dela AI does not guess them." })) : null,
         h("button", { class: "blue", type: "button", id: "dw-build-go", disabled: dw.genBusy ? "disabled" : null, onclick: dwGenerate }, icon("book"), dw.genBusy ? "Writing your playbook..." : "Generate playbook now"),
         h("p", { class: "small muted", style: "margin:8px 0 0", text: "You can generate it at any time. Anything Dela AI does not have yet shows in the draft's quality panel, so you can add it later." })));
     }
