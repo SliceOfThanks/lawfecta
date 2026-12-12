@@ -3,17 +3,18 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
+revised: 28
 kind: article
 switch: independent_review_score
 screen: library
 sort: 27
-summary: The independent review gives a document a number out of 100. It comes from eight review areas, each with a weight. This article lists the areas, the weights and what the number does not tell you.
+summary: The independent review gives a document a number out of 100. It comes from eight review areas, each with a weight. This article lists the areas, the weights, the words beside the number and what the number does not tell you.
 ---
 ## What this guide covers
 What the number on the card "Can someone new follow this?" means, how it is worked out from the eight review areas, and how to raise it.
 
 ## What it is
-After an independent review, the card **Can someone new follow this?** shows a box headed "Independent AI assessment" with a number out of 100 and the review's result beside it. The number is a measure of how complete the written instructions are for someone who has never done the work. It is worked out by Dela AI from the reviewer's findings with a fixed rule. The reviewer does not pick the number.
+After an independent review, the card **Can someone new follow this?** at the top of **Ask Dela AI** shows a number out of 100 with words beside it, such as "Nearly ready". The number is a measure of how complete the written instructions are for someone who has never done the work. It is worked out by Dela AI from the reviewer's findings with a fixed rule. The reviewer does not pick the number.
 
 The reviewer checks eight areas. Each has a weight, and the weights add up to 100:
 
@@ -35,6 +36,15 @@ For each area the reviewer says whether the document covers it fully, in part, o
 
 The number is the weight earned, divided by the weight of the areas that apply, as a figure out of 100.
 
+The words beside the number follow it:
+
+- 90 to 100: Ready
+- 75 to 89: Nearly ready
+- 50 to 74: Needs work
+- Below 50: Not ready
+
+While a blocking gap is open, the words never read better than "Needs work", whatever the number.
+
 ## Why you would use it
 - You see at a glance how close a document is to something a new person can follow.
 - You see which area costs the most, so you know what to write first.
@@ -42,11 +52,11 @@ The number is the weight earned, divided by the weight of the areas that apply, 
 
 ## How to use it
 1. Open your **Library** (https://www.lawfecta.co/dela?tab=library) and open a document.
-2. Find the card **Can someone new follow this?**. With the outline and Ask Dela AI beside the document, it is in **Ask Dela AI** at the right, on the tab **Review**.
-3. Click **Run independent review** and wait for the result.
-4. Read the box headed "Independent AI assessment": the number out of 100, and beside it the result, such as "Needs clarification".
-5. Rest the pointer on the small "i" next to the number, or click **How the score is worked out** under it, to read the rule in short.
-6. Open **How each area did** at the bottom of the card to see which of the eight areas are covered fully, in part or not at all.
+2. Find the card **Can someone new follow this?**. It is at the top of **Ask Dela AI**, at the right of the document.
+3. Click **Run review** in that card and wait for the result. After the document changes, the button reads **Run review again**.
+4. Read the card: the number out of 100, and beside it the words, such as "Nearly ready".
+5. Rest the pointer on the small "i" next to the number to read the rule in short. **How the score works** opens this article.
+6. Click **See what to fix** in the card. The tab **Review** opens with the findings. Open **How each area did** at the bottom of the card there to see which of the eight areas are covered fully, in part or not at all.
 7. Fix the areas with the largest weight first, then click **Review again**.
 
 ## The goal
@@ -55,14 +65,14 @@ A number you can explain: every point comes from an area the reviewer checked ag
 ## Use it to full capacity
 - "Steps and order" has the largest weight. A document with clear, complete steps starts well.
 - An area covered in part counts half. Finishing a half-covered area is often the quickest way to raise the number.
-- Read the result beside the number before the number itself. The result tells you whether anything blocks a new person.
+- Read the words beside the number before the number itself, then click **See what to fix**. The findings tell you whether anything blocks a new person.
 
 ## Rules and common mistakes
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 - A blocking gap counts whatever the number says. A document can score high and still say "Needs essential information", for example when it does not say who approves the work.
 - The score approves nothing. "Ready for attorney review" is not an approval either. Read the document yourself, then approve it in the usual way.
 - The score measures whether the written instructions are complete for a newcomer. It does not check that the document is legally correct.
-- No number shows when the review is out of date or could not be completed. Click **Review again**.
+- No number shows when the review is out of date or could not be completed. Click **Run review again** in the card.
 
 ## If something goes wrong
 - There is no number on the card: the score is not turned on for your account, the review is out of date, or the review could not be completed.
