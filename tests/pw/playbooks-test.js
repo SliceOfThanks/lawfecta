@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -782,7 +782,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#ew-t-outline").click();
         st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
-          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,Review=false,Checklist=false" }));
+          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,AI review=false,Checklist=false" }));
         ok(st.stages.join("|") === "Now: Build|Later: Review|Later: Approve|Later: Delegate" && st.now === "Now: Build" && st.cur === 1, "a draft shows the four stages with Build marked: " + st.stages.join("|"));
         ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
         ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "the page stays, Ask Dela AI is beside it with its three tabs, and both parts show at first: " + st.pressed);
@@ -793,7 +793,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Add a step for the closing letter.");
         await dela(s.page).locator("#ew-tab-review").click();
         st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-review").getAttribute("aria-selected"), text: r.querySelector("#ew-askbody").innerText, nc: !!r.querySelector("#ew-askbody #newcomer-card"), run: (r.querySelector("#ew-askbody #newcomer-run") || {}).textContent, n: r.querySelectorAll("#newcomer-card").length }));
-        ok(st.sel === "true" && st.text.includes("Suggested edits") && st.text.includes("No suggestions waiting.") && st.nc && st.n === 1 && st.run === "✦ Check as someone new" && st.text.includes("Can someone new follow this?"), "\"Review\" holds the suggested edits and the check as someone new, with its own name and button: " + st.text.slice(0, 200));
+        ok(st.sel === "true" && !st.text.includes("No suggestions waiting.") && st.nc && st.n === 1 && st.run === "✦ Check as someone new" && st.text.includes("Can someone new follow this?"), "\"AI review\" holds the check as someone new, with its own name and button, and no empty box about suggestions: " + st.text.slice(0, 200));
         await dela(s.page).locator("#ew-tab-review").press("ArrowRight");
         st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-checklist").getAttribute("aria-selected"), focus: r.activeElement && r.activeElement.id, q: (r.querySelector("#ew-askbody #dp-quality") || { innerText: "" }).innerText, n: r.querySelectorAll("#dp-quality").length, buttons: [].map.call(r.querySelectorAll("#ew-askbody #dp-quality button"), (b) => b.textContent).join("|") }));
         ok(st.sel === "true" && st.focus === "ew-tab-checklist" && st.n === 1 && st.q.length > 20, "the right arrow moves to \"Checklist\", which holds the quality panel with its own actions: " + st.q.slice(0, 120).replace(/\n/g, " ") + " [" + st.buttons + "]");
@@ -878,20 +878,24 @@ async function makeMember(bd, side, plan) {
         try {
           s = await openDoc(1400);
           await dela(s.page).locator("#ew-tab-review").click();
-          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { innerText: "" }).innerText, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
-          ok(st.card && !st.old && st.run === "Run independent review" && st.text.includes("Independent review") && st.text.includes("Not reviewed yet") && st.text.includes("What the reviewer is given") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"Review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
+          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { textContent: "" }).textContent, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
+          ok(st.card && !st.old && st.run === "Run review" && st.text.includes("Not reviewed yet") && st.text.includes("About this review") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"AI review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
           const rv0 = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
+          // Step 119h: "Written for" is under "Review settings", closed until clicked
+          await dela(s.page).locator("#rv-settings summary").click();
           await dela(s.page).locator("#rv-audience").selectOption({ label: "Paralegal" });
           // Step 119f: before any review, the card at the top of Ask Dela AI has one button, "Run review"
           st = await inShadow(s.page, (r) => ({ btn: (r.querySelector("#ew-score-run") || {}).textContent || "", text: (r.querySelector("#ew-score") || { innerText: "" }).innerText.replace(/\s+/g, " ") }));
           ok(st.btn === "Run review" && st.text.includes("Can someone new follow this?") && st.text.includes("Independent AI assessment"), "before any review, the card at the top of Ask Dela AI offers one button, \"Run review\": " + JSON.stringify(st));
-          await dela(s.page).locator("#rv-run").dblclick();
+          await dela(s.page).locator("#rv-run-top").dblclick();
           try { await dela(s.page).locator("#rv-result .rv-item").first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("the review did not show findings. The page says: " + await inShadow(s.page, (r) => r.querySelector("#review-card").innerText.slice(-300) + " // " + [].map.call(r.querySelectorAll(".toast,[role=alert]"), (x) => x.textContent).join(" | "))); }
-          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.innerText.replace(/\n+/g, " | ")), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
-          ok(st.badge === "Needs essential information" && st.counts.startsWith("Blocking: 1 · Important: 1") && st.items.length === 2 && st.items[0].includes("Blocking") && st.items[0].includes("Approval owner not named") && st.items[0].includes("A new person would ask: Who approves this") && st.items[1].includes("Nothing in this part of the document covers this.") && !st.text.includes("Made-up quote") && /1 finding was left out/.test(st.dropped || "") && st.run === "Review again" && !st.score, "a run lists the blocking finding first with its quote and question, leaves out the finding whose quote is not in the document and says so, and shows no score: " + st.badge + " / " + st.counts + " / " + st.dropped);
+          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.textContent), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
+          ok(st.badge === "Needs essential information" && st.counts.startsWith("1 Blocking1 Important") && st.items.length === 2 && st.items[0].includes("Approval owner not named") && st.items[0].includes("A new person would ask") && st.items[0].includes("Who approves this") && st.items[1].includes("Nothing in this part of the document covers this.") && !st.text.includes("Made-up quote") && /1 finding was left out/.test(st.dropped || "") && st.run === "Run review again" && !st.score, "a run lists the blocking finding first with its quote and question, leaves out the finding whose quote is not in the document and says so, and shows no score: " + st.badge + " / " + st.counts + " / " + st.dropped);
           ok((await sql("select count(*)::int n from doc_independent_reviews"))[0].n === rv0 + 1, "a double click on \"Run independent review\" saves one review");
           // "Does not apply" needs a reason; the finding stays on the record
           const second = dela(s.page).locator(".rv-item").nth(1);
+          // Step 119h: a finding is a closed row until clicked
+          await second.locator(".rv-top").click();
           await second.getByRole("button", { name: "Does not apply" }).click();
           await second.getByRole("button", { name: "Save reason" }).click();
           ok((await second.locator(".rv-why").textContent()) === "Say in a few words why it does not apply.", "\"Does not apply\" without a reason is refused in words");
@@ -899,15 +903,15 @@ async function makeMember(bd, side, plan) {
           await second.getByRole("button", { name: "Save reason" }).click();
           await dela(s.page).locator("#rv-aside").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ counts: r.querySelector("#rv-counts").textContent, open: r.querySelectorAll("#rv-result > .rv-item").length, aside: r.querySelector("#rv-aside").textContent }));
-          ok(st.counts.startsWith("Blocking: 1 · Important: 0") && st.aside.includes("Template not reachable") && st.aside.includes("every freelancer gets") && (await sql("select count(*)::int n from doc_review_dismissals"))[0].n === 1, "the finding set aside leaves the counts, stays on the card with its reason, and is recorded: " + st.counts);
+          ok(st.counts.startsWith("1 Blocking0 Important") && st.aside.includes("Template not reachable") && st.aside.includes("every freelancer gets") && (await sql("select count(*)::int n from doc_review_dismissals"))[0].n === 1, "the finding set aside leaves the counts, stays on the card with its reason, and is recorded: " + st.counts);
           // "Go to section" moves the page; "Ask DELA to help fix this" hands the finding to the firm-aware chat
           await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Go to section" }).click();
           await s.page.waitForTimeout(400);
           st = await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Steps")[0]; return Math.round(hd.getBoundingClientRect().top); });
           ok(st > -400 && st < 700, "\"Go to section\" brings the steps into view: " + st);
-          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Ask Dela AI to help fix this" }).click();
+          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Work on this with Dela AI" }).click();
           st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-tab-chat").getAttribute("aria-selected"), typed: r.querySelector('#ew-ask textarea[aria-label="Message about this document"]').value }));
-          ok(st.tab === "true" && st.typed.includes("Approval owner not named") && st.typed.includes("Who approves this"), "\"Ask Dela AI to help fix this\" opens \"Chat\" with the finding ready to send, and sends nothing by itself: " + st.typed.slice(0, 90));
+          ok(st.tab === "true" && st.typed.includes("Approval owner not named") && st.typed.includes("Who approves this"), "\"Work on this with Dela AI\" opens \"Chat\" with the finding ready to send, and sends nothing by itself: " + st.typed.slice(0, 90));
           await dela(s.page).locator('#ew-ask textarea[aria-label="Message about this document"]').fill("");
           const sent = await sql("select audience, status, rubric_version from doc_independent_reviews order by created_at desc limit 1");
           ok(sent[0].audience === "Paralegal" && sent[0].status === "needs_essential" && sent[0].rubric_version.length > 0, "the review is saved with who it was written for and its status: " + JSON.stringify(sent[0]));
@@ -922,11 +926,11 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
           await dela(s.page).locator("#ew-tab-review").click();
           st = await inShadow(s.page, (r) => ({ text: r.querySelector("#review-card").innerText, run: r.querySelector("#rv-run").textContent, na: [].filter.call(r.querySelectorAll(".rv-item button"), (b) => b.textContent === "Does not apply").length }));
-          ok(st.text.includes("Out of date") && st.run === "Review again" && st.na === 0, "after the document changes, the card says the review is out of date and nothing can be set aside on it");
-          await dela(s.page).locator("#rv-run").click();
+          ok(st.text.includes("The document changed since.") && st.run === "Run review again" && st.na === 0, "after the document changes, the card says the document changed since the review and nothing can be set aside on it");
+          await dela(s.page).locator("#rv-run-top").click();
           await dela(s.page).locator("#rv-none").waitFor({ timeout: 20000 });
           st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, none: r.querySelector("#rv-none").textContent, text: r.querySelector("#review-card").innerText }));
-          ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("Out of date"), "\"Review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
+          ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("The document changed since."), "\"Run review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
           ok((await sql("select status, approved_version from playbooks where title = 'Closing a matter'"))[0].approved_version === null, "the review approved nothing: the document is still a draft with no approved version");
           // Step 119e: with the score switch on, the card shows the number, how it is worked out and the help link
           // Step 119f: the review is in view at the top of the side card, on every tab. With the score switch off it
@@ -953,7 +957,7 @@ async function makeMember(bd, side, plan) {
           await s.page.screenshot({ path: path.join(SHOTS, "119f-score-dark.png") });
           await s.page.emulateMedia({ colorScheme: "light" });
           await dela(s.page).locator("#ew-score-open").click();
-          ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("Review") && !!r.querySelector("#review-card")), "the link under the score opens the \"Review\" tab with the findings");
+          ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("AI review") && !!r.querySelector("#review-card")), "the link under the score opens the \"AI review\" tab with the findings");
           // The document changes: the card says so and offers one button
           await dela(s.page).locator(".dp-page .dp-t.rich").first().click();
           await s.page.keyboard.press("End");
@@ -961,7 +965,7 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#dp-save").click();
           await dela(s.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ btn: r.querySelector("#ew-score-run").textContent, num: !!r.querySelector("#rv-num"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
-          ok(st.btn === "Run review again" && !st.num && st.text.includes("The document changed since the last review."), "after the document changes, the card shows no number and one button, \"Run review again\": " + JSON.stringify(st));
+          ok(st.btn === "Run review again" && st.num && st.text.includes("The document changed since."), "after the document changes, the card keeps the last score, says the document changed since, and has one button, \"Run review again\": " + JSON.stringify(st));
           // AI review of step 119f: the button on the card itself runs the review, once for two quick clicks
           const rvC = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
           await dela(s.page).locator("#ew-score-run").dblclick();
@@ -982,7 +986,7 @@ async function makeMember(bd, side, plan) {
             await dela(x.page).getByText("Closing a matter").first().click();
             await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
             const b = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
-            ok(a.page && !a.btn && a.text.includes("No review yet.") && b.page && !b.btn && b.text.includes("The document changed since the last review."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
+            ok(a.page && !a.btn && a.text.includes("No review yet.") && b.page && !b.btn && b.text.includes("The document changed since."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
             // Leaving the document brings the page notice and the plan banner back: the page is no longer marked
             await click(x.page, "← Library");
             const l1 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
@@ -1051,6 +1055,10 @@ async function makeMember(bd, side, plan) {
             const typeAndSave = async (words) => { await dela(g.page).locator(".dp-page .dp-t.rich").first().click(); await g.page.keyboard.press("End"); await g.page.keyboard.type(words); await dela(g.page).locator("#dp-save").click(); };
             try {
               await openG();
+              // Step 119h: an empty chat has its box at the top and nothing to scroll, so one message is sent first
+              await dela(g.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Who does step 1?");
+              await dela(g.page).locator("#ew-askbody .composer button", { hasText: "Send" }).click();
+              await dela(g.page).locator("#ew-askbody .msg.assistant").first().waitFor({ timeout: 30000 });
               const sc = await inShadow(g.page, (r) => {
                 const oy = (q) => { const e = r.querySelector(q); return e ? getComputedStyle(e).overflowY : null; };
                 const pane = r.querySelector("#ew-ask").getBoundingClientRect(), send = [].find.call(r.querySelectorAll("#ew-askbody .composer button"), (b) => b.textContent === "Send").getBoundingClientRect();
@@ -1075,8 +1083,10 @@ async function makeMember(bd, side, plan) {
               ok((await runsG()) === r0 + 1 && !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-run"))), "the new score shows by itself, once, and the card has no button to press");
               // Off under "Review": nothing runs by itself, and the button is back
               await dela(g.page).locator("#ew-tab-review").click();
+              // Step 119h: the switch is under "Review settings", closed until clicked
+              await dela(g.page).locator("#rv-settings summary").click();
               const sw = await inShadow(g.page, (r) => ({ on: r.querySelector("#rv-auto").checked, text: r.querySelector("#rv-auto-row").innerText.replace(/\s+/g, " ") }));
-              ok(sw.on && sw.text.includes("Automatic review"), "the \"Review\" tab has the \"Automatic review\" switch, on: " + JSON.stringify(sw));
+              ok(sw.on && sw.text.includes("Automatic review"), "the \"AI review\" tab has the \"Automatic review\" switch under \"Review settings\", on: " + JSON.stringify(sw));
               await dela(g.page).locator("#rv-auto").click();
               ok(await until(async () => (await sql("select auto from person_review_auto where person_id = " + meG))[0].auto === false, 10000), "turning the switch off is saved for the person");
               await typeAndSave(" Auto two.");
@@ -1200,7 +1210,7 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator(".dp-page .ew-sg").first().waitFor({ timeout: 30000 });
           c9 = await cards(s.page);
           st = await inShadow(s.page, (r) => ({ page: !!r.querySelector(".dp-page"), chat: r.querySelector("#ew-askbody").innerText }));
-          ok(st.page && c9.map((x) => x.sec).join("|") === "Purpose|Steps" && c9[1].cards[0].text.includes("Add a welcome email step") && c9[1].cards[0].text.includes("Send the welcome email.") && st.chat.includes("Nothing has changed yet: it shows under the section it changes, and on the \"Review\" tab."),
+          ok(st.page && c9.map((x) => x.sec).join("|") === "Purpose|Steps" && c9[1].cards[0].text.includes("Add a welcome email step") && c9[1].cards[0].text.includes("Send the welcome email.") && st.chat.includes("Nothing has changed yet: it shows under the section it changes, and on the \"AI review\" tab."),
             "a change asked for in the chat beside the document becomes a suggestion that shows under its sections, and the document stays open: " + c9.map((x) => x.sec).join("|"));
           await s.ctx.close();
 
