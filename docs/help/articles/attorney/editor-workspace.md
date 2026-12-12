@@ -8,7 +8,7 @@ kind: article
 switch: editor_workspace
 screen: library
 sort: 23
-summary: An open document shows Ask Dela AI at its right, with the review score at the top and the tabs "Chat", "Review" and "Checklist". "Outline" opens a list of sections at the left. A suggested edit shows under the section it changes, with "Accept" and "Reject". Two buttons show or hide the side parts, and "Full screen" gives the document the whole screen.
+summary: An open document shows Ask Dela AI at its right, with the review score at the top. "Outline" opens the list of sections at the left. A suggested edit shows under the section it changes, with "Accept" and "Reject". "Full screen" gives the document the whole screen.
 ---
 ## What this guide covers
 How to move around a document with the outline, keep Ask Dela AI beside the page, decide a suggested edit right where it applies, and choose how much of the screen the document gets.

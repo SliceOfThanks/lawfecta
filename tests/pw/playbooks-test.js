@@ -698,6 +698,24 @@ async function makeMember(bd, side, plan) {
       // The firm profile for documents is saved, as on a firm that has written a document before
       const fp118 = await sql("select dela_doc_firm_save_side(pe.id, 'attorney', '{\"size\":\"2-5\",\"practice_areas\":[\"Family law\"],\"jurisdictions\":\"Texas\",\"roles\":[{\"name\":\"Paralegal\",\"kind\":\"staff\"},{\"name\":\"Attorney\",\"kind\":\"attorney\"}],\"systems\":{}}'::jsonb) r from people pe where pe.bd_member_id = 2200");
       ok(fp118[0].r.ok === true, "the firm profile for documents is saved: " + JSON.stringify(fp118[0].r));
+      // Step 119f (check 3 of 2026-12-12): at the plan's limit for saved documents, "Generate playbook now" says so at once.
+      // Dela AI is not asked to write, and the page never says it is writing.
+      {
+        let asked = 0;
+        const full = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 3; j.playbooks.used = 3; } await route.fulfill({ response: r, json: j }); };
+        const count = (route) => { asked++; route.continue(); };
+        await s.page.route("**/usage", full);
+        await s.page.route("**/documents/draft", count);
+        const nL = (await sql("select count(*)::int n from playbooks"))[0].n;
+        await dela(s.page).locator("#dw-build-go").click();
+        await s.page.getByRole("dialog", { name: "Limit reached" }).waitFor({ timeout: 15000 });
+        const tL = await s.page.evaluate(() => document.querySelector(".dela-host").shadowRoot.textContent);
+        ok(asked === 0 && (await sql("select count(*)::int n from playbooks"))[0].n === nL && !tL.includes("is writing your playbook") && tL.includes("Nothing was written") && await dela(s.page).locator("#dw-build-go").isEnabled(),
+          "at the saved-document limit, \"Generate playbook now\" opens \"Limit reached\" at once: nothing is written, the page never says it is writing, and the button is ready again");
+        await s.page.keyboard.press("Escape");
+        await s.page.unroute("**/usage", full);
+        await s.page.unroute("**/documents/draft", count);
+      }
       // Generate now, with five parts still missing: one draft, linked to the chat, not approved. Two clicks write one.
       const n0 = (await sql("select count(*)::int n from playbooks"))[0].n;
       await dela(s.page).locator("#dw-build-go").dblclick();
@@ -913,6 +931,12 @@ async function makeMember(bd, side, plan) {
           const want = Number(st.num.split("/")[0]) >= 90 ? "Ready" : Number(st.num.split("/")[0]) >= 75 ? "Nearly ready" : Number(st.num.split("/")[0]) >= 50 ? "Needs work" : "Not ready";
           ok(/^\d{1,3}\/100$/.test(st.num) && st.band === want && st.tip.includes("weights add up to 100") && st.href.endsWith("?tab=help&article=independent-review-score") && st.one === 1,
             "with the score switch on, the number out of 100 and its words show at the top of Ask Dela AI, above the tabs, with the rule and a link to the help article: " + JSON.stringify(st));
+          // Pictures for the release message: the score card in light and in dark
+          await s.page.screenshot({ path: path.join(SHOTS, "119f-score-light.png") });
+          await s.page.emulateMedia({ colorScheme: "dark" });
+          await s.page.waitForTimeout(300);
+          await s.page.screenshot({ path: path.join(SHOTS, "119f-score-dark.png") });
+          await s.page.emulateMedia({ colorScheme: "light" });
           await dela(s.page).locator("#ew-score-open").click();
           ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("Review") && !!r.querySelector("#review-card")), "the link under the score opens the \"Review\" tab with the findings");
           // The document changes: the card says so and offers one button
