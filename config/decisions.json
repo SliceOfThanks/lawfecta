@@ -2084,6 +2084,24 @@
           "note": "A longer item is flagged by the quality check and blocks approval until it is shortened."
         },
         {
+          "key": "documents.time_rules.recheck_months",
+          "label": "Choices for \"Check this rule again every\" under Timing",
+          "value": [6, 12],
+          "unit": "months",
+          "status": "R",
+          "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
+          "note": "The numbers of months offered for a document's time rules. \"No reminder\" is always offered. A value that is not on this list is not saved."
+        },
+        {
+          "key": "documents.role_titles",
+          "label": "Job titles for the member categories in the role picker",
+          "value": {},
+          "unit": "",
+          "status": "O",
+          "source": "Plan of 2026-12-12 (section Y), waiting for Stacey's list",
+          "note": "A category name and the job title its role gets, for example {\"Paralegal Services\":\"Paralegal\"}. A category that is not listed keeps its own name."
+        },
+        {
           "key": "ai.credits.milestones_from_checklist",
           "label": "Dela AI actions for one \"Suggest milestones from the checklist\"",
           "value": "same_as_gig_draft",
