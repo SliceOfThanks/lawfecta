@@ -916,6 +916,8 @@ async function makeMember(bd, side, plan) {
           await purpose.click(); await purpose.press("End"); await purpose.pressSequentially(" The office manager approves every closing before the letter goes out.");
           await s.page.waitForTimeout(3500);
           await click(s.page, "← Library");
+          // The typing is saved on the way out: the Library list is there once the document page is gone
+          await dela(s.page).locator("#ew-bar").waitFor({ state: "detached", timeout: 15000 });
           await dela(s.page).getByText("Closing a matter").first().click();
           await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
           await dela(s.page).locator("#ew-tab-review").click();
