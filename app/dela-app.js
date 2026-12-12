@@ -4294,7 +4294,7 @@
     drawChat();
     chat.ask = null;
     api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, file_ids: p.file_ids, attempt: p.attempt, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
-      building: convOn() && !!dwBuild() ? true : undefined, lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
+      lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
       // Stopped, or sent again since: this answer is not shown here (it stays saved with the chat on the server)
       if (p.stopped || (p.gen || 0) !== gen) { if (r && r.chat_id && !chat.id) chat.id = r.chat_id; return; }
       if (r && r.ok) chatDraft("");
@@ -20218,20 +20218,19 @@
       h("button", { class: "ghost small", type: "button", "data-sg": sg.id, "data-do": "reject", onclick: function () { decideSuggestion(sg.id, false); } }, "Reject"));
   }
   function decideSuggestion(id, accept) {
-    // Step 119c: one decision at a time, so two fast clicks decide once
+    // Step 119c: one decision at a time
     if (lib.sgBusy) return;
-    var sg = (lib.pb.suggestions || []).filter(function (x) { return x.id === id; })[0] || {};
-    // Changes typed and not yet saved as a version: saving them puts a Dela AI suggestion out of date, so it is not
-    // accepted over them. The member decides which one they want.
-    if (accept && sg.kind === "ai" && dpDirty()) { D.toast(app, "You changed the document after Dela AI wrote this suggestion, and those changes are not saved as a version yet. Accepting it would not include them. Reject it and ask Dela AI again, or undo your changes first.", true); return; }
-    var go = function () {
-      lib.sgBusy = true;
-      [].forEach.call(libEl.querySelectorAll("button[data-sg]"), function (b) { b.disabled = true; });
-      var done = function () { lib.sgBusy = false; };
-      return api.post("/playbooks/decide", { suggestion_id: id, accept: accept }).then(okOr).then(function () { done(); lib.doc = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
-        .catch(function (e) { done(); [].forEach.call(libEl.querySelectorAll("button[data-sg]"), function (b) { b.disabled = false; }); pbFail(e); });
-    };
-    if (dpDirty()) dpCommit("").then(go).catch(pbFail); else go();
+    // Changes typed and not yet saved as a version: a suggestion is not accepted over them, whoever wrote it. The
+    // member decides which wording they want. Rejecting changes no wording, so it is always allowed.
+    if (accept && dpDirty()) { D.toast(app, "You changed the document after this suggestion was written, and those changes are not saved as a version yet. Accepting it could replace them. Reject it, or undo your changes first.", true); return; }
+    // The lock is on from the click itself (AI review issue 58), so two fast clicks send one decision
+    lib.sgBusy = true;
+    var all = function (off) { [].forEach.call(libEl.querySelectorAll("button[data-sg]"), function (b) { b.disabled = off; }); };
+    all(true);
+    // What was typed is kept as the working copy first, so the reload after "Reject" brings it back
+    (dpDirty() ? dpKeep() : Promise.resolve()).then(function () { return api.post("/playbooks/decide", { suggestion_id: id, accept: accept }); }).then(okOr)
+      .then(function () { lib.sgBusy = false; lib.doc = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
+      .catch(function (e) { lib.sgBusy = false; all(false); pbFail(e); });
   }
 
   // What a freelancer sees of a document on a gig (only their part), and reference documents

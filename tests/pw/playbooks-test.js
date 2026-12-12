@@ -933,12 +933,15 @@ async function makeMember(bd, side, plan) {
 
           // Reject from the card, with two fast clicks: decided once, no wording changes, no new version
           const v0 = await vers();
+          let decides = 0;
+          s.page.on("request", (q) => { if (q.url().includes("/playbooks/decide")) decides++; });
           await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + com.suggestion_id + "'][data-do='reject']").dblclick();
           for (let i = 0; i < 40 && await status(com.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
           await waitFor(s.page, "Rejected", 15000);
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
           c9 = await cards(s.page);
           ok(await status(com.suggestion_id) === "rejected" && await vers() === v0 && c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Timing", "\"Reject\" on the card rejects the suggestion once, saves no version, and the card is gone: " + c9.map((x) => x.sec).join("|"));
+          ok(decides === 1, "two fast clicks on \"Reject\" send one decision: " + decides);
 
           // Accept from the card under "Timing", with two fast clicks: one new draft version with both sections changed, nothing approved
           await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + two.suggestion_id + "'][data-do='accept']").last().dblclick();
@@ -949,6 +952,7 @@ async function makeMember(bd, side, plan) {
           ok(await status(two.suggestion_id) === "accepted" && await vers() === v0 + 1 && after.v === D9.v + 1 && after.a === null && after.status === "draft" && after.body.timing === "Within two business days of the last invoice." && after.body.purpose === "So that every closed matter leaves nothing open.",
             "\"Accept\" on one card accepts the whole suggestion once: one new draft version with both sections changed, and nothing approved: " + JSON.stringify({ v: after.v, a: after.a, status: after.status }));
           ok((await cards(s.page)).length === 0 && (await text(s.page)).includes("Within two business days of the last invoice."), "the cards are gone and the document shows the accepted wording");
+          ok(decides === 2, "two fast clicks on \"Accept\" send one decision: " + (decides - 1));
           // Asked for in the chat beside the document: the document stays open and the suggestion shows under its sections
           await dela(s.page).locator("#ew-tab-chat").click();
           await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Please add a welcome email step");
@@ -973,7 +977,15 @@ async function makeMember(bd, side, plan) {
           await purpose9.pressSequentially(" Typed by the attorney.");
           await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + five.suggestion_id + "'][data-do='accept']").click();
           await waitFor(s.page, "those changes are not saved as a version yet", 15000);
-          ok(await status(five.suggestion_id) === "open" && await vers() === v0 + 1, "with unsaved changes on the page, \"Accept\" on a Dela AI suggestion decides nothing and says why");
+          ok(await status(five.suggestion_id) === "open" && await vers() === v0 + 1, "with unsaved changes on the page, \"Accept\" decides nothing and says why");
+          // "Reject" with unsaved typing, two fast clicks: one decision, no new version, and what was typed is still there
+          let rejects = 0;
+          s.page.on("request", (q) => { if (q.url().includes("/playbooks/decide")) rejects++; });
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + five.suggestion_id + "'][data-do='reject']").dblclick();
+          for (let i = 0; i < 40 && await status(five.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Rejected", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await status(five.suggestion_id) === "rejected" && rejects === 1 && await vers() === v0 + 1 && (await text(s.page)).includes("Typed by the attorney."), "\"Reject\" with unsaved typing decides once, saves no version, and keeps what was typed: " + JSON.stringify({ rejects, v: await vers() - v0 }));
           await s.ctx.close();
         }
         void root;

@@ -43,7 +43,7 @@ What is new:
 Things to know:
 - Who may decide a suggestion is unchanged: an editor or the administrator decides a suggestion from Dela AI; the author or the administrator decides a suggestion from a comment; only the administrator accepts one that removes an attorney decision. Without that right you see the card and no buttons.
 - A suggestion Dela AI wrote for an earlier version of the document cannot be accepted. Its card says so. Click "Reject" to clear it and ask Dela AI again.
-- If you typed changes into the document that are not saved as a version yet, Dela AI will not accept a Dela AI suggestion over them. It tells you, so you can reject the suggestion and ask again, or undo your changes first.
+- If you typed changes into the document that are not saved as a version yet, Dela AI will not accept a suggestion over them. It tells you, so you can reject the suggestion, or undo your changes first. "Reject" always works and keeps what you typed.
 - A suggestion for a part that this kind of document does not show as a section stays on the "Review" tab only.
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 - The platform fee is unchanged: 5% on every plan.

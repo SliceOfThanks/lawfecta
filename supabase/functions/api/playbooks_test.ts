@@ -748,6 +748,7 @@ Deno.test("step 118a fix: a loose answer still ends with exactly one question, a
   assertEquals(b("PLAYBOOK: Newsletter | sop | HAVE: steps | READY: Yes").ready, true);
   // The question was written in the text, twice, and not on its line: the last one is the question, once
   const twice = settleBuild("You take the call. Who answers the call? Who answers the phone first?", na, null);
+  assertEquals(settleBuild("You use a few tools. Which tools do you use, e.g. Clio?", na, null).ask, { question: "Which tools do you use, e.g. Clio?", choices: [] }, "a short form does not cut the question");
   assertEquals(twice, { text: "You take the call.\n\nWho answers the phone first?", ask: { question: "Who answers the phone first?", choices: [] } });
   // The question is on its line and also in the text: it shows once
   const both = readAsk("You take the call. Who answers the phone first?\n\nQUESTION: Who answers the phone first?\nCHOICES: Reception | A paralegal");
@@ -859,7 +860,7 @@ Deno.test("step 118a fix: the first answer builds the playbook and its question 
   assertEquals(r.body.ask, { question: "Who answers the phone first?", choices: [] });
   assertEquals((await used()) - u0, 0, "the first clarifying question uses no Dela AI action");
   // Check steps 8 and 10: parts are missing and the answer asks nothing. The question for the first missing part that fits is added, free.
-  const s2 = await call("POST", "/ai/chat/send", owner.token, { content: "Reception answers. I am still checking the rest.", request_id: "c118f-2", chat_id: r.body.chat_id, building: true });
+  const s2 = await call("POST", "/ai/chat/send", owner.token, { content: "Reception answers. I am still checking the rest.", request_id: "c118f-2", chat_id: r.body.chat_id });
   assertEquals([s2.body.ask, s2.body.reply.meta.free, s2.body.reply.meta.build.na], [{ question: BUILD_QUESTIONS.timing, choices: [] }, true, ["done"]], JSON.stringify(s2.body));
   assert(s2.body.reply.content.endsWith(BUILD_QUESTIONS.timing));
   assertEquals((await used()) - u0, 0, "two questions, no Dela AI action used");
@@ -871,6 +872,15 @@ Deno.test("step 118a fix: the first answer builds the playbook and its question 
   const n2 = sent.length;
   await call("POST", "/ai/chat/send", owner.token, { content: "What is a retainer?", request_id: "c118f-4" });
   assertEquals(sent.length - n2, 1);
+  // The browser cannot switch the second try on: a message that is not about a playbook, in a new chat, is asked once
+  const n3 = sent.length;
+  await call("POST", "/ai/chat/send", owner.token, { content: "What is a trust account?", request_id: "c118f-5", building: true });
+  assertEquals(sent.length - n3, 1, "the server decides whether a chat is building a playbook");
+  // In a chat where the member asked for a playbook earlier, a later answer without the line is asked for once more
+  const n4 = sent.length;
+  await call("POST", "/ai/chat/send", owner.token, { content: "And then what, no line twice.", request_id: "c118f-6", chat_id: r.body.chat_id });
+  assertEquals(sent.length - n4, 2);
+  assertEquals((await pool.query("select input_tokens from ai_usage where person_id = $1 order by id desc limit 1", [owner.id])).rows[0].input_tokens, 200, "the second try's tokens are recorded, also when its answer is not used");
   await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
 });
 

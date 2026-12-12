@@ -26,10 +26,10 @@ Stacey's handoff: review belongs next to the words under review. Today the attor
 ## How it could go wrong
 - An attorney could think "Accept" approves the document. Every card says: "Accepting saves a new draft version. It approves nothing."
 - A suggestion that changes three sections could be accepted from one card without the attorney seeing the other two. The card says how many sections it changes and that the decision covers all of them, and "See the whole suggestion" opens the "Review" tab.
-- Changes the attorney typed and that are not saved yet could be lost when a suggestion is accepted. Dela AI saves the page first; if that save fails, nothing is decided and the page says so.
+- Changes the attorney typed and that are not saved as a version yet could be replaced when a suggestion is accepted. "Accept" is refused while there are such changes, with a message that says why. "Reject" changes no wording, so it works, and what was typed is kept.
 - Two clicks, or two people deciding at once: the server decides a suggestion once; the second answer is "already decided" and the page reloads.
 - A suggestion for a section this document type does not show (for example KPIs): it stays on the "Review" tab only, so nothing is hidden.
-- Someone who may not decide sees the card and no buttons, with the line that says who decides.
+- Someone who may not decide sees the card and no buttons, with the line that says who decides. The server refuses the decision in any case.
 - Small screens: the card is one column and the two wordings stack.
 - The page "Playbook Changes & Version Approval" (step 75) stays. The "Review" tab links to it with "Compare all changes".
 
@@ -56,3 +56,8 @@ Acceleration mode: Claude answered these with its recommended choice. Stacey can
 - A suggestion for several sections shows at each, and one decision clears them all.
 - Someone who may not decide sees no buttons.
 - A suggestion for an older version cannot be accepted.
+
+## After the AI review (issue 58)
+Fixed before release: the lock against two fast clicks is on from the click itself; a suggestion from a colleague is treated like one from Dela AI when the page has unsaved changes; the server, not the browser, decides whether a chat is building a playbook; the second try's AI use is always recorded; a question with "e.g." in it is not cut short.
+Left open, written down in docs/PLAN.md: browser tests for who sees the buttons (a reader, an editor who is not the administrator), a test that places a card under every kind of section, and a test for the second try failing.
+Going back to the version before this one also needs the two help articles put back to their earlier text in the admin Help tab.

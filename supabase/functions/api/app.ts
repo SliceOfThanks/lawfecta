@@ -830,16 +830,24 @@ async function aiSend(ctx: Ctx) {
     let r = await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
     r.text = plainText(r.text);
     // Step 118a fix (check of 2026-12-11): the real model left the PLAYBOOK line out of its first answer, so the card
-    // came late and the question was charged. When the member's words ask for a playbook, or the chat is already
-    // building one, an answer without the line is asked for once more. The second try is never charged; if it fails
+    // came late and the question was charged. When the member's words in this chat ask for a playbook, an answer without the line is asked for once more. The second try is never charged; if it fails
     // or still has no line, the first answer stands.
-    if (talk && !readBuild(r.text).build && (wantsPlaybook(content) || ctx.body.building === true)) {
+    // Whether this chat is building a playbook is decided here, from the member's own earlier messages, never from
+    // what the browser says (AI review issue 58).
+    const building = wantsPlaybook(content) || history.some((m) => m.role === "user" && wantsPlaybook(String(m.content ?? "")));
+    if (talk && !readBuild(r.text).build && building) {
+      const sum = (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0);
       try {
         const again = await chat(f(ctx), k.provider, k.plainKey, model, system, [...msgs, { role: "assistant", content: r.text || "(no answer)" }, { role: "user", content: BUILD_REMINDER }]);
         again.text = plainText(again.text);
-        const sum = (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0);
-        if (readBuild(again.text).build) r = { ...again, input_tokens: sum(r.input_tokens, again.input_tokens), output_tokens: sum(r.output_tokens, again.output_tokens) };
-      } catch (e) { console.error("chat_build_retry", String(e).slice(0, 200)); }
+        // The second call's tokens are always recorded, also when its answer is not used
+        const tokens = { input_tokens: sum(r.input_tokens, again.input_tokens), output_tokens: sum(r.output_tokens, again.output_tokens) };
+        r = readBuild(again.text).build ? { ...again, ...tokens } : { ...r, ...tokens };
+      } catch (e) {
+        // Only a fixed code is logged, never the provider's own words
+        console.error("chat_build_retry", e instanceof AiFail ? e.code : "provider_down");
+        await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model, ok: false, error: e instanceof AiFail ? e.code : "provider_down" });
+      }
     }
     // The one next question, read in code. Its choices are only words the member may send.
     // Step 78: the tasks DELA named, each checked against a numbered step of a document that was really sent

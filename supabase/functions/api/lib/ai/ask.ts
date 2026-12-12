@@ -193,7 +193,9 @@ function tailQuestions(body: string): { rest: string; qs: string[] } {
     let b = 0;
     for (let i = rest.length - 2; i >= 0; i--) {
       const c = rest[i];
-      if (c === "\n" || ((c === "." || c === "!" || c === "?") && /\s/.test(rest[i + 1]))) { b = i + 1; break; }
+      if (c === "\n" || ((c === "!" || c === "?") && /\s/.test(rest[i + 1]))) { b = i + 1; break; }
+      // A full stop ends a sentence, except after a short form such as "e.g." or "Mr." (AI review issue 58)
+      if (c === "." && /\s/.test(rest[i + 1]) && !/(^|[\s(])(e\.g|i\.e|etc|mr|mrs|ms|dr|vs|no|st|inc|llc|u\.s)$/i.test(rest.slice(Math.max(0, i - 6), i))) { b = i + 1; break; }
     }
     qs.push(rest.slice(b).trim().replace(/^[-*•\d.)\s]+/, "").trim());
     rest = rest.slice(0, b).trimEnd();
