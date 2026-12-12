@@ -887,6 +887,95 @@ async function makeMember(bd, side, plan) {
         await s.page.waitForTimeout(400);
         ok(await dela(s.page).locator("#ew-outline").count() === 0 && await inShadow(s.page, (r) => r.activeElement && r.activeElement.textContent) === "Timing", "picking a section closes the outline and goes there");
         await s.ctx.close();
+
+        // ---------- Step 119c (docs/briefs/step-119c-suggested-edits-in-place.md): suggested edits beside their section ----------
+        {
+          const D9 = (await sql("select p.id, p.current_version v, pe.id person from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0];
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; select 1");
+          const body9 = (await sql("select body from playbook_versions where playbook_id = '" + D9.id + "' and version = " + D9.v))[0].body;
+          const suggest = async (p) => (await sql("select dela_pb_suggest('" + JSON.stringify({ person_id: D9.person, id: D9.id, ...p }).replace(/'/g, "''") + "'::jsonb) r"))[0].r;
+          const two = await suggest({ kind: "ai", note: "Tighten the timing", proposed: { ...body9, timing: "Within two business days of the last invoice.", purpose: "So that every closed matter leaves nothing open." } });
+          const com = await suggest({ kind: "comment", part: "step:1", comment: "Name the tool", note: "Name the tool", proposed: { text: "Check the trust balance in Clio first." } });
+          const old = await suggest({ kind: "ai", base_version: D9.v - 1, note: "An older idea", proposed: { ...body9, trigger: "When the last invoice is paid in full." } });
+          const kpi = await suggest({ kind: "ai", note: "Add a measure", proposed: { ...body9, kpis: [{ name: "Days to close", target: "5" }] } });
+          ok(two.ok && com.ok && old.ok && kpi.ok, "four suggested edits wait on the test document: " + JSON.stringify([two, com, old, kpi]));
+          const open9 = async () => { const x = await open(browser, 2200, { width: 1500, height: 950 }); await click(x.page, "Library"); await dela(x.page).getByText("Suggested edits test").first().click(); await dela(x.page).locator(".dp-page").waitFor({ timeout: 15000 }); return x; };
+          const cards = (page) => inShadow(page, (r) => [...r.querySelectorAll(".dp-page .dp-sec")].filter((x) => x.querySelector(".ew-sg")).map((x) => ({ sec: x.querySelector(".dp-h").textContent,
+            cards: [...x.querySelectorAll(".ew-sg")].map((c) => ({ text: c.innerText.replace(/\s+/g, " "), btns: [...c.querySelectorAll("button[data-sg]")].map((b) => b.textContent).join("|") })) })));
+          const vers = async () => (await sql("select count(*)::int n from playbook_versions where playbook_id = '" + D9.id + "'"))[0].n;
+          const status = async (id) => (await sql("select status from playbook_suggestions where id = '" + id + "'"))[0].status;
+
+          // With the editor workspace off, nothing shows in the document
+          await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
+          s = await open9();
+          ok((await cards(s.page)).length === 0, "with editor_workspace off, no suggested edit shows in the document");
+          await s.ctx.close();
+          await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
+
+          s = await open9();
+          let c9 = await cards(s.page);
+          const at = (name) => (c9.filter((x) => x.sec === name)[0] || { cards: [] }).cards;
+          ok(c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Steps|Timing", "a suggested edit shows under each section it changes, and only there: " + c9.map((x) => x.sec).join("|"));
+          ok(at("Timing").length === 1 && at("Timing")[0].text.includes("Dela AI suggested edit") && at("Timing")[0].text.includes("Part of one suggestion (2 sections)") && at("Timing")[0].text.includes("Tighten the timing")
+            && at("Timing")[0].text.includes("Within two business days of the last invoice.") && !at("Timing")[0].text.includes("nothing open") && at("Timing")[0].btns === "Accept|Reject"
+            && at("Timing")[0].text.includes("\"Accept\" and \"Reject\" decide the whole suggestion, in all 2 sections.") && at("Timing")[0].text.includes("Accepting saves a new draft version. It approves nothing."),
+            "the card under \"Timing\" shows its own wording only, says it is part of one suggestion for 2 sections, and that accepting approves nothing: " + JSON.stringify(at("Timing")));
+          ok(at("Purpose")[0].text.includes("So that every closed matter leaves nothing open.") && at("Purpose")[0].btns === "Accept|Reject", "the same suggestion shows under \"Purpose\" with its wording there");
+          ok(at("Steps").length === 1 && at("Steps")[0].text.includes("Suggested edit from ") && at("Steps")[0].text.includes("Step 1") && at("Steps")[0].text.includes("Check the trust balance in Clio first.") && !at("Steps")[0].text.includes("Part of one suggestion"), "a suggestion from a comment shows under \"Steps\", for its step: " + JSON.stringify(at("Steps")));
+          ok(at("Trigger")[0].text.includes("Made for version " + (D9.v - 1) + ". The document has changed since, so it cannot be accepted.") && at("Trigger")[0].btns === "Reject", "a suggestion made for an earlier version cannot be accepted, only rejected: " + JSON.stringify(at("Trigger")));
+          const flags = await inShadow(s.page, (r) => [...r.querySelectorAll("#ew-outline .ew-link")].filter((b) => b.querySelector(".ew-flag-sg")).map((b) => b.querySelector(".ew-name").textContent).join("|"));
+          ok(flags === "Purpose|Trigger|Steps|Timing", "the outline marks those sections \"Suggested edit\": " + flags);
+          // "See the whole suggestion" opens the Review tab, which lists all four, also the one with no section in this document
+          await dela(s.page).locator(".dp-sec .ew-sg button", { hasText: "See the whole suggestion" }).first().click();
+          st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-review").getAttribute("aria-selected"), n: r.querySelectorAll("#ew-askbody [id^='sg-item-']").length, text: r.querySelector("#ew-askbody").innerText, moved: !!r.querySelector("#sg-moved") }));
+          ok(st.sel === "true" && st.n === 4 && st.text.includes("Add a measure") && st.text.includes("KPIs") && !st.moved, "\"See the whole suggestion\" opens \"Review\", which lists all four suggestions with their buttons: " + JSON.stringify({ sel: st.sel, n: st.n, moved: st.moved }));
+          await s.page.screenshot({ path: path.join(SHOTS, "editor-suggested-edit.png"), fullPage: true });
+
+          // Reject from the card, with two fast clicks: decided once, no wording changes, no new version
+          const v0 = await vers();
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + com.suggestion_id + "'][data-do='reject']").dblclick();
+          for (let i = 0; i < 40 && await status(com.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Rejected", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          c9 = await cards(s.page);
+          ok(await status(com.suggestion_id) === "rejected" && await vers() === v0 && c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Timing", "\"Reject\" on the card rejects the suggestion once, saves no version, and the card is gone: " + c9.map((x) => x.sec).join("|"));
+
+          // Accept from the card under "Timing", with two fast clicks: one new draft version with both sections changed, nothing approved
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + two.suggestion_id + "'][data-do='accept']").last().dblclick();
+          for (let i = 0; i < 40 && await status(two.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Nothing was approved.", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          const after = (await sql("select p.current_version v, p.approved_version a, p.status, (select body from playbook_versions x where x.playbook_id = p.id and x.version = p.current_version) body from playbooks p where p.id = '" + D9.id + "'"))[0];
+          ok(await status(two.suggestion_id) === "accepted" && await vers() === v0 + 1 && after.v === D9.v + 1 && after.a === null && after.status === "draft" && after.body.timing === "Within two business days of the last invoice." && after.body.purpose === "So that every closed matter leaves nothing open.",
+            "\"Accept\" on one card accepts the whole suggestion once: one new draft version with both sections changed, and nothing approved: " + JSON.stringify({ v: after.v, a: after.a, status: after.status }));
+          ok((await cards(s.page)).length === 0 && (await text(s.page)).includes("Within two business days of the last invoice."), "the cards are gone and the document shows the accepted wording");
+          // Asked for in the chat beside the document: the document stays open and the suggestion shows under its sections
+          await dela(s.page).locator("#ew-tab-chat").click();
+          await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Please add a welcome email step");
+          await dela(s.page).locator("#ew-askbody button", { hasText: "Send" }).click();
+          await dela(s.page).locator(".dp-page .ew-sg").first().waitFor({ timeout: 30000 });
+          c9 = await cards(s.page);
+          st = await inShadow(s.page, (r) => ({ page: !!r.querySelector(".dp-page"), chat: r.querySelector("#ew-askbody").innerText }));
+          ok(st.page && c9.map((x) => x.sec).join("|") === "Purpose|Steps" && c9[1].cards[0].text.includes("Add a welcome email step") && c9[1].cards[0].text.includes("Send the welcome email.") && st.chat.includes("Nothing has changed yet: it shows under the section it changes, and on the \"Review\" tab."),
+            "a change asked for in the chat beside the document becomes a suggestion that shows under its sections, and the document stays open: " + c9.map((x) => x.sec).join("|"));
+          await s.ctx.close();
+
+          // Changes typed and not saved as a version: a Dela AI suggestion is not accepted over them
+          const body10 = (await sql("select body from playbook_versions where playbook_id = '" + D9.id + "' and version = " + after.v))[0].body;
+          const five = await suggest({ kind: "ai", note: "Say where it is saved", proposed: { ...body10, timing: "Within one business day." } });
+          // Accepting saved the document under the title in its body: the test's own title is put back
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; select 1");
+          s = await open9();
+          const editB = dela(s.page).getByRole("button", { name: "Edit", exact: true });
+          if (await editB.count()) await editB.first().click();
+          const purpose9 = dela(s.page).getByRole("textbox", { name: "Purpose", exact: true });
+          await purpose9.click();
+          await purpose9.pressSequentially(" Typed by the attorney.");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + five.suggestion_id + "'][data-do='accept']").click();
+          await waitFor(s.page, "those changes are not saved as a version yet", 15000);
+          ok(await status(five.suggestion_id) === "open" && await vers() === v0 + 1, "with unsaved changes on the page, \"Accept\" on a Dela AI suggestion decides nothing and says why");
+          await s.ctx.close();
+        }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
     } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }

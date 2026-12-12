@@ -9149,11 +9149,12 @@
           return;
         }
         log.push({ role: "user", text: text });
-        log.push({ role: "assistant", text: r.reply + (r.suggestion_id ? "\n\nThis is a suggestion. Nothing has changed yet: it is waiting on the \"Suggested edits\" tab." + (r.removes_review ? " It removes an attorney review point, so only the administrator can accept it." : "") : "") });
+        log.push({ role: "assistant", text: r.reply + (r.suggestion_id ? "\n\nThis is a suggestion. Nothing has changed yet: " + (ewOn() ? "it shows under the section it changes, and on the \"Review\" tab." : "it is waiting on the \"Suggested edits\" tab.") + (r.removes_review ? " It removes an attorney review point, so only the administrator can accept it." : "") : "") });
         ta.value = "";
         req = null;
         attempt = 0;
-        if (r.suggestion_id) { openPlaybook(id, "chat"); return; }
+        // Step 119c: in the editor workspace the chat is beside the document, and the suggestion shows under its section
+        if (r.suggestion_id) { openPlaybook(id, ewOn() ? "read" : "chat"); return; }
         drawLog();
       }).catch(function (e) { btn.disabled = false; status.textContent = ""; pbFail(e); });
     }
@@ -19087,6 +19088,51 @@
     for (var i = 0; i < ts.length; i++) { any = true; if (String(ts[i].value !== undefined && ts[i].tagName !== "DIV" && ts[i].tagName !== "P" ? ts[i].value : ts[i].textContent || "").trim()) return false; }
     return any;
   }
+  // Step 119c (docs/briefs/step-119c-suggested-edits-in-place.md): a suggested edit shows under the section it changes,
+  // with the same "Accept" and "Reject" as on the "Review" tab. Which section a part of the document is in:
+  var EW_SG_SEC = { purpose: ["Purpose"], scope: ["Scope"], trigger: ["Trigger"], roles: ["Roles", "Name and process owner"], before_you_start: ["Before you start"],
+    steps: ["Steps", "Stages, handoffs, target times and linked SOPs"], decisions: ["Decision points and escalation", "Decision points"], exceptions: ["Exceptions and who approves them"],
+    escalation: ["Escalation"], timing: ["Timing"], done_when: ["Done when"], quality_check: ["Quality check"], rules_must: ["The rules"], rules_must_not: ["The rules"], related_links: ["Related links"] };
+  function ewSuggest(page) {
+    var list = (lib.pb && lib.pb.suggestions) || [];
+    if (!list.length) return;
+    var secs = {};
+    [].forEach.call(page.querySelectorAll(".dp-sec"), function (sec) { var hd = sec.querySelector(".dp-h"); if (hd) secs[hd.textContent] = sec; });
+    var find = function (key) { var names = EW_SG_SEC[key] || []; for (var i = 0; i < names.length; i++) if (secs[names[i]]) return secs[names[i]]; return null; };
+    list.forEach(function (sg) {
+      // The rows of this suggestion, grouped by the section they sit in (two parts can share one section)
+      var groups = [];
+      sgRows(sg).forEach(function (row) {
+        var sec = find(row.key); if (!sec) return;
+        var g = groups.filter(function (x) { return x.sec === sec; })[0];
+        if (!g) { g = { sec: sec, rows: [] }; groups.push(g); }
+        g.rows.push(row);
+      });
+      groups.forEach(function (g, i) {
+        var name = (g.sec.querySelector(".dp-h") || {}).textContent || "this section";
+        g.sec.setAttribute("data-sg", "1");
+        g.sec.appendChild(h("div", { class: "ew-sg", id: "ew-sg-" + sg.id + "-" + i, role: "group", "aria-label": "Suggested edit to " + name },
+          h("div", { class: "ew-sg-top" }, icon("sparkles"), h("b", { class: "ew-sg-h", text: sg.kind === "ai" ? "Dela AI suggested edit" : "Suggested edit from " + sg.by }),
+            groups.length > 1 ? h("span", { class: "badge", text: "Part of one suggestion (" + groups.length + " sections)" }) : null),
+          sg.note ? h("p", { class: "ew-sg-note", text: sg.note }) : null,
+          h("div", { class: "small muted", text: (sg.kind === "ai" ? "Asked for by " + sg.by : sg.by) + ", " + D.dateTime(sg.at) + (sg.removes_review ? ". It removes an attorney decision, so only the administrator can accept it." : "") }),
+          sgOld(sg) ? h("p", { class: "small", style: "margin:6px 0 0", text: sgOldText(sg) }) : null,
+          docDiffView(sg, null, g.rows),
+          groups.length > 1 ? h("p", { class: "small", style: "margin:6px 0 0" }, h("span", { text: "\"Accept\" and \"Reject\" decide the whole suggestion, in all " + groups.length + " sections. " }),
+            h("button", { class: "linkish", type: "button", onclick: function () { ewShowReview(sg.id); } }, "See the whole suggestion")) : null,
+          sgButtons(sg),
+          can(3) ? h("p", { class: "small muted", style: "margin:6px 0 0", text: "Accepting saves a new draft version. It approves nothing." })
+            : h("p", { class: "small muted", style: "margin:6px 0 0", text: "An editor or the Library administrator decides suggested edits." })));
+      });
+    });
+  }
+  // Opens the "Review" tab of Ask Dela AI, at one suggestion
+  function ewShowReview(id) {
+    var e = ewState(), narrow = libEl.getBoundingClientRect().width < 1000;
+    e.tab = "review"; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
+    dpRedraw();
+    var el = libEl.querySelector("#sg-item-" + id); if (el) el.scrollIntoView({ block: "center" });
+  }
   function ewOutline(page) {
     var e = ewState(), secs = [].slice.call(page.querySelectorAll(".dp-sec"));
     var nav = h("nav", { class: "ew-outline", id: "ew-outline", "aria-label": "Outline of this document" },
@@ -19096,7 +19142,8 @@
     secs.forEach(function (sec, i) {
       if (!sec.id) sec.id = "ew-sec-" + i;
       var hd = sec.querySelector(".dp-h"), empty = ewSecEmpty(sec);
-      var b = h("button", { class: "ew-link", type: "button", "data-sec": sec.id }, h("span", { class: "ew-name", text: hd ? hd.textContent : "Section " + (i + 1) }), empty ? h("span", { class: "ew-flag", text: "Empty" }) : null);
+      var b = h("button", { class: "ew-link", type: "button", "data-sec": sec.id }, h("span", { class: "ew-name", text: hd ? hd.textContent : "Section " + (i + 1) }), empty ? h("span", { class: "ew-flag", text: "Empty" }) : null,
+        sec.getAttribute("data-sg") ? h("span", { class: "ew-flag ew-flag-sg", text: "Suggested edit" }) : null);
       b.addEventListener("click", function () {
         var narrow = e.drawer === "outline";
         if (narrow) { e.drawer = ""; nav.remove(); var tg = libEl.querySelector("#ew-t-outline"); if (tg) tg.setAttribute("aria-pressed", "false"); }
@@ -19313,6 +19360,7 @@
     var cic = checkImagesCard(d); if (cic) side.appendChild(cic);
     if (!inPane && lib.questions && lib.questions.length && can(3)) side.appendChild(questionsCard());
     var main = h("div", { class: "dp-main" }, dpPage(d, edit), wfHost(P.id));
+    if (ew) ewSuggest(main);
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
       var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
@@ -20114,18 +20162,20 @@
       // A step keeps its number in front; compare the words after it so a new step does not mark every later one
       var bare = function (t) { return p[0] === "steps" ? t.replace(/^[0-9]+[.] /, "") : t; };
       var aSet = a.map(bare), zSet = z.map(bare);
-      out.push({ label: p[1], now: a.map(function (t) { return { text: t, mark: zSet.indexOf(bare(t)) < 0 ? "removed" : "" }; }), next: z.map(function (t) { return { text: t, mark: aSet.indexOf(bare(t)) < 0 ? (a.length === z.length ? "changed" : "new") : "" }; }) });
+      out.push({ key: p[0], label: p[1], now: a.map(function (t) { return { text: t, mark: zSet.indexOf(bare(t)) < 0 ? "removed" : "" }; }), next: z.map(function (t) { return { text: t, mark: aSet.indexOf(bare(t)) < 0 ? (a.length === z.length ? "changed" : "new") : "" }; }) });
     });
     return out;
   }
-  function docDiffView(sg, titles) {
-    var cur = lib.pb.body || {}, rows;
-    if (sg.kind === "ai") rows = docDiff(cur, sg.proposed || {});
-    else {
-      var part = String(sg.part || ""), lbl = part.indexOf("step:") === 0 ? "Step " + part.slice(5) : (DOC_PART.filter(function (p) { return p[0] === part; })[0] || [0, part || "This part"])[1];
-      var nowText = part.indexOf("step:") === 0 ? ((cur.steps || [])[Number(part.slice(5)) - 1] || {}).text || "" : docPartLines(part, cur[part]).join("\n");
-      rows = [{ label: lbl, now: nowText ? [{ text: nowText, mark: "" }] : [], next: [{ text: (sg.proposed || {}).text || "", mark: "changed" }] }];
-    }
+  // What one suggestion changes, part by part. Each row names the part of the document it belongs to (step 119c).
+  function sgRows(sg) {
+    var cur = lib.pb.body || {};
+    if (sg.kind === "ai") return docDiff(cur, sg.proposed || {});
+    var part = String(sg.part || ""), isStep = part.indexOf("step:") === 0, lbl = isStep ? "Step " + part.slice(5) : (DOC_PART.filter(function (p) { return p[0] === part; })[0] || [0, part || "This part"])[1];
+    var nowText = isStep ? ((cur.steps || [])[Number(part.slice(5)) - 1] || {}).text || "" : docPartLines(part, cur[part]).join("\n");
+    return [{ key: isStep ? "steps" : part, label: lbl, now: nowText ? [{ text: nowText, mark: "" }] : [], next: [{ text: (sg.proposed || {}).text || "", mark: "changed" }] }];
+  }
+  function docDiffView(sg, titles, only) {
+    var rows = only || sgRows(sg);
     var box = h("div", { class: "sg-diff", role: "group", "aria-label": "What this suggestion changes" });
     if (!rows.length) { box.appendChild(h("p", { class: "small muted", style: "margin:0", text: "This suggestion matches the document as it is now. Accepting it changes nothing." })); return box; }
     var col = function (title, lines, empty) {
@@ -20144,20 +20194,44 @@
     if (!list.length) { area.appendChild(h("div", { class: "card" }, h("p", { class: "muted", style: "margin:0", text: "No suggestions waiting." }))); return; }
     var P0 = lib.pb.playbook || {};
     // Step 75: with the workspace on, proposed changes are compared and decided on one page in Ask DELA
-    if (dwRoute()) {
+    if (dwRoute() && ewOn()) area.appendChild(h("p", { class: "small", id: "sg-compare", style: "margin:0 0 10px" }, h("button", { class: "linkish", type: "button", id: "sg-open-dw", onclick: function () { dwOpen("changes", { chg: P0.id }); } }, "Compare all changes"), h("span", { class: "muted", text: " opens the page \"Playbook Changes & Version Approval\" in Ask Dela AI." })));
+    else if (dwRoute()) {
       area.appendChild(h("div", { class: "card", id: "sg-moved" }, h("p", { style: "margin:0 0 10px", text: plural(list.length, "proposed change") + (list.length === 1 ? " waits" : " wait") + ". Compare the wording before and after, and apply or reject each one, on the page \"Playbook Changes & Version Approval\" in Ask Dela AI." }),
         h("button", { class: "blue small", type: "button", id: "sg-open-dw", onclick: function () { dwOpen("changes", { chg: P0.id }); } }, "Review changes")));
       return;
     }
     area.appendChild(h("p", { class: "small muted", id: "sg-impact", style: "margin:0 0 10px", text: "Accepting a suggestion saves a new draft version of this document. It approves nothing: approval is its own step." + (P0.approved_version ? " The approved version " + P0.approved_version + " stays in use until a new version is approved, and gigs already posted keep the version they were posted from." : "") }));
     list.forEach(function (sg) {
-      area.appendChild(h("div", { class: "card" }, h("b", { text: sg.note || "A suggested change" }), h("div", { class: "small muted", text: sg.by + ", " + D.dateTime(sg.at) + (sg.removes_review ? ". It removes an attorney decision, so only the administrator can accept it." : "") }),
-        docDiffView(sg),
-        can(3) ? h("div", { class: "row", style: "margin-top:6px" }, (sg.removes_review && lib.pb.role !== "administrator") || (sg.kind === "comment" && !canApprove()) ? null : h("button", { class: "blue small", type: "button", onclick: function () { decideSuggestion(sg.id, true); } }, "Accept"), h("button", { class: "ghost small", type: "button", onclick: function () { decideSuggestion(sg.id, false); } }, "Reject")) : null));
+      area.appendChild(h("div", { class: "card", id: "sg-item-" + sg.id }, h("b", { text: sg.note || "A suggested change" }), h("div", { class: "small muted", text: sg.by + ", " + D.dateTime(sg.at) + (sg.removes_review ? ". It removes an attorney decision, so only the administrator can accept it." : "") }),
+        sgOld(sg) ? h("p", { class: "small", style: "margin:6px 0 0", text: sgOldText(sg) }) : null,
+        docDiffView(sg), sgButtons(sg)));
     });
   }
+  // Step 119c: a suggestion Dela AI wrote against an earlier version cannot be accepted (the server refuses it too)
+  function sgOld(sg) { var v = (lib.pb.playbook || {}).version; return sg.kind === "ai" && sg.base_version != null && v != null && Number(sg.base_version) !== Number(v); }
+  function sgOldText(sg) { return "Made for version " + sg.base_version + ". The document has changed since, so it cannot be accepted. Click \"Reject\" to clear it."; }
+  // "Accept" and "Reject", for the people who may decide this suggestion today
+  function sgButtons(sg) {
+    if (!can(3)) return null;
+    var noAccept = sgOld(sg) || (sg.removes_review && lib.pb.role !== "administrator") || (sg.kind === "comment" && !canApprove());
+    return h("div", { class: "row sg-acts", style: "margin-top:6px" }, noAccept ? null : h("button", { class: "blue small", type: "button", "data-sg": sg.id, "data-do": "accept", onclick: function () { decideSuggestion(sg.id, true); } }, "Accept"),
+      h("button", { class: "ghost small", type: "button", "data-sg": sg.id, "data-do": "reject", onclick: function () { decideSuggestion(sg.id, false); } }, "Reject"));
+  }
   function decideSuggestion(id, accept) {
-    api.post("/playbooks/decide", { suggestion_id: id, accept: accept }).then(okOr).then(function () { lib.doc = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted" : "Rejected"); }).catch(pbFail);
+    // Step 119c: one decision at a time, so two fast clicks decide once
+    if (lib.sgBusy) return;
+    var sg = (lib.pb.suggestions || []).filter(function (x) { return x.id === id; })[0] || {};
+    // Changes typed and not yet saved as a version: saving them puts a Dela AI suggestion out of date, so it is not
+    // accepted over them. The member decides which one they want.
+    if (accept && sg.kind === "ai" && dpDirty()) { D.toast(app, "You changed the document after Dela AI wrote this suggestion, and those changes are not saved as a version yet. Accepting it would not include them. Reject it and ask Dela AI again, or undo your changes first.", true); return; }
+    var go = function () {
+      lib.sgBusy = true;
+      [].forEach.call(libEl.querySelectorAll("button[data-sg]"), function (b) { b.disabled = true; });
+      var done = function () { lib.sgBusy = false; };
+      return api.post("/playbooks/decide", { suggestion_id: id, accept: accept }).then(okOr).then(function () { done(); lib.doc = null; openPlaybook(lib.pb.playbook.id); D.toast(app, accept ? "Accepted. A new draft version was saved. Nothing was approved." : "Rejected"); })
+        .catch(function (e) { done(); [].forEach.call(libEl.querySelectorAll("button[data-sg]"), function (b) { b.disabled = false; }); pbFail(e); });
+    };
+    if (dpDirty()) dpCommit("").then(go).catch(pbFail); else go();
   }
 
   // What a freelancer sees of a document on a gig (only their part), and reference documents

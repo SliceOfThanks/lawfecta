@@ -23,6 +23,33 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 119c, with fixes to step 118a · Suggested edits beside the section they change, and a steadier conversation with Dela AI
+For: attorneys
+Where: Live (www.lawfecta.co). Both parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: When Dela AI or a colleague suggests a change to a document, the suggestion now shows in the document itself, right under the section it changes, with "Accept" and "Reject". The conversation that builds a playbook in Ask Dela AI was also fixed after its first live check: the card "Your playbook so far" shows from Dela AI's first answer, every answer ends with one question, those questions do not count as Dela AI actions, and "Generate playbook now" writes the playbook straight from the conversation.
+
+What is new:
+- Suggested edits in the document (Library, https://www.lawfecta.co/dela?tab=library, open a document). A suggested edit that waits for you shows as a card under the section it changes. The card is headed "Dela AI suggested edit", or "Suggested edit from" and the person's name. It shows the note, the wording "Now, in this document" at the left and the wording "Proposed" at the right. You read the section and the proposal together and decide there, without looking for the section in a separate list.
+- "Accept" and "Reject" on the card. "Accept" puts the proposed wording into the document and saves a new draft version. It approves nothing: the document stays a draft until its author or a Library administrator clicks "Approve". "Reject" leaves the document as it is and clears the card. Two fast clicks decide once.
+- The outline shows where suggestions wait. In "Outline" at the left of the document, a section with a waiting suggestion says "Suggested edit". Click it to go there.
+- One suggestion for several sections. A suggestion from Dela AI can change more than one section. Each of those sections shows a card that says "Part of one suggestion" and how many sections it changes. "Accept" and "Reject" decide the whole suggestion, and the card says so. "See the whole suggestion" opens the "Review" tab of Ask Dela AI with all of it.
+- The "Review" tab keeps the full list. In "Ask Dela AI" at the right of the document, the tab "Review" lists every waiting suggestion with its own "Accept" and "Reject". "Compare all changes" there opens the page "Playbook Changes & Version Approval", where all changes are compared side by side.
+- Ask for a change and see it in place. In the tab "Chat" of "Ask Dela AI" beside the document, ask for a change (for example "Change the Purpose to say ..."). The document stays open, and the suggestion appears under its section.
+- Ask Dela AI, the conversation that builds a playbook (https://www.lawfecta.co/dela?tab=delegate): the card "Your playbook so far" now shows after Dela AI's first answer. Each answer ends with exactly one question, asked once. A part of a playbook that does not fit your task says "Does not apply" on the card, and the count leaves it out.
+- Dela AI's questions are free again as intended. A question Dela AI asks to complete your playbook does not count as a Dela AI action, from the first one, up to the limit in each chat and each month. Writing the playbook counts as it always has.
+- "Generate playbook now" goes straight to your draft. If your firm profile is not saved yet, a page headed "One thing first: your firm profile" opens. Choose your firm size, fill in what you know and click "Save and continue". Dela AI then writes your playbook from the conversation and opens the draft. You are no longer sent to the "New document" page to pick a document type. "Back to the conversation" returns to the chat without writing anything.
+
+Things to know:
+- Who may decide a suggestion is unchanged: an editor or the administrator decides a suggestion from Dela AI; the author or the administrator decides a suggestion from a comment; only the administrator accepts one that removes an attorney decision. Without that right you see the card and no buttons.
+- A suggestion Dela AI wrote for an earlier version of the document cannot be accepted. Its card says so. Click "Reject" to clear it and ask Dela AI again.
+- If you typed changes into the document that are not saved as a version yet, Dela AI will not accept a Dela AI suggestion over them. It tells you, so you can reject the suggestion and ask again, or undo your changes first.
+- A suggestion for a part that this kind of document does not show as a section stays on the "Review" tab only.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The platform fee is unchanged: 5% on every plan.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "Build a playbook with Dela AI, one question at a time" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
+
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
 Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.

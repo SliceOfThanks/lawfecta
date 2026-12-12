@@ -3,21 +3,23 @@ slug: editor-workspace
 title: Work on a document with the outline and Ask Dela AI beside it
 audience: attorney
 wave: 19
+revised: 24
 kind: article
 switch: editor_workspace
 screen: library
 sort: 23
-summary: An open document shows an outline at the left and Ask Dela AI at the right, with the tabs "Chat", "Review" and "Checklist". Two buttons show or hide them, and "Full screen" gives the document the whole screen.
+summary: An open document shows an outline at the left and Ask Dela AI at the right, with the tabs "Chat", "Review" and "Checklist". A suggested edit shows under the section it changes, with "Accept" and "Reject". Two buttons show or hide the side parts, and "Full screen" gives the document the whole screen.
 ---
 ## What this guide covers
-How to move around a document with the outline, keep Ask Dela AI beside the page, and choose how much of the screen the document gets.
+How to move around a document with the outline, keep Ask Dela AI beside the page, decide a suggested edit right where it applies, and choose how much of the screen the document gets.
 
 ## What it is
-A layout for an open document in your Library. The document is in the middle. **Outline** at the left lists its sections. **Ask Dela AI** at the right has three tabs: **Chat** (the chat about this document), **Review** (suggested edits and the check as someone new) and **Checklist** (the quality panel, with what must be fixed before approval, and its buttons). A line above the document shows where it stands: **Build**, **Review**, **Approve**, **Delegate**.
+A layout for an open document in your Library. The document is in the middle. **Outline** at the left lists its sections. **Ask Dela AI** at the right has three tabs: **Chat** (the chat about this document), **Review** (suggested edits and the check as someone new) and **Checklist** (the quality panel, with what must be fixed before approval, and its buttons). A line above the document shows where it stands: **Build**, **Review**, **Approve**, **Delegate**. A suggested edit that waits for you shows in the document, under the section it changes.
 
 ## Why you would use it
 - You jump to a section with one click.
 - You ask Dela AI about the document without leaving the page you are editing.
+- You read a suggested edit next to the words it changes, and accept or reject it there.
 - You hide what you do not need and write with the whole screen.
 
 ## How to use it
@@ -25,10 +27,12 @@ A layout for an open document in your Library. The document is in the middle. **
 2. Look at the line above the document. At the left it shows the four stages, and the stage your document is in is marked. At the right are three buttons: **Outline**, **Ask Dela AI** and **Full screen**.
 3. In **Outline**, at the left of the page, click a section name. The page moves to that section. The section you are reading is marked as you scroll. A section with nothing in it says "Empty".
 4. In **Ask Dela AI**, at the right of the page, the tab **Chat** is open. Type a question or a change you want and click **Send**. Dela AI proposes changes as suggestions. Nothing changes until you accept one.
-5. Click the tab **Review** to see the suggested edits that wait for you and the card **Can someone new follow this?**. A number on the tab says how many items wait.
-6. Click the tab **Checklist** to see the quality panel: what is missing, what must be fixed before approval, and the buttons to save, send for review and approve. A number on the tab says how many items block approval.
-7. Click **Outline** or **Ask Dela AI** in the line above the document to hide that part. Click it again to bring it back. This gives four ways to see the page: both, outline only, Ask Dela AI only, or the document alone.
-8. Click **Full screen** to hide Dela AI's menus and give the document the whole screen. Click **Exit full screen**, or press Esc, to go back.
+5. When a suggested edit waits, the outline marks its section with **Suggested edit**. Click that section. Under the section's text is a card headed **Dela AI suggested edit**, or **Suggested edit from** and a person's name. It shows the note, the wording **Now, in this document** at the left and the wording **Proposed** at the right.
+6. In that card, click **Accept** to put the proposed wording into the document, or **Reject** to leave the document as it is. Accepting saves a new draft version. It approves nothing.
+7. Click the tab **Review** to see every suggested edit that waits for you in one list, and the card **Can someone new follow this?**. A number on the tab says how many items wait.
+8. Click the tab **Checklist** to see the quality panel: what is missing, what must be fixed before approval, and the buttons to save, send for review and approve. A number on the tab says how many items block approval.
+9. Click **Outline** or **Ask Dela AI** in the line above the document to hide that part. Click it again to bring it back. This gives four ways to see the page: both, outline only, Ask Dela AI only, or the document alone.
+10. Click **Full screen** to hide Dela AI's menus and give the document the whole screen. Click **Exit full screen**, or press Esc, to go back.
 
 ## The goal
 You write and review in one place: the document in the middle, the map of it at the left, and Dela AI at the right when you want help.
@@ -39,15 +43,22 @@ You write and review in one place: the document in the middle, the map of it at 
 - A message you are typing to Dela AI stays in the box while you edit the document or look at the other tabs.
 - With **Ask Dela AI** hidden, the quality panel and the card **Can someone new follow this?** show beside the document instead.
 - Use the outline's "Empty" marks as a to-do list before you send the document for review.
+- One suggestion from Dela AI can change several sections. Each of them shows a card that says "Part of one suggestion" and how many sections it changes. **See the whole suggestion** in the card opens the **Review** tab with all of it.
+- To compare every waiting change side by side on one page, click **Compare all changes** on the **Review** tab.
 
 ## Rules and common mistakes
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. This holds in the document and in Ask Dela AI.
 - The four stages show where the document stands. They do not approve anything. Approval is still the author's or a Library administrator's click on **Approve**.
 - Hiding **Ask Dela AI** does not delete the conversation.
+- **Accept** and **Reject** decide the whole suggestion, also when it changes several sections. Read every card of it first.
+- Accepting a suggested edit is not approval. The document stays a draft until its author or a Library administrator clicks **Approve**.
+- Who may decide is unchanged: an editor or the administrator decides a suggestion from Dela AI; the author or the administrator decides a suggestion from a comment; only the administrator accepts one that removes an attorney decision. Without that right you see the card and no buttons.
 
 ## If something goes wrong
 - Your browser does not go to full screen: Dela AI still hides its menus around the document. Click **Exit full screen** to bring them back.
 - The outline does not show: click **Outline** in the line above the document.
+- A card says the suggestion was made for an earlier version: the document changed after it was written, so it cannot be accepted. Click **Reject** to clear it, and ask Dela AI again on the **Chat** tab if you still want the change.
+- A suggested edit shows on the **Review** tab and not in the document: it changes a part that this kind of document does not show as a section. Decide it on the **Review** tab.
 - Your changes were not saved: the page says so at the top, next to the document's version. Click **Save**.
 
 ## Related
