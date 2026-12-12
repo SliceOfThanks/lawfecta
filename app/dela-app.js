@@ -2392,10 +2392,8 @@
     if (chat.pending && chat.busy) list.appendChild(h("div", { class: "msg user", text: chat.pending.content }));
     if (chat.busy) list.appendChild(h("div", { class: "msg assistant muted", text: "Dela AI is checking your message, then answering..." }));
     if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
-    // The one next question DELA asked: its choices only put words in the message box. Nothing is sent by a choice.
-    if (ws && chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "aw-choices", role: "group", "aria-label": "Suggested answers to Dela AI's question" },
-      h("span", { class: "small muted", text: "Suggested answers (you can also type your own):" }),
-      chat.ask.choices.map(function (c) { return h("button", { class: "ghost small", type: "button", onclick: function () { if (composerText) { composerText.value = c; composerText.focus(); D.toast(app, "Added to your message. Nothing is sent until you click Send."); } } }, c); })));
+    // The one next question DELA asked, with its answers: a choice only puts words in the message box (step 122a)
+    if (ws && chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("aw-choices"));
     if (fresh) { host.appendChild(composer()); if (chat.problem) host.appendChild(problemBox(chat.problem)); host.appendChild(list); }
     else { host.appendChild(list); if (chat.problem) host.appendChild(problemBox(chat.problem)); host.appendChild(composer()); }
   }
@@ -2677,6 +2675,22 @@
   }
   // One message of the conversation as the mockup draws it: the member's words at the right with their initials,
   // DELA's answer at the left with the sparkle, the sources it was built from, and the tasks it named.
+  // ---------- Step 122a (docs/briefs/step-122-dela-ai-guided-conversation.md): Dela AI's question card ----------
+  // The heading, the question itself, Dela AI's own short answers and four answers that fit any question. Every answer
+  // only puts words in the message box: nothing is sent until the member clicks Send.
+  var ASK_ANY = ["Not sure", "Skip for now", "Not applicable", "Show me an example"];
+  function askCard(cls) {
+    var own = (chat.ask.choices || []).slice(0, 3), seen = {};
+    own.forEach(function (c) { seen[String(c).toLowerCase()] = 1; });
+    var any = ASK_ANY.filter(function (c) { return !seen[c.toLowerCase()]; });
+    var put = function (c) { return function () { if (composerText) { composerText.value = c; composerText.focus(); D.toast(app, "Added to your message. Nothing is sent until you click Send."); } }; };
+    var btn = function (c, extra) { return h("button", { class: "ghost small" + (extra || ""), type: "button", onclick: put(c) }, c); };
+    return h("div", { class: cls, id: "dw-ask", role: "group", "aria-label": "Suggested answers to Dela AI's question" },
+      h("b", { class: "dw-ask-h", text: "Dela AI's question" }),
+      h("p", { class: "dw-ask-q", id: "dw-ask-q", text: chat.ask.question }),
+      h("span", { class: "small muted", text: own.length ? "Suggested answers (you can also type your own):" : "Answer in the message box, or pick one of these:" }),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, own.map(function (c) { return btn(c); }).concat(any.map(function (c) { return btn(c, " dw-ask-any"); }))));
+  }
   // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
   // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
   var BUILD_PARTS = [["trigger", "What starts it"], ["steps", "The steps, in order"], ["roles", "Who does each part"], ["tools", "The tools used"], ["timing", "Deadlines or time targets"],
@@ -2931,11 +2945,8 @@
     if (chat.pending && chat.busy) list.appendChild(dwBubble({ role: "user", content: chat.pending.content }, false));
     if (chat.busy) list.appendChild(h("div", { class: "dw-turn ai" }, h("span", { class: "dw-av ai", "aria-hidden": "true" }, icon("sparkles")), h("div", { class: "dw-ans muted", text: "Dela AI is checking your message, then answering..." })));
     if (chat.stopped && !chat.busy) list.appendChild(h("div", { class: "msg assistant muted", id: "chat-stopped", role: "status", text: "Stopped. Your message is back in the box below, so you can change it. If Dela AI had already begun, that answer may still be saved to this chat and count as one Dela AI action. Sending the same message again picks that answer up." }));
-    // "A useful next question": the choices only put words in the message box. Nothing is sent by a choice.
-    if (chat.ask && (chat.ask.choices || []).length && !chat.busy && !chat.pending) list.appendChild(h("div", { class: "dw-ask aw-choices", role: "group", "aria-label": "Suggested answers to Dela AI's question" },
-      h("b", { class: "dw-ask-h", text: "A useful next question" }),
-      h("span", { class: "small muted", text: "Suggested answers (you can also type your own):" }),
-      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, chat.ask.choices.map(function (c) { return h("button", { class: "ghost small", type: "button", onclick: function () { if (composerText) { composerText.value = c; composerText.focus(); D.toast(app, "Added to your message. Nothing is sent until you click Send."); } } }, c); }))));
+    // Step 122a (Stacey 2026-12-12: "those arent questions"): the card shows Dela AI's question itself, then its answers.
+    if (chat.ask && chat.ask.question && !chat.busy && !chat.pending) list.appendChild(askCard("dw-ask aw-choices"));
     box.appendChild(list);
     if (chat.problem) box.appendChild(problemBox(chat.problem));
     box.appendChild(composer());

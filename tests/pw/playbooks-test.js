@@ -662,6 +662,15 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-of-link").click();
       await click(s.page, "The paralegal");
       ok(await dela(s.page).locator("#dw-msg").inputValue() === "The paralegal", "a suggested answer only fills the message box");
+      // Step 122a (Stacey 2026-12-12: the card "A useful next question" held answers and no question)
+      const askCard = (await dela(s.page).locator("#dw-ask").innerText()).replace(/\s+/g, " ");
+      ok(askCard.startsWith("Dela AI's question Who sends the closing letter?") && !t.includes("A useful next question") && (await dela(s.page).locator("#dw-ask-q").innerText()) === "Who sends the closing letter?", "the card is headed \"Dela AI's question\" and shows the question itself above its answers: " + askCard);
+      const askBtns = await dela(s.page).locator("#dw-ask button").allInnerTexts();
+      ok(askBtns.slice(-4).join("|") === "Not sure|Skip for now|Not applicable|Show me an example" && askBtns.length > 4, "every question also offers Not sure, Skip for now, Not applicable and Show me an example: " + askBtns.join("|"));
+      const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
+      await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
+      await s.page.waitForTimeout(300);
+      ok(await dela(s.page).locator("#dw-msg").inputValue() === "Show me an example" && (await sql("select count(*)::int n from ai_messages"))[0].n === sent122, "a fixed answer only fills the message box; nothing is sent");
       await s.page.screenshot({ path: path.join(SHOTS, "ask-dela-conversation.png"), fullPage: true });
       await s.page.setViewportSize({ width: 320, height: 800 });
       await s.page.waitForTimeout(300);
