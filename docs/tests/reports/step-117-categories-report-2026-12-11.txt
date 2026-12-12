@@ -1,0 +1,21 @@
+DELA Step 117 — Freelancer profile categories
+Site: www.lawfecta.co
+Test date: Dec 11, 2026
+
+1 PASS — Services & skills showed Lawfecta categories below Practice areas.
+2 PASS — Found Find a category, Or browse, Category, Specialty, and Your categories.
+3 PASS — Employment Law showed All of Employment Law and Administrative Charge Packet Preparation.
+4 PASS — Employment Law › Administrative Charge Packet Preparation appeared with a ×.
+5 PASS — “Profile saved” appeared.
+6 PASS — “Your listing was updated Dec 11, 6:17 PM.”
+7 PASS — Lawfecta categories showed 1 of 25 picked and the Employment Law label persisted.
+8 PASS — Replaced the Employment Law label with the sole label Intellectual Property › Trademark Application Support.
+9 PASS — “Profile saved” appeared.
+10 PASS — “Your listing was updated Dec 11, 6:19 PM.” This was later than 6:17 PM.
+11 PASS — Trademark Application Support remained the sole category. No “Updated from your public page:” line appeared.
+
+FAILs: None.
+Confusing messages: None.
+Over 60 seconds: Steps 6 and 10 each included the scripted 90-second wait.
+Sign-out: Confirmed on the member login page.
+Scope: The scripted checks verified DELA’s directory update status and saved categories after reload. The script did not include opening the public directory page, so the public category display was not independently checked.
