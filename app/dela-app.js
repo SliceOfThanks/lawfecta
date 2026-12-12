@@ -6753,6 +6753,15 @@
   function can(n) { return lib.pb ? (RANK[lib.pb.role] || 0) >= n : (lib.data && lib.data.list ? (RANK[lib.data.list.role] || 0) >= n : false); }
   function failText(r) {
     if (r.reason === "sensitive_data" && r.message) return r.message;
+    // Step 109e: Library invitations (before DOC_ERR, so these words win)
+    if (r.reason === "already_on_team") return "That person already has access to this Library.";
+    if (r.reason === "too_many_invites") return "You have " + r.waiting + " invitations waiting. Cancel one before you send another.";
+    if (r.reason === "invite_expired") return "This invitation has expired. Ask the firm to send a new one.";
+    if (r.reason === "invite_used") return "This invitation was already used.";
+    if (r.reason === "invite_canceled") return "The firm canceled this invitation.";
+    if (r.reason === "own_library") return "This is your own Library.";
+    if (r.reason === "already_member") return "You already have access to this Library.";
+    if (r.reason === "not_waiting") return "This invitation is no longer waiting.";
     if (DOC_ERR[r.reason]) return DOC_ERR[r.reason];
     if (r.reason === "playbook_limit") return "Your library is full: " + r.count + " of " + r.limit + " documents. Archive or delete one you no longer need, or upgrade your plan for more.";
     if (r.reason === "changed") return "Someone saved a newer version while you were working. Your changes were not saved. Reload the document, then make your change again.";
@@ -7027,7 +7036,9 @@
   lib.ar = { tab: "playbooks", area: "all", st: "ready", q: "", focusId: null, scroll: null, page: "list", fileId: null, more: null, upload: false, newArea: null, known: null, startedAt: 0, fetchFor: null, repaint: null, needArea: null, filesErr: null, seq: 0, due: null,
     // Step 109b (library_sources): the New playbook page's choices, what a started draft carries, what the last draft used,
     // a playbook's Sources answer, a count that grows with every area change (a late DELA answer never replaces it), the search
-    np: null, draft: null, srcDone: null, pbSrc: null, pbSrcFor: null, areaGen: 0, sr: null, srSeq: 0, srTimer: null, srOff: false, srDrafts: false };
+    np: null, draft: null, srcDone: null, pbSrc: null, pbSrcFor: null, areaGen: 0, sr: null, srSeq: 0, srTimer: null, srOff: false, srDrafts: false,
+    // Step 109e: the last "What am I missing?" answer for this visit ({org, loading, suggestions, err})
+    miss: null };
   var L2_STATES = [["ready", "Ready to use"], ["draft", "Drafts"], ["review", "Needs your review"]];
   var L2_BADGE = { ready: "Ready to use", draft: "Draft", review: "Needs your review" };
   var L2_FILE_TYPE = { pdf: "PDF", docx: "Word", doc: "Word", txt: "Text", md: "Markdown", png: "Image", jpg: "Image", jpeg: "Image" };
@@ -7570,7 +7581,7 @@
         foot.appendChild(h("div", { class: "lib2-links" },
           gone.length ? h("button", { type: "button", class: "lib2-link", id: "lib2-gone", "aria-expanded": String(ar.more === "gone"), onclick: function () { ar.more = ar.more === "gone" ? null : "gone"; content(); var el = main.querySelector("#lib2-gone"); if (el) el.focus(); } }, "Recently deleted (" + gone.length + ")") : null,
           editors ? h("button", { type: "button", class: "lib2-link", id: "lib2-rec", "aria-expanded": String(ar.more === "rec"), onclick: function () { ar.more = ar.more === "rec" ? null : "rec"; content(); var el = main.querySelector("#lib2-rec"); if (el) el.focus(); } }, "Recordings") : null,
-          editors ? h("button", { type: "button", class: "lib2-link", onclick: suggestMissing }, "What am I missing?") : null,
+          editors ? h("button", { type: "button", class: "lib2-link", id: "lib2-miss", "aria-expanded": String(ar.more === "miss"), onclick: function () { ar.more = ar.more === "miss" ? null : "miss"; content(); var el = main.querySelector("#lib2-miss"); if (el) el.focus(); } }, "What am I missing?") : null,
           L.role === "administrator" ? h("button", { type: "button", class: "lib2-link", id: "lib2-settings", onclick: openTeam }, "Library settings") : null));
         if (ar.more === "gone" && gone.length) foot.appendChild(h("div", { class: "card", id: "recently-deleted" }, h("h3", { text: "Recently deleted" }),
           h("p", { class: "small muted", text: "Archived playbooks and playbooks in the trash. Open one to restore it." }),
@@ -7579,6 +7590,8 @@
               h("button", { class: "ghost small", type: "button", "data-id": p.id, onclick: function () { lib2Open(p.id, function () { openPlaybook(p.id, "read"); }); } }, "Open"));
           }))));
         if (ar.more === "rec" && editors) foot.appendChild(recordingsCard());
+        // Step 109e: "What am I missing?" opens here like the other two (one open at a time)
+        if (ar.more === "miss" && editors) foot.appendChild(lib2MissCard(content));
         // Built once for each load of the Library, not on every redraw of the list
         if (!ar.due) ar.due = draftsDueCard();
         foot.appendChild(ar.due);
@@ -8041,6 +8054,8 @@
     var ai = chat.ai || {};
     // Step 45: started from "Create a draft from this chat": the chat is the description
     if (DOC.chat) ta.value = DOC.chat.text;
+    // Step 109e: "Start a draft" on a suggestion fills in the description
+    else if (DOC.flow && DOC.flow.wait && DOC.flow.what) { ta.value = DOC.flow.what; DOC.flow = null; }
     // Step 109b: the title typed on "New playbook"
     if (lib2SrcOn() && lib.ar.draft && lib.ar.draft.title && !title.value) title.value = lib.ar.draft.title;
     var micOk = ai.voice_on && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder;
@@ -8147,14 +8162,50 @@
       D.clear(out);
       if (!r.ok) { out.appendChild(h("p", { class: "problem", text: failText(r) })); return; }
       out.appendChild(h("h2", { text: "Documents firms like yours often have" }));
-      out.appendChild(h("ul", { class: "list" }, r.suggestions.map(function (sg) {
-        return h("li", null, h("b", { text: sg.title }), h("div", { class: "small muted", text: sg.why }));
-      })));
+      out.appendChild(missList(r.suggestions));
       out.appendChild(h("button", { class: "ghost small", onclick: function () { out.remove(); } }, "Close"));
     }).catch(pbFail);
   }
+  // Step 109e: the suggestions, each with "Start a draft" for members who can edit. The click spends nothing: it opens
+  // DELA's drafting screen with "What would you like to document?" filled in; DELA drafts only when the member asks.
+  function missList(list) {
+    return h("ul", { class: "list lib-miss" }, (list || []).map(function (sg) {
+      return h("li", { class: "row", style: "align-items:flex-start;gap:12px" },
+        h("span", { class: "grow" }, h("b", { text: sg.title }), h("div", { class: "small muted", text: sg.why })),
+        can(3) ? h("button", { class: "blue small", type: "button", onclick: function () { missDraft(sg); } }, "Start a draft") : null);
+    }));
+  }
+  function missDraft(sg) {
+    var what = String(sg.title || "").trim() + (sg.why ? ": " + String(sg.why).trim() : "");
+    var L = (lib.data && lib.data.list) || {}, std = !!(L.standard || (lib.data || {}).standard);
+    var go = function () { DOC.chat = null; DOC.flow = { what: what, wait: true }; if (std) newDocument(); else newPlaybook(); window.scrollTo(0, 0); };
+    // In the new Library it starts like "New playbook", "Draft with DELA": the chosen area goes with the draft
+    if (lib2On()) { lib2NpStart(); lib2Start(go, false); } else go();
+  }
+  // The new Library's "What am I missing?" section. The answer is kept for this visit (per Library), so opening it again
+  // does not ask DELA again; "Ask again" asks for a fresh answer.
+  function lib2MissCard(redraw) {
+    var ar = lib.ar, m = ar.miss && ar.miss.org === lib.org ? ar.miss : null;
+    var card = h("div", { class: "card", id: "lib2-miss-card" });
+    if (!m) {
+      m = ar.miss = { org: lib.org, loading: true, suggestions: null, err: null };
+      api.post("/playbooks/missing", { org_id: lib.org, request_id: newId() }).then(function (r) {
+        if (r && r.ok) m.suggestions = r.suggestions || []; else m.err = failText(r || {});
+      }).catch(function (e) { m.err = e && e.reason ? failText(e) : D.errorText(e && e.message); })
+        .then(function () { m.loading = false; if (ar.miss === m && ar.more === "miss" && tab === "library" && !lib.pb) redraw(); });
+    }
+    if (m.loading) { card.appendChild(h("p", { class: "muted", text: "Dela AI is looking at your library..." })); return card; }
+    card.appendChild(h("h3", { text: "Documents firms like yours often have" }));
+    if (m.err) card.appendChild(h("p", { class: "problem", role: "alert", text: m.err }));
+    else if (!m.suggestions.length) card.appendChild(h("p", { class: "muted", text: "Dela AI has no suggestions right now." }));
+    else card.appendChild(missList(m.suggestions));
+    card.appendChild(h("button", { class: "linkish", type: "button", id: "lib2-miss-again", onclick: function () { ar.miss = null; redraw(); } }, "Ask again"));
+    return card;
+  }
 
   function openTeam() {
+    // Step 109e: the new Library invites people by email or link
+    if (lib2On()) { openTeam2(null); return; }
     api.get("/playbooks/team?org=" + lib.org).then(function (t) {
       closeDrawer();
       var bd = h("input", { "aria-label": "BD member ID", inputmode: "numeric", placeholder: "BD member ID" });
@@ -8176,6 +8227,160 @@
     function teamSet(id, r) {
       api.post("/playbooks/team", { org_id: lib.org, bd_member_id: id, role: r }).then(okOr).then(function () { D.toast(app, r === "remove" ? "Removed. They lost access straight away." : "Added"); openTeam(); }).catch(pbFail);
     }
+  }
+
+  // ---------- Step 109e: invite someone to the Library by email or link (docs/briefs/step-109e-library-fixes.md) ----------
+  // The administrator types an email address and a role. DELA emails a link; the link can also be copied and sent by
+  // hand. It works once, for the first logged-in member who accepts. Waiting invitations hold a seat or a guest place.
+  var TEAM_ROLES = ["editor", "commenter", "viewer", "administrator"];
+  function copyLink(text, input, done) {
+    if (input) { try { input.select(); } catch (e) { /* select it by hand */ } }
+    var fallback = function () { try { document.execCommand("copy"); done(); } catch (e) { D.toast(app, "Select the link and copy it", true); } };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+  // sent: {email, link} of the invitation just sent, shown under the form
+  function openTeam2(sent) {
+    api.get("/library/team?org=" + lib.org).then(function (t) {
+      if (!t || t.ok === false) throw t || {};
+      closeDrawer();
+      var invites = t.invites || [];
+      var email = h("input", { type: "email", id: "lib-inv-email", autocomplete: "off", maxlength: "200", style: "width:100%" });
+      var role = h("select", { id: "lib-inv-role" }, TEAM_ROLES.map(function (r) { return h("option", { value: r, text: ROLE_WORDS[r] }); }));
+      var err = h("p", { class: "problem", id: "lib-inv-err", role: "alert", hidden: true });
+      var send = h("button", { class: "blue small", type: "button", id: "lib-inv-send" }, "Send invite");
+      // The documents' "Check the email address." (DOC_ERR) stays for the other screens; here the brief's sentence
+      var say = function (e) { err.textContent = e && e.reason === "bad_email" ? "That does not look like an email address." : e && e.reason ? failText(e) : D.errorText(e && e.message); err.hidden = false; };
+      send.addEventListener("click", function () {
+        var v = email.value.trim();
+        err.hidden = true;
+        if (!v) { say({ reason: "bad_email" }); email.focus(); return; }
+        send.disabled = true;
+        api.post("/library/invite", { org_id: lib.org, email: v, role: role.value }).then(function (r) {
+          if (!r || r.ok === false) throw r || {};
+          D.toast(app, "Invitation sent");
+          openTeam2({ email: v, link: r.link });
+        }).catch(function (e) { send.disabled = false; say(e); email.focus(); });
+      });
+      email.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send.click(); } });
+      var people = h("ul", { class: "list", id: "lib-team-list" }, h("li", null, h("b", { text: t.owner.name }), " Administrator (owner)"), (t.members || []).map(function (m) {
+        var row = h("li", { class: "row" });
+        var paint = function (asking) {
+          D.clear(row);
+          row.appendChild(h("span", { class: "grow" }, h("b", { text: m.name }), " " + ROLE_WORDS[m.role]));
+          if (!asking) { row.appendChild(h("button", { class: "danger small", type: "button", onclick: function () { paint(true); } }, "Remove")); return; }
+          row.appendChild(h("span", { class: "small", text: "Remove " + m.name + "? They lose access straight away." }));
+          row.appendChild(h("button", { class: "danger small", type: "button", onclick: function () {
+            api.post("/library/member/remove", { org_id: lib.org, person_id: m.person_id }).then(okOr).then(function () { D.toast(app, "Removed. They lost access straight away."); openTeam2(null); }).catch(pbFail);
+          } }, "Yes, remove"));
+          row.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { paint(false); } }, "Keep"));
+        };
+        paint(false);
+        return row;
+      }));
+      drawer = h("div", { class: "drawer", role: "dialog", "aria-label": "Library team" },
+        h("div", { class: "row", style: "padding-right:84px" }, h("h2", { class: "grow", text: "Library team" })),
+        h("p", { class: "small muted", text: "Editors and administrators use a seat (" + t.seats + " on your plan, including you). Commenters and viewers do not, up to " + t.guests + ". Invitations that are waiting count too." }),
+        people);
+      if (t.is_admin) {
+        drawer.appendChild(h("h3", { style: "margin-top:14px", text: "Invite someone" }));
+        drawer.appendChild(h("p", { class: "small muted", text: "Type the person's email address. Dela AI emails them a link. They log in to Lawfecta, or create a free account first, and accept. You can also copy the link and send it yourself." }));
+        drawer.appendChild(h("label", { for: "lib-inv-email", text: "Email address" }));
+        drawer.appendChild(email);
+        drawer.appendChild(h("label", { for: "lib-inv-role", style: "margin-top:8px", text: "Role" }));
+        drawer.appendChild(role);
+        drawer.appendChild(h("p", { class: "small muted", id: "lib-inv-roles", text: "Editors and administrators can change playbooks. Commenters and viewers can only read (commenters can also comment). Administrators also invite people and change Library settings." }));
+        drawer.appendChild(err);
+        drawer.appendChild(h("div", { class: "row", style: "margin-top:6px" }, send));
+        if (sent && sent.link) {
+          var box = h("input", { type: "text", readonly: true, id: "lib-inv-link", value: sent.link, "aria-label": "Invite link", style: "width:100%" });
+          drawer.appendChild(h("div", { class: "card soft", id: "lib-inv-sent", style: "margin-top:10px" },
+            h("p", { text: "Invitation sent to " + sent.email + "." }),
+            h("div", { class: "row" }, box, h("button", { class: "ghost small", type: "button", id: "lib-inv-copy", onclick: function () { copyLink(sent.link, box, function () { D.toast(app, "Link copied"); }); } }, "Copy invite link")),
+            h("p", { class: "small muted", text: "The link works once and for " + t.invite_days + " days." })));
+        }
+        if (invites.length) {
+          drawer.appendChild(h("h3", { style: "margin-top:14px", text: "Invitations waiting" }));
+          drawer.appendChild(h("ul", { class: "list", id: "lib-inv-waiting" }, invites.map(function (iv) {
+            var row = h("li", { class: "row", "data-id": iv.id, style: "flex-wrap:wrap" },
+              h("span", { class: "grow", text: iv.email + " · " + ROLE_WORDS[iv.role] + " · expires " + D.date(iv.expires_at) }));
+            var linkBox = h("input", { type: "text", readonly: true, "aria-label": "Invite link for " + iv.email, style: "width:100%", hidden: true });
+            row.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () {
+              api.post("/library/invite/link", { org_id: lib.org, invite_id: iv.id }).then(okOr).then(function (r) {
+                linkBox.value = r.link; linkBox.hidden = false;
+                copyLink(r.link, linkBox, function () { D.toast(app, "Link copied. The earlier link for this invitation no longer works."); });
+              }).catch(pbFail);
+            } }, "Copy invite link"));
+            row.appendChild(h("button", { class: "danger small", type: "button", onclick: function () {
+              api.post("/library/invite/cancel", { org_id: lib.org, invite_id: iv.id }).then(okOr).then(function () { D.toast(app, "Invitation canceled"); openTeam2(null); }).catch(pbFail);
+            } }, "Cancel invite"));
+            row.appendChild(linkBox);
+            return row;
+          })));
+        }
+      }
+      // Step 109a: the firm's Library areas
+      if (lib.data && lib.data.list && lib.data.list.areas_on && lib.data.list.role === "administrator") drawer.appendChild(lib2AreasCard());
+      showDrawer(drawer);
+      if (sent) { var c = drawer.querySelector("#lib-inv-copy"); if (c) c.focus(); }
+    }).catch(pbFail);
+  }
+
+  // The invitation link (dela?tab=library&lib_invite=...): a card at the top of the page for the logged-in member, on
+  // either side and whatever their own switches are. The token waits in this browser tab through a log in.
+  var libInv = { token: null, data: null, loading: false, busy: false };
+  function libInvDone() {
+    libInv.token = null; libInv.data = null;
+    try { sessionStorage.removeItem("dela.libInvite"); } catch (e) { /* nothing kept */ }
+    try { var u = new URL(location.href); u.searchParams.delete("lib_invite"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* the address stays */ }
+  }
+  var LIBINV_STATE = { expired: "This invitation has expired. Ask the firm to send a new one.", used: "This invitation was already used.",
+    canceled: "The firm canceled this invitation.", own_library: "This is your own Library." };
+  function libInviteCard() {
+    var card = h("div", { class: "card", id: "lib-invite", role: "region", "aria-label": "Library invitation" }, h("h2", { text: "Library invitation" }));
+    var body = h("div", { "aria-live": "polite" });
+    card.appendChild(body);
+    var close = function () { return h("button", { class: "ghost small", type: "button", id: "lib-invite-close", onclick: function () { libInvDone(); card.remove(); } }, "Close"); };
+    function paint() {
+      D.clear(body);
+      var x = libInv.data;
+      if (!x) { body.appendChild(h("p", { class: "muted", text: "Loading..." })); return; }
+      if (x.ok === false) { body.appendChild(h("p", { text: x.reason === "not_found" ? "This invitation link no longer works. Ask the firm to send a new one." : failText(x) }), close()); return; }
+      if (x.state === "open") {
+        body.appendChild(h("p", { text: x.firm + " invited you to its Library as " + ROLE_WORDS[x.role] + ". Invited by " + x.inviter + "." }));
+        var acc = h("button", { class: "blue", type: "button", id: "lib-invite-accept" }, "Accept");
+        var dec = h("button", { class: "ghost", type: "button", id: "lib-invite-decline" }, "Decline");
+        var err = h("p", { class: "problem", role: "alert", hidden: true });
+        var answer = function (yes) {
+          if (libInv.busy) return;
+          libInv.busy = true; acc.disabled = dec.disabled = true; err.hidden = true;
+          api.post("/library/invite/answer", { token: libInv.token, accept: yes }).then(function (r) {
+            libInv.busy = false;
+            if (!r || r.ok === false) throw r || {};
+            libInvDone(); card.remove();
+            if (!yes) { D.toast(app, "Declined"); return; }
+            lib.org = r.org_id || lib.org; lib.pb = null; lib.importId = null; lib.data = null; lib.ar.area = "all"; lib.ar.page = "list"; lib.ar.more = null; lib.ar.miss = null;
+            if (tab === "library") draw(); else if ((me.switches || {}).playbook_library && canHire()) goTab("library");
+            // After the page is drawn again, so the message stays on screen
+            D.toast(app, "You now have access");
+          }).catch(function (e) { libInv.busy = false; acc.disabled = dec.disabled = false; err.textContent = e && e.reason ? failText(e) : D.errorText(e && e.message); err.hidden = false; });
+        };
+        acc.addEventListener("click", function () { answer(true); });
+        dec.addEventListener("click", function () { answer(false); });
+        body.appendChild(err);
+        body.appendChild(h("div", { class: "row" }, acc, dec));
+        return;
+      }
+      if (x.state === "already_member") { body.appendChild(h("p", { text: "You already have access to " + x.firm + "'s Library." }), close()); return; }
+      body.appendChild(h("p", { text: LIBINV_STATE[x.state] || "This invitation link no longer works. Ask the firm to send a new one." }), close());
+    }
+    paint();
+    if (!libInv.data && !libInv.loading) {
+      libInv.loading = true;
+      api.post("/library/invite/get", { token: libInv.token }).then(function (r) { libInv.data = r || { ok: false, reason: "not_found" }; })
+        .catch(function (e) { libInv.data = { ok: false, reason: (e && e.reason) || "server_error" }; })
+        .then(function () { libInv.loading = false; if (card.isConnected) paint(); });
+    }
+    return card;
   }
 
   // ---------- Step 109c: Library checklists (switch library_checklists; docs/briefs/step-109c-library-checklists.md) ----------
@@ -17683,7 +17888,7 @@
       D.clear(host);
       if (!rs[0].saved) { firmProfileForm(host, rs[0], newDocument); return; }
       DOC.flow = DOC.flow || {};
-      if (!DOC.flow.type) { if (lib.data && lib.data.list && lib.data.list.workspace && !DOC.flow.pick) wsWhat(host, rs[1]); else pickWhat(host, rs[1]); return; }
+      if (!DOC.flow.type) { if ((lib.data && lib.data.list && lib.data.list.workspace || DOC.flow.wait) && !DOC.flow.pick) wsWhat(host, rs[1]); else pickWhat(host, rs[1]); return; }
       questionsForm(host, rs[0], rs[1]);
     }).catch(pbFail);
   }
@@ -17723,7 +17928,8 @@
         h("button", { class: "linkish", type: "button", onclick: function () { DOC.flow = { pick: true }; newDocument(); } }, "I know which type I want")),
       out));
     ta.focus();
-    if (flow.what) next.click();
+    // Step 109e: "Start a draft" (flow.wait) fills the box and waits for the member to click "Next"
+    if (flow.what && !flow.wait) next.click();
   }
 
   function pickWhat(host, st) {
@@ -22579,6 +22785,8 @@
     if (me.on_hold) main.appendChild(h("div", { class: "notice bad", role: "alert", text: "Some actions are paused on your account. Contact the Lawfecta Team." }));
     var subRow = me.side ? subNav() : null;
     if (subRow) main.appendChild(subRow);
+    // Step 109e: an invitation link opened in this tab shows above everything else until it is answered or closed
+    if (libInv.token && me.side) main.appendChild(libInviteCard());
     if (hcPanel) { hcPanel.remove(); hcPanel = null; }
     if (!me.side) main.appendChild(noSide());
     else if (tab === "usage" && me.side === "attorney") main.appendChild(usageView());
@@ -23411,6 +23619,13 @@
     var wantPb = new URLSearchParams(location.search).get("pb");
     if (tab === "library" && wantPb && /^[0-9a-f-]{36}$/.test(wantPb)) { lib.pb = { playbook: { id: wantPb } }; lib.view = "read"; }
   } catch (e) { /* older browsers open Home */ }
+
+  // Step 109e: a Library invitation link. Kept in this browser tab, so it is still there after a log in.
+  try {
+    var invQ = new URLSearchParams(location.search).get("lib_invite"), invOk = function (t) { return !!t && /^[A-Za-z0-9_-]{20,200}$/.test(t); };
+    if (invOk(invQ)) { libInv.token = invQ; try { sessionStorage.setItem("dela.libInvite", invQ); } catch (e) { /* not kept */ } }
+    else { var invS = null; try { invS = sessionStorage.getItem("dela.libInvite"); } catch (e) { invS = null; } if (invOk(invS)) { libInv.token = invS; if (!new URLSearchParams(location.search).get("tab")) tab = "library"; } }
+  } catch (e) { /* no invitation */ }
 
   var pastToken = null;
   try { pastToken = new URLSearchParams(location.search).get("past_review"); } catch (e) { /* older browsers */ }

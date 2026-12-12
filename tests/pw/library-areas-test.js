@@ -612,6 +612,110 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await waitFor(p, "This approved version is in Dela AI's older format.");
     await s.ctx.close();
 
+    // ---------- Step 109e: four Library fixes (docs/briefs/step-109e-library-fixes.md) ----------
+    const aiBefore = await sql("select key, state from feature_switches where key = 'ai_generation'");
+    try {
+      await sql("update feature_switches set state = 'everyone' where key = 'ai_generation'; select 1");
+      await sql(`update library_invites set status = 'canceled' where org_id = '${ids.org}' and status = 'sent'; select 1`);
+      s = await open(browser, "DELA-App", ATT, "&tab=library"); p = s.page;
+      await waitFor(p, "Browse by area", 15000);
+      let missCalls = 0;
+      p.on("request", (r) => { if (r.url().includes("/playbooks/missing")) missCalls++; });
+      // (b) One section open at a time: Recordings, then "What am I missing?", then Recordings again
+      await $(p, "#lib2-rec").click();
+      await waitSel(p, ".rec-card");
+      ok(await $(p, "#lib2-rec").getAttribute("aria-expanded") === "true" && await $(p, "#lib2-miss").getAttribute("aria-expanded") === "false", "Recordings opens");
+      await $(p, "#lib2-miss").click();
+      await waitFor(p, "Documents firms like yours often have", 15000);
+      ok(await dela(p).locator(".rec-card").count() === 0 && await $(p, "#lib2-rec").getAttribute("aria-expanded") === "false" && await $(p, "#lib2-miss").getAttribute("aria-expanded") === "true", "opening What am I missing? closes Recordings");
+      // (a) At most 5 suggestions, each with "Start a draft"
+      const rowsN = await dela(p).locator("#lib2-miss-card li").count();
+      const drafts = await dela(p).locator("#lib2-miss-card li").getByRole("button", { name: "Start a draft", exact: true }).count();
+      ok(rowsN === 5 && drafts === 5, "five suggestions (Dela AI answered seven), each with Start a draft (" + rowsN + ", " + drafts + ")");
+      ok(await dela(p).locator("#lib2-miss-card").getByRole("button", { name: "Ask again", exact: true }).count() === 1 && await dela(p).locator("#lib2-miss-card").getByRole("button", { name: "Close", exact: true }).count() === 0, "the section has Ask again and no Close button");
+      await $(p, "#lib2-rec").click();
+      await waitSel(p, ".rec-card");
+      ok(await dela(p).locator("#lib2-miss-card").count() === 0 && await $(p, "#lib2-miss").getAttribute("aria-expanded") === "false", "opening Recordings closes What am I missing?");
+      await $(p, "#lib2-miss").click();
+      await waitSel(p, "#lib2-miss-card li");
+      ok(missCalls === 1, "opening it again shows the same answer without asking Dela AI again (" + missCalls + " asks)");
+      await $(p, "#lib2-miss").click();
+      await p.waitForTimeout(200);
+      ok(await dela(p).locator("#lib2-miss-card").count() === 0 && await dela(p).locator(".rec-card").count() === 0 && await $(p, "#lib2-miss").getAttribute("aria-expanded") === "false", "clicking it again closes it");
+      await $(p, "#lib2-miss").click();
+      await waitSel(p, "#lib2-miss-card li");
+      await p.screenshot({ path: path.join(SHOTS, "library-109e-missing.png"), fullPage: true });
+      await $(p, "#lib2-miss-again").click();
+      await waitSel(p, "#lib2-miss-card li", 15000);
+      ok(missCalls === 2, "Ask again asks Dela AI for a fresh answer");
+      await dela(p).locator("#lib2-miss-card li", { hasText: "Engagement letter and scope confirmation" }).getByRole("button", { name: "Start a draft", exact: true }).click();
+      const what = dela(p).getByLabel("What would you like to document?", { exact: true }).first();
+      await what.waitFor({ timeout: 15000 });
+      ok(await what.inputValue() === "Engagement letter and scope confirmation: A family law firm usually documents how it confirms representation terms, fees, and the exact scope of work before starting a matter.", "Start a draft opens the drafting screen with the suggestion filled in");
+      ok(missCalls === 2 && (await text(p)).includes("I know which type I want") && !(await text(p)).includes("Dela AI suggests:"), "nothing more was asked: the member clicks Next when ready");
+      await p.screenshot({ path: path.join(SHOTS, "library-109e-start-draft.png"), fullPage: true });
+      await click(p, "← Library");
+      await waitFor(p, "Browse by area", 15000);
+
+      // (c) Library settings: Invite someone (no member number anywhere)
+      await $(p, "#lib2-settings").click();
+      await waitSel(p, "#lib-inv-email");
+      t = await dela(p).locator(".drawer").innerText();
+      ok(t.includes("Invite someone") && t.includes("Email address") && t.includes("Role") && !t.includes("BD member ID") && !t.includes("member ID"), "Library settings: Invite someone with Email address, and no BD member ID");
+      ok(await dela(p).getByLabel("Email address", { exact: true }).count() === 1 && await dela(p).getByLabel("Role", { exact: true }).count() === 1, "the boxes have visible labels");
+      await dela(p).getByLabel("Email address", { exact: true }).fill("not an email");
+      await $(p, "#lib-inv-role").selectOption("viewer");
+      await $(p, "#lib-inv-send").click();
+      await waitSel(p, "#lib-inv-err:not([hidden])");
+      ok((await $(p, "#lib-inv-err").innerText()) === "That does not look like an email address.", "a bad address says so");
+      await dela(p).getByLabel("Email address", { exact: true }).fill("new.person@example.com");
+      await $(p, "#lib-inv-role").selectOption("viewer");
+      await $(p, "#lib-inv-send").click();
+      await waitSel(p, "#lib-inv-sent", 15000);
+      t = await dela(p).locator(".drawer").innerText();
+      ok(t.includes("Invitation sent to new.person@example.com.") && t.includes("Invitations waiting") && t.includes("new.person@example.com · Viewer · expires"), "sent: the link and Invitations waiting show");
+      ok((await $(p, "#lib-inv-link").inputValue()).includes("/dela?tab=library&lib_invite="), "the invite link can be copied by hand");
+      ok(await dela(p).locator("#lib-inv-sent").getByRole("button", { name: "Copy invite link", exact: true }).count() === 1, "with a Copy invite link button");
+      const sentRow = (await sql(`select id, token_hash, status from library_invites where org_id = '${ids.org}' and email = 'new.person@example.com' and status = 'sent'`))[0];
+      ok(sentRow && !(await $(p, "#lib-inv-link").inputValue()).includes(sentRow.token_hash), "the database keeps only the link's hash");
+      await p.screenshot({ path: path.join(SHOTS, "library-109e-invite.png"), fullPage: true });
+      await dela(p).locator(`#lib-inv-waiting li[data-id="${sentRow.id}"]`).getByRole("button", { name: "Cancel invite", exact: true }).click();
+      await waitFor(p, "Invitation canceled");
+      await waitSel(p, "#lib-inv-email");
+      ok(await dela(p).locator(`#lib-inv-waiting li[data-id="${sentRow.id}"]`).count() === 0 && (await sql(`select status from library_invites where id = '${sentRow.id}'`))[0].status === "canceled", "Cancel invite removes the row");
+      await s.ctx.close();
+
+      // (d) The invitation link: a "Library invitation" card for the invited member, Accept, and the address is cleaned
+      const IV = 4533, tok = "pwInviteToken" + "x".repeat(30);
+      await sql(`insert into people (bd_member_id, display_name, email) values (${IV}, 'Ivo Invited', '${IV}@test.invalid') on conflict (bd_member_id) do nothing;
+        select dela_ensure_side((select id from people where bd_member_id = ${IV}), 'attorney', 'att_pro', 'staff_grant');
+        insert into access_list (bd_member_id, channel) select ${IV}, 'access' where not exists (select 1 from access_list where bd_member_id = ${IV} and channel = 'access' and revoked_at is null);
+        insert into library_invites (org_id, email, role, guest, token_hash, invited_by, expires_at)
+          values ('${ids.org}', 'someone@example.com', 'viewer', true, encode(digest('dela-verify:libinv:${tok}', 'sha256'), 'hex'), '${ids.att}', now() + interval '3 days'); select 1`);
+      s = await open(browser, "DELA-App", IV, "&tab=library&lib_invite=" + tok); p = s.page;
+      await waitSel(p, "#lib-invite", 15000);
+      t = await $(p, "#lib-invite").innerText();
+      await waitFor(p, "invited you to its Library as Viewer");
+      t = await $(p, "#lib-invite").innerText();
+      const inviter = (await sql(`select display_name from people where bd_member_id = ${ATT}`))[0].display_name;
+      ok(t.includes("Library invitation") && t.includes("invited you to its Library as Viewer. Invited by " + inviter + "."), "the Library invitation card names the firm, the role and who invited: " + t);
+      ok(await dela(p).getByRole("button", { name: "Accept", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Decline", exact: true }).count() === 1, "with Accept and Decline");
+      await click(p, "Accept");
+      await waitFor(p, "You now have access");
+      ok(!(await p.evaluate(() => location.search)).includes("lib_invite"), "the invitation is gone from the address");
+      ok((await sql(`select dela_pb_role((select id from people where bd_member_id = ${IV}), '${ids.org}') r`))[0].r === "viewer", "the member is now a viewer of the firm's Library");
+      await waitSel(p, "#lib2", 15000);
+      ok(await dela(p).locator("#lib-invite").count() === 0, "the card is gone after answering");
+      await s.ctx.close();
+      // The same link again: already used
+      s = await open(browser, "DELA-App", RD, "&tab=library&lib_invite=" + tok); p = s.page;
+      await waitFor(p, "This invitation was already used.", 15000);
+      ok(true, "a used link says so");
+      await s.ctx.close();
+    } finally {
+      for (const r of aiBefore) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
+    }
+
     console.log(`\n${passed} checks passed`);
   } finally {
     await sql("update feature_switches set state = 'off' where key = 'library_areas'").catch(() => {});

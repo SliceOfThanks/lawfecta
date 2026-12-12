@@ -62,7 +62,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
         : user.includes("add") ? { reply: "I added a welcome email step.", change: { ...FULL, steps: [...FULL.steps, { text: "Send the welcome email", tag: "automate" }] }, note: "Welcome email" }
         : { reply: "The paralegal runs the conflict check.", change: null };
     } else if (system.includes("recorded in another tool")) out = { playbook: { ...FULL, title: "File a motion", steps: [{ text: "Save the motion as PDF", from: [1, 2] }, { text: "Upload it to the court site", from: [3] }, { text: "Upload the filed copy to Clio", from: [4] }] }, questions: [] };
-    else if (system.includes("Suggest up to 8")) out = { suggestions: [{ title: "Conflict check", why: "Every firm needs one." }] };
+    else if (system.includes("lists the playbooks it already has")) out = { suggestions: [{ title: "Conflict check", why: "Every firm needs one." }] };
     else if (body.response_format) out = { client_info: false, kinds: [] };
     return Response.json({ model: body.model, choices: [{ message: { content: "Here you go:\n" + JSON.stringify(out) } }], usage: { prompt_tokens: 100, completion_tokens: 50 } });
   }

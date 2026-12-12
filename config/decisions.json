@@ -2078,6 +2078,33 @@
           "status": "C",
           "source": "Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today)",
           "note": "same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key."
+        },
+        {
+          "key": "playbooks.suggest_missing_max",
+          "label": "Suggestions in one \"What am I missing?\" answer",
+          "value": 5,
+          "unit": "suggestions",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8."
+        },
+        {
+          "key": "library.invite_days",
+          "label": "Days a Library invitation link works",
+          "value": 14,
+          "unit": "days",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "After this the invitation shows as expired and the administrator sends a new one. The link works once."
+        },
+        {
+          "key": "library.invites_waiting_max",
+          "label": "Most Library invitations waiting at once in one Library",
+          "value": 10,
+          "unit": "invitations",
+          "status": "C",
+          "source": "Stacey 2026-12-11",
+          "note": "An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place."
         }
       ]
     },
