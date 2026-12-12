@@ -20006,9 +20006,10 @@
       pd.appendChild(changeLogCard());
       if (edit) {
         var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
-        pd.appendChild(h("div", { class: "card" }, h("h3", { style: "margin-top:0", text: "Type" }), P.converted ? h("p", { class: "small", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
+        var tg1 = typeGuide(tsel, d.type);
+        pd.appendChild(h("div", { class: "card", id: "doc-type-card" }, h("h3", { style: "margin-top:0;display:flex;gap:8px;align-items:center" }, "Type", tg1.tip), P.converted ? h("p", { class: "small", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }) : null,
           h("div", { class: "row" }, tsel, h("button", { class: "ghost small", type: "button", onclick: function () { if (tsel.value !== d.type) dpThen(function () { changeType(tsel.value); }); } }, "Change type"),
-            P.converted ? h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right") : null)));
+            P.converted ? h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right") : null), tg1.below));
       }
       if (can(4)) pd.appendChild(h("div", { class: "row", style: "margin-top:10px;flex-wrap:wrap" },
         P.status === "archived" ? h("button", { class: "ghost small", onclick: function () { status("unarchive", "Back in the library"); } }, "Bring back from the archive")
@@ -20120,7 +20121,7 @@
       var tsel = h("select", { "aria-label": "Change the type" }, ["sop", "workflow", "playbook", "policy"].map(function (t) { return h("option", { value: t, text: DOC_TYPE_WORDS[t], selected: d.type === t }); }));
       libEl.appendChild(h("div", { class: "notice ok" }, h("p", { style: "margin:0 0 6px", text: "Dela AI moved this to the document standard as " + DOC_TYPE_WORDS[d.type] + (P.conversion_note ? " (" + P.conversion_note + ")" : "") + ". Check it, then approve it again." }),
         h("div", { class: "row" }, tsel, h("button", { class: "blue small", type: "button", onclick: function () { changeType(tsel.value); } }, "Change type"),
-          h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right"))));
+          h("button", { class: "ghost small", type: "button", onclick: function () { api.post("/documents/conversion-seen", { id: P.id }).then(function () { openPlaybook(P.id); }).catch(pbFail); } }, "The type is right")), typeGuide(tsel, d.type).below));
     }
     if (lib.suggested && lib.suggested.type !== d.type) libEl.appendChild(h("div", { class: "notice" }, h("span", { text: "Dela AI thinks this fits a " + DOC_TYPE_WORDS[lib.suggested.type] + " better: " + lib.suggested.reason + " " }),
       h("button", { class: "blue small", type: "button", onclick: function () { var t = lib.suggested.type; lib.suggested = null; changeType(t); } }, "Switch to " + DOC_TYPE_WORDS[lib.suggested.type]),
@@ -20190,6 +20191,52 @@
           : h("button", { class: "danger small", onclick: function () { if (confirm("Move this document to the trash? You can restore it for 30 days.")) status("trash", "Moved to the trash"); } }, "Delete")));
     }
     lib2Decorate();
+  }
+
+  // Step 119h, section L: the "Type" picker says what each type is for. One sentence per type, worded from the sections
+  // that type shows (SECTIONS in supabase/functions/api/lib/documents/model.ts; tests/pw/doc-type-test.js compares the
+  // two). "Header" and "Change log" are left out: they are not parts a person writes.
+  var DOC_TYPE_LINE = {
+    sop: "Step-by-step instructions for one task, with who does each step, a quality check and what done looks like. Use it for work you hand to someone.",
+    workflow: "The stages of a process that passes between several people, start to finish, with the handoffs, a target time for each stage and KPIs.",
+    playbook: "How your firm handles a situation that needs judgment: guiding principles, the preferred approach, fallbacks, hard limits and examples. It has no fixed steps.",
+    policy: "A rule everyone follows: who it applies to, what must and must not happen, and who approves an exception."
+  };
+  var DOC_TYPE_SECTIONS = {
+    sop: [["purpose", "Purpose"], ["scope", "Scope"], ["trigger", "Trigger"], ["roles", "Roles"], ["before_you_start", "Before you start"], ["steps", "Steps"], ["decisions", "Decision points and escalation"], ["timing", "Timing"], ["quality_check", "Quality check"], ["done_when", "Done when"], ["related_links", "Related links"]],
+    workflow: [["owner", "Name and process owner"], ["start_end", "Start and end points"], ["stages", "Stages"], ["handoffs", "Handoffs"], ["decisions", "Decision points"], ["target_times", "Target time per stage"], ["linked_sops", "Linked SOPs"], ["kpis", "KPIs"]],
+    playbook: [["situations", "Situations covered"], ["principles", "Guiding principles"], ["preferred", "Preferred approach"], ["fallbacks", "Acceptable fallbacks"], ["hard_limits", "Hard limits"], ["escalation", "Escalation"], ["scripts", "Scripts and templates"], ["examples", "Examples"]],
+    policy: [["purpose", "Purpose"], ["scope", "Scope"], ["rules", "The rules"], ["exceptions", "Exceptions and who approves them"], ["related_links", "Related links"]]
+  };
+  // What "Change type" does to the sections, said before it runs: the sections both types have, and the ones the new
+  // type has no place for. Nothing here changes what the button does.
+  function typeChangeLine(from, to) {
+    var a = DOC_TYPE_SECTIONS[from] || [], b = DOC_TYPE_SECTIONS[to] || [], W = DOC_TYPE_WORDS[to], aW = (to === "sop" ? "an " : "a ") + W;
+    var has = function (list, k) { return list.some(function (x) { return x[0] === k; }); };
+    var stay = b.filter(function (x) { return has(a, x[0]); }).map(function (x) { return x[1]; });
+    var aside = a.filter(function (x) { return !has(b, x[0]); }).map(function (x) { return x[1]; });
+    return "If you change this to " + W + ": Dela AI moves what you wrote into the sections of " + aW + " and saves it as a new version. "
+      + (stay.length ? "Kept as sections: " + stay.join(", ") + ". " : "No section stays as it is. ")
+      + (aside.length ? "Set aside, because " + aW + " has no such section: " + aside.join(", ") + ". " : "")
+      + "The version you have now stays under \"Versions\".";
+  }
+  function typeGuide(tsel, cur) {
+    var tipText = "The type decides which sections a document has. SOP: the steps of one task. Workflow: the stages of a process across several people. Playbook: guidance for a situation that needs judgment. Policy: a rule everyone follows."
+      + ((me.switches || {}).flex_gigs ? " Only SOPs and Workflows can become a Flex Gig." : "");
+    var tip = h("span", { class: "rv-tip", id: "doc-type-tip", tabindex: "0", role: "img", "aria-label": "About the types: " + tipText, title: tipText, text: "i" });
+    var line = h("p", { class: "small", id: "doc-type-line", style: "margin:8px 0 0" }), warn = h("p", { class: "small muted", id: "doc-type-warn", role: "status", style: "margin:6px 0 0" });
+    var show = function () {
+      line.textContent = DOC_TYPE_WORDS[tsel.value] + ": " + DOC_TYPE_LINE[tsel.value];
+      warn.hidden = tsel.value === cur;
+      warn.textContent = tsel.value === cur ? "" : typeChangeLine(cur, tsel.value);
+    };
+    tsel.setAttribute("aria-describedby", "doc-type-line doc-type-warn");
+    tsel.addEventListener("change", show);
+    show();
+    var below = h("div", { id: "doc-type-guide" }, line, warn,
+      ckOn() ? h("p", { class: "small muted", id: "doc-type-ck", style: "margin:6px 0 0", text: "Looking for a checklist? A checklist is its own document in the Library, linked to an SOP. Open the SOP, go to the \"Linked checklist\" card and click \"Link checklist\" or \"Create a checklist\"." }) : null,
+      helpOn() ? h("p", { class: "small", style: "margin:6px 0 0" }, h("a", { id: "doc-type-help", href: location.pathname + "?tab=help&article=which-document-type", target: "_blank", rel: "noopener", text: "Which type should I use?" })) : null);
+    return { tip: tip, below: below };
   }
 
   function changeType(t) {
