@@ -14,6 +14,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 - Migrations 0320_promotion_editor (table promotion_requests, five promotions.* settings, three functions) and 0321_help_promotion_editor (help article revised, wave 30).
 - Tests: supabase/functions/api/promotions_test.ts (9), tests/pw/promotions-card-test.js (32, rewritten for the form), categories_test step 112 block updated.
 - Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md.
+- Merged the site's e289969 (steps 118a, 119, 120 Dela AI, 121) in 6d9d0b1; the name script renamed the form's words to Dela AI. GitHub Tests on 6d9d0b1 failed only on the rule check of the other chat's commit 25794e6 (its test is in ee75ba08); the next push covers only this branch's commits.
 
 ## Step 112, 2026-12-11: promotions on the Profile and a Promotions tab, RELEASED (code_version dccc4b5, api function 221, migrations 0290_promotion_writing and 0291_help_promotions checked by hash, release record 23, health ok; switch fl_promotions on "Access list"), branch claude/cool-brown-xl1x9t
 - THE SITE NOW RUNS dccc4b5 = a2e5799 (step 117) + step 112. During the release the api was first deployed from b596d94 (version 219, without step 117's server change) for a few minutes, then from dccc4b5 (221). Version 220 was deployed by another chat in between; if that chat's server code is not in dccc4b5, it must redeploy from a commit that merges dccc4b5.
