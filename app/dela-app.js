@@ -9353,6 +9353,8 @@
 
   var pbChatLog = {};
   function pbChatView(area) {
+    // Step 119h, release 4: with the guiding chat on, the chat keeps its conversation and works on one part
+    if (gcOn()) return gcChatView(area);
     var id = lib.pb.playbook.id;
     var log = pbChatLog[id] = pbChatLog[id] || [];
     var list = h("div", { class: "chat" });
@@ -9416,6 +9418,386 @@
         return h("button", { class: "ghost small ew-start", type: "button", onclick: function () { if (btn.disabled) return; ta.value = x[0] + x[1]; send(); } }, x[0]);
       }));
       area.appendChild(starters);
+    }
+  }
+
+  // ---------- Step 119h, release 4 (plan section T and "the guiding chat"): the chat beside a document guides ----------
+  // On only when the server says so (lib.pb.guided_chat, the switch guided_document_chat). The chat then keeps its
+  // conversation, works on one part of the document (its "focus"), asks one short question at a time and shows a draft
+  // the member adds with "Add to playbook". With the switch off nothing below runs and the chat is as it was.
+  function gcOn() { return !!(lib.pb && lib.pb.guided_chat && lib.pb.body && lib.pb.body.schema === 2); }
+  // The ✦ buttons in the document are for someone who can change it, with "Ask Dela AI" beside the page
+  function gcCan() { return gcOn() && ewOn() && can(3); }
+  var gcEdit = false;
+  // The page's section headings and the section each one is on the server
+  var GC_SEC = { "Purpose": "purpose", "Scope": "scope", "Trigger": "trigger", "Roles": "roles", "Before you start": "before_you_start", "Steps": "steps", "Decision points and escalation": "decisions", "Decision points": "decisions",
+    "Timing": "timing", "Quality check": "quality_check", "Done when": "done_when", "Related documents and links": "related_links", "Name and process owner": "owner", "Start and end points": "start_end",
+    "Stages, handoffs, target times and linked SOPs": "stages", "Situations covered": "situations", "Guiding principles": "principles", "Preferred approach": "preferred", "Acceptable fallbacks": "fallbacks", "Hard limits": "hard_limits",
+    "Escalation": "escalation", "Scripts and templates": "scripts", "Examples": "examples", "The rules": "rules", "Exceptions and who approves them": "exceptions" };
+  var GC_TITLE = "Work on this with Dela AI";
+  function gcState() {
+    var id = lib.pb.playbook.id;
+    if (!lib.gc || lib.gc.id !== id) lib.gc = { id: id, loaded: false, loading: false, msgs: [], focus: null, left: null, canEdit: true, busy: false, acting: false, change: "", typed: "", todo: null, noticed: false, say: "", askNew: false, old: {}, req: null, reqFor: "", attempt: 0, paint: null, box: null };
+    return lib.gc;
+  }
+  function gcShort(t) { t = fmtPlain(t).split("\n").join(" ").trim(); return t.length > 80 ? t.slice(0, 80) : t; }
+  function gcStepAt(id) { var at = -1; (docWork().steps || []).forEach(function (x, i) { if (id && x.id === id && at < 0) at = i; }); return at; }
+  function gcStepFocus(i) { var d = docWork(), st = d.steps[i] || {}; return { kind: "step", step: st.id || "", at: i, label: (d.type === "workflow" ? "Stage " : "Step ") + (i + 1) + ": " + gcShort(st.text) }; }
+  function gcSecFocus(key, title) { return { kind: "section", section: key, label: "Section: " + title }; }
+  // What the server is sent as the focus (the label is only for the screen)
+  function gcWire(f) {
+    if (!f) return { kind: "document" };
+    var o = { kind: f.kind };
+    ["section", "step", "ref", "text"].forEach(function (k) { if (f[k]) o[k] = f[k]; });
+    return o;
+  }
+  // The part of the page a focus (or a draft's target) is about
+  function gcPart(f) {
+    var page = f && libEl ? libEl.querySelector(".dp-page") : null; if (!page) return null;
+    if (f.kind === "decision" && f.ref) return page.querySelector('.dp-dec[data-i="' + (Number(f.ref) - 1) + '"]');
+    if (f.kind === "time_rule" && f.ref) return [].filter.call(page.querySelectorAll(".tr-card"), function (x) { return x.getAttribute("data-id") === f.ref; })[0] || null;
+    if (f.step) { var i = gcStepAt(f.step); return i < 0 ? null : page.querySelector(dpStepSel(i)); }
+    if (!f.section) return null;
+    var key = ["handoffs", "target_times", "linked_sops"].indexOf(f.section) >= 0 ? "stages" : f.section;
+    return [].filter.call(page.querySelectorAll(".dp-sec[data-gc]"), function (x) { return x.getAttribute("data-gc") === key; })[0] || null;
+  }
+  // The part the chat is about gets a soft highlight while the "Chat" tab shows it
+  function gcMark() {
+    if (!libEl) return;
+    [].forEach.call(libEl.querySelectorAll(".gc-on"), function (x) { x.classList.remove("gc-on"); });
+    var g = lib.gc, on = g && lib.pb && lib.pb.playbook && g.id === lib.pb.playbook.id && g.focus && libEl.querySelector("#gc-chat");
+    var el = on ? gcPart(g.focus) : null; if (el) el.classList.add("gc-on");
+  }
+  // "Work on this with Dela AI": the "Chat" tab opens on one part (the sheet on a phone) and Dela AI speaks first
+  function gcOpen(focus, o) {
+    var g = gcState();
+    g.focus = focus && focus.kind !== "document" ? focus : null; g.change = ""; g.say = ""; g.askNew = false;
+    g.todo = o || { start: true };
+    ewShowTab("chat");
+  }
+  // The small ✦ button on a part of the document
+  function gcButton(cls, label, run) { return h("button", { class: cls, type: "button", title: GC_TITLE, "aria-label": GC_TITLE + ": " + label, onclick: run }, "✦"); }
+  // "✦ Add a decision with Dela AI" (and a time rule, a trigger): the chat opens on that section and Dela AI asks first
+  function gcAddWith(what, key, title) {
+    return h("button", { class: "ghost small dp-row-add gc-add ai-btn", type: "button", "data-gc-add": key, onclick: function () { gcOpen(gcSecFocus(key, title), { text: "Add a " + what + "." }); } }, "✦ Add a " + what + " with Dela AI");
+  }
+  // The chat reads the saved version, so what was typed is saved first (as before a check or an export). A step added
+  // by hand gets its id from that save: it is read back, so the chat can name the step.
+  function gcSaved(focus) {
+    return (dpOn() && dpDirty() ? dpCommit("") : Promise.resolve()).then(function () {
+      if (!focus || focus.kind !== "step" || focus.step) return null;
+      return api.get("/playbooks/get?id=" + lib.pb.playbook.id).then(function (r) {
+        var mine = docWork().steps || [], theirs = r && r.ok && r.body ? r.body.steps || [] : [], kept = lib.pb.body.steps || [];
+        if (!r || !r.ok || r.playbook.version !== lib.pb.playbook.version || mine.length !== theirs.length) return;
+        mine.forEach(function (st, i) { if (!st.id) st.id = theirs[i].id; if (kept[i] && !kept[i].id) kept[i].id = theirs[i].id; });
+        if (lib.dp) lib.dp.base = dpJson();
+        focus.step = (mine[focus.at] || {}).id || "";
+      });
+    });
+  }
+  // Where the reader is, kept across the reload after a change from the chat: the first step in view, or the section
+  function gcHold() {
+    var d = docWork(), inView = function (x) { var r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; };
+    var st = [].filter.call(libEl.querySelectorAll(".dp-page .dp-step"), function (x) { return x.getBoundingClientRect().top >= 0 && inView(x); })[0];
+    var sid = st ? ((d.steps || [])[Number(st.getAttribute("data-i"))] || {}).id : "";
+    if (sid) return dpHold(function () { var i = gcStepAt(sid); return i < 0 ? null : libEl.querySelector(dpStepSel(i)); });
+    var secs = function () { return [].slice.call(libEl.querySelectorAll(".dp-page .dp-sec")); }, at = -1;
+    secs().some(function (x, i) { if (x.getBoundingClientRect().bottom > 0) { at = i; return true; } return false; });
+    return at < 0 ? null : dpHold(function () { return secs()[at] || null; });
+  }
+  // After "Add to playbook" or "Undo": the document is read again, as after a decision on a suggested edit. The page
+  // stays where it was, and the changed part is brought into view only when it is off the screen.
+  function gcReload(back, target, say) {
+    var pid = lib.pb.playbook.id;
+    if (lib.pb.approved && lib.pb.approved.current) lib.editDraft = pid;
+    lib.doc = null; lib.dp = null;
+    lib.still = function () {
+      if (back) back();
+      var el = gcPart(target || {}), r = el ? el.getBoundingClientRect() : null;
+      if (r && (r.bottom < 0 || r.top > window.innerHeight)) el.scrollIntoView({ block: "center" });
+    };
+    openPlaybook(pid);
+    loadUsage(true);
+    D.toast(app, say);
+  }
+  // One step of a draft: its words, and what is set on it as small chips
+  function gcStepEl(st, n) {
+    var chips = h("div", { class: "dp-tags gc-chips" });
+    if (st.attorney_decides) chips.appendChild(h("span", { class: "badge bad", text: "Attorney decides" }));
+    [st.role, st.system, st.menu_path ? "Where: " + st.menu_path : "", st.handoff ? "Handoff: " + st.handoff : "", st.target_time ? "Target: " + st.target_time : ""].forEach(function (t) { if (t) chips.appendChild(h("span", { class: "dp-tag", text: t })); });
+    return h("div", { class: "gc-step" }, h("p", { class: "gc-step-t", text: (n ? n + ". " : "") + fmtPlain(st.stage ? st.stage + ": " + st.text : st.text) }), chips);
+  }
+  var GC_FIELD = { saved_in: "Saved in", quality_reviewer_role: "Reviewed by", exceptions_role: "Approved by", rules_must: "What must happen", rules_must_not: "What must not happen", start_point: "Starts when", end_point: "Finished when", process_owner_role: "Process owner" };
+  // A draft's wording (or what it replaces), in a form a person reads: a section's fields, or steps
+  function gcWording(v, cls) {
+    var box = h("div", { class: "gc-words " + cls }), d = docWork();
+    v = v || {};
+    var line = function (x) {
+      if (typeof x === "string") return fmtPlain(x);
+      if (!x || typeof x !== "object") return String(x === null || x === undefined ? "" : x);
+      if (x.after && x.do !== undefined) return trSentence(x, d);
+      if (x.kind === "event" || x.kind === "document") return tgSentence(x);
+      if (x.if !== undefined || x.then !== undefined) return [x.if ? "If " + String(x.if).replace(/^if\s+/i, "") : "", x.then ? "then " + x.then : "", x.escalate_to ? "Escalate to: " + x.escalate_to : "", x.attorney_decides ? "The attorney decides this" : ""].filter(Boolean).join(". ");
+      if (x.label !== undefined || x.url !== undefined) return [x.label, x.url].filter(Boolean).join(": ");
+      return Object.keys(x).filter(function (k) { return k !== "id" && typeof x[k] === "string" && x[k]; }).map(function (k) { return x[k]; }).join(", ");
+    };
+    Object.keys(v).forEach(function (k) {
+      var x = v[k];
+      if (k === "anchor" || x === null || x === undefined || x === "" || x === false || (Array.isArray(x) && !x.length)) return;
+      // The older sentence says what its list says: one of them is enough
+      if ((k === "trigger" && (v.triggers || []).length) || (k === "timing" && ((v.time_rules || []).length || v.no_deadlines)) || k === "timing_rule" || k === "time_rules_recheck_months") return;
+      if (GC_FIELD[k]) box.appendChild(h("p", { class: "gc-f", text: GC_FIELD[k] }));
+      if (k === "steps") { x.forEach(function (st, i) { box.appendChild(gcStepEl(st, x.length > 1 ? i + 1 : 0)); }); return; }
+      if (k === "no_deadlines") { box.appendChild(h("p", { text: TR_NONE })); return; }
+      if (Array.isArray(x)) { box.appendChild(h("ul", null, x.map(function (y) { return h("li", { text: line(y) }); }))); return; }
+      box.appendChild(h("p", { text: line(x) }));
+    });
+    return box;
+  }
+  function gcChatView(area) {
+    var id = lib.pb.playbook.id, g = gcState(), P = lib.pb.playbook, d = docWork(), word = d.type === "workflow" ? "stage" : "step";
+    var mayEdit = function () { return can(3) && g.canEdit !== false && P.status !== "trash" && P.status !== "archived" && !docLocked(P.id); };
+    var top = h("div", { class: "gc-top", id: "gc-top" }), list = h("div", { class: "chat gc-chat", id: "gc-chat" }), chips = h("div", { class: "gc-chiprow", id: "gc-chiprow" });
+    var ta = h("textarea", { "aria-label": "Message about this document", style: "width:100%;min-height:70px" });
+    // A freelancer's note about the document arrives here as the start of a request (step 59)
+    if (lib.chatSeed) { g.typed = lib.chatSeed; lib.chatSeed = ""; }
+    ta.value = g.typed || "";
+    ta.addEventListener("input", function () { g.typed = ta.value; });
+    var status = h("span", { class: "small muted", role: "status" });
+    var auto = h("input", { type: "checkbox" });
+    var ai = chat.ai || {};
+    var mic = ai.voice_on && navigator.mediaDevices && window.MediaRecorder ? h("button", { class: "mic small", type: "button", onclick: function () { toggleMic(mic, ta, status, auto); } }, "● Talk") : null;
+    var btn = h("button", { class: "blue", type: "button" }, "Send");
+    var starters = h("div", { class: "ew-starters gc-starters", id: "ew-starters", role: "group", "aria-label": "Ways to start" });
+    var paint = function () { if (g.paint) g.paint(); };
+    var lastMsg = function () { return g.msgs[g.msgs.length - 1] || null; };
+
+    function send(o) {
+      o = o || {};
+      if (g.busy || !g.loaded) return;
+      var fromBox = o.text === undefined && !o.start, text = o.start ? "" : String(fromBox ? ta.value : o.text).trim();
+      if (!o.start && !text) return;
+      var focus = g.focus, change = g.change;
+      var what = JSON.stringify([text, !!o.start, gcWire(focus), o.action || "", change]);
+      if (g.reqFor !== what) { g.req = newId(); g.reqFor = what; g.attempt = 0; }
+      g.busy = true; g.say = ""; paint();
+      gcSaved(focus).then(function () {
+        if (focus && focus.kind === "step" && !focus.step) throw { reason: "focus_gone" };
+        var p = { id: id, request_id: g.req, focus: gcWire(focus), attempt: g.attempt, lawfecta_once: o.once === true, confirm_no_client_info: o.confirm === true };
+        if (o.start) p.start = true; else p.message = text;
+        if (o.skip) p.skip = true;
+        if (o.action) { p.action = o.action; p.where = o.where || "after"; }
+        if (change) p.draft_id = change;
+        return api.post("/playbooks/chat", p);
+      }).then(function (r) {
+        g.busy = false;
+        if (!r || r.ok === false) { fail(r || {}, o, text); return; }
+        g.req = null; g.reqFor = ""; g.attempt = 0;
+        g.msgs.push({ role: "user", content: text });
+        // The line about the free questions is said once in a chat, quietly
+        var note = r.notice_code === "free_questions_used" && !g.noticed ? r.notice || "" : "";
+        if (note) g.noticed = true;
+        g.msgs.push({ role: "assistant", kind: r.kind, reply: r.reply || "", question: r.question || null, draft: r.draft || null, notice: note });
+        if (r.draft && change) { g.msgs.forEach(function (m) { if (m.draft && m.draft.id === change && m.draft.status === "open") m.draft.status = "replaced"; }); g.change = ""; }
+        g.focus = r.focus && r.focus.kind !== "document" ? r.focus : null;
+        g.left = r.questions_left;
+        if (fromBox) { g.typed = ""; if (g.box) g.box.value = ""; }
+        if (r.kind !== "question") loadUsage(true);
+        paint();
+      }).catch(function (e) { g.busy = false; if (e && e.reason) fail(e, o, text); else { g.say = "Dela AI did not answer. Check your connection and send it again."; paint(); } });
+    }
+    function fail(r, o, text) {
+      var again = function (more) { var n = { text: text, start: o.start, skip: o.skip, action: o.action, where: o.where }; Object.keys(more).forEach(function (k) { n[k] = more[k]; }); if (o.start) delete n.text; send(n); };
+      if (r.reason === "looks_like_client_info" && confirm(ciNote(r, "This may include " + kindsText(r.kinds) + ". Send anyway? Only if it has no client information."))) { again({ confirm: true }); return; }
+      if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta" && confirm(failText(r) + " Use Lawfecta's Dela AI actions this time?")) { g.attempt++; again({ once: true }); return; }
+      g.attempt++;
+      if (r.reason === "focus_gone") { g.focus = null; g.change = ""; g.say = "That part is no longer in the document. The chat is about the whole document again."; }
+      else if (r.reason === "no_credits_left") { if (me.side === "attorney") limitPopup("actions"); g.say = D.errorText("no_credits_left"); }
+      else g.say = failText(r);
+      paint();
+    }
+    // "Add to playbook": what was typed is saved first, then the draft's one part goes in as one new version
+    function add(c) {
+      if (g.acting) return;
+      g.acting = true; c.say = ""; paint();
+      var back = gcHold();
+      (dpOn() && dpDirty() ? dpCommit("") : Promise.resolve()).then(function () { return api.post("/playbooks/chat/apply", { draft_id: c.id }); }).then(function (r) {
+        g.acting = false;
+        if (!r || r.ok === false) {
+          r = r || {};
+          if (r.reason === "changed" || r.reason === "draft_closed") { c.status = r.reason === "changed" ? "stale" : r.status || "stale"; c.say = r.reason === "changed" ? "This part changed since Dela AI wrote the draft." : "This draft can no longer be added."; }
+          else c.say = r.reason === "no_change" ? "Nothing in the document would change." : failText(r);
+          paint(); return;
+        }
+        c.status = "applied"; c.undo_token = r.undo_token; c.applied_version = r.version;
+        gcReload(back, c.target, "Added. Saved as version " + r.version + ". Nothing was approved.");
+      }).catch(function (e) { g.acting = false; paint(); pbFail(e); });
+    }
+    // "Undo": once, and the part goes back as one more version
+    function undo(c) {
+      if (g.acting) return;
+      g.acting = true; c.say = ""; paint();
+      var back = gcHold();
+      (dpOn() && dpDirty() ? dpCommit("") : Promise.resolve()).then(function () { return api.post("/playbooks/chat/undo", { draft_id: c.id, undo_token: c.undo_token }); }).then(function (r) {
+        g.acting = false;
+        if (!r || r.ok === false) {
+          r = r || {};
+          c.say = r.reason === "changed" ? "This part was changed again, so it was not put back. Open \"Versions\" to restore an earlier version." : r.reason === "bad_token" || r.reason === "not_applied" ? "This can no longer be undone here. Open \"Versions\" to restore an earlier version." : failText(r);
+          if (r.reason !== "not_allowed") c.undo_token = "";
+          paint(); return;
+        }
+        c.status = "undone"; c.undo_token = "";
+        gcReload(back, c.target, "Undone. Saved as version " + r.version + ".");
+      }).catch(function (e) { g.acting = false; paint(); pbFail(e); });
+    }
+    function card(c) {
+      var st = c.status || "open", t = c.target || {}, el = h("div", { class: "gc-card " + st, "data-draft": c.id, "data-status": st });
+      var mark = { applied: ["Added", "ready"], undone: ["Undone", "off"], replaced: ["Replaced", "off"], stale: ["Out of date", "held"] }[st];
+      el.appendChild(h("div", { class: "gc-card-h" }, h("b", { class: "gc-note", text: c.note || "Draft" }), mark ? h("span", { class: "badge gc-st " + mark[1], text: mark[0] }) : null));
+      // Which part it is for, when the chip above the message box does not already say so
+      if (t.label && !(g.focus && (g.focus.step ? g.focus.step === t.step : g.focus.section && g.focus.section === t.section))) el.appendChild(h("p", { class: "small muted gc-for", text: t.label }));
+      if (st === "replaced") return el;
+      el.appendChild(gcWording(c.after, "gc-new"));
+      if ((c.assumed || []).length) el.appendChild(h("div", { class: "gc-assumed" }, h("span", { class: "badge held", text: "Dela AI's suggestion" }), h("ul", null, c.assumed.map(function (x) { return h("li", { text: x }); }))));
+      if ((c.confirm || []).length) el.appendChild(h("div", { class: "gc-confirm" }, h("b", { text: "Confirm:" }), h("ul", null, c.confirm.map(function (x) { return h("li", { text: x }); }))));
+      var before = gcWording(c.before, "gc-was");
+      if (before.firstChild) {
+        var sum = h("summary", { class: "gc-old-s", text: g.old[c.id] ? "Hide what it replaces" : "Show what it replaces" });
+        var det = h("details", { class: "gc-old", open: !!g.old[c.id] }, sum, before);
+        det.addEventListener("toggle", function () { g.old[c.id] = det.open; sum.textContent = det.open ? "Hide what it replaces" : "Show what it replaces"; });
+        el.appendChild(det);
+      }
+      var admin = !c.removes_review || lib.pb.role === "administrator";
+      if (c.removes_review && st === "open") el.appendChild(h("p", { class: "small gc-say", text: "This removes an attorney review point." + (admin ? "" : " Only the Library administrator can add it.") }));
+      if (c.say) el.appendChild(h("p", { class: "small gc-say", role: "alert", text: c.say }));
+      if (!mayEdit()) return el;
+      var acts = h("div", { class: "row gc-acts" });
+      if (st === "open") {
+        if (admin) acts.appendChild(h("button", { class: "blue small gc-add", type: "button", disabled: g.acting || g.busy, onclick: function (e) { e.currentTarget.disabled = true; add(c); } }, "Add to playbook"));
+        acts.appendChild(h("button", { class: "ghost small gc-change", type: "button", disabled: g.acting || g.busy, onclick: function () { g.change = c.id; paint(); if (g.box) g.box.focus(); } }, "Change it"));
+      } else if (st === "applied" && c.undo_token) {
+        acts.appendChild(h("button", { class: "ghost small gc-undo", type: "button", disabled: g.acting, onclick: function (e) { e.currentTarget.disabled = true; undo(c); } }, "Undo"));
+      } else if (st === "stale" || st === "expired") {
+        // The same part, written again from the document as it is now
+        acts.appendChild(h("button", { class: "ghost small ai-btn gc-again", type: "button", disabled: g.acting || g.busy, onclick: function () {
+          g.focus = t.kind === "step" ? { kind: "step", step: t.step, label: t.label } : { kind: "section", section: t.section, label: t.label }; g.change = "";
+          send({ text: "Write that draft again for this part as it is now.", skip: true });
+        } }, "Ask Dela AI again"));
+      }
+      if (acts.firstChild) el.appendChild(acts);
+      return el;
+    }
+    function turn(m, last) {
+      if (m.role === "user") return m.content ? h("div", { class: "msg user", text: m.content }) : null;
+      var box = h("div", { class: "msg assistant gc-turn" });
+      if (m.reply) box.appendChild(h("p", { class: "gc-reply", text: m.reply }));
+      var q = m.question && m.question.text ? m.question : null;
+      if (q) {
+        box.appendChild(h("p", { class: "gc-q", text: q.text }));
+        // The answers to click, on the question Dela AI is waiting on. The two that are always there sit apart, quieter.
+        if (last && mayEdit()) {
+          if ((q.choices || []).length) box.appendChild(h("div", { class: "gc-choices", role: "group", "aria-label": "Answers" }, q.choices.map(function (c) {
+            return h("button", { class: "ghost small gc-choice", type: "button", disabled: g.busy, onclick: function () { send({ text: c }); } }, c);
+          })));
+          box.appendChild(h("div", { class: "gc-fixed", role: "group", "aria-label": "Other answers" }, (q.fixed || []).map(function (c) {
+            return h("button", { class: "linkish gc-fix", type: "button", disabled: g.busy, onclick: function () { send({ text: c, skip: c === "Skip the questions" }); } }, c);
+          })));
+        }
+      }
+      if (m.draft) box.appendChild(card(m.draft));
+      if (m.notice) box.appendChild(h("p", { class: "small muted gc-notice", text: m.notice }));
+      if (!box.firstChild) box.appendChild(h("p", { class: "gc-reply", text: "(no answer)" }));
+      return box;
+    }
+    // The ways to start: for the whole document in an empty chat, and for the part the chat is about
+    function starts() {
+      var f = g.focus, m = lastMsg();
+      if (!mayEdit() || g.busy || !g.loaded) return [];
+      if (!f) {
+        if (g.msgs.length) return [];
+        var out = [["Make this more specific"], ["Find what is missing"], ["Add a section"]], fix = reviewOn() ? rvToFix() : [];
+        if (fix.length) out.push(["Fix what the review found", function () { rvAskDela(rvFirst(fix)); }]);
+        return out;
+      }
+      // While Dela AI waits on its question, or a draft waits for "Add to playbook", those are the buttons
+      if (m && m.role === "assistant" && ((m.question && m.question.text) || (m.draft && m.draft.status === "open"))) return [];
+      if (f.kind === "step") return [["Make it more specific"], ["Add what done looks like"], ["Split into smaller " + word + "s", { action: "split_step" }], ["Add a " + word + " after this", { action: "add_step", where: "after" }], ["Who should do this?"]];
+      if (f.kind === "finding" || f.kind === "check") return [];
+      if (f.kind === "section" && (f.section === "steps" || f.section === "stages")) return [["Add a " + word], ["Check the order"], ["Find missing " + word + "s"]];
+      return [["Expand this"], ["Find what is missing"], ["Rewrite in plainer words"]];
+    }
+    function draw() {
+      var shown = g.msgs.filter(function (m) { return !(m.role === "user" && !m.content); }), empty = !shown.length && !g.busy;
+      D.clear(list);
+      list.classList.toggle("empty", empty); area.classList.toggle("ew-empty", empty);
+      if (!g.loaded) list.appendChild(h("p", { class: "small muted", style: "margin:0", role: "status", text: "Loading the chat..." }));
+      else if (empty) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0", text: mayEdit() ? "Ask a question or ask for a change." : "Ask a question about this document." }));
+      g.msgs.forEach(function (m, i) { var el = turn(m, i === g.msgs.length - 1 && !g.busy); if (el) list.appendChild(el); });
+      if (g.busy) list.appendChild(h("div", { class: "msg assistant gc-wait", role: "status", text: "Dela AI is thinking..." }));
+      if (g.say) list.appendChild(h("p", { class: "notice gc-err", id: "gc-say", role: "alert", text: g.say }));
+      // Above the messages: how many free questions are left (only when few), and "New chat"
+      D.clear(top);
+      if (shown.length) {
+        var left = typeof g.left === "number" && g.left <= 3 && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") : "No free questions") + " left in this chat" : "";
+        top.appendChild(h("span", { class: "small muted grow", id: "gc-left", text: left }));
+        if (g.askNew) {
+          top.appendChild(h("span", { class: "small", text: "Clear this chat?" }));
+          top.appendChild(h("button", { class: "linkish gc-new-yes", type: "button", onclick: function () {
+            g.askNew = false;
+            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
+          } }, "Clear it"));
+          top.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { g.askNew = false; paint(); } }, "Keep it"));
+        } else top.appendChild(h("button", { class: "linkish gc-new", type: "button", id: "gc-new", disabled: g.busy || g.acting, onclick: function () { g.askNew = true; paint(); } }, "New chat"));
+      }
+      top.style.display = shown.length ? "" : "none";
+      // Above the message box: what the chat is about, and the draft the next message changes
+      D.clear(chips);
+      if (g.focus) chips.appendChild(h("span", { class: "gc-chip", id: "gc-chip" }, h("span", { class: "gc-chip-t", text: g.focus.label || "One part" }),
+        h("button", { class: "gc-x", type: "button", "aria-label": "Back to the whole document", title: "Back to the whole document", onclick: function () { g.focus = null; g.change = ""; paint(); } }, "x")));
+      if (g.change) chips.appendChild(h("span", { class: "gc-chip gc-chg", id: "gc-chg" }, h("span", { class: "gc-chip-t", text: "Changing the draft" }),
+        h("button", { class: "gc-x", type: "button", "aria-label": "Stop changing the draft", title: "Stop changing the draft", onclick: function () { g.change = ""; paint(); } }, "x")));
+      chips.style.display = chips.firstChild ? "" : "none";
+      ta.placeholder = g.change ? "Say what to change in the draft" : "";
+      D.clear(starters);
+      var ways = starts();
+      ways.forEach(function (x) {
+        starters.appendChild(h("button", { class: "ghost small ew-start", type: "button", onclick: function () {
+          if (g.busy) return;
+          if (typeof x[1] === "function") { x[1](); return; }
+          // The words go in the box and are sent, as a typed message is sent
+          ta.value = x[0]; g.typed = x[0];
+          var o = x[1] || {}; send({ action: o.action, where: o.where });
+        } }, x[0]));
+      });
+      if (ways.length) starters.appendChild(h("p", { class: "small muted gc-cost", id: "gc-cost", text: "Questions are free. Writing a change uses Dela AI actions." }));
+      starters.style.display = ways.length ? "" : "none";
+      btn.disabled = g.busy || !g.loaded;
+      // The newest message is the one in view, and the part the chat is about is marked on the page
+      if (list.isConnected) gcMark();
+      setTimeout(function () { list.scrollTop = list.scrollHeight; gcMark(); }, 0);
+      // A part was just opened with "Work on this with Dela AI": Dela AI speaks first
+      if (g.todo && g.loaded && !g.busy) { var todo = g.todo; g.todo = null; send(todo); }
+    }
+    g.paint = draw; g.box = ta;
+    btn.addEventListener("click", function () { send(); });
+    area.appendChild(top);
+    area.appendChild(list);
+    area.appendChild(h("div", { class: "composer" }, chips, ewOn() ? aiNoticeShort() : aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
+    area.appendChild(starters);
+    draw();
+    if (!g.loaded && !g.loading) {
+      g.loading = true;
+      api.get("/playbooks/chat?id=" + id).then(function (r) {
+        g.loading = false; g.loaded = true;
+        if (r && r.ok && r.guided) {
+          g.msgs = (r.messages || []).map(function (m) { return { role: m.role, content: m.content || "", kind: m.kind, reply: m.role === "assistant" ? m.reply || "" : "", question: m.question || null, draft: m.draft || null, focus: m.focus || null }; });
+          g.left = r.questions_left; g.canEdit = r.can_edit !== false;
+          // The chat goes on where it was: about the part its last message was about
+          var lm = g.msgs[g.msgs.length - 1];
+          if (!g.focus && !g.todo && lm && lm.focus && lm.focus.kind !== "document") g.focus = lm.focus;
+        }
+        paint();
+      }).catch(function () { g.loading = false; g.loaded = true; paint(); });
     }
   }
 
@@ -19370,6 +19752,7 @@
         var r = { id: trId(), after: { kind: "text", text: "", step: "" }, amount: null, unit: "", do: "", who: "", hard: false, source: { name: "", link: "" }, basis: "said" };
         list.push(r); d.no_deadlines = false; ask = ""; changed(); redraw("", cardSel(r.id) + " .tr-after input");
       } }, "+ Add a time rule"));
+      if (gcEdit) box.appendChild(gcAddWith("time rule", "timing", "Timing"));
       if (!list.length) {
         var none = h("input", { type: "checkbox", checked: !!d.no_deadlines, id: "tr-nodl" });
         none.addEventListener("change", function () { d.no_deadlines = none.checked; changed(); redraw("", "#tr-nodl"); });
@@ -19401,6 +19784,7 @@
       var n = i + 1, card = h("div", { class: "dp-dec", "data-i": String(i), role: "group", "aria-label": "Decision " + n });
       var mark = h("span", { class: "badge bad dp-dec-mark", text: "Attorney decides" });
       var head = h("div", { class: "dp-dec-top" }, h("span", { class: "dp-dec-n", text: "Decision " + n }));
+      if (!ro && gcEdit) head.appendChild(gcButton("dp-tb gc-dec-b", "decision " + n, function () { gcOpen({ kind: "decision", ref: String(n), label: "Decision " + n + ": " + gcShort(x.if || x.then) }); }));
       var showMark = function () { if (x.attorney_decides) head.insertBefore(mark, head.children[1] || null); else mark.remove(); };
       card.appendChild(head);
       if (ro) {
@@ -19453,10 +19837,17 @@
     });
     if (ro && !arr.length) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
     if (!ro) box.appendChild(h("button", { class: "ghost small dp-row-add", type: "button", onclick: function () { arr.push(JSON.parse(JSON.stringify(DP_DECISIONS.blank))); lib.dp.focusRow = "decisions"; dpChanged(); } }, "+ Add a decision"));
+    if (!ro && gcEdit) box.appendChild(gcAddWith("decision", "decisions", d.type === "workflow" ? "Decision points" : "Decision points and escalation"));
     return box;
   }
   function dpRowsOf(d, key, spec, ro) { var o = {}; Object.keys(spec).forEach(function (k) { o[k] = spec[k]; }); o.ro = ro; return dpRows(d, key, o); }
-  function dpSec(title, kids, id) { var x = h("section", { class: "dp-sec", id: id || null }, h("h2", { class: "dp-h", text: title })); (kids || []).forEach(function (k) { if (k) x.appendChild(k); }); return x; }
+  function dpSec(title, kids, id) {
+    var x = h("section", { class: "dp-sec", id: id || null }, h("h2", { class: "dp-h", text: title }));
+    // Step 119h (T): a quiet ✦ at the right of the heading opens the chat on this section. It sits beside the heading,
+    // not inside it, so the heading's words stay as they are.
+    if (GC_SEC[title]) { x.setAttribute("data-gc", GC_SEC[title]); if (gcEdit) x.classList.add("gc-sec"); if (gcEdit) x.appendChild(gcButton("gc-sec-b", title, function () { gcOpen(gcSecFocus(GC_SEC[title], title)); })); }
+    (kids || []).forEach(function (k) { if (k) x.appendChild(k); }); return x;
+  }
   function dpPair(label, node) { return h("div", { class: "dp-pair" }, h("span", { class: "dp-pair-l", text: label }), node); }
   function dpImages(d, key, label, ro) {
     d.section_images = d.section_images || {};
@@ -19483,9 +19874,15 @@
     }
     var add = function (at) {
       if (ro) return null;
-      return h("button", { class: "dp-add", type: "button", "data-at": String(at), "aria-label": "Add a " + word + (at < d.steps.length ? " before " + word + " " + (at + 1) : " at the end"), onclick: function () {
+      var plain = h("button", { class: "dp-add", type: "button", "data-at": String(at), "aria-label": "Add a " + word + (at < d.steps.length ? " before " + word + " " + (at + 1) : " at the end"), onclick: function () {
         d.steps.splice(at, 0, { text: "", role: "", raci: {}, attorney_decides: false, basis: "said", images: [] }); s.open = {}; s.focusStep = at; dpStill('.dp-add[data-at="' + at + '"]', dpChanged);
       } }, "+ Add a " + word);
+      // Step 119h (T): the second choice, side by side. Dela AI asks what happens at this point, then writes the step
+      // next to the one before it (the first place of all is before step 1).
+      if (!gcEdit || !d.steps.length) return plain;
+      return h("div", { class: "dp-addrow" }, plain, h("button", { class: "dp-add dp-add-ai", type: "button", "data-at": String(at), "aria-label": "Add a " + word + " with Dela AI" + (at < d.steps.length ? " before " + word + " " + (at + 1) : " at the end"), onclick: function () {
+        gcOpen(gcStepFocus(at ? at - 1 : 0), { start: true, action: "add_step", where: at ? "after" : "before" });
+      } }, "✦ Add a " + word + " with Dela AI"));
     };
     d.steps.forEach(function (st, i) {
       st.images = st.images || [];
@@ -19553,6 +19950,7 @@
         var yes = b === "proposed" ? "Yes, it is right" : "Confirm this " + word;
         basis.appendChild(h("button", { class: "ghost small dp-confirm", type: "button", "aria-label": yes + " (" + word + " " + n + ")", onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, yes));
         basis.appendChild(h("button", { class: "linkish dp-change", type: "button", "aria-label": "Change it (" + word + " " + n + ")", onclick: function () { dpCursorEnd(textEl); } }, "Change it"));
+        if (gcEdit && b === "unknown") basis.appendChild(h("button", { class: "linkish gc-link", type: "button", "aria-label": "Check this " + word + " with Dela AI (" + word + " " + n + ")", onclick: function () { gcOpen(gcStepFocus(i)); } }, "Check this " + word + " with Dela AI"));
       };
       fillBasis();
       // Step 119h (S): one toolbar at the right end of the step's top line, all in one quiet style. "Details" opens in
@@ -19560,6 +19958,7 @@
       var imgB = !ro && slot && imagesOn(d) ? addImageButton(slot, word + " " + n) : null;
       if (imgB) { imgB.className = "dp-tb img-add"; imgB.title = "Add image"; D.clear(imgB); imgB.appendChild(icon("image")); }
       var tools = ro ? null : h("div", { class: "dp-tools", role: "toolbar", "aria-label": "Tools for " + word + " " + n },
+        gcEdit ? gcButton("dp-tb gc-step-b", word + " " + n, function () { gcOpen(gcStepFocus(i)); }) : null,
         h("button", { class: "dp-tb dp-det", type: "button", title: "Details", "aria-expanded": open ? "true" : "false", "aria-label": "Details of " + word + " " + n, onclick: function () { setOpen(!s.open[i]); } }, h("span", { text: "Details" }), h("span", { class: "dp-det-a", "aria-hidden": "true" }, icon("down"))),
         imgB,
         dpMenu("More actions for " + word + " " + n, [
@@ -19624,7 +20023,7 @@
       var a = add(i); if (a) box.appendChild(a);
       box.appendChild(c);
     });
-    var last = add(d.steps.length); if (last) { last.classList.add("end"); box.appendChild(last); }
+    var last = add(d.steps.length); if (last) { last.classList.add("end"); [].forEach.call(last.querySelectorAll(".dp-add"), function (x) { x.classList.add("end"); }); box.appendChild(last); }
     if (!ro && imagesOn(d) && !d.steps.some(function (x) { return (x.images || []).length; })) box.appendChild(h("p", { class: "small muted img-tip", text: "Tip: take a screenshot, click a " + word + ", and paste it. Or drag a picture onto the " + word + "." }));
     return box;
   }
@@ -20063,6 +20462,7 @@
       if (!ro && draft) { var dc = eventCard(draft, shown.length + 1, true); dc.classList.add("draft"); box.appendChild(dc); }
       if (ro && !shown.length) box.appendChild(h("p", { class: "dp-t dp-empty" }));
       if (!ro) box.appendChild(adder());
+      if (!ro && gcEdit && !open) box.appendChild(gcAddWith("trigger", "trigger", "Trigger"));
     }
     draw();
     return box;
@@ -20071,6 +20471,7 @@
   // The document itself, by type, in the order it reads
   function dpPage(d, edit) {
     var ro = !edit, page = h("article", { class: "dp-page" + (ro ? " ro" : ""), "aria-label": "The document" });
+    gcEdit = !!edit && gcCan();
     page.appendChild(dpText(d, "title", "Title", { tag: "h1", ro: ro, cls: "dp-title", ph: "Give this document a title" }));
     var helper = function (key, label, getBody, opts) { return ro ? null : h("div", { class: "dp-helper" }, helperButton(key, label, getBody, opts)); };
     if (d.type === "sop" || d.type === "policy") {
@@ -20512,6 +20913,8 @@
         dpQuality();
         if (lib.questions && lib.questions.length && can(3)) body.appendChild(questionsCard());
       } else pbChatView(body);
+      // Step 119h (T): the mark on the part the chat is about goes when another tab is shown
+      if (e.tab !== "chat") gcMark();
     };
     var bar = h("div", { class: "ew-tabs", role: "tablist", "aria-label": "Ask Dela AI: chat, review and checklist" }, EW_TABS.map(function (t) {
       var n = counts[t[0]];
@@ -21457,6 +21860,14 @@
     go();
   }
   function rvAskDela(f) {
+    // Step 119h, release 4: with the guiding chat on, the chat opens on the finding's part and Dela AI speaks first
+    if (gcCan() && lib.ew) {
+      var gm = /^step-(\d+)$/.exec(f.section || ""), gt = ((lib.pb.review || {}).packet || {}).titles || {}, gst = gm ? (docWork().steps || [])[Number(gm[1]) - 1] : null;
+      var gf = { kind: "finding", ref: String(f.id || ""), text: f.title + (f.question ? " A new person would ask: " + f.question : ""), label: "Review finding: " + gcShort(f.title) };
+      if (gst && gst.id) gf.step = gst.id; else if (GC_SEC[gt[f.section]]) gf.section = GC_SEC[gt[f.section]];
+      gcOpen(gf); rvGo(f.section, true);
+      return;
+    }
     lib.chatSeed = "A new person could not follow this part of the document (" + rvSectionName(f.section) + "): " + f.title + ". They would ask: " + f.question + " Ask me what you need to know, then propose an edit to that part.";
     // Step 119h (I): the chat opens with the finding ready, and the document goes to the finding's section
     if (ewOn() && lib.ew && (lib.ew.ask || lib.ew.drawer === "ask")) { lib.ew.tab = "chat"; dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
@@ -21735,6 +22146,14 @@
   }
   // The item goes to "Chat" as the start of a request, the way a review finding does (rvAskDela)
   function qcAsk(it) {
+    // Step 119h, release 4: with the guiding chat on, the chat opens on the item's part and Dela AI speaks first
+    if (gcCan()) {
+      var t = qcTitle(it), el = qcPlace(it), sec = el && el.closest ? el.closest(".dp-sec") : null, st = el && el.classList.contains("dp-step") ? (docWork().steps || [])[Number(el.getAttribute("data-i"))] : null;
+      var cf = { kind: "check", ref: String(it.id || ""), text: it.label + (it.detail ? ". " + it.detail : ""), label: "Checklist item: " + gcShort(t.title) };
+      if (st && st.id) cf.step = st.id; else if (sec && sec.getAttribute("data-gc")) cf.section = sec.getAttribute("data-gc");
+      gcOpen(cf);
+      return;
+    }
     lib.chatSeed = "The checklist for this document says: " + it.label + ". " + (it.detail || "") + " Ask me what you need to know, then propose an edit that fixes it.";
     lib.ew.tab = "chat"; dpRedraw();
     var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) t.focus();

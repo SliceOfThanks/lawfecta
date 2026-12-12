@@ -90,7 +90,49 @@ const DOC_SOP = {
   steps: [{ text: "Search the party names in Clio.", role: "Paralegal", raci: { Paralegal: "R,A" }, menu_path: "Clio > Contacts > Search" }, { text: "Record the results in the matter notes.", role: "Paralegal", raci: { Paralegal: "R,A" } },
     { text: "Decide whether to accept the matter.", role: "Attorney", raci: { Attorney: "R,A" }, attorney_decides: true }],
 };
+// Step 119h, release 4: the guiding chat beside a document (tests/pw/doc-chat-test.js). The answer follows what the api's
+// message says: a part that was just opened gets a question with two answers to click; "I don't know yet" gets another
+// question; a question about the document gets a plain answer; anything else (an answer, "Skip the questions", an order
+// to write now, "Change it") gets a draft for the part the message names. Someone who cannot edit gets a plain answer.
+function guideAnswer(user: string): unknown {
+  let c = user; try { c = String(JSON.parse(user).content ?? user); } catch { c = user; }
+  const said = c.includes("The member says:\n") ? c.split("The member says:\n").pop()!.trim() : "";
+  const json = (after: string) => { const at = c.indexOf(after); if (at < 0) return {}; try { return JSON.parse(c.slice(at + after.length).split("\n\n")[0]); } catch { return {}; } };
+  const stepId = (/\(step id "([^"]+)"\)/.exec(c) ?? [])[1] ?? "", secKey = (/\(key "([^"]+)"\)/.exec(c) ?? [])[1] ?? "";
+  const label = (/The part to work on is (.+?) \(step id "/.exec(c) ?? [])[1] ?? (/The part to work on is the section "([^"]+)"/.exec(c) ?? [])[1] ?? "This document";
+  const now = c.includes("Write the draft now"), changing = c.includes("wants this draft"), add = /asked to add a step (after|before) this step/.exec(c), split = c.includes("asked to split this step");
+  const item = (/fix this (?:finding of the review|item of the checklist): "([^"]+)"/.exec(c) ?? [])[1] ?? "";
+  if (c.includes("cannot change it")) return { kind: "answer", reply: "The paralegal runs the search, and the attorney decides." };
+  if (c.includes("Speak first.")) {
+    if (add) return { kind: "question", reply: "A new step goes " + add[1] + " " + label + ".", question: "What happens at this point?", choices: ["The paralegal tells the attorney", "The result is saved"] };
+    if (item) return { kind: "question", reply: "This is about: " + item.slice(0, 80), question: "Who approves this?", choices: ["The attorney", "The office manager"] };
+    return { kind: "question", reply: label.replace(/[.\s]+$/, "") + " does not say where this is done.", question: "Which screen do you open?", choices: ["The Trust tab", "The Billing tab"] };
+  }
+  if (said === "I don't know yet") return { kind: "question", reply: "That is fine.", question: "Who gets the result next?", choices: ["The attorney", "The office manager"] };
+  if (!now && said.endsWith("?")) return { kind: "answer", reply: "The paralegal runs the search, and the attorney decides." };
+  const more = now ? { assumed: ["The search is run in Clio."], confirm: ["Check the name of the tab in Clio."] } : {};
+  if (stepId) {
+    const cur = json("It reads now:\n") as Record<string, any>, text = String(cur.text ?? "").replace(/[.\s]+$/, "");
+    if (add) return { kind: "draft", reply: "I suggest one new step.", draft: { step_id: stepId, action: "add_" + add[1], steps: [{ text: "Tell the attorney the search is done.", role: "Paralegal", handoff: "The attorney gets the result" }], note: "Add a step", ...more } };
+    if (split) return { kind: "draft", reply: "I suggest two smaller steps.", draft: { step_id: stepId, action: "split", steps: [{ ...cur, text: text + ", first part." }, { text: "Finish it and save the result.", role: cur.role }], note: "Split the step", ...more } };
+    return { kind: "draft", reply: "I suggest saying where this is done.", draft: { step_id: stepId, action: "replace", step: { ...cur, text: text + " on the Trust tab" + (changing ? ", then print the result" : "") + ".", system: "Clio", menu_path: "Clio > Trust", handoff: "The attorney gets the result" },
+      note: changing ? "Say where it is done, and print it" : "Say where it is done", ...more } };
+  }
+  const doc = json("as JSON:\n") as Record<string, any>;
+  const key = secKey || (said.startsWith("You choose for me") || now ? "purpose" : "");
+  if (!key) return { kind: "question", reply: "I can look for what is missing.", question: "Which part should I look at?", choices: [], ask_part: true };
+  const old = secKey ? json("It holds now:\n") as Record<string, any> : doc;
+  const values: Record<string, unknown> = ["before_you_start", "quality_check", "situations", "principles", "fallbacks", "hard_limits", "rules_must"].includes(key) ? { [key]: [...(old[key] ?? []), "A second person checks the result"] }
+    : key === "decisions" ? { decisions: [...(old.decisions ?? []), { if: "the client is under 18", then: "Ask the attorney before going on.", escalate_to: "Attorney", attorney_decides: false }] }
+    : key === "timing" ? { time_rules: [...(old.time_rules ?? []), { after: { kind: "text", text: "the request arrives" }, amount: 2, unit: "business_days", do: "Finish the conflict check", who: "Paralegal", hard: false }] }
+    : key === "trigger" ? { triggers: [...(old.triggers ?? []), { kind: "event", text: "A current client asks about a new matter." }] }
+    : key === "steps" ? { steps: [...(old.steps ?? []), { text: "File the result in the matter.", role: "Paralegal" }] }
+    : key === "done_when" ? { done_when: String(old.done_when ?? "").replace(/[.\s]+$/, "") + ", and the attorney was told.", saved_in: old.saved_in ?? "" }
+    : { [key]: String(old[key] ?? "").replace(/[.\s]+$/, "") + (changing ? ", for every office" : "") + ", including walk-in clients." };
+  return { kind: "draft", reply: "I suggest this wording.", draft: { section: key, values, note: changing ? "Clearer wording, for every office" : "Clearer wording", ...more } };
+}
 function documentAnswer(system: string, user = ""): unknown {
+  if (system.includes("in a chat beside the document")) return guideAnswer(user);
   // Step 121: the independent reviewer. The answer is built from the packet it was sent: a document that names who approves
   // is ready; otherwise two real findings and one with a made-up quote, which must never reach the screen.
   if (system.includes('independent "Can someone new follow this?" reviewer')) {
