@@ -132,7 +132,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
         over: !!(top && top.closest("#ew-ask")) && !!(low && low.closest("#ew-ask")), tabs: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent).join("|"), lock: document.documentElement.classList.contains("dela-ew-lock"), flow: getComputedStyle(document.documentElement).overflowY, focus: (r.activeElement || {}).textContent };
     });
     ok(st.l === 0 && st.t === 0 && st.w === st.vw && st.h >= st.vh - 1 && st.over, "\"Ask Dela AI\" opens a sheet that covers the screen: " + JSON.stringify(st));
-    ok(st.sendT > 0 && st.sendB <= st.vh && st.tabs === "Chat|AI review|Checklist", "the sheet keeps the tabs, and \"Send\" is on the screen (an empty chat has its message box near the top): " + JSON.stringify([st.sendT, st.sendB, st.vh, st.tabs]));
+    ok(st.sendT > 0 && st.sendB <= st.vh && st.tabs === "Chat|AI review|Checklist|Delegate", "the sheet keeps the tabs, and \"Send\" is on the screen (an empty chat has its message box near the top): " + JSON.stringify([st.sendT, st.sendB, st.vh, st.tabs]));
     ok(st.closeT < 40 && st.closeR > st.vw - 40 && st.focus === "Close", "\"Close\" is at the top right of the sheet, and the keyboard starts there");
     ok(st.lock && st.flow === "hidden" && await fits(p), "the page behind the sheet does not scroll");
     await dela(p).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Who sends the closing letter?");
@@ -158,17 +158,20 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       return { outline: !!r.querySelector("#ew-outline"), top: Math.round(hd.top), bar: Math.round(tb.bottom), dock: Math.round(dk.top), lock: document.documentElement.classList.contains("dela-ew-lock"), focus: (r.activeElement || {}).textContent }; });
     ok(!st.outline && !st.lock && st.top >= st.bar - 1 && st.top < st.dock - 20 && st.focus === "Timing" && await fits(p), "a tap on \"Timing\" closes the sheet and shows that heading, under the formatting bar: " + JSON.stringify(st));
 
-    // ---------- "Delegate" is in "More" on a phone ----------
+    // ---------- "Post a Flex Gig" is in "More" on a phone, and opens the sheet on the "Delegate" tab ----------
     await p.evaluate(() => window.scrollTo(0, 0));
     st = await inShadow(p, (r) => ({ head: !!r.querySelector("#ew-head #dp-open-delegate"), menu: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent) }));
-    ok(!st.head && st.menu[0] === "Delegate", "on a phone \"Delegate\" is not in the header: it is the first choice in \"More\": " + st.menu.slice(0, 3).join("|"));
+    ok(!st.head && st.menu[0] === "Post a Flex Gig" && st.menu.indexOf("Delegate") < 0, "on a phone \"Post a Flex Gig\" is not in the header: it is the first choice in \"More\": " + st.menu.slice(0, 3).join("|"));
     await dela(p).locator("#ew-more").click();
     await dela(p).locator("#ew-more-delegate").click();
     await p.waitForTimeout(400);
-    st = await inShadow(p, (r) => { const pn = r.querySelector("#dp-panel"); return { panel: pn ? pn.getAttribute("aria-label") : "", top: pn ? Math.round(pn.getBoundingClientRect().top) : -1, vh: window.innerHeight }; });
-    ok(st.panel === "Delegate this document" && st.top >= 0 && st.top < st.vh - 80 && await fits(p), "\"Delegate\" in \"More\" opens the Delegate panel and brings it into view: " + JSON.stringify(st));
-    await dela(p).locator("#ew-more").click();
-    await dela(p).locator("#ew-more-delegate").click();
+    st = await inShadow(p, (r) => { const a = r.querySelector("#ew-ask"), t = r.querySelector("#ew-tab-delegate"), b = a ? a.getBoundingClientRect() : null, bar = a ? a.querySelector(".ew-tabs") : null;
+      return { sheet: !!a && Math.round(b.width) >= window.innerWidth - 2 && Math.round(b.top) <= 1, on: t ? t.getAttribute("aria-selected") : "", body: !!r.querySelector("#ew-askbody #ew-delegate"), panel: !!r.querySelector("#dp-panel"), tabsFit: !!bar && bar.scrollWidth <= bar.clientWidth + 1,
+        tabs: a ? [].map.call(a.querySelectorAll(".ew-tab"), (x) => x.firstChild.textContent).join("|") : "" }; });
+    ok(st.sheet && st.on === "true" && st.body && !st.panel && st.tabs === "Chat|AI review|Checklist|Delegate" && await fits(p), "\"Post a Flex Gig\" in \"More\" opens the \"Ask Dela AI\" sheet on the \"Delegate\" tab, not a panel: " + JSON.stringify(st));
+    ok(st.tabsFit, "the four tabs fit a phone's width");
+    await p.screenshot({ path: path.join(SHOTS, "phone-delegate-tab.png") });
+    await dela(p).locator("#ew-ask .ew-close").click();
     await s.ctx.close();
 
     // ---------- The plan banner and the "Support" side tab: off the document page, back everywhere else ----------
@@ -203,7 +206,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await docReady(p);
     st = await layout(p);
     ok(st.grid === "ew-grid o a" && st.outline && st.ask && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false" && !st.dock, "on a wide screen a document opens with \"Outline\" and \"Ask Dela AI\" both on: " + st.pressed);
-    ok(await inShadow(p, (r) => !!r.querySelector("#ew-head #dp-open-delegate") && !r.querySelector("#ew-more-delegate") && r.querySelector("#ew-head #dp-open-delegate").textContent === "Delegate"), "on a wide screen \"Delegate\" is in the header, not in \"More\"");
+    ok(await inShadow(p, (r) => !!r.querySelector("#ew-head #dp-open-delegate") && !r.querySelector("#ew-more-delegate") && r.querySelector("#ew-head #dp-open-delegate").textContent === "Post a Flex Gig"), "on a wide screen \"Post a Flex Gig\" is in the header, not in \"More\"");
     await dela(p).locator("#ew-t-outline").click();
     st = await layout(p);
     ok(st.grid === "ew-grid a" && !st.outline && st.ask && await p.evaluate(() => localStorage.getItem("dela_editor_layout3")) === "{\"outline\":false,\"ask\":true,\"tablet\":\"\",\"fold\":false,\"askW\":0}", "\"Outline\" turns the outline off and the browser remembers it");
@@ -308,7 +311,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       await dela(p).locator("#ew-ask #rv-num").waitFor({ timeout: 15000 });
       st = await inShadow(p, (r) => { const send = [].find.call(r.querySelectorAll("#ew-askbody .composer button"), (b) => b.textContent === "Send").getBoundingClientRect(), pane = r.querySelector("#ew-ask");
         return { num: r.querySelector("#rv-num").textContent, sendB: Math.round(send.bottom), vh: window.innerHeight, bg: getComputedStyle(pane).backgroundColor, tabs: r.querySelectorAll("#ew-ask [role=tab]").length }; });
-      ok(st.num === words.split(" \u00b7 ")[1] + "/100" && st.tabs === 3 && st.sendB <= st.vh && st.bg !== "rgb(255, 255, 255)", "the sheet holds the score card, the tabs and \"Send\" on the screen, dark in the dark look: " + JSON.stringify(st));
+      ok(st.num === words.split(" \u00b7 ")[1] + "/100" && st.tabs === 4 && st.sendB <= st.vh && st.bg !== "rgb(255, 255, 255)", "the sheet holds the score card, the tabs and \"Send\" on the screen, dark in the dark look: " + JSON.stringify(st));
       await dela(p).locator("#ew-ask .ew-close").click();
       await dela(p).locator("#ew-t-outline").click();
       st = await inShadow(p, (r) => { const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; const on = getComputedStyle(r.querySelector("#ew-outline .ew-link.on")); return { bg: lum(on.backgroundColor), ink: lum(on.color), sheet: lum(getComputedStyle(r.querySelector("#ew-outline")).backgroundColor) }; });

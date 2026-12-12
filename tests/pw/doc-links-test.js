@@ -267,10 +267,26 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
     gn = await group(p, "next");
     ok(starts && starts.text === "This document starts: " + A.title + " (when step 6 is done)" && starts.href.includes("pb=" + A.id), "the document the trigger points at says what it starts: " + JSON.stringify(starts));
     ok(gn.rows.length === 1 && gn.rows[0].doc === A.id && gn.rows[0].from === "From " + A.title && !gn.rows[0].remove, "and lists it under \"Comes next\", marked as coming from that document");
+    // Plan section Z: the step itself carries a small mark, "Starts: <title>", a link that opens in a new tab
+    const marks = () => inShadow(p, (r) => [].map.call(r.querySelectorAll(".dp-step .dp-starts"), (x) => { const a = x.querySelector("a"); return { step: Number(x.closest(".dp-step").getAttribute("data-i")) + 1, text: x.textContent, href: a.href, target: a.target, size: parseFloat(getComputedStyle(x).fontSize) }; }));
+    let mk = await marks();
+    ok(mk.length === 1 && mk[0].step === 6 && mk[0].text === "Starts: " + A.title && mk[0].href.includes("tab=library") && mk[0].href.includes("pb=" + A.id) && mk[0].target === "_blank" && mk[0].size < 14,
+      "step 6 of the other document carries the small mark \"Starts: " + A.title + "\", a link in a new tab, and no other step does: " + JSON.stringify(mk));
+    await shot("09-starts-mark-wide-light", '.dp-step[data-i="5"]');
+    // It is tied to the step, so it goes with the step when the step is moved on the page
+    const moveStep = async (n, way) => { await dela(p).getByRole("button", { name: "More actions for step " + n, exact: true }).click(); await dela(p).getByRole("menuitem", { name: way, exact: true }).click(); await p.waitForTimeout(300); };
+    await moveStep(6, "Move up");
+    mk = await marks();
+    ok(mk.length === 1 && mk[0].step === 5 && await inShadow(p, (r) => r.querySelector('.dp-step[data-i="4"] .dp-step-text').textContent) === "Send the final invoice.", "after \"Move up\" the mark is on step 5, with its step: " + JSON.stringify(mk.map((x) => x.step)));
+    await moveStep(5, "Move down");
+    ok((await marks())[0].step === 6, "and back on step 6 after \"Move down\"");
 
     // ---------- The other document changes ----------
     const cb = (await saved(C.id)).body;
     await newVersion(C.id, { ...cb, steps: [billSteps[5], billSteps[0], billSteps[1], billSteps[2], billSteps[3], billSteps[4]] });
+    await reopen(C);
+    mk = await marks();
+    ok(mk.length === 1 && mk[0].step === 1 && mk[0].text === "Starts: " + A.title, "after the step is moved to the top and saved, the mark is on step 1: " + JSON.stringify(mk.map((x) => x.step)));
     await reopen(A);
     tg = await triggers(p);
     ok(tg[1].text === "When step 1, Send the final invoice, of " + name + " is done." && tg[1].value === "b6", "after the step is moved in the other document, the trigger still names it, with its new number: " + tg[1].text);
@@ -345,6 +361,12 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
         await shot("03-related-phone-" + theme, "#dp-related"); await shot("04-trigger-phone-" + theme, "#dp-triggers");
       }
     }
+    // The mark shows to someone who only reads, too (an archived document reads only)
+    await sql(`update playbooks set status = 'archived' where id = '${C.id}'; select 1`);
+    await reopen(C);
+    mk = await marks();
+    ok(await inShadow(p, (r) => r.querySelector(".dp-page").classList.contains("ro")) && mk.length === 1 && mk[0].step === 2 && mk[0].text === "Starts: " + A.title, "in the reading view step 2 carries the mark: " + JSON.stringify(mk));
+    await sql(`update playbooks set status = 'draft' where id = '${C.id}'; select 1`);
     // An archived document reads only
     await sql(`update playbooks set status = 'archived' where id = '${A.id}'; select 1`);
     await reopen(A);
