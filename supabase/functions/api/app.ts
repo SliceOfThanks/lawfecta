@@ -30,7 +30,7 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, readAsk, readBuild, readPlan, settleBuild, stepsIndex, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, readPlan, settleBuild, steadyBuild, stepsIndex, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -51,7 +51,7 @@ import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
-import { aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { keepUnshown, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
@@ -827,7 +827,13 @@ async function aiSend(ctx: Ctx) {
     const system = systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
       + (talk ? "\n\n" + BUILD_FORMAT : "");
-    let r = await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
+    // Check of 2026-12-12: what the card showed after Dela AI's last answer in this chat, read from the chat's own record
+    const prevBuild = talk && ctx.body.chat_id ? await rpc<Record<string, any>>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id })
+      .then((c) => ((c?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta?.build).filter((b) => b && typeof b === "object" && b.title).pop() ?? null).catch(() => null) : null;
+    // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
+    // nothing. No AI call is made, and it uses no Dela AI action.
+    const now = !!prevBuild && wantsNow(content);
+    let r = now ? { text: NOW_REPLY, model, input_tokens: 0, output_tokens: 0 } as Awaited<ReturnType<typeof chat>> : await chat(f(ctx), k.provider, k.plainKey, model, system, msgs);
     r.text = plainText(r.text);
     // Step 118a fix (check of 2026-12-11): the real model left the PLAYBOOK line out of its first answer, so the card
     // came late and the question was charged. When the member's words in this chat ask for a playbook, an answer without the line is asked for once more. The second try is never charged; if it fails
@@ -835,7 +841,7 @@ async function aiSend(ctx: Ctx) {
     // Whether this chat is building a playbook is decided here, from the member's own earlier messages, never from
     // what the browser says (AI review issue 58).
     const building = wantsPlaybook(content) || history.some((m) => m.role === "user" && wantsPlaybook(String(m.content ?? "")));
-    if (talk && !readBuild(r.text).build && building) {
+    if (talk && !now && !readBuild(r.text).build && building) {
       const sum = (a: unknown, b: unknown) => (Number(a) || 0) + (Number(b) || 0);
       try {
         const again = await chat(f(ctx), k.provider, k.plainKey, model, system, [...msgs, { role: "assistant", content: r.text || "(no answer)" }, { role: "user", content: BUILD_REMINDER }]);
@@ -856,9 +862,11 @@ async function aiSend(ctx: Ctx) {
     const built = workspace ? readBuild(plan.text) : { text: plan.text, build: null };
     let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
     // While building, the answer ends with exactly one question (or none, when the playbook is ready)
-    if (talk && built.build) asked = settleBuild(asked.text, built.build, asked.ask);
+    // The card stays steady: a part Dela AI had earlier in this chat is kept (check of 2026-12-12)
+    const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build) : null) : null;
+    if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
-    const build = talk ? built.build : null;
+    const build = steady;
     // A question DELA asks to complete the playbook does not count as a DELA action (Stacey 2026-12-11: "all as
     // suggested", question 5), up to the settings per chat and per month. Writing the playbook counts as before.
     // AI review issue 50: only a short answer can be a free question (so a full answer never passes as one), and the
@@ -867,6 +875,8 @@ async function aiSend(ctx: Ctx) {
     if (build && asked.ask && route.source === "lawfecta" && k.reservation && r.text.length <= (Number(await setting(ctx, "ai.conversation.free_question_max_chars", "0")) || 0)) {
       free = await rpc<boolean>(ctx, "dela_ai_free_question_claim", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id, p_request: requestId }).catch(() => false) === true;
     }
+    // Pointing at the button made no AI call, so it is never charged
+    if (now && k.reservation) free = true;
     const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
@@ -2065,12 +2075,16 @@ async function pbChat(ctx: Ctx) {
   if (!cur?.ok) return json(ctx, cur);
   if (isDoc(cur.body)) {
     const db = normalizeDoc(cur.body);
-    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(withoutImages(db)) + "\n\nThe member says:\n" + message }], await pbCredits(ctx));
+    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(withoutImages(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
     if (!ai2.ok) return json(ctx, ai2);
     const j2 = readJson(ai2.text);
     const reply2 = plainText(String(j2?.reply ?? "").slice(0, 6000) || (j2 ? "" : ai2.text.slice(0, 6000)));
-    const ch = j2?.change && typeof j2.change === "object" ? carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type })) : null;
+    // A part this type of document has no section for stays as it is (check of 2026-12-12)
+    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type }))) : null;
     if (!ch || dela_rank(cur.role) < 3) return json(ctx, { ok: true, reply: reply2 || "(no answer)", source: ai2.source, suggestion_id: null });
+    // Nothing a person can see would change: no suggestion is made, and the answer says which sections there are
+    if (JSON.stringify(withoutImages(ch)) === JSON.stringify(withoutImages(db))) return json(ctx, { ok: true, source: ai2.source, suggestion_id: null,
+      reply: "I did not prepare a suggestion: that change is for a part this document does not have. Its sections are: " + sectionNames(db.type).join(", ") + ". Tell me which of these to change." });
     const rr = docRemovesReview(db, ch);
     const r2 = await rpc<Record<string, any>>(ctx, "dela_pb_suggest", { p: { person_id: s.person_id, id, kind: "ai", base_version: cur.playbook.version, proposed: ch, note: str(j2?.note, 200) || message.slice(0, 200), removes_review: rr } });
     return json(ctx, { ok: true, reply: reply2 || "I prepared a change for you to review.", source: ai2.source, suggestion_id: r2?.suggestion_id ?? null, removes_review: rr });

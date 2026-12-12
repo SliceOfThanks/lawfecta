@@ -23,6 +23,25 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-12 · Version step 119c, second fixes · A steadier playbook card, "Generate playbook now" on request, and suggested edits that always have a place
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: Three faults found in the check of 2026-12-12 are fixed. The card "Your playbook so far" no longer loses parts Dela AI already had. When you tell Dela AI to skip the questions, it points you to "Generate playbook now" and stops asking. And a suggested edit from Dela AI now always changes a section the document really has, so it shows in the document.
+
+What is new:
+- The card "Your playbook so far" stays steady (Ask Dela AI, https://www.lawfecta.co/dela?tab=delegate). Once a part says "Dela AI has this", it keeps saying so for the rest of the chat. Before, the count could go from "4 of 8" to "3 of 4" to "2 of 5" in one conversation. Only four parts can ever say "Does not apply": the tools, the deadlines or time targets, what the attorney decides, and what goes wrong today. What starts the work, its steps, who does it and what done looks like always count.
+- Asking for the playbook now. In a conversation that is building a playbook, type that you want it now (for example "Skip the questions and write the playbook now"). Dela AI answers: Click "Generate playbook now" under this message. It asks nothing more and does not repeat its last question. This answer does not count as a Dela AI action.
+- Suggested edits fit the document's own sections (Library, https://www.lawfecta.co/dela?tab=library, open a document, then "Ask Dela AI" at the right, tab "Chat"). Each kind of document has its own sections: a Workflow has "Name and process owner", "Start and end points" and so on, and no "Purpose". Dela AI is now told which sections the open document has and changes only those, so the suggestion shows under its section with "Accept" and "Reject". If you ask for a change to a part the document does not have, Dela AI prepares no suggestion and lists the sections you can name.
+- An older suggestion with no section can be cleared in the document. A suggestion that changes a part this kind of document does not show now has a card above the first section, with "Accept" and "Reject" and a line that says why it is there. Before, it showed on the "Review" tab only.
+
+Things to know:
+- Nothing changed in who may accept a suggestion, in approval, or in what counts as a Dela AI action when the playbook is written.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The platform fee is unchanged: 5% on every plan.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" and "Work on a document with the outline and Ask Dela AI beside it" (Help, https://www.lawfecta.co/dela?tab=help). Their wording is brought up to date with the next release of the document editor.
+
 ## 2026-12-12 · Version step 119c, with fixes to step 118a · Suggested edits beside the section they change, and a steadier conversation with Dela AI
 For: attorneys
 Where: Live (www.lawfecta.co). Both parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.

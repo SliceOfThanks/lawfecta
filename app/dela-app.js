@@ -19309,18 +19309,22 @@
       // The rows of this suggestion, grouped by the section they sit in (two parts can share one section)
       var groups = [];
       sgRows(sg).forEach(function (row) {
-        var sec = find(row.key); if (!sec) return;
+        // A part this kind of document has no section for: its card sits above the first section, so it can be
+        // seen and cleared from the document (check of 2026-12-12)
+        var sec = find(row.key) || ewLoose(page);
         var g = groups.filter(function (x) { return x.sec === sec; })[0];
         if (!g) { g = { sec: sec, rows: [] }; groups.push(g); }
         g.rows.push(row);
       });
       groups.forEach(function (g, i) {
-        var name = (g.sec.querySelector(".dp-h") || {}).textContent || "this section";
-        g.sec.setAttribute("data-sg", "1");
+        var loose = g.sec.id === "ew-sg-loose";
+        var name = loose ? "a part this document does not show" : (g.sec.querySelector(".dp-h") || {}).textContent || "this section";
+        if (!loose) g.sec.setAttribute("data-sg", "1");
         g.sec.appendChild(h("div", { class: "ew-sg", id: "ew-sg-" + sg.id + "-" + i, role: "group", "aria-label": "Suggested edit to " + name },
           h("div", { class: "ew-sg-top" }, icon("sparkles"), h("b", { class: "ew-sg-h", text: sg.kind === "ai" ? "Dela AI suggested edit" : "Suggested edit from " + sg.by }),
             groups.length > 1 ? h("span", { class: "badge", text: "Part of one suggestion (" + groups.length + " sections)" }) : null),
           sg.note ? h("p", { class: "ew-sg-note", text: sg.note }) : null,
+          loose ? h("p", { class: "small", style: "margin:4px 0 0", text: "This suggestion changes a part that this kind of document does not show as a section. Click \"Reject\" to clear it, then ask Dela AI again and name one of the sections in the outline." }) : null,
           h("div", { class: "small muted", text: (sg.kind === "ai" ? "Asked for by " + sg.by : sg.by) + ", " + D.dateTime(sg.at) + (sg.removes_review ? ". It removes an attorney decision, so only the administrator can accept it." : "") }),
           sgOld(sg) ? h("p", { class: "small", style: "margin:6px 0 0", text: sgOldText(sg) }) : null,
           docDiffView(sg, null, g.rows),
@@ -19331,6 +19335,11 @@
             : h("p", { class: "small muted", style: "margin:6px 0 0", text: "An editor or the Library administrator decides suggested edits." })));
       });
     });
+  }
+  function ewLoose(page) {
+    var box = page.querySelector("#ew-sg-loose");
+    if (!box) { box = h("div", { id: "ew-sg-loose" }); var first = page.querySelector(".dp-sec"); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else page.appendChild(box); }
+    return box;
   }
   // Opens the "Review" tab of Ask Dela AI, at one suggestion
   function ewShowReview(id) {

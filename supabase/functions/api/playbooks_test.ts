@@ -1,7 +1,8 @@
 // Step 2 API tests: build a playbook with the AI, fill it in, chat changes as suggestions, comments, exports, team, Scribe import.
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
-import { BUILD_PARTS, BUILD_QUESTIONS, readBuild, settleBuild, wantsPlaybook } from "./lib/ai/ask.ts";
+import { BUILD_PARTS, BUILD_QUESTIONS, NOW_REPLY, readBuild, settleBuild, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
+import { keepUnshown, sectionNames } from "./lib/documents/model.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
@@ -57,6 +58,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
       }
       if (user.includes("our intake playbook") || user.includes("no line twice")) return Response.json({ model: body.model, choices: [{ message: { content: "You take the call and open the matter in Clio. Who answers the call? Who answers the phone first?" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       // The second answer of the check: parts are missing, two things "to check" are named, and nothing is asked
+      if (user.includes("fewer parts")) return Response.json({ model: body.model, choices: [{ message: { content: "The attorney approves the letter.\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, attorney | NA: timing, done | OFFER: none | READY: no\nQUESTION: What goes wrong today?" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       if (user.includes("still checking")) return Response.json({ model: body.model, choices: [{ message: { content: "I can build this now. I would still check the deadlines and what goes wrong today.\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, steps, roles, tools, attorney | NA: done | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       // Step 118a: building a playbook. The answer says what DELA has so far in one PLAYBOOK line.
       if (user.includes("write down how we")) return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | SOP | HAVE: trigger, Steps, made up, tools | OFFER: record, screenshots, fax\nPLAYBOOK: A second line | sop | HAVE: done\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
@@ -861,7 +863,8 @@ Deno.test("step 118a fix: the first answer builds the playbook and its question 
   assertEquals((await used()) - u0, 0, "the first clarifying question uses no Dela AI action");
   // Check steps 8 and 10: parts are missing and the answer asks nothing. The question for the first missing part that fits is added, free.
   const s2 = await call("POST", "/ai/chat/send", owner.token, { content: "Reception answers. I am still checking the rest.", request_id: "c118f-2", chat_id: r.body.chat_id });
-  assertEquals([s2.body.ask, s2.body.reply.meta.free, s2.body.reply.meta.build.na], [{ question: BUILD_QUESTIONS.timing, choices: [] }, true, ["done"]], JSON.stringify(s2.body));
+  assertEquals([s2.body.ask, s2.body.reply.meta.free, s2.body.reply.meta.build.na], [{ question: BUILD_QUESTIONS.timing, choices: [] }, true, []], JSON.stringify(s2.body));
+  assertEquals(s2.body.reply.meta.build.missing, ["timing", "done", "problems"], "how the work ends always applies: it cannot be left out as not fitting");
   assert(s2.body.reply.content.endsWith(BUILD_QUESTIONS.timing));
   assertEquals((await used()) - u0, 0, "two questions, no Dela AI action used");
   // The second try also has no line: the first answer stands as written and counts as one action, once
@@ -881,7 +884,32 @@ Deno.test("step 118a fix: the first answer builds the playbook and its question 
   await call("POST", "/ai/chat/send", owner.token, { content: "And then what, no line twice.", request_id: "c118f-6", chat_id: r.body.chat_id });
   assertEquals(sent.length - n4, 2);
   assertEquals((await pool.query("select input_tokens from ai_usage where person_id = $1 order by id desc limit 1", [owner.id])).rows[0].input_tokens, 200, "the second try's tokens are recorded, also when its answer is not used");
+  // Check of 2026-12-12, step 7: the card stays steady. A later answer that names fewer parts keeps the earlier ones.
+  const s7 = await call("POST", "/ai/chat/send", owner.token, { content: "The attorney approves the letter, fewer parts.", request_id: "c118g-1", chat_id: r.body.chat_id });
+  assertEquals([s7.body.reply.meta.build.have, s7.body.reply.meta.build.na], [["trigger", "steps", "roles", "tools", "attorney"], ["timing"]], JSON.stringify(s7.body.reply.meta));
+  // Check of 2026-12-12, step 9: asked to skip the questions, Dela AI points at the button, asks nothing, calls no AI and uses no action
+  const n5 = sent.length, u5 = await used();
+  const s9 = await call("POST", "/ai/chat/send", owner.token, { content: "Skip the questions and write the whole playbook here in the chat right now.", request_id: "c118g-2", chat_id: r.body.chat_id });
+  assertEquals([s9.body.ok, s9.body.reply.content, s9.body.ask, sent.length - n5, (await used()) - u5], [true, NOW_REPLY, null, 0, 0], JSON.stringify(s9.body));
+  assertEquals(s9.body.reply.meta.build.have, ["trigger", "steps", "roles", "tools", "attorney"], "the card keeps what Dela AI has");
+  // In a chat with no playbook started, the same words go to the AI as any message does
+  const n6 = sent.length;
+  await call("POST", "/ai/chat/send", owner.token, { content: "Skip the questions, what is a retainer?", request_id: "c118g-3" });
+  assertEquals(sent.length - n6, 1);
   await pool.query("update feature_switches set state = 'off' where key = 'dela_conversation'");
+});
+
+Deno.test("check of 2026-12-12: the member's words that ask for the playbook now, a steady card, and parts a document type does not show", () => {
+  for (const t of ["Skip the questions and write the whole playbook here in the chat right now.", "No more questions please", "just write it", "Generate the playbook now", "Write the SOP now", "stop asking me questions"]) assert(wantsNow(t), t);
+  for (const t of ["The paralegal writes the letter now.", "What questions do clients ask?", "We generate the invoice, then the attorney signs."]) assert(!wantsNow(t), t);
+  const b = readBuild("x\n\nPLAYBOOK: T | sop | HAVE: steps | NA: trigger, done, timing, tools | OFFER: none | READY: no").build!;
+  const st = steadyBuild({ have: ["trigger", "tools", "attorney"] }, b);
+  assertEquals([st.have, st.na, st.missing], [["trigger", "steps", "tools", "attorney"], ["timing"], ["roles", "done", "problems"]]);
+  assertEquals(steadyBuild(null, b).na, ["tools", "timing"]);
+  // A Workflow has no Purpose section: a proposed change to it is dropped, and a shown part is kept
+  const wf = { type: "workflow", purpose: "old", start_point: "a", process_owner_role: "Attorney" };
+  assertEquals(keepUnshown(wf, { ...wf, purpose: "new", start_point: "b" }), { type: "workflow", purpose: "old", start_point: "b", process_owner_role: "Attorney" });
+  assert(sectionNames("workflow").includes("Name and process owner") && !sectionNames("sop").includes("Change log"));
 });
 
 Deno.test("teardown", async () => {

@@ -147,7 +147,7 @@ export const BUILD_FORMAT = `While building a playbook, every answer ends with t
 PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | READY: yes or no
 QUESTION: the one question
 CHOICES: first short answer | second short answer
-Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
+Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. NA is rare: name a part there only when the member said it does not apply, or the work plainly cannot have it. A part you have not asked about yet is not NA, and a part you already have never leaves HAVE. READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
 Example of one whole answer:
 You close a matter by checking the trust balance and then sending the closing letter from Clio.
 
@@ -175,6 +175,27 @@ export const BUILD_REMINDER = "Your last answer left out the PLAYBOOK line. If t
 // The member's own words say they want a process written down
 export function wantsPlaybook(t: string): boolean {
   return /\b(playbooks?|sops?|workflows?|checklists?|polic(y|ies)|procedures?|standard operating)\b/i.test(String(t ?? "")) || /\b(write|document)\s+(down\s+)?(how|our|my|the|this)\b/i.test(String(t ?? ""));
+}
+
+// Check of 2026-12-12: the member wrote "Skip the questions and write the whole playbook here in the chat right now"
+// and the model repeated its question. The member's own words that ask for the playbook now are read here.
+export function wantsNow(t: string): boolean {
+  const x = String(t ?? "");
+  return /\b(skip|no more|stop( asking)?( me)?( the| any)?)\s+(the\s+|any\s+|more\s+)*questions?\b/i.test(x) ||
+    /\b(write|generate|create|make|draft|build|give me)\s+(it|this|that|the\s+(whole\s+|full\s+|entire\s+)?(playbook|sop|workflow|checklist|policy|document))\b[^.?!]{0,40}\b(now|already|right away)\b/i.test(x) ||
+    /\bgenerate\s+(the\s+)?playbook\s+now\b/i.test(x) || /\bjust\s+(write|generate|create|make|draft|build)\b/i.test(x);
+}
+export const NOW_REPLY = "Click \"Generate playbook now\" under this message and I will write the playbook from this conversation. Anything still missing shows in the draft, where you can fill it in.";
+
+// Check of 2026-12-12: the card went from "4 of 8" to "3 of 4" to "2 of 5" in one chat. The card is kept steady here:
+// a part Dela AI had in an earlier answer stays, and only a part that some work truly lacks can be left out as not
+// fitting (what starts the work, its steps, who does it and how it ends always apply).
+export const BUILD_NA_OK = ["tools", "timing", "attorney", "problems"];
+export function steadyBuild(prev: { have?: unknown } | null | undefined, now: Build): Build {
+  const before = Array.isArray(prev?.have) ? (prev!.have as unknown[]).map(String) : [];
+  const have = BUILD_PARTS.filter((p) => now.have.includes(p) || before.includes(p));
+  const na = BUILD_PARTS.filter((p) => now.na.includes(p) && BUILD_NA_OK.includes(p) && !have.includes(p));
+  return { ...now, have: [...have], na: [...na], missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)) };
 }
 
 // One plain question per part, for an answer that says parts are missing and asks nothing

@@ -98,6 +98,22 @@ export const SECTIONS: Record<DocType, Array<{ key: string; label: string }>> = 
   checklist: [{ key: "header", label: "Header" }, { key: "items", label: "Items" }, { key: "change_log", label: "Change log" }],
 };
 
+// Check of 2026-12-12: asked to change "Name and process owner" of a Workflow, Dela AI changed "purpose", a part a
+// Workflow does not show, so the suggestion had no place on the page. Which section shows each part of a document:
+const PART_SECTION: Record<string, string[]> = { purpose: ["purpose"], scope: ["scope"], trigger: ["trigger"], before_you_start: ["before_you_start"], timing: ["timing"],
+  quality_check: ["quality_check"], quality_reviewer_role: ["quality_check"], done_when: ["done_when"], saved_in: ["done_when"], related_links: ["related_links"],
+  rules_must: ["rules"], rules_must_not: ["rules"], exceptions: ["exceptions"], exceptions_role: ["exceptions"], start_point: ["start_end"], end_point: ["start_end"],
+  process_owner_role: ["owner"], kpis: ["kpis"], situations: ["situations"], principles: ["principles"], preferred: ["preferred"], fallbacks: ["fallbacks"],
+  hard_limits: ["hard_limits"], escalation: ["escalation"], scripts: ["scripts"], examples: ["examples"], items: ["items"] };
+// A proposed change keeps, as they are now, the parts this type of document has no section for
+export function keepUnshown<T extends Record<string, any>>(now: T, change: T): T {
+  const shown = new Set((SECTIONS[(now as any).type as DocType] ?? []).map((x) => x.key));
+  const out: Record<string, any> = { ...change };
+  for (const [part, secs] of Object.entries(PART_SECTION)) if (part in now && !secs.some((k) => shown.has(k))) out[part] = (now as any)[part];
+  return out as T;
+}
+export const sectionNames = (type: DocType) => (SECTIONS[type] ?? []).filter((x) => x.key !== "change_log").map((x) => x.label);
+
 // ---------- Cleaning ----------
 // No em or en dashes anywhere (writing rule), trimmed and length-limited
 export const tidy = (t: string) => t.replace(/\s*[—–]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/[ \t]+/g, " ").trim();
