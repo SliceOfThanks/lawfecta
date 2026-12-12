@@ -454,3 +454,15 @@ How to read the "State" column:
 | 119f-3 | At the saved-document limit, "Generate playbook now" opens "Limit reached" at once and never reads "Writing your playbook..." | The same check file (step 15); the owner account has 3 of 3 saved documents on Free | Not yet | Third check of 2026-12-12 (TEST3) stopped at this limit: 2 passed, 1 failed, 12 blocked. The check file now opens an existing draft |
 | 117-1 | Categories saved on the DELA form reach the real public page (the website accepts profession_id and services) | ChatGPT runs docs/tests/step-117-categories-two-way-chatgpt-prompt.md; Claude then reads bd_snapshot for member 2397: categories must hold the pick | Not yet | Tested only with a made-up website |
 | 117-2 | A real transferred freelancer opens the form and the public page's categories are added, none lost | Michelle opens a transferred member's form; Claude reads the audit row profile_listing_pull with field categories | Not yet | |
+
+## Step 122: Dela AI guides the playbook conversation (built 2026-12-12, not released: waiting for Stacey's OK)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 122-1 | The real AI follows the new interview: it asks what you want first, one question at a time, sums up every few answers, and never states a legal rule or deadline on its own | Stacey's one check file for step 122 (owner login), then a real attorney's first playbook chat | Not yet | Claude's tests use a stand-in for the AI, so the real AI's wording is unproven |
+| 122-2 | The real AI writes the lines the card reads (what you are doing, tools, "Still to confirm", "Rules to keep in mind") | The card "Your playbook so far" shows them in the same check | Not yet | |
+| 122-3 | A Live training entry for one category changes Dela AI's questions in a chat about that kind of work, and not in a chat about another kind | The check file makes a test entry for one category and runs two chats | Not yet | Needs switch dela_training on for the Lawfecta Team |
+| 122-4 | A Live state rule is recommended to an attorney of that state, with its source, and lands in the draft at the step it governs once confirmed | The check file's California example | Not yet | The team writes the rules; Claude seeded none |
+| 122-5 | "Find it for me" finds a real tool's help center with OpenAI's web search on Lawfecta's key, and one Dela AI action is used | The check file: a real tool with no help link; the meter moves by the number on the button | Not yet | The search has never run for real. OpenAI's request form was taken from its documentation |
+| 122-6 | "Find it for me" on a member's own Anthropic key and own OpenAI key uses no Dela AI actions | A member with their own key clicks it; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
+| 122-7 | The focus Dela AI picks by itself is the right kind of work for real conversations | The "Focus" line on the card in real chats; Michelle and Stacey note wrong picks | Not yet | The pick is by words in the conversation; "Change" corrects it |

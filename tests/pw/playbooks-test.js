@@ -642,7 +642,8 @@ async function makeMember(bd, side, plan) {
       await s.ctx.close();
 
       await sql("update feature_switches set state = 'everyone' where key = 'dela_conversation'; select 1");
-      await sql("update feature_switches set state = 'everyone' where key in ('tool_web_search', 'tool_reading'); select 1");
+      await sql("update feature_switches set state = 'everyone' where key in ('tool_web_search', 'tool_reading', 'dela_training'); select 1");
+      await sql("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, sort) values ('p990122', 'top', 990122, 'p990122', null, 'Zebra Focus Work', 9900) on conflict do nothing; select 1");
       s = await open(browser, 2200, { width: 1500, height: 950 });
       await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context");
@@ -686,6 +687,16 @@ async function makeMember(bd, side, plan) {
       for (let i = 0; i < 40 && !/No Dela AI action was used|could not find/.test(await dela(s.page).locator("#dw-tools").innerText()); i++) await s.page.waitForTimeout(500);
       ok(/No Dela AI action was used/.test(await dela(s.page).locator("#dw-tools").innerText()) && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used122,
         "a search that finds nothing says so and uses no Dela AI action: " + (await dela(s.page).locator("#dw-tool-1").innerText()).replace(/\s+/g, " "));
+      // Step 122b: the card says which kind of work Dela AI is focused on, and the attorney can change it
+      const focus122 = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122.startsWith("Focus: not chosen yet Choose") && focus122.includes("Dela AI uses Lawfecta's guidance for this kind of work only."), "the card shows the focus, here none yet, with \"Choose\": " + focus122);
+      await dela(s.page).locator("#dw-focus-change").click();
+      await dela(s.page).locator("#dw-focus-pick").waitFor({ timeout: 15000 });
+      await dela(s.page).locator("#dw-focus-pick").selectOption("p990122");
+      await dela(s.page).locator("#dw-focus-use").click();
+      const focus122b = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122b.startsWith("Focus: Zebra Focus Work Change") && focus122b.includes("You chose this focus. Dela AI uses it from your next message.") && await dela(s.page).locator("#dw-focus-pick").count() === 0,
+        "the focus the attorney chose shows on the card, with \"Change\": " + focus122b);
       const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
       await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
       await s.page.waitForTimeout(300);
@@ -1381,7 +1392,7 @@ async function makeMember(bd, side, plan) {
         }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
-    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
+    } finally { await sql("update feature_switches set state = 'off' where key in ('dela_conversation', 'dela_training'); delete from bd_categories where key = 'p990122'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------
     s = await open(browser, 2202);

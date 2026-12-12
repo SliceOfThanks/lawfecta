@@ -69,6 +69,15 @@ h. Does Claude write state rules? **No.** The team enters them. The page starts 
 i. Which web search? **The AI provider's own web search tool (OpenAI or Anthropic), so there is no new vendor and no new key.**
 j. Is a search that finds nothing charged? **No.**
 
+Answers given while building (acceleration mode, 2026-12-12):
+k. When does a second category join the focus? **Only on a real match of its own** (at least half as strong as the first, and more than one shared word). One shared word never brings another kind of work's guidance in.
+l. How long does a focus the attorney chose last? **For the rest of that chat.** A new chat starts fresh.
+m. Who in the Lawfecta Team may write and make entries Live? **Owner, support, reviewer and finance.** The growth role stays on its Pipeline page.
+n. What happens when a Live entry is edited? **It goes back to Draft until "Make live" is clicked again**, so half-edited text never reaches attorneys.
+o. What does a state rule need before it can go Live? **Its requirement and an https source link.** Training needs at least 20 characters.
+p. What if the firm's state is not known? **Dela AI is told to ask once within its first three questions, and no state's rule is sent until it is known.**
+q. Is anything released without Stacey's word? **No (Stacey 2026-12-12: "do not release anything until i say its ok, even to test/master accounts").** One check file covers all three parts, after she says OK.
+
 ## Success looks like
 Owner login (stacey@lawfecta.com), Attorney workspace:
 - 122a: a message about client intake gets an answer and a card "Dela AI's question" with the question, its answers and the four fixed answers; clicking one fills the message box and sends nothing; after several answers Dela AI says back what it has; the card lists "Still to confirm"; the draft marks those points.
