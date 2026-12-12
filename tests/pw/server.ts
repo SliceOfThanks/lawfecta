@@ -203,6 +203,13 @@ function playbookAnswer(system: string, user: string): unknown {
     { title: "Trust account deposits", why: "Client money must be handled the same way every time." }, { title: "Client status updates", why: "Clients ask how their matter is going." },
     { title: "New hire onboarding", why: "Each new team member needs the same accounts and training." }] };
   // Step 4: the public version of a gig, the off-platform check and proposal help
+  // Plan section P: a gig for part of a document is written from the steps it was given, so a step that was not chosen cannot show up
+  if (system.includes("public version of a Flex Gig") && user.includes("This gig hands over only")) {
+    // ("user" is the last message as JSON here, so its text is read back first)
+    const said = (() => { try { return String(JSON.parse(user).content ?? user); } catch { return user; } })();
+    const given = said.split("\n").filter((l) => /^\d+\. /.test(l)).map((l) => l.replace(/^\d+\. /, "").replace(/ \((who|tool|about)[^)]*\)/g, ""));
+    return { title: "Part of: " + (said.match(/^Title: (.*)$/m)?.[1] ?? "the document"), task: "You will: " + given.join(" "), outcome: "The chosen steps are finished.", steps: given, tools: ["Clio"], timing: "", state: "", practice_area: "", skills: [] };
+  }
   if (system.includes("public version of a Flex Gig")) return { title: "Client intake for a family law firm (Texas)", task: "Run the conflict check and open the file from our intake form.", outcome: "An opened file, ready for the attorney",
     steps: ["Run the conflict check", "Open the file in Clio", "Send for attorney review"], tools: ["Clio"], timing: "About 2 hours", state: "TX", practice_area: "Family law", skills: ["Client intake"] };
   if (system.includes("You review messages members send")) return /venmo|call me/i.test(user) ? { off_platform: true, kinds: ["payment_outside"], insights: [] } : { off_platform: false, kinds: [], insights: ["Prefers fixed-price work"] };
