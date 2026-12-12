@@ -55,3 +55,9 @@ Answered by Claude (acceleration mode), for Stacey to revise:
 
 ## Success looks like
 One check as the owner, on a draft that already exists (the account is at its saved-document limit): the page in light and in dark; nothing from the "off the page" list shows; the area in the line under the title; the one-line notice; the score card with "Run review", then a number and words; reject, accept and "Versions"; one formatting bar; and "Limit reached" at once from "Generate playbook now".
+
+## After the AI review (2026-12-12, issue 61)
+- Must fix, done: the score card no longer breaks the page for someone who cannot run a review. They see the card with no button.
+- Done: one review for two quick clicks on "Run review"; a saved-document limit of 0 means no limit; the words behind "What counts" come from the notice in settings; "Area" is in the "More" menu also when a document is opened by its link.
+- Kept as built: the plan banner does not show on the document page (question 6, Claude's own answer). Stacey can reverse it.
+- Released as b2361dd0. The four pictures of the page are not in the project: the project is at the file host's 50 MB limit.
