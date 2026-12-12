@@ -911,8 +911,8 @@ async function makeMember(bd, side, plan) {
           await dela(s.page).locator("#ew-score #rv-num").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent, num: r.querySelector("#rv-num").textContent, band: (r.querySelector("#ew-score-band") || {}).textContent || "", tip: r.querySelector("#ew-score .rv-tip").getAttribute("title"), href: r.querySelector("#rv-score-help").getAttribute("href"), open: r.querySelector("#ew-score-open").textContent, one: r.querySelectorAll("#rv-num").length }));
           const want = Number(st.num.split("/")[0]) >= 90 ? "Ready" : Number(st.num.split("/")[0]) >= 75 ? "Nearly ready" : Number(st.num.split("/")[0]) >= 50 ? "Needs work" : "Not ready";
-          ok(st.tab.startsWith("Chat") && /^\d{1,3}\/100$/.test(st.num) && st.band === want && st.tip.includes("weights add up to 100") && st.href.endsWith("?tab=help&article=independent-review-score") && st.one === 1,
-            "with the score switch on, the number out of 100 and its words show at the top of Ask Dela AI on the Chat tab, with the rule and a link to the help article: " + JSON.stringify({ num: st.num, band: st.band, open: st.open }));
+          ok(/^\d{1,3}\/100$/.test(st.num) && st.band === want && st.tip.includes("weights add up to 100") && st.href.endsWith("?tab=help&article=independent-review-score") && st.one === 1,
+            "with the score switch on, the number out of 100 and its words show at the top of Ask Dela AI, above the tabs, with the rule and a link to the help article: " + JSON.stringify(st));
           await dela(s.page).locator("#ew-score-open").click();
           ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("Review") && !!r.querySelector("#review-card")), "the link under the score opens the \"Review\" tab with the findings");
           // The document changes: the card says so and offers one button
