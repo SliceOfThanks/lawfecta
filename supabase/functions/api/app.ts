@@ -51,7 +51,8 @@ import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type
 import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
-import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind } from "./lib/documents/model.ts";
+import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
+  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { convertSystem, DOC_CHAT_SYSTEM, draftPrompt, draftSystem, FIX_SYSTEM, readDocAnswer, SPLIT_SYSTEM, TYPE_CHECK_SYSTEM, type FirmFacts, type ProcessAnswers } from "./lib/documents/ai.ts";
@@ -579,7 +580,7 @@ async function chatContext(ctx: Ctx, s: Session, chatId: string, docIds: string[
     // Step 78: the steps again as a numbered list, so a task DELA names can be tied to one step and checked in code
     const steps = isDoc(d.body) ? normalizeDoc(d.body).steps.map((st) => ({ text: stripMarks(String(st.text ?? "")), attorney: !!st.attorney_decides }))
       : normalize(d.body).steps.map((st) => ({ text: String(st.text ?? ""), attorney: st.tag === "keep" }));
-    let text = (isDoc(d.body) ? JSON.stringify(withoutImages(normalizeDoc(d.body))) : playbookText(normalize(d.body)));
+    let text = (isDoc(d.body) ? JSON.stringify(forAi(normalizeDoc(d.body))) : playbookText(normalize(d.body)));
     const full = text.length + 6000 <= budget;
     if (full) text += stepsIndex(steps);
     if (text.length > budget) { text = text.slice(0, Math.max(budget, 0)); cut = true; }
@@ -1855,8 +1856,19 @@ async function pbGet(ctx: Ctx) {
   if (r?.ok && isDoc(r.body)) {
     const firm = await docFirm(ctx, s);
     const org = r.playbook.org_id;
-    const body = await docUpgradeImages(ctx, normalizeDoc(r.body), org);
+    // Step 119h: an address that is one of the firm's document IDs reads as a reference to that document
+    const body = await docResolveCodes(ctx, s.person_id, await docUpgradeImages(ctx, normalizeDoc(r.body), org), org, id);
     const cc = await docCtx(ctx, firm, body, org);
+    // Step 119h: the documents this one points at and the ones that point at it, and the firm's team for the person
+    // picker (a firm with one person gets no list). Names stay inside the firm: only someone with a role in this
+    // Library gets here.
+    const rel = await docRelated(ctx, s.person_id, body, org, id);
+    r.related = rel.related;
+    cc.links = rel.links;
+    const team = await docMembers(ctx, s.person_id, org);
+    r.people = { team: team?.team === true, members: team?.team ? team.members : [] };
+    if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
+    try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
     r.check = checkDoc(body, cc);
     r.firm_roles = firm.roles;
@@ -2036,7 +2048,7 @@ async function pbWorking(ctx: Ctx) {
   const prev = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
   if (!prev?.ok) return json(ctx, prev);
   if (dela_rank(prev.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
-  const prep = await docPrepare(ctx, await docFirm(ctx, s), ctx.body.body, isDoc(prev.body) ? normalizeDoc(prev.body) : null, prev.playbook.org_id);
+  const prep = await docPrepare(ctx, await docFirm(ctx, s), ctx.body.body, isDoc(prev.body) ? normalizeDoc(prev.body) : null, prev.playbook.org_id, { person: s.person_id, id });
   // A working copy that says what the saved version says holds nothing: it is not kept (check of 2026-12-12)
   if (int(ctx.body.base_version) === prev.playbook.version && isDoc(prev.body) && sameDoc(prep.body, normalizeDoc(prev.body))
     && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_editor_v2", p_person: s.person_id }).catch(() => false) === true) {
@@ -2067,7 +2079,7 @@ async function pbFill(ctx: Ctx) {
   if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   if (isDoc(cur.body)) {
     const before = normalizeDoc(cur.body);
-    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutImages(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
+    const fx = await runAi(ctx, s, `docfill:${id}:${cur.playbook.version}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(before)) + "\n\nAdd the attorney's answers to the right sections:\n" + answers }], await pbCredits(ctx));
     if (!fx.ok) return json(ctx, fx);
     const rd = readDocAnswer(readJson(fx.text));
     if (!rd.body || rd.body.type !== before.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: fx.source });
@@ -2101,12 +2113,12 @@ async function pbChat(ctx: Ctx) {
   if (!cur?.ok) return json(ctx, cur);
   if (isDoc(cur.body)) {
     const db = normalizeDoc(cur.body);
-    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(withoutImages(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
+    const ai2 = await runAi(ctx, s, `docchat:${id}:${str(ctx.body.request_id, 80)}`, DOC_CHAT_SYSTEM, [{ role: "user", content: "The document (version " + cur.playbook.version + "):\n" + JSON.stringify(forAi(db)) + "\n\nThis document's sections, the only parts that can change: " + sectionNames(db.type).join(", ") + ". Change the part the member names; a part that is not in this list stays as it is.\n\nThe member says:\n" + message }], await pbCredits(ctx));
     if (!ai2.ok) return json(ctx, ai2);
     const j2 = readJson(ai2.text);
     const reply2 = plainText(String(j2?.reply ?? "").slice(0, 6000) || (j2 ? "" : ai2.text.slice(0, 6000)));
     // A part this type of document has no section for stays as it is (check of 2026-12-12)
-    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type }))) : null;
+    const ch = j2?.change && typeof j2.change === "object" ? keepUnshown(db, carryPeople(db, carryImages(db, normalizeDoc({ ...(j2.change as object), type: db.type })))) : null;
     if (!ch || dela_rank(cur.role) < 3) return json(ctx, { ok: true, reply: reply2 || "(no answer)", source: ai2.source, suggestion_id: null });
     // Nothing a person can see would change: no suggestion is made, and the answer says which sections there are
     if (sameDoc(withoutImages(ch), withoutImages(db))) return json(ctx, { ok: true, source: ai2.source, suggestion_id: null,
@@ -2346,9 +2358,185 @@ async function docFirm(ctx: Ctx, s: Session): Promise<DocFirm> {
   };
 }
 
-async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null): Promise<CheckContext> {
+// Step 119h: what an AI reads never names a person of the firm (roles only), and holds no images
+const forAi = (b: DocBody) => withoutImages(withoutMirrors(rolesOnly(b)));
+
+// ---------- Step 119h: related documents, triggers that point at another document, people of the firm ----------
+type RefFact = { id: string; title: string; code: string; doc_type: string; status: string; steps: ReturnType<typeof stepPoints> };
+// Facts about the documents a document points at: only ones this person may open, and only ones of the same Library
+async function docRefFacts(ctx: Ctx, person: string, ids: string[], org: string): Promise<Map<string, RefFact>> {
+  if (!ids.length) return new Map();
+  const rows = (await rpc<Array<Record<string, any>>>(ctx, "dela_doc_refs", { p_person: person, p_ids: ids })) ?? [];
+  return new Map(rows.filter((r) => String(r.org_id) === org).map((r) => [String(r.id), { id: String(r.id), title: String(r.title ?? ""), code: String(r.doc_id ?? ""), doc_type: String(r.doc_type ?? r.type ?? ""),
+    status: String(r.status ?? ""), steps: stepPoints(normalizeDoc({ type: r.type, steps: r.steps, items: r.items })) }]));
+}
+const linkFacts = (ids: string[], facts: Map<string, RefFact>): NonNullable<CheckContext["links"]> =>
+  Object.fromEntries(ids.map((id) => { const f = facts.get(id); return [id, { open: !!f, status: f?.status ?? "", steps: (f?.steps ?? []).map((x) => x.id) }]; }));
+// An address that is the ID of one of the firm's own documents (INT-01) becomes a real reference to that document
+async function docResolveCodes(ctx: Ctx, person: string, body: DocBody, org: string, self: string | null): Promise<DocBody> {
+  if (!body.related_links.some((l) => !l.doc && /^[A-Z]{3}-[0-9]{2,3}$/.test(l.url))) return body;
+  const list = await rpc<Record<string, any>>(ctx, "dela_pb_list", { p_person: person, p_org: org });
+  const by = new Map(((list?.ok ? list.playbooks ?? [] : []) as Array<Record<string, any>>).filter((p) => p.doc_id && p.status !== "trash" && String(p.id) !== self).map((p) => [String(p.doc_id), String(p.id)]));
+  return { ...body, related_links: body.related_links.map((l) => (!l.doc && by.has(l.url) ? { ...l, doc: by.get(l.url)! } : l)) };
+}
+// The people ids of the firm's active team (null when this person has no role in that firm's Library)
+async function docMembers(ctx: Ctx, person: string, org: string): Promise<Record<string, any> | null> {
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_members", { p_person: person, p_org: org });
+  return r?.ok ? r : null;
+}
+// On a save: references are settled against the Library as it is right now, for the person saving. A document of
+// another firm, or one this person may not open, is never kept as a reference (one that was already in the saved
+// document stays, so the checklist can flag it); the document cannot point at itself; a trigger carries the other
+// document's name, ID and step as they are now; a person who is not on the firm's team is not added.
+async function docSettleRefs(ctx: Ctx, person: string, body0: DocBody, before: DocBody | null, org: string, self: string | null): Promise<{ body: DocBody; notices: string[]; links: NonNullable<CheckContext["links"]>; members?: string[] }> {
+  let body = await docResolveCodes(ctx, person, body0, org, self);
+  const notices: string[] = [];
+  const facts = await docRefFacts(ctx, person, docRefs(body).filter((id) => id !== self), org);
+  const had = new Set(before ? docRefs(before) : []);
+  const ok = (id: string) => id !== self && (facts.has(id) || had.has(id));
+  let dropped = false;
+  const related_links = body.related_links.map((l) => { if (!l.doc || ok(l.doc)) return l; dropped = true; const { doc: _d, ...rest } = l; return rest; });
+  const triggers = body.triggers.filter((g) => { if (g.kind !== "document" || ok(g.doc)) return true; dropped = true; return false; }).map((g) => {
+    const f = g.kind === "document" ? facts.get(g.doc) : null;
+    if (!f) return g;
+    const st = g.step ? f.steps.find((x) => x.id === g.step) : null;
+    return { ...g, title: f.title, code: f.code, ...(st ? { step_no: st.no, step_text: st.text } : {}) };
+  });
+  if (dropped) notices.push("Dela AI took off a link to a document that is not in this Library, or that you cannot open.");
+  if (dropped || JSON.stringify(triggers) !== JSON.stringify(body.triggers) || JSON.stringify(related_links) !== JSON.stringify(body.related_links)) {
+    body = normalizeDoc({ ...body, related_links, triggers });
+    if (body.triggers.length) body.trigger = triggersText(body);
+    body = normalizeDoc(body);
+  }
+  let members: string[] | undefined;
+  if (peopleIn(body).length) {
+    const m = await docMembers(ctx, person, org);
+    members = ((m?.active_ids ?? []) as unknown[]).map(String);
+    const was = new Set(before ? peopleIn(before).map((x) => x.person) : []);
+    const n = peopleIn(body).length;
+    body = rolesOnly(body, (p) => members!.includes(p) || was.has(p));
+    if (peopleIn(body).length !== n) notices.push("Dela AI took off a person who is not on this firm's team. The role stays.");
+  }
+  return { body, notices, links: linkFacts(docRefs(body), facts), members };
+}
+// On a read: what the page needs about the documents this one points at, and the documents that point at this one
+// (worked out now; nothing is written into either document). A document this person may not open is never named.
+async function docRelated(ctx: Ctx, person: string, body: DocBody, org: string, self: string): Promise<{ related: Record<string, unknown>; links: NonNullable<CheckContext["links"]> }> {
+  const ids = docRefs(body);
+  const facts = await docRefFacts(ctx, person, ids, org);
+  const withSteps = new Set(body.triggers.filter((g) => g.kind === "document").map((g) => g.doc));
+  const card = (f: { id: string; title: string; code: string; doc_type: string; status: string }) => ({ id: f.id, title: f.title, code: f.code, doc_type: f.doc_type, status: f.status });
+  const refs = Object.fromEntries(ids.map((id) => { const f = facts.get(id); return [id, f ? { available: !["archived", "trash", "deleted"].includes(f.status), ...card(f), ...(withSteps.has(id) ? { steps: f.steps } : {}) } : { available: false }]; }));
+  const from = await rpc<Record<string, any>>(ctx, "dela_doc_linked_from", { p_person: person, p_id: self }).catch(() => null);
+  const docs = (from?.ok ? from.docs ?? [] : []) as Array<Record<string, any>>;
+  const mine = (kind: string, id: string) => body.related_links.some((l) => l.doc === id && l.kind === kind);
+  const steps = stepPoints(body);
+  const before: Array<Record<string, unknown>> = [], next: Array<Record<string, unknown>> = [], starts: Array<Record<string, unknown>> = [];
+  const put = (list: Array<Record<string, unknown>>, kind: string, f: Record<string, any>, via: string) => { if (!list.some((x) => x.id === String(f.id))) list.push({ ...card({ id: String(f.id), title: String(f.title ?? ""), code: String(f.code ?? f.doc_id ?? ""), doc_type: String(f.doc_type ?? ""), status: String(f.status ?? "") }), via, listed: mine(kind, String(f.id)) }); };
+  // This document's own triggers: the other document comes before this one
+  for (const g of body.triggers) { const f = g.kind === "document" ? facts.get(g.doc) : null; if (f && !["archived", "trash", "deleted"].includes(f.status)) put(before, "before", f, "own_trigger"); }
+  for (const d of docs) {
+    const kinds = ((d.links ?? []) as Array<Record<string, any>>).map((l) => String(l.kind));
+    if (kinds.includes("next")) put(before, "before", d, "their_next");
+    if (kinds.includes("before")) put(next, "next", d, "their_before");
+    for (const g of (d.triggers ?? []) as Array<Record<string, any>>) {
+      put(next, "next", d, "their_trigger");
+      const st = g.step ? steps.find((x) => x.id === String(g.step)) : null;
+      starts.push({ ...card({ id: String(d.id), title: String(d.title ?? ""), code: String(d.doc_id ?? ""), doc_type: String(d.doc_type ?? ""), status: String(d.status ?? "") }), step: String(g.step ?? ""), step_no: st?.no ?? null, step_missing: !!g.step && !st });
+    }
+  }
+  return { related: { refs, before, next, starts }, links: linkFacts(ids, facts) };
+}
+
+// GET /documents/picker?org=&q=&exclude=: the firm's Library for the pickers ("Related documents and links", a
+// trigger's "Another document is finished"). The list is the Library list this person already gets (dela_pb_list: only
+// documents they may open, the trash never), narrowed by the words typed: every word must be in the title, the ID, the
+// type or the area. Archived documents are left out: a new link to one would be flagged at once.
+async function docPicker(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.url.searchParams.get("org")));
+  if (!await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return json(ctx, { ok: false, reason: "not_found" });
+  const list = await rpc<Record<string, any>>(ctx, "dela_pb_list", { p_person: s.person_id, p_org: org });
+  if (!list?.ok) return json(ctx, { ok: false, reason: "not_found" });
+  const exclude = uuid(ctx.url.searchParams.get("exclude"));
+  const words = str(ctx.url.searchParams.get("q"), 200).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const areas = new Map<string, string>(), areaOf = new Map<string, string>();
+  if (await areasOn(ctx, s.person_id)) {
+    for (const a of ((await rpc<Array<Record<string, any>>>(ctx, "dela_lib_areas", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [])) areas.set(String(a.key), String(a.label ?? ""));
+    for (const r of ((await rpc<Array<Record<string, any>>>(ctx, "dela_pb_area_rows", { p_person: s.person_id, p_org: org })) ?? [])) if (r.area_key) areaOf.set(String(r.id), String(r.area_key));
+  }
+  const max = Math.max(Number(await setting(ctx, "library.search_max", "50")) || 50, 1);
+  const rows = ((list.playbooks ?? []) as Array<Record<string, any>>).filter((p) => !["trash", "archived"].includes(String(p.status)) && String(p.id) !== exclude).map((p) => {
+    const type = (DOC_TYPES as string[]).includes(String(p.doc_type)) ? String(p.doc_type) : "";
+    const area_key = areaOf.get(String(p.id)) ?? "";
+    return { id: String(p.id), title: String(p.title ?? ""), doc_type: type, type_label: type ? TYPE_INFO[type as DocType].label : "", code: String(p.doc_id ?? ""), area_key, area: areas.get(area_key) ?? "",
+      status: String(p.status ?? ""), approved: !!p.approved_version };
+  }).filter((p) => { const hay = [p.title, p.code, p.type_label, p.area].join(" ").toLowerCase(); return words.every((w) => hay.includes(w)); });
+  const rank = (p: { title: string; code: string }) => (words.length && words.every((w) => p.title.toLowerCase().includes(w)) ? 0 : words.length && words.some((w) => p.code.toLowerCase().includes(w)) ? 1 : 2);
+  rows.sort((a, z) => rank(a) - rank(z) || a.title.toLowerCase().localeCompare(z.title.toLowerCase()) || a.id.localeCompare(z.id));
+  return json(ctx, { ok: true, query: words.join(" "), documents: rows.slice(0, max), more: rows.length > max, count: Number(list.count ?? 0), limit: list.limit ?? null, can_create: dela_rank(String(list.role)) >= 3 });
+}
+// GET /documents/steps?id=: the steps (or stages, or checklist items) of one document this person may open, for the
+// trigger's "which point in that document" list. Each has the id a trigger points at, its number and its first words.
+async function docStepList(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.url.searchParams.get("id")));
+  const rows = (await rpc<Array<Record<string, any>>>(ctx, "dela_doc_refs", { p_person: s.person_id, p_ids: [id] })) ?? [];
+  const r = rows[0];
+  if (!r || !await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: r.org_id }).catch(() => false)) return json(ctx, { ok: false, reason: "not_found" });
+  const b = normalizeDoc({ type: r.type, steps: r.steps, items: r.items });
+  return json(ctx, { ok: true, id, title: String(r.title ?? ""), code: String(r.doc_id ?? ""), doc_type: String(r.doc_type ?? ""), status: String(r.status ?? ""),
+    kind: b.type === "checklist" ? "items" : b.type === "workflow" ? "stages" : "steps", steps: stepPoints(b) });
+}
+// GET /documents/members?org=: the firm's active people for the person picker. Checked when it runs: only someone with
+// a role in that firm's Library, on the side that Library belongs to, and only that firm's people. A firm with one
+// person gets team false and no list.
+async function docMemberList(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.url.searchParams.get("org")));
+  if (!await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return json(ctx, { ok: false, reason: "not_found" });
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_members", { p_person: s.person_id, p_org: org });
+  return json(ctx, r?.ok ? { ok: true, team: r.team === true, members: r.team ? r.members : [] } : { ok: false, reason: "not_found" });
+}
+// POST /documents/firm/role { org_id, name, kind }: "Save this role for the firm" (org_id: the firm whose Library the
+// document is in; left out, the person's own firm). The firm profile's own rule (the owner or a manager of that firm)
+// is checked in the database when it runs. Roles are job titles: the sensitive data check reads the name.
+async function docFirmRoleAdd(ctx: Ctx) {
+  const s = await client(ctx);
+  const name = str(ctx.body.name, 60).replace(/\s+/g, " ").trim();
+  if (!name) return json(ctx, { ok: false, reason: "name_needed" });
+  const warn = await sensitive(ctx, s, name, "ai");
+  if (warn) return json(ctx, warn);
+  const kind = ["attorney", "staff", "freelancer"].includes(String(ctx.body.kind)) ? String(ctx.body.kind) : guessKind(name);
+  return json(ctx, await rpc(ctx, "dela_doc_firm_role_add", { p_person: s.person_id, p_side: s.side === "freelancer" ? "freelancer" : "attorney", p_org: uuid(ctx.body.org_id), p_name: name, p_kind: kind }));
+}
+// GET /documents/role-categories: the member categories for the role picker, from the copy of the website's categories
+// Dela AI already keeps (bd_categories; the Talent filters and the gig form read the same copy). The top level and the
+// level under it only: the third level mixes tasks with software names, and software is not a role. "title" is the
+// job title for the role's pill, from the setting documents.role_titles; a category that is not listed there keeps
+// its own name.
+async function docRoleCategories(ctx: Ctx) {
+  const s = await client(ctx);
+  if (s.side !== "attorney") return json(ctx, { ok: false, reason: "attorneys_only" });
+  let r = await rpc<Record<string, any>>(ctx, "dela_categories", {});
+  if (r?.empty) { await categoriesSync(ctx, "first_use").catch(() => null); r = await rpc<Record<string, any>>(ctx, "dela_categories", {}); }
+  let titles: Record<string, unknown> = {};
+  try { const j = JSON.parse(await setting(ctx, "documents.role_titles", "{}")); if (j && typeof j === "object" && !Array.isArray(j)) titles = j; } catch { /* no titles */ }
+  const title = (name: string) => (typeof titles[name] === "string" && (titles[name] as string).trim() ? (titles[name] as string).trim().slice(0, 60) : name.slice(0, 60));
+  const subs = ((r?.subs ?? []) as Array<[string, string, string | null, string]>).filter((x) => !x[2]);
+  const tops = ((r?.tops ?? []) as Array<[string, string]>).map(([key, name]) => ({ key, name, title: title(name), subs: subs.filter((x) => x[1] === key).map((x) => ({ key: x[0], name: x[3], title: title(x[3]) })) }));
+  return json(ctx, { ok: true, empty: !tops.length, synced_at: r?.synced_at ?? null, max_roles: ROLES_CEILING.roles, tops });
+}
+
+async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null, person?: string | null): Promise<CheckContext> {
   const n = async (k: string, d: number) => Number(await setting(ctx, k, String(d))) || d;
-  return { systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
+  // Step 119h: with the reader known, the checks see whether each linked document can still be opened and whether each
+  // person named is still on the team
+  const refIds = body && org && person ? docRefs(body) : [];
+  const extra: Pick<CheckContext, "links" | "members"> = {};
+  if (body && org && person && refIds.length) extra.links = linkFacts(refIds, await docRefFacts(ctx, person, refIds, org));
+  if (body && org && person && peopleIn(body).length) { const m = await docMembers(ctx, person, org); if (m) extra.members = ((m.active_ids ?? []) as unknown[]).map(String); }
+  return { ...extra, systems: firm.systems, maxWords: await n("documents.max_words", 900), maxConsulted: await n("documents.max_consulted", 2), kpiMin: await n("documents.kpi_min", 3), kpiMax: await n("documents.kpi_max", 5), skipped: [], people: firm.people,
     images: body && org ? await docImageFacts(ctx, body, org) : {}, imagesPerSlot: await n("documents.images.per_step", 3),
     // Step 109c: a checklist's limits (Settings, read in one place; null when one is missing)
     checklist: await checklistLimits(ctx) };
@@ -2480,9 +2668,26 @@ async function docStatusGate(ctx: Ctx, s: Session, id: string, action: string): 
 }
 
 // Everything a save needs: the cleaned body, the check result, and the facts for the database
-async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody | null, org?: string | null): Promise<{ body: DocBody; check: ReturnType<typeof checkDoc>; meta: Record<string, unknown>; doc: Record<string, unknown>; notices: string[] }> {
+async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody | null, org?: string | null, who?: { person: string; id?: string | null }): Promise<{ body: DocBody; check: ReturnType<typeof checkDoc>; meta: Record<string, unknown>; doc: Record<string, unknown>; notices: string[] }> {
   let body = normalizeDoc(raw);
   const notices: string[] = [];
+  // Step 119h: the older fields (Trigger, Timing) and the lists (triggers, time rules) say the same after every save,
+  // whichever of them the save changed
+  const sync = syncOldFields(before, body, raw);
+  body = sync.body;
+  for (const k of sync.kept) notices.push(k + " holds a list now. Dela AI kept the list as it was; change it in the " + k + " section.");
+  // "Check this rule again every": only a choice the setting offers is saved
+  if (body.time_rules_recheck_months !== null) {
+    let choices: unknown = [];
+    try { choices = JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")); } catch { /* no choices */ }
+    if (!Array.isArray(choices) || !choices.map(Number).includes(body.time_rules_recheck_months)) body.time_rules_recheck_months = before?.time_rules_recheck_months ?? null;
+  }
+  let refCtx: Pick<CheckContext, "links" | "members"> = {};
+  if (org && who) {
+    const settled = await docSettleRefs(ctx, who.person, body, before, org, who.id ?? null);
+    body = settled.body; notices.push(...settled.notices);
+    refCtx = { links: settled.links, ...(settled.members ? { members: settled.members } : {}) };
+  }
   // Images: older screenshots become image records, the per-step limit applies, and only this firm's images stay
   let facts: ImageFacts = {};
   if (org) {
@@ -2509,7 +2714,7 @@ async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody
   if (!body.owner_role) body.owner_role = attorneyRoles(body)[0] || body.roles[0] || "Attorney";
   // The owner role is one of the document's roles, so the page, the index and Word all show the same owner
   if (!body.roles.includes(body.owner_role)) { body.roles.push(body.owner_role); body.role_kinds[body.owner_role] = firm.roles.find((r) => r.name === body.owner_role)?.kind ?? guessKind(body.owner_role); }
-  const check = checkDoc(body, { ...await docCtx(ctx, firm), images: facts });
+  const check = checkDoc(body, { ...await docCtx(ctx, firm), images: facts, ...refCtx });
   const passed = check.items.filter((i) => i.status === "pass").length;
   const meta = { title: body.title || "Untitled document", completeness: Math.round((passed / Math.max(check.items.length, 1)) * 100), missing: check.items.filter((i) => i.status === "blocking").map((i) => i.label), practice_area: body.practice_area };
   const doc = { doc_type: body.type, lifecycle: body.lifecycle, high_risk: body.high_risk || looksHighRisk(body), owner_role: body.owner_role, blocking: check.blocking, attention: check.attention, what_changed: changeSummary(before, body) };
@@ -2518,14 +2723,14 @@ async function docPrepare(ctx: Ctx, firm: DocFirm, raw: unknown, before: DocBody
 
 async function docSave(ctx: Ctx, s: Session, id: string, baseVersion: number, raw: unknown, before: DocBody | null, note: string, action = "edited", firm?: DocFirm) {
   const fm = firm ?? await docFirm(ctx, s);
-  const prep = await docPrepare(ctx, fm, raw, before, await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }));
+  const prep = await docPrepare(ctx, fm, raw, before, await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }), { person: s.person_id, id });
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_save", { p: { person_id: s.person_id, id, base_version: baseVersion, body: prep.body, ...prep.meta, note, action } });
   if (r?.ok) await rpc(ctx, "dela_doc_apply", { p_id: id, p: { ...prep.doc, person_id: s.person_id, what_changed: (note ? note + ". " : "") + prep.doc.what_changed } });
   return { ...r, check: prep.check, notices: prep.notices };
 }
 
 async function docCreate(ctx: Ctx, s: Session, org: string, requestId: string, raw: unknown, source: string, note: string, firm: DocFirm, sourceRef = ""): Promise<Record<string, any>> {
-  const prep = await docPrepare(ctx, firm, raw, null, org);
+  const prep = await docPrepare(ctx, firm, raw, null, org, { person: s.person_id });
   const r = await rpc<Record<string, any>>(ctx, "dela_pb_create", { p: { person_id: s.person_id, org_id: org, request_id: requestId, body: prep.body, ...prep.meta, source, source_ref: sourceRef, note } });
   if (r?.ok && !r.duplicate) await rpc(ctx, "dela_doc_apply", { p_id: r.id, p: { ...prep.doc, person_id: s.person_id, what_changed: note || "First version" } });
   return { ...r, check: prep.check, notices: prep.notices, body: prep.body };
@@ -2632,7 +2837,7 @@ async function docDraft(ctx: Ctx) {
   const first = checkDoc(body, ctxc);
   const aiFix = first.items.filter((i) => i.status !== "pass" && i.fix === "ai" && i.id !== "sections");
   if (aiFix.length) {
-    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(body) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    const fx = await runAi(ctx, s, `docfix:${org}:${requestId}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutMirrors(body)) + "\n\nThe checks it fails:\n" + aiFix.map((i) => "- " + i.label + ": " + i.detail).join("\n") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
     const fr = fx.ok ? readDocAnswer(readJson(fx.text)) : null;
     if (fr?.body && fr.body.type === type) { fr.body.skipped = skipped; fr.body.high_risk = body.high_risk; body = keepSources(body, fr.body); for (const id of ["judgment", "attorney_a", "one_a"]) body = codeFix(body, id, firm.people); }
   }
@@ -2701,7 +2906,7 @@ async function docNewcomer(ctx: Ctx) {
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
   const steps = Array.isArray((body as unknown as { steps?: unknown[] }).steps) ? (body as unknown as { steps: unknown[] }).steps.length : 0;
-  const ai = await runAi(ctx, s, `newcomer:${id}:${cur!.playbook.version}`, NEWCOMER_SYSTEM, [{ role: "user", content: newcomerInput(withoutImages(body)) }],
+  const ai = await runAi(ctx, s, `newcomer:${id}:${cur!.playbook.version}`, NEWCOMER_SYSTEM, [{ role: "user", content: newcomerInput(forAi(body)) }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => !!readNewcomer(readJson(t), steps));
   if (!ai.ok) return json(ctx, ai);
   const read = readNewcomer(readJson(ai.text), steps);
@@ -2810,7 +3015,7 @@ async function docNewcomerFill(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   const firm = await docFirm(ctx, s);
   const key = (await sha256Hex(JSON.stringify(answers))).slice(0, 24);
-  const ai = await runAi(ctx, s, `newcomerfill:${id}:${cur!.playbook.version}:${key}`, NEWCOMER_FILL_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutImages(body)) + "\n\nThe gaps a newcomer found, with the attorney's answers:\n" + fillPrompt(findings, answers) }],
+  const ai = await runAi(ctx, s, `newcomerfill:${id}:${cur!.playbook.version}:${key}`, NEWCOMER_FILL_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe gaps a newcomer found, with the attorney's answers:\n" + fillPrompt(findings, answers) }],
     Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
   if (!ai.ok) return json(ctx, ai);
   const read = readDocAnswer(readJson(ai.text));
@@ -2835,7 +3040,7 @@ async function docFix(ctx: Ctx) {
   let next: DocBody;
   if (item.fix === "code") next = codeFix(body, item.id, firm.people);
   else if (item.fix === "ai") {
-    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(withoutImages(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
+    const ai = await runAi(ctx, s, `docfix:${id}:${cur!.playbook.version}:${check}`, FIX_SYSTEM, [{ role: "user", content: "The document:\n" + JSON.stringify(forAi(body)) + "\n\nThe check it fails:\n- " + item.label + ": " + item.detail }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1, true, (t) => { const x = readDocAnswer(readJson(t)); return !!x.body && x.body.type === body.type; });
     if (!ai.ok) return json(ctx, ai);
     const read = readDocAnswer(readJson(ai.text));
     if (!read.body || read.body.type !== body.type) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_request", source: ai.source });
@@ -2846,7 +3051,7 @@ async function docFix(ctx: Ctx) {
 }
 
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
-  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, SPLIT_SYSTEM, [{ role: "user", content: "The SOP:\n" + JSON.stringify(withoutImages(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `docsplit:${cur.playbook.id}:${cur.playbook.version}`, SPLIT_SYSTEM, [{ role: "user", content: "The SOP:\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (!ai.ok) return json(ctx, ai);
   const j = readJson(ai.text);
   const parts = (Array.isArray(j?.documents) ? j!.documents : []).map((d: unknown) => normalizeDoc({ ...(d as object), type: "sop", lifecycle: body.lifecycle, role_kinds: body.role_kinds })).filter((d: DocBody) => d.title && d.steps.length).slice(0, 4);
@@ -2887,9 +3092,9 @@ async function docChangeType(ctx: Ctx) {
   if (body.type === type) return json(ctx, { ok: true, duplicate: true });
   const firm = await docFirm(ctx, s);
   let next: DocBody = normalizeDoc({ ...body, type });
-  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(withoutImages(body)) }], await pbCredits(ctx));
+  const ai = await runAi(ctx, s, `doctype:${id}:${cur!.playbook.version}:${type}`, convertSystem(type), [{ role: "user", content: "The document now (as " + TYPE_INFO[body.type].label + "):\n" + JSON.stringify(forAi(body)) }], await pbCredits(ctx));
   if (ai.ok) { const read = readDocAnswer(readJson(ai.text)); if (read.body) next = { ...read.body, type, title: body.title || read.body.title, lifecycle: body.lifecycle || read.body.lifecycle }; }
-  next = carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people))));
+  next = carryPeople(body, carryImages(body, noHelpHomePaths(normalizeDoc(codeFix(codeFix(next, "judgment", firm.people), "attorney_a", firm.people)))));
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Type changed to " + TYPE_INFO[type].label, "ai_change", firm));
 }
 
@@ -2938,7 +3143,8 @@ function docMetaFor(cur: Record<string, any>, date: string): DocMeta {
 async function docExportFile(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, format: string): Promise<Record<string, unknown>> {
   const firm = await docFirm(ctx, s);
   const org = cur.playbook.org_id;
-  body = await docUpgradeImages(ctx, body, org);
+  // Step 119h: a file can leave the firm, so it names roles only
+  body = rolesOnly(await docUpgradeImages(ctx, body, org));
   const cc = await docCtx(ctx, firm, body, org);
   const check = checkDoc(body, cc);
   if (check.blocking > 0) return { ok: false, reason: "checks_failing", items: check.items.filter((i) => i.status === "blocking") };
@@ -4790,7 +4996,7 @@ async function automateReview(ctx: Ctx) {
   if (!body) return json(ctx, { ok: false, reason: "not_approved" });
   if (body.steps.length < 2) return json(ctx, { ok: false, reason: "no_steps" });
   const tools = await automateTools(ctx, s, cur!.playbook.org_id);
-  const ai = await runAi(ctx, s, `automate:${id}:${st.approved_version}`, AUTOMATE_SYSTEM, [{ role: "user", content: promptFor(withoutImages(body), tools) }], Number(await setting(ctx, "ai.credits.automate_review", "2")) || 2);
+  const ai = await runAi(ctx, s, `automate:${id}:${st.approved_version}`, AUTOMATE_SYSTEM, [{ role: "user", content: promptFor(forAi(body), tools) }], Number(await setting(ctx, "ai.credits.automate_review", "2")) || 2);
   if (!ai.ok) return json(ctx, ai);
   const read = readRecommendations(readJson(ai.text), body, tools, Number(await setting(ctx, "automate.max_recommendations", "5")) || 5);
   const saved = await rpc<Record<string, any>>(ctx, "dela_automate_save", { p_person: s.person_id, p_playbook: id, p_version: st.approved_version, p_recs: read.recommendations,
@@ -7283,7 +7489,7 @@ async function engagementExport(ctx: Ctx) {
   const pb = await rpc<Record<string, any>>(ctx, "dela_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: v.agreement.gig_id });
   if (!pb?.playbook) return json(ctx, { ok: false, reason: "export_not_available" });
   if (isDoc(pb.playbook)) {
-    const db = normalizeDoc(pb.playbook);
+    const db = rolesOnly(normalizeDoc(pb.playbook)); // step 119h: a freelancer's copy names roles only
     // Step 56: when the gig hands over only some steps, the copy holds only those
     const nos = await gigStepNos(ctx, v.agreement.gig_id);
     if (nos) { const part = gigPart(db, nos); if (part.ok) db.steps = part.steps; }
@@ -8174,7 +8380,7 @@ Where it stands: ${words[st?.readiness] ?? st?.readiness ?? "unknown"}. ${ver}.`
     const r = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: w.person_id, p_id: uuid(a.document_id) });
     if (!r?.ok) fail(r);
     if (isDoc(r.body)) {
-      const db = normalizeDoc(r.body);
+      const db = rolesOnly(normalizeDoc(r.body)); // step 119h: what a connector reads names roles only
       const chk = checkDoc(db, await docCtx(ctx, await docFirm(ctx, s), db, r.playbook.org_id));
       const open = chk.items.filter((i) => i.status !== "pass");
       return { text: docToMarkdown(db, docMetaFor(r, await today(ctx))) + `\nStatus: ${r.playbook.status}.` + (open.length ? " Needs attention: " + open.map((i) => i.label + (i.status === "blocking" ? " (blocks export and approval)" : "")).join("; ") + "." : " Every check passes."),
@@ -10791,6 +10997,12 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /documents/firm": { const s = await client(ctx); return json(ctx, { ...(await rpc<Record<string, any>>(ctx, "dela_doc_firm_side", { p_person: s.person_id, p_side: s.side })), default_roles: DEFAULT_ROLES, solo_roles: SOLO_ROLES, system_groups: SYSTEM_GROUPS }); }
       case "POST /documents/firm": return await docFirmSave(ctx);
       case "POST /documents/suggest": return await documentSuggest(ctx);
+      // Step 119h: the pickers of the document page
+      case "GET /documents/picker": return await docPicker(ctx);
+      case "GET /documents/steps": return await docStepList(ctx);
+      case "GET /documents/members": return await docMemberList(ctx);
+      case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
+      case "GET /documents/role-categories": return await docRoleCategories(ctx);
       case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);

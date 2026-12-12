@@ -38,6 +38,8 @@ export const DEFAULT_ROLES: Array<{ name: string; kind: RoleKind }> = [
   { name: "Attorney", kind: "attorney" }, { name: "Supervising attorney", kind: "attorney" }, { name: "Paralegal", kind: "staff" }, { name: "Legal assistant", kind: "staff" },
   { name: "Intake specialist", kind: "staff" }, { name: "Billing/bookkeeper", kind: "staff" }, { name: "Office manager", kind: "staff" }, { name: "Outsourced freelancer", kind: "freelancer" },
 ];
+// The most roles one document holds, and the longest role name (as before step 119h; read here by the role picker too)
+export const ROLES_CEILING = { roles: 20, chars: 60 };
 export const SOLO_ROLES = ["Attorney", "Outsourced freelancer"];
 export const SYSTEM_GROUPS: Array<[string, string]> = [["practice_management", "Practice management"], ["document_management", "Document management"], ["calendaring", "Calendaring"],
   ["billing", "Billing"], ["e_signature", "E-signature"], ["phone_intake", "Phone and intake"], ["other", "Other"]];
@@ -58,10 +60,34 @@ export type DocStep = {
   source_label?: string;
   text: string; role: string; raci: Raci; attorney_decides: boolean; not_judgment: boolean; system: string; menu_path: string; minutes: number | null;
   rule: Rule | null; stage: string; handoff: string; target_time: string; linked_sop: string; screenshot: string; images: ImageRef[];
+  // Step 119h: the step's own id, which stays with the step when it is moved, renumbered or reworded (another document's
+  // trigger and a time rule point at it). A step saved before step 119h gets one worked out from its words.
+  id: string;
+  // Step 119h: a person of the firm beside the role (a people id). Shown inside the firm only: see rolesOnly.
+  person?: string;
 };
-export type Decision = { if: string; then: string; attorney_decides: boolean; escalate_to: string };
+export type Decision = { if: string; then: string; attorney_decides: boolean; escalate_to: string; escalate_person?: string };
 export type Kpi = { name: string; measures: string; kind: "leading" | "lagging" | ""; source: string; owner_role: string; baseline: string; target: string; rhythm: string };
-export type Link = { label: string; url: string };
+// Step 119h: a related document or link says what it is for ("before": comes before this document, "next": comes next,
+// "with": used with it; an entry saved before step 119h reads as "with"), and may point at a Library document of the
+// same firm (doc: the document's own id)
+export type LinkKind = "before" | "next" | "with";
+export const LINK_KINDS: LinkKind[] = ["before", "next", "with"];
+export type Link = { label: string; url: string; kind: LinkKind; doc?: string };
+// Step 119h: a role may remember the member category it was picked from (keys of the website's categories: a top level,
+// and a sub level when the specific role was picked)
+export type RoleCategory = { top: string; sub?: string };
+// Step 119h: one time rule. "after" is what starts the clock: words, one of this document's steps (its id) or the
+// trigger. "unit" is "" (no time given), "same_day", or a unit that goes with "amount". Never a calendar date.
+export type TimeUnit = "hours" | "days" | "business_days" | "weeks" | "months" | "same_day";
+export const TIME_UNITS: TimeUnit[] = ["hours", "days", "business_days", "weeks", "months", "same_day"];
+export type TimeRule = { id: string; after: { kind: "text" | "step" | "trigger"; text: string; step: string }; amount: number | null; unit: TimeUnit | ""; do: string;
+  who: string; who_person?: string; hard: boolean; source: { name: string; link: string }; basis?: Basis };
+// Step 119h: one trigger. "event": a sentence. "document": another document of the firm is finished (doc: its id), or
+// one step of it (step: the step's id; "" means the whole document is completed). title, code, step_no and step_text
+// are what the other document said when this one was last saved, for words in exports and hand-offs.
+export type Trigger = { id: string; kind: "event" | "document"; text: string; doc: string; step: string; title: string; code: string; step_no: number | null; step_text: string };
+export const NO_DEADLINES_TEXT = "No deadlines apply.";
 export type Escalation = { issue: string; decider_role: string; how_fast: string };
 // Step 109c: one checklist item. The id is stable across versions (runs, gig scopes and milestones refer to it). role: ""
 // (anyone), "attorney_only" (only a verified attorney of the firm records it), or a role name (shown, not enforced).
@@ -75,6 +101,12 @@ export type DocBody = {
   practice_area: string; jurisdiction: string; role_kinds: Record<string, RoleKind>;
   purpose: string; scope: string; trigger: string; roles: string[]; before_you_start: string[]; steps: DocStep[]; decisions: Decision[];
   timing: string; timing_rule: Rule | null; quality_check: string[]; quality_reviewer_role: string; done_when: string; saved_in: string; related_links: Link[];
+  // Step 119h (the plan of 2026-12-12, sections R and V to AA). The older fields stay and say the same in words: "trigger" is
+  // the triggers as a sentence, "timing" the time rules as sentences, "timing_rule" the first rule's source (an older
+  // verify_by date stays stored there and is not used).
+  role_categories: Record<string, RoleCategory>; triggers: Trigger[]; time_rules: TimeRule[]; no_deadlines: boolean;
+  time_rules_recheck_months: number | null; // "Check this rule again every": months, or null for no reminder
+  owner_person?: string; quality_reviewer_person?: string; // a person of the firm beside the role (see rolesOnly)
   start_point: string; end_point: string; kpis: Kpi[];
   situations: string[]; principles: string[]; preferred: string; fallbacks: string[]; hard_limits: string[]; escalation: Escalation[]; scripts: string[]; examples: string[];
   rules_must: string[]; rules_must_not: string[]; exceptions: string; exceptions_role: string;
@@ -160,14 +192,82 @@ export function readItems(v: unknown): ChecklistItem[] {
   return out;
 }
 
+// ---------- Step 119h: ids, people, roles with a category, time rules, triggers ----------
+const ANY_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const PERSON_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const personRef = (v: unknown): string => (typeof v === "string" && PERSON_ID.test(v) ? v : "");
+const docRef = personRef; // a Library document's id has the same form
+// An id worked out from the words, the same every time the same words are read (so a document saved before ids existed
+// reads with the same ids on every read), with "-2", "-3" for a repeat
+function wordsId(prefix: string, words: string, seen: Set<string>): string {
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < words.length; i++) { const c = words.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0; h2 = (Math.imul(h2, 33) + c) >>> 0; }
+  const base = prefix + h1.toString(36) + h2.toString(36);
+  let id = base, n = 2;
+  while (seen.has(id)) id = base + "-" + n++;
+  seen.add(id);
+  return id;
+}
+// Each entry keeps its own id while it has a usable one that no earlier entry has; the others get one from their words
+function withIds<T extends { id: string }>(list: T[], prefix: string, words: (x: T) => string): T[] {
+  const seen = new Set<string>(), keep = list.map((x) => { const ok = ANY_ID.test(x.id) && !seen.has(x.id); if (ok) seen.add(x.id); return ok; });
+  list.forEach((x, i) => { if (!keep[i]) x.id = wordsId(prefix, words(x), seen); });
+  return list;
+}
+export const newStepId = () => "s" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+const CAT_TOP = /^p[0-9]{1,9}$/, CAT_SUB = /^s[0-9]{1,9}$/;
+function roleCategory(v: unknown): RoleCategory | null {
+  if (!v || typeof v !== "object") return null;
+  const top = String((v as any).top ?? ""), sub = String((v as any).sub ?? "");
+  return CAT_TOP.test(top) ? { top, ...(CAT_SUB.test(sub) ? { sub } : {}) } : null;
+}
+function readTimeRules(v: unknown[]): TimeRule[] {
+  const out = v.slice(0, 30).map((x: any): TimeRule => {
+    const o = x && typeof x === "object" ? x : {};
+    const a = o.after && typeof o.after === "object" ? o.after : { kind: "text", text: typeof o.after === "string" ? o.after : "" };
+    const kind = a.kind === "step" && ANY_ID.test(String(a.step ?? "")) ? "step" : a.kind === "trigger" ? "trigger" : "text";
+    const unit: TimeUnit | "" = TIME_UNITS.includes(o.unit) ? o.unit : "";
+    const n = Number(o.amount);
+    const person = s(o.who, 60) ? personRef(o.who_person) : "";
+    return { id: typeof o.id === "string" ? o.id : "", after: { kind, text: kind === "text" ? s(a.text, 300) : "", step: kind === "step" ? String(a.step) : "" },
+      amount: unit && unit !== "same_day" && Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 10000) : null, unit, do: s(o.do, 1200), who: s(o.who, 60), hard: o.hard === true,
+      source: { name: s(o.source?.name, 200), link: url(o.source?.link) }, ...(person ? { who_person: person } : {}), ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}) };
+  }).filter((r) => r.do || r.after.text || r.after.kind !== "text" || r.unit)
+    // a unit that needs a number and has none says nothing
+    .map((r) => (r.unit && r.unit !== "same_day" && r.amount === null ? { ...r, unit: "" as const } : r));
+  return withIds(out, "t", (r) => JSON.stringify([r.after, r.amount, r.unit, r.do]));
+}
+function readTriggers(v: unknown[]): Trigger[] {
+  const out = v.slice(0, 20).map((x: any): Trigger => {
+    const o = typeof x === "string" ? { kind: "event", text: x } : x && typeof x === "object" ? x : {};
+    const doc = o.kind === "document" ? docRef(o.doc) : "";
+    const no = Number(o.step_no), step = doc && ANY_ID.test(String(o.step ?? "")) ? String(o.step) : "";
+    return doc ? { id: typeof o.id === "string" ? o.id : "", kind: "document", text: "", doc, step, title: stripMarks(s(o.title, 200)), code: /^[A-Z]{3}-\d{2,3}$/.test(String(o.code ?? "")) ? String(o.code) : "",
+        step_no: step && Number.isInteger(no) && no > 0 && no <= 500 ? no : null, step_text: step ? stripMarks(s(o.step_text, 200)) : "" }
+      : { id: typeof o.id === "string" ? o.id : "", kind: "event", text: s(o.text, 600), doc: "", step: "", title: "", code: "", step_no: null, step_text: "" };
+  }).filter((g) => g.kind === "document" || g.text);
+  return withIds(out, "g", (g) => JSON.stringify([g.kind, g.text, g.doc, g.step]));
+}
+// What the older fields give when a document has no list yet: the Timing sentence is the first rule's "Do this" and
+// the rule or statute its source; the Trigger sentence is the first "Something happens" trigger
+function rulesFromOld(timing: string, r: Rule | null, id = ""): TimeRule[] {
+  if (!timing || timing === NO_DEADLINES_TEXT) return [];
+  return readTimeRules([{ id, do: timing, source: { name: r?.name ?? "", link: r?.link ?? "" } }]);
+}
+const triggersFromOld = (trigger: string, id = ""): Trigger[] => (trigger ? readTriggers([{ id, kind: "event", text: trigger }]) : []);
+
 export function normalizeDoc(raw: unknown): DocBody {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
   const type: DocType = DOC_TYPES.includes(b.type) ? b.type : "sop";
-  const roles = list(b.roles, 20, 60);
+  const roles = [...new Set(list(b.roles, ROLES_CEILING.roles, ROLES_CEILING.chars))];
+  // Step 119h: a role may carry its member category, in role_categories or on the role itself ({ name, category })
+  const cats: Record<string, RoleCategory> = {};
+  for (const [k, v] of Object.entries(b.role_categories && typeof b.role_categories === "object" ? b.role_categories : {})) { const c = roleCategory(v), n = s(k, 60); if (c && roles.includes(n)) cats[n] = c; }
+  for (const x of Array.isArray(b.roles) ? b.roles : []) { const c = roleCategory(x?.category), n = x && typeof x === "object" ? s(x.name ?? x.text, 60) : ""; if (c && roles.includes(n)) cats[n] = c; }
   const kinds: Record<string, RoleKind> = {};
   for (const [k, v] of Object.entries(b.role_kinds && typeof b.role_kinds === "object" ? b.role_kinds : {})) if (["attorney", "staff", "freelancer"].includes(String(v))) kinds[s(k, 60)] = v as RoleKind;
   for (const r of roles) if (!kinds[r]) kinds[r] = guessKind(r);
-  const steps = (Array.isArray(b.steps) ? b.steps : []).slice(0, 80).map((x: any): DocStep => {
+  const steps = withIds((Array.isArray(b.steps) ? b.steps : []).slice(0, 80).map((x: any): DocStep => {
     const o = typeof x === "string" ? { text: x } : (x ?? {});
     const m = Number(o.minutes);
     const raci: Raci = {};
@@ -178,19 +278,38 @@ export function normalizeDoc(raw: unknown): DocBody {
       rule: rule(o.rule), stage: s(o.stage, 120), handoff: s(o.handoff, 600), target_time: s(o.target_time, 120), linked_sop: s(o.linked_sop, 120),
       screenshot: /^[0-9a-f-]{36}$/.test(String(o.screenshot ?? "")) ? String(o.screenshot) : "",
       images: stepsTakeImages(type) ? readRefs(o.images, (t) => s(t, 200)) : [],
+      id: typeof o.id === "string" ? o.id : "", ...(personRef(o.person) && s(o.role ?? o.who, 60) ? { person: personRef(o.person) } : {}), // a person always stands beside a role
       ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}),
       ...(typeof o.source_url === "string" && /^https:\/\/[^\s"'<>]+$/i.test(o.source_url.trim()) && o.source_url.trim().length <= 500 ? { source_url: o.source_url.trim() } : {}),
       ...(typeof o.source_label === "string" && o.source_label.trim() && o.source_label.trim().length <= 200 && !/[<>]|https?:/i.test(o.source_label) ? { source_label: o.source_label.trim() } : {}),
     };
-  }).filter((x: DocStep) => x.text);
+  }).filter((x: DocStep) => x.text), "s", (x) => x.text);
+  const decisions = (Array.isArray(b.decisions) ? b.decisions : []).slice(0, 30).map((d: any): Decision => ({ if: s(d?.if, 500), then: s(d?.then, 800), attorney_decides: d?.attorney_decides === true, escalate_to: s(d?.escalate_to, 60),
+    ...(personRef(d?.escalate_person) && s(d?.escalate_to, 60) ? { escalate_person: personRef(d?.escalate_person) } : {}) })).filter((d: Decision) => d.if || d.then);
+  // Step 119h: one list of roles. An "Escalate to" typed by hand is added to the roles (while the list has room); one
+  // that differs only in capitals takes the list's spelling.
+  for (const d of decisions) {
+    if (!d.escalate_to || roles.includes(d.escalate_to)) continue;
+    const same = roles.find((r) => r.toLowerCase() === d.escalate_to.toLowerCase());
+    if (same) d.escalate_to = same;
+    else if (roles.length < ROLES_CEILING.roles) { roles.push(d.escalate_to); if (!kinds[d.escalate_to]) kinds[d.escalate_to] = guessKind(d.escalate_to); }
+  }
+  const timing = s(b.timing, 1200), timing_rule = rule(b.timing_rule), trigger = s(b.trigger, 600);
+  const months = Number(b.time_rules_recheck_months);
+  const ownerP = s(b.owner_role, 60) ? personRef(b.owner_person) : "", reviewerP = s(b.quality_reviewer_role, 60) ? personRef(b.quality_reviewer_person) : "";
   return {
     schema: 2, type, title: s(b.title, 200), lifecycle: PREFIXES.includes(b.lifecycle) ? b.lifecycle : "", high_risk: b.high_risk === true,
     owner_role: s(b.owner_role, 60), process_owner_role: s(b.process_owner_role, 60), practice_area: s(b.practice_area, 100), jurisdiction: s(b.jurisdiction, 200), role_kinds: kinds,
-    purpose: s(b.purpose, 800), scope: s(b.scope, 1500), trigger: s(b.trigger, 600), roles, before_you_start: list(b.before_you_start), steps,
-    decisions: (Array.isArray(b.decisions) ? b.decisions : []).slice(0, 30).map((d: any) => ({ if: s(d?.if, 500), then: s(d?.then, 800), attorney_decides: d?.attorney_decides === true, escalate_to: s(d?.escalate_to, 60) })).filter((d: Decision) => d.if || d.then),
-    timing: s(b.timing, 1200), timing_rule: rule(b.timing_rule), quality_check: list(b.quality_check), quality_reviewer_role: s(b.quality_reviewer_role, 60),
+    purpose: s(b.purpose, 800), scope: s(b.scope, 1500), trigger, roles, before_you_start: list(b.before_you_start), steps,
+    decisions, timing, timing_rule,
+    // Step 119h: a list that is there is read as it is (an empty one too); a document without one reads the older field
+    role_categories: cats, triggers: Array.isArray(b.triggers) ? readTriggers(b.triggers) : triggersFromOld(trigger),
+    time_rules: Array.isArray(b.time_rules) ? readTimeRules(b.time_rules) : b.no_deadlines === true ? [] : rulesFromOld(timing, timing_rule),
+    no_deadlines: b.no_deadlines === true, time_rules_recheck_months: Number.isInteger(months) && months > 0 && months <= 120 ? months : null,
+    ...(ownerP ? { owner_person: ownerP } : {}), ...(reviewerP ? { quality_reviewer_person: reviewerP } : {}),
+    quality_check: list(b.quality_check), quality_reviewer_role: s(b.quality_reviewer_role, 60),
     done_when: s(b.done_when, 800), saved_in: s(b.saved_in, 300),
-    related_links: (Array.isArray(b.related_links) ? b.related_links : []).slice(0, 30).map((l: any) => typeof l === "string" ? { label: s(l, 200), url: "" } : { label: s(l?.label, 200), url: url(l?.url) }).filter((l: Link) => l.label),
+    related_links: (Array.isArray(b.related_links) ? b.related_links : []).slice(0, 30).map((l: any): Link => typeof l === "string" ? { label: s(l, 200), url: "", kind: "with" } : { label: s(l?.label, 200), url: url(l?.url), kind: LINK_KINDS.includes(l?.kind) ? l.kind : "with", ...(docRef(l?.doc) ? { doc: docRef(l?.doc) } : {}) }).filter((l: Link) => l.label),
     start_point: s(b.start_point, 600), end_point: s(b.end_point, 600),
     kpis: (Array.isArray(b.kpis) ? b.kpis : []).slice(0, 8).map((k: any): Kpi => ({ name: s(k?.name, 120), measures: s(k?.measures, 300), kind: k?.kind === "leading" || k?.kind === "lagging" ? k.kind : "",
       source: s(k?.source, 200), owner_role: s(k?.owner_role, 60), baseline: s(k?.baseline, 120), target: s(k?.target, 120), rhythm: s(k?.rhythm, 60) })).filter((k: Kpi) => k.name),
@@ -220,7 +339,7 @@ export function fromLegacy(v1: LegacyBody, type: DocType = "sop"): DocBody {
     const raci: Raci = {};
     if (st.who) raci[st.who] = st.tag === "keep" ? "R,A" : "R";
     return { text: st.text, role: st.who, raci, attorney_decides: st.tag === "keep", not_judgment: false, system: st.tool, menu_path: "", minutes: st.minutes, rule: null,
-      stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: st.screenshot, images: [] };
+      stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: st.screenshot, images: [], id: "" };
   });
   const decisions: Decision[] = [
     ...v1.steps.filter((st) => st.decision).map((st) => ({ if: st.decision, then: "", attorney_decides: false, escalate_to: "" })),
@@ -297,13 +416,17 @@ export function plainDoc(b: DocBody): DocBody {
   const walk = (v: unknown): unknown => typeof v === "string" ? stripMarks(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)])) : v;
   return walk(b) as DocBody;
 }
-export function eachText(b: DocBody, fn: (t: string) => string): DocBody {
+// "lists" false leaves out the words of the triggers and the time rules: the Trigger and Timing sentences say them too
+export function eachText(b: DocBody, fn: (t: string) => string, lists = true): DocBody {
   const m = (t: string) => fn(t);
+  const ml2 = (t: string) => (lists ? fn(t) : t);
   const ml = (l: string[]) => l.map(m);
   return normalizeDoc({
     ...b, title: m(b.title), purpose: m(b.purpose), scope: m(b.scope), trigger: m(b.trigger), before_you_start: ml(b.before_you_start),
     steps: b.steps.map((st) => ({ ...st, text: m(st.text), menu_path: m(st.menu_path), handoff: m(st.handoff), images: st.images.map((im) => ({ ...im, caption: m(im.caption) })) })),
-    decisions: b.decisions.map((d) => ({ ...d, if: m(d.if), then: m(d.then) })), timing: m(b.timing), quality_check: ml(b.quality_check), done_when: m(b.done_when), saved_in: m(b.saved_in),
+    decisions: b.decisions.map((d) => ({ ...d, if: m(d.if), then: m(d.then) })), timing: m(b.timing),
+    triggers: (b.triggers ?? []).map((g) => (g.kind === "event" ? { ...g, text: ml2(g.text) } : g)),
+    time_rules: (b.time_rules ?? []).map((r) => ({ ...r, do: ml2(r.do), after: { ...r.after, text: ml2(r.after.text) } })), quality_check: ml(b.quality_check), done_when: m(b.done_when), saved_in: m(b.saved_in),
     related_links: b.related_links.map((l) => ({ ...l, label: m(l.label) })), start_point: m(b.start_point), end_point: m(b.end_point),
     kpis: b.kpis.map((k) => ({ ...k, name: m(k.name), measures: m(k.measures), source: m(k.source) })),
     situations: ml(b.situations), principles: ml(b.principles), preferred: m(b.preferred), fallbacks: ml(b.fallbacks), hard_limits: ml(b.hard_limits),
@@ -314,7 +437,7 @@ export function eachText(b: DocBody, fn: (t: string) => string): DocBody {
 }
 export function docText(b: DocBody, opts: { header?: boolean } = {}): string {
   const out: string[] = [];
-  eachText(b, (t) => { if (t) out.push(t); return t; });
+  eachText(b, (t) => { if (t) out.push(t); return t; }, false);
   return (opts.header === false ? out.slice(1) : out).join("\n");
 }
 // Names of real people the firm entered are replaced with their roles (roles, never names)
@@ -415,7 +538,10 @@ export type CheckContext = { systems: string[]; maxWords: number; maxConsulted: 
   images?: ImageFacts; imagesPerSlot?: number;
   // Step 109c: the checklist limits from Settings (the api reads them in one place); null or left out when a setting is
   // missing, and a checklist then fails its size check with a plain note instead of a number typed in here
-  checklist?: { maxItems: number; itemMaxChars: number } | null };
+  checklist?: { maxItems: number; itemMaxChars: number } | null;
+  // Step 119h: facts about the documents this one points at (by id; one the reader may not open is left out or has
+  // open false), and the people ids of the firm's active team. Left out when not known: the check is then not made.
+  links?: Record<string, { open: boolean; status: string; steps: string[] }>; members?: string[] };
 
 // The self-check (Sections 2, 3 and 5 of the guide, and the build prompt). Blocking items stop every export, approval and gig.
 export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; blocking: number; attention: number; words: number } {
@@ -428,8 +554,8 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const missing: string[] = [];
   const need = (label: string, ok: boolean) => { if (!ok) missing.push(label); };
   if (b.type === "sop") {
-    need("Purpose", !!b.purpose); need("Scope", !!b.scope); need("Trigger", !!b.trigger); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
-    need("Steps (at least 3)", b.steps.length >= 3); need("Decision points and escalation", b.decisions.length > 0); need("Timing", !!b.timing); need("Quality check", b.quality_check.length > 0);
+    need("Purpose", !!b.purpose); need("Scope", !!b.scope); need("Trigger", !!b.trigger || b.triggers.length > 0); need("Roles", b.roles.length > 0); need("Before you start", b.before_you_start.length > 0);
+    need("Steps (at least 3)", b.steps.length >= 3); need("Decision points and escalation", b.decisions.length > 0); need("Quality check", b.quality_check.length > 0);
     need("Done when", !!b.done_when); need("Related links", b.related_links.length > 0);
   } else if (b.type === "workflow") {
     need("Process owner", !!b.process_owner_role); need("Start point", !!b.start_point); need("End point", !!b.end_point); need("Stages (at least 3)", b.steps.length >= 3);
@@ -510,11 +636,33 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   // Step 102: a rule named on the step or on Timing counts too (check 44: "Family Code 2104" with no link passed)
   const named = (r: Rule | null) => !!(r && (r.name || r.link));
   const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
-  const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && (!b.timing_rule?.link || !b.timing_rule?.verify_by);
+  // Step 119h: Timing holds time rules with no fixed date, so it needs the rule's link and no verify-by date
+  const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && !b.timing_rule?.link && !b.time_rules.some((r) => r.source.link);
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
     [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. Dela AI copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
-  const stale = [...b.steps.map((x) => x.rule), b.timing_rule].filter((r) => r?.verify_by && r.verify_by < today).length;
+  const stale = b.steps.map((x) => x.rule).filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
+  // Step 119h: time rules, the documents this one points at and the people it names. Suggestions, never blocking.
+  if (SECTIONS[b.type].some((x) => x.key === "timing")) {
+    add("time_rules", "Timing has a time rule, or says no deadlines apply", !b.time_rules.length && !b.no_deadlines, "Add a time rule under Timing (what starts the clock, how long, what to do), or say that no deadlines apply.", "");
+  }
+  const noSource = b.time_rules.map((r, i) => (r.hard && !r.source.name && !r.source.link ? i + 1 : 0)).filter(Boolean);
+  if (b.time_rules.some((r) => r.hard)) add("hard_sources", "Every hard deadline says where it comes from", noSource.length > 0, (noSource.length === 1 ? "Time rule " + noSource[0] + " is" : "Time rules " + noSource.join(", ") + " are") + " a hard deadline with no rule or statute named. Add where it comes from. Dela AI does not check deadlines.", "");
+  const gone = (id: string) => { const f = c.links?.[id]; return !f || !f.open || ["archived", "trash", "deleted"].includes(f.status); };
+  if (c.links && (b.related_links.some((l) => l.doc) || b.triggers.some((g) => g.kind === "document"))) {
+    const lost = [...b.related_links.filter((l) => l.doc && gone(l.doc!)).map((l) => "\"" + l.label + "\" under Related links"),
+      ...b.triggers.filter((g) => g.kind === "document" && gone(g.doc)).map((g) => "the trigger \"" + (g.title || "Another document") + "\""),
+      ...b.triggers.filter((g) => g.kind === "document" && g.step && !gone(g.doc) && !c.links![g.doc].steps.includes(g.step)).map((g) => "a step of the trigger \"" + (g.title || "Another document") + "\"")];
+    add("linked_docs", "Every linked document can still be opened", lost.length > 0, "No longer available: " + lost.join(", ") + ". Pick another document or step, or take the link out.", "");
+  }
+  const stepIds = new Set(b.steps.map((st) => st.id));
+  const lostStep = b.time_rules.map((r, i) => (r.after.kind === "step" && !stepIds.has(r.after.step) ? i + 1 : 0)).filter(Boolean);
+  if (b.time_rules.some((r) => r.after.kind === "step")) add("time_rule_steps", "Every time rule counts from a step that exists", lostStep.length > 0, "Time rule" + (lostStep.length === 1 ? " " + lostStep[0] + " counts" : "s " + lostStep.join(", ") + " count") + " from a step that no longer exists. Pick another start.", "");
+  const named2 = peopleIn(b);
+  if (c.members && named2.length) {
+    const left = named2.filter((x) => !c.members!.includes(x.person));
+    add("people", "Every person named is on the firm's team", left.length > 0, "Pick a person again for: " + [...new Set(left.map((x) => x.where))].join(", ") + ". The person named there is no longer on the team, so the document shows the role.", "");
+  }
   // KPIs (workflows)
   if (b.type === "workflow") {
     const n = b.kpis.length;
@@ -644,7 +792,8 @@ export const KPI_EXAMPLES: Record<string, string[]> = {
 export type GigPart = { ok: boolean; reason?: string; purpose: string; before_you_start: string[]; before_images: ImageRef[]; steps: DocStep[]; timing: string; quality_check: string[]; done_when: string; checkpoints: number[]; images: number;
   nos: number[]; eligible: number[]; of: number; whole: boolean; before: string; after: string };
 export function gigPart(b0: DocBody, nos?: number[] | null): GigPart {
-  const b = plainDoc(b0);
+  // Step 119h: what a gig hands over names roles only, never a person of the firm
+  const b = rolesOnly(plainDoc(b0));
   const empty = { purpose: "", before_you_start: [], before_images: [], steps: [], timing: "", quality_check: [], done_when: "", checkpoints: [], images: 0, nos: [], eligible: [], of: 0, whole: true, before: "", after: "" };
   if (b.type !== "sop" && b.type !== "workflow") return { ok: false, reason: "type_not_for_gigs", ...empty };
   const fl = freelancerRoles(b);
@@ -711,13 +860,15 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   const header: string[][] = [["Title", b.title], ["Type", TYPE_INFO[b.type].label], ["ID", m.doc_id], ["Version", String(m.version)], ["Owner (role)", b.owner_role], ["Last reviewed", m.last_reviewed], ["Next review", m.next_review]];
   out.push({ title: "Header", table: { head: ["", ""], rows: header.map(([k, v]) => [k, v || "Not set"]) } });
   const decisions = b.decisions.map((d) => (d.if ? "If " + d.if.replace(/^if\s+/i, "") + ", " : "") + d.then + (d.attorney_decides ? " ATTORNEY DECIDES." : "") + (d.escalate_to ? " (Escalate to: " + d.escalate_to + ")" : ""));
-  const links = b.related_links.map((l) => l.label + (l.url ? " (" + l.url + ")" : ""));
+  const links = b.related_links.map((l) => (l.kind === "before" ? "Comes before: " : l.kind === "next" ? "Comes next: " : "") + l.label + (l.url ? " (" + l.url + ")" : ""));
+  // Step 119h: where each time rule comes from (the older "verify by" date is no longer shown)
+  const sources = [...new Set(b.time_rules.map((r) => [r.source.name, r.source.link].filter(Boolean).join(" ")).filter(Boolean))];
   if (b.type === "sop") {
     out.push({ title: "Purpose", paras: [b.purpose] }, { title: "Scope", paras: [b.scope] }, { title: "Trigger", paras: [b.trigger] }, { title: "Roles", items: b.roles });
     out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });
     const r = raciTable(b); if (r) out.push(r);
     out.push({ title: "Decision points and escalation", items: decisions });
-    out.push({ title: "Timing", paras: [b.timing + (b.timing_rule ? " Rule: " + [b.timing_rule.name, b.timing_rule.link].filter(Boolean).join(" ") + (b.timing_rule.verify_by ? " (verify by " + b.timing_rule.verify_by + ")" : "") : "")] });
+    out.push({ title: "Timing", paras: [b.timing + (sources.length ? " Rule: " + sources.join("; ") : "")] });
     out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] }, { title: "Related links", items: links });
   } else if (b.type === "workflow") {
@@ -963,7 +1114,8 @@ export function aiEdited(before: DocBody, ai: DocBody, people: Array<{ name: str
   const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const flagged = new Set(before.steps.filter((st) => st.attorney_decides).map((st) => key(st.text)));
   const steps = keepSources(before, ai).steps.map((st, i) => (!st.attorney_decides && (flagged.has(key(st.text)) || (ai.steps.length === before.steps.length && before.steps[i].attorney_decides)) ? { ...st, attorney_decides: true, not_judgment: false } : st));
-  const next = carryImages(before, noHelpHomePaths(codeFix(codeFix({ ...ai, steps, title: before.title || ai.title, skipped, high_risk: before.high_risk }, "judgment", people), "attorney_a", people)));
+  // Step 119h: the AI reads roles only (rolesOnly), so the people the firm picked are put back where the role is the same
+  const next = carryPeople(before, carryImages(before, noHelpHomePaths(codeFix(codeFix({ ...ai, steps, title: before.title || ai.title, skipped, high_risk: before.high_risk }, "judgment", people), "attorney_a", people))));
   next.steps.forEach((st: DocBody["steps"][number], i: number) => { if (!st.screenshot && before.steps[i]?.screenshot) st.screenshot = before.steps[i].screenshot; });
   return next;
 }
@@ -976,9 +1128,208 @@ export function keepSources(before: DocBody, after: DocBody): DocBody {
   for (const st of after.steps) {
     const old = was.get(key(st.text));
     if (!old) continue;
+    // Step 119h: and its own id, so a trigger or a time rule that points at it still finds it
+    if (old.id && !after.steps.some((x) => x !== st && x.id === old.id) && !before.steps.some((x) => x.id === st.id)) st.id = old.id;
     if (!st.source_url && old.source_url) st.source_url = old.source_url;
     if (!st.source_label && old.source_label) st.source_label = old.source_label;
     if (old.basis && (!st.basis || st.basis === "proposed")) st.basis = old.basis;
   }
   return after;
+}
+
+// ---------- Step 119h: one list of roles, people inside the firm only, time rules, triggers, related documents ----------
+// Every place a role is used in a document. Numbers count from 1, as the page shows them.
+export type RoleUses = { steps: number[]; raci: number[]; decisions: number[]; time_rules: number[]; kpis: number[]; escalation: number[]; items: number[];
+  owner: boolean; process_owner: boolean; quality_reviewer: boolean; exceptions: boolean; total: number };
+export function roleUses(b: DocBody, role: string): RoleUses {
+  const at = <T>(l: T[], f: (x: T) => boolean) => l.map((x, i) => (f(x) ? i + 1 : 0)).filter(Boolean);
+  const u = { steps: at(b.steps, (st) => st.role === role), raci: at(b.steps, (st) => !!st.raci[role]), decisions: at(b.decisions, (d) => d.escalate_to === role),
+    time_rules: at(b.time_rules, (r) => r.who === role), kpis: at(b.kpis, (k) => k.owner_role === role), escalation: at(b.escalation, (e) => e.decider_role === role),
+    items: at(b.items ?? [], (it) => it.role === role), owner: b.owner_role === role, process_owner: b.process_owner_role === role, quality_reviewer: b.quality_reviewer_role === role,
+    exceptions: b.exceptions_role === role };
+  const total = new Set([...u.steps, ...u.raci]).size + u.decisions.length + u.time_rules.length + u.kpis.length + u.escalation.length + u.items.length
+    + [u.owner, u.process_owner, u.quality_reviewer, u.exceptions].filter(Boolean).length;
+  return { ...u, total };
+}
+// Renames a role everywhere the document uses it: the roles list (same place in the order), its kind and category, the
+// steps and the "Who does what" chart, "Escalate to", "Who" in a time rule, the owner, the process owner, "Reviewed by",
+// the KPI owners, a playbook's "Who decides", who approves exceptions and a checklist's items. When the new name is
+// already a role, the two become one (the chart's letters are put together). The reserved word of a checklist item
+// (ATTORNEY_ONLY) is never a role name.
+export function renameRole(b: DocBody, from: string, to0: string): DocBody {
+  const to = s(to0, 60);
+  if (!from || !to || from === to || to === ATTORNEY_ONLY || from === ATTORNEY_ONLY) return b;
+  const out = JSON.parse(JSON.stringify(b)) as DocBody;
+  const merge = out.roles.includes(to);
+  out.roles = merge ? out.roles.filter((r) => r !== from) : out.roles.map((r) => (r === from ? to : r));
+  if (!merge && out.role_kinds[from]) out.role_kinds[to] = out.role_kinds[from];
+  if (!merge && out.role_categories[from]) out.role_categories[to] = out.role_categories[from];
+  delete out.role_kinds[from]; delete out.role_categories[from];
+  const sw = (r: string) => (r === from ? to : r);
+  for (const st of out.steps) {
+    st.role = sw(st.role);
+    if (st.raci[from]) { st.raci[to] = raciCell([st.raci[to] ?? "", st.raci[from]].join(",")); delete st.raci[from]; }
+  }
+  for (const d of out.decisions) d.escalate_to = sw(d.escalate_to);
+  for (const r of out.time_rules) r.who = sw(r.who);
+  for (const k of out.kpis) k.owner_role = sw(k.owner_role);
+  for (const e of out.escalation) e.decider_role = sw(e.decider_role);
+  for (const it of out.items ?? []) it.role = sw(it.role);
+  out.owner_role = sw(out.owner_role); out.process_owner_role = sw(out.process_owner_role); out.quality_reviewer_role = sw(out.quality_reviewer_role); out.exceptions_role = sw(out.exceptions_role);
+  return normalizeDoc(out);
+}
+// Takes a role off the document. "takeover" is the role that does its work from now on (it must be one of the
+// document's roles); with none, the places that used the role are left with no role.
+export function removeRole(b: DocBody, role: string, takeover = ""): DocBody {
+  if (!b.roles.includes(role)) return b;
+  if (takeover && takeover !== role && b.roles.includes(takeover)) return renameRole(b, role, takeover);
+  const out = JSON.parse(JSON.stringify(b)) as DocBody;
+  const off = (r: string) => (r === role ? "" : r);
+  out.roles = out.roles.filter((r) => r !== role);
+  delete out.role_kinds[role]; delete out.role_categories[role];
+  for (const st of out.steps) { st.role = off(st.role); delete st.raci[role]; }
+  for (const d of out.decisions) d.escalate_to = off(d.escalate_to);
+  for (const r of out.time_rules) r.who = off(r.who);
+  for (const k of out.kpis) k.owner_role = off(k.owner_role);
+  for (const e of out.escalation) e.decider_role = off(e.decider_role);
+  for (const it of out.items ?? []) it.role = off(it.role);
+  out.owner_role = off(out.owner_role); out.process_owner_role = off(out.process_owner_role); out.quality_reviewer_role = off(out.quality_reviewer_role); out.exceptions_role = off(out.exceptions_role);
+  return normalizeDoc(out);
+}
+
+// Every person a document names beside a role, and where
+export function peopleIn(b: DocBody): Array<{ person: string; where: string }> {
+  const out: Array<{ person: string; where: string }> = [];
+  if (b.owner_person) out.push({ person: b.owner_person, where: "Owner" });
+  if (b.quality_reviewer_person) out.push({ person: b.quality_reviewer_person, where: "Reviewed by" });
+  b.steps.forEach((st, i) => { if (st.person) out.push({ person: st.person, where: (b.type === "workflow" ? "Stage " : "Step ") + (i + 1) }); });
+  b.decisions.forEach((d, i) => { if (d.escalate_person) out.push({ person: d.escalate_person, where: "Decision " + (i + 1) + " (Escalate to)" }); });
+  (b.time_rules ?? []).forEach((r, i) => { if (r.who_person) out.push({ person: r.who_person, where: "Time rule " + (i + 1) + " (Who)" }); });
+  return out;
+}
+// THE one place people come off a document. Names stay inside the firm: whatever leaves it (a freelancer's copy, a gig
+// draft, an export, what an AI reads) goes through here first and carries roles only. "keep", when given, says which
+// people may stay (used on a save, never on the way out).
+export function rolesOnly<T extends DocBody>(b: T, keep?: (person: string) => boolean): T {
+  const ok = (p?: string) => !!p && !!keep && keep(p);
+  const out = { ...b, steps: b.steps.map((st) => { if (!st.person || ok(st.person)) return st; const { person: _p, ...rest } = st; return rest; }),
+    decisions: b.decisions.map((d) => { if (!d.escalate_person || ok(d.escalate_person)) return d; const { escalate_person: _p, ...rest } = d; return rest; }),
+    time_rules: (b.time_rules ?? []).map((r) => { if (!r.who_person || ok(r.who_person)) return r; const { who_person: _p, ...rest } = r; return rest; }) } as T;
+  if (!ok(out.owner_person)) delete out.owner_person;
+  if (!ok(out.quality_reviewer_person)) delete out.quality_reviewer_person;
+  return out;
+}
+
+// One time rule as a sentence: "After the respondent is served, within 30 days: file the response." A rule that holds
+// only "Do this" reads as those words alone, so an older Timing sentence reads as it always did.
+const UNIT_WORDS: Record<TimeUnit, [string, string]> = { hours: ["hour", "hours"], days: ["day", "days"], business_days: ["business day", "business days"], weeks: ["week", "weeks"], months: ["month", "months"], same_day: ["", ""] };
+export function timeRuleSentence(r: TimeRule, b: Pick<DocBody, "steps" | "type">): string {
+  const no = r.after.kind === "step" ? b.steps.findIndex((st) => st.id === r.after.step) + 1 : 0;
+  const after = r.after.kind === "trigger" ? "After the trigger" : r.after.kind === "step" ? (no ? "After " + (b.type === "workflow" ? "stage " : "step ") + no : "After a step that no longer exists")
+    : r.after.text ? "After " + r.after.text.replace(/^after\s+/i, "") : "";
+  const within = r.unit === "same_day" ? "the same day" : r.unit && r.amount ? "within " + r.amount + " " + UNIT_WORDS[r.unit][r.amount === 1 ? 0 : 1] : "";
+  const head = [after, within].filter(Boolean).join(", ");
+  const tail = [r.hard ? "Hard deadline" : "", r.who].filter(Boolean).join(", ");
+  return (head ? head.charAt(0).toUpperCase() + head.slice(1) + (r.do ? ": " : ".") : "") + r.do + (tail ? " (" + tail + ")" : "");
+}
+// One trigger as words: an event's own sentence, or "Step 6, Send the final invoice, of Bill a matter (BIL-02) is done."
+export function triggerSentence(g: Trigger): string {
+  if (g.kind === "event") return g.text;
+  const name = (g.title || "Another document") + (g.code ? " (" + g.code + ")" : "");
+  return g.step ? "Step" + (g.step_no ? " " + g.step_no : "") + (g.step_text ? ", " + g.step_text.replace(/[.\s]+$/, "") + "," : "") + " of " + name + " is done." : name + " is completed.";
+}
+const plainRule = (r: TimeRule) => r.after.kind === "text" && !r.after.text && !r.unit && !r.who && !r.who_person && !r.hard;
+const oldTiming = (b: DocBody) => s(b.time_rules.map((r) => timeRuleSentence(r, b)).filter(Boolean).join("\n"), 1200);
+const oldTrigger = (b: DocBody) => s(b.triggers.map(triggerSentence).filter(Boolean).join("; or "), 600);
+
+// Keeps the older fields and the lists saying the same, on every save. "before" is the document as it was saved last.
+// - The lists were not touched and the older sentence was (a browser build from before step 119h, or an AI edit that
+//   wrote the sentence): the sentence is the news. A list that holds one plain entry, or nothing, takes it. A list with
+//   more in it cannot take a free sentence: the list stays and the sentence is written from it again ("kept" says so).
+// - Otherwise the lists are the news, and the older fields are written from them.
+// Related links: an entry that came back without its kind (an older build rebuilt it) keeps the kind and the document
+// it had, found by its name and address.
+// "raw" is the body as it came in, before it was read.
+export function syncOldFields(before: DocBody | null, body0: DocBody, raw?: unknown): { body: DocBody; kept: string[] } {
+  const body = JSON.parse(JSON.stringify(body0)) as DocBody, kept: string[] = [];
+  const j = JSON.stringify;
+  // Timing
+  const rulesSame = !!before && j(before.time_rules) === j(body.time_rules) && before.no_deadlines === body.no_deadlines;
+  const timingNew = !!before && (before.timing !== body.timing || j(before.timing_rule) !== j(body.timing_rule));
+  if (rulesSame && timingNew && (body.time_rules.length === 0 || (body.time_rules.length === 1 && plainRule(body.time_rules[0])))) {
+    const was = body.time_rules[0];
+    body.time_rules = rulesFromOld(body.timing, body.timing_rule, was?.id ?? "").map((r) => ({ ...r, ...(was?.basis ? { basis: was.basis } : {}) }));
+    if (body.timing && body.timing !== NO_DEADLINES_TEXT) body.no_deadlines = false;
+  } else {
+    if (rulesSame && timingNew) kept.push("Timing");
+    if (body.time_rules.length) {
+      body.no_deadlines = false;
+      body.timing = oldTiming(body);
+      const src = body.time_rules.find((r) => r.source.name || r.source.link)?.source;
+      body.timing_rule = rule({ name: src?.name ?? "", link: src?.link ?? "", verify_by: body.timing_rule?.verify_by ?? "" });
+    } else if (body.no_deadlines) body.timing = NO_DEADLINES_TEXT;
+    else if (before && before.time_rules.length) body.timing = ""; // every rule was taken out
+    else if (before && before.no_deadlines && body.timing === NO_DEADLINES_TEXT) body.timing = ""; // "No deadlines apply" was unticked
+    else body.time_rules = rulesFromOld(body.timing, body.timing_rule);
+  }
+  // Trigger
+  const trigSame = !!before && j(before.triggers) === j(body.triggers);
+  const trigNew = !!before && before.trigger !== body.trigger;
+  if (trigSame && trigNew && (body.triggers.length === 0 || (body.triggers.length === 1 && body.triggers[0].kind === "event"))) {
+    body.triggers = triggersFromOld(body.trigger, body.triggers[0]?.id ?? "");
+  } else {
+    if (trigSame && trigNew) kept.push("Trigger");
+    if (body.triggers.length) body.trigger = oldTrigger(body);
+    else if (before && before.triggers.length) body.trigger = "";
+    else body.triggers = triggersFromOld(body.trigger);
+  }
+  // Related links
+  if (before) {
+    const was = new Map(before.related_links.map((l) => [l.label + "\n" + l.url, l]));
+    const rl = raw && typeof raw === "object" && Array.isArray((raw as any).related_links) ? (raw as any).related_links as unknown[] : [];
+    const bare = new Set(rl.filter((x) => typeof x === "string" || (x && typeof x === "object" && !("kind" in (x as object))))
+      .map((x: any) => (typeof x === "string" ? s(x, 200) + "\n" : s(x.label, 200) + "\n" + url(x.url))));
+    body.related_links = body.related_links.map((l) => {
+      const old = was.get(l.label + "\n" + l.url);
+      return old && bare.has(l.label + "\n" + l.url) ? { ...l, kind: old.kind, ...(old.doc ? { doc: old.doc } : {}) } : l;
+    });
+  }
+  return { body: normalizeDoc(body), kept };
+}
+
+// After an AI edit: the AI never sees the people (rolesOnly), so each person the firm picked goes back on the same
+// step (by its id, or its words), decision, time rule, owner and reviewer, while the role there is still the same
+export function carryPeople(before: DocBody, after: DocBody): DocBody {
+  const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const byId = new Map(before.steps.map((st) => [st.id, st])), byText = new Map(before.steps.map((st) => [key(st.text), st]));
+  for (const st of after.steps) { const old = byId.get(st.id) ?? byText.get(key(st.text)); if (!st.person && old?.person && old.role === st.role) st.person = old.person; }
+  const dec = new Map(before.decisions.map((d) => [key(d.if + " " + d.then), d]));
+  for (const d of after.decisions) { const old = dec.get(key(d.if + " " + d.then)); if (!d.escalate_person && old?.escalate_person && old.escalate_to === d.escalate_to) d.escalate_person = old.escalate_person; }
+  const tr = new Map((before.time_rules ?? []).map((r) => [r.id, r]));
+  for (const r of after.time_rules ?? []) { const old = tr.get(r.id); if (!r.who_person && old?.who_person && old.who === r.who) r.who_person = old.who_person; }
+  if (!after.owner_person && before.owner_person && before.owner_role === after.owner_role) after.owner_person = before.owner_person;
+  if (!after.quality_reviewer_person && before.quality_reviewer_person && before.quality_reviewer_role === after.quality_reviewer_role) after.quality_reviewer_person = before.quality_reviewer_person;
+  return after;
+}
+export const triggersText = (b: DocBody) => oldTrigger(b);
+// For what an AI reads and writes back: a list that says nothing more than its older sentence is left out, so the AI
+// changes one thing (the sentence) and the list is read from it again. A list that holds more goes along as it is.
+export function withoutMirrors<T extends DocBody>(b: T): T {
+  const out = { ...b } as Record<string, unknown>;
+  const noId = (l: Array<{ id: string }>) => JSON.stringify(l.map((x) => ({ ...x, id: "" })));
+  if (!b.no_deadlines && noId(b.time_rules ?? []) === noId(rulesFromOld(b.timing, b.timing_rule))) delete out.time_rules;
+  if (noId(b.triggers ?? []) === noId(triggersFromOld(b.trigger))) delete out.triggers;
+  return out as T;
+}
+
+// The ids of the Library documents a document points at (related documents and document triggers), each once
+export function docRefs(b: DocBody): string[] {
+  return [...new Set([...b.related_links.map((l) => l.doc ?? ""), ...(b.triggers ?? []).filter((g) => g.kind === "document").map((g) => g.doc)].filter(Boolean))];
+}
+// The steps (or stages, or checklist items) of a document, for another document's trigger: the id to point at, the
+// number and the first words
+export function stepPoints(b: DocBody): Array<{ id: string; no: number; text: string; stage: string }> {
+  const first = (t: string) => stripMarks(t).replace(/\s+/g, " ").trim().slice(0, 120);
+  return b.type === "checklist" ? (b.items ?? []).map((it, i) => ({ id: it.id, no: i + 1, text: first(it.text), stage: "" }))
+    : b.steps.map((st, i) => ({ id: st.id, no: i + 1, text: first(st.text), stage: st.stage }));
 }

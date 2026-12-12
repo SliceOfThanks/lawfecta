@@ -142,7 +142,7 @@ export function setupSteps(parent: DocBody, steps: number[], tool: string): DocB
     `Write a short how-to for the firm's team, with where each setting lives.`,
     `Walk the attorney through it and hand over the logins the firm controls. Never keep the firm's passwords.`,
   ];
-  return { ...parent, steps: rows.map((text) => ({ text, role: "", raci: {}, attorney_decides: false, not_judgment: true, system: tool, menu_path: "", minutes: null, rule: null, stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: "", images: [] })) };
+  return { ...parent, steps: rows.map((text) => ({ text, role: "", raci: {}, attorney_decides: false, not_judgment: true, system: tool, menu_path: "", minutes: null, rule: null, stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: "", images: [], id: "" })) };
 }
 
 // The suggested budget for a delegated gig: hours for one run at the low and high rates, never below the smallest gig budget.
