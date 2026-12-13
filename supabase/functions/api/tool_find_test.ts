@@ -415,7 +415,8 @@ Deno.test("step 122 fix: two finds for one tool from two tabs (different request
   assertEquals([a.ok, b.ok].filter(Boolean).length, 1, JSON.stringify([a, b]));
   assertEquals((a.ok ? b : a).reason, "in_progress", JSON.stringify([a, b]));
   assertEquals([await used(att), searches.length], [u0 + 1, s0 + 1], "one search and one action for the two tabs");
-  assertEquals(Number((await one("select coalesce(sum(charged), 0) n from tool_finds where org_id = (select org_id from tool_finds where request_id = 'tab-1' limit 1) and lower(name) = 'docketly two'")).n), 1);
+  // Either tab may be the one that ran: the charge is counted over both
+  assertEquals(Number((await one("select coalesce(sum(charged), 0) n from tool_finds where person_id = $1 and lower(name) = 'docketly two'", [att.id])).n), 1);
   // A find already running for this tool, seen by a later click: refused before any search, nothing reserved
   const st = await rpc("dela_tool_find_start", { p_person: att.id, p_request: "tab-3", p_name: "Waiting Tool", p_max: 30 });
   const late = await find(att, "WAITING TOOL", "tab-4");
