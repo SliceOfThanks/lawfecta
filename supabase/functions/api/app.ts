@@ -2192,7 +2192,9 @@ async function pbChat(ctx: Ctx) {
   const message = str(ctx.body.message, 4000).trim();
   // Step 119h: with the guiding chat on, Dela AI may speak first on a part of the document ("start"), with no message
   const guided = !!id && await guidedOn(ctx, s.person_id);
-  if (!id || (!message && !(guided && ctx.body.start === true))) throw new HttpError(400, "bad_request");
+  // Step 125: a picture alone is a message too, in the guiding chat
+  const picsOnly = guided && Array.isArray(ctx.body.image_ids) && ctx.body.image_ids.length > 0;
+  if (!id || (!message && !(guided && ctx.body.start === true) && !picsOnly)) throw new HttpError(400, "bad_request");
   const warn = (await sensitive(ctx, s, message, "ai"));
   if (warn) return json(ctx, warn);
   const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
@@ -2286,7 +2288,8 @@ async function guideSideOk(ctx: Ctx, s: Session, org: string | null | undefined)
 async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, cur: Record<string, any>) {
   const db = normalizeDoc(cur.body);
   const version = Number(cur.playbook.version);
-  const start = !message;
+  // Step 125: a message of pictures alone is not "Dela AI speaks first"
+  const start = !message && ctx.body.start === true;
   const requestId = str(ctx.body.request_id, 80) || crypto.randomUUID();
   if (!await guideSideOk(ctx, s, cur.playbook.org_id)) return json(ctx, { ok: false, reason: "not_found" });
   // Someone who may not edit gets answers only, as before

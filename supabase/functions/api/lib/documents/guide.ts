@@ -290,8 +290,10 @@ export function buildDraft(b: DocBody, target: Target | null, raw: Record<string
   let doc = b, why: Exclude<Built, { ok: true }>["why"] | "" = "";
   const assumed = strs(raw.assumed, 8), confirm = strs(raw.confirm, 8);
   for (const part of parts.slice(0, max)) {
-    // The first part without a name of its own is the part the chat is about; the others must name theirs
-    const t = pickTarget(doc, kept.length ? null : target, part, { ...o, loose: o.loose || kept.length > 0 }, kept.length === 0);
+    // Each part of a several-part draft names its own part (a step by its id, a section by its key); the first one
+    // without a name is the part the chat is about, the others must name theirs. Fix (step 125 tests): every part was
+    // put on the chat's part when the chat was about a section, so the Smith.ai answer on "Roles" was refused.
+    const t = namedTarget(doc, part) ?? (kept.length || why ? null : target);
     if (!t) { why ||= "no_part"; continue; }
     if (kept.some((k) => overlaps(oneTarget(k.patch as OnePatch), t))) continue;
     const r = buildOne(doc, t, { ...part, assumed: part.assumed ?? raw.assumed, confirm: part.confirm ?? [] }, o);
