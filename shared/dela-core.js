@@ -905,6 +905,8 @@ D.openTab = function (getUrl, onFail, opts) {
     ".tr-card .tr-wide>.dp-t{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 10px;min-height:2.6em;background:var(--card)}.dela .tr-hard{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:14px;margin:10px 0 0}.dela .tr-hard input{flex:none;margin-top:3px}" +
     ".tr-from{margin-top:10px}.tr-from>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--muted)}.tr-from>.tr-f{margin-top:6px}.dela .tr-warn{margin:6px 0 0}.dela .tr-ask,.dela .tr-prop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 0;padding:8px 12px;font-size:14px}" +
     ".tr-row.tr-again{grid-template-columns:auto minmax(0,1fr);align-items:center;margin-top:14px}.tr-again .tr-l{padding-top:0}.tr-item{margin:0 0 10px}.tr-item .dp-tags{margin-top:2px}.tr-gig{margin:4px 0}" +
+    // Plan sections W and X, the hand-off: the time rules and the related documents on a gig and on the "Delegate" tab
+    ".ho-rules,.ho-related{margin:8px 0;overflow-wrap:anywhere}.ho-rule .tr-gig{margin:4px 0 0}.dela ul.ho-rel{margin:0 0 6px;padding-left:20px}.ho-rel li{margin:3px 0}.ho-from a{color:inherit}" +
     "@media (max-width:640px){.tr-row,.tr-row.tr-again{grid-template-columns:minmax(0,1fr);gap:4px}.tr-l{padding-top:0}.tr-card{padding:10px 12px}}" +
     // Step 119h (X, Z): the Library document picker, "Related documents and links" and the trigger cards
     ".dk{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;margin-top:8px;max-width:640px}.dk-top{display:flex;gap:8px;align-items:center}.dela .dk-top .dk-in{flex:1;min-width:0;margin:0}" +

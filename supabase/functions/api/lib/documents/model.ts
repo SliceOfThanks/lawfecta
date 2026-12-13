@@ -883,6 +883,42 @@ export function gigTimingFor(b0: DocBody, nos: number[]): string {
   return b.time_rules.filter((r) => r.after.kind !== "step" || nos.includes(b.steps.findIndex((st) => st.id === r.after.step) + 1)).map((r) => timeRuleSentence(r, b)).filter(Boolean).join("\n").slice(0, 1200);
 }
 
+// Plan sections W and X, the hand-off: the time rules that go with the steps "nos" (a rule that counts from a step
+// the firm keeps, or from a step that is gone, is left out) and the rules for the whole document (they count from
+// words or from the trigger). Each is a sentence, never a calendar date, with its "Hard deadline" mark, the role and
+// where it comes from. Roles only: a person of the firm is never in it.
+export type HandoffRule = { id: string; sentence: string; hard: boolean; who: string; source: { name: string; link: string }; step_no: number | null; from_trigger: boolean };
+export function handoffTimeRules(b0: DocBody, nos: number[]): HandoffRule[] {
+  const b = rolesOnly(plainDoc(b0));
+  return b.time_rules.map((r): HandoffRule | null => {
+    const no = r.after.kind === "step" ? b.steps.findIndex((st) => st.id === r.after.step) + 1 : 0;
+    if (r.after.kind === "step" && (!no || !nos.includes(no))) return null;
+    const sentence = timeRuleSentence({ ...r, hard: false, who: "" }, b);
+    return sentence ? { id: r.id, sentence, hard: r.hard, who: r.who, source: { name: r.source.name, link: r.source.link }, step_no: no || null, from_trigger: r.after.kind === "trigger" } : null;
+  }).filter((x): x is HandoffRule => !!x);
+}
+// The related documents and links of a hand-off, in the order "Comes before", "Comes next", "Used with this". What
+// a freelancer may open or see of each is decided where the gig is read (a link never grants access).
+export const LINK_KIND_WORDS: Record<LinkKind, string> = { before: "Comes before", next: "Comes next", with: "Used with this" };
+export function handoffLinks(b0: DocBody): Link[] {
+  const b = plainDoc(b0);
+  return LINK_KINDS.flatMap((k) => b.related_links.filter((l) => l.kind === k));
+}
+// The document as a hired freelancer's own copy (their Word file): roles only, the steps handed over ("nos"; null is
+// the whole document), the time rules that go with those steps, and no reminder of the firm's own.
+export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
+  const db = rolesOnly(normalizeDoc(b0));
+  db.time_rules_recheck_months = null;
+  if (!nos) return db;
+  const part = gigPart(db, nos);
+  if (!part.ok) return db;
+  const keep = new Set(part.steps.map((st) => st.id)), had = db.time_rules.length;
+  db.steps = part.steps;
+  db.time_rules = db.time_rules.filter((r) => r.after.kind !== "step" || keep.has(r.after.step));
+  if (had) db.timing = db.time_rules.length ? gigTimingFor(db, db.steps.map((_, i) => i + 1)) : "";
+  return db;
+}
+
 // ---------- Exports ----------
 export type Change = { at: string; what: string; by: string; approved_by: string };
 export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
@@ -906,15 +942,21 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   const header: string[][] = [["Title", b.title], ["Type", TYPE_INFO[b.type].label], ["ID", m.doc_id], ["Version", String(m.version)], ["Owner (role)", b.owner_role], ["Last reviewed", m.last_reviewed], ["Next review", m.next_review]];
   out.push({ title: "Header", table: { head: ["", ""], rows: header.map(([k, v]) => [k, v || "Not set"]) } });
   const decisions = b.decisions.map((d) => (d.if ? "If " + d.if.replace(/^if\s+/i, "") + ", " : "") + d.then + (d.attorney_decides ? " ATTORNEY DECIDES." : "") + (d.escalate_to ? " (Escalate to: " + d.escalate_to + ")" : ""));
-  const links = b.related_links.map((l) => (l.kind === "before" ? "Comes before: " : l.kind === "next" ? "Comes next: " : "") + l.label + (l.url ? " (" + l.url + ")" : ""));
+  // Related documents and links, in words and in the order of the page: what comes before, what comes next, what is
+  // used with this document. A document that only holds older links (all "used with this") reads as it always did.
+  const sorts = b.related_links.some((l) => l.kind !== "with");
+  const links = handoffLinks(b).map((l) => (sorts ? LINK_KIND_WORDS[l.kind] + ": " : "") + l.label + (l.url ? " (" + l.url + ")" : ""));
+  // More than one trigger: each on its own line, in words
+  const trig: Block = b.triggers.length > 1 ? { title: "Trigger", items: b.triggers.map(triggerSentence).filter(Boolean) } : { title: "Trigger", paras: [b.trigger] };
   // Step 119h: each time rule is one sentence, then where it comes from (the older "verify by" date is no longer shown)
   const timeRules = b.time_rules.map((r) => { const src = [r.source.name, r.source.link].filter(Boolean).join(" "); return timeRuleSentence(r, b) + (src ? " Rule: " + src : ""); }).filter(Boolean);
   if (b.type === "sop") {
-    out.push({ title: "Purpose", paras: [b.purpose] }, { title: "Scope", paras: [b.scope] }, { title: "Trigger", paras: [b.trigger] }, { title: "Roles", items: b.roles });
+    out.push({ title: "Purpose", paras: [b.purpose] }, { title: "Scope", paras: [b.scope] }, trig, { title: "Roles", items: b.roles });
     out.push({ title: "Before you start", items: b.before_you_start, images: b.section_images.before_you_start ?? [] }, { title: "Steps", items: b.steps.map((st) => stepLine(st, b)), numbered: true, itemImages: b.steps.map((st) => st.images) });
     const r = raciTable(b); if (r) out.push(r);
     out.push({ title: "Decision points and escalation", items: decisions });
-    out.push({ title: "Timing", paras: timeRules.length ? timeRules : [b.no_deadlines ? NO_DEADLINES_TEXT : b.timing] });
+    out.push({ title: "Timing", paras: timeRules.length ? [...timeRules, ...(b.time_rules_recheck_months ? ["Check these rules again every " + b.time_rules_recheck_months + (b.time_rules_recheck_months === 1 ? " month." : " months.")] : [])]
+      : [b.no_deadlines ? NO_DEADLINES_TEXT : b.timing] });
     out.push({ title: "Quality check", items: [...b.quality_check, ...(b.quality_reviewer_role ? ["Reviewed by: " + b.quality_reviewer_role] : [])] });
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] }, { title: "Related links", items: links });
   } else if (b.type === "workflow") {

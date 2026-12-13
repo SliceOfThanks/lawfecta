@@ -12006,6 +12006,14 @@
           sumHost.appendChild(h("ul", { id: "dg-stays", class: "small", style: "margin:0;padding-left:20px" }, stays.map(function (s) {
             return h("li", null, s.no + ". " + dgFirst(s), s.attorney_decides ? h("span", { class: "muted", text: " (Stays with the attorney)" }) : null); })));
         } else if (canPick && nos.length) sumHost.appendChild(h("p", { class: "hsub", id: "dg-stays-none", style: "margin:8px 0 0", text: "Nothing stays with your firm." }));
+        // Plan sections W and X: the time rules that go with these steps (a rule that counts from a step your firm keeps
+        // is left out), and the related documents. Roles only: a person of the firm is never part of a hand-off.
+        if (nos.length) {
+          var hr = hoRules(hoOwnRules(d, nos), { no_deadlines: !!d.no_deadlines || d.timing === TR_NONE });
+          if (hr) { hr.id = "dg-rules"; hr.insertBefore(h("p", { class: "hsub", style: "margin:12px 0 0", text: "The time rules that go with this hand-off:" }), hr.firstChild); sumHost.appendChild(hr); }
+          var rl = hoRelated(hoOwnLinks(d), "plan");
+          if (rl) { rl.id = "dg-related"; sumHost.appendChild(rl); }
+        }
         go.disabled = canPick && !nos.length;
       }
       sum();
@@ -15050,7 +15058,7 @@
       }
       if (g.milestones && g.milestones.length) el.appendChild(h("div", { class: "card" }, h("h2", { text: "Milestones" }), h("ol", null, g.milestones.map(function (m) { return h("li", { text: m.title }); })),
         h("p", { class: "small muted", text: "Dela AI finalizes the milestones with the agreement. You review and sign before any work starts." })));
-      if (r.playbook) el.appendChild(h("div", { class: "card watermarked", "data-watermark": r.watermark || "" }, h("h2", { text: "The work handed to you" }), h("p", { class: "small muted", text: r.watermark }), r.playbook.gig_view ? partLine(r.playbook.part, true) : null, r.playbook.gig_view ? docGigView(r.playbook, g.id) : playbookPlain(r.playbook)));
+      if (r.playbook) el.appendChild(h("div", { class: "card watermarked", "data-watermark": r.watermark || "" }, h("h2", { text: "The work handed to you" }), h("p", { class: "small muted", text: r.watermark }), r.playbook.gig_view ? partLine(r.playbook.part, true) : null, r.playbook.gig_view ? docGigView(r.playbook, g.id, true) : playbookPlain(r.playbook)));
       if (r.handoff && r.handoff.on && (r.handoff.inputs || []).length) el.appendChild(h("div", { class: "card", id: "needs-card" }, h("h2", { text: "What you need before you start" }),
         h("p", { class: "small muted", text: "The attorney lists what you must have to begin. If something is missing after you are hired, say so here." }), needsList(r.handoff.inputs, r.access === "hired" ? "hired" : "invited", function () { draw(); })));
       // Step 96b-2: the public help pages of the tools this job uses, from what DELA read for the firm
@@ -23002,28 +23010,94 @@
     return h("a", { class: "dp-tag dp-source", href: st.source_url, target: "_blank", rel: "noopener noreferrer", "aria-label": "The help page " + what + " follows" + (host ? ", on " + host : "") + " (opens in a new tab)",
       text: "From " + (st.system ? st.system + "'s" : "the tool's") + " help page" });
   }
-  function docGigView(b, gig) {
+  function docGigView(b, gig, mine) {
     var box = h("div");
     if (b.purpose) box.appendChild(h("p", null, h("b", { text: "Purpose: " }), b.purpose));
     if ((b.before_you_start || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Before you start" })), h("ul", null, b.before_you_start.map(function (x) { return h("li", { text: x }); }))));
     var bi = imagesRead(b.before_images || (b.section_images || {}).before_you_start, gig); if (bi) box.appendChild(bi);
     box.appendChild(h("p", { class: "doc-h" }, h("b", { text: "Steps" })));
+    // A part keeps the document's own step numbers, so "After step 5" points at the step numbered 5
     box.appendChild(h("ol", null, (b.steps || []).map(function (st) {
-      return h("li", null, (st.stage ? st.stage + ": " : "") + st.text, st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
+      return h("li", b.gig_view && st.no ? { value: String(st.no) } : null, (st.stage ? st.stage + ": " : "") + st.text, st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
         st.source_url || st.source_label ? h("div", { class: "small" }, sourceTag(st, "this step")) : null,
         st.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney inside the engagement before you go on." }) : null, imagesRead(st.images, gig));
     })));
-    // Step 119h (W): each time rule reads as its own sentence
-    String(b.timing || "").split("\n").filter(Boolean).forEach(function (line, i) { box.appendChild(h("p", { class: "tr-gig" }, i ? null : h("b", { text: "Timing: " }), line)); });
+    // Step 119h (W): each time rule reads as its own sentence, with its marks; a copy from before the list reads its lines
+    // (the firm's own page gets the document itself, so its rules are put into words here; roles only)
+    if (Array.isArray(b.time_rules)) { var hr = hoRules(b.gig_view ? b.time_rules : hoOwnRules(b, null), b); if (hr) box.appendChild(hr); }
+    else String(b.timing || "").split("\n").filter(Boolean).forEach(function (line, i) { box.appendChild(h("p", { class: "tr-gig" }, i ? null : h("b", { text: "Timing: " }), line)); });
     if ((b.quality_check || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Quality check" })), h("ul", null, b.quality_check.map(function (x) { return h("li", { text: x }); }))));
     if (b.done_when) box.appendChild(h("p", null, h("b", { text: "Done when: " }), b.done_when));
+    // Step 119h (X): what comes before, what comes next and what is used with this document
+    var rel = b.gig_view ? hoRelated(b.related, mine ? "mine" : "preview") : hoRelated(hoOwnLinks(b), "own"); if (rel) box.appendChild(rel);
+    return box;
+  }
+  // The firm's own document as a hand-off reads it: each rule as a sentence with its marks (never a person), for the
+  // steps "nos" (null: every step); and its related documents and links
+  function hoOwnRules(d, nos) {
+    return trList(d).map(function (r) {
+      var p = trParts(r, d), a = r.after || {};
+      if (a.kind === "step" && (!p.step || (nos && nos.indexOf(p.step) < 0))) return null;
+      var s2 = trSentence({ after: r.after, amount: r.amount, unit: r.unit, "do": fmtPlain(r["do"] || ""), hard: false, who: "" }, d);
+      return s2 ? { sentence: s2, hard: !!r.hard, who: r.who || "", source: r.source || {} } : null;
+    }).filter(Boolean);
+  }
+  function hoOwnLinks(d) {
+    return (d.related_links || []).map(function (l) { return { kind: l.kind || "with", title: fmtPlain(l.label || l.name || ""), code: "", url: l.doc ? "" : l.url || "", doc: l.doc || "", shared: l.doc ? false : null }; }).filter(function (l) { return l.title; });
+  }
+  // Plan sections W and X, the hand-off. The time rules that go with the work handed over, each as a sentence with its
+  // marks: "Hard deadline", the role (never a person) and "Where this comes from". Never a calendar date.
+  function hoRules(list, b) {
+    list = list || [];
+    var box = h("div", { class: "ho-rules" });
+    box.appendChild(h("p", { class: "doc-h" }, h("b", { text: "Timing" })));
+    if (!list.length) {
+      if (!(b && b.no_deadlines)) return null;
+      box.appendChild(h("p", { class: "tr-gig", text: TR_NONE })); return box;
+    }
+    list.forEach(function (r) {
+      var src = r.source || {}, link = /^https:\/\//i.test(src.link || "") ? src.link : "", name = src.name || (link ? "The rule" : src.link || "");
+      var from = !name ? null : h("span", { class: "dp-tag ho-from" }, "Where this comes from: ", link ? h("a", { href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": name + " (opens in a new tab)", text: name }) : name);
+      box.appendChild(h("div", { class: "tr-item ho-rule" }, h("div", { class: "tr-gig", text: r.sentence }),
+        h("div", { class: "dp-tags" }, r.hard ? h("span", { class: "badge bad", text: "Hard deadline" }) : null, r.who ? h("span", { class: "dp-tag ho-who", text: r.who }) : null, from)));
+    });
+    if (b && b.trigger) box.appendChild(h("p", { class: "small muted ho-trigger", style: "margin:0 0 8px" }, h("b", { text: "The trigger: " }), b.trigger));
+    return box;
+  }
+  // The related documents and links of a hand-off, in three groups. mode "mine": the freelancer's own page (a document
+  // the firm attached to the gig opens under "Reference documents"; any other shows its title only). "preview": the
+  // attorney's page, which says what the freelancer gets of each. "plan": the "Delegate" tab, before a gig exists.
+  function hoRelated(list, mode) {
+    list = list || [];
+    if (!list.length) return null;
+    var box = h("div", { class: "ho-related" }, h("p", { class: "doc-h" }, h("b", { text: "Related documents and links" })));
+    DL_KINDS.forEach(function (k) {
+      var mine = list.filter(function (l) { return (l.kind || "with") === k[0]; });
+      if (!mine.length) return;
+      box.appendChild(h("p", { class: "small ho-rel-h", style: "margin:6px 0 2px" }, h("b", { text: k[1] })));
+      box.appendChild(h("ul", { class: "ho-rel", "data-kind": k[0] }, mine.map(function (l) {
+        var name = (l.code ? l.code + " " : "") + l.title, web = /^https:\/\//i.test(l.url || "") ? l.url : "";
+        var li = h("li", { class: "ho-rel-i" }, web ? h("a", { href: web, target: "_blank", rel: "noopener noreferrer", "aria-label": name + " (opens in a new tab)", text: name }) : h("span", { text: name + (l.url && !web ? " (" + l.url + ")" : "") }));
+        if (l.shared === true && mode === "mine") li.appendChild(h("button", { class: "linkish ho-rel-open", type: "button", style: "margin-left:8px", "aria-label": "Open " + name + " under Reference documents", onclick: function () {
+          // (the page lives in a shadow root, so the reference is looked up there)
+          var root = li.getRootNode ? li.getRootNode() : document, d = root.querySelector ? root.querySelector('[id="ref-doc-' + l.doc + '"]') : null; if (!d) return;
+          d.open = true; d.scrollIntoView({ block: "center" }); var sm = d.querySelector("summary"); if (sm) sm.focus({ preventScroll: true });
+        } }, "Open"));
+        else if (l.shared === true) li.appendChild(h("span", { class: "small muted ho-rel-say", text: " Shared with this gig. The freelancer can open it." }));
+        else if (l.shared === false) li.appendChild(h("span", { class: "small muted ho-rel-say", text: mode === "mine" ? " Title only. This document is not shared with this gig." : mode === "preview" ? " Not shared with this gig. A freelancer you hire sees the title only." : " A document of your Library." }));
+        return li;
+      })));
+    });
+    if (mode !== "mine" && mode !== "own" && list.some(function (l) { return l.shared === false; })) box.appendChild(h("p", { class: "small muted ho-rel-note", style: "margin:4px 0 0", text: mode === "plan"
+      ? "A link gives a freelancer no access. To let them open one of these documents, attach it to the gig draft under \"Reference documents\". Only an approved Policy or Playbook can be attached."
+      : "A link gives a freelancer no access. To let them open a document, attach it under \"Reference documents\" on this gig. Only an approved Policy or Playbook can be attached." }));
     return box;
   }
   function referencesBlock(refs) {
     if (!(refs || []).length) return null;
     return h("div", { class: "card" }, h("h2", { text: "Reference documents (read only)" }), refs.map(function (r) {
       var b = r.body || {};
-      return h("details", null, h("summary", { text: (r.doc_id ? r.doc_id + " " : "") + r.title + " (" + (DOC_TYPE_WORDS[r.doc_type] || "") + ")" }),
+      return h("details", { id: "ref-doc-" + r.id }, h("summary", { text: (r.doc_id ? r.doc_id + " " : "") + r.title + " (" + (DOC_TYPE_WORDS[r.doc_type] || "") + ")" }),
         b.type === "playbook" ? h("div", null, h("p", { class: "small", text: "Preferred approach: " + (b.preferred || "") }), (b.hard_limits || []).length ? h("p", { class: "small", text: "Hard limits: " + b.hard_limits.join("; ") }) : null)
           : h("div", null, (b.rules_must || []).map(function (x) { return h("p", { class: "small", text: "Must: " + x }); }), (b.rules_must_not || []).map(function (x) { return h("p", { class: "small", text: "Must not: " + x }); })));
     }));
