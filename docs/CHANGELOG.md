@@ -47,6 +47,31 @@ Things to know:
 - The platform fee does not change: 5% on every plan.
 
 Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
+For: attorneys
+Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
+
+Summary: When you build a playbook by talking with Dela AI, the card that handles your tech tools is now easier to read and to use. It has a clearer name, folds away, shows each tool as a small pill that says whether its help center is attached, and lets you choose your tools yourself from a list. The page no longer jumps up while Dela AI reads a help center.
+
+What is new:
+- A clearer name. The card "Your tools' help pages" is now "Add the tech tools you use for this playbook". The last word follows your document: "SOP", "workflow", "policy" or "playbook". Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate). The card shows under Dela AI's newest answer while you build a playbook.
+- "Hide" and "Show". Click "Hide" at the top right of the card to fold it, and "Show" to open it again. Your choice is remembered in that browser. Why it helps: the card can be long, and you may want to keep answering Dela AI's questions first.
+- A pill for every tool, always shown. Under the card's name, each tool on this playbook is a small pill that says "Help center attached", "Reading help pages", "No help center" or "Help site cannot be read". The pills stay when the card is folded. Click a pill that says "No help center" and the card opens at that tool's link box.
+- An X on every pill. Click the X to take a tool off this playbook. It stays in your firm's tools. Dela AI stops using it in the steps. To bring it back, add it again or name it in a message.
+- Pick your tools yourself. At the top of the open card: type a name in the box "Search for a tool, for example Clio" and click a match, or pick one under "Pick a tool from the list". The list is grouped by category and your firm's tools come first, because Dela AI already has their help pages. For a tool that is not listed, type its name and click "Add tool". A tool you choose is put in the message box as a sentence, for example "We use Smokeball for this work." Nothing is sent until you click "Send", so you can add where the tool is used.
+- Clear groups. Under the picker the tools are sorted into "Needs a help center" (each tool in its own block with a colored heading), "Dela AI is reading", "Help center attached" and "Cannot be read automatically".
+- Help sites that cannot be read. Some help sites, for example Clio's, do not let automatic readers in. The card now says so plainly under "Cannot be read automatically", puts the link box away for that tool so you do not keep trying, and the Lawfecta Team is told so it can add what Dela AI needs to know about the tool. If you have another public help page for the tool, click "Try a different link".
+- Fixed: the page no longer jumps. While Dela AI read a help center, the page moved up every few seconds. Now only the card is refreshed. The page, a link you typed and your cursor stay where they are.
+- Fixed: a search that found nothing was easy to miss. It now shows in a notice that stands out.
+
+Things to know:
+- Choosing a tool from the list uses no Dela AI action.
+- For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
+- Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
+- A card shows up to 8 tools.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (https://www.lawfecta.co/dela?tab=help), step 5 and "Rules and common mistakes" revised.
 
 ## 2026-12-13 · Version step 122 fixes · Rules on the playbook card stay on one line, and Dela AI keeps to your subject
 For: attorneys

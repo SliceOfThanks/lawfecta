@@ -2707,31 +2707,189 @@
     owner_or_manager_only: "Only the firm's owner or a manager can add to the firm's tools.", too_many_tools: "Your firm's tools list is full. Remove one on the Profile page first.",
     find_off: "Searching for help pages is not turned on for this account. Paste the link instead.", bad_name: "That tool name is too long.",
     https_only: "Only a public https link can be read.", read_failed: "Dela AI found a site and could not read it. Paste the link to its help page." };
+  // Step 122d (docs/briefs/step-122d-tool-picker.md): the card folds ("Hide" and "Show"), is named for what to do, and
+  // has a picker: the firm's own tools, the tool list by category, a search and "Add tool". Picking sends nothing:
+  // it puts a sentence in the message box. A progress check repaints this card only, so the page stays where it is.
   function dwToolsLoad(force) {
     if (dw.toolsBusy || (dw.tools && !force)) return;
     dw.toolsBusy = true;
-    Promise.all([api.get("/tools").catch(function () { return null; }), api.get("/tools/find/quote").catch(function () { return null; })]).then(function (r) {
-      dw.toolsBusy = false; dw.tools = { view: r[0] && r[0].ok ? r[0] : { tools: [], on: false }, quote: r[1] && r[1].ok ? r[1] : null };
+    Promise.all([api.get("/tools").catch(function () { return null; }), api.get("/tools/find/quote").catch(function () { return null; }), api.get("/tools/pick").catch(function () { return null; })]).then(function (r) {
+      dw.toolsBusy = false; dw.tools = { view: r[0] && r[0].ok ? r[0] : { tools: [], on: false }, quote: r[1] && r[1].ok ? r[1] : null, pick: r[2] && r[2].ok && r[2].on ? r[2] : null };
       var reading = (dw.tools.view.tools || []).some(function (t) { return t.read_state === "reading"; });
       if (reading && (dw.toolsPolls = (dw.toolsPolls || 0) + 1) < 40) setTimeout(function () { if (dwOnAsk()) dwToolsLoad(true); }, 5000); else if (!reading) dw.toolsPolls = 0;
-      if (dwOnAsk() && dw.page === "chat") drawChat();
+      if (dwOnAsk() && dw.page === "chat") dwToolsPaint();
     });
   }
+  // Fix (Stacey 2026-12-13): while Dela AI read a help center, each progress check redrew the whole chat and the page
+  // jumped up. Now only the card is swapped in place; what is typed in its boxes and the place on the page are kept.
+  function dwToolsPaint() {
+    var old = chatEl && chatEl.querySelector("#dw-tools");
+    if (!old) { var y = window.pageYOffset || 0; drawChat(); if (chatEl && chatEl.querySelector("#dw-tools")) { try { window.scrollTo(0, y); } catch (e) { /* no window */ } } return; }
+    var act = dwRoot().activeElement, actId = act && old.contains(act) ? act.id : "", kept = {};
+    [].slice.call(old.querySelectorAll("input")).forEach(function (el) { if (el.id && el.value) kept[el.id] = el.value; });
+    var fresh = dwToolCards(dwBuild());
+    if (!fresh) { old.parentNode.removeChild(old); return; }
+    Object.keys(kept).forEach(function (id) { var el = fresh.querySelector("#" + id); if (el && !el.value) el.value = kept[id]; });
+    old.parentNode.replaceChild(fresh, old);
+    if (kept["dw-tool-search"]) { var sb = fresh.querySelector("#dw-tool-search"); if (sb) sb.dispatchEvent(new Event("input")); }
+    if (actId) { var f = fresh.querySelector("#" + actId); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } } }
+  }
+  var TOOLS_MAX = 8, TOOLS_OPEN_KEY = "dela.tools.open";
+  function dwToolsOpen() {
+    if (dw.toolsOpen === undefined) { try { var k = localStorage.getItem(TOOLS_OPEN_KEY); dw.toolsOpen = k === null ? true : k === "1"; } catch (e) { dw.toolsOpen = true; } }
+    return dw.toolsOpen;
+  }
+  function dwToolsPicked() { if (dw.pickedFor !== chat.id) { dw.pickedFor = chat.id; dw.picked = []; dw.pickedSay = ""; } return dw.picked || (dw.picked = []); }
+  // The sentence the picked tools put in the message box. Never sent by itself.
+  function dwToolsSay(build) {
+    if (!composerText) return;
+    var have = ((build && build.tools) || []).map(function (n) { return String(n).toLowerCase(); });
+    var fresh = dwToolsPicked().filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; });
+    var say = !fresh.length ? "" : "We use " + (fresh.length === 1 ? fresh[0] : fresh.slice(0, -1).join(", ") + " and " + fresh[fresh.length - 1]) + " for this work.";
+    var now = composerText.value, was = dw.pickedSay || "";
+    if (was && now.indexOf(was) >= 0) composerText.value = now.replace(was, say).replace(/^ +| +$/g, "");
+    else if (say) composerText.value = now.trim() ? now.replace(/ +$/, "") + " " + say : say;
+    dw.pickedSay = say;
+  }
+  function dwToolUnpick(name) {
+    var p = dwToolsPicked(), i = p.indexOf(name);
+    if (i >= 0) p.splice(i, 1);
+    dwToolsSay(dwBuild()); dwToolsPaint();
+  }
+  function dwToolWord(build) { var t = build && build.type; return t === "workflow" ? "workflow" : t === "policy" ? "policy" : t === "playbook" ? "playbook" : t === "sop" && build.title ? "SOP" : "playbook"; }
+  function dwToolPicker(build, names) {
+    var pick = dw.tools.pick, firm = pick.firm || [], groups = pick.groups || [], all = [];
+    firm.forEach(function (t) { all.push({ name: t.name, where: "Your firm's tools", ready: t.read_state === "done", firm: true }); });
+    groups.forEach(function (g) { (g.tools || []).forEach(function (t) { all.push({ name: t.name, where: g.category, ready: !!t.ready, firm: false }); }); });
+    var msg = h("span", { class: "small " + (dw.pickBad ? "bad" : "muted"), id: "dw-tool-pick-msg", role: "status", text: dw.pickMsg || "" });
+    var say = function (m, bad) { dw.pickMsg = m; dw.pickBad = !!bad; msg.textContent = m; msg.className = "small " + (bad ? "bad" : "muted"); };
+    var choose = function (typed) {
+      var name = String(typed || "").replace(/ +/g, " ").trim().slice(0, 40), key = name.toLowerCase();
+      if (!name) { say("Type the tool's name first.", true); return; }
+      var it = all.filter(function (x) { return x.name.toLowerCase() === key; })[0];
+      if (it) name = it.name;
+      if (names.some(function (n) { return String(n).toLowerCase() === key; })) { say(name + " is already on this card.", true); return; }
+      if (names.length >= TOOLS_MAX) { say("This card holds " + TOOLS_MAX + " tools at most.", true); return; }
+      if (dwToolsGoneAll(build).some(function (n) { return n.toLowerCase() === key; })) dwToolsBack().push(name);
+      dw.gone = dwToolsGone().filter(function (n) { return n.toLowerCase() !== key; }); dwToolsGoneSave();
+      dw.pillMsg = "";
+      dwToolsPicked().push(name); dwToolsSay(build);
+      dw.pickMsg = it && !it.firm && pick.can_edit
+        ? name + " was added to your message and to your firm's tools, where Dela AI reads its help pages. The message is not sent until you click \"Send\"."
+        : name + " was added to your message. Nothing is sent until you click \"Send\"."; dw.pickBad = false;
+      if (it && !it.firm && pick.can_edit) {
+        api.post("/tools/add", { name: name }).then(function (r) {
+          if (r && r.ok) { dw.toolsPolls = 0; dwToolsLoad(true); return; }
+          if (r && r.reason && r.reason !== "paste_its_website") { dw.pickMsg = FIND_ERR[r.reason] || D.errorText(r.reason); dw.pickBad = true; dwToolsPaint(); }
+        }).catch(function () { /* the tool's block still offers the link box */ });
+      }
+      dwToolsPaint();
+      var sb = chatEl && chatEl.querySelector("#dw-tool-search"); if (sb) { sb.value = ""; sb.dispatchEvent(new Event("input")); }
+    };
+    var search = h("input", { type: "search", id: "dw-tool-search", maxlength: "40", placeholder: "Search for a tool, for example Clio", "aria-label": "Search for a tool", autocomplete: "off", style: "flex:1 1 240px" });
+    var addBtn = h("button", { class: "ghost small", type: "button", id: "dw-tool-add", onclick: function () { choose(search.value); } }, icon("plus"), "Add tool");
+    var matches = h("div", { class: "row", id: "dw-tool-matches", style: "gap:8px;flex-wrap:wrap", role: "group", "aria-label": "Tools that match your search" });
+    var paint = function () {
+      D.clear(matches);
+      var q = search.value.replace(/ +/g, " ").trim().toLowerCase();
+      if (!q) return;
+      var hit = all.filter(function (x) { return x.name.toLowerCase().indexOf(q) >= 0; }).sort(function (x, y) { return (x.name.toLowerCase().indexOf(q) ? 1 : 0) - (y.name.toLowerCase().indexOf(q) ? 1 : 0); }).slice(0, 8);
+      if (!hit.length) { matches.appendChild(h("span", { class: "small muted", id: "dw-tool-none", text: "No tool with that name is on the list. Click \"Add tool\" to add it." })); return; }
+      hit.forEach(function (x, i) {
+        matches.appendChild(h("button", { class: "ghost small", type: "button", id: "dw-tool-hit-" + i, onclick: function () { choose(x.name); } }, x.name + " (" + x.where + (x.ready ? ", help pages ready" : "") + ")"));
+      });
+    };
+    search.addEventListener("input", paint);
+    search.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); choose(search.value); } });
+    var list = h("select", { id: "dw-tool-list", "aria-label": "Pick a tool from the list" }, h("option", { value: "", text: "Pick a tool from the list" }));
+    var grp = function (label, items) {
+      if (!items.length) return;
+      list.appendChild(h("optgroup", { label: label }, items.map(function (x) { return h("option", { value: x.name, text: x.name + (x.ready ? " (help pages ready)" : "") }); })));
+    };
+    grp("Your firm's tools", all.filter(function (x) { return x.firm; }));
+    groups.forEach(function (g) { grp(g.category, all.filter(function (x) { return !x.firm && x.where === g.category; })); });
+    list.addEventListener("change", function () { if (list.value) choose(list.value); });
+    return h("div", { class: "dw-tool-pick", id: "dw-tool-pick" },
+      h("span", { class: "small muted", text: "Search for a tool or pick one from the list. Your firm's tools come first: Dela AI already has their help pages." }),
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, search, addBtn), matches,
+      h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, list), msg);
+  }
+  // Step 122d, second part (Stacey 2026-12-13): pills at the top always show each tool, whether its help center is
+  // attached, and an X to take it off this playbook. Under them the tools are in three plain groups: those that need
+  // a help center (each in its own block with a colored heading), those being read, and those that are done.
+  function dwToolsGoneKey() { return "dela.tools.gone." + (chat.id || "new"); }
+  function dwToolsGone() {
+    if (dw.goneFor !== chat.id) { dw.goneFor = chat.id; dw.gone = []; try { dw.gone = JSON.parse(localStorage.getItem(dwToolsGoneKey()) || "[]").map(String).slice(0, 16); } catch (e) { dw.gone = []; } }
+    return dw.gone || (dw.gone = []);
+  }
+  function dwToolsGoneSave() { try { localStorage.setItem(dwToolsGoneKey(), JSON.stringify(dwToolsGone())); } catch (e) { /* no storage */ } }
+  // A removed tool the member picked again on the card: sent once with the next message, so the chat takes it back
+  function dwToolsBack() { if (dw.backFor !== chat.id) { dw.backFor = chat.id; dw.back = []; } return dw.back || (dw.back = []); }
+  function dwToolsGoneAll(build) {
+    var out = dwToolsGone().slice(), back = dwToolsBack();
+    ((build && build.tools_removed) || []).forEach(function (n) { if (!out.some(function (x) { return x.toLowerCase() === String(n).toLowerCase(); })) out.push(String(n)); });
+    return out.filter(function (n) { return !back.some(function (x) { return x.toLowerCase() === n.toLowerCase(); }); });
+  }
+  // What goes with the next message: the tools taken off. A tool the member names again in that message comes back.
+  var TOOL_NOT_USED = new RegExp("\\b(not|no longer|never|don'?t|doesn'?t|stopped?|remove[ds]?|without|instead of)\\b", "i");
+  function dwToolNamed(text, name) {
+    var n = name.toLowerCase(), ok = function (c) { return !c || !new RegExp("[a-z0-9]").test(c); };
+    return String(text || "").split(new RegExp("[.!?\\n]+")).some(function (t) {
+      var low = t.toLowerCase(), i = low.indexOf(n);
+      while (i >= 0) { if (ok(low.charAt(i - 1)) && ok(low.charAt(i + n.length))) return !TOOL_NOT_USED.test(t); i = low.indexOf(n, i + 1); }
+      return false;
+    });
+  }
+  function dwToolsGoneFor(text) {
+    var g = dwToolsGone();
+    var keep = g.filter(function (n) { return !dwToolNamed(text, n); });
+    if (keep.length !== g.length) { dw.gone = keep; dwToolsGoneSave(); }
+    return keep.length ? keep : undefined;
+  }
+  function dwToolRemove(name, build) {
+    var p = dwToolsPicked(), i = p.indexOf(name);
+    if (i >= 0) { p.splice(i, 1); dwToolsSay(build); }
+    if (((build && build.tools) || []).some(function (n) { return String(n).toLowerCase() === name.toLowerCase(); })) { dwToolsGone().push(name); dwToolsGoneSave(); }
+    dw.pickMsg = "";
+    dw.pillMsg = name + " was taken off this " + dwToolWord(build) + ". It stays in your firm's tools. To bring it back, add it again or name it in a message.";
+    dwToolsPaint();
+  }
   function dwToolCards(build) {
-    var names = ((build && build.tools) || []).slice(0, 4);
-    if (!names.length || me.side !== "attorney") return null;
+    if (!build || me.side !== "attorney") return null;
     if (!dw.tools) { dwToolsLoad(false); return null; }
-    var view = dw.tools.view || {}, q = dw.tools.quote, st = dw.toolSt || (dw.toolSt = {});
+    var view = dw.tools.view || {}, q = dw.tools.quote, st = dw.toolSt || (dw.toolSt = {}), picked = dwToolsPicked(), gone = dwToolsGoneAll(build).map(function (n) { return n.toLowerCase(); });
     if (!view.on) return null;
-    var cards = [];
+    var names = (build.tools || []).filter(function (n) { return gone.indexOf(String(n).toLowerCase()) < 0 || picked.some(function (x) { return x.toLowerCase() === String(n).toLowerCase(); }); }).slice(0, TOOLS_MAX);
+    picked.forEach(function (n) { if (names.length < TOOLS_MAX && !names.some(function (x) { return String(x).toLowerCase() === n.toLowerCase(); })) names.push(n); });
+    if (!names.length && !dw.tools.pick) return null;
+    var open = dwToolsOpen(), word = dwToolWord(build), cards = [], readingL = [], doneL = [], blockedL = [], pills = [];
+    var goTo = function (i) { return function () {
+      dw.toolsOpen = true; try { localStorage.setItem(TOOLS_OPEN_KEY, "1"); } catch (e) { /* no storage */ }
+      dwToolsPaint();
+      var el = chatEl && (chatEl.querySelector("#dw-tool-url-" + i) || chatEl.querySelector("#dw-tool-" + i));
+      if (el) { try { el.scrollIntoView({ block: "center" }); } catch (e) { /* older browsers */ } try { el.focus({ preventScroll: true }); } catch (e2) { el.focus(); } }
+    }; };
     names.forEach(function (name, i) {
       var key = name.toLowerCase(), t = (view.tools || []).filter(function (x) { return String(x.name).toLowerCase() === key; })[0], my = st[key] || (st[key] = {});
-      if (t && t.read_state === "done") { if (my.started) cards.push(h("p", { class: "dw-tool-done", role: "status", text: "Done: Dela AI read " + t.name + "'s help pages and uses them in your playbook's steps." })); return; }
-      if (t && t.read_state === "reading") { cards.push(h("p", { class: "dw-tool-done muted", role: "status", text: "Dela AI is reading " + t.name + "'s help pages..." })); return; }
-      if (view.can_edit === false) return;
+      // A help site that turns automatic readers away (Stacey 2026-12-13): said plainly, and the link box and the
+      // search are put away so nobody keeps trying. "Try a different link" brings the box back.
+      var state = t && t.read_state === "done" ? "done" : t && t.read_state === "reading" ? "reading" : t && t.read_state === "needs_you" && t.note === "blocked" && !my.retry ? "blocked" : "need";
+      var x = h("button", { class: "dw-pill-x", type: "button", id: "dw-pill-x-" + i, "aria-label": "Remove " + name + " from this " + word, title: "Remove " + name, onclick: function () { dwToolRemove(name, build); } }, h("span", { "aria-hidden": "true", text: "\u00d7" }));
+      var label = state === "done" ? "Help center attached" : state === "reading" ? "Reading help pages" : state === "blocked" ? "Help site cannot be read" : "No help center";
+      pills.push(h("span", { class: "dw-pill dw-pill-" + state, id: "dw-pill-" + i },
+        state === "need" ? h("button", { class: "dw-pill-b", type: "button", id: "dw-pill-b-" + i, "aria-label": name + ": no help center. Add its help center", onclick: goTo(i) }, h("b", { text: name }), h("span", { text: label }))
+          : h("span", { class: "dw-pill-b" }, h("b", { text: name }), h("span", { text: label })), x));
+      if (state === "done") { doneL.push(h("li", { text: name + ": Dela AI read its help pages and uses them in your " + word + "'s steps." })); return; }
+      if (state === "blocked") {
+        blockedL.push(h("li", { id: "dw-tool-blocked-" + i }, h("span", { text: name + ": its help site does not let automatic readers in, so Dela AI cannot read it. This is the site's own setting, and trying again will not change it. The Lawfecta Team has been told and adds what Dela AI needs to know about " + name + ". Your " + word + " still names " + name + "; describe its screens in your own words where it matters. " }),
+          view.can_edit === false ? null : h("button", { class: "linkish", type: "button", id: "dw-tool-retry-" + i, onclick: function () { my.retry = true; my.msg = ""; dwToolsPaint(); } }, "Try a different link")));
+        return;
+      }
+      if (state === "reading") { readingL.push(h("li", { text: name + ": Dela AI is reading its help pages. This can take a minute." })); return; }
+      if (view.can_edit === false) { cards.push(h("div", { class: "dw-tool", id: "dw-tool-" + i }, h("div", { class: "dw-tool-h" }, h("b", { text: name })), h("div", { class: "dw-tool-in" }, h("span", { class: "small muted", text: "Only the firm's owner or a manager can add this tool's help center." })))); return; }
       var url = h("input", { type: "url", maxlength: "500", id: "dw-tool-url-" + i, placeholder: "The link to " + name + "'s help center", "aria-label": "The link to " + name + "'s help center", style: "flex:1 1 240px" });
-      var msg = h("span", { class: "small " + (my.bad ? "bad" : "muted"), role: "status", text: my.msg || "" });
-      var say = function (m, bad) { my.msg = m; my.bad = !!bad; msg.textContent = m; msg.className = "small " + (bad ? "bad" : "muted"); };
+      var msg = h("span", { class: (my.bad ? "dw-tool-msg" : "small muted"), role: "status", text: my.msg || "" });
+      var say = function (m, bad) { my.msg = m; my.bad = !!bad; msg.textContent = m; msg.className = (bad ? "dw-tool-msg" : "small muted"); };
       var readBtn = h("button", { class: "ghost small", type: "button", id: "dw-tool-read-" + i }, "Read this link");
       readBtn.addEventListener("click", function () {
         if (!url.value.trim()) { say("Paste the link first.", true); url.focus(); return; }
@@ -2760,21 +2918,36 @@
             if (why !== "in_progress") my.req = null;
             if (why === "already_known" || why === "reading_now") { my.started = true; my.msg = ""; dwToolsLoad(true); return; }
             my.msg = FIND_ERR[why] || D.errorText(why || "bad_request"); my.bad = true; dwToolsLoad(true);
-          }).catch(function (e) { my.busy = false; my.msg = D.errorText(e.message); my.bad = true; drawChat(); });
+          }).catch(function (e) { my.busy = false; my.msg = D.errorText(e.message); my.bad = true; dwToolsPaint(); });
         });
         row.push(findBtn);
         under.push(h("span", { class: "small muted", id: "dw-tool-cost-" + i, text: own ? "The search runs on your own AI key. Your AI provider bills you for it, and no Dela AI action is used."
           : off ? (FIND_ERR[q.reason] || "Searching is not available right now. Paste the link instead.")
-          : (q.left === null || q.left === undefined ? "" : "You have " + q.left + " Dela AI action" + (q.left === 1 ? "" : "s") + " left this month. ") + "An action is used only when Dela AI finds the help site and reads it." }));
+          : (q.left === null || q.left === undefined ? "" : "You have " + q.left + " Dela AI action" + (q.left === 1 ? "" : "s") + " left this month. ") + "An action is used when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none." }));
       }
-      cards.push(h("div", { class: "dw-tool", id: "dw-tool-" + i }, h("b", { text: "Help pages for " + name }),
-        h("span", { class: "small muted", text: t && t.read_state === "needs_you" ? "Dela AI could not find help pages for this tool by itself. Paste the link to its help center, so the steps can name its real screens." : "Dela AI has no help pages for this tool yet. Paste the link to its help center, so the steps can name its real screens." }),
-        h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, row), under, msg));
+      cards.push(h("div", { class: "dw-tool", id: "dw-tool-" + i },
+        h("div", { class: "dw-tool-h" }, h("b", { text: name }), dwTag("No help center", "held")),
+        h("div", { class: "dw-tool-in" },
+          h("span", { class: "small muted", text: t && t.read_state === "needs_you" && t.note === "blocked" ? "The last link could not be read: that site does not let automatic readers in. Paste a different public help page for this tool."
+            : t && t.read_state === "needs_you" && t.note === "help_unreachable" ? "Dela AI could not open that help site. Check the link, or paste another one."
+            : t && t.read_state === "needs_you" ? "Dela AI could not find help pages for this tool by itself. Paste the link to its help center, so the steps can name its real screens." : "Dela AI has no help pages for this tool yet. Paste the link to its help center, so the steps can name its real screens." }),
+          h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, row), under, msg)));
     });
-    if (!cards.length) return null;
-    return h("div", { class: "dw-ask dw-tools", id: "dw-tools", role: "group", "aria-label": "Help pages for the tools in this playbook" },
-      h("b", { class: "dw-ask-h", text: "Your tools' help pages" }), cards,
-      h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login, and never a link that holds a password, a key or client information." }));
+    var sec = function (id, cls, title, n, inner) { return n ? h("div", { class: "dw-tools-sec " + cls, id: id }, h("b", { class: "dw-tools-sec-h", text: title + " (" + n + ")" }), inner) : null; };
+    var toggle = h("button", { class: "ghost small", type: "button", id: "dw-tools-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": "dw-tools-body",
+      onclick: function () { dw.toolsOpen = !open; try { localStorage.setItem(TOOLS_OPEN_KEY, dw.toolsOpen ? "1" : "0"); } catch (e) { /* no storage */ } dwToolsPaint(); var tb = chatEl && chatEl.querySelector("#dw-tools-toggle"); if (tb) tb.focus(); } }, open ? "Hide" : "Show");
+    var pillMsg = dw.pillMsg ? h("span", { class: "small muted", id: "dw-pill-msg", role: "status", text: dw.pillMsg }) : null;
+    return h("div", { class: "dw-ask dw-tools", id: "dw-tools", role: "group", "aria-label": "The tech tools used in this " + word },
+      h("div", { class: "dw-tools-head" }, h("b", { class: "dw-ask-h", id: "dw-tools-h", text: "Add the tech tools you use for this " + word }), toggle),
+      h("div", { class: "dw-pills", id: "dw-tool-pills", role: "list", "aria-label": "Tools on this " + word }, pills.length ? pills : h("span", { class: "small muted", id: "dw-tools-sum", text: "No tools added yet." })), pillMsg,
+      open ? h("div", { class: "dw-tools-body", id: "dw-tools-body" },
+        dw.tools.pick ? dwToolPicker(build, names) : null,
+        sec("dw-tools-need", "dw-sec-need", "Needs a help center", cards.length, cards),
+        sec("dw-tools-reading", "dw-sec-read", "Dela AI is reading", readingL.length, h("ul", { class: "dw-tools-list" }, readingL)),
+        sec("dw-tools-done", "dw-sec-done", "Help center attached", doneL.length, h("ul", { class: "dw-tools-list" }, doneL)),
+        sec("dw-tools-blocked", "dw-sec-off", "Cannot be read automatically", blockedL.length, h("ul", { class: "dw-tools-list" }, blockedL)),
+        h("span", { class: "small muted", text: "A public help or support page only. Never a page behind a login, and never a link that holds a password, a key or client information." }))
+        : null);
   }
   // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
   // DELA asks about what is still missing; "Generate playbook now" writes the playbook from the chat at any time.
@@ -2784,10 +2957,11 @@
   var BUILD_MODE = { now: "Writing down how your firm does it today", "new": "Designing a new process", improve: "Improving an existing process" };
   var RULE_ST = { confirmed: ["Confirmed by you", "ready"], verify: ["Attorney to verify", "held"], na: ["Does not apply", "off"] };
   function dwOpenText(b) {
-    var o = (b && b.open) || [], ru = (b && b.rules) || [];
+    var o = (b && b.open) || [], ru = (b && b.rules) || [], gone = dwToolsGoneAll(b);
     var conf = ru.filter(function (r) { return r.status === "confirmed"; }), ver = ru.filter(function (r) { return r.status === "verify"; });
     return (conf.length ? "\n\nRules the attorney confirmed for this work. Build each one into the step it governs: who does it, what they do, what record shows it was done, who approves, and when to stop and ask:\n" + conf.map(function (x) { return "- " + x.text; }).join("\n") : "") +
       (ver.length ? "\n\nRules that may apply and that the attorney has not confirmed. Do not state that they apply. At the step each one touches, write \"[Attorney to verify: the rule]\":\n" + ver.map(function (x) { return "- " + x.text; }).join("\n") : "") +
+      (gone.length ? "\n\nTools the attorney took off this work. Do not name them in any step: " + gone.join(", ") + "." : "") +
       (o.length ? "\n\nPoints the attorney has not confirmed yet. Do not guess them. Where a point belongs to a step or a section, write \"[To confirm: the point]\" there:\n" + o.map(function (x) { return "- " + x; }).join("\n") : "");
   }
   function convOn() { return !!(v2() && (me.switches || {}).dela_conversation && (chat.ws || {}).library); }
@@ -4470,7 +4644,7 @@
     chat.problem = null;
     drawChat();
     chat.ask = null;
-    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, file_ids: p.file_ids, attempt: p.attempt, focus: chat.focus && chat.focus.length ? chat.focus.map(function (f) { return f.key; }) : undefined, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
+    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, tools_removed: convOn() ? dwToolsGoneFor(p.content) : undefined, tools_back: convOn() && dwToolsBack().length ? dwToolsBack().splice(0) : undefined, file_ids: p.file_ids, attempt: p.attempt, focus: chat.focus && chat.focus.length ? chat.focus.map(function (f) { return f.key; }) : undefined, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
       lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
       // Stopped, or sent again since: this answer is not shown here (it stays saved with the chat on the server)
       if (p.stopped || (p.gen || 0) !== gen) { if (r && r.chat_id && !chat.id) chat.id = r.chat_id; return; }

@@ -142,7 +142,7 @@ export const BUILD_TYPES = ["sop", "workflow", "policy", "playbook"] as const;
 // Step 122a: mode says what the member is doing (writing down how the firm works now, designing a new process, or
 // improving a document), open lists the points still to confirm, tools the software named for this playbook.
 export const BUILD_MODES = ["now", "new", "improve"] as const;
-export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[]; na: string[]; ready: boolean; mode: string; open: string[]; tools: string[]; rules: BuildRule[] };
+export type Build = { title: string; type: string; have: string[]; missing: string[]; offer: string[]; na: string[]; ready: boolean; mode: string; open: string[]; tools: string[]; rules: BuildRule[]; tools_removed?: string[] };
 // Step 122b: a rule to keep in mind for this work. "confirmed" is the attorney's own word that it applies; "verify" is
 // one Dela AI raised or the attorney was unsure about; "na" is one the attorney said does not apply.
 export const BUILD_RULE_STATES = ["confirmed", "verify", "na"] as const;
@@ -261,6 +261,26 @@ export const NOW_REPLY = "Click \"Generate playbook now\" under this message and
 // a part Dela AI had in an earlier answer stays, and only a part that some work truly lacks can be left out as not
 // fitting (what starts the work, its steps, who does it and how it ends always apply).
 export const BUILD_TOOLS_MAX = 8, BUILD_OPEN_MAX = 5;
+// Step 122d: the tools the member took off the tools card with its X. What the page sends now, plus what the chat
+// already held; a tool the member names again in a message (without saying it is not used) comes back.
+const NOT_USED = /\b(not|no longer|never|don'?t|doesn'?t|stopped?|remove[ds]?|without|instead of)\b/i;
+// Step 122d: the tools the member took off this playbook. Only a name the chat itself listed is kept (a hand-made
+// request cannot put other text here, so nothing unchecked is stored or reaches the model). A tool comes back when
+// the member picks it again on the card (back), or names it as a whole word in a sentence that does not say "not used".
+const wordIn = (text: string, name: string) => new RegExp("(^|[^a-z0-9])" + name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z0-9])").test(text.toLowerCase());
+export function toolsRemoved(sent: unknown, before: unknown, message: string, known: unknown = null, back: unknown = null): string[] {
+  const clean = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
+  const was = clean(before), listed = [...clean(known), ...was];
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const picked = clean(back), sentences = message.split(/[.!?\n]+/);
+  const named = (n: string) => sentences.some((t) => wordIn(t, n) && !NOT_USED.test(t));
+  const fromPage = clean(sent).map((n) => listed.find((k) => same(k, n))).filter((n): n is string => !!n);
+  const out: string[] = [];
+  for (const n of [...fromPage, ...was.filter((n) => !named(n))]) if (out.length < 16 && !picked.some((x) => same(x, n)) && !out.some((x) => same(x, n))) out.push(n);
+  return out;
+}
+export const withoutTools = (tools: string[], gone: string[]) => tools.filter((t) => !gone.some((g) => g.toLowerCase() === t.toLowerCase()));
+
 export const BUILD_NA_OK = ["tools", "timing", "attorney", "problems"];
 export function steadyBuild(prev: { have?: unknown; mode?: unknown; tools?: unknown; rules?: unknown } | null | undefined, now: Build, codes: RuleCode[] = []): Build {
   const before = Array.isArray(prev?.have) ? (prev!.have as unknown[]).map(String) : [];

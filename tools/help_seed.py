@@ -36,6 +36,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 32 adds no article: it brings two articles in line with the renamed review settings (step 119h fixes)
          "32": ROOT / "supabase" / "migrations" / "0345_help_review_setting_names.sql",
          "40": ROOT / "supabase" / "migrations" / "0370_help_step_122.sql",
+         # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
+         "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
          "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
