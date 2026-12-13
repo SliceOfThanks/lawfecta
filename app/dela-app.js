@@ -8800,7 +8800,7 @@
         var go = h("button", { class: "ghost small", type: "button", id: "ck-link-go" }, link ? "Change checklist" : "Link checklist");
         go.addEventListener("click", function () {
           if (!pick.value) { ckShow(err, "Choose a checklist first."); ckFocus(pick); return; }
-          var t = pick.options[pick.selectedIndex].text;
+          var t = ewOptFull(pick.options[pick.selectedIndex]);
           act({ action: "set", checklist_id: pick.value, required: reqBox.checked }, "Linked: " + t.split(" (")[0] + ".");
         });
         sec.appendChild(h("div", { class: "ck-field" }, h("label", { for: "ck-choose", class: "ck-k", text: "Choose a checklist" }), h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, pick, go)));
@@ -20717,9 +20717,10 @@
     if (!lib.ew) {
       var p = {};
       try { p = JSON.parse(localStorage.getItem(EW_KEY) || "{}") || {}; } catch (e) { p = {}; }
-      // Step 119h: on a wide screen both parts are on until the person turns one off; on a tablet-size screen one
-      // opens at a time and the page remembers which
-      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "outline" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "",
+      // Step 119h: on a wide screen both parts are on until the person turns one off. On a tablet-size screen
+      // "Ask Dela AI" is beside the document until the person turns it off ("tablet": "" never chosen, "ask" on,
+      // "off"), and the outline opens over the left of the document when asked for.
+      lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "off" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "",
         // Plan section U: the score card made small, and the width the person dragged "Ask Dela AI" to (0 = the usual width)
         fold: p.fold === true, askW: ewAskClamp(p.askW) };
     }
@@ -20738,11 +20739,67 @@
     if (e.mode === "phone" && m === "tablet" && w < 660) m = "phone";
     return m;
   }
+  // Dropdown lists and menus on a small document page (Stacey 2026-12-13: on a phone the open list of the "After"
+  // step dropdown was three times as wide as the screen, because a browser makes the open list as wide as its longest
+  // option). One helper for every dropdown on the page: on a phone and on a tablet-size screen an option's words are
+  // cut ("Step 2: Check the matter trust…"), and the full words stay in the option's title. The page watches itself,
+  // so a dropdown added later, by any part of the page, gets the same cut without code of its own. The read view and
+  // what is saved never come from the option's words (ewOptFull gives the full words where code needs them).
+  var EW_OPT_CUT = { phone: 34, tablet: 60 };
+  function ewOptCut(text, n) { text = String(text || ""); return n && text.length > n ? text.slice(0, n - 1).replace(/\s+$/, "") + "\u2026" : text; }
+  function ewOptFull(o) { return o ? o.getAttribute("data-full") || o.text : ""; }
+  function ewSelFit(root) {
+    var n = lib.ew ? EW_OPT_CUT[lib.ew.mode] : 0;
+    if (!n || !root || !root.querySelectorAll) return;
+    [].forEach.call(root.tagName === "OPTION" ? [root] : root.querySelectorAll("option"), function (o) {
+      var full = o.getAttribute("data-full"), now = o.textContent;
+      if (full !== null && now === ewOptCut(full, n)) return;
+      if (now.length <= n) { if (full !== null) o.removeAttribute("data-full"); return; }
+      // An option without a value of its own is known by its words: they stay its value
+      if (!o.hasAttribute("value")) o.setAttribute("value", now);
+      o.setAttribute("data-full", now); o.title = now; o.textContent = ewOptCut(now, n);
+    });
+  }
+  // A menu or a pop-up box that opened partly off the screen is moved back onto it
+  function ewKeepIn(el) {
+    if (!el || !el.getBoundingClientRect || !el.isConnected) return;
+    el.style.transform = ""; el.style.maxWidth = "calc(100vw - 16px)";
+    var b = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, dx = 0;
+    if (!b.width) return;
+    if (b.right > vw - 8) dx = vw - 8 - b.right;
+    if (b.left + dx < 8) dx = 8 - b.left;
+    if (dx) el.style.transform = "translateX(" + Math.round(dx) + "px)";
+  }
+  var ewSelObs = null;
+  function ewSelWatch() {
+    if (ewSelObs || !window.MutationObserver) return;
+    ewSelObs = new MutationObserver(function (list) {
+      if (!lib.ew || !EW_OPT_CUT[lib.ew.mode] || !libEl || !libEl.isConnected || !ewOn() || !libEl.querySelector("#ew-head")) return;
+      list.forEach(function (m) {
+        if (m.target.nodeType === 1 && m.target.tagName === "OPTION") ewSelFit(m.target);
+        [].forEach.call(m.addedNodes, function (nd) {
+          if (nd.nodeType !== 1) return;
+          ewSelFit(nd);
+          if (nd.matches && nd.matches(".dp-menu,.role-menu,.ew-menu,[role=menu],[role=listbox]")) ewKeepIn(nd);
+        });
+      });
+    });
+    ewSelObs.observe(app, { childList: true, subtree: true });
+    // A menu that opens by itself (a details box, such as the "..." of a time rule) is kept on the screen the same way
+    app.addEventListener("toggle", function (ev) {
+      var t = ev.target;
+      if (!t || !t.open || !t.classList || !t.classList.contains("dmenu") || !lib.ew || !EW_OPT_CUT[lib.ew.mode] || !libEl || !libEl.contains(t) || !libEl.querySelector("#ew-head")) return;
+      ewKeepIn(t.querySelector(".menu-panel"));
+    }, true);
+  }
   // Called at each draw: the size now, and what was open in a small-screen moment is forgotten on a wide screen
   function ewLay() {
     var e = ewState(), m = ewMode();
-    if (m !== e.mode) { e.drawer = m === "tablet" ? e.tablet || "" : ""; e.mode = m; }
+    if (m !== e.mode) { e.drawer = ""; e.mode = m; }
     if (m === "wide") e.drawer = "";
+    // On a tablet-size screen "Ask Dela AI" is a column, not something that lies over the document: whatever asked
+    // for it to open turns it on, and that is remembered
+    if (m === "tablet" && e.drawer === "ask") { e.drawer = ""; if (e.tablet !== "ask") { e.tablet = "ask"; ewKeep(); } }
     if (m === "phone" && e.full) ewFullSet(false);
     return m;
   }
@@ -20971,7 +21028,10 @@
     if (!box) { box = h("div", { id: "ew-sg-loose" }); var first = page.querySelector(".dp-sec"); if (first && first.parentNode) first.parentNode.insertBefore(box, first); else page.appendChild(box); }
     return box;
   }
-  // Opens one tab of Ask Dela AI: beside the document on a wide screen, over it on a smaller one
+  // Is "Ask Dela AI" showing: beside the document on a wide screen and on a tablet-size one (there it is on until
+  // the person turns it off), as a sheet on a phone
+  function ewAskOpen() { var e = ewState(); return e.mode === "wide" ? !!e.ask : e.mode === "tablet" ? e.tablet !== "off" : e.drawer === "ask"; }
+  // Opens one tab of Ask Dela AI: beside the document on a wide screen and on a tablet-size one, over it on a phone
   function ewShowTab(k) {
     var e = ewState(), narrow = ewMode() !== "wide";
     e.tab = k; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
@@ -20985,26 +21045,33 @@
   // "Close" on a part: on a wide screen it turns the part off; on a smaller one it only closes what lay over the document
   function ewShut(k) {
     var e = ewState();
-    if (e.mode === "wide") e[k] = false; else { e.drawer = ""; if (e.mode === "tablet") e.tablet = ""; }
+    if (e.mode === "wide") e[k] = false;
+    else if (e.mode === "tablet" && k === "ask") e.tablet = "off";
+    else e.drawer = "";
     ewKeep(); dpRedraw();
-    var b = libEl.querySelector(k === "outline" ? "#ew-t-outline" : "#ew-t-ask"); if (b && e.mode === "phone") b.focus();
+    var b = libEl.querySelector(k === "outline" ? "#ew-t-outline" : "#ew-t-ask"); if (b && e.mode !== "wide") b.focus();
   }
-  // "Outline" and "Ask Dela AI": on a wide screen each is on or off and stays so; on a tablet-size screen and on a
-  // phone one opens at a time over the document
+  // "Outline" and "Ask Dela AI": on a wide screen each is on or off and stays so. On a tablet-size screen "Ask Dela AI"
+  // is on or off beside the document and stays so, and "Outline" opens over the left of the document without closing it.
+  // On a phone one opens at a time over the document.
   function ewFlip(k) {
     var e = ewState();
     if (e.mode === "wide") e[k] = !e[k];
-    else { e.drawer = e.drawer === k ? "" : k; if (e.mode === "tablet") e.tablet = e.drawer; }
+    else if (e.mode === "tablet" && k === "ask") e.tablet = e.tablet === "off" ? "ask" : "off";
+    else e.drawer = e.drawer === k ? "" : k;
     ewKeep(); dpRedraw();
-    var part = e.mode !== "wide" && e.drawer === k ? libEl.querySelector(k === "outline" ? "#ew-outline" : "#ew-ask") : null;
+    var open = e.mode === "wide" ? false : k === "ask" ? ewAskOpen() : e.drawer === "outline";
+    var part = open ? libEl.querySelector(k === "outline" ? "#ew-outline" : "#ew-ask") : null;
     if (!part) return;
-    // What was opened is brought into view (tablet); on a phone the keyboard goes to "Close" at the top of the sheet
+    // The card beside the document is brought into view (tablet); for a part that lies over the page the keyboard
+    // goes to "Close" at its top
     if (e.mode === "tablet") part.scrollIntoView({ block: "nearest" });
-    else { var c = part.querySelector(".ew-close"); if (c) c.focus(); }
+    if (e.mode !== "tablet" || k === "outline") { var c = part.querySelector(".ew-close"); if (c) { try { c.focus({ preventScroll: e.mode === "tablet" }); } catch (x) { c.focus(); } } }
   }
   // The section a person picked lands under the formatting bar that stays at the top, not behind it
   function ewUnderBar(sec) {
-    var tb = libEl.querySelector("#ew-toolbar"), hgt = tb && tb.offsetHeight ? tb.offsetHeight + 20 : 12;
+    // (a tall bar on a small screen does not stay at the top, so nothing covers the section)
+    var tb = libEl.querySelector("#ew-toolbar"), hgt = tb && tb.offsetHeight && !tb.classList.contains("loose") ? tb.offsetHeight + 20 : 12;
     sec.style.scrollMarginTop = Math.min(hgt, 130) + "px";
   }
   function ewOutline(page) {
@@ -21012,6 +21079,8 @@
     var nav = h("nav", { class: "ew-outline", id: "ew-outline", "aria-label": "Outline of this document" },
       h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Outline" }),
         h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close the outline", onclick: function () { ewShut("outline"); } }, "Close")));
+    // Over the left of the document on a tablet-size page, Escape closes it like "Close"
+    nav.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && e.mode === "tablet" && e.drawer === "outline") { ev.stopPropagation(); ewShut("outline"); } });
     var list = h("ol", { class: "ew-list" }), links = [], pin = null;
     secs.forEach(function (sec, i) {
       if (!sec.id) sec.id = "ew-sec-" + i;
@@ -21301,7 +21370,7 @@
     return h("div", { class: "ew-bar", id: "ew-bar", onkeydown: esc }, ewStageLine(P, onAV), h("span", { class: "grow" }),
       h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
         tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
-        tog("ew-t-ask", "Ask Dela AI", narrow ? e.drawer === "ask" : e.ask, flip("ask")),
+        tog("ew-t-ask", "Ask Dela AI", ewAskOpen(), flip("ask")),
         tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })),
       ewGuide(P, onAV));
   }
@@ -21321,7 +21390,7 @@
     menu.appendChild(item("Versions", go("versions"), lib.view === "versions"));
     menu.appendChild(item("Files (" + lib.pb.files.length + ")", go("files"), lib.view === "files"));
     menu.appendChild(item("Details", function () { var open = function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); }; if (lib.view !== "read") dpThen(function () { lib.view = "read"; s.panel = "details"; drawDocument(); }); else open(); }, s.panel === "details"));
-    more.addEventListener("click", function () { var open = menu.style.display === "none"; menu.style.display = open ? "" : "none"; more.setAttribute("aria-expanded", String(open)); if (open) { var f = menu.querySelector("button"); if (f) f.focus(); } });
+    more.addEventListener("click", function () { var open = menu.style.display === "none"; menu.style.display = open ? "" : "none"; more.setAttribute("aria-expanded", String(open)); if (open) { ewKeepIn(menu); var f = menu.querySelector("button"); if (f) f.focus(); } });
     menu.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { shut(); more.focus(); } });
     // The pill says the same on every draw: what was typed is kept, is being kept, or could not be kept
     var pillW = lib.dp && /^Saving/.test(lib.dp.say || "") ? "Saving..." : lib.dp && lib.dp.sayBad ? "Not saved" : "Saved";
@@ -21418,7 +21487,11 @@
       b.addEventListener("click", fn);
       return b;
     };
-    return h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("span", { class: "ew-tb-static" },
+    var bar = h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" });
+    // On a phone and on a tablet-size screen the bar wraps onto as many rows as it needs. A short one stays at the
+    // top of the screen while the page scrolls; one taller than 96 pixels would hide the text, so it goes up with the page.
+    if (window.ResizeObserver) new ResizeObserver(function () { bar.classList.toggle("loose", !!lib.ew && lib.ew.mode !== "wide" && bar.offsetHeight > 96); }).observe(bar);
+    [h("span", { class: "ew-tb-static" },
       btn("B", "Bold", function () { run("bold"); }, "b"), btn("I", "Italic", function () { run("italic"); }, "i"), btn("U", "Underline", function () { run("underline"); }, "u"),
       h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
       btn("• List", "Bulleted list", function () { run("insertUnorderedList"); }),
@@ -21428,7 +21501,8 @@
       // plain that headings, tables, pictures and videos can be added
       fmtTools() ? ["Heading", "Table", "Picture", "Video"].map(function (w) { return btn(w, w + ": click in the text first", function () { say("Click in the text where the " + w.toLowerCase() + " should go first."); }, "later"); }) : null,
       fmtTools() ? h("span", { class: "ew-tb-gap", "aria-hidden": "true" }) : null),
-      h("span", { class: "ew-tb-undo" }, btn("Undo", "Undo", function () { run("undo"); })));
+      h("span", { class: "ew-tb-undo" }, btn("Undo", "Undo", function () { run("undo"); }))].forEach(function (k) { bar.appendChild(k); });
+    return bar;
   }
   function drawDocument2() {
     var P = lib.pb.playbook, s = dpState(), d = docWork(), ck = lib.pb.check || { items: [], blocking: 0 };
@@ -21444,9 +21518,9 @@
     ewPageClass(ew);
     // Step 119h: the size of the screen now (wide, tablet or phone); the page draws itself again when it changes
     var ewM = ew ? ewLay() : "wide", ewPhone = ew && ewM === "phone";
-    if (ew) ewSizeWatch();
+    if (ew) { ewSizeWatch(); ewSelWatch(); }
     // Plan section P: what used to open the Delegate panel (for example "Find someone to do this") opens the tab
-    if (ew && s.panel === "delegate" && ewDelegateOn(P, d)) { s.panel = ""; var e0 = ewState(); e0.tab = "delegate"; if (ewM === "wide") e0.ask = true; else e0.drawer = "ask"; }
+    if (ew && s.panel === "delegate" && ewDelegateOn(P, d)) { s.panel = ""; var e0 = ewState(); e0.tab = "delegate"; if (ewM === "wide") e0.ask = true; else if (ewM === "tablet") { if (e0.tablet !== "ask") { e0.tablet = "ask"; ewKeep(); } } else e0.drawer = "ask"; }
     ewLock(false);
     D.clear(libEl);
     // An open document comes first: the Library's own row of pages waits until the list is back
@@ -21566,8 +21640,8 @@
     }
     var ewNarrow = ew && ewM !== "wide";
     // Step 119b: with Ask DELA open beside the page, the quality panel, the check as someone new and DELA's questions
-    // are in its tabs. With it closed they are beside the document, as before.
-    var inPane = ew && (ewNarrow ? ewState().drawer === "ask" : ewState().ask);
+    // are in its tabs. With it closed they are beside the document on a wide screen, and under it on a smaller one.
+    var inPane = ew && ewAskOpen();
     if (!inPane) side.appendChild(h("div", { id: "dp-quality" }));
     var ncc = inPane ? null : reviewOn() ? reviewerCard(P, edit) : newcomerCard(P, edit); if (ncc) side.appendChild(ncc);
     var fbc = feedbackCard(P); if (fbc) side.appendChild(fbc);
@@ -21577,8 +21651,9 @@
     if (ew) ewSuggest(main);
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
-      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewNarrow ? es.drawer === "ask" : es.ask;
-      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
+      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewAskOpen();
+      // "tab" is the tablet-size page: the document at the left and "Ask Dela AI" at the right, like a wide screen
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : ewNarrow ? " tab" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
       if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
       grid.appendChild(wrap);
       if (showA) grid.appendChild(ewAsk(P, edit));
@@ -21612,7 +21687,6 @@
     }
     var pane = libEl && libEl.querySelector("#ew-ask");
     if (!pane) return;
-    if (pane.parentNode && pane.parentNode.classList.contains("narrow")) { pane.style.height = ""; return; }
     var top = Math.max(pane.getBoundingClientRect().top, 12);
     pane.style.height = Math.max(window.innerHeight - top - 12, 320) + "px";
   }
@@ -22053,7 +22127,7 @@
     }
     lib.chatSeed = "A new person could not follow this part of the document (" + rvSectionName(f.section) + "): " + f.title + ". They would ask: " + f.question + " Ask me what you need to know, then propose an edit to that part.";
     // Step 119h (I): the chat opens with the finding ready, and the document goes to the finding's section
-    if (ewOn() && lib.ew && (lib.ew.ask || lib.ew.drawer === "ask")) { lib.ew.tab = "chat"; dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
+    if (ewOn() && lib.ew && ewAskOpen()) { lib.ew.tab = "chat"; dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
     dpThen(function () { lib.view = "chat"; drawDocument(); window.scrollTo(0, 0); });
   }
   function reviewerCard(P, edit) {

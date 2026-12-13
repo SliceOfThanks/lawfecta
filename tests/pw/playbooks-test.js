@@ -1114,16 +1114,18 @@ async function makeMember(bd, side, plan) {
           await s.ctx.close();
         } finally { await sql("update feature_switches set state = 'off' where key in ('independent_review', 'independent_review_score'); select 1"); }
 
-        // A narrow screen: the two parts open over the document, one at a time
+        // A tablet-size screen (Stacey 2026-12-13): "Ask Dela AI" is beside the document, and "Outline" opens over
+        // the document's left without closing it
         s = await openDoc(820);
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
-        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 0 && await dela(s.page).locator(".dp-page").count() === 1, "on a narrow screen the document comes first, with both parts closed");
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 1 && await dela(s.page).locator(".dp-page").count() === 1, "on a tablet-size screen the document opens with \"Ask Dela AI\" beside it and the outline closed");
         await dela(s.page).locator("#ew-t-outline").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), close: r.querySelector("#ew-outline .ew-close").offsetParent !== null, over: r.querySelector("#ew-app,.dela") ? r.host.scrollWidth <= r.host.clientWidth + 1 : true }));
-        ok(st.outline && !st.ask && st.close && st.over, "\"Outline\" opens it over the document with a Close button, and nothing runs off the side");
+        ok(st.outline && st.ask && st.close && st.over, "\"Outline\" opens it over the document with a Close button, \"Ask Dela AI\" stays, and nothing runs off the side");
         await dela(s.page).locator("#ew-t-ask").click();
-        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 1, "\"Ask Dela AI\" takes its place: one part at a time");
-        await dela(s.page).locator("#ew-t-outline").click();
+        ok(await dela(s.page).locator("#ew-ask").count() === 0, "\"Ask Dela AI\" turns the card off");
+        await dela(s.page).locator("#ew-t-ask").click();
+        if (await dela(s.page).locator("#ew-outline").count() === 0) await dela(s.page).locator("#ew-t-outline").click();
         await dela(s.page).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
         await s.page.waitForTimeout(400);
         ok(await dela(s.page).locator("#ew-outline").count() === 0 && await inShadow(s.page, (r) => r.activeElement && r.activeElement.textContent) === "Timing", "picking a section closes the outline and goes there");

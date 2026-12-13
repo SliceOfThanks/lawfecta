@@ -346,9 +346,8 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await dela(p).locator("#ew-score-fold").click();
     // On a tablet-size screen and on a phone there is no handle
     await reopen(C, { viewport: { width: 820, height: 1000 } });
-    await dela(p).locator("#ew-t-ask").click();
     await p.waitForTimeout(400);
-    ok(await inShadow(p, (r) => !!r.querySelector("#ew-ask") && !r.querySelector("#ew-grip")), "on a tablet-size screen \"Ask Dela AI\" has no handle");
+    ok(await inShadow(p, (r) => !!r.querySelector("#ew-ask") && !r.querySelector("#ew-grip")), "on a tablet-size screen \"Ask Dela AI\" is open beside the document and has no handle");
     await reopen(C, PHONE);
     await dela(p).locator("#ew-t-ask").click();
     await p.waitForTimeout(500);
