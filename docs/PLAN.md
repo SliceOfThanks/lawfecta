@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+- Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
+- Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (owner login).
+- Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
+- Next: whatever Stacey's check finds; then the open items of step 122d and 124.
+
 ## Newest (2026-12-13, evening): the step 122 fixes are LIVE (code 024f62ad, api 239, release record 29)
 - Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
 - Needs real use: PILOT_CHECKS 122-8 and 122-9.

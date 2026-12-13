@@ -37,9 +37,9 @@ The chat is the main way members finish a document. A chat that refuses plain an
 ## The build
 1. Drafts that work. A draft may change several parts at once (each part checked as before; added together, undone together). A draft for one step is accepted when the chat is about the steps section. When Dela AI's draft cannot be used, Dela AI is told exactly why and tries once more, at no cost; only then does the member see a message. Every draft may name up to 3 other parts the answer affects, shown as "Work on ... next" buttons. Dela AI checks a path or workflow the member gives (order, buttons, gaps), puts it in the step's "Menu path and buttons", and splits it into steps when it is several actions.
 2. Free questions. No limit of 8 in one chat: questions from Dela AI are free until the month's 60 are used (Stacey 2026-12-13). After that Dela AI writes drafts from what it knows. The line above the messages explains this in plain words, with a "?" tip.
-3. Pictures in the chat. "Add a picture" beside "Talk" (PNG or JPG), through the same upload and client information check as pictures in a step. Dela AI sees the picture, and may place it on a step in a draft. Switch doc_chat_pictures.
+3. Pictures in the chat. "Picture" beside "Talk" (PNG or JPG; its label for screen readers is "Add a picture"), through the same upload and client information check as pictures in a step. Dela AI sees the picture, and may place it on a step in a draft. Switch doc_chat_pictures.
 4. Menu paths optional. Dela AI leaves an unknown path blank. A missing path is an optional item in the checklist and at most an "improvement" in the AI review, so the score drops a little and approval is never blocked. Dela AI asks about paths at most once in a chat, and "Skip paths" is remembered. The box reads "Menu path and buttons (optional)".
-5. Step pills. "Attorney decides", "Not confirmed" and a help page link stay in view. Role, System, Where, Handoff, Target, SOP and Rule fold into "Details (N)", a short labelled list when opened.
+5. Step pills. "Attorney decides", "Not confirmed" and a help page link stay in view. Role, System, Where, Handoff, Target, SOP and Rule fold into "Step info (N)" ("Stage info (N)" in a workflow), a short labelled list when opened. It is not called "Details (N)" because "Details" already names the button that opens a step's edit panel, and two "Details" buttons on one step would be confusing (Claude 2026-12-13, built).
 6. Full width. The document page uses the whole width of the screen.
 
 ## How it could go wrong
@@ -54,7 +54,7 @@ The chat is the main way members finish a document. A chat that refuses plain an
 - Two tabs: drafts are saved once per request id, as today.
 
 ## Help article
-Revised: "Work in the document editor" (docs/help/articles/attorney/editor-workspace.md): the chat's pictures, free questions, drafts that change several parts, the "Work on ... next" buttons, optional menu paths and the folded step details. Revised: "How the score works" (independent-review-score.md): a missing menu path lowers the score a little and never blocks.
+Revised in help wave 42 (migration 0411_help_step125.sql): "Work on a document with the outline and Ask Dela AI beside it" (docs/help/articles/attorney/editor-workspace.md): the chat's pictures, free questions, drafts that change several parts, the "Work on ... next" buttons, optional menu paths and the folded step details. Revised: "How the score works" (independent-review-score.md): a missing menu path lowers the score a little and never blocks.
 
 ## Settings and switches it uses
 - ai.conversation.free_questions_per_month (60, unchanged).
@@ -73,7 +73,7 @@ Revised: "Work in the document editor" (docs/help/articles/attorney/editor-works
 5. How many parts may one draft change? Claude: 4 (setting documents.chat.max_parts). The Smith.ai answer needs the owner, the roles and the steps.
 6. Should the whole steps list count as one part? Claude: yes, as today; a draft that rewrites many steps is one part.
 7. Should a failed draft be retried automatically? Claude: once, free, with the exact reason.
-8. Should "Work on ... next" change anything by itself? Claude: no. It only moves the chat to that part; the member asks or answers there.
+8. Should "Work on ... next" change anything by itself? Claude: no. It changes nothing in the document. It opens the chat on that part as the part's ✦ button does, so Dela AI speaks first about that part; the member answers there (built this way, 2026-12-13).
 9. Where does a picture go when Dela AI does not place it? Claude: nowhere in the document. It stays in the chat and can be added to a step by hand later.
 10. Pictures per message? Claude: 3 (setting documents.chat.images_per_message).
 11. Should the paths question come back after "Skip paths"? Claude: not in the same chat; a new chat may ask once.
@@ -82,9 +82,9 @@ Revised: "Work in the document editor" (docs/help/articles/attorney/editor-works
 ## Success looks like
 Owner login (stacey@lawfecta.com), Attorney workspace:
 - The document page fills the screen with the outline and the chat open, closed and popped out.
-- Each step shows "Details (N)" folded; opened, it lists Role, System, Where and the rest with labels.
-- In the chat, a plain answer that changes the owner, the roles and the steps gives one draft with several parts; "Add to document" adds them all; "Undo" takes them all back.
+- Each step shows "Step info (N)" folded; opened, it lists Role, System, Where and the rest with labels.
+- In the chat, a plain answer that changes the owner, the roles and the steps gives one draft with several parts; "Add to playbook" adds them all; "Undo" takes them all back.
 - A path typed in the chat for a step lands in that step's "Menu path and buttons", with "Work on ... next" buttons for related parts.
-- "Add a picture" adds a picture to a message; Dela AI describes it; a draft can put it on a step.
+- "Picture" adds a picture to a message; Dela AI describes it; a draft can put it on a step.
 - A step with no menu path can be approved; the score is a little lower, and the AI review lists the path as an improvement.
 - The free questions line explains itself; no "in this chat" limit.
