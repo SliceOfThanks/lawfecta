@@ -23,6 +23,33 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-13 · Version step 125 (commit TBD) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
+For: attorneys
+Where: Live (www.lawfecta.co), for every attorney
+
+Summary: The chat beside a document in your Library now does what you ask more often. When one answer changes several parts of a document, Dela AI writes one draft that changes all of them, and it tells you which other parts your answer may affect. You can show Dela AI a picture of a screen, menu paths are optional, the details under each step fold away, and the page uses the full width of your screen.
+
+What is new:
+- One draft for several parts. Tell Dela AI something that touches more than one part, for example "the attorney approves, the receptionist service does every step without attorney oversight". Dela AI writes one draft that changes each part involved: the process owner, the roles and each step's role. The draft card says how many parts it changes, shows each part with its new wording and "Show what it replaces", and "Add to playbook" adds all of them as one new draft version. "Undo" takes all of them back. Why it helps: before, the chat could answer "I did not prepare a draft: nothing would change in that part." even when you had said what should change. Page: your Library (https://www.lawfecta.co/dela?tab=library), open a document, "Ask Dela AI" at the right, tab "Chat".
+- Dela AI tries again by itself. When a draft Dela AI wrote cannot be used, it is told why and writes it once more, at no cost. You see a message only if the second try also fails. Why it helps: before, a clear answer such as an exact path could end in "I could not write that change."
+- Paths you give are checked and placed. Type the clicks for a step in your own words, for example "open the right inbox > create email > select the saved reply > send". Dela AI checks the order and the buttons, puts the clicks in that step's menu path, and says what it checked.
+- "This may also affect:". Under a draft, Dela AI can list up to 3 other parts your answer affects, each with one line on why. Click the button "Work on Step 4 next" (or the part it names) and the chat moves to that part, with Dela AI starting on it, as when you click that part's ✦ button. Nothing changes in the document until you add a draft.
+- Pictures in the chat. Click "Picture" under the message box, next to "Send", and choose a PNG or JPG file. The "Review image" window opens: blur anything private, write a caption, tick "This image contains no client information, passwords or account numbers." and click "Save image". The picture shows above the message box with an "x" to remove it. Send it with your message, or alone. Up to 3 pictures in one message. Dela AI reads the picture to understand a screen or a process, and can put it on a step in a draft. The picture goes into the document only when you add that draft.
+- Free questions, explained. When Dela AI needs one more fact, it asks a short question, and those questions are free up to 60 a month. There is no longer a limit of 8 in one chat. When 10 or fewer are left, a line above the chat says how many, with a "?" that explains it. When they are used, Dela AI writes a draft from what you told it and lists what it assumed. Why it helps: the old line "No free questions left in this chat" was unclear, and it made Dela AI stop asking in the middle of a chat.
+- Menu paths are optional. The box under a step now reads "Menu path and buttons (optional)". Dela AI never invents a path and no longer fills an unknown one with "[Add the menu path in your system]": it leaves the box empty. A step that names a system but has no menu path lowers the review score a little and shows on the "Checklist" tab under "Suggestions (optional)" as "Menu paths in your systems (optional)". It never blocks approval.
+- Step info folds away. Under each step, the role, system, menu path, handoff, target time, linked SOP and rule are folded into one button, "Step info (3)" ("Stage info (3)" in a workflow), with the number of facts. Click it to see them as a short list with labels, and again to fold them. "Attorney decides" and "Not confirmed" stay in sight. Why it helps: the row of small pills under each step was hard to read.
+- Full width. The document page now uses the whole width of your screen, with the outline and the chat open or closed.
+
+Things to know:
+- Never put sensitive data in a picture: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Dela AI's client information check runs on every picture. A picture it thinks may show client information is not added to your message until you blur it and add it again.
+- A draft you add uses 1 Dela AI action, as before. Questions from Dela AI and the second try do not use one.
+- With your own OpenAI or Anthropic key, pictures go to your key. Dela AI never switches to Lawfecta's key.
+- Only someone who can edit the document sees "Picture" and can add a draft. A draft that removes an attorney review point can be added only by the Library administrator.
+- A draft approves nothing. The document stays a draft until it is approved in the usual way.
+- No plan, limit, fee or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "How the independent review score is worked out" (https://www.lawfecta.co/dela?tab=help), both revised.
+
 ## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
 For: attorneys
 Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
