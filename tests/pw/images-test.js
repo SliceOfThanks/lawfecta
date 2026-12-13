@@ -399,7 +399,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Purpose"); el.scrollIntoView({ block: "center" }); el.focus(); const g = document.createRange(); g.selectNodeContents(el); g.collapse(false); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(g);`);
       await dela(p).locator("#dp-fmt").waitFor({ timeout: 8000 });
       await p.evaluate((w) => { window.__OCR_WORDS = w; }, []);
-      const [fc] = await Promise.all([p.waitForEvent("filechooser"), dela(p).locator("#dp-fmt").getByRole("button", { name: "Add a picture" }).click()]);
+      const [fc] = await Promise.all([p.waitForEvent("filechooser"), dela(p).locator("#dp-fmt").getByRole("button", { name: "Add an image" }).click()]);
       await fc.setFiles({ name: "inline.png", mimeType: "image/png", buffer: await shot(p, ["Court form", "Box 4", "Sign here"]) });
       await waitFor(p, "Review image");
       ok((await text(p)).includes("Caption (optional: what should the reader look at?)"), "for a picture inside a text the review window says the caption is optional");
@@ -416,7 +416,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       ok(/\n!\[\]\(image:[0-9a-f-]{36}\)$/.test(kept88), "the picture is kept as one line that names it, with no caption: " + JSON.stringify(kept88));
       await p.screenshot({ path: path.join(SHOTS, "88c-picture.png") });
       await dela(p).locator('.dp-t[aria-label="Purpose"] figure.dp-img').hover();
-      await dela(p).getByRole("button", { name: "Remove the picture" }).click();
+      await dela(p).getByRole("button", { name: "Remove the image" }).click();
       st88 = await pur();
       ok(st88.figs === before88.figs, "the small X takes the picture out of the text again");
       await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });

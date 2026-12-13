@@ -19118,16 +19118,16 @@
       fmtInto(host, lines.join("\n"), true);
       host.dispatchEvent(new Event("input", { bubbles: true }));
     }; };
-    var what = md.k === "img" ? "picture" : "video";
+    var what = md.k === "img" ? "image" : "video";
     var tools = h("span", { class: "dp-mx" },
       h("button", { type: "button", class: "small", "aria-label": "Move the " + what + " up", title: "Move up", onclick: act(-1) }, "↑"),
       h("button", { type: "button", class: "small", "aria-label": "Move the " + what + " down", title: "Move down", onclick: act(1) }, "↓"),
       h("button", { type: "button", class: "small danger", "aria-label": "Remove the " + what, title: "Remove", onclick: act(0) }, "✕"));
     if (md.k === "img") {
-      var img = h("img", { alt: md.cap || "Picture", draggable: "false", loading: "lazy" });
+      var img = h("img", { alt: md.cap || "Image", draggable: "false", loading: "lazy" });
       box = h("figure", { class: "dp-media dp-img", contenteditable: "false", "data-img": md.id, "data-cap": md.cap }, tools, img, md.cap ? h("figcaption", { text: md.cap }) : null);
       img.addEventListener("click", function () { if (img.src) imgFull(img.src, md.cap); });
-      fillImg(img, md.id, null, function () { if (img.parentNode) img.parentNode.replaceChild(h("p", { class: "small muted", text: "This picture is not available." }), img); });
+      fillImg(img, md.id, null, function () { if (img.parentNode) img.parentNode.replaceChild(h("p", { class: "small muted", text: "This image is not available." }), img); });
       return box;
     }
     var info = fmtVideo(md.url), frame = h("div", { class: "dp-vid-frame" });
@@ -19418,6 +19418,8 @@
   }
   // The small bar over the text being edited: Bold, Italic, a bulleted list, a link
   var fmtBar = null, fmtFor = null, fmtRange = null, fmtDone = null;
+  // One group of the formatting bar: its buttons stay together on one row
+  function fmtGroup(list, cls) { var g = h("span", { class: "dp-fmt-g" + (cls ? " " + cls : "") }); list.forEach(function (b) { if (b) g.appendChild(b); }); return g; }
   function fmtSel() { var r = dwRoot(); return r.getSelection ? r.getSelection() : document.getSelection(); }
   function fmtPlace() {
     if (!fmtBar || !fmtFor || !fmtFor.isConnected) return;
@@ -19464,6 +19466,11 @@
       holding = false; clearTimeout(holdT);
     };
     var doIt = function (cmd, arg) { back(); try { document.execCommand(cmd, false, arg || null); } catch (e) { /* the browser refused */ } sync(); onSel(); };
+    // Stacey 2026-12-13 (F1): in the bar above the document the buttons stand in four groups, in the same places as
+    // in the bar at rest (ewToolbar), so nothing moves when a text box gets the cursor
+    var dock = ewOn() && libEl ? libEl.querySelector("#ew-toolbar") : null;
+    if (dock && !libEl.contains(el)) dock = null;
+    var grp = !!dock && fmtTools(), srow = null, headB = null;
     var btn = function (label, name, cmd, cls) {
       var b = h("button", { class: "dp-fmt-b" + (cls ? " " + cls : ""), type: "button", "aria-label": name, title: name }, label);
       b.addEventListener("mousedown", function (e) { e.preventDefault(); });
@@ -19508,7 +19515,7 @@
         doIt("formatBlock", "<" + styleSel.value + ">");
         fmtRange = null;
       });
-      main.appendChild(styleSel);
+      if (!grp) main.appendChild(styleSel);
     }
     main.appendChild(btn("B", "Bold", "bold", "b")); main.appendChild(btn("I", "Italic", "italic", "i"));
     if (tools) main.appendChild(btn("U", "Underline", "underline", "u"));
@@ -19648,11 +19655,11 @@
       // Step 88c: a picture and a video inside the text
       var dType = lib.doc && lib.doc.type;
       if (imgCfg().on && dType !== "policy") {
-        var pb = h("button", { class: "dp-fmt-b", type: "button", "aria-label": "Add a picture", title: "Add a picture" }, "Picture");
+        var pb = h("button", { class: "dp-fmt-b", type: "button", "aria-label": "Add an image", title: "Add an image" }, "Image");
         pb.addEventListener("mousedown", function (e) { e.preventDefault(); });
         pb.addEventListener("click", function () {
           var place = fmtPlacer(el, sync), cfgI = imgCfg();
-          var pick = h("input", { type: "file", accept: "image/png,image/jpeg", hidden: true, "aria-label": "Choose a picture for the text", id: "dp-pic-file" });
+          var pick = h("input", { type: "file", accept: "image/png,image/jpeg", hidden: true, "aria-label": "Choose an image for the text", id: "dp-pic-file" });
           var old = app.querySelector("#dp-pic-file"); if (old) old.remove();
           app.appendChild(pick);
           pick.addEventListener("change", function () {
@@ -19699,7 +19706,65 @@
     cancel.addEventListener("click", function () { closeLink(true); });
     url.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addLink(); } if (e.key === "Escape") { e.preventDefault(); closeLink(true); } });
     link.appendChild(url); link.appendChild(add); link.appendChild(cancel); link.appendChild(note);
-    fmtBar = h("div", { class: "dp-fmt", role: "toolbar", "aria-label": "Formatting", id: "dp-fmt" }, main, row2, trow, link, tform, vform, hrow);
+    if (grp) {
+      var pickB = function (n) { var q = 'button[aria-label="' + n + '"]'; return main.querySelector(q) || (row2 ? row2.querySelector(q) : null); };
+      // A tool a one-line box cannot take keeps its place and says why
+      var offB = function (label) {
+        var b5 = h("button", { class: "dp-fmt-b later", type: "button", "aria-label": label + ": for the longer text boxes", title: label + ": for the longer text boxes", "aria-disabled": "true" }, label);
+        b5.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        b5.addEventListener("click", function () { D.toast(app, "This box takes one line of words. Use \"" + label + "\" in one of the longer text boxes."); });
+        return b5;
+      };
+      if (multi && styleSel) {
+        // "Heading" opens the kinds of line, and with them the alignments and "Clear"
+        srow = h("div", { class: "dp-fmt-row dp-fmt-srow", style: "display:none", role: "group", "aria-label": "Text style" });
+        headB = h("button", { class: "dp-fmt-b", type: "button", id: "dp-fmt-head", "aria-label": "Heading and text style", title: "Heading and text style", "aria-haspopup": "true", "aria-expanded": "false" }, "Heading");
+        var closeS = function (toButton) { srow.style.display = "none"; main.style.display = ""; headB.setAttribute("aria-expanded", "false"); if (fmtBar && fmtBar.upd) fmtBar.upd(); if (toButton) headB.focus(); };
+        var sFirst = null, sg1 = fmtGroup([]), sg2 = fmtGroup([]), sg3 = fmtGroup([]);
+        [["div", "Text"], ["h3", "Heading"], ["h4", "Small heading"]].forEach(function (o) {
+          var b6 = h("button", { class: "dp-fmt-b", type: "button", "data-style": o[0], "aria-label": "Text style: " + o[1], title: "Text style: " + o[1] }, o[1]);
+          b6.addEventListener("mousedown", function (e) { e.preventDefault(); });
+          b6.addEventListener("click", function () { doIt("formatBlock", "<" + o[0] + ">"); closeS(false); });
+          sFirst = sFirst || b6; sg1.appendChild(b6);
+        });
+        ["Align left", "Center", "Align right", "Justify"].forEach(function (n) { var b7 = pickB(n); if (b7) sg2.appendChild(b7); });
+        var clrB = pickB("Clear formatting"); if (clrB) sg3.appendChild(clrB);
+        var sx = h("button", { class: "dp-fmt-b", type: "button", "aria-label": "Close the text styles", title: "Close" }, "Close");
+        sx.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        sx.addEventListener("click", function () { var kb = dwRoot().activeElement === sx; closeS(kb); if (!kb) back(); });
+        sg3.appendChild(sx);
+        [sg1, sg2, sg3].forEach(function (g) { srow.appendChild(g); });
+        srow.addEventListener("click", function (e) { var b9 = e.target && e.target.closest ? e.target.closest("button") : null; if (b9 && b9 !== sx && !sg1.contains(b9)) closeS(false); });
+        srow.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); closeS(true); } });
+        headB.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        headB.addEventListener("click", function () {
+          var kb = dwRoot().activeElement === headB;
+          main.style.display = "none"; if (trow) trow.style.display = "none"; srow.style.display = ""; headB.setAttribute("aria-expanded", "true");
+          if (kb && sFirst) sFirst.focus();
+        });
+      }
+      var g1 = fmtGroup([pickB("Bold"), pickB("Italic"), pickB("Underline"), pickB("Highlight the chosen words")]);
+      var g2 = fmtGroup([headB || offB("Heading"), pickB("Bulleted list") || offB("• List"), pickB("Numbered list") || offB("1. List"), pickB("Add a table") || offB("Table")]);
+      var imgOk = imgCfg().on && (lib.doc && lib.doc.type) !== "policy";
+      var g3 = fmtGroup([lb, imgOk ? pickB("Add an image") || offB("Image") : null, pickB("Add a video") || offB("Video")]);
+      var g4 = fmtGroup([pickB("Undo") || btn("Undo", "Undo", "undo"), pickB("Redo") || btn("Redo", "Redo", "redo")], "end");
+      main.textContent = ""; main.classList.add("dp-fmt-groups");
+      [g1, g2, g3, g4].forEach(function (g) { main.appendChild(g); });
+      // "Unlink" sits with the link's own boxes
+      var ub2 = h("button", { class: "dp-fmt-b", type: "button", "aria-label": "Remove the link", title: "Remove the link" }, "Unlink");
+      ub2.addEventListener("click", function () {
+        el.focus();
+        var sU = fmtSel(); if (fmtRange && sU) { sU.removeAllRanges(); sU.addRange(fmtRange); }
+        try { document.execCommand("unlink", false, null); } catch (e) { /* the browser refused */ }
+        sync(); closeLink(false); fmtRange = null;
+      });
+      link.insertBefore(ub2, cancel);
+      // The table's own tools wrap as two whole groups
+      if (trow) { var tk = [].slice.call(trow.children); trow.appendChild(fmtGroup(tk.slice(0, 3))); trow.appendChild(fmtGroup(tk.slice(3))); }
+      // The second row is not shown here: its tools stand in the groups above. It stays an element the forms can switch.
+      if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
+    }
+    fmtBar = h("div", { class: "dp-fmt" + (grp ? " ew-fb" : ""), role: "toolbar", "aria-label": "Formatting", id: "dp-fmt" }, main, grp ? null : row2, trow, link, tform, vform, hrow, srow);
     fmtBar.openLink = openLink;
     // The selection is held from the moment a finger or the mouse goes down on the bar. A button of the bar never
     // takes the cursor out of the text (a keyboard still reaches every button with Tab); the boxes of the bar do.
@@ -19722,14 +19787,14 @@
       var s4 = fmtSel(), nd = s4 && s4.rangeCount ? s4.getRangeAt(0).startContainer : null, v = "div";
       while (nd && nd !== el) { var tg = nd.nodeType === 1 ? nd.tagName : ""; if (tg === "H1" || tg === "H2" || tg === "H3") { v = "h3"; break; } if (tg === "H4" || tg === "H5" || tg === "H6") { v = "h4"; break; } nd = nd.parentNode; }
       if (dwRoot().activeElement !== styleSel) styleSel.value = v;
+      if (srow) [].forEach.call(srow.querySelectorAll("button[data-style]"), function (b8) { b8.setAttribute("aria-pressed", b8.getAttribute("data-style") === v ? "true" : "false"); });
       // The table tools show while the cursor stands in a table
-      if (trow && tform && tform.style.display === "none" && link.style.display === "none" && (!vform || vform.style.display === "none") && (!hrow || hrow.style.display === "none")) { var inT = !!(fmtCellAt && fmtCellAt()); if ((trow.style.display !== "none") !== inT) { trow.style.display = inT ? "" : "none"; fmtPlace(); } }
+      if (trow && tform && tform.style.display === "none" && link.style.display === "none" && (!vform || vform.style.display === "none") && (!hrow || hrow.style.display === "none") && (!srow || srow.style.display === "none")) { var inT = !!(fmtCellAt && fmtCellAt()); if ((trow.style.display !== "none") !== inT) { trow.style.display = inT ? "" : "none"; fmtPlace(); } }
     };
     fmtBar.addEventListener("focusout", function () { setTimeout(function () { var a = dwRoot().activeElement; if (fmtBar && !holding && a !== el && !el.contains(a) && !fmtBar.contains(a)) fmtHide(); }, 0); });
     // One formatting bar (check of 2026-12-12: two showed at once). With the workspace on, these buttons take the
     // place of the short set in the bar above the document while the cursor is in this text.
-    var dock = ewOn() && libEl ? libEl.querySelector("#ew-toolbar") : null;
-    if (dock && libEl.contains(el)) {
+    if (dock) {
       fmtBar.classList.add("docked"); dock.classList.add("has-fmt");
       if (fmtBar.querySelector('button[aria-label="Undo"]')) dock.classList.add("has-fmt-undo");
       dock.insertBefore(fmtBar, dock.firstChild);
@@ -20112,7 +20177,7 @@
     var list = d.section_images[key] || (d.section_images[key] = []);
     if (!imagesOn(d) && !list.length) return null;
     var slot = imageSlot(list, label, !ro && imagesOn(d), function (note) { dpStill('.dp-imgsec[data-img="' + key + '"]', function () { imagesChanged(note); }); });
-    var wrap = h("div", { class: "img-section dp-imgsec", "data-img": key }, slot.el, !ro && imagesOn(d) ? h("div", { class: "row" }, addImageButton(slot, label), h("span", { class: "small muted", text: "or drop or paste a picture here" })) : null);
+    var wrap = h("div", { class: "img-section dp-imgsec", "data-img": key }, slot.el, !ro && imagesOn(d) ? h("div", { class: "row" }, addImageButton(slot, label), h("span", { class: "small muted", text: "or drop or paste an image here" })) : null);
     if (!ro && imagesOn(d)) slot.wire(wrap);
     return wrap;
   }
@@ -20354,7 +20419,7 @@
       box.appendChild(c);
     });
     var last = add(d.steps.length); if (last) { last.classList.add("end"); [].forEach.call(last.querySelectorAll(".dp-add"), function (x) { x.classList.add("end"); }); box.appendChild(last); }
-    if (!ro && imagesOn(d) && !d.steps.some(function (x) { return (x.images || []).length; })) box.appendChild(h("p", { class: "small muted img-tip", text: "Tip: take a screenshot, click a " + word + ", and paste it. Or drag a picture onto the " + word + "." }));
+    if (!ro && imagesOn(d) && !d.steps.some(function (x) { return (x.images || []).length; })) box.appendChild(h("p", { class: "small muted img-tip", text: "Tip: take a screenshot, click a " + word + ", and paste it. Or drag an image onto the " + word + "." }));
     return box;
   }
   function dpMoveStep(d, from, to) {
@@ -21516,6 +21581,7 @@
   // its actions, and DELA's open questions). No new AI call, and the rules of each part are its own.
   // Plan section P: the attorney side has a fourth tab, "Delegate", which leads to a Flex Gig draft.
   var EW_TABS = [["chat", "Chat"], ["review", "AI review"], ["checklist", "Checklist"]];
+  var EW_SHORT = { review: "Review", checklist: "Checks" };
   function ewTabs(P) { return ewDelegateOn(P, docWork()) ? EW_TABS.concat([["delegate", "Delegate"]]) : EW_TABS; }
   function ewTyped() { var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t && t.value) lib.chatSeed = t.value; }
   function ewAsk(P, edit) {
@@ -21573,7 +21639,10 @@
     };
     var bar = h("div", { class: "ew-tabs" + (TABS.length > 3 ? " four" : ""), role: "tablist", "aria-label": TABS.length > 3 ? "Ask Dela AI: chat, review, checklist and delegate" : "Ask Dela AI: chat, review and checklist" }, TABS.map(function (t) {
       var n = counts[t[0]] || 0;
-      var b = h("button", { class: "ew-tab", type: "button", role: "tab", id: "ew-tab-" + t[0], "aria-controls": "ew-askbody" }, h("span", { text: t[1] }),
+      // Stacey 2026-12-13 (F2): the full name is always the tab's name for a screen reader and its tooltip; the short
+      // word shows only when the row is too narrow for the full ones
+      var b = h("button", { class: "ew-tab" + (EW_SHORT[t[0]] ? " has-s" : ""), type: "button", role: "tab", id: "ew-tab-" + t[0], "aria-controls": "ew-askbody", title: t[1] }, h("span", { class: "ew-tab-f", text: t[1] }),
+        EW_SHORT[t[0]] ? h("span", { class: "ew-tab-s", "aria-hidden": "true", text: EW_SHORT[t[0]] }) : null,
         h("span", { class: "ew-count", "aria-hidden": "true", style: n ? null : "display:none", text: String(n) }), h("span", { class: "sr", text: n ? ", " + words[t[0]](n) : "" }));
       b.addEventListener("click", function () { if (e.tab === t[0]) return; ewTyped(); e.tab = t[0]; fill(); });
       // Left and right arrows move between the tabs, as in any row of tabs
@@ -21585,9 +21654,16 @@
       btns[t[0]] = b;
       return b;
     }));
+    // The four tabs always fit: when a full name does not fit its column, "AI review" and "Checklist" show their short words
+    var fitTabs = function () {
+      if (!bar.clientWidth) return;
+      bar.classList.remove("short");
+      if (TABS.some(function (t) { var b = btns[t[0]]; return b.scrollWidth > b.clientWidth; })) bar.classList.add("short");
+    };
+    if (TABS.length > 3 && window.ResizeObserver) new ResizeObserver(fitTabs).observe(bar);
     lib.ewToReview = function () { ewTyped(); e.tab = "review"; fill(); return body; }; lib.ewFill = fill;
     // After a review that ran by itself, the number on the tab follows the new things to fix
-    lib.ewCount = function () { if (!reviewOn() || !btns.review) return; var n = rvToFix().length, c = btns.review.querySelector(".ew-count"), w = btns.review.querySelector(".sr"); c.textContent = String(n); c.style.display = n ? "" : "none"; w.textContent = n ? ", " + words.review(n) : ""; };
+    lib.ewCount = function () { if (!reviewOn() || !btns.review) return; var n = rvToFix().length, c = btns.review.querySelector(".ew-count"), w = btns.review.querySelector(".sr"); c.textContent = String(n); c.style.display = n ? "" : "none"; w.textContent = n ? ", " + words.review(n) : ""; if (TABS.length > 3) fitTabs(); };
     var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
@@ -21632,7 +21708,7 @@
   var RV_TIP = "Each of the eight review areas has a weight, and the weights add up to 100. An area the document covers fully counts in full, one it covers in part counts half, and one that is missing or contradicts itself counts nothing. An area that does not apply is left out.";
   // Step 119g (Stacey 2026-12-12): the review runs by itself when a document is opened without a current review and
   // each time it is saved. It counts as a review run by hand does. Once per saved version, never while one is running,
-  // and never for someone who cannot run a review or who turned "Automatic review" off.
+  // and never for someone who cannot run a review or who turned "Review after every save" off.
   function rvAuto(saved) {
     var st = lib.pb && lib.pb.review, P = lib.pb && lib.pb.playbook;
     if (!P || !st || !reviewOn() || !st.can_run || !st.auto || lib.rvBusy) return;
@@ -21686,7 +21762,7 @@
     var st = lib.pb && lib.pb.review;
     if (!reviewOn()) return null;
     // Step 119h (M): the last score stays on the card. Unsaved changes dim it, a running review says "Updating...",
-    // and a saved change with "Automatic review" off says which version the score is from. Only a document that was
+    // and a saved change with "Review after every save" off says which version the score is from. Only a document that was
     // never reviewed shows no number.
     var L = st.latest || null, dirty = dpDirty();
     lib.rvDirtyShown = dirty;
@@ -21743,7 +21819,7 @@
         h("a", { class: "small", id: "rv-score-help", href: location.pathname + "?tab=help&article=independent-review-score", target: "_blank", rel: "noopener", text: "How the score works" })));
     } else box.appendChild(h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" }, h("span", { class: "badge " + rs[1], id: "ew-score-status", text: rs[0] }), busy));
     if (how && how !== "busy") box.appendChild(h("p", { class: "small ew-score-say", id: "ew-score-say", role: "status", text: rvHowText(how, L) }));
-    // With "Automatic review" on, a save reviews the document by itself: no button while changes are not saved
+    // With "Review after every save" on, a save reviews the document by itself: no button while changes are not saved
     if (how === "stale" || (how === "unsaved" && !auto)) add(h("p", { style: "margin:8px 0 0" }, runB("Run review again", !auto)));
     box.appendChild(h("p", { style: "margin:8px 0 0" }, h("button", { class: "linkish small", type: "button", id: "ew-score-open", onclick: open }, n ? "See what to fix (" + n + ")" : "See the review")));
     return box;
@@ -21877,7 +21953,7 @@
     var run = function (cmd) {
       var el = target();
       if (!el) { say("Click in the text you want to change first."); return; }
-      if (cmd !== "undo" && !el.classList.contains("rich")) { say("This box takes plain words. Formatting works in the longer text boxes."); return; }
+      if (cmd !== "undo" && cmd !== "redo" && !el.classList.contains("rich")) { say("This box takes plain words. Formatting works in the longer text boxes."); return; }
       try { document.execCommand("styleWithCSS", false, false); } catch (e) { /* not every browser has it */ }
       try { document.execCommand(cmd, false, null); } catch (e2) { /* the browser refused */ }
       el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -21890,19 +21966,34 @@
       return b;
     };
     var bar = h("div", { class: "ew-toolbar", id: "ew-toolbar", role: "toolbar", "aria-label": "Formatting" });
-    // On a phone and on a tablet-size screen the bar wraps onto as many rows as it needs. A short one stays at the
-    // top of the screen while the page scrolls; one taller than 96 pixels would hide the text, so it goes up with the page.
-    if (window.ResizeObserver) new ResizeObserver(function () { bar.classList.toggle("loose", !!lib.ew && lib.ew.mode !== "wide" && bar.offsetHeight > 96); }).observe(bar);
+    // On a phone and on a tablet-size screen the bar wraps onto as many rows as it needs. One of up to three rows
+    // (128 pixels) stays at the top of the screen while the page scrolls; a taller one would hide the text, so it goes
+    // up with the page.
+    if (window.ResizeObserver) new ResizeObserver(function () { bar.classList.toggle("loose", !!lib.ew && lib.ew.mode !== "wide" && bar.offsetHeight > 128); }).observe(bar);
+    if (fmtTools()) {
+      // Stacey 2026-12-13 (F1): the bar at rest shows the buttons of the bar in use, in the same four groups and
+      // places, so nothing moves when a text box gets the cursor. The same order as in fmtShow.
+      var rb = function (label, name, fn, cls) { var b = btn(label, name, fn, cls); b.className = "dp-fmt-b ew-tb-b" + (cls ? " " + cls : ""); return b; };
+      var first = function (w) { return rb(w, w + ": click in the text first", function () { say("Click in the text where the " + w.toLowerCase() + " should go first."); }, "later"); };
+      var hl = rb("Highlight", "Highlight the chosen words", function () { say("Choose the words to highlight in one of the longer text boxes first."); }, "dp-fmt-hlb");
+      hl.insertBefore(h("span", { class: "dp-hl-ic", "aria-hidden": "true" }), hl.firstChild);
+      var imgOk = imgCfg().on && (lib.doc && lib.doc.type) !== "policy";
+      var row = h("div", { class: "dp-fmt-row dp-fmt-groups" },
+        fmtGroup([rb("B", "Bold", function () { run("bold"); }, "b"), rb("I", "Italic", function () { run("italic"); }, "i"), rb("U", "Underline", function () { run("underline"); }, "u"), hl]),
+        fmtGroup([first("Heading"), rb("• List", "Bulleted list", function () { run("insertUnorderedList"); }), rb("1. List", "Numbered list", function () { run("insertOrderedList"); }), first("Table")]),
+        fmtGroup([rb("Link", "Link the chosen words", function () { say("Choose the words to link in one of the longer text boxes first."); }), imgOk ? first("Image") : null, first("Video")]),
+        fmtGroup([rb("Undo", "Undo", function () { run("undo"); }), rb("Redo", "Redo", function () { run("redo"); })], "end"));
+      bar.classList.add("groups");
+      bar.appendChild(h("div", { class: "ew-tb-static ew-fb rest" }, row));
+      return bar;
+    }
     [h("span", { class: "ew-tb-static" },
       btn("B", "Bold", function () { run("bold"); }, "b"), btn("I", "Italic", function () { run("italic"); }, "i"), btn("U", "Underline", function () { run("underline"); }, "u"),
       h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
       btn("• List", "Bulleted list", function () { run("insertUnorderedList"); }),
       btn("Link", "Link the chosen words", function () { var el = target(); if (!el || !el.classList.contains("rich")) { say("Choose the words to link in one of the longer text boxes first."); return; } if (fmtBar && fmtBar.openLink) fmtBar.openLink(); else say("Choose the words to link first."); }),
       h("span", { class: "ew-tb-gap", "aria-hidden": "true" }),
-      // Step 119g: the tools that open once the cursor is in a longer text box are named here from the start, so it is
-      // plain that headings, tables, pictures and videos can be added
-      fmtTools() ? ["Heading", "Table", "Picture", "Video"].map(function (w) { return btn(w, w + ": click in the text first", function () { say("Click in the text where the " + w.toLowerCase() + " should go first."); }, "later"); }) : null,
-      fmtTools() ? h("span", { class: "ew-tb-gap", "aria-hidden": "true" }) : null),
+      h("span", { class: "ew-tb-gap", "aria-hidden": "true" })),
       h("span", { class: "ew-tb-undo" }, btn("Undo", "Undo", function () { run("undo"); }))].forEach(function (k) { bar.appendChild(k); });
     return bar;
   }
@@ -22569,32 +22660,51 @@
     var brief = function (t) { var parts = String(t || "").split(". "); return parts.length > 2 ? parts.slice(0, 2).join(". ") + "." : String(t || ""); };
     if (L && L.status === "incomplete") card.appendChild(h("p", { id: "rv-summary", class: "rv-sum", text: lim.why === "too_short" ? "Not enough is written yet for a review. Add the steps and what done looks like, then review again. No Dela AI action was used." : "The review could not be completed." }));
     else if (L && L.summary) card.appendChild(h("p", { id: "rv-summary", class: "rv-sum", text: brief(L.summary) }));
+    // Stacey 2026-12-13 (F8): the summary shows three lines; "Show more" opens the rest when there is more
+    var sumP = card.querySelector("#rv-summary");
+    if (sumP) {
+      lib.rvSum = lib.rvSum || {};
+      var sumOpen = !!lib.rvSum[L.id];
+      var sumB = h("button", { class: "linkish small rv-sum-more", type: "button", id: "rv-sum-more", "aria-expanded": String(sumOpen), "aria-controls": "rv-summary", style: sumOpen ? null : "display:none" }, sumOpen ? "Show less" : "Show more");
+      sumP.classList.toggle("clamp", !sumOpen);
+      sumB.addEventListener("click", function () { sumOpen = !sumOpen; lib.rvSum[L.id] = sumOpen; sumP.classList.toggle("clamp", !sumOpen); sumB.textContent = sumOpen ? "Show less" : "Show more"; sumB.setAttribute("aria-expanded", String(sumOpen)); });
+      if (window.ResizeObserver) new ResizeObserver(function () { if (!sumOpen) sumB.style.display = sumP.scrollHeight > sumP.clientHeight + 1 ? "" : "none"; }).observe(sumP);
+      card.appendChild(sumB);
+    }
     var msg = h("p", { class: "small", role: "status", id: "rv-msg", style: "margin:6px 0 0" });
-    // 3. Review settings (built here, because "Run review" under "Result" presses the same button)
-    var settings = h("details", { class: "rv-sec", id: "rv-settings" }, h("summary", { class: "rv-h", text: "Review settings" }));
+    // 3. How Dela AI reviews this document (built here, because "Run review" under "Result" presses the same button).
+    // Stacey 2026-12-13 (F9): two named settings, each with what it does and why it helps, and one button at the bottom.
+    var settings = h("details", { class: "rv-sec", id: "rv-settings" }, h("summary", { class: "rv-h", text: "How Dela AI reviews this document" }));
+    var setRow = function (id, name, forId, say, control, under) { return h("div", { class: "rv-set", id: id }, h("div", { class: "rv-set-words" }, h("label", { class: "rv-set-name", for: forId, text: name }), say), h("div", { class: "rv-set-ctl" }, control), under || null); };
     // Closed until clicked, and then it stays as the person left it while the tab is painted again
     var keepOpen = function (d, k) { lib.rvShown = lib.rvShown || {}; d.open = !!lib.rvShown[k]; d.addEventListener("toggle", function () { lib.rvShown[k] = d.open; }); };
     keepOpen(settings, "settings");
     if (canRun) {
-      var autoBox = h("input", { type: "checkbox", id: "rv-auto", role: "switch", checked: !!st.auto });
-      var autoSay = h("span", { class: "small muted", id: "rv-auto-say", role: "status" });
+      var autoBox = h("input", { type: "checkbox", id: "rv-auto", class: "rv-sw", role: "switch", checked: !!st.auto });
+      var autoState = h("span", { class: "rv-sw-word", id: "rv-auto-state", "aria-hidden": "true" });
+      var autoSay = h("p", { class: "small muted rv-set-say", id: "rv-auto-say", role: "status" });
+      // The same words about cost as "About this review": no number is typed here
+      var autoWords = function (note) {
+        autoState.textContent = st.auto ? "On" : "Off";
+        autoSay.textContent = (note || "") + (st.auto ? "On: Dela AI reviews the document each time you save it, so the score is always current. Each review uses a Dela AI action on Lawfecta's AI (none on your own key)." : "Off: the score updates only when you click \"Run review\".");
+      };
       autoBox.addEventListener("change", function () {
         var on = autoBox.checked; autoBox.disabled = true;
         api.post("/documents/review-auto", { on: on }).then(function (r) {
           autoBox.disabled = false;
           if (!r || !r.ok) throw r || {};
-          st.auto = !!r.auto; autoSay.textContent = st.auto ? "On" : "Off";
+          st.auto = !!r.auto; autoWords();
           if (st.auto) rvAuto(false);
           var sc = libEl.querySelector("#ew-score"); if (sc && lib.ewToReview) { var fr = ewScore(P, lib.ewToReview); if (fr) sc.parentNode.replaceChild(fr, sc); }
-        }).catch(function (x) { autoBox.disabled = false; autoBox.checked = !!st.auto; autoSay.textContent = "Not saved. " + failText(x || {}); });
+        }).catch(function (x) { autoBox.disabled = false; autoBox.checked = !!st.auto; autoWords("Not saved. " + failText(x || {}) + " "); });
       });
-      settings.appendChild(h("div", { class: "rv-auto", id: "rv-auto-row" }, h("label", { class: "rv-auto-l", for: "rv-auto" }, autoBox, h("b", { text: "Automatic review" })), autoSay,
-        h("p", { class: "small muted", style: "margin:2px 0 0", text: "Reviews the document each time it is saved." })));
+      autoWords();
+      var autoRow = setRow("rv-auto-row", "Review after every save", "rv-auto", autoSay, h("label", { class: "rv-auto-l", for: "rv-auto" }, autoBox, autoState));
     }
-    var aud = h("select", { id: "rv-audience", "aria-label": "Who this document is written for" }, [h("option", { value: "", text: "Not stated" })].concat((st.audiences || []).map(function (a) { return h("option", { value: a, text: a, selected: !!(L && L.audience === a) }); })));
+    var aud = h("select", { id: "rv-audience", "aria-label": "Who will follow this document?" }, [h("option", { value: "", text: "Choose who (recommended)" })].concat((st.audiences || []).map(function (a) { return h("option", { value: a, text: a, selected: !!(L && L.audience === a) }); })));
     var top = null;
     if (canRun) {
-      var label = dirty ? "Save and review" : L ? "Run review again" : "Run review";
+      var label = dirty ? "Save and review" : L ? "Run review again" : "Run review", label0 = label;
       var run = h("button", { class: (L && !stale ? "ghost" : "blue") + " small ai-btn", type: "button", id: "rv-run" }, label), req = null;
       var both = function (off, words) { run.disabled = off; run.textContent = words; if (top) { top.disabled = off; top.textContent = words; } };
       run.addEventListener("click", function () {
@@ -22625,7 +22735,19 @@
       if (!L || how === "stale" || (how === "unsaved" && !auto)) top = h("button", { class: "blue small ai-btn", type: "button", id: "rv-run-top", onclick: function () { run.click(); } }, label);
       if (lib.rvBusy) both(true, "The reviewer is reading the document...");
       if (top) card.appendChild(h("p", { style: "margin:8px 0 0" }, top));
-      settings.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, h("label", { class: "small", for: "rv-audience", style: "font-weight:700", text: "Written for" }), aud, run));
+      var audNone = h("p", { class: "small rv-set-warn", id: "rv-aud-none", role: "status", text: "Not chosen yet. Dela AI reviews it for a general office professional." });
+      var audPaint = function () {
+        audNone.style.display = aud.value ? "none" : "";
+        // A reader chosen just now is not the reader of the review on the page: the button says what a click does
+        label = L && !dirty && aud.value !== (L.audience || "") ? "Review again for this reader" : label0;
+        if (!run.disabled) both(false, label);
+      };
+      aud.addEventListener("change", audPaint);
+      settings.appendChild(setRow("rv-aud-row", "Who will follow this document?", "rv-audience",
+        h("p", { class: "small muted rv-set-say", text: "Dela AI reads the document as this person would. A new assistant needs more detail than an experienced paralegal, so the score and the things to fix change with your choice." }), aud, audNone));
+      settings.appendChild(autoRow);
+      settings.appendChild(h("div", { class: "rv-set-run", id: "rv-run-row" }, run, h("span", { class: "small muted", text: "Reviews the saved version now." })));
+      audPaint();
     } else settings.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "Someone who can edit this document can run the review." }));
     card.appendChild(msg);
     // 4. About this review: what the reviewer is given and what it is not
@@ -22633,7 +22755,7 @@
     var about = h("details", { class: "rv-sec", id: "rv-about" }, h("summary", { class: "rv-h", text: "About this review" }),
       h("ul", { class: "small rv-about-list", id: "rv-scope" },
         h("li", { text: "The reviewer sees only this document's own text, as last saved: " + plural(pk.sections || 0, "section") + " with text, about " + (pk.chars || 0) + " characters." }),
-        h("li", { text: "It is told who the document is written for, as chosen under \"Review settings\"." }),
+        h("li", { text: "It is told who the document is written for, as chosen under \"How Dela AI reviews this document\"." }),
         h("li", { id: "rv-left", text: left.length ? "Not given: " + left.join("; ") + ". The reviewer sees that a link exists, not what it opens." : "Nothing in this document was left out." }),
         h("li", { text: "Never given: your firm profile, what Dela AI knows about you, your firm's tools, Dela AI's chats, other documents, comments and earlier reviews." }),
         h("li", { text: "It checks what someone new would need to follow the written instructions. It does not check that the document is legally correct." }),
@@ -22670,7 +22792,7 @@
       var more = h("div", { class: "rv-more", id: "rv-more-" + f.id });
       var topB = h("button", { class: "rv-top", type: "button", "aria-expanded": String(isOpen), "aria-controls": "rv-more-" + f.id, onclick: function () {
         var on = !box.classList.contains("open"); box.classList.toggle("open", on); topB.setAttribute("aria-expanded", String(on)); if (on) openMap[f.id] = true; else delete openMap[f.id];
-      } }, h("span", { class: "rv-caret", "aria-hidden": "true", text: "▸" }), h("span", { class: "rv-tt" }, h("span", { class: "rv-t", text: f.title }), h("span", { class: "small muted rv-in", text: rvSectionName(f.section) })));
+      } }, h("span", { class: "rv-caret", "aria-hidden": "true", text: "▸" }), h("span", { class: "rv-dot", "data-kind": f.severity, "aria-hidden": "true" }), h("span", { class: "rv-tt" }, h("span", { class: "rv-t", title: f.title, text: f.title }), h("span", { class: "small muted rv-in", text: rvSectionName(f.section) })));
       box.appendChild(topB);
       // Step 119h (I): the main button is on the closed row too
       if (!set && canRun && edit) box.appendChild(h("button", { class: "blue small ai-btn rv-work", type: "button", onclick: function () { rvAskDela(f); } }, "Work on this with Dela AI"));
@@ -24147,7 +24269,7 @@
         if (!blob) { ready(); return; }
         if (blob.size > cfg.max_mb * 1048576) { ready(); D.toast(app, "This image is over " + cfg.max_mb + " MB. Try a smaller screenshot.", true); return; }
         m.close();
-        D.toast(app, o.inline ? "Saving the picture. It appears in the text in a few seconds." : "Saving the image. It appears under the step in a few seconds.");
+        D.toast(app, o.inline ? "Saving the image. It appears in the text in a few seconds." : "Saving the image. It appears under the step in a few seconds.");
         uploadDocImage(blob, jpeg ? "Screenshot.jpg" : "Screenshot.png", caption, flags.length, Object.keys(blurred).length, o.progress, !!o.inline).then(function (r) {
           if (r.held) D.toast(app, "Saved. Dela AI's check thinks this image may show client information, so the document is blocked until you blur it or confirm it shows none.", true);
           else D.toast(app, "Image saved");

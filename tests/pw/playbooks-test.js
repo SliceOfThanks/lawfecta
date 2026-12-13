@@ -878,9 +878,9 @@ async function makeMember(bd, side, plan) {
           s = await openDoc(1400);
           await dela(s.page).locator("#ew-tab-review").click();
           st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { textContent: "" }).textContent, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
-          ok(st.card && !st.old && st.run === "Run review" && st.text.includes("Not reviewed yet") && st.text.includes("About this review") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"AI review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
+          ok(st.card && !st.old && st.run === "Run review" && st.text.includes("Not reviewed yet") && st.text.includes("About this review") && st.text.includes("Never given: your firm profile") && st.aud === "Choose who (recommended)|Paralegal|Legal assistant", "with the switch on, \"AI review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
           const rv0 = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
-          // Step 119h: "Written for" is under "Review settings", closed until clicked
+          // Step 119h: "Who will follow this document?" is under "How Dela AI reviews this document", closed until clicked
           await dela(s.page).locator("#rv-settings summary").click();
           await dela(s.page).locator("#rv-audience").selectOption({ label: "Paralegal" });
           // Step 119f: before any review, the card at the top of Ask Dela AI has one button, "Run review"
@@ -1076,16 +1076,16 @@ async function makeMember(bd, side, plan) {
               await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
               const r0 = await runsG();
               await typeAndSave(" Auto one.");
-              ok(await until(async () => (await runsG()) === r0 + 1, 30000), "with \"Automatic review\" on, saving the document runs one review with no click");
+              ok(await until(async () => (await runsG()) === r0 + 1, 30000), "with \"Review after every save\" on, saving the document runs one review with no click");
               await dela(g.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
               await g.page.waitForTimeout(1500);
               ok((await runsG()) === r0 + 1 && !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-run"))), "the new score shows by itself, once, and the card has no button to press");
               // Off under "Review": nothing runs by itself, and the button is back
               await dela(g.page).locator("#ew-tab-review").click();
-              // Step 119h: the switch is under "Review settings", closed until clicked
+              // Step 119h: the switch is under "How Dela AI reviews this document", closed until clicked
               await dela(g.page).locator("#rv-settings summary").click();
               const sw = await inShadow(g.page, (r) => ({ on: r.querySelector("#rv-auto").checked, text: r.querySelector("#rv-auto-row").innerText.replace(/\s+/g, " ") }));
-              ok(sw.on && sw.text.includes("Automatic review"), "the \"AI review\" tab has the \"Automatic review\" switch under \"Review settings\", on: " + JSON.stringify(sw));
+              ok(sw.on && sw.text.includes("Review after every save"), "the \"AI review\" tab has the \"Review after every save\" switch under \"How Dela AI reviews this document\", on: " + JSON.stringify(sw));
               await dela(g.page).locator("#rv-auto").click();
               ok(await until(async () => (await sql("select auto from person_review_auto where person_id = " + meG))[0].auto === false, 10000), "turning the switch off is saved for the person");
               await typeAndSave(" Auto two.");
