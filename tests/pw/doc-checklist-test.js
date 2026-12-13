@@ -71,6 +71,11 @@ const tabState = (page) => inShadow(page, (r) => {
 
     // ---------- A draft SOP from a starter ----------
     let s = await open(browser, 4470), p = s.page;
+    // F10: the Library gets a second person who can change a draft (an Editor), so "Send for review" is offered;
+    // a firm of one is not offered it (tests/pw/doc-header-test.js). Removed again at the end.
+    await sql(`insert into people (bd_member_id, display_name, email) values (4479, 'Tessa Teammate', '4479@test.invalid') on conflict (bd_member_id) do nothing;
+      insert into org_members (org_id, person_id, member_role, status) values ((select o.id from organizations o join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 4470 and o.kind in ('attorney_personal', 'firm') limit 1), (select id from people where bd_member_id = 4479), 'member', 'active') on conflict (org_id, person_id) do update set status = 'active';
+      insert into library_roles (org_id, person_id, role, guest, added_by) values ((select o.id from organizations o join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 4470 and o.kind in ('attorney_personal', 'firm') limit 1), (select id from people where bd_member_id = 4479), 'editor', false, (select id from people where bd_member_id = 4470)) on conflict (org_id, person_id) do update set role = 'editor', guest = false, removed_at = null; select 1`);
     await click(p, "Library");
     await waitFor(p, "Document library");
     await click(p, "New document");
@@ -185,6 +190,7 @@ const tabState = (page) => inShadow(page, (r) => {
     console.log(passed + " browser checks passed");
   } finally {
     for (const b of before) await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1");
+    await sql("update library_roles set removed_at = now() where removed_at is null and person_id = (select id from people where bd_member_id = 4479); update org_members set status = 'removed' where person_id = (select id from people where bd_member_id = 4479); select 1").catch(() => null);
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

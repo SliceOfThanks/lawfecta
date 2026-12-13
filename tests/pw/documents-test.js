@@ -363,7 +363,7 @@ async function makeMember(bd, side, plan) {
     try {
       const sr = (pg, fn, arg) => pg.evaluate(([f, a]) => new Function("r", "a", f)(document.querySelector(".dela-host").shadowRoot, a), [fn, arg]);
       const sopRow = async () => (await sql("select p.id, p.current_version v, p.status from playbooks p where p.title like 'Run a conflict check%' and p.org_id = dela_side_org((select id from people where bd_member_id = 3600), 'attorney')"))[0];
-      const saved = (pg) => dela(pg).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      const saved = (pg) => dela(pg).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       const openDoc = async () => {
         const o = await open(browser, 3600, { width: 1400, height: 950 }, "&tab=library");
         await dela(o.page).getByText("Run a conflict check").first().click();

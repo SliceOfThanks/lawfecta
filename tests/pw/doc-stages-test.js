@@ -1,7 +1,7 @@
 // Browser test of plan sections N and U: the stage line of the document page as a guide, and the score card that folds.
 // N: four numbered steps with the current one marked; one line under them that says where the document stands and
 // what to do next, with the buttons that do it (the same code path as the "Checklist" tab); a blocking item shows in
-// the line, turns "Approve" off and "See them" opens the "Checklist" tab; a reader sees no buttons; a step opens a
+// the banner ("1 issue before approval", "Go to Step N"), and turns "Approve" off; a reader sees no buttons; a step opens a
 // box with the link to the help article and Escape closes it; no "Build stage" pill; the same on a phone.
 // U: the card "Can someone new follow this?" folds to one line and opens again, the choice survives a reload and a
 // finished review; the tab row stays in view; a handle on the pane's left edge changes its width (320 to 520).
@@ -18,7 +18,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 let passed = 0;
 function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
-const ATT = 5610;
+const ATT = 5610, MATE = 5611;
 const PHONE = devices["iPhone 13"];
 const WIDE = { viewport: { width: 1500, height: 950 } };
 
@@ -76,6 +76,11 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       insert into access_list (bd_member_id, channel) select ${ATT}, 'access' where not exists (select 1 from access_list where bd_member_id = ${ATT} and channel = 'access' and revoked_at is null); select 1`);
     const ids = (await sql(`select (select id from people where bd_member_id = ${ATT}) att, dela_side_org((select id from people where bd_member_id = ${ATT}), 'attorney') org`))[0];
     await sql(`select dela_doc_firm_save('${ids.att}', '{"size":"2-5","practice_areas":["Family law"],"jurisdictions":"Texas","roles":[{"name":"Attorney","kind":"attorney"},{"name":"Paralegal","kind":"staff"}],"systems":{"practice_management":["Clio"]}}'::jsonb)`);
+    // F10: the Library has a second person who can change a draft (an Editor), so the page shows the four stages
+    // with "Team review"; a firm of one sees three stages (tests/pw/doc-header-test.js). Removed again at the end.
+    await sql(`insert into people (bd_member_id, display_name, email) values (${MATE}, 'Tessa Teammate', '${MATE}@test.invalid') on conflict (bd_member_id) do nothing;
+      insert into org_members (org_id, person_id, member_role, status) values ('${ids.org}', (select id from people where bd_member_id = ${MATE}), 'member', 'active') on conflict (org_id, person_id) do update set status = 'active';
+      insert into library_roles (org_id, person_id, role, guest, added_by) values ('${ids.org}', (select id from people where bd_member_id = ${MATE}), 'editor', false, '${ids.att}') on conflict (org_id, person_id) do update set role = 'editor', guest = false, removed_at = null; select 1`);
     await sql("insert into person_review_auto (person_id, auto) values ('" + ids.att + "', true) on conflict (person_id) do update set auto = true; select 1");
     const make = async (key, title) => {
       const had = (await sql(`select id from playbooks where request_id = '${key}'`))[0];
@@ -99,7 +104,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     // ---------- N. A draft: four numbered steps with "Build" marked, the line, and its buttons ----------
     await reopen(A);
     st = await stageState(p);
-    ok(st.steps.length === 4 && st.steps.map((x) => x.n + " " + x.word).join("|") === "1 Build|2 Review|3 Approve|4 Delegate" && st.steps.every((x) => x.button), "a draft shows four numbered steps, each a button: " + marks(st));
+    ok(st.steps.length === 4 && st.steps.map((x) => x.n + " " + x.word).join("|") === "1 Build|2 Team review|3 Approve|4 Delegate" && st.steps.every((x) => x.button), "a draft shows four numbered steps, each a button: " + marks(st));
     ok(st.steps[0].cls === "now" && st.steps[0].cur === "step" && st.steps[0].sr === "You are here: " && st.steps.filter((x) => x.cur).length === 1 && st.steps.slice(1).every((x) => x.cls === "" && x.sr === "Later: "), "\"1 Build\" is the one marked, and a screen reader hears \"You are here\"");
     ok(!st.pill && !st.pillWords, "there is no \"Build stage\" pill on a wide screen");
     ok(st.say === "You are writing this document. When it is ready, send it to be read or approve it." && st.buttons === "Send for review|Approve" && !st.see, "the line under the steps says what to do next, with \"Send for review\" and \"Approve\" at its right: " + st.say + " [" + st.buttons + "]");
@@ -112,7 +117,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     // ---------- A step opens its box, with the link to the help article; Escape closes it ----------
     await dela(p).locator("#ew-stage-b-1").click();
     st = await stageState(p);
-    ok(st.box && st.box.h === "Step 2: Review" && st.steps[1].open === "true" && st.box.text.includes("What it means:") && st.box.text.includes("Who can do it:") && st.box.text.includes("What happens next:") && st.box.text.includes("separate from the AI review"), "a click on \"2 Review\" opens a box that says what the step means, who can do it and what happens next");
+    ok(st.box && st.box.h === "Step 2: Team review" && st.steps[1].open === "true" && st.box.text.includes("What it means:") && st.box.text.includes("What to do next:") && !st.box.text.includes("Who can do it:") && !st.box.text.includes("What happens next:") && st.box.text.includes("separate from the AI review"), "a click on \"2 Team review\" opens a box with two lines: what the step means and what to do next");
     ok(st.box.link === "How a document moves from draft to delegated" && /\?tab=help&article=document-stages$/.test(st.box.href) && st.box.target === "_blank", "the box links to the help article in a new tab: " + st.box.href);
     await shot("step-box", "#ew-bar");
     await p.keyboard.press("Escape");
@@ -155,21 +160,18 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await sql("set local session_replication_role = replica; update playbook_versions set body = jsonb_set(body, '{steps,0,raci}', '{\"Paralegal\": \"R,A\", \"Attorney\": \"A\"}') where playbook_id = '" + A + "' and version = 1; select 1");
     await reopen(A);
     st = await stageState(p);
-    ok(st.say === "You are writing this document. When it is ready, send it to be read or approve it. 1 thing to fix before approval. See them" && st.see, "with one blocking item the line says \"1 thing to fix before approval.\" with \"See them\": " + st.say);
-    ok(st.buttons === "Send for review (off)|Approve (off)" && !st.alone, "\"Send for review\" and \"Approve\" are off while something blocks: " + st.buttons);
+    ok(/^1 issue before approval Step 1 /.test(st.say) && !st.see, "with one blocking item the banner says \"1 issue before approval\" and what it is: " + st.say);
+    ok(st.buttons === "Go to Step 1 →|Send for review (off)|Approve (off)" && !st.alone, "\"Send for review\" and \"Approve\" are off while something blocks: " + st.buttons);
     await dela(p).locator("#ew-tab-checklist").click();
     ok(await inShadow(p, (r) => r.querySelector("#qc-approve").disabled && r.querySelector("#qc-send").disabled && r.querySelector("#qc-answer").textContent === "1 thing to fix before approval."), "the \"Checklist\" tab says the same and its buttons are off too");
     await dela(p).locator("#ew-go-approve").click({ force: true }).catch(() => {});
     await p.waitForTimeout(500);
     ok((await status(A)).status === "draft", "a click on \"Approve\" while it is off approves nothing");
     await shot("blocked-line", "#ew-bar");
-    // "Ask Dela AI" is closed: "See them" opens it on the "Checklist" tab
-    await dela(p).locator("#ew-t-ask").click();
-    await p.waitForTimeout(300);
-    ok(await inShadow(p, (r) => !r.querySelector("#ew-ask")), "\"Ask Dela AI\" is closed");
-    await dela(p).locator("#ew-go-see").click();
+    // "Go to Step 1" goes to the step, as "Go to it" in the checklist does ("See them", for several items, is in doc-header-test.js)
+    await dela(p).locator("#ew-go-step").click();
     await p.waitForTimeout(400);
-    ok(await inShadow(p, (r) => { const t = r.querySelector("#ew-tab-checklist"), hd = r.querySelector("#ew-askbody #qc-fix-h"); return !!t && t.getAttribute("aria-selected") === "true" && !!hd && hd.getClientRects().length > 0 && hd.textContent === "Fix before approval"; }), "\"See them\" opens \"Ask Dela AI\" on the \"Checklist\" tab, at \"Fix before approval\"");
+    ok(await inShadow(p, (r) => { const a = r.activeElement; return !!a && a.classList.contains("dp-step") && a.getAttribute("data-i") === "0"; }), "\"Go to Step 1\" in the banner goes to step 1 of the document");
     await sql("set local session_replication_role = replica; update playbook_versions set body = jsonb_set(body, '{steps,0,raci}', '{\"Paralegal\": \"R\", \"Attorney\": \"A\"}') where playbook_id = '" + A + "' and version = 1; select 1");
 
     // ---------- "Send for review" from the line does what the tab's button does ----------
@@ -178,10 +180,10 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(st.buttons === "Send for review|Approve" && !st.see, "with the item fixed the buttons are on again: " + st.buttons);
     await dela(p).locator("#ew-go-send").click();
     ok(await until(async () => (await status(A)).status === "in_review"), "\"Send for review\" on the line sends the document for review (its status is \"in review\")");
-    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#ew-stages li.now"); return l && l.textContent.includes("Review"); }, null, { timeout: 15000 });
+    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#ew-stages li.now"); return l && l.textContent.includes("Team review"); }, null, { timeout: 15000 });
     await p.waitForTimeout(500);
     st = await stageState(p);
-    ok(st.steps[0].cls === "done" && st.steps[0].n === "✓" && st.steps[0].sr === "Done: " && st.steps[1].cls === "now" && st.steps[1].n === "2" && st.steps[1].cur === "step" && st.steps[2].cls === "" && st.steps[3].cls === "", "a document in review shows \"Build\" with a tick and \"2 Review\" marked: " + marks(st));
+    ok(st.steps[0].cls === "done" && st.steps[0].n === "✓" && st.steps[0].sr === "Done: " && st.steps[1].cls === "now" && st.steps[1].n === "2" && st.steps[1].cur === "step" && st.steps[2].cls === "" && st.steps[3].cls === "", "a document in review shows \"Build\" with a tick and \"2 Team review\" marked: " + marks(st));
     ok(st.say === "Waiting for the author or the administrator to read it." && st.buttons === "Approve" && !st.alone && !st.pill, "its line says who it waits for, with \"Approve\" for someone allowed, and no \"Back to draft\": " + st.say + " [" + st.buttons + "]");
     await dela(p).locator("#ew-tab-checklist").click();
     ok(await inShadow(p, (r) => !r.querySelector("#qc-send") && !!r.querySelector("#qc-approve") && !r.querySelector("#qc-approve").disabled), "the \"Checklist\" tab agrees: no \"Send for review\", and \"Approve this document\" is on");
@@ -233,10 +235,10 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(!(await stageState(p)).box, "Escape closes the box on a phone too");
     await dela(p).locator("#ew-go-send").click();
     ok(await until(async () => (await status(C)).status === "in_review"), "\"Send for review\" works from the phone line");
-    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#ew-stage1"); return l && l.textContent === "Step 2 of 4: Review"; }, null, { timeout: 15000 });
+    await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, l = r.querySelector("#ew-stage1"); return l && l.textContent === "Step 2 of 4: Team review"; }, null, { timeout: 15000 });
     await p.waitForTimeout(400);
     st = await stageState(p);
-    ok(st.one === "Step 2 of 4: Review" && st.say === "Waiting for the author or the administrator to read it." && st.buttons === "Approve", "in review the phone says \"Step 2 of 4: Review\" with the line and \"Approve\"");
+    ok(st.one === "Step 2 of 4: Team review" && st.say === "Waiting for the author or the administrator to read it." && st.buttons === "Approve", "in review the phone says \"Step 2 of 4: Team review\" with the line and \"Approve\"");
 
     // ---------- U. The score card folds to one line and opens again ----------
     await reopen(C);
@@ -359,6 +361,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     console.log(passed + " browser checks passed");
   } finally {
     for (const w of was) await sql("update feature_switches set state = '" + w.state + "' where key = '" + w.key + "'; select 1");
+    await sql(`update library_roles set removed_at = now() where removed_at is null and person_id = (select id from people where bd_member_id = ${MATE}); update org_members set status = 'removed' where person_id = (select id from people where bd_member_id = ${MATE}); select 1`).catch(() => null);
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

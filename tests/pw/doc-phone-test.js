@@ -167,8 +167,8 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
         stage: (r.querySelector("#ew-stage1") || {}).textContent, stages: !!r.querySelector("#ew-stages"), pill: !!r.querySelector("#ew-stage-pill"), full: !!r.querySelector("#ew-t-full"), note: (r.querySelector(".notice.ew-line") || { innerText: "" }).innerText.trim(), noteH: r.querySelector(".notice.ew-line") ? Math.round(r.querySelector(".notice.ew-line").getBoundingClientRect().height) : 0 };
     });
     ok(st.names === "Back to the Library|Save|More" && st.cut && st.lines === 1 && st.flow === "ellipsis" && st.row1.h <= 60, "row 1 of the header: the back arrow, the title on one line cut with \"...\", \"Save\" and \"More\": " + JSON.stringify([st.names, st.row1]));
-    ok(st.row2Text.startsWith("Draft Saved") && st.row2.h <= 44 && st.head.h <= 120, "row 2 of the header: the status and \"Saved\" (and the area when the document has one): " + JSON.stringify([st.row2Text, st.head]));
-    ok(st.stage === "Step 1 of 4: Build" && !st.stages && !st.pill && !st.full, "the stage is one short line, \"Step 1 of 4: Build\", with no \"Build stage\" pill and no \"Full screen\": " + st.stage);
+    ok(st.row2Text.startsWith("Draft All changes saved") && st.row2.h <= 44 && st.head.h <= 120, "row 2 of the header: the status and \"All changes saved\" (and the area when the document has one): " + JSON.stringify([st.row2Text, st.head]));
+    ok(st.stage === "Step 1 of 3: Build" && !st.stages && !st.pill && !st.full, "the stage is one short line, \"Step 1 of 3: Build\" for a firm of one (F10), with no \"Build stage\" pill and no \"Full screen\": " + st.stage);
     ok(st.note === "Draft, not approved. Not in use yet." && st.noteH <= 40, "the draft notice is one small line: " + st.note + " (" + st.noteH + " pixels)");
     // (the formatting bar is three rows of whole groups on a phone since the fix of 2026-12-13 (F1), so the heading
     // starts about 40 pixels lower than before: on the first screen, at the height of the bar at the bottom)
@@ -241,7 +241,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       await p.waitForFunction(() => !!document.querySelector(".dela-host").shadowRoot.querySelector(".limit-banner"), null, { timeout: 15000 });
       st = await hidden(p);
       ok(st.banner === false && st.tab === false && /Dela AI actions|limit of your plan/.test(st.words), "on " + size[0] + " the plan banner and the \"Support\" tab do not show on the document page: " + JSON.stringify(st));
-      await inShadow(p, (r) => r.querySelector("#ew-head .ew-head-top button").click());
+      await inShadow(p, (r) => r.querySelector("#ew-head .ew-back").click());
       await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot; return !r.querySelector("#ew-head") && !!r.querySelector(".limit-banner"); }, null, { timeout: 15000 });
       await p.waitForTimeout(300);
       st = await hidden(p);
@@ -264,7 +264,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await docReady(p);
     st = await layout(p);
     ok(st.grid === "ew-grid o a" && st.outline && st.ask && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false" && !st.dock, "on a wide screen a document opens with \"Outline\" and \"Ask Dela AI\" both on: " + st.pressed);
-    ok(await inShadow(p, (r) => !!r.querySelector("#ew-head #dp-open-delegate") && !r.querySelector("#ew-more-delegate") && r.querySelector("#ew-head #dp-open-delegate").textContent === "Post a Flex Gig"), "on a wide screen \"Post a Flex Gig\" is in the header, not in \"More\"");
+    ok(await inShadow(p, (r) => !!r.querySelector("#ew-bar #dp-open-delegate") && !!r.querySelector("#ew-more-delegate") && r.querySelector("#ew-bar #dp-open-delegate").textContent === "Post a Flex Gig" && r.querySelector("#ew-more-delegate").textContent === "Post a Flex Gig"), "on a wide screen \"Post a Flex Gig\" is a button of the banner under the header, and a line of \"More options\" (F7)");
     await dela(p).locator("#ew-t-outline").click();
     st = await layout(p);
     ok(st.grid === "ew-grid a" && !st.outline && st.ask && await p.evaluate(() => localStorage.getItem("dela_editor_layout3")) === "{\"outline\":false,\"ask\":true,\"tablet\":\"\",\"fold\":false,\"askW\":0}", "\"Outline\" turns the outline off and the browser remembers it");
@@ -387,7 +387,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await p.waitForTimeout(300);
     ok(!(await tablet(p)).ask, "the card is off again");
     await p.evaluate(() => window.scrollTo(0, 0));
-    await dela(p).locator("#ew-head #dp-open-delegate").click();
+    await dela(p).locator("#ew-bar #dp-open-delegate").click();
     await p.waitForTimeout(500);
     st = await tablet(p);
     ok(st.ask && st.tabOn === "Delegate" && st.ask.l >= st.doc.r && st.pressed === "Outline=false,Ask Dela AI=true,Full screen=false" && JSON.parse(await p.evaluate(() => localStorage.getItem("dela_editor_layout3"))).tablet === "ask", "\"Post a Flex Gig\" turns the card on at the right, on the \"Delegate\" tab: " + JSON.stringify([st.tabOn, st.pressed]));

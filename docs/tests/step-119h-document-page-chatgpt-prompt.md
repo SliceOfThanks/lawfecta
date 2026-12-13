@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check looks at the page of one document in the Library: the layout with the outline and the "Ask Dela AI" card, the line of four stages, the score card, the tabs "Chat", "AI review", "Checklist" and "Delegate", the tools on a step, roles, decisions, time rules, triggers, related documents, the "Who does what" chart, bold and highlight, and the chat that works on one step. The test uses one login. Type only the made-up details in the steps.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check looks at the page of one document in the Library: the layout with the outline and the "Ask Dela AI" card, the header in three rows, the line of stages, the score card, the tabs "Chat", "AI review", "Checklist" and "Delegate", the tools on a step, roles, decisions, time rules, triggers, related documents, the "Who does what" chart, bold and highlight, and the chat that works on one step. The test uses one login. Type only the made-up details in the steps.
 
 Run this check alone. Do not log in to www.lawfecta.co in another tab, in another window or with another agent in this browser until it is finished. If the page ever shows a different account than the owner's, stop and tell me.
 
@@ -44,17 +44,22 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 
 2. Go to: https://www.lawfecta.co/dela?tab=library&pb=3d810250-1aa1-471b-a19f-4baf39116d1c
    Find: the white box at the very top of the page.
-   Expect: the document "Closing a matter" opens. The box has a small button "← Library", the title "Closing a matter" in bold, and under the title a grey line that starts with "SOP" and ends with "Version" and a number. At the right of the box: a label "Draft", a label "Saved", and the buttons "Save", "Post a Flex Gig" and "More". Under the box and its line of stages is a light notice that starts "Draft, not approved."
-   Do: write down the version number. If the label reads anything other than "Draft", write FAIL with the label you saw, stop the check and tell me.
+   Expect: the document "Closing a matter" opens. The white box has two rows. Row 1, a thin row at the top: "← Library" at the left; at the right, each with a small icon, "Editor help", "Comments" and "More options". Row 2: the title "Closing a matter" in large bold letters with a small pencil after it; under the title one line with small dots between its parts: "Standard operating procedure", the name of an area with a small arrow (or "Choose an area"), a label "Draft", the words "All changes saved" with a green tick, and "Document details" with a small arrow. At the right of row 2: the buttons "Outline", "Ask Dela AI", "Full screen" and "Save".
+   Expect also: under the white box is a second box, the banner. At its top is a row of numbered stages. Under them is one sentence with its buttons, among them "Post a Flex Gig". At the bottom of the banner is a small grey line that starts "Draft, not approved."
+   Do: if the label reads anything other than "Draft", write FAIL with the label you saw, stop the check and tell me. Otherwise click "Document details", in the line under the title.
+   Expect: a grey box opens in place, inside the white box. It has a line "Type, ID and version" that starts with "SOP" and ends with "Version" and a number, a line "Last saved", and the underlined words "Open "Details"".
+   Do: write down the version number. Then click "Document details" again.
+   Expect: the grey box closes.
 
-3. Find: the three outlined buttons "Outline", "Ask Dela AI" and "Full screen", at the right end of the line just under the white box.
-   Do: look under that line. If there is no card titled "Outline" at the left of the document, click the button "Outline" once. If there is no card titled "Ask Dela AI" at the right of the document, click the button "Ask Dela AI" once.
+3. Find: the three outlined buttons "Outline", "Ask Dela AI" and "Full screen", in the white box at the top of the page, at the right of the title, just left of "Save".
+   Do: look under the banner (the box with the numbered stages). If there is no card titled "Outline" at the left of the document, click the button "Outline" once. If there is no card titled "Ask Dela AI" at the right of the document, click the button "Ask Dela AI" once.
    Expect: three columns side by side. At the left a narrow card "Outline" with one line for each section, from "Purpose" at the top to "Related documents and links" at the bottom. In the middle the document. At the right a card "Ask Dela AI" with four tabs in one row: "Chat", "AI review", "Checklist" and "Delegate". Nothing lies over the document's text.
 
-4. Find: the line just under the white box, at its left.
-   Expect: four numbered stages in a row: "1 Build", "2 Review", "3 Approve", "4 Delegate". "Build" is the one marked as current. Under them is one sentence that starts "You are writing this document." At its right are the buttons "Send for review" and "Approve" (they may be grey, and "Approve" may be missing). Do NOT click them.
+4. Find: the banner, the box just under the white box. The row of numbered stages is at its top left.
+   Expect: three numbered stages in a row: "1 Build", "2 Approve", "3 Delegate". "Build" is the one marked as current. (The owner works alone, so there is no review stage. If you see four stages, "1 Build", "2 Team review", "3 Approve", "4 Delegate", the Library has a second Administrator or Editor: write that down and go on; "Send for review" then also shows.)
+   Expect also, under the stages, one of two things. Either one sentence that starts "You are writing this document." with the button "Approve" at its right. Or, on an amber background with a warning sign, bold words that end "before approval" (for example "1 issue before approval"), one sentence that says what the issue is, and at its right a dark red button that starts "Go to Step" or reads "See them", then a grey button "Approve". Write down which of the two you see. There is no button "Send for review". Do NOT click "Approve".
    Do: click the stage "Build".
-   Expect: a box opens under the line with the heading "Step 1: Build", three lines that start "What it means:", "Who can do it:" and "What happens next:", and a button "Close".
+   Expect: a box opens under the sentence with the heading "Step 1: Build", two lines that start "What it means:" and "What to do next:", a dark red underlined link "How a document moves from draft to delegated", and a button "Close".
    Do: click "Close" in that box.
    Expect: the box closes.
 
@@ -80,8 +85,8 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 8. Find: the card "Ask Dela AI" at the right.
    Do: click the tab "Checklist".
    Expect: one bold sentence at the top (for example one that ends "to fix before approval." or one that starts "Ready to approve."), then a folded line "About this checklist". Under it, when there is something to fix, the heading "Fix before approval"; when there are suggestions, the heading "Suggestions (optional)"; and a folded line that ends "checks passed" or "check passed".
-   Expect also: near the bottom, the heading "Next step" with two buttons, each with one small sentence under it: "Send for review" and "Approve this document". The sentence under each either says what the button does (it starts "Asks the author" or "Makes version") or starts "Off until you fix".
-   Do: write down the two sentences. Do NOT click either button.
+   Expect also: near the bottom, the heading "Next step" with one button, "Approve this document", and one small sentence under it. The sentence either says what the button does (it starts "Makes version") or starts "Off until you fix". There is no button "Send for review" (the owner works alone).
+   Do: write down the sentence. Do NOT click the button.
 
 9. Find: the card "Ask Dela AI" at the right.
    Do: click the tab "Delegate".
@@ -117,11 +122,11 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Do: write down which of the two you got, and the buttons you see on the card. Do NOT click "Add to playbook" and do NOT click "Change it". Then click the small "x" on the label that starts "Step 1:", just above the message box.
     Expect: the label is gone. The document's text has not changed.
 
-14. Find: the white box at the very top of the page, button "More" at its far right.
-    Do: click "More", then click "Details", the line just above "Export" in the menu.
+14. Find: the white box at the very top of the page. "More options" is at the far right of its thin first row.
+    Do: click "More options", then click "Details", the line just above "Export" in the menu.
     Expect: a panel headed "Details" opens beside or under the document. Scroll in it to the card titled "Who does what (RACI chart)": a table with one row for each step and one column for each role. Every cell is a dropdown.
     Do: note how far the page is scrolled. In the first row, click the first dropdown and write down its value. Choose "Is told (I)". If it already read "Is told (I)", choose "Gives input (C)".
-    Expect: the cell shows the new value. The page does not jump or scroll. The label "Saved" in the box at the top changes to "Saving..." and back to "Saved". If the score box at the top of the card "Ask Dela AI" showed a number in step 5: the number is still there, and the box now has the line "You have unsaved changes. The score updates when you save." (A small warning "Pick exactly one person who signs off (A)" may show under the step's name in that row: that is allowed.)
+    Expect: the cell shows the new value. The page does not jump or scroll. The words "All changes saved" in the line under the title, in the white box at the top, change to "Saving..." and back to "All changes saved". If the score box at the top of the card "Ask Dela AI" showed a number in step 5: the number is still there, and the box now has the line "You have unsaved changes. The score updates when you save." (A small warning "Pick exactly one person who signs off (A)" may show under the step's name in that row: that is allowed.)
     Do: set the same dropdown back to the value you wrote down. Then click "Close", the button on the same line as the heading "Details".
     Expect: the cell reads as at the start and the panel closes.
 
@@ -210,8 +215,8 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Expect: the yellow background is gone and the word reads as it did before step 25.
 
 28. Find: the white box at the very top of the page.
-    Do: wait 5 seconds. Write down the label beside "Draft" ("Saved", "Saving..." or "Not saved"). Then click "Save" once, and wait up to 60 seconds without clicking anything else.
-    Expect one of two results, and write down which: (a) a small message at the bottom of the screen reads "Everything is saved." and the version number under the title is the one from step 2; or (b) the page loads again and the version number under the title is one higher than in step 2.
+    Do: wait 5 seconds. Write down the words after "Draft" in the line under the title ("All changes saved", "Saving..." or "Not saved"). Then click "Save", the last button at the right of the title, once, and wait up to 60 seconds without clicking anything else. Then click "Document details" in the line under the title and read the version number in the box that opens.
+    Expect one of two results, and write down which: (a) a small message at the bottom of the screen reads "Everything is saved." and the version number in "Document details" is the one from step 2; or (b) the page loads again and the version number in "Document details" is one higher than in step 2.
     Expect also: the roles under "Roles" are the ones from step 15; there is no decision card and no time rule card left from steps 18 and 20; nothing from step 24 is under "Comes next"; the word from step 25 is not bold and not yellow.
 
 Sign out: click the round button with your initials at the far right of the top bar, then click "Sign out", the last line in the menu that opens.

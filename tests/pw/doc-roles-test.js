@@ -129,7 +129,7 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     const reopen = async (theme) => { await s.ctx.close(); s = await open(browser, 4490, theme); p = s.page; const u = new URL(p.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docId); await p.goto(u.toString()); await dela(p).locator("#role-line").waitFor({ timeout: 20000 }); await p.waitForTimeout(800); };
     // What the browser last kept on the server (the working copy), once the page says it is saved
     const kept = async () => {
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 15000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 15000 });
       return (await sql("select body from playbook_working where playbook_id = '" + docId + "' order by updated_at desc limit 1"))[0].body;
     };
     const shot = async (name, sel) => {

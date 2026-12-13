@@ -1900,6 +1900,12 @@ async function pbGet(ctx: Ctx) {
     // Names stay inside the firm: a guest of the Library (someone with no place in the firm itself) gets no list
     const inside = team?.team === true && await docInsideFirm(ctx, s.person_id, s.side, org);
     r.people = { team: inside, members: inside ? team!.members : [] };
+    // Step 119h, F10: how many people of this Library can read a draft and change or approve it (the owner, and every
+    // administrator and editor who was not removed; commenters and viewers do not count). The document page shows a
+    // "Team review" stage only when there are two or more. A count only, for someone with a role in this Library
+    // (dela_pb_team checks that); who may send for review or approve is decided where it always was.
+    const lt = await rpc<Record<string, any>>(ctx, "dela_pb_team", { p_person: s.person_id, p_org: org }).catch(() => null);
+    if (lt?.ok) r.team_review = { reviewers: 1 + ((lt.members ?? []) as Array<Record<string, any>>).filter((m) => !m.guest && (m.role === "administrator" || m.role === "editor")).length };
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
     // The role limits from Settings, for the Roles pills (the screen never types its own number)
     r.max_roles = ctx.limits?.roles ?? null; r.max_role_chars = ctx.limits?.role_chars ?? null;

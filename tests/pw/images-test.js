@@ -389,7 +389,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await p.waitForTimeout(400);
       at1 = await where();
       ok(at1[from] === at0[from] && at1[to] === at0[to], "dragging the image onto another step moves it there: " + JSON.stringify(at1));
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       ok(true, "the move is kept by itself, like typing");
       // ---------- Step 88c: a picture inside a text (Stacey 2026-11-24: the caption is optional, the tick is not) ----------
       const pur = () => sr(p, `const el = [...r.querySelectorAll(".dp-t")].find((x) => x.getAttribute("aria-label") === "Purpose"); return { figs: el.querySelectorAll("figure.dp-img").length, src: !!(el.querySelector("figure.dp-img img") || {}).src, text: el.textContent }`);
@@ -411,7 +411,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await dela(p).locator('.dp-t[aria-label="Purpose"] figure.dp-img img[src]').waitFor({ timeout: 20000 });
       let st88 = await pur();
       ok(st88.figs === before88.figs + 1 && st88.src && st88.text.includes(before88.text.trim().slice(0, 20)), "the picture stands in the text, after the line the cursor was in, and the words are still there");
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       const kept88 = (await sql("select w.body->>'purpose' x from playbook_working w join playbooks pb on pb.id = w.playbook_id where pb.title = 'Run a conflict check' order by w.updated_at desc limit 1"))[0].x;
       ok(/\n!\[\]\(image:[0-9a-f-]{36}\)$/.test(kept88), "the picture is kept as one line that names it, with no caption: " + JSON.stringify(kept88));
       await p.screenshot({ path: path.join(SHOTS, "88c-picture.png") });
@@ -419,7 +419,7 @@ const imgs = (step) => sql("select v.body->'steps'->" + step + "->'images' as im
       await dela(p).getByRole("button", { name: "Remove the image" }).click();
       st88 = await pur();
       ok(st88.figs === before88.figs, "the small X takes the picture out of the text again");
-      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ timeout: 12000 });
+      await dela(p).locator("#dp-status", { hasText: /^Saved / }).waitFor({ state: "attached", timeout: 12000 });
       await s.ctx.close();
     } finally { await sql("update feature_switches set state = '" + was80 + "' where key = 'document_editor_v2'; select 1"); await sql("update feature_switches set state = '" + was88 + "' where key = 'document_editor_tools'; select 1"); }
     console.log(passed + " browser checks passed");

@@ -760,7 +760,7 @@ async function makeMember(bd, side, plan) {
         let st = await inShadow(s.page, (r) => {
           const seen = (q) => [].some.call(r.querySelectorAll(q), (x) => x.getClientRects().length > 0);
           return { pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"),
-            wf: seen("#wf-card"), crumb: seen(".lib2-crumb"), big: seen(".notice-wrap"), banner: seen(".limit-banner"), back: seen("#ew-head button.ghost.small"),
+            wf: seen("#wf-card"), crumb: seen(".lib2-crumb"), big: seen(".notice-wrap"), banner: seen(".limit-banner"), back: seen("#ew-head .ew-back"),
             notes: [].map.call(r.querySelectorAll(".ew-note summary"), (x) => x.textContent), hint: (r.querySelector("#ew-chat-hint") || {}).textContent || "", sub: r.querySelector("#dp-id").textContent };
         });
         ok(st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false" && st.outline && st.ask, "at first the document shows with the outline and Ask Dela AI both on: " + st.pressed);
@@ -782,7 +782,7 @@ async function makeMember(bd, side, plan) {
         st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
           pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,AI review=false,Checklist=false,Delegate=false" }));
-        ok(st.stages.join("|") === "1You are here: Build|2Later: Review|3Later: Approve|4Later: Delegate" && st.now === "1You are here: Build" && st.cur === 1, "a draft shows the four numbered stages with Build marked: " + st.stages.join("|"));
+        ok(st.stages.join("|") === "1You are here: Build|2Later: Team review|3Later: Approve|4Later: Delegate" && st.now === "1You are here: Build" && st.cur === 1, "a draft shows the four numbered stages with Build marked: " + st.stages.join("|"));
         ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
         ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "the page stays, Ask Dela AI is beside it with its four tabs, and both parts show at first: " + st.pressed);
 
@@ -858,7 +858,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).getByText("Closing a matter").first().click();
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
         st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent).join("|"));
-        ok(st === "\u2713Done: Build|2You are here: Review|3Later: Approve|4Later: Delegate", "a document sent for review shows Build done and Review marked: " + st);
+        ok(st === "\u2713Done: Build|2You are here: Team review|3Later: Approve|4Later: Delegate", "a document sent for review shows Build done and Team review marked: " + st);
         await sql("update playbooks set status = 'draft' where title = 'Closing a matter'; select 1");
         await click(s.page, "← Library");
         await dela(s.page).getByText("Closing a matter").first().click();
@@ -1023,14 +1023,14 @@ async function makeMember(bd, side, plan) {
               const a2 = await line();
               // Step 119g: the area is a dropdown in the header, between the status and "Delegate"; "More" has no "Area"
               const head = () => inShadow(z.page, (r) => {
-                const kids = [].slice.call(r.querySelector(".ew-head-top").children), at = (q) => kids.findIndex((k) => k.matches(q) || !!k.querySelector(q));
+                const kids = [].slice.call(r.querySelector("#ew-sub").children), at = (q) => kids.findIndex((k) => k.matches(q) || !!k.querySelector(q));
                 const sel = r.querySelector("#ew-area-sel");
-                return { order: [at("#dp-state"), at("#ew-area-sel"), at("#dp-open-delegate")], value: sel ? sel.value : null, label: sel ? sel.options[sel.selectedIndex].textContent : "", sub: r.querySelector("#dp-id").textContent,
+                return { order: [at("#ew-type"), at("#ew-area-sel"), at("#dp-state")], inBar: !!r.querySelector("#ew-bar #dp-open-delegate"), value: sel ? sel.value : null, label: sel ? sel.options[sel.selectedIndex].textContent : "", sub: r.querySelector("#dp-id").textContent,
                   menu: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent).join("|") };
               });
               const a3 = await head();
-              ok(a1.shown === false && a2.shown === false && a3.order[0] >= 0 && a3.order[0] < a3.order[1] && a3.order[1] < a3.order[2] && a3.value === "matter_management" && !a3.sub.includes("Matter management") && !/(^|\|)Area(\||$)/.test(a3.menu),
-                "the area is a dropdown in the header between the status and \"Delegate\", the line at the top left is gone and \"More\" has no \"Area\": " + JSON.stringify([a1, a2, a3]));
+              ok(a1.shown === false && a2.shown === false && a3.order[0] >= 0 && a3.order[0] < a3.order[1] && a3.order[1] < a3.order[2] && a3.inBar && a3.value === "matter_management" && !a3.sub.includes("Matter management") && !/(^|\|)Area(\||$)/.test(a3.menu),
+                "the area is a chip in the line under the title, between the type and the status (F7), the line at the top left is gone and \"More options\" has no \"Area\": " + JSON.stringify([a1, a2, a3]));
               const other = await inShadow(z.page, (r) => { const o = [].find.call(r.querySelector("#ew-area-sel").options, (x) => x.value && x.value !== "matter_management"); return o.value; });
               await dela(z.page).locator("#ew-area-sel").selectOption(other);
               await waitFor(z.page, "Area saved");
@@ -1243,17 +1243,17 @@ async function makeMember(bd, side, plan) {
           s = await open9();
           st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), title: (r.querySelector("#ew-title") || {}).textContent, sub: (r.querySelector("#dp-id") || {}).textContent, tabs: r.querySelectorAll(".dp-tabs").length,
             pill: !!r.querySelector("#ew-stage-pill, .ew-stage-pill"), now: (r.querySelector("#ew-stages li.now") || {}).textContent, say: (r.querySelector("#ew-guide-say") || {}).textContent, line: !!r.querySelector("#ew-approved-line"), more: (r.querySelector("#ew-more") || {}).textContent, menu: r.querySelector("#ew-more-menu").style.display }));
-          ok(st.head && st.title === "Closing a matter" && /^SOP · .*Version \d+$/.test(st.sub) && st.tabs === 0 && st.more === "More" && st.menu === "none", "the document header shows the title, \"SOP · ... · Version N\" and \"More\", and the old row of tabs is gone: " + JSON.stringify(st));
+          ok(st.head && st.title === "Closing a matter" && /^SOP · .*Version \d+$/.test(st.sub) && st.tabs === 0 && st.more === "More options" && st.menu === "none", "the document header shows the title, \"SOP · ... · Version N\" (inside \"Document details\") and \"More options\", and the old row of tabs is gone: " + JSON.stringify(st));
           ok(!st.pill && st.now === "1You are here: Build" && String(st.say).startsWith("You are writing this document.") && !st.line, "the stage line marks the stage and says what to do next (the \"Build stage\" pill is gone), and a draft that was never approved has no line about an approved version: " + st.say);
           await dela(s.page).locator("#ew-more").click();
           st = await inShadow(s.page, (r) => ({ items: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent.replace(/\(\d+\)/, "(n)")).join("|"), exp: r.querySelector("#ew-more").getAttribute("aria-expanded") }));
-          ok(st.items === "Comments (n)|Activity|Versions|Files (n)|Details|Word|PDF|Markdown|Web page|Step checklist" && st.exp === "true", "\"More\" opens Comments, Activity, Versions, Files and Details, and holds \"Export\": " + st.items);
+          ok(st.items === "Post a Flex Gig|Comments (n)|Activity|Versions|Files (n)|Details|Word|PDF|Markdown|Web page|Step checklist" && st.exp === "true", "\"More options\" opens \"Post a Flex Gig\", Comments, Activity, Versions, Files and Details, and holds \"Export\": " + st.items);
           await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
           await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ back: r.querySelector("#ew-back").textContent, h: r.querySelector("#ew-back-row h2").textContent, page: !!r.querySelector(".dp-page"), tabs: r.querySelectorAll(".dp-tabs").length, text: r.textContent.includes("Version 1") }));
           ok(st.back === "← Back to the document" && st.h === "Versions" && !st.page && st.tabs === 0 && st.text, "\"Versions\" from the menu opens the versions page with \"← Back to the document\": " + JSON.stringify(st));
           await dela(s.page).locator("#ew-more").click();
-          ok(await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent)[0]) === "Document", "on another page the menu starts with \"Document\"");
+          ok(await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent)[1]) === "Document", "on another page the menu has \"Document\" after \"Post a Flex Gig\"");
           await dela(s.page).locator("#ew-more").click();
           await dela(s.page).locator("#ew-back").click();
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
@@ -1276,13 +1276,13 @@ async function makeMember(bd, side, plan) {
           let bold11 = 0;
           for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
           st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
-          ok(bold11 === 1 && st.b && st.saved === "Saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the pill says \"Saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
+          ok(bold11 === 1 && st.b && st.saved === "All changes saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the header says \"All changes saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
           // The pill says the same after the page is drawn again
           await dela(s.page).locator("#ew-more").click();
           await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Activity" }).click();
           await dela(s.page).locator("#ew-back").click();
           await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
-          ok(await inShadow(s.page, (r) => (r.querySelector("#ew-saved") || {}).textContent) === "Saved", "the pill still reads \"Saved\" after a visit to \"Activity\" and back");
+          ok(await inShadow(s.page, (r) => (r.querySelector("#ew-saved") || {}).textContent) === "All changes saved", "the header still reads \"All changes saved\" after a visit to \"Activity\" and back");
           // ---- Check of 2026-12-12 (steps 17, 19, 20): an accepted suggestion was undone by an old working copy ----
           const wk = async () => (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "'"))[0].n;
           const cur9 = async () => (await sql("select current_version v from playbooks where id = '" + D9.id + "'"))[0].v;

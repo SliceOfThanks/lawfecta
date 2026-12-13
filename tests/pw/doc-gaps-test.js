@@ -118,9 +118,11 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
 
     // ---------- 1. Someone who reads only: the stage line and every tab, with nothing that changes the document ----------
     const CHANGE_WORDS = /^(Send for review|Approve|Approve this document|Delegate|Post a Flex Gig|Post as a Flex Gig|Save|Save and review|Run review|Run review again|Fix|Fix this|Add to playbook|Undo|Start a new draft|Edit)$/i; // asking Dela AI a question ("Send" in the chat) changes no document
-    const CHANGE_IDS = ["ew-go-send", "ew-go-approve", "ew-go-delegate", "qc-send", "qc-approve", "qc-gig", "rv-run", "rv-run-top", "rv-auto", "dp-save", "dp-new-draft", "dp-open-delegate"];
-    const changers = (c) => c.bar.concat(c.ask).filter((x) => CHANGE_IDS.includes(x.id) || CHANGE_WORDS.test(x.text)).map((x) => x.id || x.text);
-    for (const [pb, name, say, marked] of [[DRAFT, "a draft", "This document is being written. It is not approved yet.", "Build [now]"], [REVIEW, "a document in review", "Waiting for the author or the administrator to read it.", "Review [now]"], [DONE, "an approved document", "Approved. Version 1 is the one in use.", "Delegate [now]"]]) {
+    const CHANGE_IDS = ["ew-go-send", "ew-go-approve", "ew-go-delegate", "qc-send", "qc-approve", "qc-gig", "rv-run", "rv-run-top", "rv-auto", "dp-save", "dp-new-draft"];
+    // F7: "Post a Flex Gig" moved from the header into the banner (#dp-open-delegate). It opens the "Delegate" tab, which
+    // this loop opens too and checks for anything that changes the document.
+    const changers = (c) => c.bar.concat(c.ask).filter((x) => x.id !== "dp-open-delegate" && (CHANGE_IDS.includes(x.id) || CHANGE_WORDS.test(x.text))).map((x) => x.id || x.text);
+    for (const [pb, name, say, marked] of [[DRAFT, "a draft", "This document is being written. It is not approved yet.", "Build [now]"], [REVIEW, "a document in review", "Waiting for the author or the administrator to read it.", "Team review [now]"], [DONE, "an approved document", "Approved. Version 1 is the one in use.", "Delegate [now]"]]) {
       await reopen(READER, pb);
       const before = await state(pb);
       const st = await line(p);
@@ -248,7 +250,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await sql("set local session_replication_role = replica; update playbook_versions set body = jsonb_set(body, '{steps,0,raci}', '{\"Paralegal\": \"R,A\", \"Attorney\": \"A\"}') where playbook_id = '" + BLOCKED + "' and version = 1; select 1");
     await reopen(ATT, BLOCKED);
     st = await line(p);
-    ok(st.buttons === "Send for review (off)|Approve (off)" && st.say.includes("1 thing to fix before approval."), "with something to fix both buttons are off: [" + st.buttons + "]");
+    ok(/(^|\|)Send for review \(off\)\|Approve \(off\)$/.test(st.buttons) && st.say.includes("1 issue before approval"), "with something to fix both buttons are off: [" + st.buttons + "]");
     const n0 = s.sent.length;
     for (const q of ["#ew-go-approve", "#ew-go-send"]) { await dela(p).locator(q).click({ force: true }).catch(() => {}); await inShadow(p, (r, sel) => { r.querySelector(sel).click(); r.querySelector(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })); }, q); }
     await dela(p).locator("#ew-tab-checklist").click();
@@ -333,7 +335,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     };
     const firmPaths = ["/documents/picker?org=" + org, "/documents/picker?org=" + org + "&q=close", "/documents/steps?id=" + DRAFT, "/documents/members?org=" + org];
     await reopen(OTHER, THEIRS);
-    ok((await line(p)).buttons === "Send for review|Approve", "Otto's own document opens for him");
+    ok((await line(p)).buttons === "Approve", "Otto's own document opens for him (he works alone, so he is offered \"Approve\" and no \"Send for review\", F10)");
     for (const a of await asAsked(firmPaths)) ok(a.status === 200 && JSON.stringify(a.body) === JSON.stringify({ ok: false, reason: "not_found" }), "another firm asking for " + a.q.split("?")[0] + " of this firm is told \"not found\" and nothing else: " + JSON.stringify(a.body));
     const own = await asAsked(["/documents/picker?org=" + org2]);
     ok(own[0].body.ok === true && own[0].body.documents.some((d) => d.id === THEIRS) && !own[0].body.documents.some((d) => d.title === "Close a matter"), "Otto's own picker lists his documents and none of this firm's");
