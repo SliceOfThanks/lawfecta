@@ -18936,7 +18936,7 @@
   function dpSay(text, bad) { if (!lib.dp) return; lib.dp.say = text; lib.dp.sayBad = !!bad; var el = libEl && libEl.querySelector("#dp-status"); if (el) { el.textContent = text; el.className = "dp-status" + (bad ? " bad" : ""); }
     // Step 119e: the pill in the header says the same in one word
     var pill = libEl && libEl.querySelector("#ew-saved");
-    if (pill && text) { var w = /^Saving/.test(text) ? "Saving..." : bad ? "Not saved" : "Saved"; pill.textContent = w; pill.className = "badge ew-saved" + (w === "Saved" ? " ready" : w === "Not saved" ? " off" : ""); }
+    if (pill && text) { var w = ewSavedWord(text, bad); pill.textContent = w; pill.className = ewSavedCls(w); pill.title = bad ? text : ""; }
   }
   // Something was typed: keep it soon. Called by every input in the document.
   function dpTouch() {
@@ -21017,45 +21017,61 @@
   window.addEventListener("resize", ewSizeSoon, { passive: true });
   // A sheet on a phone covers the screen: the page behind it does not scroll
   function ewLock(on) { try { document.documentElement.classList.toggle("dela-ew-lock", !!on); } catch (e) { /* the page still works */ } }
+  // Step 119h, F10 (Stacey 2026-12-13): a firm with nobody to read a draft has no "Review" stage and no "Send for
+  // review". The Library has a team for review when it has two or more people who can read a draft and change or
+  // approve it: its owner, and every Administrator and Editor who was not removed (team_review.reviewers, counted by
+  // the server on the document's own read). Commenters and Viewers alone do not make a review stage. No plan name is
+  // read: how many people a plan allows is enforced where people are invited. This is what the screen shows only: who
+  // may send for review or approve is decided by the server, as before. When the Library gets a second Administrator
+  // or Editor the four stages come back by themselves.
+  function ewSolo() { var pb = lib.pb, tr = pb && pb.team_review; return !!(ewOn() && tr && typeof tr.reviewers === "number" && tr.reviewers < 2); }
+  // The stages in order: three for someone who works alone, four for a firm with a team (stage 2 is "Team review")
+  function ewStages() { return ewSolo() ? [["build", "Build"], ["approve", "Approve"], ["delegate", "Delegate"]] : [["build", "Build"], ["review", "Team review"], ["approve", "Approve"], ["delegate", "Delegate"]]; }
   // Where the document stands, from its own record: a draft is being built, one sent for review is in review, and an
-  // approved one is ready to delegate. Nothing here approves or blocks anything.
-  function ewStage(P, onAV) { return onAV || P.status === "approved" ? 3 : P.status === "in_review" ? 1 : 0; }
+  // approved one is ready to delegate. Nothing here approves or blocks anything. A document that was sent for review
+  // before the person worked alone reads as being built.
+  function ewStageKey(P, onAV) { return onAV || P.status === "approved" ? "delegate" : P.status === "in_review" && !ewSolo() ? "review" : "build"; }
+  function ewStage(P, onAV) { var k = ewStageKey(P, onAV); return Math.max(0, ewStages().map(function (x) { return x[0]; }).indexOf(k)); }
   // Plan section N: the stage line is a guide. Numbered steps with the current one marked, each a button that opens a
   // short box about that step; under them one line that says where the document stands and what to do next, with the
   // buttons that do it (ewGuide).
   function ewStageLine(P, onAV) {
     var at = ewStage(P, onAV), e = ewState();
-    return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, EW_STAGES.map(function (w, i) {
+    return h("ol", { class: "ew-stages", id: "ew-stages", "aria-label": "Where this document stands" }, ewStages().map(function (x, i) {
+      var w = x[1];
+      // No browser tooltip here: it lay over the sentence under the stages.
       return h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null },
-        h("button", { class: "ew-stage-b", type: "button", id: "ew-stage-b-" + i, "aria-expanded": e.stageBox === i ? "true" : "false", "aria-controls": "ew-stage-box", title: "About the " + w + " stage", onclick: function () { ewStageBoxSet(e.stageBox === i ? null : i); } },
+        h("button", { class: "ew-stage-b", type: "button", id: "ew-stage-b-" + i, "aria-expanded": e.stageBox === i ? "true" : "false", "aria-controls": "ew-stage-box", onclick: function () { ewStageBoxSet(e.stageBox === i ? null : i); } },
           h("span", { class: "ew-stage-n", "aria-hidden": "true", text: i < at ? "✓" : String(i + 1) }),
           h("span", { class: "sr", text: i < at ? "Done: " : i === at ? "You are here: " : "Later: " }), h("span", { text: w })));
     }));
   }
-  // What each stage means, who can do it and what happens next: what the code does today (dela_pb_status in the
-  // database: an editor sends for review; the author or the Library administrator approves, from a draft or from review;
-  // saving a change to a document in review makes it a draft again)
-  var EW_STAGE_SAY = [
-    ["The document is a draft and is not in use yet. You write it and fix it here. The AI review, with its score, and the \"Checklist\" tab help while you build.",
-      "Anyone who can edit the document.",
-      "\"Send for review\" asks the author and the Library administrator to read it. The author or the administrator can also approve it straight from here."],
-    ["Someone clicked \"Send for review\". The author and the Library administrator are asked to read the draft. This is a person reading it. It is separate from the AI review and its score.",
-      "Anyone who can edit the document can send it for review.",
-      "The author or the Library administrator approves it. A change that is saved while it waits makes it a draft again."],
-    ["Approving makes that version the one your team and freelancers follow. A document cannot be approved while the \"Checklist\" tab lists something under \"Fix before approval\".",
-      "The author of the document, or the Library administrator.",
-      "The approved version stays in use until a newer draft is approved. \"Edit\" at the top starts a new draft."],
-    ["An approved document can be handed to someone who does the work. The \"Delegate\" tab of Ask Dela AI opens the ways to hand it on.",
-      "What you can do there depends on your role and on the kind of document. For example, the Library administrator can post an approved SOP or Workflow as a Flex Gig.",
-      "The approved version is what the other person follows. A new draft changes nothing for them until it is approved."]];
+  // What each stage means and what to do next, in two short lines, for the person looking at it. What the code does
+  // (dela_pb_status in the database): an editor sends for review; the author or the Library administrator approves,
+  // from a draft or from review; saving a change to a document in review makes it a draft again.
+  function ewStageSay(k) {
+    var P = lib.pb.playbook, v = P.status === "approved" ? P.approved_version || P.version : P.version;
+    if (ewSolo()) return {
+      build: ["This document is a draft and is not in use yet. You write it and fix it here.", "When it is ready, click \"Approve\". The AI review and the \"Checklist\" tab show what to fix first."],
+      approve: ["You confirm this is how the work is done. Version " + v + " becomes the one in use.", "Click \"Approve\". If something still has to be fixed first, the banner says what."],
+      delegate: ["An approved document can be handed to someone who does the work.", "Open the \"Delegate\" tab of Ask Dela AI and choose how to hand it on. A new draft changes nothing for them until you approve it."] }[k];
+    return {
+      build: ["This document is a draft and is not in use yet. It is written and fixed here.", "When it is ready, click \"Send for review\" so someone on your team reads it. Someone who may approve can also approve it from here."],
+      // Who can do what, as the rules are: an editor or an administrator changes a draft (rank 3), a commenter comments
+      // (rank 2), a viewer reads; the author or an administrator approves (dela_pb_may_approve)
+      review: ["Someone on your team reads the draft before it is approved. " + ROLE_WORDS.administrator + "s and " + ROLE_WORDS.editor + "s can read the draft and change it. " + ROLE_WORDS.commenter + "s can comment. " + ROLE_WORDS.viewer + "s can read. This is separate from the AI review and its score.",
+        "The author or an " + ROLE_WORDS.administrator + " clicks \"Approve\". A change that is saved while it waits makes it a draft again."],
+      approve: ["Approving confirms this is how the work is done. Version " + v + " becomes the one your team and freelancers follow.", "The author or an " + ROLE_WORDS.administrator + " clicks \"Approve\". If something still has to be fixed first, the banner says what."],
+      delegate: ["An approved document can be handed to someone who does the work.", "Open the \"Delegate\" tab of Ask Dela AI and choose how to hand it on. A new draft changes nothing for them until it is approved."] }[k];
+  }
   function ewStageBox(i) {
-    var say = EW_STAGE_SAY[i], line = function (lab, t) { return h("p", null, h("b", { text: lab + " " }), h("span", { text: t })); };
-    return h("div", { class: "ew-stage-box", id: "ew-stage-box", role: "region", "aria-label": "About the " + EW_STAGES[i] + " stage" },
-      h("div", { class: "row" }, h("h3", { class: "grow", id: "ew-stage-box-h", text: "Step " + (i + 1) + ": " + EW_STAGES[i] }),
-        h("button", { class: "ghost small", type: "button", id: "ew-stage-box-x", "aria-label": "Close: about the " + EW_STAGES[i] + " stage", onclick: function () { ewStageBoxSet(null, true); } }, "Close")),
-      line("What it means:", say[0]), line("Who can do it:", say[1]), line("What happens next:", say[2]),
-      i === 3 && lib.pb && ewDelegateOn(lib.pb.playbook, docWork()) && lib.view === "read" ? h("p", null, h("button", { class: "ghost small", type: "button", id: "ew-stage-delegate", onclick: function () { ewStageBoxSet(null); ewDelegateGo(); } }, "Open the \"Delegate\" tab")) : null,
-      helpOn() ? h("p", null, h("a", { id: "ew-stage-help", href: location.pathname + "?tab=help&article=document-stages", target: "_blank", rel: "noopener", text: "How a document moves from draft to delegated" })) : null);
+    var st = ewStages()[i] || ewStages()[0], say = ewStageSay(st[0]), line = function (lab, t) { return h("p", null, h("b", { text: lab + " " }), h("span", { text: t })); };
+    return h("div", { class: "ew-stage-box", id: "ew-stage-box", role: "region", "aria-label": "About the " + st[1] + " stage" },
+      h("div", { class: "row" }, h("h3", { class: "grow", id: "ew-stage-box-h", text: "Step " + (i + 1) + ": " + st[1] }),
+        h("button", { class: "ghost small", type: "button", id: "ew-stage-box-x", "aria-label": "Close: about the " + st[1] + " stage", onclick: function () { ewStageBoxSet(null, true); } }, "Close")),
+      line("What it means:", say[0]), line("What to do next:", say[1]),
+      st[0] === "delegate" && lib.pb && ewDelegateOn(lib.pb.playbook, docWork()) && lib.view === "read" ? h("p", null, h("button", { class: "ghost small", type: "button", id: "ew-stage-delegate", onclick: function () { ewStageBoxSet(null); ewDelegateGo(); } }, "Open the \"Delegate\" tab")) : null,
+      helpOn() ? h("p", null, h("a", { class: "ew-stage-link", id: "ew-stage-help", href: location.pathname + "?tab=help&article=document-stages", target: "_blank", rel: "noopener", text: "How a document moves from draft to delegated" })) : null);
   }
   // Opens or closes the box about a step, without drawing the document again
   function ewStageBoxSet(i, focusBack) {
@@ -21080,35 +21096,58 @@
   }
   // The line under the steps: where the document stands, what to do next, and the buttons this person may use. The
   // buttons are the ones of the "Checklist" tab (docMoves): the same rule, the same code path.
+  // Step 119h, F7 (Stacey's mockup of 2026-12-13): the line is the banner under the header. Something that blocks
+  // approval comes first, in amber: "1 issue before approval", what it is, and a button that goes to it. The draft
+  // notice is the banner's small print, and "Post a Flex Gig" (or "Delegate") from the old header sits with its buttons.
   function ewGuide(P, onAV) {
-    var e = ewState(), at = ewStage(P, onAV), ck = lib.pb.check || { items: [], blocking: 0 }, mv = docMoves(P, ck), here = lib.view === "read";
-    var say = "", acts = h("div", { class: "ew-guide-acts" }), alone = null, stop = "";
+    var e = ewState(), at = ewStageKey(P, onAV), solo = ewSolo(), ck = lib.pb.check || { items: [], blocking: 0 }, mv = docMoves(P, ck), here = lib.view === "read", phone = e.mode === "phone";
+    var say = "", acts = h("div", { class: "ew-guide-acts" }), alone = null, stop = "", warn = null;
     var btn = function (id, cls, label, off, why, fn) { acts.appendChild(h("span", { title: off ? why : null }, h("button", { class: cls + " small", type: "button", id: id, disabled: off ? "disabled" : null, onclick: fn }, label))); };
-    var things = mv.nf + (mv.nf === 1 ? " thing" : " things") + " to fix before approval.";
+    var things = mv.nf + (mv.nf === 1 ? " issue" : " issues") + " before approval";
     var imgWhy = "Mark every image \"Still current\" or replace it in \"Check images\" first";
+    var seeAll = function () { ewShowTab("checklist"); var hd = libEl.querySelector("#qc-fix-h"), tb = libEl.querySelector("#ew-tab-checklist"); if (hd) hd.scrollIntoView({ block: "nearest" }); if (tb) tb.focus(); };
     if (P.status === "trash") say = "This document is in the trash.";
     else if (P.status === "archived") say = "This document is archived.";
-    else if (at === 3) {
+    else if (at === "delegate") {
       say = "Approved. Version " + (onAV && lib.pb.approved ? lib.pb.approved.version : P.approved_version || P.version) + " is the one in use.";
       if (here && can(3)) btn("ew-go-delegate", "blue", "Delegate", false, "", ewDelegateGo);
     } else {
-      if (at === 1) say = "Waiting for the author or the administrator to read it.";
-      else say = mv.approve ? "You are writing this document. When it is ready, send it to be read or approve it." : mv.send ? "You are writing this document. When it is ready, send it to be read." : "This document is being written. It is not approved yet.";
+      if (at === "review") say = "Waiting for the author or the administrator to read it.";
+      else say = mv.approve && !mv.send ? "You are writing this document. When it is ready, approve it." : mv.approve ? "You are writing this document. When it is ready, send it to be read or approve it." : mv.send ? "You are writing this document. When it is ready, send it to be read." : "This document is being written. It is not approved yet.";
       if (here && (mv.send || mv.approve)) {
-        if (mv.blocked) stop = things;
+        if (mv.blocked) {
+          // The first thing that blocks, in the checklist's own short words; "Go to Step 3" is the checklist's "Go to it"
+          var first = (ck.items || []).filter(function (it) { return it.status === "blocking"; })[0] || null;
+          var stepN = first && first.steps && first.steps.length ? first.steps[0] : 0;
+          warn = { what: first ? qcTitle(first).title : "", step: stepN };
+          if (stepN) btn("ew-go-step", "blue", "Go to Step " + stepN + " →", false, "", function () { qcGo(first); });
+          if (!stepN || mv.nf > 1) btn("ew-go-see", stepN ? "ghost" : "blue", "See them", false, "", seeAll);
+        }
         else if (mv.imgDue && mv.approve) stop = "Approval is off until every image is marked \"Still current\" or replaced in \"Check images\".";
-        if (mv.send) btn("ew-go-send", mv.approve ? "ghost" : "blue", "Send for review", mv.blocked, "Fix the blocking items first", mv.doSend);
-        if (mv.approve) btn("ew-go-approve", "blue", "Approve", mv.blocked || mv.imgDue, mv.blocked ? "Fix the blocking items first" : imgWhy, mv.doApprove);
+        if (mv.send) btn("ew-go-send", mv.approve || warn ? "ghost" : "blue", "Send for review", mv.blocked, "Fix the blocking items first", mv.doSend);
+        if (mv.approve) btn("ew-go-approve", warn ? "ghost" : "blue", "Approve", mv.blocked || mv.imgDue, mv.blocked ? "Fix the blocking items first" : imgWhy, mv.doApprove);
         // Review is not forced: someone who may do both can approve a draft without sending it for review
-        if (at === 0 && mv.send && mv.approve && !mv.blocked) alone = h("p", { class: "small ew-guide-alone", id: "ew-guide-alone", text: "Working alone? You can approve without sending it for review." });
+        if (at === "build" && mv.send && mv.approve && !mv.blocked) alone = h("p", { class: "small ew-guide-alone", id: "ew-guide-alone", text: "Working alone? You can approve without sending it for review." });
+        // Sent for review before this person worked alone: it reads as a draft that they can approve
+        if (solo && P.status === "in_review" && mv.approve) alone = h("p", { class: "small ew-guide-alone", id: "ew-guide-sent", text: "Sent for review earlier. You can approve it yourself." });
       }
     }
-    return h("div", { class: "ew-guide", id: "ew-guide" },
-      h("div", { class: "ew-guide-row" }, h("p", { class: "ew-guide-say", id: "ew-guide-say" }, h("span", { text: say }),
-        stop ? h("b", { class: "ew-guide-stop", id: "ew-guide-stop", text: " " + stop }) : null,
-        stop && mv.blocked ? h("span", null, " ", h("button", { class: "linkish", type: "button", id: "ew-go-see", "aria-label": "See them: " + things, onclick: function () { ewShowTab("checklist"); var hd = libEl.querySelector("#qc-fix-h"), tb = libEl.querySelector("#ew-tab-checklist"); if (hd) hd.scrollIntoView({ block: "nearest" }); if (tb) tb.focus(); } }, "See them")) : null),
-        acts.firstChild ? acts : null),
-      alone, e.stageBox !== null && e.stageBox !== undefined ? ewStageBox(e.stageBox) : null);
+    if (warn) { var seeB = acts.querySelector("#ew-go-see"); if (seeB) seeB.setAttribute("aria-label", "See them: " + things); }
+    // "Post a Flex Gig" (or "Delegate"), which was a button of the header: the same button, moved here. On a phone it
+    // is a line of "More options", as before.
+    var dgBox = !phone && lib.ewDg ? h("div", { class: "ew-guide-dg" }, lib.ewDg) : null;
+    // The draft notice, as small print (on a phone it stays the one small line under the banner)
+    var AV = lib.pb.approved || null, inUse = !!(AV && AV.current && lib.editDraft !== P.id), note = null;
+    if (!phone && !inUse && lib.view !== "approved" && P.status !== "approved") note = h("p", { class: "small ew-guide-note", id: "ew-draft-note", role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: "Do not use this as an approved procedure." }),
+      AV ? h("span", null, " ", h("button", { class: "linkish", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null);
+    return h("div", { class: "ew-guide" + (warn ? " warn" : ""), id: "ew-guide" },
+      h("div", { class: "ew-guide-row" }, warn ? h("span", { class: "ew-guide-ic", "aria-hidden": "true" }, icon("alert")) : null,
+        h("p", { class: "ew-guide-say", id: "ew-guide-say" },
+          warn ? h("b", { class: "ew-guide-stop", id: "ew-guide-stop", text: things }) : h("span", { text: say }),
+          warn && warn.what ? h("span", { class: "ew-guide-what", id: "ew-guide-what", text: " " + warn.what + (/[.!?]$/.test(warn.what) ? "" : ".") }) : null,
+          stop ? h("b", { class: "ew-guide-stop", id: "ew-guide-stop", text: " " + stop }) : null),
+        acts.firstChild ? acts : null, dgBox),
+      alone, note, e.stageBox !== null && e.stageBox !== undefined ? ewStageBox(e.stageBox) : null);
   }
   // The line follows the checklist (a save can add or lift a blocking item) without drawing the document again
   function ewGuidePaint() {
@@ -21550,47 +21589,66 @@
     if (lib.rvDirtyT) clearTimeout(lib.rvDirtyT);
     lib.rvDirtyT = setTimeout(function () { lib.rvDirtyT = null; if (lib.pb && lib.doc && reviewOn() && libEl.querySelector("#ew-score") && dpDirty() !== lib.rvDirtyShown) rvPaint(); }, 250);
   }
-  // The line under the top row: where the document stands, and the switches
-  function ewBar(P, onAV, narrow) {
+  // Step 119h, F7 (Stacey's mockup of 2026-12-13): the banner under the header. At its top the four numbered stages
+  // as one slim row, each still a button that opens its box; under them the one sentence on what to do next, with its
+  // buttons (ewGuide). "Outline", "Ask Dela AI" and "Full screen" moved up to the header (ewHead).
+  function ewBar(P, onAV) {
     var e = ewState();
     // Step 119h: on a phone the line is one short line; "Outline" and "Ask Dela AI" are in the bar at the bottom
     // Plan section N: Escape closes the box about a step
     var esc = function (ev) { if (ev.key === "Escape" && e.stageBox !== null && e.stageBox !== undefined) { ev.stopPropagation(); ewStageBoxSet(null, true); } };
     if (e.mode === "phone") return h("div", { class: "ew-bar phone", id: "ew-bar", onkeydown: esc },
-      h("button", { class: "ew-stage1", type: "button", id: "ew-stage1", "aria-expanded": e.stageBox !== null && e.stageBox !== undefined ? "true" : "false", "aria-controls": "ew-stage-box", onclick: function () { ewStageBoxSet(e.stageBox !== null && e.stageBox !== undefined ? null : ewStage(P, onAV)); }, text: "Step " + (ewStage(P, onAV) + 1) + " of " + EW_STAGES.length + ": " + EW_STAGES[ewStage(P, onAV)] }),
+      h("button", { class: "ew-stage1", type: "button", id: "ew-stage1", "aria-expanded": e.stageBox !== null && e.stageBox !== undefined ? "true" : "false", "aria-controls": "ew-stage-box", onclick: function () { ewStageBoxSet(e.stageBox !== null && e.stageBox !== undefined ? null : ewStage(P, onAV)); }, text: "Step " + (ewStage(P, onAV) + 1) + " of " + ewStages().length + ": " + ewStages()[ewStage(P, onAV)][1] }),
       ewGuide(P, onAV));
-    var tog = function (id, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, label); };
-    var flip = function (k) { return function () { ewFlip(k); }; };
-    return h("div", { class: "ew-bar", id: "ew-bar", onkeydown: esc }, ewStageLine(P, onAV), h("span", { class: "grow" }),
-      h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
-        tog("ew-t-outline", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
-        tog("ew-t-ask", "Ask Dela AI", ewAskOpen(), flip("ask")),
-        tog("ew-t-full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); })),
-      ewGuide(P, onAV));
+    return h("div", { class: "ew-bar", id: "ew-bar", onkeydown: esc }, ewStageLine(P, onAV), ewGuide(P, onAV));
   }
-  // Step 119e (docs/briefs/step-119e-editor-matches-mockups.md): the header of the mockup. The title, a line with the
-  // type and the version, the status and "Saved" pills, and the buttons. The pages that the row of tabs held are in "More".
+  // The save state in the header, in words: what was typed is kept, is being kept, or could not be kept
+  function ewSavedWord(text, bad) { return /^Saving/.test(text || "") ? "Saving..." : bad ? "Not saved" : "All changes saved"; }
+  function ewSavedCls(w) { return "badge ew-saved" + (w === "All changes saved" ? " ready" : w === "Not saved" ? " off" : ""); }
+  // The type in words under the title. An SOP is spelled out there; everywhere else the short names stay.
+  var EW_TYPE_LONG = { sop: "Standard operating procedure" };
+  // "Document details" under the title opens a box in place. It stays open or closed while the same document is open.
+  function ewDetailsOpen(P) { var k = lib.ewDt; return !!(k && k.id === P.id && k.open); }
+  function ewDetailsSet(P, on, focus) {
+    lib.ewDt = { id: P.id, open: !!on, chosen: true };
+    var box = libEl.querySelector("#ew-details"), b = libEl.querySelector("#ew-details-b");
+    if (box) box.hidden = !on;
+    if (b) { b.setAttribute("aria-expanded", on ? "true" : "false"); b.classList.toggle("on", !!on); }
+    if (on && focus && box) { var f = box.querySelector("button"); if (f) f.focus(); }
+  }
+  // A button of the header: a small icon and its words
+  function ewIb(ic, label) { return [h("span", { class: "ew-ic", "aria-hidden": "true" }, icon(ic)), h("span", { class: "ew-ib-t", text: label })]; }
+  // Step 119e (docs/briefs/step-119e-editor-matches-mockups.md): the header of the mockup. The pages that the row of
+  // tabs held are in "More options".
+  // Step 119h, F7 (Stacey's mockup of 2026-12-13): three rows on a wide and a tablet-size screen.
+  // Row 1 (slim): "← Library"; at the right "Editor help", "Comments" and "More options".
+  // Row 2: the title, large, with the pencil "Rename"; under it the type in words, the status, the save state and
+  // the area as a quiet chip and "Document details" (the ID, the version and when it was saved, in a box that opens in place); at the right "Outline",
+  // "Ask Dela AI", "Full screen" and "Save" (or "Edit").
+  // Row 3 is the banner (ewBar). A phone keeps its two short rows.
   function ewHead(P, d, onAV, AV, inUse, parts) {
-    var s = dpState(), menu = h("div", { class: "ew-menu", id: "ew-more-menu", role: "menu", "aria-label": "More about this document", style: "display:none" });
-    var more = h("button", { class: "ghost small" + (lib.view !== "read" || s.panel === "details" ? " on" : ""), type: "button", id: "ew-more", "aria-haspopup": "menu", "aria-expanded": "false" }, "More");
+    var s = dpState(), e = ewState(), phone = e.mode === "phone", menu = h("div", { class: "ew-menu", id: "ew-more-menu", role: "menu", "aria-label": "More about this document", style: "display:none" });
+    var more = h("button", { class: (phone ? "ghost small" : "ew-r1b") + (lib.view !== "read" || s.panel === "details" ? " on" : ""), type: "button", id: "ew-more", "aria-haspopup": "menu", "aria-expanded": "false" }, phone ? "More options" : ewIb("more", "More options"));
     var shut = function () { menu.style.display = "none"; more.setAttribute("aria-expanded", "false"); };
     var item = function (label, fn, on) { return h("button", { class: "ew-menu-i" + (on ? " on" : ""), type: "button", role: "menuitem", onclick: function () { shut(); fn(); } }, label); };
     // Typing is saved as a version on the way: the document is then read again, so "Versions" and the header agree
     var go = function (to) { return function () { if (to === lib.view) return; var was = dpDirty(); dpThen(function () { if (was) { lib.doc = null; lib.dp = null; openPlaybook(P.id, to); return; } lib.view = to; drawDocument(); window.scrollTo(0, 0); }); }; };
+    var nComments = lib.pb.comments.filter(function (c) { return !c.resolved; }).length;
+    var openDetails = function () { var open = function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); }; if (lib.view !== "read") dpThen(function () { lib.view = "read"; s.panel = "details"; drawDocument(); }); else open(); };
     if (lib.view !== "read") menu.appendChild(item("Document", go("read")));
     if (AV && !inUse) menu.appendChild(item("Approved version", go("approved"), lib.view === "approved"));
-    menu.appendChild(item("Comments (" + lib.pb.comments.filter(function (c) { return !c.resolved; }).length + ")", go("comments"), lib.view === "comments"));
+    menu.appendChild(item("Comments (" + nComments + ")", go("comments"), lib.view === "comments"));
     menu.appendChild(item("Activity", go("activity"), lib.view === "activity"));
     menu.appendChild(item("Versions", go("versions"), lib.view === "versions"));
     menu.appendChild(item("Files (" + lib.pb.files.length + ")", go("files"), lib.view === "files"));
-    menu.appendChild(item("Details", function () { var open = function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); }; if (lib.view !== "read") dpThen(function () { lib.view = "read"; s.panel = "details"; drawDocument(); }); else open(); }, s.panel === "details"));
+    menu.appendChild(item("Details", openDetails, s.panel === "details"));
     more.addEventListener("click", function () { var open = menu.style.display === "none"; menu.style.display = open ? "" : "none"; more.setAttribute("aria-expanded", String(open)); if (open) { ewKeepIn(menu); var f = menu.querySelector("button"); if (f) f.focus(); } });
     menu.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { shut(); more.focus(); } });
     // The pill says the same on every draw: what was typed is kept, is being kept, or could not be kept
-    var pillW = lib.dp && /^Saving/.test(lib.dp.say || "") ? "Saving..." : lib.dp && lib.dp.sayBad ? "Not saved" : "Saved";
+    var pillW = ewSavedWord(lib.dp && lib.dp.say, lib.dp && lib.dp.sayBad);
     var sub = [DOC_TYPE_WORDS[d.type]]; if (P.doc_id) sub.push(P.doc_id);
     sub.push("Version " + (onAV ? AV.version : P.version));
-    // Step 119g: "Export" has its own place in "More" (it was at the bottom of the checklist)
+    // Step 119g: "Export" has its own place in "More options" (it was at the bottom of the checklist)
     var ck9 = lib.pb.check || { blocking: 0 }, apprX = onAV || inUse, draftX = !apprX && !!(lib.pb.approved && P.status !== "approved"), stopX = !apprX && ck9.blocking > 0;
     menu.appendChild(h("div", { class: "ew-menu-h", id: "ew-export-h", text: draftX ? "Export this draft (marked DRAFT)" : "Export" }));
     [["docx", "Word"], ["pdf", "PDF"], ["md", "Markdown"], ["html", "Web page"], ["csv", "Step checklist"]].forEach(function (f) {
@@ -21604,27 +21662,73 @@
     var mayEdit = can(3) && P.status !== "trash" && P.status !== "archived";
     var viewOnly = !mayEdit ? h("span", { class: "badge", id: "ew-viewonly", title: "You can read this document. Its editors can change it.", text: "View only" }) : null;
     var editNew = inUse && mayEdit && !docLocked(P.id) ? h("button", { class: "blue small", type: "button", id: "dp-new-draft", title: "Opens a new draft. The approved version stays in use until the draft is approved.", onclick: function () { lib.editDraft = P.id; lib.view = "read"; drawDocument(); } }, "Edit") : null;
+    var saved = parts.edit ? h("span", { class: ewSavedCls(pillW), id: "ew-saved", role: "status", text: pillW }) : null;
+    // Plan section P: on the attorney side the line reads "Post a Flex Gig" and opens the "Delegate" tab; otherwise
+    // it reads "Delegate" and opens the Delegate panel. First line of "More options", on every size of screen.
+    var dg = ewDelegateOn(P, d) ? item("Post a Flex Gig", function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().ask = true; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); })
+      : item("Delegate", function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); var pn = libEl.querySelector("#dp-panel"); if (pn && s.panel) pn.scrollIntoView({ block: phone ? "start" : "nearest" }); }, s.panel === "delegate");
+    dg.id = "ew-more-delegate";
+    menu.insertBefore(dg, menu.firstChild);
     // Step 119h: on a phone the header is two short rows. Row 1: back, the title on one line, "Save" or "Edit",
-    // "More" (which also holds "Delegate"). Row 2: the status, "Saved" and the area.
-    if (ewState().mode === "phone") {
-      parts.back.textContent = "\u2190"; parts.back.setAttribute("aria-label", "Back to the Library"); parts.back.title = "Back to the Library";
-      // Plan section P: on the attorney side it reads "Post a Flex Gig" and opens the sheet on the "Delegate" tab
-      var dg = ewDelegateOn(P, d) ? item("Post a Flex Gig", function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); })
-        : item("Delegate", function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); var pn = libEl.querySelector("#dp-panel"); if (pn && s.panel) pn.scrollIntoView({ block: "start" }); }, s.panel === "delegate");
-      dg.id = "ew-more-delegate";
-      menu.insertBefore(dg, menu.firstChild);
+    // "More options" (which also holds "Post a Flex Gig"). Row 2: the status, the save state and the area.
+    if (phone) {
+      parts.back.textContent = "←"; parts.back.setAttribute("aria-label", "Back to the Library"); parts.back.title = "Back to the Library"; parts.back.classList.add("ew-back");
+      more.textContent = "More";
       return h("div", { class: "ew-head phone", id: "ew-head" },
         h("div", { class: "ew-head-top" }, parts.back,
-          h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", title: d.title || P.title || "Untitled document", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" \u00b7 ") })),
+          h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", title: d.title || P.title || "Untitled document", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
           editNew, parts.save, h("span", { class: "ew-more-box" }, more, menu)),
-        h("div", { class: "ew-head-row2" }, parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (pillW === "Saved" ? " ready" : pillW === "Not saved" ? " off" : ""), id: "ew-saved", role: "status", text: pillW }) : null,
-          viewOnly, ewAreaBox(P), parts.status));
+        h("div", { class: "ew-head-row2" }, parts.state, saved, viewOnly, ewAreaBox(P), parts.status));
     }
+    parts.back.classList.remove("ghost", "small"); parts.back.classList.add("ew-r1b", "ew-back");
+    // Row 1, right: the Help Center article about this page, "Comments" (also a line of "More options") and the menu
+    var help = helpOn() && me.side === "attorney" ? h("a", { class: "ew-r1b", id: "ew-help", href: location.pathname + "?tab=help&article=editor-workspace", target: "_blank", rel: "noopener", title: "Opens the guide to this page in a new tab" }, ewIb("help", "Editor help")) : null;
+    var comments = h("button", { class: "ew-r1b" + (lib.view === "comments" ? " on" : ""), type: "button", id: "ew-comments", "aria-label": "Comments (" + nComments + ")", "aria-pressed": lib.view === "comments" ? "true" : "false", onclick: go("comments") }, ewIb("chat", "Comments"), nComments ? h("span", { class: "ew-count", "aria-hidden": "true", text: String(nComments) }) : null);
+    // Row 2: the title. The title itself is typed at the top of the document; the pencil puts the cursor there.
+    var title = h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" });
+    var titleBox = function () { return libEl.querySelector(".dp-page .dp-title"); };
+    var rename = parts.edit ? h("button", { class: "ew-pencil", type: "button", id: "ew-rename", "aria-label": "Rename", title: "Rename" }, icon("pencil")) : null;
+    if (rename) rename.addEventListener("click", function () {
+      var put = function () {
+        var t = titleBox(); if (!t) return;
+        t.scrollIntoView({ block: "center" });
+        try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); }
+        try { var r = document.createRange(), sel = (dwRoot().getSelection ? dwRoot().getSelection() : null) || window.getSelection(); r.selectNodeContents(t); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); } catch (x2) { /* the cursor is in the title all the same */ }
+      };
+      if (lib.view !== "read") dpThen(function () { lib.view = "read"; drawDocument(); put(); }); else put();
+    });
+    // What is typed in the document's title shows in the header at once
+    if (parts.edit) setTimeout(function () { var t = titleBox(); if (t && title.isConnected) t.addEventListener("input", function () { title.textContent = (t.textContent || "").trim() || "Untitled document"; }); }, 0);
+    var open = ewDetailsOpen(P);
+    var detB = h("button", { class: "ew-details-b" + (open ? " on" : ""), type: "button", id: "ew-details-b", "aria-expanded": open ? "true" : "false", "aria-controls": "ew-details", onclick: function () { ewDetailsSet(P, !ewDetailsOpen(P), true); } }, h("span", { text: "Document details" }), h("span", { class: "ew-ic ew-details-arrow", "aria-hidden": "true" }, icon("down")));
+    // One line under the title, a small dot between its parts: the type in words, the area (a quiet chip that opens
+    // the list of areas; plain words for a reader), the status, the save state and "Document details"
+    var si = function (k) { return h("span", { class: "ew-si" }, k); };
+    var area = ewAreaBox(P); area.classList.add("ew-si");
+    var subline = h("div", { class: "ew-sub", id: "ew-sub" }, si(h("span", { class: "ew-type", id: "ew-type", text: EW_TYPE_LONG[d.type] || DOC_TYPE_WORDS[d.type] })), area, si(parts.state),
+      saved ? si(saved) : null, viewOnly ? si(viewOnly) : null, si(detB));
+    // "Document details", in place: the type, the ID and the version (the grey line that was under the title), when
+    // it was last saved, and the way to the rest of the details
+    var details = h("div", { class: "ew-details", id: "ew-details", role: "group", "aria-label": "Document details", hidden: open ? null : "hidden" },
+      h("div", { class: "ew-det" }, h("span", { class: "ew-det-k", text: "Type, ID and version" }), h("span", { class: "ew-det-v", id: "dp-id", text: sub.join(" \u00b7 ") })),
+      h("div", { class: "ew-det ew-det-saved" }, h("span", { class: "ew-det-k", text: "Last saved" }), parts.status),
+      h("div", { class: "ew-det" }, h("button", { class: "linkish", type: "button", id: "ew-details-more", onclick: openDetails }, s.panel === "details" && lib.view === "read" ? "Close \"Details\"" : "Open \"Details\""), h("span", { class: "small muted", text: " The type, the owner and the rest of the details." })));
+    details.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); ewDetailsSet(P, false); detB.focus(); } });
+    // Row 2, right: what to show beside the document, then "Save" or "Edit"
+    var narrow = e.mode !== "wide";
+    var tog = function (id, ic, label, on, fn) { return h("button", { class: "ghost small ew-tog" + (on ? " on" : ""), type: "button", id: id, "aria-pressed": on ? "true" : "false", onclick: fn }, ewIb(ic, label)); };
+    var flip = function (k) { return function () { ewFlip(k); }; };
+    var togs = h("div", { class: "ew-togs", role: "group", "aria-label": "What to show beside the document" },
+      tog("ew-t-outline", "list", "Outline", narrow ? e.drawer === "outline" : e.outline, flip("outline")),
+      tog("ew-t-ask", "sparkles", "Ask Dela AI", ewAskOpen(), flip("ask")),
+      tog("ew-t-full", "full", e.full ? "Exit full screen" : "Full screen", e.full, function () { ewFullSet(!e.full); dpRedraw(); }));
+    if (parts.save) parts.save.classList.add("ew-save");
     return h("div", { class: "ew-head", id: "ew-head" },
-      h("div", { class: "ew-head-top" }, parts.back, h("span", { class: "ew-doc-ic", "aria-hidden": "true" }, icon("library")),
-        h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title", id: "ew-title", text: d.title || P.title || "Untitled document" }), h("div", { class: "small muted", id: "dp-id", text: sub.join(" · ") })),
-        parts.state, parts.edit ? h("span", { class: "badge ew-saved" + (pillW === "Saved" ? " ready" : pillW === "Not saved" ? " off" : ""), id: "ew-saved", role: "status", text: pillW }) : null,
-        viewOnly, ewAreaBox(P), parts.status, editNew, parts.save, parts.delegate, h("span", { class: "ew-more-box" }, more, menu)));
+      h("div", { class: "ew-row1", id: "ew-row1" }, parts.back, h("span", { class: "grow" }), h("div", { class: "ew-r1", role: "group", "aria-label": "Help, comments and more" }, help, comments, h("span", { class: "ew-more-box" }, more, menu))),
+      h("div", { class: "ew-head-top", id: "ew-row2" },
+        h("div", { class: "grow ew-title-box" }, h("div", { class: "ew-title-row" }, title, rename)),
+        h("div", { class: "ew-head-acts" }, togs, editNew, parts.save), subline),
+      details);
   }
   // Step 119g (Stacey 2026-12-12): the area is always in the header, between the status and "Delegate": a dropdown
   // for someone who may change it, plain words for a reader. The Library list brings the areas, so the box is filled
@@ -21637,7 +21741,10 @@
     D.clear(box);
     var row = lib2On() && P ? lib2Row(P.id) : null, ar = lib.ar;
     if (!row || lib.org !== P.org_id) return;
-    if (!(can(3) && P.status !== "trash")) { if (row.area_key) box.appendChild(h("span", { class: "badge", id: "ew-area-ro", title: "Area", text: lib2Label(row.area_key) })); return; }
+    // F7 (Stacey 2026-12-13): on a wide and a tablet-size screen the area has one place, the line under the title: a
+    // quiet chip that opens the list of areas, and plain words for a reader. A phone keeps the dropdown in its row 2.
+    var chip = !!lib.ew && lib.ew.mode !== "phone";
+    if (!(can(3) && P.status !== "trash")) { if (row.area_key) box.appendChild(h("span", { class: chip ? "ew-area-text" : "badge", id: "ew-area-ro", title: "Area", text: lib2Label(row.area_key) })); return; }
     var opts = ((lib.data.list || {}).areas || []).filter(function (a) { return a.enabled || a.key === row.area_key; });
     var sel = h("select", { id: "ew-area-sel", class: "ew-area-sel", "aria-label": "Area", title: "Area" }, row.area_key ? null : h("option", { value: "", text: "Choose an area", selected: true }),
       opts.map(function (a) { return h("option", { value: a.key, selected: a.key === row.area_key, text: a.label + (a.enabled ? "" : " (turned off)") }); }));
@@ -21658,7 +21765,9 @@
         lib2Decorate({ err: D.errorText(reason) });
       }).catch(function (e) { lib2Decorate({ err: D.errorText(e.message) }); });
     });
-    box.appendChild(sel);
+    // The chip shows the area's name and a small arrow; the list of areas itself lies over it, so a click opens it
+    if (chip) box.appendChild(h("span", { class: "ew-area-chip", title: "Area" }, h("span", { class: "ew-area-lab", id: "ew-area-lab", "aria-hidden": "true", text: row.area_key ? lib2Label(row.area_key) : "Choose an area" }), h("span", { class: "ew-ic", "aria-hidden": "true" }, icon("down")), sel));
+    else box.appendChild(sel);
     if (had) sel.focus();
   }
   // Step 119e: the formatting bar of the mockup, above the document. It acts on the text box the cursor is in; the
@@ -21731,13 +21840,15 @@
       // "Delegate" tab of Ask Dela AI. Otherwise it opens the Delegate panel, as before.
       delegate: ew && ewDelegateOn(P, d) ? h("button", { class: "ghost small", type: "button", id: "dp-open-delegate", onclick: function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().ask = true; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); } }, "Post a Flex Gig")
         : h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate") };
+    // F7: "Post a Flex Gig" (or "Delegate") sits in the banner under the header, and is a line of "More options"
+    lib.ewDg = ew ? top.delegate : null;
     if (ew) libEl.appendChild(ewHead(P, d, onAV, AV, inUse, top));
     else libEl.appendChild(h("div", { class: "row dp-top", style: "margin-top:14px;gap:8px;flex-wrap:wrap" }, top.back,
       h("span", { class: "badge", text: DOC_TYPE_WORDS[d.type] }), top.state,
       h("span", { class: "small muted", id: "dp-id", text: (P.doc_id ? P.doc_id + " · " : "") + "Version " + (onAV ? AV.version : P.version) }),
       top.status, h("span", { class: "grow" }), top.save, top.delegate,
       h("button", { class: "ghost small" + (s.panel === "details" ? " on" : ""), type: "button", id: "dp-open-details", "aria-expanded": s.panel === "details" ? "true" : "false", onclick: function () { s.panel = s.panel === "details" ? "" : "details"; dpRedraw(); } }, "Details")));
-    if (ew) { libEl.appendChild(ewBar(P, onAV, ewM !== "wide")); if (ewState().full) ewFullSet(true); }
+    if (ew) { libEl.appendChild(ewBar(P, onAV)); if (ewState().full) ewFullSet(true); }
     var pn2 = preparedNote(); if (pn2) libEl.appendChild(pn2);
     // Step 90b: an example Lawfecta put in the Library of a member who moved from the old website
     if (lib.pb.example && P.status !== "approved") libEl.appendChild(h("div", { class: "notice", role: "note", id: "doc-example" }, h("b", { text: "Example from Lawfecta. " }),
@@ -21750,7 +21861,8 @@
     else if (lib.view === "approved") { /* the approved page says which version is in use */ }
     else if (P.status !== "approved") {
       if (ew && P.approved_version) libEl.appendChild(h("div", { class: "notice ok", role: "note", id: "ew-approved-line", text: "Approved version " + P.approved_version + " remains in use until this draft is approved." }));
-      libEl.appendChild(h("div", { class: "notice" + (ewPhone ? " ew-line" : ""), role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: (ewPhone ? "Not in use yet." : "Do not use this as an approved procedure.") + (P.approved_version && !ew ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
+      // F7: on a wide and a tablet-size screen the draft notice is the small print of the banner (ewGuide)
+      if (!ew || ewPhone) libEl.appendChild(h("div", { class: "notice" + (ewPhone ? " ew-line" : ""), role: "note" }, h("b", { text: "Draft, not approved. " }), h("span", { text: (ewPhone ? "Not in use yet." : "Do not use this as an approved procedure.") + (P.approved_version && !ew ? " The approved version " + P.approved_version + " stays in use until this one is approved." : "") }),
         AV ? h("span", null, " ", h("button", { class: "ghost small", type: "button", id: "dp-view-approved", onclick: function () { dpThen(function () { lib.view = "approved"; drawDocument(); window.scrollTo(0, 0); }); } }, "View the approved version")) : null));
     }
     else if (AV && lib.editDraft === P.id) libEl.appendChild(h("div", { class: "notice", role: "note", text: "New draft. Your first change makes version " + (P.version + 1) + " as a draft; the approved version " + P.approved_version + " stays in use until the draft is approved." }));
@@ -22537,7 +22649,7 @@
       if (!dpDirty()) { D.toast(app, "Everything is saved."); return; }
       dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail);
     } }, "Save"));
-    if (can(3) && P.status === "draft") acts.appendChild(h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"));
+    if (can(3) && P.status === "draft" && !ewSolo()) acts.appendChild(h("button", { class: "ghost small", type: "button", disabled: blocked, onclick: function () { status("submit", "Sent to the author and the administrator for review"); } }, "Send for review"));
     var imgDue = !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length);
     if (canApprove() && (P.status === "draft" || P.status === "in_review")) acts.appendChild(h("span", { title: blocked ? "Fix the blocking items first" : imgDue ? "Mark every image \"Still current\" or replace it in Check images first" : "" }, h("button", { class: "blue small", type: "button", disabled: blocked || imgDue, onclick: function () { status("approve", "Approved"); } }, "Approve")));
     if (P.status === "approved" && (d.type === "sop" || d.type === "workflow") && (me.switches || {}).flex_gigs && can(4)) acts.appendChild(h("button", { class: "blue small", type: "button", disabled: blocked, onclick: function () { gigs.id = null; gigs.newFrom = P.id; tab = "projects"; draw(); } }, "Post as a Flex Gig"));
@@ -22634,7 +22746,8 @@
     var open = P.status === "draft" || P.status === "in_review";
     var mv = { blocked: ck.blocking > 0, nf: (ck.items || []).filter(function (it) { return it.status === "blocking"; }).length || ck.blocking || 0, open: open,
       imgDue: !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length),
-      send: can(3) && P.status === "draft", approve: canApprove() && open,
+      // F10: someone who works alone is not offered "Send for review" (the server's rule is unchanged)
+      send: can(3) && P.status === "draft" && !ewSolo(), approve: canApprove() && open,
       // While a button is off its action does nothing, however the click arrived (the server refuses it too)
       doSend: function () { if (mv.blocked) return; status("submit", "Sent to the author and the administrator for review"); },
       doApprove: function () { if (mv.blocked || mv.imgDue) return; status("approve", "Approved"); } };

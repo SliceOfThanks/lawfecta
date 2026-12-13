@@ -66,7 +66,7 @@ const tabState = (page) => inShadow(page, (r) => {
     rows: [].map.call(q.querySelectorAll("#dg-steps .ho-check"), (x) => ({ no: Number(x.getAttribute("data-no")), ticked: x.querySelector("input").checked, off: x.querySelector("input").disabled, label: x.querySelector("label").textContent, who: x.querySelector(".dg-who").textContent })),
     links: [].map.call(q.querySelectorAll("#dg-steps .linkish"), (b) => b.textContent), roles: [].map.call(q.querySelectorAll(".dg-role"), (b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")), rolesHelp: one("#dg-roles-help"),
     sum: one("#dg-sum-line"), stays: [].map.call(q.querySelectorAll("#dg-stays li"), (x) => x.textContent), buttons: [].map.call(q.querySelectorAll("button"), (b) => b.textContent), text: q.innerText,
-    tabs: [].map.call(r.querySelectorAll("#ew-ask .ew-tab"), (b) => b.firstChild.textContent + (b.getAttribute("aria-selected") === "true" ? "*" : "")), head: (r.querySelector("#ew-head #dp-open-delegate") || {}).textContent || null, panel: !!r.querySelector("#dp-panel"),
+    tabs: [].map.call(r.querySelectorAll("#ew-ask .ew-tab"), (b) => b.firstChild.textContent + (b.getAttribute("aria-selected") === "true" ? "*" : "")), head: (r.querySelector("#ew-bar #dp-open-delegate") || {}).textContent || null, panel: !!r.querySelector("#dp-panel"),
     bodyOrder: [].map.call(r.querySelector("#ew-askbody").children, (x) => x.id || x.tagName), others: r.querySelector("#dg-others-h") ? r.querySelector("#dg-others-h").textContent : null, moreOpen: r.querySelector("#dg-more") ? r.querySelector("#dg-more").open : null,
     otherCards: r.querySelector("#dg-others") ? r.querySelector("#dg-others").children.length : 0, oldCard: r.querySelector("#ew-askbody").innerText.includes("Post as a Flex Gig") };
 });
@@ -116,7 +116,7 @@ const tabState = (page) => inShadow(page, (r) => {
 
     // ---------- The fourth tab, and the header button that opens it ----------
     let st = await inShadow(p, (r) => ({ tabs: [].map.call(r.querySelectorAll("#ew-ask .ew-tab"), (b) => b.firstChild.textContent + (b.getAttribute("aria-selected") === "true" ? "*" : "")), label: r.querySelector("#ew-ask .ew-tabs").getAttribute("aria-label"),
-      head: r.querySelector("#ew-head #dp-open-delegate").textContent, others: [].filter.call(r.querySelectorAll("#ew-head button"), (b) => b.textContent === "Delegate").length }));
+      head: r.querySelector("#ew-bar #dp-open-delegate").textContent, others: [].filter.call(r.querySelectorAll("#ew-head button"), (b) => b.textContent === "Delegate").length }));
     ok(st.tabs.join("|") === "Chat*|AI review|Checklist|Delegate" && st.label === "Ask Dela AI: chat, review, checklist and delegate", "\"Delegate\" is the fourth tab of Ask Dela AI, after \"Checklist\": " + st.tabs.join("|"));
     ok(st.head === "Post a Flex Gig" && st.others === 0, "the header button reads \"Post a Flex Gig\", and no button there reads \"Delegate\"");
     const wide = await inShadow(p, (r) => { const bar = r.querySelector("#ew-ask .ew-tabs"); return bar.scrollWidth <= bar.clientWidth + 1; });
@@ -209,10 +209,10 @@ const tabState = (page) => inShadow(page, (r) => {
     ok(st.on === "true" && !st.panel && st.go === "Delegate", "\"Delegate\" on the stage line opens the \"Delegate\" tab, not a panel");
     // Stage 4's box has one button that opens it too
     await dela(p).locator("#ew-tab-chat").click();
-    await dela(p).locator("#ew-stage-b-3").click();
+    await dela(p).locator("#ew-stages li:last-child button").click();
     await dela(p).locator("#ew-stage-delegate").click();
     await dela(p).locator("#ew-askbody #ew-delegate").waitFor({ timeout: 8000 });
-    ok(await inShadow(p, (r) => r.querySelector("#ew-tab-delegate").getAttribute("aria-selected") === "true" && !r.querySelector("#ew-stage-box")), "the box about stage 4 has \"Open the \"Delegate\" tab\", which opens it and closes the box");
+    ok(await inShadow(p, (r) => r.querySelector("#ew-tab-delegate").getAttribute("aria-selected") === "true" && !r.querySelector("#ew-stage-box")), "the box about the \"Delegate\" stage has \"Open the \"Delegate\" tab\", which opens it and closes the box");
 
     // ---------- "Other ways to hand this off" with every way on: three cards ----------
     await sql("update feature_switches set state = 'everyone' where key in ('talent_search', 'automate_delegate'); select 1");

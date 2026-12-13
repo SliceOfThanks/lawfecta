@@ -145,7 +145,7 @@ const DOC = {
     ok(near(await topOf(p, stepSel(3)), y0), "the next step takes its place on the screen (" + y0 + " then " + await topOf(p, stepSel(3)) + ")");
 
     // ---------- K. The "Who does what" card ----------
-    await btn(p, "More").click();
+    await btn(p, "More options").click();
     await dela(p).locator("#ew-more-menu").getByText("Details", { exact: true }).click();
     await dela(p).locator("#raci-card").waitFor();
     const card = await inShadow(p, (r) => { const c = r.querySelector("#raci-card"); return { h: c.querySelector("h2").textContent.replace(/\s+/g, " ").trim(), aka: c.querySelector("h2 .raci-aka").textContent, key: [...c.querySelectorAll(".raci-key li")].map((x) => x.textContent),
