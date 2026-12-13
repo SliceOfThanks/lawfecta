@@ -12,7 +12,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
-import { docToMarkdown, freelancerCopy, handoffLinks, handoffTimeRules, normalizeDoc, type DocMeta } from "./lib/documents/model.ts";
+import { docToMarkdown, freelancerCopy, handoffLinks, handoffTimeRules, normalizeDoc, OTHER_DOC_TRIGGER, triggerSentence, type DocMeta } from "./lib/documents/model.ts";
 
 const STEPS = ["Open the matter in Clio.", "Draft the closing letter.", "Approve the closing letter.", "Send the closing letter to the client.", "Reconcile the trust ledger.", "Export the ledger report.", "Archive the file."];
 const WHO = ["Paralegal", "Paralegal", "Attorney", "Paralegal", "Bookkeeper", "Bookkeeper", "Paralegal"];
@@ -73,6 +73,19 @@ Deno.test("exports say the time rules, the related documents and the triggers in
   assert(mdCopy.includes("After step 1, within 30 days: Send the ledger report to the attorney. (Hard deadline, Bookkeeper)") && !mdCopy.includes("Tell the client the matter is closing") && !mdCopy.includes("no longer exists") && !mdCopy.includes("Check these rules again"),
     "the rule counts from the step as the copy numbers it, the firm's rule and the firm's reminder are not in it: " + mdCopy.slice(mdCopy.indexOf("**Timing**"), mdCopy.indexOf("**Timing**") + 400));
   assert(!mdCopy.includes(PERSON) && !JSON.stringify(copy).includes(PERSON), "roles only");
+  // Fix (AI review of 0.71): a trigger that points at another document of the firm reads as on the gig page. The
+  // firm's own export (above) names it, "Bill a matter (BIL-01) is completed."; the freelancer's copy never does.
+  assertEquals(copy.triggers.map((g) => [g.kind, g.text, g.doc, g.step, g.title, g.code]), [["event", "The work on the matter is finished.", "", "", "", ""], ["event", OTHER_DOC_TRIGGER, "", "", "", ""]]);
+  assert(mdCopy.includes("**Trigger**\n\n- The work on the matter is finished.\n- Another document of the firm is finished.\n"), mdCopy.slice(mdCopy.indexOf("**Trigger**"), mdCopy.indexOf("**Trigger**") + 200));
+  assert(!mdCopy.includes("BIL-01") && !mdCopy.includes("is completed") && !mdCopy.includes("Bill a matter (") && !JSON.stringify([copy.triggers, copy.trigger]).includes(DOC_B) && !copy.trigger.includes("Bill a matter"), "no title, no ID and no reference from a trigger");
+  // The whole document handed over, two documents and one step of a document as triggers: said once, naming nothing
+  const many = freelancerCopy(normalizeDoc({ ...JSON.parse(JSON.stringify(b)), triggers: [{ id: "g2", kind: "document", doc: DOC_B, step: "", title: "Bill a matter", code: "BIL-01" },
+    { id: "g3", kind: "document", doc: DOC_C, step: "sx", title: "Archive the file", code: "ARC-02", step_no: 6, step_text: "Send the final invoice." }] }), null);
+  const mdMany = docToMarkdown(many, { ...META, firm: "", doc_id: "" });
+  assertEquals([many.triggers.length, many.trigger], [1, OTHER_DOC_TRIGGER]);
+  assert(mdMany.includes("**Trigger**\n\nAnother document of the firm is finished.\n") && !/BIL-01|ARC-02|Send the final invoice|is completed|is done|Step 6/.test(mdMany.slice(mdMany.indexOf("**Trigger**"), mdMany.indexOf("**Trigger**") + 200)),
+    mdMany.slice(mdMany.indexOf("**Trigger**"), mdMany.indexOf("**Trigger**") + 200));
+  assertEquals(b.triggers.map((g) => g.kind), ["event", "document"], "the firm's own document is not touched");
   assertEquals(freelancerCopy(b, null).time_rules.length, 4, "the whole document keeps every rule");
   // A document from before these fields: the export reads as it always did
   const old = normalizeDoc(OLD()), mdOld = docToMarkdown(old, META);
@@ -176,6 +189,7 @@ Deno.test("setup", async () => {
   A = d.id;
   // The documents A points at: an SOP (cannot be attached to a gig), a Playbook (attached) and a Policy (not attached)
   B = await approvedDoc(org, att, "sop", "Bill a matter", { schema: 2, type: "sop", title: "Bill a matter", purpose: "Send the final invoice.", steps: [{ text: "Send the final invoice.", role: "Paralegal" }] }, "hb");
+  await pool.query("update playbooks set doc_id = 'BIL-77' where id = $1", [B]); // its ID, as a trigger of another document names it inside the firm
   PB = await approvedDoc(org, att, "playbook", "Client letters playbook", { schema: 2, type: "playbook", title: "Client letters playbook", preferred: "Write in plain words.", hard_limits: ["Never promise a result."] }, "hp");
   POLICY = await approvedDoc(org, att, "policy", "Confidentiality policy", { schema: 2, type: "policy", title: "Confidentiality policy", purpose: "Keep client matters private.", rules_must: ["Lock your screen."] }, "hc");
   OLD_ID = await approvedDoc(org, att, "sop", "Old closing steps", OLD(), "ho");
@@ -282,6 +296,14 @@ Deno.test("a hired freelancer: a related document that is not shared shows its t
   assert(xml.includes("After step 1, within 30 days: Send the ledger report to the attorney. (Hard deadline, Bookkeeper)") && xml.includes("After the respondent is served, within 30 days: File the response.") && xml.includes("Trust rule 1.15"), "the rules of their steps, in words");
   assert(!xml.includes("Tell the client the matter is closing") && !xml.includes("no longer exists") && !xml.includes("Check these rules again") && !xml.includes(STEPS[0]), "not the firm's own rule, steps or reminder");
   assert(xml.includes("Comes before: Bill a matter") && xml.includes("Comes next: Client letters playbook") && xml.includes("Used with this: Court forms page"), "the related documents in words");
+  // Fix (AI review of 0.71): the trigger "Bill a matter is completed" names a document the firm did not share. The
+  // Word copy says what the gig page says, with no title, no ID and no reference from the trigger.
+  const stored = (await one("select v.body from playbook_versions v join playbooks p on p.id = v.playbook_id and p.approved_version = v.version where p.id = $1", [A])).body;
+  const other = normalizeDoc(stored).triggers.find((g) => g.kind === "document")!;
+  assertEquals([other.doc, other.title, other.code], [B, "Bill a matter", "BIL-77"], "inside the firm the trigger names the other document");
+  assert(xml.includes("The work on the matter is finished.") && xml.includes("Another document of the firm is finished."), "the triggers in plain words: " + xml.slice(xml.indexOf("Trigger"), xml.indexOf("Trigger") + 600));
+  for (const no of [triggerSentence(other), "is completed", "Bill a matter (", "BIL-77", B, other.id]) assert(!xml.includes(no), "the Word copy holds \"" + no + "\" from a trigger");
+  assertEquals(xml.split("Bill a matter").length - 1, 1, "the title is in the file once, as the related document the gig page also names");
   for (const n of [...NAMES, mate.id]) assert(!xml.includes(n), "the Word copy names " + n);
   assert(!NO_DATE.test(xml.replace(/Exported \d{4}-\d{2}-\d{2}/g, "")), "and no calendar date beyond the day it was exported");
   assertEquals((await call("GET", "/engagements/export?id=" + AG, fl.token)).body.ok !== true, true, "someone who is not on the engagement gets no file");
@@ -388,6 +410,40 @@ Deno.test("no reminder: a choice that is no longer offered, the switch off, \"No
   await pool.query("update org_members set status = 'active' where org_id = $1 and person_id = $2", [org, mate.id]);
 });
 
+// Fix (AI review of 0.71, data and privacy 2, tests 2): the reminder was always filed on the attorney side. An agency's
+// Library is on the freelancer side, so its owner got the notice in the wrong workspace, or not at all.
+Deno.test("the reminder for an agency's document is a notice on the freelancer side, and a firm's stays on the attorney side", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key in ('agency_team', 'agency_hiring')");
+  // An agency owner who has no Attorney workspace at all
+  const boss = await member(6, "fl_business", "Bea Agency");
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', $2, '{}', 100, now())", [boss.id, { first_name: "Bea", last_name: "Agency", practice_areas: ["Family law"], firm_name: "Agency Support Group", headline: "Bea" }]);
+  const agency = (await call("GET", "/agency", boss.token)).body.agency?.id as string;
+  assert(agency && agency !== org, "the agency has its own Library");
+  assertEquals([(await one("select dela_is_agency($1) a", [agency])).a, (await one("select dela_side_org($1, 'attorney') o", [boss.id])).o], [true, null]);
+  const AD = await approvedDoc(agency, boss, "sop", "Agency closing steps", { ...JSON.parse(JSON.stringify(MODEL())), title: "Agency closing steps", owner_person: undefined, triggers: [{ id: "g1", kind: "event", text: "The work is finished." }], related_links: [] }, "had" + RUN);
+  const mine = async (id: string) => (await pool.query("select person_id, side, channel, title, link, body from notifications where dedupe_key like $1 order by channel", ["trrecheck:" + id + ":%"])).rows;
+  const due = (await one("select (last_reviewed_at + interval '6 months')::date::text d from playbooks where id = $1", [AD])).d;
+  await pool.query("update playbooks set time_rules_recheck_for = null where id = $1", [A]);
+  assertEquals((await mine(AD)).length, 0);
+  await pool.query("select dela_time_rule_recheck_daily($1::date)", [due]);
+  const n = await mine(AD);
+  assertEquals(n.map((x: any) => [x.person_id, x.side, x.channel, x.title, x.link]), [[boss.id, "freelancer", "email", "Time rules to check again", "/dela?tab=library&pb=" + AD], [boss.id, "freelancer", "in_app", "Time rules to check again", "/dela?tab=library&pb=" + AD]],
+    "the agency owner is told on the freelancer side, with the link to the agency's document");
+  assert(n[0].body.includes("Agency closing steps\" has 4 time rules. Your agency chose to check them again every 6 months") && !n[0].body.includes("Your firm"), n[0].body);
+  assertEquals((await one("select count(*)::int c from notifications where person_id = $1 and side = 'attorney'", [boss.id])).c, 0, "nothing is filed in an Attorney workspace the owner does not have");
+  // The link opens the document on that side, and not from the other side
+  const list = (await call("GET", "/notifications", boss.token)).body;
+  assert(JSON.stringify(list).includes("/dela?tab=library&pb=" + AD), "the notice is in the agency owner's own list: " + JSON.stringify(list).slice(0, 300));
+  assertEquals((await call("GET", "/playbooks/get?id=" + AD, boss.token)).body.ok, true, "and its link opens the document there");
+  // The firm's document, the same day: on the attorney side as before, in the firm's words
+  const firm = (await pool.query("select distinct side, person_id from notifications where dedupe_key like $1", ["trrecheck:" + A + ":" + due + "%"])).rows;
+  assertEquals(firm, [{ side: "attorney", person_id: mate.id }]);
+  assert((await one("select body from notifications where dedupe_key like $1 limit 1", ["trrecheck:" + A + ":" + due + "%"])).body.includes("Your firm chose"));
+  // Once per period there too
+  await pool.query("select dela_time_rule_recheck_daily($1::date)", [due]);
+  assertEquals((await mine(AD)).length, 2);
+});
+
 Deno.test("the daily document job runs the reminder", async () => {
   await pool.query(`create or replace function dela_worker_ok(p_secret text) returns boolean language sql as $$ select p_secret = '${WORKER}' $$`);
   // Approved six months ago today, and not told yet
@@ -395,11 +451,17 @@ Deno.test("the daily document job runs the reminder", async () => {
   const today = (await one("select (((now() at time zone dela_tz())::date - interval '6 months')::date + interval '6 months')::date::text d")).d;
   // Only the daily job is due now; what else waits in the queue stays there (the mail adapter of a test only logs,
   // and every address here ends in test.invalid)
-  await pool.query("update jobs set run_at = now() + interval '1 day' where status in ('queued', 'delayed') and kind <> 'playbooks_daily'");
+  // Every test file of a run shares one database (AI review of 0.71, tests 6): the jobs moved out of the way here get
+  // their own times back as soon as the worker has run, so a later file finds the queue as an earlier one left it.
+  const moved = (await pool.query("update jobs j set run_at = now() + interval '1 day' from (select id, run_at from jobs where status in ('queued', 'delayed') and kind <> 'playbooks_daily' for update) o where j.id = o.id returning j.id, o.run_at as was")).rows as Array<{ id: string; was: Date }>;
   await pool.query("select dela_job_enqueue('playbooks_daily', '{}', now() - interval '1 minute', $1)", ["playbooks_daily:handoff-" + RUN]);
   await pool.query("update jobs set run_at = now() - interval '1 minute' where kind = 'playbooks_daily' and status in ('queued', 'delayed')");
-  const w = await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
+  let w: Response;
+  try { w = await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps); }
+  finally { for (const j of moved) await pool.query("update jobs set run_at = $2 where id = $1 and status in ('queued', 'delayed')", [j.id, j.was]); }
   assertEquals(w.status, 200);
+  const late = (await one("select count(*)::int c from jobs where id = any($1::uuid[]) and status in ('queued', 'delayed') and run_at > now() + interval '23 hours' and not (run_at = any($2::timestamptz[]))", [moved.map((j) => j.id), moved.map((j) => j.was)])).c;
+  assertEquals(late, 0, "no waiting job of another test is left a day late");
   const made = (await notes()).filter((x: any) => x.dedupe_key.includes(":" + today));
   assertEquals(made.map((x: any) => [x.person_id, x.channel]), [[mate.id, "email"], [mate.id, "in_app"]], "the worker's daily document job told the owner");
 });
