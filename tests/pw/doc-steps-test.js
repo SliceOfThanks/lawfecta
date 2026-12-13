@@ -280,6 +280,18 @@ const DOC = {
     const rl = sv.body.steps[3].rule || {};
     ok(rl.name === "Local Rule 3.2" && rl.link === "https://example.com/rule-3-1" && rl.verify_by === "2027-03-01", "the step's rule is saved with its new name, and the older \"Verify by\" date is still in the document: " + JSON.stringify(sv.body.steps[3].rule));
 
+    // Clearing the rule's name and its link removes the rule: the older date nobody can see does not keep it in the document
+    await dela(p).locator(stepSel(3)).scrollIntoViewIfNeeded();
+    await dela(p).getByRole("button", { name: "Details of step 4", exact: true }).click();
+    ok(await dela(p).locator(stepSel(3) + ' input[aria-label="Rule or statute"]').inputValue() === "Local Rule 3.2", "step 4 still shows its rule after the save");
+    await dela(p).locator(stepSel(3) + ' input[aria-label="Rule or statute"]').fill("");
+    await dela(p).locator(stepSel(3) + ' input[aria-label="Link to the rule"]').fill("");
+    await dela(p).locator(stepSel(3) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
+    ok(await inShadow(p, (r, sel) => ![].some.call(r.querySelectorAll(sel + " .dp-tags .dp-tag"), (x) => /^Rule/.test(x.textContent)), stepSel(3)), "with the rule's name and link cleared, step 4 has no \"Rule\" tag");
+    sv = await save(4);
+    ok(sv.version === 4 && sv.body.steps[3].text === "Move the file to the closed matters folder." && !sv.body.steps[3].rule && !JSON.stringify(sv.body.steps[3]).includes("2027"),
+      "read back after \"Save\": the step has no rule, and the older \"Verify by\" date is gone with it: " + JSON.stringify(sv.body.steps[3].rule));
+
     // The card's menu: move and delete (asks first)
     await center(p, decSel(1));
     await menuOf(p, "decision 2").click();

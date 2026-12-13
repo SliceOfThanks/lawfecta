@@ -22871,7 +22871,8 @@
     var name = h("input", { "aria-label": "Rule or statute", disabled: ro, value: r.name || "", placeholder: "Rule or statute" });
     var link = h("input", { "aria-label": "Link to the rule", disabled: ro, value: r.link || "", placeholder: "https:// link to the rule" });
     var by = h("input", { type: "date", "aria-label": "Verify by", disabled: ro, value: r.verify_by || "" });
-    function upd() { o[key] = (name.value || link.value || by.value) ? { name: name.value, link: link.value, verify_by: by.value } : null; }
+    // With no date box, a rule whose name and link are both cleared is removed: a date nobody can see does not keep it
+    function upd() { o[key] = (name.value || link.value || (!noDate && by.value)) ? { name: name.value, link: link.value, verify_by: by.value } : null; }
     [name, link, by].forEach(function (x) { x.addEventListener("input", upd); });
     return h("div", { class: "row", style: "flex-wrap:wrap;margin-top:4px" }, h("span", { class: "small muted", text: noDate ? "Court rule or statute:" : "Court rule, statute or filing deadline:" }), name, link, noDate ? null : field("Verify by", by));
   }

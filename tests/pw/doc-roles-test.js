@@ -453,6 +453,29 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     await shot("roles-time-rule-picker", TR);
     ok(["Intake clerk", "Risk partner", "Docketing clerk"].every((x) => body.roles.includes(x)) && (await cols()).slice(-3).join("|") === "Intake clerk|Risk partner|Docketing clerk", "the three new roles are in the one list, and the chart's last columns: " + (await cols()).slice(-3).join("|"));
 
+    // ---------- A role added under "Roles" at the top is in the dropdowns lower down at once, with no reload ----------
+    await dela(p).locator("#role-line").scrollIntoViewIfNeeded();
+    await dela(p).locator("#role-line .role-addpill").click();
+    const topBox = dela(p).locator("#role-line .role-add");
+    await topBox.waitFor({ timeout: 8000 });
+    if (await topBox.locator(".role-keep input").count()) await topBox.locator(".role-keep input").uncheck();
+    await topBox.getByLabel("Type your own role").fill("Court runner");
+    await topBox.getByLabel("Type your own role").press("Enter");
+    await pill(p, "Court runner").waitFor({ timeout: 8000 });
+    const esc = await selectState(p, "Escalate to, decision 1"), whoSel = await selectState(p, who);
+    ok(esc.options.includes("Court runner") && esc.value === "Sam Reed · Risk partner", "a role added with \"+ Add role\" under \"Roles\" is in \"Escalate to\" straight away, and the choice made there is kept: " + esc.options.join(" | "));
+    ok(whoSel.options.includes("Court runner") && whoSel.value === "Sam Reed · Docketing clerk", "and in a time rule's \"Who\": " + whoSel.options.join(" | "));
+    await pick(p, "Escalate to, decision 1", "Court runner");
+    await pick(p, who, "Court runner");
+    body = await kept();
+    ok(body.decisions[0].escalate_to === "Court runner" && !body.decisions[0].escalate_person && (body.time_rules.filter((x) => x.do === "Calendar the hearing.")[0] || {}).who === "Court runner" && body.roles.includes("Court runner"),
+      "the new role can be chosen in both, and is saved there: " + JSON.stringify([body.decisions[0].escalate_to, (body.time_rules.filter((x) => x.do === "Calendar the hearing.")[0] || {}).who]));
+    // Back to the choices made before, for the checks that follow
+    await pick(p, "Escalate to, decision 1", "Risk partner"); await pick(p, "Escalate to, decision 1", "Sam Reed");
+    await pick(p, who, "Docketing clerk"); await pick(p, who, "Sam Reed");
+    ok((await selectState(p, "Escalate to, decision 1")).value === "Sam Reed · Risk partner" && (await selectState(p, who)).value === "Sam Reed · Docketing clerk", "and the earlier choices can be made again");
+    await kept();
+
     // ---------- A person who is no longer on the team: the role alone, with "Pick a person" ----------
     await sql("update org_members set status = 'removed' where org_id = '" + ORG + "' and person_id = '" + MARIA + "'; select 1");
     fake.team = fake.team.filter((m) => m.person_id !== MARIA);
