@@ -30,7 +30,7 @@ type M = Awaited<ReturnType<typeof member>>;
 let owner: M, support: M, att: M, att2: M, fl: M;
 const fee = async (m: M, side = m.side) => (await one("select dela_plan_fee_bps($1, $2) f", [m.id, side])).f;
 const NAME = "Partner " + RUN;
-const BD_PLAN = 9_000_000 + RUN;
+const BD_PLAN = 500_000_000 + RUN;
 let code = "";
 
 Deno.test("setup", async () => {

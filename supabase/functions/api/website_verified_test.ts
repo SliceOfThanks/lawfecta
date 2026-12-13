@@ -12,7 +12,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 const RUN = Date.now() % 100000;
 const WORKER = "test-worker-secret-webver-0123456789abcdef";
 const KEY = "site-test-key";
-const BASE = 9_500_000 + RUN * 10;
+const BASE = 1_300_000_000 + RUN * 10;
 let site: "ok" | "forbidden" | "nofilter" = "ok";
 let marked: Array<Record<string, unknown>> = [];
 const calls: Array<{ method: string; path: string; query: string }> = [];

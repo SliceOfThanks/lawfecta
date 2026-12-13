@@ -19,7 +19,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const RUN = Date.now() % 1000000;
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_600_000 + RUN * 10 + n;
+  const bd = 720_000_000 + RUN * 10 + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Areas " + n, `la${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -195,7 +195,7 @@ Deno.test("an agency owner uses the areas from the freelancer side; the attorney
   const hiring = (await pool.query("select state from feature_switches where key = 'agency_hiring'")).rows[0].state;
   await pool.query("update feature_switches set state = 'everyone' where key = 'agency_hiring'");
   try {
-    const bd = 8_600_000 + RUN * 10 + 7;
+    const bd = 720_000_000 + RUN * 10 + 7;
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Areas agency', 'la7@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);

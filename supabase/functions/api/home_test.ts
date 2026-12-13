@@ -19,7 +19,7 @@ const DEFAULT = ["attention", "delegating", "projects", "talent", "spend", "ask"
 const DEFAULT_FL = ["attention", "projects", "gigs", "earnings", "proposals", "growth"];
 let n = 0;
 async function person(sides: string[]) {
-  const bd = 9_400_000 + RUN * 10 + (++n);
+  const bd = 680_000_000 + RUN * 10 + (++n);
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Home " + n, `home${n}-${RUN}@test.invalid`])).rows[0].id as string;
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
   const tokens: Record<string, string> = {};

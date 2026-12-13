@@ -58,7 +58,7 @@ async function worker(times = 3) {
 
 const RUN = Date.now() % 1000000;
 async function member(n: number, plan: string) {
-  const bd = 5_000_000 + RUN * 10 + n;
+  const bd = 1_000_000_000 + RUN * 10 + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Rec " + n, `r${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

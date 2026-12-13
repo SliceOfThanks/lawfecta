@@ -26,7 +26,7 @@ async function session(id: string, side: string) {
   return token;
 }
 async function member(n: number, plan: string, name: string, team = true) {
-  const bd = 8_960_000 + RUN * 10 + n;
+  const bd = 900_000_000 + RUN * 10 + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `nd${RUN}n${n}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

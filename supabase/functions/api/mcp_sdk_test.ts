@@ -17,7 +17,7 @@ const REDIRECT = "http://localhost:6274/oauth/callback";
 Deno.test("the MCP client library signs in and uses DELA's tools", async () => {
   const server = Deno.serve({ port: PORT, hostname: "127.0.0.1", onListen() {} }, (req) => handle(req, deps));
   try {
-    const bd = 7_000_000 + (Date.now() % 1000000);
+    const bd = 780_000_000 + (Date.now() % 1000000);
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Sdk Tester', 'sdk@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_plus', 'staff_grant')", [id]);
     await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

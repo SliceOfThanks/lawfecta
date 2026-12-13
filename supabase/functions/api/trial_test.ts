@@ -104,7 +104,7 @@ async function call(d: Deps, method: string, path: string, session: string, body
 }
 const RUN = Date.now() % 1000000;
 async function person(n: number, staff: boolean, role = "owner") {
-  const bd = 9_100_000 + RUN * 10 + n;
+  const bd = 1_200_000_000 + RUN * 10 + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Team " + n, `tt${n}@test.invalid`])).rows[0].id;
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
@@ -119,7 +119,7 @@ const lastRun = async () => (await pool.query("select * from trial_runs order by
 const runEvents = async (run: string): Promise<Array<Record<string, any>>> => (await pool.query("select bd_user_id, action, reason, done, error, mode from trial_events where run_id = $1 order by bd_user_id", [run])).rows;
 
 let owner = "", member = "", support = "";
-const U = 7_000_000 + RUN * 10; // BD user IDs for this run
+const U = 1_220_000_000 + RUN * 10; // BD user IDs for this run
 Deno.test("setup", async () => {
   await pool.query("delete from trial_members where bd_user_id between $1 and $2", [U, U + 99]);
   owner = await person(1, true);
@@ -318,7 +318,7 @@ Deno.test("with BD's manual billing, a downgrade lists the subscription and invo
 // day, only while the switch is on; an attorney's sign-in queues nothing.
 Deno.test("sign-in backstop: one check a day for a freelancer, none for an attorney or with the switch off", async () => {
   const signIn = async (n: number, side: string) => {
-    const bd = 9_300_000 + RUN * 10 + n;
+    const bd = 1_240_000_000 + RUN * 10 + n;
     const have = (await pool.query("select id from people where bd_member_id = $1", [bd])).rows[0];
     if (!have) {
       const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sign " + n, `si${n}@test.invalid`])).rows[0].id;
@@ -348,7 +348,7 @@ Deno.test("sign-in backstop: one check a day for a freelancer, none for an attor
     assertEquals(await queued(att), 0, "an attorney's sign-in queues nothing");
   } finally {
     await setTrialSwitch("off");
-    await pool.query("delete from jobs where kind = 'trial_check_one' and (payload->>'bd_user_id')::bigint between $1 and $2", [9_300_000 + RUN * 10, 9_300_000 + RUN * 10 + 9]);
+    await pool.query("delete from jobs where kind = 'trial_check_one' and (payload->>'bd_user_id')::bigint between $1 and $2", [1_240_000_000 + RUN * 10, 1_240_000_000 + RUN * 10 + 9]);
   }
 });
 
@@ -359,7 +359,7 @@ Deno.test("sign-in backstop: the queued check lists only in Dry run and changes 
   const WORKER = "test-worker-secret-0123456789abcdef0123";
   await pool.query(`create or replace function dela_worker_ok(p_secret text) returns boolean language sql as $$ select p_secret = '${WORKER}' $$`);
   const wDeps: Deps = { ...deps, fetch: (() => Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }))) as typeof fetch };
-  const bd = 9_300_000 + RUN * 10 + 5;
+  const bd = 1_240_000_000 + RUN * 10 + 5;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Sign 5', 'si5@test.invalid') returning id", [bd])).rows[0].id;
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
   await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [id]);
@@ -410,7 +410,7 @@ Deno.test("sign-in backstop: the queued check lists only in Dry run and changes 
 });
 
 Deno.test("one trial: DELA's allowances follow the BD plan only, whatever the old trials switch says", async () => {
-  const id = (await pool.query("insert into people (bd_member_id, display_name, email, trial_ends_at) values ($1, 'Old trial', 'ot@test.invalid', now() + interval '3 days') returning id", [9_200_000 + RUN])).rows[0].id;
+  const id = (await pool.query("insert into people (bd_member_id, display_name, email, trial_ends_at) values ($1, 'Old trial', 'ot@test.invalid', now() + interval '3 days') returning id", [1_260_000_000 + RUN])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_free', 'staff_grant')", [id]);
   await pool.query("update feature_switches set state = 'everyone' where key = 'trials'");
   const v = (await pool.query("select pv.plan_code from plan_versions pv where pv.id = dela_effective_version($1, 'freelancer')", [id])).rows[0].plan_code;

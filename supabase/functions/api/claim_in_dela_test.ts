@@ -7,7 +7,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const RUN = Date.now() % 100000;
 const KEY = "site-test-key";
-const BASE = 9_700_000 + RUN * 10;
+const BASE = 420_000_000 + RUN * 10;
 let siteDown = false;
 const members = new Map<number, Record<string, unknown>>();
 const updates: Array<{ id: number; fields: Record<string, string> }> = [];

@@ -33,7 +33,7 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 const RUN = Date.now() % 1000000;
 type M = { token: string; id: string; bd: number; email: string };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_400_000 + RUN * 10 + k;
+  const bd = 220_000_000 + RUN * 10 + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `ag${bd}@test.invalid`;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, email])).id;
