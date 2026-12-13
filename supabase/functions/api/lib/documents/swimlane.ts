@@ -72,6 +72,15 @@ export function normalizeSwimlane(raw: unknown, limits?: Partial<SwimLimits> | n
   return { v: 1, lanes: lanes.out, stages: stages.out, boxes: boxes.out, arrows: arrows.out, made_by: r.made_by === "dela" ? "dela" : "you" };
 }
 
+// The first setting a chart goes over, or null when it keeps within them all. A save and a chat change refuse such a
+// chart with this (reason swimlane_too_big), never cut it: only Dela AI's own answer is cut to the settings.
+export function swimOver(c: Swimlane, limits: SwimLimits): { limit: keyof SwimLimits; most: number } | null {
+  const counts: Array<[keyof SwimLimits, number]> = [["lanes", c.lanes.length], ["stages", c.stages.length], ["boxes", c.boxes.length], ["arrows", c.arrows.length],
+    ["box_chars", Math.max(0, ...c.boxes.map((b) => b.text.length))]];
+  for (const [k, n] of counts) if (n > limits[k]) return { limit: k, most: limits[k] };
+  return null;
+}
+
 // For Word and Markdown: one row per lane, one column per stage, each cell the boxes in it joined with "; "
 export function swimlaneTable(c: Swimlane): { head: string[]; rows: string[][] } {
   return {

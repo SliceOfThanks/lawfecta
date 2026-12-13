@@ -190,8 +190,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 const one = async (q: string, a: unknown[] = []): Promise<any> => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
 type M = { token: string; id: string; bd: number };
+// Member numbers: a block of this file's own (2_600_000_000 to 2_610_000_009), far from every other test file's, so two
+// files on one database never make the same number. RUN from the clock keeps repeat runs on one database apart.
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 7_600_000 + RUN * 10 + k;
+  const bd = 2_600_000_000 + RUN * 10 + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `swim${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -289,6 +291,30 @@ Deno.test("api: refusals, each before Dela AI is asked", async () => {
   assertEquals(sent.length, before, "Dela AI was never asked");
 });
 
+// Fix (AI review of step 126, security 1 and privacy 1): the check read only the request, the steps and the chart, while
+// Dela AI was also sent the title, the start and end, the process owner, the roles, each step's role and the decisions
+Deno.test("api: every field sent to Dela AI is checked for sensitive data, not only the steps and the chart", async () => {
+  const before = sent.length, c0 = await credits(att);
+  const ssn = "SSN 123-45-6789";
+  const base = { type: "workflow", title: "Intake", start_point: "An inquiry", end_point: "A signed letter", process_owner_role: "Attorney", roles: ["Attorney", "Paralegal"],
+    steps: [{ stage: "Inquiry", text: "Answer the inquiry.", role: "Paralegal" }] };
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["the title", { title: "Intake for " + ssn }], ["Starts when", { start_point: "A call from " + ssn }], ["Finished when", { end_point: "Filed under " + ssn }],
+    ["the process owner", { process_owner_role: ssn }], ["the roles", { roles: ["Attorney", ssn] }], ["a step's role", { steps: [{ stage: "Inquiry", text: "Answer the inquiry.", role: ssn }] }],
+    ["a decision point", { decisions: [{ if: "the caller gives " + ssn, then: "Stop.", escalate_to: "Attorney" }] }],
+    ["a decision's escalation", { decisions: [{ if: "a conflict", then: "Stop.", escalate_to: ssn }] }],
+  ];
+  for (const [what, extra] of cases) for (const mode of ["create", "change"]) {
+    const r = (await swim(att, { id: WF, mode, doc: { ...base, ...extra }, ...(mode === "change" ? { chart: CHART, message: "Tidy it" } : {}) })).body;
+    assertEquals([r.ok, r.reason], [false, "looks_like_client_info"], what + " (" + mode + "): " + JSON.stringify(r).slice(0, 200));
+  }
+  // A lane name short enough to look like a placeholder inside the chart's JSON is checked as words
+  const lane = (await swim(att, { id: WF, mode: "change", chart: { ...CHART, lanes: [{ id: "l1", name: "123-45-6789" }, CHART.lanes[1]] }, message: "Tidy it" })).body;
+  assertEquals(lane.reason, "looks_like_client_info");
+  assertEquals(sent.length, before, "Dela AI was never asked");
+  assertEquals(await credits(att) - c0, 0, "nothing was charged");
+});
+
 Deno.test("api: create draws within the settings, charges the setting, never saves", async () => {
   const v0 = (await call("GET", "/playbooks/get?id=" + WF, att.token)).body.playbook.version;
   await setTo("swimlane.max_lanes", 2); await setTo("swimlane.box_chars", 12);
@@ -324,7 +350,7 @@ Deno.test("api: an answer Dela AI could not use is not charged", async () => {
   const c0 = await credits(att);
   for (const junk of ["Here is your chart, I hope it helps.", JSON.stringify({ reply: "x", chart: { lanes: [] } }), JSON.stringify({ reply: "x", chart: { ...CHART, boxes: [] } })]) {
     swimAnswer = junk;
-    const r = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Move the fee box " + junk.length })).body;
+    const r = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Move the fee box" })).body;
     assertEquals([r.ok, r.reason], [false, "ai_failed"], JSON.stringify(r));
   }
   assertEquals(await credits(att) - c0, 0, "nothing was charged");
@@ -336,6 +362,28 @@ Deno.test("api: an answer Dela AI could not use is not charged", async () => {
   await setTo("ai.credits.swimlane_change", 1);
 });
 
+Deno.test("api: \"Try again\" after an answer Dela AI could not use, with the very same request, draws the chart and charges once", async () => {
+  const req = { id: WF, mode: "change", chart: CHART, message: "Put the conflict check before the inquiry" };
+  const c0 = await credits(att), n0 = sent.length;
+  swimAnswer = "Sorry, I could not draw that.";
+  const bad = (await swim(att, req)).body;
+  assertEquals([bad.ok, bad.reason, await credits(att) - c0], [false, "ai_failed", 0], JSON.stringify(bad));
+  swimAnswer = JSON.stringify({ reply: "I moved it.", chart: CHART });
+  const good = (await swim(att, req)).body;
+  assertEquals([good.ok, good.credits, good.chart?.boxes?.length], [true, 1, 4], "the second try is a fresh try, not the first failure again: " + JSON.stringify(good).slice(0, 200));
+  assertEquals(await credits(att) - c0, 1, "charged once, for the answer that was used");
+  assertEquals(sent.length - n0, 2, "Dela AI was asked again");
+});
+
+Deno.test("api: two identical requests at the same moment (two tabs) charge the setting once", async () => {
+  swimAnswer = JSON.stringify({ reply: "Drawn.", chart: CHART });
+  const c0 = await credits(att);
+  const req = { id: WF, mode: "create", message: "Two tabs at once" };
+  const [a, b] = await Promise.all([swim(att, req), swim(att, req)]);
+  assert(a.body.ok && b.body.ok, JSON.stringify([a.body, b.body]).slice(0, 300));
+  assertEquals(await credits(att) - c0, 2, "ai.credits.swimlane_create, once");
+});
+
 Deno.test("api: on the member's own key nothing is counted and Lawfecta's key is not used", async () => {
   try {
     await pool.query("update feature_switches set state = 'everyone' where key = 'byok'");
@@ -344,7 +392,7 @@ Deno.test("api: on the member's own key nothing is counted and Lawfecta's key is
     assertEquals((await call("GET", "/documents/swimlane/info", att.token)).body.own_key, true);
     swimAnswer = JSON.stringify({ reply: "Drawn.", chart: CHART });
     const c0 = await credits(att);
-    const r = (await swim(att, { id: WF, mode: "create", attempt: 1 })).body;
+    const r = (await swim(att, { id: WF, mode: "create" })).body;
     assertEquals([r.ok, r.source, r.credits, await credits(att) - c0], [true, "own", 0, 0], JSON.stringify(r).slice(0, 200));
     assertEquals(sent.at(-1)!.key, OWN_KEY);
   } finally {
@@ -382,6 +430,130 @@ Deno.test("api: the chart survives a save, shows in the HTML, Word and Markdown 
     const after = (await call("GET", "/playbooks/get?id=" + WF, att.token)).body.body.swimlane;
     assert(!JSON.stringify(after).includes("hunter2xyz"), "a password typed in a box is not kept: " + JSON.stringify(after.boxes[0]));
   } else assert(["sensitive_data", "looks_like_client_info"].includes(sv3.reason), JSON.stringify(sv3));
+});
+
+const getWf = async () => (await call("GET", "/playbooks/get?id=" + WF, att.token)).body;
+const saveWf = (body: unknown, base: number) => call("POST", "/playbooks/save", att.token, { id: WF, base_version: base, body }).then((r) => r.body);
+const workWf = (body: unknown, base: number) => call("POST", "/playbooks/working", att.token, { id: WF, base_version: base, body }).then((r) => r.body);
+
+// Fix (AI review of step 126, payments 1): the settings were only kept by the page; a save took any chart up to the hard
+// ceilings, and a chat change cut a chart over the settings without a word
+Deno.test("api: a chart over the swimlane settings is refused on save, on the working copy and in a chat change, never cut", async () => {
+  try {
+    let now = await getWf();
+    const v = now.playbook.version;
+    await setTo("swimlane.max_lanes", 2);
+    const sv = await saveWf({ ...now.body, swimlane: AI_CHART }, v);
+    assertEquals([sv.ok, sv.reason, sv.limit, sv.most], [false, "swimlane_too_big", "lanes", 2], JSON.stringify(sv).slice(0, 300));
+    const wk = await workWf({ ...now.body, swimlane: AI_CHART }, v);
+    assertEquals([wk.ok, wk.reason, wk.limit], [false, "swimlane_too_big", "lanes"], JSON.stringify(wk).slice(0, 300));
+    now = await getWf();
+    assertEquals([now.playbook.version, now.body.swimlane.lanes.length, now.working?.body?.swimlane?.lanes?.length ?? 0 <= 2], [v, 2, true], "nothing over the limit was kept");
+    const n0 = sent.length, c0 = await credits(att);
+    swimAnswer = JSON.stringify({ reply: "Done.", chart: CHART });
+    const ch = (await swim(att, { id: WF, mode: "change", chart: AI_CHART, message: "Rename the paralegal lane" })).body;
+    assertEquals([ch.ok, ch.reason, ch.limit, ch.most], [false, "swimlane_too_big", "lanes", 2], "a chat change refuses it instead of cutting the third lane: " + JSON.stringify(ch).slice(0, 200));
+    assertEquals([sent.length - n0, await credits(att) - c0], [0, 0], "Dela AI was not asked and nothing was charged");
+    await setTo("swimlane.max_lanes", 12);
+    // Each of the other settings
+    const fresh = { ...CHART, boxes: CHART.boxes.map((b) => ({ ...b, text: b.text + " now" })) };
+    for (const [key, val, limit] of [["swimlane.max_stages", 2, "stages"], ["swimlane.max_boxes", 3, "boxes"], ["swimlane.max_arrows", 2, "arrows"], ["swimlane.box_chars", 12, "box_chars"]] as const) {
+      await setTo(key, val);
+      const r = await saveWf({ ...now.body, swimlane: fresh }, v);
+      assertEquals([r.ok, r.reason, r.limit, r.most], [false, "swimlane_too_big", limit, val], key + ": " + JSON.stringify(r).slice(0, 200));
+      const c = (await swim(att, { id: WF, mode: "change", chart: fresh, message: "Tidy it" })).body;
+      assertEquals([c.reason, c.limit], ["swimlane_too_big", limit], key + " in a chat change");
+      await setTo(key, ({ "swimlane.max_stages": 20, "swimlane.max_boxes": 80, "swimlane.max_arrows": 120, "swimlane.box_chars": 120 } as Record<string, number>)[key]);
+    }
+    assertEquals(sent.length - n0, 0);
+    // Within the settings it saves; a chart already saved that a lowered setting now goes over does not block saving the rest
+    const ok = await saveWf({ ...now.body, swimlane: fresh }, v);
+    assertEquals(ok.ok, true, JSON.stringify(ok).slice(0, 300));
+    now = await getWf();
+    await setTo("swimlane.max_lanes", 1);
+    const rest = await saveWf({ ...now.body, end_point: "The letter is signed and filed." }, now.playbook.version);
+    assertEquals(rest.ok, true, "the unchanged chart is not a change: " + JSON.stringify(rest).slice(0, 300));
+    assertEquals((await getWf()).body.swimlane.lanes.length, 2);
+  } finally {
+    for (const [key, val] of [["swimlane.max_lanes", 12], ["swimlane.max_stages", 20], ["swimlane.max_boxes", 80], ["swimlane.max_arrows", 120], ["swimlane.box_chars", 120]] as const) await setTo(key, val);
+  }
+});
+
+// Fix (AI review of step 126, security 2): a save kept a chart whether or not the swimlane_editor switch reached the person
+Deno.test("api: with the switch off for the person saving, a save keeps the chart the document had and stores no new one", async () => {
+  let now = await getWf();
+  const had = now.body.swimlane;
+  assert(had?.boxes?.length, "a chart is saved");
+  await pool.query("update feature_switches set state = 'off' where key = 'swimlane_editor'");
+  try {
+    const sv = await saveWf({ ...now.body, swimlane: { ...CHART, made_by: "you" }, purpose: "Saved with the switch off." }, now.playbook.version);
+    assertEquals(sv.ok, true, JSON.stringify(sv).slice(0, 300));
+    now = await getWf();
+    assertEquals([now.body.swimlane, now.body.purpose], [had, "Saved with the switch off."], "a changed chart is not stored; the rest is");
+    const wk = await workWf({ ...now.body, swimlane: AI_CHART }, now.playbook.version);
+    assertEquals([wk.ok, wk.cleared], [true, true], "the working copy holds nothing new: " + JSON.stringify(wk).slice(0, 200));
+    const gone = await saveWf({ ...now.body, swimlane: null, end_point: "Signed." }, now.playbook.version);
+    assertEquals(gone.ok, true);
+    now = await getWf();
+    assertEquals([now.body.swimlane, now.body.end_point], [had, "Signed."], "nor is a removal");
+    // A Workflow with no chart gets none
+    const draw = (await call("GET", "/playbooks/get?id=" + SOP, att.token)).body;
+    assertEquals(draw.body.type, "sop");
+  } finally {
+    await pool.query("update feature_switches set state = 'everyone' where key = 'swimlane_editor'");
+  }
+});
+
+// Fix (AI review of step 126, tests 3 and privacy 2): a body with no "swimlane" key (an older page, a rollback) wiped the chart
+Deno.test("api: a save with no swimlane key keeps the chart; swimlane null removes it", async () => {
+  let now = await getWf();
+  const had = now.body.swimlane;
+  assert(had?.boxes?.length);
+  const { swimlane: _gone, ...noKey } = now.body;
+  const sv = await saveWf({ ...noKey, end_point: "Saved from an older page." }, now.playbook.version);
+  assertEquals(sv.ok, true, JSON.stringify(sv).slice(0, 300));
+  now = await getWf();
+  assertEquals([now.body.swimlane, now.body.end_point], [had, "Saved from an older page."], "the chart is kept");
+  const { swimlane: _g2, ...noKey2 } = now.body;
+  const wk = await workWf(noKey2, now.playbook.version);
+  assertEquals([wk.ok, wk.cleared], [true, true], "a working copy without the key says what the saved version says");
+  const del = await saveWf({ ...now.body, swimlane: null }, now.playbook.version);
+  assertEquals(del.ok, true);
+  now = await getWf();
+  assertEquals(now.body.swimlane ?? null, null, "null removes the chart (the page's Delete)");
+  assert(now.changes.some((c: { what: string }) => c.what.includes("Swimlane chart")), "the change list says so");
+  // Put it back for what follows
+  assertEquals((await saveWf({ ...now.body, swimlane: had }, now.playbook.version)).ok, true);
+});
+
+// Tests review 7: a freelancer who runs an agency is a client of their agency's Library (client(ctx)); this pins down
+// what the chart routes do for them today
+Deno.test("api: a freelancer who runs an agency, on a Workflow in the agency's own Library", async () => {
+  const hiring = (await one("select state from feature_switches where key = 'agency_hiring'")).state;
+  await pool.query("update feature_switches set state = 'everyone' where key = 'agency_hiring'");
+  try {
+    const ag = await member(4, "fl_business", "Agnes Agency");
+    const agency = (await one("insert into organizations (kind, name, owner_person_id) values ('agency', 'Swimlane Agency LLC', $1) returning id", [ag.id])).id;
+    const fs = (await one("select dela_doc_firm_save_side($1, 'freelancer', $2::jsonb) r", [ag.id, JSON.stringify({ size: "solo", practice_areas: ["Marketing"], jurisdictions: "Texas", roles: [{ name: "Owner", kind: "staff" }, { name: "Writer", kind: "staff" }], systems: {} })])).r;
+    assertEquals(fs.ok, true, JSON.stringify(fs));
+    draftAnswer = { document: { type: "workflow", title: "Client project delivery", lifecycle: "OPS", owner_role: "Owner", process_owner_role: "Owner", start_point: "A signed order", end_point: "Delivered",
+      roles: ["Owner", "Writer"], steps: [{ stage: "Brief", text: "Read the brief.", role: "Writer", raci: { Writer: "R", Owner: "A" } }, { stage: "Deliver", text: "Send the work.", role: "Owner", raci: { Owner: "R,A" } }] }, questions: [], notices: [] };
+    const d = (await call("POST", "/documents/draft", ag.token, { org_id: agency, type: "workflow", request_id: "sw-ag-" + RUN, answers: { name: "Client project delivery", trigger: "x", done: "y", roles: ["Owner"], systems: [], timing: "1 week", attorney_steps: "none", problems: "none" } })).body;
+    assertEquals(d.ok, true, JSON.stringify(d).slice(0, 300));
+    const fl0 = Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'freelancer', 'ai.runs'))", [ag.id])).n);
+    const info = await call("GET", "/documents/swimlane/info", ag.token);
+    assertEquals([info.status, info.body.ok, info.body.on], [200, true, true], "the agency owner is a client of its Library: " + JSON.stringify(info.body).slice(0, 200));
+    swimAnswer = JSON.stringify({ reply: "Drawn.", chart: { ...CHART, lanes: [{ id: "l1", name: "Writer" }, { id: "l2", name: "Owner" }] } });
+    const r = (await swim(ag, { id: d.id, mode: "create" })).body;
+    assertEquals([r.ok, r.source, r.credits], [true, "lawfecta", 2], JSON.stringify(r).slice(0, 300));
+    const fl1 = Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'freelancer', 'ai.runs'))", [ag.id])).n);
+    assertEquals(fl1 - fl0, 2, "the Dela AI actions of the freelancer side (the agency's own plan)");
+    // A freelancer outside the agency is refused, as before
+    assertEquals((await swim(fl, { id: d.id, mode: "create" })).status, 403);
+  } finally {
+    await pool.query("update organizations set kind = 'firm', status = 'closed' where kind = 'agency' and name = 'Swimlane Agency LLC'");
+    await pool.query("update feature_switches set state = $1 where key = 'agency_hiring'", [hiring]);
+  }
 });
 
 Deno.test("teardown", async () => {
