@@ -2313,6 +2313,10 @@
     }).catch(function () { chat.id = null; chat.messages = []; drawChat(); });
   }
 
+  // The Dela AI actions left, read again and shown by the message box (after an answer, and after a search that used one)
+  function creditsRefresh() {
+    api.get("/ai").then(function (x) { if (x) { chat.ai = x; var cl = app.querySelector("#chat-credits"); if (cl) cl.textContent = creditsLine(); } }).catch(function () { /* the next page load shows it */ });
+  }
   function creditsLine() {
     var ai = chat.ai || {};
     if (ai.mode === "own_key") {
@@ -2751,7 +2755,7 @@
           my.busy = true; findBtn.disabled = true; findBtn.lastChild.textContent = "Searching..."; say("Dela AI is searching the web for " + name + "'s help center. This can take a minute.");
           api.post("/tools/find", { name: name, request_id: my.req }).then(function (r) {
             my.busy = false;
-            if (r && r.ok) { my.req = null; my.started = true; my.msg = ""; dw.toolsPolls = 0; usageSoon(); dwToolsLoad(true); return; }
+            if (r && r.ok) { my.req = null; my.started = true; my.msg = ""; dw.toolsPolls = 0; usageSoon(); creditsRefresh(); dwToolsLoad(true); return; }
             var why = (r || {}).reason;
             if (why !== "in_progress") my.req = null;
             if (why === "already_known" || why === "reading_now") { my.started = true; my.msg = ""; dwToolsLoad(true); return; }
@@ -3103,7 +3107,7 @@
           return h("li", { class: ok ? "ok" : na ? "na" : "todo" }, h("span", { class: "dw-build-m", "aria-hidden": "true", text: ok ? "\u2713" : na ? "\u2013" : "\u25CB" }), h("span", { text: p[1] }), h("span", { class: "dw-build-s", text: ok ? "Dela AI has this" : na ? "Does not apply" : "Not yet" }));
         })),
         (build.rules || []).length ? h("div", { class: "dw-build-open", id: "dw-build-rules" }, h("b", { class: "small", text: "Rules to keep in mind" }),
-          h("ul", { class: "dw-build-rl" }, build.rules.map(function (r) { var st = RULE_ST[r.status] || RULE_ST.verify; return h("li", null, h("span", { text: r.text }), h("span", { class: "badge " + st[1], text: st[0] })); })),
+          h("ul", { class: "dw-build-rl" }, build.rules.map(function (r) { var st = RULE_ST[r.status] || RULE_ST.verify; return h("li", null, h("span", { text: r.text }), /^https:\/\/[^\s"'<>]+$/.test(r.source || "") ? h("a", { class: "small", href: r.source, target: "_blank", rel: "noopener noreferrer", text: "Source" }) : null, h("span", { class: "badge " + st[1], text: st[0] })); })),
           h("p", { class: "small muted", style: "margin:4px 0 0", text: "A confirmed rule is written into the step it governs. A rule to verify is marked \"Attorney to verify\" in the draft. Dela AI does not decide which rules apply." })) : null,
         (build.open || []).length ? h("div", { class: "dw-build-open", id: "dw-build-open" }, h("b", { class: "small", text: "Still to confirm" }),
           h("ul", null, build.open.map(function (o) { return h("li", { text: o }); })),
@@ -4488,7 +4492,7 @@
       // ChatGPT check 12 (2026-11-19): the DELA actions left stayed at the old number until the page was left. After an
       // answer the count is read again: in the line under the heading, in the sidebar meter (step 109), and in the old
       // layout's line at the foot of the page.
-      api.get("/ai").then(function (x) { if (x) { chat.ai = x; var cl = app.querySelector("#chat-credits"); if (cl) cl.textContent = creditsLine(); } }).catch(function () { /* the next page load shows it */ });
+      creditsRefresh();
       loadUsage(true).then(function (u) { paintUsage(u); var mt = app.querySelector(".usage-meter a"); if (mt && u && u.actions && u.actions.limit !== null) mt.textContent = "Dela AI actions: " + u.actions.used + " of " + u.actions.limit + " this month";
         var bn = app.querySelector(".usage-banner .grow"); if (bn && u && u.actions && u.actions.limit) bn.textContent = bn.textContent.split("You've used ").map(function (part, i) { return i && part.indexOf(" Dela AI actions this month.") > 0 && part.indexOf(" Dela AI actions this month.") < 24 ? u.actions.used + " of " + u.actions.limit + part.slice(part.indexOf(" Dela AI actions this month.")) : part; }).join("You've used "); });
       chat.pending = null;

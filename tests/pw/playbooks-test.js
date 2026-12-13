@@ -690,6 +690,20 @@ async function makeMember(bd, side, plan) {
       for (let i = 0; i < 40 && !/No Dela AI action was used|could not find/.test(await dela(s.page).locator("#dw-tools").innerText()); i++) await s.page.waitForTimeout(500);
       ok(/No Dela AI action was used/.test(await dela(s.page).locator("#dw-tools").innerText()) && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used122,
         "a search that finds nothing says so and uses no Dela AI action: " + (await dela(s.page).locator("#dw-tool-1").innerText()).replace(/\s+/g, " "));
+      // Step 122 fix (ChatGPT check of 2026-12-13, step 18): after a search that used an action, the count by the
+      // message box stayed at the old number. The page now reads the actions left again when a find ends well.
+      {
+        let aiReads = 0;
+        const seen = (req) => { if (req.method() === "GET" && /\/ai$/.test(new URL(req.url()).pathname)) aiReads++; };
+        const found = (route) => route.fulfill({ json: { ok: true, tool_id: "00000000-0000-4000-8000-000000000122", help_url: "https://help.example.com/", state: "reading", charged: 1, source: "lawfecta" } });
+        await s.page.route("**/tools/find", found);
+        s.page.on("request", seen);
+        await dela(s.page).locator("#dw-tool-find-0").click();
+        for (let i = 0; i < 30 && aiReads === 0; i++) await s.page.waitForTimeout(200);
+        s.page.off("request", seen);
+        await s.page.unroute("**/tools/find", found);
+        ok(aiReads > 0 && await dela(s.page).locator("#chat-credits").count() === 1, "after a find that used an action, the Dela AI actions left by the message box are read again");
+      }
       // Step 122b: the card says which kind of work Dela AI is focused on, and the attorney can change it
       const focus122 = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
       ok(focus122.startsWith("Focus: not chosen yet Choose") && focus122.includes("Dela AI uses Lawfecta's guidance for this kind of work only."), "the card shows the focus, here none yet, with \"Choose\": " + focus122);
@@ -765,8 +779,17 @@ async function makeMember(bd, side, plan) {
       // AI review of step 119f: a limit of 0 means "no limit", so the playbook is written
       const noCap = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 0; j.playbooks.used = 5; } await route.fulfill({ response: r, json: j }); };
       await s.page.route("**/usage", noCap);
+      // Step 122 fix (the check's step 24 could not run: plan limit): what the draft is asked to write carries the
+      // open points and the rules, marked so that nothing is guessed
+      let draft122 = "";
+      const grab122 = (req) => { if (req.method() === "POST" && req.url().includes("/documents/draft")) draft122 = req.postData() || ""; };
+      s.page.on("request", grab122);
       await dela(s.page).locator("#dw-build-go").dblclick();
       for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === n0; i++) await s.page.waitForTimeout(500);
+      s.page.off("request", grab122);
+      ok(draft122.includes("[To confirm: the point]") && draft122.includes("where the closing letter template is saved") && draft122.includes("[Attorney to verify: the rule]") && draft122.includes("state rule on keeping closed files")
+        && draft122.includes("Rules the attorney confirmed for this work") && draft122.includes("the attorney signs the closing letter"),
+        "the draft request carries the open points as \"To confirm\", the unconfirmed rule as \"Attorney to verify\" and the confirmed rule to build in");
       await waitFor(s.page, "Closing a matter", 30000);
       await s.page.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#dw-build"), null, { timeout: 15000 });
       await s.page.unroute("**/usage", noCap);

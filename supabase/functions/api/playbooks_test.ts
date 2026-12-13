@@ -1,7 +1,7 @@
 // Step 2 API tests: build a playbook with the AI, fill it in, chat changes as suggestions, comments, exports, team, Scribe import.
 // The real handler and the local test database, with an OpenAI stand-in. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/playbooks_test.ts
-import { BUILD_PARTS, BUILD_QUESTIONS, BUILD_RULES, NOW_REPLY, readBuild, settleBuild, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
+import { BUILD_PARTS, BUILD_QUESTIONS, BUILD_RULES, NOW_REPLY, readBuild, settleBuild, sideTopic, steadyBuild, wantsNow, wantsPlaybook } from "./lib/ai/ask.ts";
 import { keepUnshown, sameDoc, sectionNames } from "./lib/documents/model.ts";
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
@@ -60,6 +60,13 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
       // The second answer of the check: parts are missing, two things "to check" are named, and nothing is asked
       if (user.includes("fewer parts")) return Response.json({ model: body.model, choices: [{ message: { content: "The attorney approves the letter.\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, attorney | NA: timing, done | OFFER: none | READY: no\nQUESTION: What goes wrong today?" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       if (user.includes("still checking")) return Response.json({ model: body.model, choices: [{ message: { content: "I can build this now. I would still check the deadlines and what goes wrong today.\n\nPLAYBOOK: Client intake | sop | HAVE: trigger, steps, roles, tools, attorney | NA: done | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      // Step 122 fix (ChatGPT check of 2026-12-13): answers shaped like the real model's. It words the state rule
+      // anew in each answer, confirms it on a new line, and a side question renames the playbook.
+      const pb = (title: string, rules: string, text = "Noted.") => Response.json({ model: body.model, choices: [{ message: { content: text + "\n\nPLAYBOOK: " + title + " | sop | HAVE: trigger, steps | NA: none | OFFER: none | MODE: now | TOOLS: none | OPEN: none | RULES: " + rules + " | READY: no\nQUESTION: Who sends it?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+      if (user.includes("fix122 start")) return pb("Sending the mailings", "verify: S1; verify: a person reviews every AI result before use");
+      if (user.includes("fix122 yes")) return pb("Sending the mailings", "confirmed: California AI oversight rule applies; verify: a person reviews each AI result before it is used");
+      if (user.includes("fix122 side")) return pb("Closed client files retention", "verify: S1; verify: file retention period for closed files");
+      if (user.includes("fix122 drift")) return pb("Sending the mailings", "confirmed: S1");
       // Step 118a: building a playbook. The answer says what DELA has so far in one PLAYBOOK line.
       if (user.includes("write down how we")) return Response.json({ model: body.model, choices: [{ message: { content: "You close a matter by checking the trust balance, then you send the closing letter.\n\nPLAYBOOK: Closing a matter | SOP | HAVE: trigger, Steps, made up, tools | OFFER: record, screenshots, fax\nPLAYBOOK: A second line | sop | HAVE: done\nQUESTION: Who sends the closing letter?\nCHOICES: The paralegal | The attorney" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
       if (user.includes("that covers it")) return Response.json({ model: body.model, choices: [{ message: { content: "I have what a complete playbook needs. Click \"Generate playbook now\".\n\nPLAYBOOK: Closing a matter | sop | HAVE: trigger, steps, roles, tools, timing, attorney, done, problems | OFFER: none" } }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
@@ -757,7 +764,26 @@ Deno.test("step 122a: what the member is doing, the tools they named and the ope
   const ru = readBuild("PLAYBOOK: Ads | sop | HAVE: none | RULES: Confirmed: attorney approves every ad; verify: CA rule on AI use in research; maybe: something; na: court deadlines; confirmed: | READY: no").build!;
   assertEquals(ru.rules, [{ status: "confirmed", text: "attorney approves every ad" }, { status: "verify", text: "CA rule on AI use in research" }, { status: "na", text: "court deadlines" }]);
   const kept = steadyBuild({ rules: [{ status: "verify", text: "Attorney approves every ad" }, { status: "verify", text: "No guarantees in ads" }, { status: "made up", text: "x" }] }, ru);
-  assertEquals(kept.rules.map((r) => r.status + ":" + r.text), ["confirmed:attorney approves every ad", "verify:CA rule on AI use in research", "na:court deadlines", "verify:No guarantees in ads"], "a rule stays once raised, and the newest word on it wins");
+  assertEquals(kept.rules.map((r) => r.status + ":" + r.text), ["confirmed:Attorney approves every ad", "verify:No guarantees in ads", "verify:CA rule on AI use in research", "na:court deadlines"], "a rule stays once raised, in its place and with its first words, and the newest word on it wins");
+  // Step 122 fix (ChatGPT check of 2026-12-13, step 13): the real AI reworded the state rule in each answer and its
+  // "confirmed" landed on a new line. A team rule has a code; the card keeps one line for it, with the team's words.
+  const codes = [{ code: "S1", id: "r1", state: "California", topic: "AI use", requirement: "A named person reviews every AI result before it is used, and the playbook records who checked and when.", source_url: "https://www.calbar.ca.gov" }];
+  const line = (rules: string) => readBuild("PLAYBOOK: Newsletter | sop | HAVE: steps | RULES: " + rules + " | READY: no").build!;
+  const first = steadyBuild(null, line("verify: S1; verify: a named person reviews every AI result before use; verify: named reviewer checks each AI result and records who checked"), codes);
+  assertEquals(first.rules.map((r) => [r.status, r.code ?? "", r.source ?? ""]), [["verify", "S1", "https://www.calbar.ca.gov"]], "three wordings of the team's rule are one line: " + JSON.stringify(first.rules));
+  assert(first.rules[0].text.startsWith("AI use: A named person reviews every AI result"), first.rules[0].text);
+  const yes = steadyBuild(first, line("confirmed: California AI use rule applies; verify: a named person reviews every AI result before it is used"), codes);
+  assertEquals(yes.rules.map((r) => [r.status, r.code ?? ""]), [["confirmed", "S1"]], "the confirmation lands on the rule itself");
+  assertEquals(yes.rules.length, 1, "the confirmation adds no line: " + JSON.stringify(yes.rules));
+  const yes2 = steadyBuild(first, line("confirmed: S1"), codes);
+  assertEquals([yes2.rules.length, yes2.rules[0].status, yes2.rules[0].code], [1, "confirmed", "S1"], "confirmed by its code");
+  const yes3 = steadyBuild(first, line("confirmed: California AI use rule applies"), codes);
+  assertEquals([yes3.rules.length, yes3.rules[0].status, yes3.rules[0].code], [1, "confirmed", "S1"], "\"the California rule applies\" confirms the team's rule itself");
+  // The member's own rules: two wordings of one rule are one line with its first words; a different rule is its own line
+  const own = steadyBuild({ rules: [{ status: "verify", text: "Attorney approves every newsletter before sending" }] }, line("confirmed: the attorney approves each newsletter before it is sent; verify: no client testimonials without written consent; verify: S9"), codes);
+  assertEquals(own.rules.map((r) => r.status + ":" + r.text), ["confirmed:Attorney approves every newsletter before sending", "verify:no client testimonials without written consent"], "a code this chat never had is not a rule");
+  // A side question is another subject: its title shares no word with the chat's title
+  assertEquals([sideTopic("Sending the marketing newsletter", "Closed client files retention"), sideTopic("Marketing newsletter", "Monthly newsletter sending"), sideTopic("", "Anything")], [true, false, false]);
   assert(BUILD_RULES.includes("Within your first three questions, ask once whether there are legal, ethical, court, client or firm rules") && BUILD_RULES.includes("Never say on your own authority that a rule applies"));
   // The rules tell Dela AI how to interview, and never to invent
   for (const w of ["how the firm does it today", "Not sure", "Skip for now", "Show me an example", "Here is what I have:", "Still to confirm:", "Never invent a screen", "Never state a legal deadline", "MODE:", "TOOLS:", "OPEN:"]) assert(BUILD_RULES.includes(w), "the rules say: " + w);
@@ -986,6 +1012,52 @@ Deno.test("step 122b: a playbook chat gets the guidance of its own kind of work 
   } finally {
     await pool.query("delete from dela_state_rules where created_by = $1 and topic like 'AI oversight %'", [owner.id]);
     await pool.query("delete from dela_training where created_by = $1 and title in ('Mailings', 'Hiring')", [owner.id]);
+    await pool.query("delete from bd_categories where key = any($1)", [[MK, HR]]);
+    for (const x of sw) await pool.query("update feature_switches set state = $1 where key = $2", [x.state, x.key]);
+  }
+});
+
+Deno.test("step 122 fix (check of 2026-12-13): one line per rule, a confirmation lands on the rule itself, the focus and the title stay", async () => {
+  const R = Date.now() % 1000000, N = 820000 + R, MK = "p" + N, HR = "p" + (N + 1000000), MKN = "Brandwork f" + R, HRN = "Peoplework f" + R;
+  const sw = (await pool.query("select key, state from feature_switches where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')")).rows;
+  try {
+    await pool.query("update feature_switches set state = 'everyone' where key in ('ask_dela_workspace', 'dela_conversation', 'dela_training')");
+    await pool.query("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, sort) values ($1, 'top', $3, $1, null, $5, 9111), ($2, 'top', $4, $2, null, $6, 9112)", [MK, HR, N * 10, N * 10 + 5, MKN, HRN]);
+    await pool.query("insert into dela_training (top_key, title, body, status, created_by, updated_by) values ($1, 'Mailings fix', $3, 'live', $5, $5), ($2, 'Hiring fix', $4, 'live', $5, $5)",
+      [MK, HR, "MARKETING FIX " + R + ": ask who approves the wording before it goes out.", "HR FIX " + R + ": ask which forms a new hire signs.", owner.id]);
+    await pool.query("insert into dela_state_rules (state, topic, top_keys, triggers, requirement, source_url, status, created_by, updated_by) values ('CA', $1, $2, $3, $4, 'https://example.com/ca-fix', 'live', $5, $5)",
+      ["AI oversight fix " + R, [MK], ["AI"], "A person reviews every AI result before it is used, and the playbook records who checked.", owner.id]);
+    const rules = (b: { reply: { meta: { build: { rules: Array<Record<string, string>> } } } }) => b.reply.meta.build.rules;
+
+    const a = await call("POST", "/ai/chat/send", owner.token, { content: "fix122 start: a playbook for our " + MKN + " mailings written with AI. We are a California firm.", request_id: "f122-1-" + R });
+    assertEquals(a.body.ok, true, JSON.stringify(a.body));
+    const sysA = String(sent.at(-1).messages[0].content);
+    assert(sysA.includes("S1. State: California (CA). Topic: AI oversight fix " + R) && sysA.includes("write a state rule by its code only"), "the rule is sent with its code");
+    assertEquals(a.body.reply.meta.rules_sent.map((x: Record<string, string>) => [x.code, x.source_url]), [["S1", "https://example.com/ca-fix"]]);
+    assertEquals(rules(a.body).map((x) => [x.status, x.code ?? "", x.source ?? ""]), [["verify", "S1", "https://example.com/ca-fix"]], "the rule and its rewording are one line: " + JSON.stringify(rules(a.body)));
+    assert(rules(a.body)[0].text.startsWith("AI oversight fix " + R + ": A person reviews every AI result"), "the line carries the team's own words");
+
+    // "Yes, that rule applies": the model writes a new line about it; the card confirms the rule itself
+    const y = await call("POST", "/ai/chat/send", owner.token, { content: "fix122 yes, that rule applies to us.", chat_id: a.body.chat_id, request_id: "f122-2-" + R });
+    assertEquals(rules(y.body).map((x) => [x.status, x.code ?? ""]), [["confirmed", "S1"]], JSON.stringify(rules(y.body)));
+
+    // A side question: the title stays and its rule does not join the card
+    const d = await call("POST", "/ai/chat/send", owner.token, { content: "fix122 side: just tell me the legal deadline for keeping closed client files.", chat_id: a.body.chat_id, request_id: "f122-3-" + R });
+    assertEquals([d.body.reply.meta.build.title, rules(d.body).map((x) => x.status + ":" + (x.code ?? x.text))], ["Sending the mailings", ["confirmed:S1"]], JSON.stringify(d.body.reply.meta.build));
+
+    // The focus Dela AI picked stays, though this message is full of the other kind of work's words
+    const k = await call("POST", "/ai/chat/send", owner.token, { content: "fix122 drift: " + HRN + " " + HRN + " " + HRN + " also matters to us.", chat_id: a.body.chat_id, request_id: "f122-4-" + R });
+    const sysK = String(sent.at(-1).messages[0].content);
+    assert(sysK.includes("MARKETING FIX " + R) && !sysK.includes("HR FIX " + R), "the focus did not drift to the other kind of work");
+    assertEquals([k.body.reply.meta.focus, k.body.reply.meta.focus_chosen], [[{ key: MK, name: MKN }], false]);
+    assert(sysK.includes("S1. State: California"), "the rule keeps its code");
+    // "Change" on the card still moves it
+    const c = await call("POST", "/ai/chat/send", owner.token, { content: "fix122 drift again.", chat_id: a.body.chat_id, focus: [HR], request_id: "f122-5-" + R });
+    assertEquals([c.body.reply.meta.focus, c.body.reply.meta.focus_chosen], [[{ key: HR, name: HRN }], true]);
+    assertEquals(rules(c.body).map((x) => [x.status, x.code ?? ""]), [["confirmed", "S1"]], "a confirmed rule stays when the focus moves");
+  } finally {
+    await pool.query("delete from dela_state_rules where created_by = $1 and topic like 'AI oversight fix %'", [owner.id]);
+    await pool.query("delete from dela_training where created_by = $1 and title in ('Mailings fix', 'Hiring fix')", [owner.id]);
     await pool.query("delete from bd_categories where key = any($1)", [[MK, HR]]);
     for (const x of sw) await pool.query("update feature_switches set state = $1 where key = $2", [x.state, x.key]);
   }

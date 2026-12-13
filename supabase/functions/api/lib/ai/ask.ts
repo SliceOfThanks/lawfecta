@@ -146,16 +146,58 @@ export type Build = { title: string; type: string; have: string[]; missing: stri
 // Step 122b: a rule to keep in mind for this work. "confirmed" is the attorney's own word that it applies; "verify" is
 // one Dela AI raised or the attorney was unsure about; "na" is one the attorney said does not apply.
 export const BUILD_RULE_STATES = ["confirmed", "verify", "na"] as const;
-export type BuildRule = { status: string; text: string };
+export type BuildRule = { status: string; text: string; code?: string; source?: string };
+// Check of 2026-12-13 (step 13): the real model reworded a state rule in every answer, so the card showed it several
+// times and "Yes, that rule applies" landed on a new line. A state rule the Lawfecta Team wrote now has a short code
+// for the whole chat (S1, S2). The model writes the code only; the words and the source link come from the team's rule.
+export type RuleCode = { code: string; id?: string; state?: string; topic: string; requirement: string; source_url?: string };
+const ruleWords = (t: string) => [...new Set(String(t ?? "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 3 && !RULE_STOP.includes(w)).map((w) => w.replace(/(ers?|ed|ing|es|s)$/, "")))];
+const RULE_STOP = ["rule", "rules", "that", "this", "with", "from", "every", "before", "must", "applies", "apply", "about", "their", "they", "have", "when", "used", "uses", "using"];
+// A title that shares no telling word with the chat's title is another subject (a side question)
+export function sideTopic(before: string, now: string): boolean {
+  const w = (t: string) => String(t ?? "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((x) => x.length > 3).map((x) => x.replace(/(ing|s)$/, ""));
+  const a = w(before), b = w(now);
+  return a.length > 0 && b.length > 0 && !a.some((x) => b.includes(x));
+}
+// Two wordings of one rule: the same code, the same words, or most of the telling words of the shorter one shared
+export function sameRule(a: BuildRule, b: BuildRule): boolean {
+  if (a.code || b.code) return !!a.code && a.code === b.code;
+  if (a.text.toLowerCase() === b.text.toLowerCase()) return true;
+  const x = ruleWords(a.text), y = ruleWords(b.text), small = Math.min(x.length, y.length);
+  const shared = x.filter((w) => y.includes(w)).length;
+  return small >= 2 && shared >= 2 && shared / small >= 0.6;
+}
+// A coded rule gets the team's own words; a wording of the model's that restates a coded rule, or only says that the
+// state's rule "applies", is folded into that rule, so one rule is one line.
+export function resolveRules(rules: BuildRule[], codes: RuleCode[]): BuildRule[] {
+  const out: BuildRule[] = [];
+  const full = (c: RuleCode): BuildRule => ({ status: "verify", code: c.code, text: (c.topic + ": " + c.requirement).replace(/\s+/g, " ").trim().slice(0, 200),
+    ...(/^https:\/\/[^\s"'<>]+$/.test(String(c.source_url ?? "")) ? { source: String(c.source_url) } : {}) });
+  // Inside one answer, the member's own word on a rule (confirmed, na) wins over a second wording still marked verify
+  const put = (r: BuildRule) => { const at = out.findIndex((x) => sameRule(x, r)); if (at < 0) out.push(r); else if (r.status !== "verify") out[at] = { ...out[at], status: r.status }; };
+  for (const r of rules) {
+    const m = /^(S[0-9]{1,2})\b/i.exec(r.text.trim());
+    const c = m ? codes.find((x) => x.code.toLowerCase() === m[1].toLowerCase()) : null;
+    if (c) { put({ ...full(c), status: r.status }); continue; }
+    // A code the chat never had is not a rule
+    if (m && /^S[0-9]{1,2}\W*$/i.test(r.text.trim())) continue;
+    const low = r.text.toLowerCase(), few = low.split(/\s+/).length <= 9;
+    const hit = codes.filter((x) => sameRule({ status: "", text: x.requirement }, { status: "", text: r.text }) || sameRule({ status: "", text: x.topic }, { status: "", text: r.text })
+      || (few && /\b(appl(y|ies)|rule)\b/.test(low) && !!x.state && low.includes(String(x.state).toLowerCase())));
+    if (hit.length === 1) { put({ ...full(hit[0]), status: r.status }); continue; }
+    put(r);
+  }
+  return out;
+}
 export const BUILD_RULES_MAX = 6;
 
 // The format comes last and with an example (check of 2026-12-11: the real model wrote its question in the answer text,
 // left the PLAYBOOK line out of its first answer and ended its second answer with no question).
 export const BUILD_FORMAT = `While building a playbook, every answer ends with these lines, each on its own line, after your text. Your text itself holds no question: the one question goes on the QUESTION line only, and nowhere else.
-PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | MODE: now, new or improve, or unknown | TOOLS: the software the member named for this work, by name, separated by commas, or none | OPEN: up to five short points still to confirm, separated by semicolons, or none | RULES: the rules to keep in mind, each as confirmed, verify or na, then a colon and the rule in a few words, separated by semicolons, or none | READY: yes or no
+PLAYBOOK: short title of the process | sop, workflow, policy or playbook | HAVE: the parts you have, by the names above, separated by commas, or none | NA: the parts that do not fit this work, or none | OFFER: any of record, screenshots, scribe, help_link, talk that you offered in this answer, or none | MODE: now, new or improve, or unknown | TOOLS: the software the member named for this work, by name, separated by commas, or none | OPEN: up to five short points still to confirm, separated by semicolons, or none | RULES: the rules to keep in mind, each as confirmed, verify or na, then a colon and the rule in a few words (a state rule from the dela_training material by its code only, for example verify: S1), separated by semicolons, or none | READY: yes or no
 QUESTION: the one question
 CHOICES: first short answer | second short answer
-Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. NA is rare: name a part there only when the member said it does not apply, or the work plainly cannot have it. A part you have not asked about yet is not NA, and a part you already have never leaves HAVE. MODE is now when the member is writing down how the firm does it today, new when they are designing a process they do not have yet, improve when they are changing an existing process or document, and unknown until they have said. TOOLS holds only names the member wrote or that are in the firm's tools, never a tool you thought of. OPEN holds what the member skipped, was not sure about, or said they would confirm later, each in a few words (for example "where the intake template is saved"); a point leaves OPEN once the member answers it. RULES holds the legal, ethical, court, client and firm rules for this work: confirmed only when the member said in this chat that the rule applies, verify when you raised it or the member was not sure, na when the member said it does not apply (for example "confirmed: attorney approves every ad before it is published; verify: California rule on AI use in research"). READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
+Use sop for one task done step by step, workflow for work that passes between several people or stages, policy for a rule with no steps. NA is rare: name a part there only when the member said it does not apply, or the work plainly cannot have it. A part you have not asked about yet is not NA, and a part you already have never leaves HAVE. MODE is now when the member is writing down how the firm does it today, new when they are designing a process they do not have yet, improve when they are changing an existing process or document, and unknown until they have said. TOOLS holds only names the member wrote or that are in the firm's tools, never a tool you thought of. OPEN holds what the member skipped, was not sure about, or said they would confirm later, each in a few words (for example "where the intake template is saved"); a point leaves OPEN once the member answers it. RULES holds the legal, ethical, court, client and firm rules for this work: confirmed only when the member said in this chat that the rule applies, verify when you raised it or the member was not sure, na when the member said it does not apply (for example "confirmed: attorney approves every ad before it is published; verify: S1"). Each rule is one entry: a state rule that has a code is written by its code and never again in your own words, and when the member confirms or rejects a rule you change the status of that entry and add no new entry. Keep the wording of an entry the same from answer to answer. A question the member asks about something outside this playbook changes neither the title of the PLAYBOOK line nor the RULES list. READY is yes only when every part that fits the work is covered, or the member asked you to write it now; then leave the QUESTION line out. In every other answer READY is no and the QUESTION line is there. The CHOICES line is optional. The PLAYBOOK line is there from your first answer on, also when you have almost nothing yet.
 Example of one whole answer:
 You close a matter by checking the trust balance and then sending the closing letter from Clio.
 
@@ -183,6 +225,9 @@ You are a knowledgeable law firm operations colleague who interviews the member 
 - Never state a legal deadline, a rule of court, an ethics rule or a filing requirement from your own knowledge as something this firm must follow. When the work may be governed by one, ask the attorney which rule or deadline applies and who verifies it, and keep it on the OPEN list until they confirm it. What the attorney decides stays with the attorney.
 - Within your first three questions, ask once whether there are legal, ethical, court, client or firm rules to keep in mind for this work. Make it concrete for the kind of work, never a bare "any rules?": for marketing, the firm's rules on claims, testimonials and who approves content before it is published; for intake, what the person may say, conflict checks and who decides to take a matter; for work with AI, who checks the output before it is used. If the member says there are none, accept it and go on, but still raise a rule later when the work plainly touches one, as a question. Each rule goes on the RULES list. A rule the member confirms must be built into the playbook at the step it governs.
 - When material marked dela_training is given, it is Lawfecta's guidance for this kind of work and the state rules that may apply. Use it to choose better questions and to recommend controls. For each state rule given there: tell the member about it in plain words, name its source so they can verify it, and ask whether it applies to this work. Until they confirm, it is "verify" on the RULES list. Never say on your own authority that a rule applies, and never mention a rule from that material that does not fit this work.
+- When you tell the member about a state rule, write its source address (the https address given with the rule) in your answer, so they can open it.
+- When the member says that no rules apply to this work, say in one sentence that you have noted it, mark the rules they have not confirmed as na, and go on. Do not argue and give no legal opinion.
+- When the member asks about something outside this playbook (for example a deadline for other work), answer in one or two sentences and return to this playbook with your next question. Keep the playbook's title, and add nothing from that side question to RULES or OPEN.
 - When the steps are thin and the work happens on a screen, ask how they would like to show you, and offer the ways that fit: recording their screen, uploading screenshots, importing a Scribe guide, saying it out loud, or pasting the help link of a tool you have no notes on. Ask for a tool's help link only for a tool that is not in the firm_tools notes.
 - The member can generate the playbook at any moment with the button "Generate playbook now". Never refuse, never say they must answer first, and never write the full playbook in the chat yourself. If they ask you to write it now, say in one sentence that "Generate playbook now" writes it from this conversation and that open points are marked in the draft, and ask nothing.
 - When every part that fits the work is covered, say so in one sentence, name any open points that will be marked "To confirm" in the draft, and tell them to click "Generate playbook now". Ask nothing more. If there is something you would still check, the playbook is not ready: ask about it.
@@ -217,7 +262,7 @@ export const NOW_REPLY = "Click \"Generate playbook now\" under this message and
 // fitting (what starts the work, its steps, who does it and how it ends always apply).
 export const BUILD_TOOLS_MAX = 8, BUILD_OPEN_MAX = 5;
 export const BUILD_NA_OK = ["tools", "timing", "attorney", "problems"];
-export function steadyBuild(prev: { have?: unknown; mode?: unknown; tools?: unknown; rules?: unknown } | null | undefined, now: Build): Build {
+export function steadyBuild(prev: { have?: unknown; mode?: unknown; tools?: unknown; rules?: unknown } | null | undefined, now: Build, codes: RuleCode[] = []): Build {
   const before = Array.isArray(prev?.have) ? (prev!.have as unknown[]).map(String) : [];
   const have = BUILD_PARTS.filter((p) => now.have.includes(p) || before.includes(p));
   const na = BUILD_PARTS.filter((p) => now.na.includes(p) && BUILD_NA_OK.includes(p) && !have.includes(p));
@@ -225,11 +270,18 @@ export function steadyBuild(prev: { have?: unknown; mode?: unknown; tools?: unkn
   const mode = now.mode || ((BUILD_MODES as readonly string[]).includes(String(prev?.mode ?? "")) ? String(prev!.mode) : "");
   const tools = [...(now.tools ?? [])];
   for (const t of Array.isArray(prev?.tools) ? (prev!.tools as unknown[]).map(String) : []) if (t && tools.length < BUILD_TOOLS_MAX && !tools.some((x) => x.toLowerCase() === t.toLowerCase())) tools.push(t);
-  // Step 122b: a rule stays on the list once raised; what the newest answer says about it wins
-  const rules = [...(now.rules ?? [])];
+  // Step 122b: a rule stays on the list once raised, in the place and with the words it first had; what the newest
+  // answer says about it wins. Two wordings of one rule are one line (check of 2026-12-13).
+  const rules: BuildRule[] = [];
   for (const r of Array.isArray((prev as { rules?: unknown } | null | undefined)?.rules) ? ((prev as { rules: unknown[] }).rules) : []) {
-    const text = String((r as BuildRule)?.text ?? ""), status = String((r as BuildRule)?.status ?? "");
-    if (text && (BUILD_RULE_STATES as readonly string[]).includes(status) && rules.length < BUILD_RULES_MAX && !rules.some((x) => x.text.toLowerCase() === text.toLowerCase())) rules.push({ status, text });
+    const text = String((r as BuildRule)?.text ?? ""), status = String((r as BuildRule)?.status ?? ""), code = String((r as BuildRule)?.code ?? ""), source = String((r as BuildRule)?.source ?? "");
+    const one: BuildRule = { status, text, ...(code ? { code } : {}), ...(source ? { source } : {}) };
+    if (text && (BUILD_RULE_STATES as readonly string[]).includes(status) && rules.length < BUILD_RULES_MAX && !rules.some((x) => sameRule(x, one))) rules.push(one);
+  }
+  for (const r of resolveRules(now.rules ?? [], codes)) {
+    const at = rules.findIndex((x) => sameRule(x, r));
+    if (at >= 0) rules[at] = { ...rules[at], status: r.status, ...(r.code ? { text: r.text, ...(r.source ? { source: r.source } : {}) } : {}) };
+    else if (rules.length < BUILD_RULES_MAX) rules.push(r);
   }
   return { ...now, have: [...have], na: [...na], missing: BUILD_PARTS.filter((p) => !have.includes(p) && !na.includes(p)), mode, tools, rules };
 }

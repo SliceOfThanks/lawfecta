@@ -32,8 +32,24 @@ export type StateRule = {
   id: string; state: string; topic: string; top_keys: string[]; triggers: string[]; requirement: string; source_url: string;
   effective_from?: string | null; effective_until?: string | null; status?: string;
 };
-export type TrainingContext = { text: string; focus: Top[]; rules: Array<{ id: string; state: string; topic: string }>; state_known: boolean; states: string[] };
-export type TrainingOpts = { text: string; firmText: string; forced?: string[]; today?: string };
+// Each rule sent has a short code for the whole chat (S1, S2): Dela AI names the rule by its code on its PLAYBOOK
+// line, and the card shows the team's own words and source for it (check of 2026-12-13).
+export type SentRule = { id: string; state: string; topic: string; code: string; requirement: string; source_url: string };
+export type TrainingContext = { text: string; focus: Top[]; rules: SentRule[]; state_known: boolean; states: string[] };
+export type TrainingOpts = { text: string; firmText: string; forced?: string[]; today?: string; codes?: Array<{ id?: string; code?: string }> };
+// The code each rule has in this chat: the one it had before, or the next free number
+export function ruleCodes(rules: StateRule[], before: Array<{ id?: string; code?: string }> = []): string[] {
+  const had = before.filter((b) => b && typeof b.id === "string" && /^S[0-9]{1,2}$/.test(String(b.code ?? "")));
+  const used = new Set(had.map((b) => String(b.code)));
+  let n = 1;
+  return rules.map((r) => {
+    const old = had.find((b) => b.id === r.id);
+    if (old) return String(old.code);
+    while (used.has("S" + n)) n++;
+    used.add("S" + n);
+    return "S" + n;
+  });
+}
 
 // ---------- words ----------
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -172,11 +188,12 @@ const one = (s: string) => safe(s).replace(/\s+/g, " ");
 
 export const RULE_USE = "How to use a state rule: recommend it to the attorney in plain words, name its source so the attorney can verify it, and ask the attorney to confirm that it applies to the firm. "
   + "Never state on your own authority that a rule applies. Once the attorney confirms a rule, the playbook must contain its requirement at the step it governs. "
-  + "A rule the attorney has not confirmed is listed in the playbook as \"Attorney to verify\", with its source.";
+  + "A rule the attorney has not confirmed is listed in the playbook as \"Attorney to verify\", with its source. "
+  + "Each rule has a code (S1, S2). On your PLAYBOOK line write a state rule by its code only, for example \"verify: S1\", and never add a second entry for the same rule in your own words. When you tell the attorney about a rule, write its source address in your answer.";
 
 // One fenced block: what it is, the focus, the training entries (cut to maxChars together) and the state rules.
 // "" when there is nothing to say.
-export function trainingText(focusNames: string[], entries: TrainingEntry[], rules: StateRule[], maxChars: number): string {
+export function trainingText(focusNames: string[], entries: TrainingEntry[], rules: StateRule[], maxChars: number, codes: string[] = []): string {
   const focus = focusNames.map(one).filter(Boolean);
   if (!focus.length && !rules.length) return "";
   const lines = ["<dela_training>",
@@ -194,7 +211,7 @@ export function trainingText(focusNames: string[], entries: TrainingEntry[], rul
   if (parts.length) lines.push("<training_material>", "What to ask, issues to spot, controls to propose and good practice for the focus categories:", parts.join("\n\n"), "</training_material>");
   if (rules.length) {
     lines.push("<state_rules>");
-    rules.forEach((r, i) => lines.push((i + 1) + ". State: " + stateName(r.state) + (r.state === "US" ? "" : " (" + r.state + ")") + ". Topic: " + one(r.topic) + ". Requirement: " + one(r.requirement) + " Source: " + one(r.source_url)));
+    rules.forEach((r, i) => lines.push((codes[i] || "S" + (i + 1)) + ". State: " + stateName(r.state) + (r.state === "US" ? "" : " (" + r.state + ")") + ". Topic: " + one(r.topic) + ". Requirement: " + one(r.requirement) + " Source: " + one(r.source_url)));
     lines.push("</state_rules>", RULE_USE);
   }
   lines.push("</dela_training>");
@@ -233,9 +250,10 @@ export async function trainingContext(ctx: Rpc, s: { person_id: string }, opts: 
   const states = [...new Set([...statesInList(firmText), ...statesIn(text)])];
   const entries = keys.length ? orderEntries(text, list<TrainingEntry>(await ctx.deps.rpc("dela_training_for", { p_top_keys: keys })), subs) : [];
   const rules = pickRules(list<StateRule>(await ctx.deps.rpc("dela_state_rules_for", { p_states: states, p_top_keys: keys, p_today: today })), { states, topKeys: keys, text, today });
+  const codes = ruleCodes(rules, opts.codes ?? []);
   const focus = keys.map((k) => tops.find((t) => t.key === k)).filter((t): t is Top => !!t).map((t) => ({ key: t.key, name: t.name }));
   return {
-    text: trainingText(focus.map((f) => f.name), entries, rules, Number(load.max_chars) || 0),
-    focus, rules: rules.map((r) => ({ id: r.id, state: r.state, topic: r.topic })), state_known: states.length > 0, states,
+    text: trainingText(focus.map((f) => f.name), entries, rules, Number(load.max_chars) || 0, codes),
+    focus, rules: rules.map((r, i) => ({ id: r.id, state: r.state, topic: r.topic, code: codes[i], requirement: one(r.requirement).slice(0, 400), source_url: one(r.source_url).slice(0, 300) })), state_known: states.length > 0, states,
   };
 }

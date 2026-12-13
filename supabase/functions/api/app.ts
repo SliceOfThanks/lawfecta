@@ -30,7 +30,7 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, readPlan, settleBuild, steadyBuild, stepsIndex, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -68,7 +68,8 @@ import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
-import { entryInput, inputText, ruleInput, trainingContext } from "./lib/ai/training.ts";
+import { entryInput, inputText, ruleInput, stateName, trainingContext } from "./lib/ai/training.ts";
+const stateWord = (code: string) => (code === "US" || !code ? "" : stateName(code));
 
 export const VERSION = "api-0.9.0";
 
@@ -862,11 +863,22 @@ async function aiSend(ctx: Ctx) {
     // apply. Only the categories in focus are sent. A focus the member chose stays for the rest of the chat.
     const focusKeys = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x)).filter((x) => /^p[0-9]{1,9}$/.test(x)).slice(0, 4);
     const chosen = focusKeys(ctx.body.focus);
-    const forced = chosen.length ? chosen : prevFocus?.focus_chosen === true ? focusKeys(((prevFocus.focus ?? []) as Array<Record<string, any>>).map((x) => x?.key)) : [];
+    // Check of 2026-12-13: the focus drifted from marketing to intake inside one chat. The focus a chat has stays,
+    // whether Dela AI picked it or the member chose it; only "Change" on the card moves it.
+    const forced = chosen.length ? chosen : focusKeys(((prevFocus?.focus ?? []) as Array<Record<string, any>>).map((x) => x?.key));
+    const focusChosen = chosen.length > 0 || prevFocus?.focus_chosen === true;
+    // The state rules this chat has been given so far, each with its code (S1, S2) and the team's own words
+    const ruleCodesBefore = (() => {
+      const out: Array<Record<string, any>> = [];
+      for (const m of prevMetas) for (const r of Array.isArray(m.rules_sent) ? m.rules_sent as Array<Record<string, any>> : []) {
+        if (r && typeof r.id === "string" && /^S[0-9]{1,2}$/.test(String(r.code ?? "")) && !out.some((x) => x.id === r.id)) out.push(r);
+      }
+      return out;
+    })();
     const training = talk && s.side === "attorney" ? await (async () => {
       const firm = await docFirm(ctx, s).catch(() => null);
       return await trainingContext(ctx, s, { text: [...history.filter((m) => m.role === "user").map((m) => String(m.content ?? "")), content].join("\n").slice(-12000),
-        firmText: firm?.saved ? String(firm.facts.jurisdictions ?? "") : "", forced });
+        firmText: firm?.saved ? String(firm.facts.jurisdictions ?? "") : "", forced, codes: ruleCodesBefore });
     })().catch((e) => { console.error("training", String(e).slice(0, 200)); return null; }) : null;
     const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
       + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
@@ -906,7 +918,15 @@ async function aiSend(ctx: Ctx) {
     let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
     // While building, the answer ends with exactly one question (or none, when the playbook is ready)
     // The card stays steady: a part Dela AI had earlier in this chat is kept (check of 2026-12-12)
-    const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build) : null) : null;
+    const allCodes = [...ruleCodesBefore, ...(training?.rules ?? []).filter((r) => !ruleCodesBefore.some((x) => x.id === r.id))]
+      .map((r) => ({ code: String(r.code), id: String(r.id), state: stateWord(String(r.state ?? "")), topic: String(r.topic ?? ""), requirement: String(r.requirement ?? ""), source_url: String(r.source_url ?? "") }));
+    // Check of 2026-12-13: a side question ("just tell me the deadline for closed files") renamed the playbook and
+    // left its rule on the card. A title with no word in common with the chat's title is a side question unless the
+    // member asked to rename: the title stays, and that answer adds no rule and no open point.
+    if (talk && !now && built.build && prevBuild?.title && sideTopic(String(prevBuild.title), built.build.title) && !/\b(rename|retitle|call it|name it|new playbook|different playbook|another playbook|title)\b/i.test(content)) {
+      built.build = { ...built.build, title: String(prevBuild.title), type: String(prevBuild.type ?? built.build.type), rules: [], open: Array.isArray(prevBuild.open) ? prevBuild.open.map(String) : [] };
+    }
+    const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build, allCodes) : null) : null;
     if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
     const build = steady;
@@ -921,7 +941,7 @@ async function aiSend(ctx: Ctx) {
     // Pointing at the button made no AI call, so it is never charged
     if (now && k.reservation) free = true;
     const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}),
-      ...((build || prevFocus) && training ? { focus: training.focus, focus_chosen: forced.length > 0, rules_sent: training.rules, state_known: training.state_known } : {}) } : {};
+      ...((build || prevFocus) && training ? { focus: training.focus, focus_chosen: focusChosen, rules_sent: training.rules, state_known: training.state_known } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,

@@ -23,6 +23,27 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-13 · Version step 122 fixes · Rules on the playbook card stay on one line, and Dela AI keeps to your subject
+For: attorneys
+Where: Live (www.lawfecta.co). The first three fixes are on for every attorney. The last three are on for the Lawfecta Team only, with "Focus", the state rules and "Find it for me".
+
+Summary: Fixes found by the first live check of the guided playbook conversation in Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+
+What changed:
+- One line per rule. In the card "Your playbook so far", under "Rules to keep in mind", a rule now stays on one line with the same words for the whole chat. Before, Dela AI could word the same rule a little differently in each answer, and the card showed it two or three times. Why it helps: you see each rule once, with one label.
+- Your answer lands on the right rule. When you tell Dela AI that a rule applies, the label on that rule changes from "Attorney to verify" to "Confirmed by you". Before, your answer could show as a new line while the rule itself still read "Attorney to verify".
+- A side question no longer changes your playbook. If you ask about something else in the middle of the conversation, Dela AI answers briefly and returns to your playbook. The playbook keeps its title, and nothing from the side question is added to "Rules to keep in mind" or "Still to confirm". To rename the playbook, say so, for example "call it Monthly newsletter".
+- When you say that no rules apply, Dela AI says it has noted it and moves on.
+- For the Lawfecta Team only for now: a state rule recommended by Dela AI shows a "Source" link next to it on the card, and Dela AI writes the source address in its answer.
+- For the Lawfecta Team only for now: "Focus" stays on the kind of work the chat started with. It changes only when you click "Change" next to it.
+- For the Lawfecta Team only for now: after "Find it for me" uses a Dela AI action, the count of actions left by the message box updates at once.
+
+Things to know:
+- Dela AI still does not decide which rules apply. It recommends, you confirm.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (no change to the article).
+
 ## 2026-12-13 · Version step 122 · Dela AI guides you through a playbook with better questions, and shows each question on its own card
 For: attorneys
 Where: Live (www.lawfecta.co). The first three changes below are on for every attorney. The last two are on for the Lawfecta Team only, for testing, and come to members after that.
