@@ -20624,7 +20624,7 @@
       wrap.appendChild(h("div", { class: "sl-bar", id: "sl-tools", role: "toolbar", "aria-label": "Chart tools" }, B.addLane, B.addStage, B.addBox, B.addDec, B.connect, h("span", { class: "sl-sep" }), B.edit, B.att, B.del, h("span", { class: "sl-sep" }), B.undo, B.redo, h("span", { class: "sl-sep" }), B.png));
     }
     var svg = slSvg("svg", { role: "img", "aria-label": "Swimlane chart", class: "sl-svg" });
-    var canvas = h("div", { class: "sl-canvas", id: "sl-canvas" }); canvas.appendChild(svg);
+    var canvas = h("div", { class: "sl-canvas", id: "sl-canvas", tabindex: ro ? null : "-1" }); canvas.appendChild(svg);
     wrap.appendChild(canvas);
     if (ro) wrap.appendChild(h("div", { class: "sl-bar" }, B.png = btn("sl-png", "⤓ Download picture")));
     var hint = h("p", { class: "small muted sl-hint", id: "sl-hint", hidden: ro });
@@ -20691,7 +20691,7 @@
     function text(parent, x, y, words, attrs) { var a = { x: x, y: y }; Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; }); var t = slSvg("text", a, parent); t.textContent = words; return t; }
 
     function draw() {
-      var c = chart(), act = dwRoot().activeElement, focusBox = act && act.getAttribute && svg.contains(act) ? act.getAttribute("data-box") : null;
+      var c = chart(), act = dwRoot().activeElement, inSvg = !!(act && svg.contains(act)), focusBox = inSvg && act.getAttribute ? act.getAttribute("data-box") : null;
       if (st.sel && !byId(st.sel.t === "box" ? "boxes" : "arrows", st.sel.id)) st.sel = null;
       L = layout(c);
       while (svg.firstChild) svg.removeChild(svg.firstChild);
@@ -20765,7 +20765,9 @@
         g.addEventListener("focus", function () { if (!(st.sel && st.sel.id === b.id) && !st.mode) { st.sel = { t: "box", id: b.id }; tools(); } });
       });
       finish(c);
-      if (focusBox) { var again = svg.querySelector('[data-box="' + focusBox + '"]'); if (again) again.focus(); }
+      // The keyboard stays on the chart: on the same box, or on the chart when that box is gone
+      var again = focusBox ? svg.querySelector('[data-box="' + focusBox + '"]') : null;
+      if (again) again.focus(); else if (inSvg && !ro) { try { canvas.focus({ preventScroll: true }); } catch (e) { canvas.focus(); } }
     }
     function finish(c) {
       tools();
