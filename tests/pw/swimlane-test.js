@@ -185,6 +185,34 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(!(await drawn(p)).boxes.some((b) => b.includes("Send the engagement agreement")), "the Delete key removes the chosen box");
     await p.keyboard.press("Control+y"); await p.keyboard.press("Control+z");
     ok((await drawn(p)).boxes.some((b) => b.includes("Send the engagement agreement")), "Ctrl+Y and Ctrl+Z step through the history");
+    // One click on a box or an arrow that was not chosen draws the chart again; the keys still work after it
+    const deselect = () => dela(p).locator(`.sl-cell[data-lane="${laneId("Intake specialist")}"][data-stage="${stageId("Decision")}"]`).click();
+    await deselect();
+    ok(await inShadow(p, (r) => r.querySelector("#sl-del").disabled), "a click on an empty cell leaves nothing chosen");
+    await dela(p).locator(boxSel("Run the conflict search")).click();
+    await p.keyboard.press("ArrowRight");
+    sw = await keptWhen(A, (x) => x.boxes.find((b) => b.text === "Run the conflict search").stage === stageId("Decision"));
+    ok(!!sw, "one click on a box, then the Right arrow key, moves it to the next stage");
+    await deselect();
+    const nArrows = (await drawn(p)).arrows;
+    const arrowMid = await inShadow(p, (r) => { const g = r.querySelector(".sl-arrow path:nth-child(2)"), q = g.getPointAtLength(g.getTotalLength() / 2), m = g.getScreenCTM(); return { x: q.x * m.a + m.e, y: q.y * m.d + m.f }; });
+    await p.mouse.click(arrowMid.x, arrowMid.y);
+    await p.keyboard.press("Delete");
+    ok((await drawn(p)).arrows === nArrows - 1, "one click on an arrow, then the Delete key, removes it");
+    await p.keyboard.press("Control+z");
+    ok((await drawn(p)).arrows === nArrows, "and Ctrl+Z brings it back");
+    // Keys typed in the in-place editor or the chat box never move or delete anything
+    const boxesNow = JSON.stringify((await drawn(p)).boxes);
+    await dela(p).locator(boxSel("Run the conflict search")).dblclick();
+    await dela(p).locator(".sl-inline").waitFor();
+    for (const k of ["ArrowRight", "ArrowDown", "Delete", "Backspace"]) await dela(p).locator(".sl-inline").press(k);
+    await dela(p).locator(".sl-inline").press("Escape");
+    ok(JSON.stringify((await drawn(p)).boxes) === boxesNow && !(await drawn(p)).inline, "arrow keys, Delete and Backspace in the in-place editor change only its words, and Escape keeps the box as it was");
+    await dela(p).locator(boxSel("Log the inquiry")).click();
+    await dela(p).locator("#sl-chat-in").fill("abc");
+    for (const k of ["ArrowLeft", "ArrowUp", "Delete", "Backspace", "Control+z"]) await dela(p).locator("#sl-chat-in").press(k);
+    ok(JSON.stringify((await drawn(p)).boxes) === boxesNow, "keys typed in the chat box leave the chart alone, even with a box chosen");
+    await dela(p).locator("#sl-chat-in").fill("");
 
     // ---------- "⤓ Download picture" ----------
     const [dl] = await Promise.all([p.waitForEvent("download"), dela(p).locator("#sl-png").click()]);

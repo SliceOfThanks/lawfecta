@@ -21028,7 +21028,8 @@
         if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
         if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
         if (e.key === "Escape" && (st.mode || st.from)) { st.mode = null; st.from = null; draw(); return; }
-        if (!svg.contains(e.target)) return;
+        // After a click the chart is drawn again and the keyboard can land on its frame: keys there count too
+        if (!svg.contains(e.target) && e.target !== canvas) return;
         var hdrL = e.target.getAttribute("data-lane"), hdrS = e.target.getAttribute && e.target.classList.contains("sl-hdr") ? e.target.getAttribute("data-stage") : null;
         if (e.key === "Enter" && (hdrL || hdrS)) { e.preventDefault(); nameEdit(hdrL ? "lanes" : "stages", hdrL || hdrS); return; }
         if (!st.sel) return;
