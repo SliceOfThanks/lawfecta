@@ -102,7 +102,7 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 const RUN = Date.now() % 1000000;
 type M = { token: string; id: string; bd: number };
 async function member(n: number, plan: string): Promise<M> {
-  const bd = 7_700_000 + RUN * 10 + n;
+  const bd = 400_000_000 + RUN * 10 + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Cat " + n])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

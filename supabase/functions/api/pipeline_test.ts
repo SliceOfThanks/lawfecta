@@ -11,7 +11,7 @@ import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const BASE = "https://dela.test/functions/v1/api";
 const RUN = Date.now() % 1000000;
-const W = (n: number) => 8_500_000 + RUN * 10 + n;
+const W = (n: number) => 920_000_000 + RUN * 10 + n;
 // The website: three listings on claim plans, one on a paid plan, one the key may not read
 let site: "ok" | "down" = "ok";
 const listing = (bd: number): Record<string, string> | null => ({

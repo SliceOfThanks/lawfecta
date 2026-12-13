@@ -24,7 +24,7 @@ async function session(id: string, side: string) {
   return token;
 }
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_950_000 + RUN * 10 + n;
+  const bd = 120_000_000 + RUN * 10 + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `ac${RUN}n${n}@test.invalid`;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, email])).id;

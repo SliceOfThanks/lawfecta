@@ -136,7 +136,7 @@ const paid = (id: string, pi: string, pm = "pm_card_1") => hook({ id: "evt_" + c
 const RUN = Date.now() % 1000000;
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 7_600_000 + RUN * 10 + k;
+  const bd = 560_000_000 + RUN * 10 + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Eng " + k])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

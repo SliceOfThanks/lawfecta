@@ -102,7 +102,7 @@ async function call(method: string, path: string, opts: { body?: unknown; sessio
 // A signed-in member on a plan, made straight in the database
 const RUN = Date.now() % 1000000;
 async function member(n: number, plan: string, staff = false): Promise<string> {
-  const bd = 7_000_000 + RUN * 10 + n;
+  const bd = 240_000_000 + RUN * 10 + n;
   const p = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Member " + n, `m${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [p, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

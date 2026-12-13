@@ -10,7 +10,7 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 let owner = "";
 
 Deno.test("setup", async () => {
-  owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Owner', $2) returning id", [8_600_000 + RUN, "fee" + RUN + "@test.invalid"])).id;
+  owner = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Owner', $2) returning id", [940_000_000 + RUN, "fee" + RUN + "@test.invalid"])).id;
   await pool.query("insert into staff_roles (person_id, role) values ($1, 'owner')", [owner]);
 });
 
@@ -20,7 +20,7 @@ Deno.test("every approved plan shows the fee that is charged, on both sides", as
   for (const r of rows) assertEquals([r.code, r.fee_bps], [r.code, r.charged], "the plan shows what is charged");
   assertEquals([(await one("select dela_fee_charged('attorney') f")).f, (await one("select dela_fee_charged('freelancer') f")).f], [500, 500]);
   // What a member is charged does not depend on their plan
-  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Member', $2) returning id", [8_600_001 + RUN, "feem" + RUN + "@test.invalid"])).id;
+  const p = (await one("insert into people (bd_member_id, display_name, email) values ($1, 'Fee Member', $2) returning id", [940_000_001 + RUN, "feem" + RUN + "@test.invalid"])).id;
   for (const plan of ["att_free", "att_business"]) {
     await pool.query("select dela_ensure_side($1, 'attorney', $2, 'staff_grant')", [p, plan]);
     await pool.query("update side_profiles set plan_code = $2 where person_id = $1 and side = 'attorney'", [p, plan]);

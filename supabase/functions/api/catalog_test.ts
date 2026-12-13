@@ -34,7 +34,7 @@ async function call(method: string, path: string, session: string, body?: unknow
 
 const RUN = Date.now() % 1000000;
 async function member(n: number, plan: string) {
-  const bd = 7_100_000 + RUN * 10 + n;
+  const bd = 380_000_000 + RUN * 10 + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Cat " + n])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

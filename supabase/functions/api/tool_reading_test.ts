@@ -117,7 +117,7 @@ async function worker(times = 3) {
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string, name: string, test = false) {
-  const bd = 8_970_000 + RUN * 10 + n;
+  const bd = 1_180_000_000 + RUN * 10 + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `tr${RUN}n${n}@test.invalid`;
   if (test) await pool.query("insert into test_members (email, plan_code, expires_at, note) values ($1, $2, now() + interval '1 day', 'tool reading test')", [email, plan]);

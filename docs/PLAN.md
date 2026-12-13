@@ -3,6 +3,9 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
+## Newest (2026-12-13): test member numbers can no longer clash between test files (tests only, nothing released)
+GitHub "Tests" failed once on 2026-12-13 (run 49157650914) with a duplicate member number in the setup of library_workspace_test.ts. The product was fine: the API test files made their member numbers from the clock in ranges that overlapped. Now every clock-made range has a block of its own (100_000_000 + k * 20_000_000, a different k per range), and supabase/functions/api/test_numbers_test.ts fails the run if two test files could ever make the same number. A new test file takes the next free block. Nothing for Stacey to do.
+
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).
 
