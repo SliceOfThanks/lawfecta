@@ -496,9 +496,11 @@ Deno.test("api: with the switch off for the person saving, a save keeps the char
     assertEquals(gone.ok, true);
     now = await getWf();
     assertEquals([now.body.swimlane, now.body.end_point], [had, "Signed."], "nor is a removal");
-    // A Workflow with no chart gets none
-    const draw = (await call("GET", "/playbooks/get?id=" + SOP, att.token)).body;
-    assertEquals(draw.body.type, "sop");
+    // The page sends the chart as it was when another part changes: it stays
+    const same = await saveWf({ ...now.body, purpose: "Saved again with the switch off." }, now.playbook.version);
+    assertEquals(same.ok, true);
+    now = await getWf();
+    assertEquals([now.body.swimlane, now.body.purpose], [had, "Saved again with the switch off."]);
   } finally {
     await pool.query("update feature_switches set state = 'everyone' where key = 'swimlane_editor'");
   }
