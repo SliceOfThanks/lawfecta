@@ -2234,6 +2234,8 @@ async function pbChat(ctx: Ctx) {
 // answers as before and nothing below runs.
 const guidedOn = async (ctx: Ctx, person: string) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "guided_document_chat", p_person: person }).catch(() => false) === true;
 const GUIDE_SHOWN = 200; // how many messages of a chat the page gets at once (a page size)
+// Step 125: the reasons a refused draft is sent back to Dela AI once, with the reason (repairPrompt)
+const REPAIR_WHY = ["no_content", "no_change", "no_part"];
 type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: string; meta: Record<string, any> };
 type Card = ReturnType<typeof draftCard>;
 type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
@@ -2446,7 +2448,9 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   let turn = settle(out.text);
   // Step 125 (Stacey 2026-12-13, "I told it what should change but it didn't"): a draft that cannot be used is sent
   // back once with the exact reason, at no cost. Only when that also fails does the member see the message.
-  if (turn.kind === "answer" && turn.refused && turn.why) {
+  // Only for a draft Dela AI could not put into words for the part (it changed nothing, gave no content, named no part):
+  // a step nobody asked to add, or a part that is gone, stays refused with its own message.
+  if (turn.kind === "answer" && turn.refused && turn.why && REPAIR_WHY.includes(turn.why)) {
     repairing = true;
     const again = await run("\n\n" + repairPrompt(turn.why, at, db, turn.raw), `docguide:${id}:${requestId}:fix`);
     repairing = false;
