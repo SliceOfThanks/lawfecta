@@ -9,7 +9,7 @@ import type { Body as LegacyBody } from "../playbooks/model.ts";
 import { patternCheck } from "../ai/clientcheck.ts";
 import { carryImages, IMAGE_SECTIONS, type ExportImages, type ImageFacts, type ImageRef, placedImages, readRefs, stepsTakeImages } from "./images.ts";
 export * from "./images.ts";
-import { cleanMarks, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks } from "./marks.ts";
+import { cleanMarks, HIGHLIGHTS, type Highlight, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks, withoutHighlights } from "./marks.ts";
 export { stripMarks } from "./marks.ts";
 
 export type DocType = "policy" | "workflow" | "sop" | "playbook" | "checklist";
@@ -1095,9 +1095,9 @@ export function docToCsv(b: DocBody): string {
 // page numbers), with each section label as a bold heading on its own line, and the draft banner until approved
 const xs = (t: string) => esc(t).replaceAll("'", "&apos;");
 const BRAND = "8B2146", INK = "1C2230", GREY = "5F6675", LINE = "D9DBE1", SOFT = "F6EEF2", HEAD = "F1E4EA", WARN = "FFF3D6";
-type RunOpt = { b?: boolean; i?: boolean; u?: boolean; color?: string; sz?: number };
+type RunOpt = { b?: boolean; i?: boolean; u?: boolean; color?: string; sz?: number; hl?: Highlight };
 const run = (t: string, o: RunOpt = {}) => {
-  const pr = `${o.b ? "<w:b/>" : ""}${o.i ? "<w:i/>" : ""}${o.u ? '<w:u w:val="single"/>' : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ""}`;
+  const pr = `${o.b ? "<w:b/>" : ""}${o.i ? "<w:i/>" : ""}${o.u ? '<w:u w:val="single"/>' : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ""}${o.hl ? `<w:shd w:val="clear" w:color="auto" w:fill="${HIGHLIGHTS[o.hl].tint}"/>` : ""}`;
   return t.split("\n").map((line, i) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ""}${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${xs(line)}</w:t></w:r>`).join("");
 };
 const para = (runs: string, style = "", extra = "") => `<w:p>${style || extra ? `<w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}${extra}</w:pPr>` : ""}${runs}</w:p>`;
@@ -1209,6 +1209,8 @@ export function docFileName(b: DocBody, m: DocMeta, ext: string): string {
 export function changeSummary(before: DocBody | null, after: DocBody): string {
   if (!before) return "First version";
   const changed: string[] = [];
+  let hl = false;
+  const noHl = (v: unknown): unknown => typeof v === "string" ? withoutHighlights(v) : Array.isArray(v) ? v.map(noHl) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, z]) => [k, noHl(z)])) : v;
   if (before.type !== after.type) changed.push("Type changed to " + TYPE_INFO[after.type].label);
   for (const sec of SECTIONS[after.type]) {
     const pick = (b: DocBody) => {
@@ -1230,8 +1232,10 @@ export function changeSummary(before: DocBody | null, after: DocBody): string {
       }
     };
     const x = pick(before), y = pick(after);
-    if (x !== null && JSON.stringify(x) !== JSON.stringify(y)) changed.push(sec.label);
+    // A highlight put on or taken off is not a change of wording: it is named once, as "Highlights"
+    if (x !== null && JSON.stringify(x) !== JSON.stringify(y)) { if (JSON.stringify(noHl(x)) === JSON.stringify(noHl(y))) hl = true; else changed.push(sec.label); }
   }
+  if (hl) changed.push("Highlights");
   if (JSON.stringify(before.steps.map((x) => x.raci)) !== JSON.stringify(after.steps.map((x) => x.raci)) && !changed.includes("Steps")) changed.push("RACI");
   if (JSON.stringify(placedImages(before)) !== JSON.stringify(placedImages(after))) changed.push("Images");
   return changed.length ? "Changed: " + changed.slice(0, 6).join(", ") : "No change to the content";
@@ -1247,7 +1251,21 @@ export function aiEdited(before: DocBody, ai: DocBody, people: Array<{ name: str
   // Step 119h: the AI reads roles only (rolesOnly), so the people the firm picked are put back where the role is the same
   const next = carryPeople(before, carryImages(before, noHelpHomePaths(codeFix(codeFix({ ...ai, steps, title: before.title || ai.title, skipped, high_risk: before.high_risk }, "judgment", people), "attorney_a", people))));
   next.steps.forEach((st: DocBody["steps"][number], i: number) => { if (!st.screenshot && before.steps[i]?.screenshot) st.screenshot = before.steps[i].screenshot; });
-  return next;
+  return carryHighlights(before, next);
+}
+// The AI reads the plain words (plainDoc), so it never sees a highlight. Where it hands a text back with its words
+// unchanged, the text keeps the formatting it had, highlights included. A text the AI reworded starts plain.
+export function carryHighlights(before: DocBody, after: DocBody): DocBody {
+  const had = new Map<string, string>();
+  const note = (v: unknown): void => {
+    if (typeof v === "string") { if (v.indexOf("{hl:") >= 0 && withoutHighlights(v) !== v) had.set(stripMarks(v), v); }
+    else if (Array.isArray(v)) v.forEach(note);
+    else if (v && typeof v === "object") Object.values(v as Record<string, unknown>).forEach(note);
+  };
+  note(before);
+  if (!had.size) return after;
+  const put = (v: unknown): unknown => typeof v === "string" ? (had.get(v) ?? v) : Array.isArray(v) ? v.map(put) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, put(x)])) : v;
+  return put(after) as DocBody;
 }
 
 // Step 104: a step the AI kept word for word keeps where it came from (its help page, label and basis), so an AI fix pass

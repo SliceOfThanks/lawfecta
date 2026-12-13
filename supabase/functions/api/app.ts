@@ -48,7 +48,7 @@ import { changePages, guessChangePages, readReview as readToolReview, REVIEW_SYS
 import { readSafety, SAFETY_SYSTEM } from "./lib/reviews/model.ts";
 import { buildBody, feeLines, moneySummary, readTasks, SUBCONTRACTING_NOTE, CHECK_SYSTEM, checkPrompt, scoreFindings, type Criterion } from "./lib/engagements/agreement.ts";
 import { blockedKinds, blockedMessage, BLOCKED_WORDS, FILE_BLOCKED_MESSAGE, type Blocked } from "./lib/confidential/rules.ts";
-import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
+import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, withoutMedia } from "./lib/documents/marks.ts";
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
@@ -5680,9 +5680,14 @@ const gigTriggerWords = (db: DocBody) => {
 function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
   // The time rules that reach the chosen steps and the document-wide ones, as sentences (never a calendar date)
   const rules = part.ok ? handoffTimeRules(db, part.nos) : [];
-  return { schema: 2, gig_view: true, type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
+  // A hand-over shows the plain words. A highlight the firm put on them is sent beside them (the same words, with the
+  // highlight marks only), and only where taking the marks out gives exactly the words that are handed over.
+  const hl = (marked: unknown, plain: string) => { const m = String(marked ?? ""); if (m.indexOf("{hl:") < 0) return undefined; const k = highlightsOnly(m); return k !== plain && stripMarks(k) === plain ? k : undefined; };
+  const hlList = (marked: unknown, plain: string[]) => { const m = Array.isArray(marked) ? marked : []; const out = plain.map((t, i) => hl(m[i], t) ?? ""); return out.some(Boolean) && m.length === plain.length ? out : undefined; };
+  const marks = { purpose: hl(db.purpose, part.purpose), done_when: hl(db.done_when, part.done_when), before_you_start: hlList(db.before_you_start, part.before_you_start), quality_check: hlList(db.quality_check, part.quality_check) };
+  return { schema: 2, gig_view: true, ...(Object.values(marks).some(Boolean) ? { marks } : {}), type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
     time_rules: rules, no_deadlines: db.no_deadlines, related, ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
-    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
+    steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, ...(hl(db.steps[part.nos[i] - 1]?.text, st.text) ? { text_marks: hl(db.steps[part.nos[i] - 1]?.text, st.text) } : {}), role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
     before_images: part.before_images, timing: part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
 }
