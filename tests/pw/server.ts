@@ -313,6 +313,15 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         { name: "Intake packet ready for review", deliverable: "The intake packet for attorney review.", item_ids: ids.slice(2) }].filter((g) => g.item_ids.length);
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ milestones: groups }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
     }
+    // Step 124: "Generate with Dela AI" on a new checklist. POST /test/ckmode "gendown" makes Dela AI fail; otherwise two
+    // headings with two items each (one for the attorney only, one with a role the firm does not have, one said twice)
+    if (system.startsWith("You are Dela AI, helping a law firm turn one of its SOPs into a checklist")) {
+      if (ckMode === "gendown") return Response.json({ error: { code: "server_error", message: "down" } }, { status: 500 });
+      const title = (String(body.messages.at(-1).content).match(/Title: (.*)/) ?? ["", "The SOP"])[1];
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ title: title + " checklist", sections: [
+        { heading: "Before closing", items: [{ text: "Confirm the final invoice is paid", required: true, role: "Paralegal" }, { text: "Approve the closing", required: true, role: "Attorney", attorney_only: true }] },
+        { heading: "Closing the file", items: [{ text: "Send the closing letter", required: true, role: "Receptionist" }, { text: "Archive the file", required: false }, { text: "Archive the file" }] }] }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });

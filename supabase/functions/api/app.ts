@@ -5,7 +5,7 @@
 // Every other member route sends that token in the x-dela-session header and is checked again on every call.
 import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/cards.ts";
 import { areaKey, changeTime } from "./lib/library/areas.ts";
-import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
+import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem, ckFromSopSystem, ckFromSopPrompt, readGenerated, type GenOpts } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
@@ -1666,6 +1666,42 @@ async function checklistCreate(ctx: Ctx) {
   const r = await docCreate(ctx, s, org, requestId, { schema: 2, type: "checklist", title, items, roles: [] }, "manual", "First version", firm);
   if (r?.ok && !r.duplicate && area) r.area = await rpc(ctx, "dela_pb_area_set", { p_person: s.person_id, p_side: s.side, p_playbook: r.id, p_key: area, p_expected: null, p_method: "carried" }).catch(() => null);
   return json(ctx, r);
+}
+
+// Step 124 (docs/briefs/step-124-checklist-generate-and-headings.md): POST /checklists/generate. From "New checklist"
+// opened from an SOP: Dela AI reads that SOP as last saved and answers a title and items under headings for the page's
+// form. Nothing is saved here; the member edits and saves through POST /checklists/create as before. Switch
+// checklist_generate (with library_checklists). The cost on Lawfecta's AI is that of any document Dela AI drafts
+// (ai.credits.playbook); an answer with no usable item is not counted; nothing falls back to Lawfecta's key by itself.
+async function checklistGenerate(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id)), sop = need(uuid(ctx.body.sop_id));
+  const requestId = need(str(ctx.body.request_id, 80));
+  if (!await checklistsOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "checklists_off" });
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "checklist_generate", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "checklist_generate_off" });
+  // The member's place in this Library first: another firm's Library answers not_found, a reader not_allowed
+  const no = await libraryRoleRefusal(ctx, s, org);
+  if (no) return json(ctx, no);
+  const { cur, body } = await docCurrent(ctx, s, sop);
+  if (!cur?.ok || !body || String(cur.playbook?.org_id) !== org || ["trash", "deleted"].includes(String(cur.playbook?.status))) return json(ctx, { ok: false, reason: "not_found" });
+  if (body.type !== "sop") return json(ctx, { ok: false, reason: "not_an_sop" });
+  const scrub = (t: string) => scrubClientData(scrubCredentials(stripMarks(t)).text).text.replace(/\s+/g, " ").trim();
+  const steps = body.steps.map((st) => ({ text: scrub(st.text), role: st.role, attorney_decides: st.attorney_decides })).filter((st) => st.text);
+  if (!steps.length) return json(ctx, { ok: false, reason: "sop_no_steps" });
+  if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
+  const lim = await checklistLimits(ctx);
+  if (!lim) return json(ctx, { ok: false, reason: "checklist_settings_missing" });
+  const firm = await docFirm(ctx, s);
+  // The roles an item may name: the SOP's own, then the firm's (the same names the form's "Who does this" list offers)
+  const roles = [...new Set([...body.roles, ...firm.roles.map((r) => r.name)].map((x) => String(x).trim()).filter(Boolean))].slice(0, 40);
+  const o: GenOpts = { maxItems: lim.maxItems, maxChars: lim.itemMaxChars, roles, agency: await isAgencyLib(ctx, org) };
+  const prompt = ckFromSopPrompt({ title: scrub(body.title), trigger: scrub(body.trigger), before: body.before_you_start.map(scrub).filter(Boolean), steps,
+    quality_check: body.quality_check.map(scrub).filter(Boolean), done_when: scrub(body.done_when) });
+  const ai = await runAi(ctx, s, `ckgen:${sop}:${requestId}`, ckFromSopSystem(o), [{ role: "user", content: prompt }], await pbCredits(ctx), true, (t) => readGenerated(readJson(t), o) !== null);
+  if (!ai.ok) return json(ctx, ai);
+  const out = readGenerated(readJson(ai.text), o);
+  if (!out) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+  return json(ctx, { ok: true, source: ai.source, title: out.title, items: out.items, cut: out.cut, sop_version: cur.playbook?.version ?? null });
 }
 
 // GET /checklists/choices?org=&area=: the approved checklists a link or a gig may pick, the area first
@@ -11195,6 +11231,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /library/sources": return await librarySources(ctx);
       case "POST /library/search": return await librarySearch(ctx);
       case "POST /checklists/create": return await checklistCreate(ctx);
+      case "POST /checklists/generate": return await checklistGenerate(ctx);
       case "GET /checklists/choices": return await checklistChoices(ctx);
       case "GET /checklists/page": return await checklistPage(ctx);
       case "GET /checklists/link": return await checklistLinkGet(ctx);

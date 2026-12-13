@@ -2431,6 +2431,11 @@
       "gate": "Stacey reviews it on the test site (step 109c)"
     },
     {
+      "key": "checklist_generate",
+      "label": "Checklists: \"Generate with Dela AI\" from the SOP, and headings inside a checklist (step 124; needs library_checklists)",
+      "gate": "Stacey reviews it on Lawfecta (www.lawfecta.co) with the step 124 check file"
+    },
+    {
       "key": "library_workspace",
       "label": "The plain-language Library: cards, plain categories, \"What would you like to document?\"",
       "gate": "Stacey reviews it on computer and phone (step 8b Part B, question B10)"

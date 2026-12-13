@@ -469,6 +469,9 @@
       source_not_usable: "Files saved from a job are not used by Dela AI. Choose another file.",
       bad_version: "That version of the playbook is not there. Reload the page and try again.",
       checklists_off: "Checklists are not turned on.",
+      checklist_generate_off: "Generating a checklist with Dela AI is not turned on for your account yet.",
+      not_an_sop: "Dela AI writes a checklist from an SOP only. Open the SOP and click \"Create a checklist\" there.",
+      sop_no_steps: "This SOP has no steps yet. Add steps to the SOP first, then generate the checklist.",
       checklist_not_approved: "Approve the checklist before approving this SOP.",
       checklist_archived: "This checklist is archived. Choose another checklist, or ask your Library administrator to restore it.",
       not_a_checklist: "That playbook is not a checklist. Choose a checklist.",
@@ -1476,6 +1479,8 @@ D.openTab = function (getUrl, onFail, opts) {
     ".ck-item input:disabled+.ck-itxt label{cursor:default}.ck-tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px}" +
     ".ck-bar{height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin:4px 0 8px}.ck-bar span{display:block;height:100%;background:var(--ok)}" +
     ".ck-ms{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)}.ck-ms h4{margin:0;font-size:15px;overflow-wrap:anywhere}" +
+    ".ck-sec{margin:14px 0 2px;font-size:15px;font-weight:700;overflow-wrap:anywhere}.ck-groups>.ck-sec:first-child{margin-top:6px}.ck-gsec{margin:0 0 6px}.ck-ms .ck-sec{font-size:14px;margin-top:10px}" +
+    ".ck-headrow{background:var(--soft,transparent);border-style:dashed}.ck-in-head{font-weight:700}.ck-gen{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}.ck-gen .ck-h3{margin-top:6px}" +
     ".ck-read{margin:8px 0;padding-left:24px}.ck-read li{padding:4px 0;overflow-wrap:anywhere}.ck-notes{margin:6px 0;padding-left:20px}" +
     ".ck-gitems{margin:8px 0;padding-left:22px}.ck-gitem{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.ck-gitem:first-child{border-top:0}.ck-gitem p{margin:4px 0 0}" +
     ".ck-scope{display:flex;flex-wrap:wrap;gap:4px 16px;border:0;padding:0;margin:6px 0 0;min-width:0}.ck-scope label{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;min-height:40px}" +

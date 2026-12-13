@@ -108,7 +108,9 @@ export const NO_DEADLINES_TEXT = "No deadlines apply.";
 export type Escalation = { issue: string; decider_role: string; how_fast: string };
 // Step 109c: one checklist item. The id is stable across versions (runs, gig scopes and milestones refer to it). role: ""
 // (anyone), "attorney_only" (only a verified attorney of the firm records it), or a role name (shown, not enforced).
-export type ChecklistItem = { id: string; text: string; required: boolean; role: string };
+// Step 124: section is the heading the item sits under ("" for none). Headings are words on the items, in order: every
+// item after a heading belongs to it until the next one, so an item with no section after a headed item takes that heading.
+export type ChecklistItem = { id: string; text: string; required: boolean; role: string; section: string };
 export const ATTORNEY_ONLY = "attorney_only";
 // Hard ceilings while reading a body; the settings library.checklist_max_items and library.checklist_item_max_chars are
 // the limits, applied by the self-check (blocking) and on create
@@ -197,6 +199,7 @@ export function readItems(v: unknown): ChecklistItem[] {
   if (!Array.isArray(v)) return [];
   const seen = new Set<string>();
   const out: ChecklistItem[] = [];
+  let under = "";
   for (const x of v.slice(0, CHECKLIST_CEILING.items)) {
     const o = (typeof x === "string" ? { text: x } : x && typeof x === "object" ? x : {}) as Record<string, unknown>;
     const text = stripMarks(s(o.text, CHECKLIST_CEILING.chars)).replace(/\s+/g, " ").trim();
@@ -206,8 +209,21 @@ export function readItems(v: unknown): ChecklistItem[] {
     seen.add(id);
     const named = typeof o.role === "string" ? o.role.trim() : "";
     const role = named === ATTORNEY_ONLY || o.attorney_only === true ? ATTORNEY_ONLY : rn(named);
-    out.push({ id, text, required: o.required !== false, role });
+    const sec = stripMarks(s(o.section, CHECKLIST_CEILING.chars)).replace(/\s+/g, " ").trim();
+    if (sec) under = sec;
+    out.push({ id, text, required: o.required !== false, role, section: under });
   }
+  return out;
+}
+// Step 124: a checklist's items in their groups, in order: one group per run of items under the same heading (the
+// items before the first heading are a group with no heading). from: the number of the group's first item, counted from 1.
+export function itemGroups(items: ChecklistItem[]): Array<{ heading: string; from: number; items: ChecklistItem[] }> {
+  const out: Array<{ heading: string; from: number; items: ChecklistItem[] }> = [];
+  items.forEach((it, i) => {
+    const last = out.at(-1);
+    if (last && last.heading === (it.section || "")) last.items.push(it);
+    else out.push({ heading: it.section || "", from: i + 1, items: [it] });
+  });
   return out;
 }
 
@@ -457,7 +473,7 @@ export function eachText(b: DocBody, fn: (t: string) => string, lists = true): D
     situations: ml(b.situations), principles: ml(b.principles), preferred: m(b.preferred), fallbacks: ml(b.fallbacks), hard_limits: ml(b.hard_limits),
     escalation: b.escalation.map((e) => ({ ...e, issue: m(e.issue) })), scripts: ml(b.scripts), examples: ml(b.examples), rules_must: ml(b.rules_must), rules_must_not: ml(b.rules_must_not), exceptions: m(b.exceptions),
     section_images: Object.fromEntries(Object.entries(b.section_images ?? {}).map(([k, v]) => [k, v.map((im) => ({ ...im, caption: m(im.caption) }))])),
-    items: (b.items ?? []).map((it) => ({ ...it, text: m(it.text) })),
+    items: (b.items ?? []).map((it) => ({ ...it, text: m(it.text), section: m(it.section ?? "") })),
   });
 }
 export function docText(b: DocBody, opts: { header?: boolean } = {}): string {
@@ -485,7 +501,7 @@ export function namesToRoles(b: DocBody, people: Array<{ name: string; role: str
 export function bodyWords(b: DocBody): number {
   const parts: string[] = [b.purpose, b.scope, b.trigger, ...b.before_you_start, ...b.steps.map((x) => [x.text, x.menu_path, x.handoff].join(" ")), ...b.decisions.map((d) => d.if + " " + d.then),
     b.timing, ...b.quality_check, b.done_when, b.saved_in, ...b.related_links.map((l) => l.label), b.start_point, b.end_point, ...b.kpis.map((k) => [k.name, k.measures, k.source, k.baseline, k.target].join(" ")),
-    ...b.situations, ...b.principles, b.preferred, ...b.fallbacks, ...b.hard_limits, ...b.escalation.map((e) => e.issue), ...b.scripts, ...b.examples, ...b.rules_must, ...b.rules_must_not, b.exceptions, ...(b.items ?? []).map((it) => it.text)];
+    ...b.situations, ...b.principles, b.preferred, ...b.fallbacks, ...b.hard_limits, ...b.escalation.map((e) => e.issue), ...b.scripts, ...b.examples, ...b.rules_must, ...b.rules_must_not, b.exceptions, ...(b.items ?? []).map((it) => it.text), ...new Set((b.items ?? []).map((it) => it.section ?? ""))];
   return parts.join(" ").split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
 }
 
@@ -723,8 +739,11 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   } else if (b.type === "checklist" && c.checklist) {
     const maxN = c.checklist.maxItems, maxC = c.checklist.itemMaxChars;
     const long = b.items.map((it, i) => (it.text.length > maxC ? i + 1 : 0)).filter(Boolean);
-    add("checklist_size", "No more than " + maxN + " items, each " + maxC + " characters or less", b.items.length > maxN || long.length > 0,
-      [b.items.length > maxN ? "This checklist has " + b.items.length + " items." : "", long.length ? "Items " + long.join(", ") + " are longer than " + maxC + " characters. Keep each item short and observable." : ""].filter(Boolean).join(" "), "", "blocking");
+    // Step 124: a heading keeps to the item limit too
+    const longHeads = [...new Set(b.items.map((it) => it.section).filter((h) => h.length > maxC))];
+    add("checklist_size", "No more than " + maxN + " items, each " + maxC + " characters or less", b.items.length > maxN || long.length > 0 || longHeads.length > 0,
+      [b.items.length > maxN ? "This checklist has " + b.items.length + " items." : "", long.length ? "Items " + long.join(", ") + " are longer than " + maxC + " characters. Keep each item short and observable." : "",
+        longHeads.length ? (longHeads.length === 1 ? "A heading is" : longHeads.length + " headings are") + " longer than " + maxC + " characters. Keep each heading to a few words." : ""].filter(Boolean).join(" "), "", "blocking");
   }
   const words = bodyWords(b);
   if (b.type === "sop") add("length", "SOP is " + c.maxWords + " words or less", words > c.maxWords, "This SOP has " + words + " words of body text. Split it into linked SOPs.", "split");
@@ -966,7 +985,7 @@ export type Change = { at: string; what: string; by: string; approved_by: string
 export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
 const approved = (m: DocMeta) => m.status === "approved";
 const DRAFT_BANNER = "Draft, not approved";
-type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][] };
+type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; start?: number; ck?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][] };
 
 function raciTable(b: DocBody): Block | null {
   if (!usesRaci(b.type) || !b.steps.length || !b.roles.length) return null;
@@ -1015,7 +1034,12 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     out.push({ title: "Linked SOPs", items: b.steps.filter((x) => x.linked_sop).map((x) => (x.stage || stripMarks(x.text).slice(0, 40)) + ": " + x.linked_sop) });
     out.push({ title: "KPIs", table: { head: ["KPI", "Measures", "Type", "Source", "Owner", "Baseline", "Target", "Review"], rows: b.kpis.map((k) => [k.name, k.measures, k.kind, k.source, k.owner_role, k.baseline, k.target, k.rhythm]) } });
   } else if (b.type === "checklist") {
-    out.push({ title: "Items", items: b.items.map((it) => it.text + " (" + (it.required ? "Required" : "Optional") + (it.role === ATTORNEY_ONLY ? ", attorney only" : it.role ? ", " + it.role : "") + ")"), numbered: true });
+    // Step 124: one block per heading, numbered on through the whole checklist (a checklist without headings is the one
+    // block "Items", as before). ck marks the blocks that hold the items.
+    const line = (it: ChecklistItem) => it.text + " (" + (it.required ? "Required" : "Optional") + (it.role === ATTORNEY_ONLY ? ", attorney only" : it.role ? ", " + it.role : "") + ")";
+    const groups = itemGroups(b.items);
+    if (!groups.length) out.push({ title: "Items", items: [], numbered: true, ck: true });
+    for (const g of groups) out.push({ title: g.heading || "Items", items: g.items.map(line), numbered: true, start: g.from, ck: true });
   } else if (b.type === "playbook") {
     out.push({ title: "Situations covered", items: b.situations }, { title: "Guiding principles", items: b.principles }, { title: "Preferred approach", paras: [b.preferred] });
     out.push({ title: "Acceptable fallbacks", items: b.fallbacks }, { title: "Hard limits", items: b.hard_limits });
@@ -1039,7 +1063,7 @@ export function docToMarkdown(b: DocBody, m: DocMeta): string {
   for (const bl of blocks(b, m)) {
     md.push(`**${bl.title}**`, "");
     if (bl.paras) md.push(...(bl.paras.some(Boolean) ? bl.paras.filter(Boolean).map(marksToMarkdown) : ["_" + NOT_SET + "_"]), "");
-    if (bl.items) md.push(...(bl.items.length ? bl.items.map((t, i) => (bl.numbered ? `${i + 1}. ` : "- ") + marksToMarkdown(t).replaceAll("\n", "\n   ") + (bl.itemImages?.[i] ?? []).map((im) => "\n   [Image: " + (im.caption || "no caption") + "]").join("")) : ["_" + NOT_SET + "_"]), "");
+    if (bl.items) md.push(...(bl.items.length ? bl.items.map((t, i) => (bl.numbered ? `${i + (bl.start ?? 1)}. ` : "- ") + marksToMarkdown(t).replaceAll("\n", "\n   ") + (bl.itemImages?.[i] ?? []).map((im) => "\n   [Image: " + (im.caption || "no caption") + "]").join("")) : ["_" + NOT_SET + "_"]), "");
     if (bl.images?.length) md.push(...bl.images.map((im) => "[Image: " + (im.caption || "no caption") + "]"), "");
     if (bl.table) {
       const cellMd = (t: string) => stripMarks(t).replaceAll("|", "/").replaceAll("\n", " ");
@@ -1068,7 +1092,7 @@ export function docToHtml(b: DocBody, m: DocMeta, imgs?: ExportImages): string {
   const body = blocks(b, m).map((bl) => {
     let inner = "";
     if (bl.paras) inner = bl.paras.some(Boolean) ? bl.paras.filter(Boolean).map((t) => marksToHtml(t, esc, inImg)).join("") : `<p><em>${NOT_SET}</em></p>`;
-    if (bl.items) inner = bl.items.length ? `<${bl.numbered ? "ol" : "ul"}>${bl.items.map((t, i) => `<li>${marksToHtml(t, esc, inImg)}${(bl.itemImages?.[i] ?? []).map((im) => htmlImage(im, imgs)).join("")}</li>`).join("")}</${bl.numbered ? "ol" : "ul"}>` : `<p><em>${NOT_SET}</em></p>`;
+    if (bl.items) inner = bl.items.length ? `<${bl.numbered ? "ol" + (bl.start && bl.start > 1 ? ` start="${bl.start}"` : "") : "ul"}>${bl.items.map((t, i) => `<li>${marksToHtml(t, esc, inImg)}${(bl.itemImages?.[i] ?? []).map((im) => htmlImage(im, imgs)).join("")}</li>`).join("")}</${bl.numbered ? "ol" : "ul"}>` : `<p><em>${NOT_SET}</em></p>`;
     if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
     if (bl.images?.length) inner += bl.images.map((im) => htmlImage(im, imgs)).join("");
     return `<p class="h"><strong>${esc(bl.title)}</strong></p>\n${inner}`;
@@ -1083,7 +1107,9 @@ ${body}
 const csvCell = (t: string) => '"' + t.replaceAll('"', '""') + '"';
 export function docToCsv(b: DocBody): string {
   if (b.type === "checklist") {
-    const cl = [["#", "Item", "Required", "Who"], ...b.items.map((it, i) => [String(i + 1), it.text, it.required ? "Yes" : "No", it.role === ATTORNEY_ONLY ? "Attorney only" : it.role || "Anyone"])];
+    // Step 124: a "Heading" column only when the checklist has headings (the file is as before otherwise)
+    const heads = b.items.some((it) => it.section);
+    const cl = [["#", ...(heads ? ["Heading"] : []), "Item", "Required", "Who"], ...b.items.map((it, i) => [String(i + 1), ...(heads ? [it.section] : []), it.text, it.required ? "Yes" : "No", it.role === ATTORNEY_ONLY ? "Attorney only" : it.role || "Anyone"])];
     return "\uFEFF" + cl.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
   const rows = [["#", b.type === "workflow" ? "Stage" : "Step", "What to do", "Role (R)", "Accountable (A)", "System", "Where", "Attorney decides", "Minutes", "Done"]];
@@ -1150,7 +1176,7 @@ function docxBody(b: DocBody, m: DocMeta, imgs?: ExportImages, media: Media[] = 
         const att = t.includes("ATTORNEY DECIDES");
         // The first paragraph of the item stands on the item's own line; a heading, table or picture inside it follows
         const pieces = marksToPieces(t.replace(" ATTORNEY DECIDES.", ""), run), first = pieces[0]?.kind === "p" && !pieces[0].head ? pieces.shift() as Extract<Piece, { kind: "p" }> : null;
-        const line = para(run((bl.numbered ? (i + 1) + "." : "•") + "\t") + (first ? first.runs : "") + (att ? run("  Attorney decides", { b: true, color: BRAND }) : ""), "ListBullet");
+        const line = para(run((bl.numbered ? (i + (bl.start ?? 1)) + "." : "•") + "\t") + (first ? first.runs : "") + (att ? run("  Attorney decides", { b: true, color: BRAND }) : ""), "ListBullet");
         const rest = pieces.map((p) => docxPiece(p, imgs, media, p.kind === "p" && !p.head ? "ListBullet" : "")).join("");
         out.push(att ? tbl([9360], [trow(tcell(9360, line + rest, SOFT))], "E3C6D3") : line + rest);
         for (const im of bl.itemImages?.[i] ?? []) out.push(docxImage(im, imgs, media));
