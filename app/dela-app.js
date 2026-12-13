@@ -19667,8 +19667,11 @@
     });
     document.addEventListener("selectionchange", onSel);
     onSel();
+    // A press anywhere but the bar ends the hold at once, so the bar can go away when the cursor leaves the text
+    var letGo = function (e) { var pth = e.composedPath ? e.composedPath() : []; if (fmtBar && pth.indexOf(fmtBar) < 0) { holding = false; clearTimeout(holdT); } };
+    document.addEventListener("pointerdown", letGo, true);
     fmtBar.holding = function () { return holding; };
-    fmtBar.off = function () { document.removeEventListener("selectionchange", onSel); clearTimeout(holdT); };
+    fmtBar.off = function () { document.removeEventListener("selectionchange", onSel); document.removeEventListener("pointerdown", letGo, true); clearTimeout(holdT); };
     // The style list follows the cursor: it names the kind of line the cursor stands in
     fmtBar.upd = function () {
       if (!styleSel) return;
