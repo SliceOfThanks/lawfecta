@@ -873,13 +873,27 @@ Deno.test("step 116: the form and the public page reflect one another", async ()
     const [a1, a2] = await Promise.all([call("GET", "/profile", fl.token), call("GET", "/profile", fl.token)]);
     assertEquals([a1.body.body.headline, a2.body.body.headline], ["Edited while a send had failed", "Edited while a send had failed"]);
     assertEquals(a1.body.version, a2.body.version);
+    // The same, in the exact order that went wrong: the second form reads the profile, the first one takes the
+    // website edit and saves it, and only then the second reads what the page held. It must not answer the old words.
+    bdEdits.position = "Edited again, two tabs open";
+    let readProfile = () => {}, firstDone = () => {};
+    const hasRead = new Promise<void>((ok) => { readProfile = ok; }), released = new Promise<void>((ok) => { firstDone = ok; });
+    const gated: Deps = { ...deps, rpc: async (fn, args) => { if (fn === "dela_profile_sync_state") { readProfile(); await released; } return await rpc(fn, args); } };
+    const second = handle(new Request("http://localhost/functions/v1/api/profile", { method: "GET", headers: { origin: "https://lawfecta.com", "x-dela-session": fl.token } }), gated).then((res) => res.json());
+    await hasRead;
+    const b1 = (await call("GET", "/profile", fl.token)).body;
+    firstDone();
+    const b2 = await second;
+    assertEquals([b1.body.headline, b1.listing_pulled], ["Edited again, two tabs open", ["Headline"]]);
+    assertEquals([b2.body.headline, b2.listing_pulled, b2.version], ["Edited again, two tabs open", [], b1.version], "the second form shows what the first one saved, with its version");
+    assertEquals(Number((await pool.query("select count(*) c from audit_log where action = 'profile_listing_pull' and object_id = $1 and (detail->>'version')::int = $2", [fl.id + ":freelancer", b1.version])).rows[0].c), 1, "taken once");
     // A person with both workspaces: the workspace that does not own the page reads nothing and remembers nothing
     const both = fl.id;
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_free', 'bd')", [both]);
     await pool.query("update side_profiles set plan_source = case side when 'attorney' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
     bdEdits.position = "Edited for the other workspace";
     const other = (await call("GET", "/profile", fl.token)).body;
-    assertEquals([other.listing_here, other.listing_pulled, other.body.headline], [false, [], "Edited while a send had failed"]);
+    assertEquals([other.listing_here, other.listing_pulled, other.body.headline], [false, [], "Edited again, two tabs open"]);
     await pool.query("update side_profiles set plan_source = case side when 'freelancer' then 'bd' else 'staff_grant' end where person_id = $1", [both]);
     // The attorney side: contact boxes take part. An edit comes back, and a cleared phone is sent empty.
     for (const k of Object.keys(bdEdits)) delete bdEdits[k];
@@ -900,7 +914,7 @@ Deno.test("step 116: the form and the public page reflect one another", async ()
     await pool.query("update feature_switches set state = 'off' where key = 'profile_two_way'");
     bdEdits.position = "Edited with the switch off";
     cur = (await call("GET", "/profile", fl.token)).body;
-    assertEquals([cur.two_way, cur.body.headline, cur.listing_pulled], [false, "Edited while a send had failed", []]);
+    assertEquals([cur.two_way, cur.body.headline, cur.listing_pulled], [false, "Edited again, two tabs open", []]);
     assert((await snap()).s, "a snapshot is still stored");
     await call("POST", "/profile/save", fl.token, { body: { ...cur.body, headline: "" }, version: cur.version });
     bdCalls.length = 0;
