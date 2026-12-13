@@ -9957,7 +9957,8 @@
         // The review window: draw, blur, caption and the client information check, as for a picture in a step
         reviewImage({ file: file, caption: "", chat: true, onSaving: function () { g.picBusy = true; paint(); }, onFail: function () { g.picBusy = false; paint(); }, onSaved: function (pid, cap, st) {
           g.picBusy = false;
-          if (st && st.held) { g.say = "Dela AI's check thinks this picture may show client information, so it was not added to your message. Blur it and add it again."; paint(); return; }
+          // Step 125 (AI review, data 1): a held picture is removed for good, never left in storage
+          if (st && st.held) { gcDropPics([pid]); g.say = "Dela AI's check thinks this picture may show client information, so it was not added to your message. The picture was deleted. Blur it and add it again."; paint(); return; }
           g.pics.push({ id: pid, caption: cap || "" }); g.say = ""; paint();
         } });
       });
@@ -9966,6 +9967,8 @@
     var starters = h("div", { class: "ew-starters gc-starters", id: "ew-starters", role: "group", "aria-label": "Ways to start" });
     var paint = function () { if (g.paint) g.paint(); };
     var lastMsg = function () { return g.msgs[g.msgs.length - 1] || null; };
+    // Step 125 (AI review, data 1): a picture that is not kept is removed for good; nothing to show if it fails
+    var gcDropPics = function (ids) { if (ids.length) api.post("/playbooks/chat/pictures/drop", { playbook_id: id, image_ids: ids }).catch(function () { /* removed later by hand if needed */ }); };
 
     function send(o) {
       o = o || {};
@@ -10184,7 +10187,8 @@
           newTo.appendChild(h("span", { class: "small", text: "Clear this chat?" }));
           newTo.appendChild(h("button", { class: "linkish gc-new-yes", type: "button", onclick: function () {
             g.askNew = false;
-            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
+            var unsent = g.pics.map(function (x) { return x.id; });
+            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { if (unsent.length) gcDropPics(unsent); g.pics = []; g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
           } }, "Clear it"));
           newTo.appendChild(h("button", { class: "linkish gc-new-no", type: "button", onclick: function () { g.askNew = false; paint(); } }, "Keep it"));
         } else newTo.appendChild(h("button", { class: "linkish gc-new", type: "button", id: "gc-new", disabled: g.busy || g.acting, onclick: function () { g.askNew = true; paint(); } }, "New chat"));
@@ -10201,7 +10205,7 @@
       g.pics.forEach(function (pc, i) {
         var th = h("img", { class: "gc-pic-th", alt: pc.caption || "Picture " + (i + 1) }); fillImg(th, pc.id);
         chips.appendChild(h("span", { class: "gc-chip gc-pic-chip", "data-pic": pc.id }, th, h("span", { class: "gc-chip-t", text: pc.caption || "Picture " + (i + 1) }),
-          h("button", { class: "gc-x", type: "button", "aria-label": "Remove this picture", title: "Remove this picture", onclick: function () { g.pics.splice(i, 1); paint(); } }, "x")));
+          h("button", { class: "gc-x", type: "button", "aria-label": "Remove this picture", title: "Remove this picture", onclick: function () { gcDropPics([pc.id]); g.pics.splice(i, 1); paint(); } }, "x")));
       });
       if (g.picBusy) chips.appendChild(h("span", { class: "small muted", id: "gc-pic-wait", role: "status", text: "Adding the picture..." }));
       chips.style.display = chips.firstChild ? "" : "none";

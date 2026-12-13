@@ -72,6 +72,22 @@ begin
   perform t_ok(jsonb_array_length(dela_doc_chat_pictures(ed, pb, array[im_ed])) = 1, 'the editor sends their own');
   perform t_ok(jsonb_array_length(dela_doc_chat_pictures(other, pb, array[im_ok])) = 0, 'another firm gets nothing');
   perform t_ok(dela_doc_chat_pictures(own, pb, '{}'::uuid[]) = '[]'::jsonb, 'no ids gives an empty list');
+
+  -- 3. Fix (AI review of step 125): the settings for the free questions line and for pictures, and the note on the old setting
+  perform t_ok((select value from settings where key = 'documents.chat.free_left_show') = '10'::jsonb, 'the free questions line shows from the setting (10)');
+  perform t_ok((select value from settings where key = 'documents.chat.pictures_free') = 'false'::jsonb, 'a message with pictures is not a free question (setting ships off)');
+  perform t_ok((select note from settings where key = 'ai.conversation.free_questions_per_chat') like '%Not used by the chat beside a document since step 125%', 'the per-chat setting says the chat beside a document does not use it');
+  perform t_ok(not has_function_privilege('anon', 'dela_doc_chat_pictures_drop(uuid, uuid, uuid[])', 'execute'), 'the picture removal is closed to the browser');
+
+  -- 4. Fix (AI review of step 125, data 1): a chat picture that is not kept is removed with its file; one a step uses,
+  -- another member's, and one of another document stay
+  insert into playbook_versions (playbook_id, version, body, created_by) values (pb, 2, body || jsonb_build_object('steps', jsonb_build_array(jsonb_build_object('text', 'Open the inbox.', 'images', jsonb_build_array(jsonb_build_object('id', im_pdf))))), own);
+  r := dela_doc_chat_pictures_drop(own, pb, array[im_ok, im_held, im_pdf, im_ed, im_pb2]);
+  perform t_ok((r->>'ok')::boolean and (r->>'dropped')::int = 2 and jsonb_array_length(r->'paths') = 2, 'two pictures are removed (the ready one and the held one): ' || r::text);
+  perform t_ok(not exists (select 1 from doc_images where id in (im_ok, im_held)) and (select count(*) from files where id in (f_ok, f_held) and status = 'deleted') = 2, 'their image records are gone and their files are marked deleted');
+  perform t_ok(exists (select 1 from doc_images where id = im_pdf), 'a picture a step of a version uses is kept');
+  perform t_ok(exists (select 1 from doc_images where id = im_ed) and exists (select 1 from doc_images where id = im_pb2), 'another member''s picture and a picture of another document are kept');
+  perform t_ok((dela_doc_chat_pictures_drop(own, pb, array[im_ok])->>'dropped')::int = 0, 'removing again changes nothing');
 end $$;
 
 select 'doc chat fixes tests passed' as result;

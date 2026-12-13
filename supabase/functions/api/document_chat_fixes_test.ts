@@ -10,7 +10,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
 import { checkDoc, normalizeDoc, noHelpHomePaths, sameDoc, stepsWithoutPath, type DocBody } from "./lib/documents/model.ts";
-import { applyPatch, buildDraft, draftCard, draftProblem, isMulti, namedTarget, partAfter, partNow, readAlso, readFocus, repairPrompt, undoPatch, type MultiPatch } from "./lib/documents/guide.ts";
+import { applyPatch, buildDraft, draftCard, draftProblem, isMulti, namedTarget, partAfter, partNow, readAlso, readFocus, repairPrompt, undoPatch, weakensReview, type MultiPatch } from "./lib/documents/guide.ts";
 import { buildPacket, onlyAboutPath, readReview, RUBRIC_VERSION, CRITERIA } from "./lib/documents/reviewer.ts";
 
 // Stacey's workflow of 2026-12-13, much shortened: "New lead intake and consult booking"
@@ -117,12 +117,47 @@ Deno.test("pictures: a draft may put on a step only a picture attached in this c
   const doc = WF();
   doc.steps[2].images = [{ id: own, caption: "Old" }];
   const b = normalizeDoc(doc);
-  const r = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic, caption: "The saved reply" }, { id: other, caption: "Not attached" }] } }, { ...OPTS, pictures: [pic] });
+  const r = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic, caption: "The saved reply" }, { id: other, caption: "Not attached" }] } }, { ...OPTS, pictures: [pic], perStep: 3 });
   assert(r.ok, JSON.stringify(r));
   const ids = (applyPatch(b, r.patch)!.steps[2].images ?? []).map((x: any) => x.id ?? x);
   assert(ids.includes(own) && ids.includes(pic) && !ids.includes(other), JSON.stringify(ids));
-  const none = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic }] } }, OPTS);
+  const none = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic }] } }, { ...OPTS, perStep: 3 });
   assert(none.ok && !(applyPatch(b, none.patch)!.steps[2].images ?? []).some((x: any) => (x.id ?? x) === pic), "no picture attached in this chat: none is placed");
+  // Fix (AI review of step 125, payments 3): the step's room comes from the setting for pictures per step, not the code
+  const full = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic, caption: "The saved reply" }] } }, { ...OPTS, pictures: [pic], perStep: 1 });
+  assert(full.ok, JSON.stringify(full));
+  assertEquals((applyPatch(b, full.patch)!.steps[2].images ?? []).map((x: any) => x.id ?? x), [own], "a step at the setting's limit keeps its own picture and takes no more");
+  const room = buildDraft(b, { kind: "step", step: "w3" }, { step: { text: "Send the saved reply from Helpwise.", images: [{ id: pic, caption: "The saved reply" }] } }, { ...OPTS, pictures: [pic], perStep: 2 });
+  assert(room.ok, JSON.stringify(room));
+  assertEquals((applyPatch(b, room.patch)!.steps[2].images ?? []).map((x: any) => x.id ?? x), [own, pic]);
+});
+
+Deno.test("Fix (AI review of step 125, security 1): a swap of \"Attorney decides\" is marked, in one part and across parts", () => {
+  // One part: the decision that needs the attorney loses it, and a new easy one gets it. The count stays the same.
+  const b = normalizeDoc(WF());
+  const one = buildDraft(b, { kind: "section", section: "decisions" }, { values: { decisions: [
+    { if: "there is a conflict", then: "The receptionist decides.", attorney_decides: false },
+    { if: "the lead asks for a brochure", then: "Ask the attorney.", attorney_decides: true, escalate_to: "Attorney" }] } }, OPTS);
+  assert(one.ok, JSON.stringify(one));
+  assertEquals(one.removesReview, true, "the conflict decision lost its attorney");
+  // Several parts: the attorney's "A" moves from the conflict check (stage 2) to the call (stage 1)
+  const multi = buildDraft(b, { kind: "section", section: "owner" }, { parts: [
+    { step_id: "w1", step: { text: "Answer the call and take the lead's details.", role: "Intake specialist", raci: { "Intake specialist": "R", Attorney: "A" } } },
+    { step_id: "w2", step: { text: "Check for conflicts.", role: "Intake specialist", raci: { "Intake specialist": "R,A" } } }] }, { ...OPTS, maxParts: 4 });
+  assert(multi.ok && isMulti(multi.patch), JSON.stringify(multi).slice(0, 300));
+  assertEquals(multi.removesReview, true, "the count of attorney steps is the same, and the conflict check lost its attorney");
+  // The same by "Attorney decides" on the steps themselves
+  const doc = WF();
+  doc.steps[1].attorney_decides = true;
+  const b2 = normalizeDoc(doc);
+  assertEquals(weakensReview(b2, normalizeDoc({ ...doc, steps: doc.steps.map((st: any, i: number) => ({ ...st, attorney_decides: i === 2 })) })), true, "moved from stage 2 to stage 3");
+  assertEquals(weakensReview(b2, normalizeDoc({ ...doc, steps: doc.steps.map((st: any, i: number) => ({ ...st, attorney_decides: i >= 1 })) })), false, "added on stage 3, kept on stage 2");
+  // A hard limit reworded away is marked; the same limit kept is not
+  const lim = normalizeDoc({ ...WF(), hard_limits: ["Never give legal advice on the call."] });
+  assertEquals(weakensReview(lim, normalizeDoc({ ...WF(), hard_limits: ["Give advice when sure."] })), true);
+  assertEquals(weakensReview(lim, normalizeDoc({ ...WF(), hard_limits: ["Never give legal advice on the call.", "Never quote a fee."] })), false);
+  // A plain change is not marked
+  assertEquals(weakensReview(b, b), false);
 });
 
 Deno.test("menu paths are optional: blank is allowed, a help home page is blanked, and the checklist item is optional, never blocking", () => {
@@ -165,21 +200,45 @@ Deno.test("the independent reviewer: a missing menu path is at most one improvem
 
 // ---------- Through the api and the database ----------
 const LAWFECTA = "sk-lawfecta" + "H".repeat(40); // rules-ok: a made-up test key
-type Sent = { user: string; all: string; images: number };
+// Fix (AI review of step 125, tests 3): a member's own keys, one of each provider
+const OWN_OPENAI = "sk-member-fixes-" + "o".repeat(40); // rules-ok: a made-up test key
+const OWN_ANT = "sk-ant-member-fixes-" + "a".repeat(40); // rules-ok: a made-up test key
+type Sent = { user: string; all: string; images: number; key: string; provider: "openai" | "anthropic" };
 const sent: Sent[] = [];
+const keys: string[] = []; // the key of every call to an AI, whatever it was for
 const script: Array<unknown> = [];
 let draftAnswer: Record<string, unknown> = {};
+const keyOf = (input: string | URL | Request, init: RequestInit) => {
+  const h = new Headers(init.headers ?? (input instanceof Request ? input.headers : {}));
+  return (h.get("authorization") ?? "").replace("Bearer ", "") || (h.get("x-api-key") ?? "");
+};
+const textOf = (c: unknown) => (typeof c === "string" ? c : (c as Array<Record<string, any>>).filter((x) => x.type === "text").map((x) => x.text).join("\n"));
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const key = keyOf(input, init);
+  if (url.startsWith("https://api.anthropic.com/v1/")) {
+    keys.push(key);
+    if (url.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-5-5", type: "model", display_name: "Claude", created_at: "2026-01-01T00:00:00Z" }], has_more: false, first_id: "claude-opus-5-5", last_id: "claude-opus-5-5" });
+    const body = JSON.parse(String(init.body ?? (input instanceof Request ? await input.text() : "{}")));
+    const system = typeof body.system === "string" ? body.system : JSON.stringify(body.system ?? "");
+    const last = body.messages.at(-1).content;
+    let out: unknown = { kind: "answer", reply: "Nothing was lined up for this call." };
+    if (system.includes("in a chat beside the document")) {
+      sent.push({ user: textOf(last), all: JSON.stringify(body), images: typeof last === "string" ? 0 : (last as Array<Record<string, any>>).filter((x) => x.type === "image").length, key, provider: "anthropic" });
+      if (script.length) out = script.shift();
+    }
+    return Response.json({ id: "msg_fx", type: "message", role: "assistant", model: body.model, content: [{ type: "text", text: JSON.stringify(out) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
+  }
+  if (url.startsWith("https://api.openai.com/") && url.endsWith("/models")) { keys.push(key); return Response.json({ data: [{ id: "gpt-5.4-mini" }] }); }
   if (url.endsWith("/chat/completions")) {
+    keys.push(key);
     const body = JSON.parse(String(init.body));
     const system = String(body.messages[0].content);
     const last = body.messages.at(-1).content;
-    const user = typeof last === "string" ? last : (last as Array<Record<string, any>>).filter((x) => x.type === "text").map((x) => x.text).join("\n");
     const images = typeof last === "string" ? 0 : (last as Array<Record<string, any>>).filter((x) => x.type === "image_url").length;
     let out: unknown = {};
     if (system.includes("in a chat beside the document")) {
-      sent.push({ user, all: JSON.stringify(body), images });
+      sent.push({ user: textOf(last), all: JSON.stringify(body), images, key, provider: "openai" });
       out = script.length ? script.shift() : { kind: "answer", reply: "Nothing was lined up for this call." };
     } else if (system.includes("document assistant inside Lawfecta, writing one")) out = draftAnswer;
     else if (body.response_format && system.includes("legal operations tool")) out = { client_info: false, kinds: [] };
@@ -188,9 +247,11 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
+const removed: string[] = []; // files taken out of storage
 const storage: Storage = { signUpload: (p) => Promise.resolve("https://storage.test/up/" + p), signDownload: (p, s) => Promise.resolve(`https://storage.test/get/${p}?exp=${s}`),
-  size: () => Promise.resolve(1), read: () => Promise.resolve(PNG), remove: () => Promise.resolve(), put: () => Promise.resolve() };
-const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+  size: () => Promise.resolve(1), read: () => Promise.resolve(PNG), remove: (paths) => { removed.push(...paths); return Promise.resolve(); }, put: () => Promise.resolve() };
+const ENV: Record<string, string> = { OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "doc-chat-fixes-test-encryption-secret-0123456789" };
+const deps: Deps = { rpc, env: (k) => ENV[k] ?? "", fetch: fakeFetch, storage };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
@@ -200,7 +261,8 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 const RUN = Date.now() % 1000000;
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 9_600_000 + RUN * 10 + k;
+  // Fix (AI review of step 125, tests 6): a block of member numbers of its own, apart from every other test file's
+  const bd = 9_100_000_000 + RUN * 10 + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `fixes${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -216,18 +278,19 @@ let rq = 0;
 const chat = async (who: M, id: string, body: Record<string, unknown>) => (await call("POST", "/playbooks/chat", who.token, { id, request_id: "fx" + RUN + "-" + ++rq, ...body })).body;
 const setting = (key: string, value: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
 
-const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "profiles", "document_editor_v2", "guided_document_chat", "client_details_allowed", "doc_chat_pictures"];
-const SETTINGS = ["ai.conversation.free_questions_per_chat", "ai.conversation.free_questions_per_month", "documents.chat.also_max", "documents.chat.images_per_message", "documents.chat.max_parts"];
+const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "profiles", "document_editor_v2", "guided_document_chat", "client_details_allowed", "doc_chat_pictures", "byok"];
+const SETTINGS = ["ai.conversation.free_questions_per_chat", "ai.conversation.free_questions_per_month", "documents.chat.also_max", "documents.chat.images_per_message", "documents.chat.max_parts",
+  "documents.chat.pictures_free", "documents.chat.free_left_show", "documents.images.per_step"];
 const was: { switches: Array<{ key: string; state: string }>; settings: Array<{ key: string; value: unknown }> } = { switches: [], settings: [] };
-let att: M, mate: M;
+let att: M, mate: M, viewer: M, ownO: M, ownA: M;
 let org = "", A = "", CREDITS = 0;
 let step: string[] = [];
 const PURPOSE = { kind: "section", section: "purpose" };
 
-async function picture(who: M, doc: string, status = "ready", ext = "png"): Promise<string> {
+async function picture(who: M, doc: string, status = "ready", ext = "png", size = 1000): Promise<string> {
   const g = crypto.randomUUID();
   const f = (await one(`insert into files (org_id, group_id, version, is_current, name, ext, size_bytes, storage_path, status, uploaded_by, side, request_id, no_client_info_ticked_at)
-    values ($1, $2, 1, true, $3, $4, 1000, $5, $6, $7, 'attorney', $8, now()) returning id`, [org, g, "Screen." + ext, ext, "fx/" + g + "/1", status, who.id, "fx-" + g])).id;
+    values ($1, $2, 1, true, $3, $4, $9, $5, $6, $7, 'attorney', $8, now()) returning id`, [org, g, "Screen." + ext, ext, "fx/" + g + "/1", status, who.id, "fx-" + g, size])).id;
   return (await one("insert into doc_images (org_id, playbook_id, file_id, caption, created_by, request_id) values ($1, $2, $3, 'A screen', $4, $5) returning id", [org, doc, f, who.id, "fx-i-" + g])).id;
 }
 
@@ -242,6 +305,14 @@ Deno.test("setup", async () => {
   org = (await one("select dela_side_org($1, 'attorney') o", [att.id])).o;
   await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member') on conflict do nothing", [org, mate.id]);
   await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, 'editor', $3)", [org, mate.id, att.id]);
+  viewer = await member(3, "att_pro", "Vi Viewer"); ownO = await member(4, "att_pro", "Oona Ownkey"); ownA = await member(5, "att_pro", "Ann Ownkey");
+  for (const [who, role] of [[viewer, "viewer"], [ownO, "editor"], [ownA, "editor"]] as Array<[M, string]>) {
+    await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member') on conflict do nothing", [org, who.id]);
+    await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, $3, $4)", [org, who.id, role, att.id]);
+  }
+  await setting("documents.chat.pictures_free", false);
+  await setting("documents.chat.free_left_show", 10);
+  await setting("documents.images.per_step", 3);
   const firm = { size: "2-5", practice_areas: ["Family law"], jurisdictions: "Texas", systems: { practice_management: ["Clio"] },
     roles: [{ name: "Attorney", kind: "attorney", person_id: att.id }, { name: "Intake specialist", kind: "staff" }, { name: "Smith.ai receptionist", kind: "freelancer" }] };
   assertEquals((await call("POST", "/documents/firm", att.token, firm)).body.ok, true);
@@ -291,18 +362,27 @@ Deno.test("Helpwise: a finding on the steps, answered with one step and its path
 });
 
 Deno.test("a draft that cannot be used goes back to Dela AI once, with the reason; when that works it is the draft", async () => {
-  const now = await stored(A), n = sent.length, u = await used(mate);
+  const now = await stored(A), n = sent.length, u = await used(mate), f0 = await freeCount(mate);
   script.push({ kind: "draft", reply: "I suggest this.", draft: { values: { purpose: now.body.purpose } } },
     { kind: "draft", reply: "I suggest this.", draft: { values: { purpose: "Book every new lead's consult within one business day." } } });
   const r = await chat(mate, A, { message: "Skip the questions and say within one business day", focus: PURPOSE });
   assertEquals([r.kind, r.draft?.after?.purpose, sent.length - n, (await used(mate)).u - u.u], ["draft", "Book every new lead's consult within one business day.", 2, CREDITS], JSON.stringify(r).slice(0, 400));
   assert(sent.at(-1)!.user.includes("Your last draft could not be used") && sent.at(-1)!.user.includes("nothing would change"), sent.at(-1)!.user.slice(-800));
+  // Fix (AI review of step 125, payments 2): the first try that was sent back is not counted as a free question
+  assertEquals(await freeCount(mate) - f0, 0, "a draft the member sees claims no free question");
   // When the one more try fails too: one free question, no action, and a plain message
   const f = await freeCount(mate), m = sent.length, u2 = await used(mate);
   script.push({ kind: "draft", reply: "x", draft: { values: { purpose: now.body.purpose } } }, { kind: "draft", reply: "x", draft: { values: { purpose: now.body.purpose } } });
   const no = await chat(mate, A, { message: "Skip the questions and keep it", focus: PURPOSE });
   assertEquals([no.kind, no.draft, no.free, sent.length - m, await freeCount(mate) - f, (await used(mate)).u - u2.u], ["answer", null, true, 2, 1, 0], JSON.stringify(no));
   assert(!no.reply.includes("I did not prepare a draft"), no.reply);
+});
+
+Deno.test("Fix (AI review of step 125, payments 2): a step nobody asked to add is refused at once, one AI call and one free question", async () => {
+  const n = sent.length, f = await freeCount(mate), u = await used(mate);
+  script.push({ kind: "draft", reply: "I added a step.", draft: { action: "add_after", steps: [{ text: "Call the lead back the next day." }] } });
+  const r = await chat(mate, A, { message: "Make this clearer", focus: { kind: "step", step: step[1] } });
+  assertEquals([r.kind, r.draft, r.free, sent.length - n, await freeCount(mate) - f, (await used(mate)).u - u.u], ["answer", null, true, 1, 1, 0], JSON.stringify(r).slice(0, 400));
 });
 
 Deno.test("free questions: more than 8 in one chat while the month has them, and the month's limit still holds", async () => {
@@ -351,6 +431,128 @@ Deno.test("pictures: off by the switch; with it on, only this member's checked p
   assert(ok.ok, JSON.stringify(ok));
   const imgs = ((await stored(A)).body.steps[2].images ?? []).map((x: any) => x.id ?? x);
   assert(imgs.includes(mine) && !imgs.includes(stranger), JSON.stringify(imgs));
+  await pool.query("update feature_switches set state = 'off' where key = 'doc_chat_pictures'");
+});
+
+Deno.test("Fix (AI review of step 125, tests 4 and 8): pictures from a reader, a picture too big, \"start\" with pictures; the line on free questions", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key = 'doc_chat_pictures'");
+  const g = (await call("GET", "/playbooks/chat?id=" + A, mate.token)).body;
+  assertEquals(g.questions_show, 10, "the chat names the free questions left only from the setting's number down");
+  const n = sent.length;
+  const vp = await picture(viewer, A);
+  assertEquals((await chat(viewer, A, { message: "Look at this", focus: PURPOSE, image_ids: [vp] })).reason, "not_allowed", "a reader cannot send pictures");
+  assertEquals((await call("GET", "/playbooks/chat?id=" + A, viewer.token)).body.pictures, false, "and is not offered \"Add a picture\"");
+  const big = await picture(mate, A, "ready", "png", 6 * 1024 * 1024);
+  assertEquals((await chat(mate, A, { message: "Look", focus: PURPOSE, image_ids: [big] })).reason, "picture_too_big");
+  const ok = await picture(mate, A);
+  assertEquals((await chat(mate, A, { message: "", start: true, focus: PURPOSE, image_ids: [ok] })).reason, "bad_request", "Dela AI speaking first takes no pictures");
+  assertEquals(sent.length - n, 0, "none of these reached Dela AI");
+});
+
+Deno.test("Fix (AI review of step 125, payments 4): a short question about a message with pictures is not free while documents.chat.pictures_free is off", async () => {
+  const p1 = await picture(mate, A), p2 = await picture(mate, A);
+  const u = await used(mate), f = await freeCount(mate);
+  script.push({ kind: "question", reply: "", question: "Is this the Helpwise inbox for new consults?" });
+  const q = await chat(mate, A, { message: "This is the screen", focus: { kind: "step", step: step[2] }, image_ids: [p1] });
+  assertEquals([q.kind, q.free, (await used(mate)).u - u.u, await freeCount(mate) - f], ["question", false, CREDITS, 0], JSON.stringify(q).slice(0, 300));
+  await setting("documents.chat.pictures_free", true);
+  const u2 = await used(mate), f2 = await freeCount(mate);
+  script.push({ kind: "question", reply: "", question: "Which saved reply is this?" });
+  const q2 = await chat(mate, A, { message: "And this one", focus: { kind: "step", step: step[2] }, image_ids: [p2] });
+  assertEquals([q2.kind, q2.free, (await used(mate)).u - u2.u, await freeCount(mate) - f2], ["question", true, 0, 1], JSON.stringify(q2).slice(0, 300));
+  await setting("documents.chat.pictures_free", false);
+  // A message without pictures is free as before
+  const u3 = await used(mate);
+  script.push({ kind: "question", reply: "", question: "Who sends it?" });
+  const q3 = await chat(mate, A, { message: "Help with this step", focus: { kind: "step", step: step[2] } });
+  assertEquals([q3.free, (await used(mate)).u - u3.u], [true, 0]);
+});
+
+Deno.test("Fix (AI review of step 125, data 1): a chat picture that is not kept is deleted, file and all; one a step uses stays", async () => {
+  const placed = String(((await stored(A)).body.steps[2].images ?? [])[0]?.id ?? "");
+  assert(placed, "the earlier test put a picture on step 3");
+  const loose = await picture(mate, A), owners = await picture(att, A);
+  const path = (await one("select f.storage_path p from doc_images i join files f on f.id = i.file_id where i.id = $1", [loose])).p;
+  const drop = async (ids: string[], who = mate) => (await call("POST", "/playbooks/chat/pictures/drop", who.token, { playbook_id: A, image_ids: ids })).body;
+  assertEquals((await drop([])).reason, "bad_request");
+  const r = await drop([loose, placed, owners]);
+  assertEquals([r.ok, r.dropped], [true, 1], JSON.stringify(r));
+  assertEquals((await one("select count(*)::int n from doc_images where id = $1", [loose])).n, 0, "the row is gone");
+  assertEquals((await one("select f.status from files f where f.storage_path = $1", [path])).status, "deleted");
+  assert(removed.includes(path), "the file left storage");
+  assertEquals((await one("select count(*)::int n from doc_images where id = any($1::uuid[])", [[placed, owners]])).n, 2, "a picture on a step, and another member's, stay");
+  assertEquals((await drop([loose])).dropped, 0, "twice is once");
+  // "Clear it": the pictures of the chat go with it, unless a step uses one
+  const sentPic = await picture(mate, A);
+  script.push({ kind: "answer", reply: "That is the inbox." });
+  assertEquals((await chat(mate, A, { message: "Here is the inbox", focus: PURPOSE, image_ids: [sentPic] })).kind, "answer");
+  assertEquals((await call("POST", "/playbooks/chat/clear", mate.token, { id: A })).body.ok, true);
+  assertEquals((await one("select count(*)::int n from doc_images where id = $1", [sentPic])).n, 0, "the chat's picture is gone with the chat");
+  assertEquals((await one("select count(*)::int n from doc_images where id = $1", [placed])).n, 1, "the step's picture stays");
+});
+
+Deno.test("Fix (AI review of step 125, tests 1): a draft of several parts that takes off \"Attorney decides\" is added only by an administrator", async () => {
+  const before = await stored(A);
+  const dec = before.body.decisions.find((x) => x.attorney_decides);
+  assert(dec, "the document has a decision for the attorney");
+  const parts = { parts: [{ section: "purpose", values: { purpose: "Book every new lead's consult the same day." } },
+    { section: "decisions", values: { decisions: before.body.decisions.map((x) => ({ ...x, attorney_decides: false, then: "The intake specialist decides." })) } }] };
+  script.push({ kind: "draft", reply: "I suggest this.", draft: parts });
+  const e = await chat(mate, A, { message: "The intake specialist decides conflicts, and book the same day", focus: PURPOSE });
+  assertEquals([e.kind, e.draft?.action, e.removes_review], ["draft", "multi", true], JSON.stringify(e).slice(0, 400));
+  const no = (await call("POST", "/playbooks/chat/apply", mate.token, { draft_id: e.draft.id })).body;
+  assertEquals([no.ok, no.reason], [false, "administrator_only"], JSON.stringify(no));
+  assertEquals((await stored(A)).v, before.v, "nothing was added");
+  script.push({ kind: "draft", reply: "I suggest this.", draft: parts });
+  const a = await chat(att, A, { message: "The intake specialist decides conflicts, and book the same day", focus: PURPOSE });
+  assertEquals([a.kind, a.removes_review], ["draft", true], JSON.stringify(a).slice(0, 400));
+  const ok = (await call("POST", "/playbooks/chat/apply", att.token, { draft_id: a.draft.id })).body;
+  assertEquals([ok.ok, ok.version], [true, before.v + 1], JSON.stringify(ok).slice(0, 300));
+  const back = (await call("POST", "/playbooks/chat/undo", att.token, { draft_id: a.draft.id, undo_token: ok.undo_token })).body;
+  assert(back.ok, JSON.stringify(back).slice(0, 300));
+  assert((await stored(A)).body.decisions.some((x) => x.attorney_decides), "taken back, the attorney decides again");
+});
+
+Deno.test("Fix (AI review of step 125, tests 5): a draft of several parts written before a part changed is not added; added twice, it is one version", async () => {
+  const s0 = await stored(A);
+  const parts = (purpose: string) => ({ parts: [{ section: "purpose", values: { purpose } }, { step_id: step[0], step: { text: "Answer the call and write down the lead's details in Clio.", role: "Intake specialist" } }] });
+  script.push({ kind: "draft", reply: "I suggest this.", draft: parts("Book every new lead's consult within two business days.") });
+  const d = await chat(att, A, { message: "Two business days, and write the details in Clio", focus: PURPOSE });
+  assertEquals([d.kind, d.draft?.action], ["draft", "multi"], JSON.stringify(d).slice(0, 400));
+  // Stage 1 is typed over by hand before the draft is added
+  const body = { ...s0.body, steps: s0.body.steps.map((st, i) => (i === 0 ? { ...st, text: "Answer the call and take the lead's name and number." } : st)) };
+  const sv = (await call("POST", "/playbooks/save", att.token, { id: A, base_version: s0.v, body, note: "" })).body;
+  assert(sv.ok, JSON.stringify(sv).slice(0, 300));
+  const v1 = (await stored(A)).v;
+  const stale = (await call("POST", "/playbooks/chat/apply", att.token, { draft_id: d.draft.id })).body;
+  assertEquals([stale.ok, stale.reason], [false, "changed"], JSON.stringify(stale).slice(0, 300));
+  assertEquals((await stored(A)).v, v1, "nothing was added");
+  // A fresh draft, added twice: one version
+  script.push({ kind: "draft", reply: "I suggest this.", draft: parts("Book every new lead's consult within two business days.") });
+  const d2 = await chat(att, A, { message: "Again, please", focus: PURPOSE });
+  assertEquals(d2.kind, "draft", JSON.stringify(d2).slice(0, 300));
+  const [x, y] = await Promise.all([call("POST", "/playbooks/chat/apply", att.token, { draft_id: d2.draft.id }), call("POST", "/playbooks/chat/apply", att.token, { draft_id: d2.draft.id })]);
+  assert(x.body.ok && y.body.ok, JSON.stringify([x.body, y.body]).slice(0, 400));
+  assertEquals([x.body.version, y.body.version, [x.body.duplicate === true, y.body.duplicate === true].filter(Boolean).length], [v1 + 1, v1 + 1, 1]);
+  const again = (await call("POST", "/playbooks/chat/apply", att.token, { draft_id: d2.draft.id })).body;
+  assertEquals([again.ok, again.duplicate, again.version, (await stored(A)).v], [true, true, v1 + 1, v1 + 1]);
+});
+
+Deno.test("Fix (AI review of step 125, tests 3): pictures on the member's own OpenAI key and own Anthropic key; Lawfecta's key is never used", async () => {
+  await pool.query("update feature_switches set state = 'everyone' where key in ('byok', 'doc_chat_pictures')");
+  for (const [who, provider, key] of [[ownO, "openai", OWN_OPENAI], [ownA, "anthropic", OWN_ANT]] as Array<[M, "openai" | "anthropic", string]>) {
+    const k = (await call("POST", "/ai/key", who.token, { provider, key, request_id: crypto.randomUUID() })).body;
+    assertEquals(k.ok, true, provider + ": " + JSON.stringify(k));
+    assertEquals((await call("GET", "/ai", who.token)).body.mode, "own_key", provider);
+    const pic = await picture(who, A);
+    const n = sent.length, kc = keys.length, u = await used(who), f = await freeCount(who);
+    script.push({ kind: "answer", reply: "That is the saved reply screen." });
+    const r = await chat(who, A, { message: "What is this screen?", focus: { kind: "step", step: step[2] }, image_ids: [pic] });
+    assertEquals([r.ok, r.kind, r.source], [true, "answer", "own_key"], provider + ": " + JSON.stringify(r).slice(0, 300));
+    assertEquals(sent.slice(n).map((x) => [x.provider, x.key === key, x.images]), [[provider, true, 1]], provider + ": one call, on the member's key, with the picture");
+    assert(keys.length > kc && keys.slice(kc).every((x) => x !== LAWFECTA), provider + ": Lawfecta's key was never used");
+    assertEquals([(await used(who)).u - u.u, await freeCount(who) - f], [0, 0], provider + ": nothing counted on the member's own key");
+  }
   await pool.query("update feature_switches set state = 'off' where key = 'doc_chat_pictures'");
 });
 

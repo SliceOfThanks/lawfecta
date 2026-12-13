@@ -207,13 +207,30 @@ const empty = (v: unknown): boolean => v === null || v === undefined || v === ""
 export function weakensReview(before: DocBody, after: DocBody): boolean {
   const att = (b: DocBody) => b.steps.filter((x) => x.attorney_decides).length + b.decisions.filter((x) => x.attorney_decides).length + b.hard_limits.length;
   const attA = (b: DocBody) => b.steps.filter((x) => Object.entries(x.raci).some(([r, v]) => v.includes("A") && attorneyRoles(b).includes(r))).length;
-  return att(after) < att(before) || attA(after) < attA(before);
+  if (att(after) < att(before) || attA(after) < attA(before)) return true;
+  // Fix (AI review of step 125, security 1): the counts alone miss a swap, "Attorney decides" taken off the step that
+  // needs judgment and put on an easy one. Each step is followed by its own id, each decision and hard limit by its words.
+  const accountable = (b: DocBody, st: DocStep) => Object.entries(st.raci).some(([r, v]) => v.includes("A") && attorneyRoles(b).includes(r));
+  for (const st of before.steps) {
+    const now = after.steps.find((x) => x.id === st.id);
+    if (st.attorney_decides && !now?.attorney_decides) return true;
+    if (accountable(before, st) && !(now && accountable(after, now))) return true;
+  }
+  const said = (v: string) => String(v ?? "").toLowerCase().replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+  for (const d of before.decisions) {
+    if (!d.attorney_decides) continue;
+    const now = after.decisions.find((x) => said(x.if) === said(d.if));
+    if (now && !now.attorney_decides) return true;
+  }
+  const limits = new Set(after.hard_limits.map(said));
+  return before.hard_limits.some((x) => said(x) && !limits.has(said(x)));
 }
 
 // pictures: the ids of the pictures the member attached in this chat, the only ones a draft may put on a step.
 // loose: the chat is about the whole document or a finding, so the draft may name its own part. maxParts: how many
 // parts one draft may change (setting documents.chat.max_parts).
-type Opts = { said: string; allowAdd: boolean; allowSplit: boolean; forceProposed: boolean; pictures?: string[]; loose?: boolean; maxParts?: number };
+// perStep: the most pictures one step may hold (setting documents.images.per_step).
+type Opts = { said: string; allowAdd: boolean; allowSplit: boolean; forceProposed: boolean; pictures?: string[]; loose?: boolean; maxParts?: number; perStep?: number };
 
 // One step as Dela AI wrote it, made safe: it keeps the old step's id, images and person; its role is one of the
 // document's roles; a court rule nobody stated is not kept; and where its words are new it says where they come from.
@@ -221,8 +238,11 @@ function settleStep(b: DocBody, st: DocStep, cur: DocStep | null, o: Opts, notes
   const role = (r: string) => b.roles.find((x) => x.toLowerCase() === String(r ?? "").toLowerCase()) ?? "";
   // The step keeps its own pictures; a picture the member attached in this chat may be added (step 125), no other
   const keep = cur?.images ?? [];
-  const added = (st.images ?? []).filter((im) => (o.pictures ?? []).includes(im.id) && !keep.some((k) => k.id === im.id));
-  const out: DocStep = { ...st, role: role(st.role) || (cur?.role ?? ""), images: [...keep, ...added].slice(0, 10), screenshot: cur?.screenshot ?? "" };
+  // Fix (AI review of step 125, payments 3): the step's own pictures are always kept, and a chat picture is added only
+  // while the step has room under the setting for pictures per step, never a number in the code
+  const room = Math.max((o.perStep ?? 0) - keep.length, 0);
+  const added = (st.images ?? []).filter((im) => (o.pictures ?? []).includes(im.id) && !keep.some((k) => k.id === im.id)).slice(0, room);
+  const out: DocStep = { ...st, role: role(st.role) || (cur?.role ?? ""), images: [...keep, ...added], screenshot: cur?.screenshot ?? "" };
   out.raci = Object.fromEntries(Object.entries(st.raci).map(([k, v]) => [role(k), v] as [string, string]).filter(([k]) => k));
   if (cur && !Object.keys(out.raci).length) out.raci = cur.raci;
   delete out.person;
