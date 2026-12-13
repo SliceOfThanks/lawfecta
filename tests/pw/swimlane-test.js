@@ -28,7 +28,7 @@ async function open(browser, uid, query, ctx) {
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
   await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
   await page.goto(`${BASE}/page/DELA-App?uid=${uid}&plan=${query || ""}`);
-  await page.locator(".dela-host").locator(".dp-page").waitFor({ timeout: 20000 });
+  await page.locator(".dela-host").locator(".dp-page, .doc-grid").first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(700);
   return { ctx, page };
 }
@@ -228,9 +228,21 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(!(await drawn(p)).inline, "a double-click changes nothing for a reader");
     await s.ctx.close(); s = null;
 
+    // ---------- The older editor (document_editor_v2 off): the same editor, kept with its "Save" button ----------
+    await sql("update feature_switches set state = 'off' where key = 'document_editor_v2'; select 1");
+    s = await open(browser, ATT, url(C)); p = s.page;
+    ok((await drawn(p)).tools, "the older editor shows the chart editor too");
+    await dela(p).locator("#sl-from-stages").click();
+    ok((await drawn(p)).sum === "(3 lanes, 4 boxes)", "\"Use my stages\" works there");
+    await dela(p).locator(".doc-left .card > .row button.blue", { hasText: "Save" }).click();
+    ok(await until(async () => { const v = await sql(`select body->'swimlane'->'boxes' b from playbook_versions where playbook_id = '${C}' order by version desc limit 1`); return v[0] && Array.isArray(v[0].b) && v[0].b.length === 4; }), "\"Save\" keeps the chart in the new version");
+    await s.ctx.close(); s = null;
+    await sql("update feature_switches set state = 'everyone' where key = 'document_editor_v2'; select 1");
+    const C2 = await make(BODY("Matter closing, still no chart"));
+
     // ---------- With the switch off ----------
     await sql("update feature_switches set state = 'off' where key = 'swimlane_editor'; select 1");
-    s = await open(browser, ATT, url(C)); p = s.page;
+    s = await open(browser, ATT, url(C2)); p = s.page;
     st = await drawn(p);
     ok(!st.sec && st.heads.includes("Swimlane chart") && st.oldPics, "with the switch off and no chart, the section is the old pictures section only");
     await s.ctx.close(); s = null;

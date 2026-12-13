@@ -139,6 +139,7 @@ jobs:
           SHOTS=shots node tests/pw/admin-tables-test.js
           SHOTS=shots node tests/pw/refer-test.js
           SHOTS=shots node tests/pw/claim-page-test.js
+          SHOTS=shots node tests/pw/swimlane-test.js
       - name: Screens from the browser tests
         if: always()
         uses: actions/upload-artifact@v4
