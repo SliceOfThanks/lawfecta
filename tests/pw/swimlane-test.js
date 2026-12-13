@@ -20,9 +20,10 @@ async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POS
 const ATT = 5690, RD = 5691;
 const WIDE = { viewport: { width: 1500, height: 950 }, deviceScaleFactor: 1, acceptDownloads: true };
 
-async function open(browser, uid, query, ctx) {
+async function open(browser, uid, query, ctx, before) {
   ctx = ctx || await browser.newContext(WIDE);
   const page = await ctx.newPage();
+  if (before) await before(page);
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept());
   await page.route("https://cdn.jsdelivr.net/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ path: path.join(ROOT, u.pathname.split("@")[1].split("/").slice(1).join("/")), contentType: "application/javascript" }); });
@@ -46,6 +47,13 @@ const drawn = (page) => inShadow(page, (r) => {
     made: r.querySelector(".sl-made") ? !r.querySelector(".sl-made").hidden : false, pics: (r.querySelector(".sl-pics summary") || {}).textContent || "",
     oldPics: !!r.querySelector('.dp-imgsec[data-img="chart"]'), heads: q(".dp-sec .dp-h").map((x) => x.textContent), inline: !!r.querySelector(".sl-inline") };
 });
+// Holds the requests to an api path until release() is called (a slow answer, to see the page while it waits)
+async function hold(page, end) {
+  let release, seen = 0; const gate = new Promise((r) => { release = r; });
+  await page.route((u) => u.pathname.endsWith(end), async (route) => { seen++; await gate; await route.continue(); });
+  return { release: () => release(), seen: () => seen };
+}
+const isOff = (page, sel) => inShadow(page, (r, s) => { const b = r.querySelector(s); return !!(b && b.disabled); }, sel);
 // The middle of an element in the shadow root, in page coordinates
 const mid = (page, sel) => inShadow(page, (r, s) => { const b = r.querySelector(s).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel);
 const boxSel = (words) => '.sl-box[aria-label*="' + words + '"]';
@@ -219,8 +227,18 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     ok(dl.suggestedFilename() === "Intake to signed engagement swimlane chart.png", "\"⤓ Download picture\" gives a PNG named after the document: " + dl.suggestedFilename());
 
     // ---------- "✦ Draw it with Dela AI" (it asks first: the chart exists) and one chat change ----------
+    // Dela AI is slow this time: while it works, nothing changes the chart, so the answer it is charged for is used
+    const gate = await hold(p, "/documents/swimlane");
     await dela(p).locator("#sl-draw").click();
-    ok(await until(async () => (await drawn(p)).sum === "(2 lanes, 2 boxes)", 15000), "Dela AI draws a new chart in place of the old one: " + (await drawn(p)).sum);
+    ok(await until(async () => gate.seen() === 1 && await isOff(p, "#sl-add-lane")), "while Dela AI draws, \"+ Lane\" is disabled");
+    ok(await isOff(p, "#sl-from-stages") && await isOff(p, "#sl-undo") && await isOff(p, "#sl-draw") && await isOff(p, "#sl-send") && await isOff(p, ".sl-undo-this"), "and so are \"Use my stages\", \"↶ Undo\", \"✦ Draw it with Dela AI\", \"Send\" and \"↶ Undo this\"");
+    const nBusy = (await drawn(p)).boxes.length;
+    await inShadow(p, (r) => r.querySelector(".sl-box").focus());
+    await p.keyboard.press("Delete"); await p.keyboard.press("Control+z"); await p.waitForTimeout(150);
+    ok((await drawn(p)).boxes.length === nBusy && await inShadow(p, (r) => (r.querySelector("#sl-hint") || {}).textContent.includes("Dela AI is working on the chart")), "the keyboard changes nothing while Dela AI works, and the hint says why");
+    gate.release();
+    ok(await until(async () => (await drawn(p)).sum === "(2 lanes, 2 boxes)", 15000), "Dela AI draws a new chart in place of the old one when its answer comes: " + (await drawn(p)).sum);
+    ok(!(await isOff(p, "#sl-add-lane")), "and the tools come back");
     st = await drawn(p);
     ok(st.made && st.msgs.some((m) => m.startsWith("Dela AI: Drew 2 lanes and 2 stages") && m.includes("↶ Undo this")), "the reply shows in the chat and the chart is marked as drawn by Dela AI");
     sw = await keptWhen(A, (x) => x.made_by === "dela" && x.lanes.length === 2);
@@ -244,6 +262,10 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await p.waitForTimeout(300);
     st = await drawn(p);
     ok(st.msgs.length === before && before >= 4 && st.boxes.includes("Start: Log the inquiry") && await inShadow(p, (r) => !r.querySelector("#sl-undo").disabled), "the chat, the chart and the undo history live through a redraw of the whole page (a stage was added)");
+    // Removing every lane removes the chart: the autosave sends "swimlane": null (the key is there), never leaves it out
+    while ((await drawn(p)).lanes.length) { await dela(p).locator("[data-rm-lane]").first().click(); await p.waitForTimeout(150); }
+    ok((await drawn(p)).sum === "(not drawn yet)", "removing every lane leaves no chart");
+    ok(await until(async () => { const r = (await sql(`select body ? 'swimlane' has, body->'swimlane' = 'null'::jsonb gone from playbook_working where playbook_id = '${A}' and person_id = '${me.att}'`))[0]; return r && r.has === true && r.gone === true; }, 12000), "the saved working document has \"swimlane\": null, with the key present");
 
     await s.ctx.close(); s = null;
 
@@ -267,6 +289,24 @@ const CHART = { v: 1, made_by: "you", lanes: [{ id: "l1", name: "Paralegal" }, {
     await s.ctx.close(); s = null;
     await sql("update feature_switches set state = 'everyone' where key = 'document_editor_v2'; select 1");
     const C2 = await make(BODY("Matter closing, still no chart"));
+
+    // ---------- Settings: a cost of 0 shows as free, and nothing changes the chart until the limits are known ----------
+    const costWas = await sql("select key, value from settings where key in ('ai.credits.swimlane_create', 'ai.credits.swimlane_change')");
+    try {
+      await sql("update settings set value = '0'::jsonb where key in ('ai.credits.swimlane_create', 'ai.credits.swimlane_change'); select 1");
+      let infoGate = null;
+      s = await open(browser, ATT, url(R), null, async (pg) => { infoGate = await hold(pg, "/documents/swimlane/info"); }); p = s.page;
+      ok(await isOff(p, "#sl-draw") && await isOff(p, "#sl-from-stages") && await isOff(p, "#sl-add-lane") && await isOff(p, "#sl-add-stage") && await inShadow(p, (r) => r.querySelector("#sl-hint").textContent === "Loading the chart tools..."), "until the limits from settings are known, \"✦ Draw it with Dela AI\", \"Use my stages\" and the tools are disabled");
+      await dela(p).locator(boxSel("Open the file")).dblclick();
+      ok(!(await drawn(p)).inline, "and a double-click opens no editor");
+      infoGate.release();
+      ok(await until(async () => !(await isOff(p, "#sl-add-lane")) && !(await isOff(p, "#sl-draw"))), "once they are known, the tools work");
+      st = await drawn(p);
+      ok(st.cost === "Uses no Dela AI actions." && st.costChange === "Each change uses no Dela AI actions.", "a cost of 0 in settings shows as free: " + st.cost + " / " + st.costChange);
+      await s.ctx.close(); s = null;
+    } finally {
+      for (const c of costWas) await sql(`update settings set value = '${JSON.stringify(c.value)}'::jsonb where key = '${c.key}'; select 1`);
+    }
 
     // ---------- With the switch off ----------
     await sql("update feature_switches set state = 'off' where key = 'swimlane_editor'; select 1");
