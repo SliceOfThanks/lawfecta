@@ -7,6 +7,13 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Step 122 fixes, 2026-12-13: LIVE on www.lawfecta.co (released under the fixes plan Stacey approved after her ChatGPT check)
+- Site: code_version 024f62ad, api function 239, no migration, health "ok", release record 29. GitHub Tests passed on that commit (run 49157650914, second attempt; the first attempt failed only on a chance clash of test member numbers between library_workspace_test.ts and two other test files, not on the fixes). Stacey's report (26 passed, 1 failed, 1 skipped) is saved on release record 28.
+- What changed: one line per rule on the card "Your playbook so far" (a state rule is written by its code S1, S2 and the team's own words); a confirmation changes that rule's own line; a "Source" link on team rules; the focus stays for the whole chat unless "Change" is clicked; a side question does not rename the playbook or add a rule; "No rules apply" is acknowledged; the action count by the message box updates after "Find it for me".
+- Switches unchanged: dela_conversation "everyone", dela_training "staff", tool_web_search "staff". Opening the last two to members waits for Stacey's words.
+- Still to see in real use: docs/PILOT_CHECKS.md 122-8 (the real draft's "To confirm" and "Attorney to verify" markers; the owner's plan had no room for another saved document) and 122-9 (the rule line fix with the real AI).
+- A later release from any chat must contain 024f62ad.
+
 ## Step 122, 2026-12-13: Dela AI guides the playbook conversation. LIVE on www.lawfecta.co (Stacey 2026-12-13: "we can release")
 - Site: code_version 0c176a49, api function 238, migrations 0350, 0360, 0370, health "ok", release record 28. GitHub Tests passed on that commit (run 49146610491). It contains the other chat's release ac28b360 (step 119h and its fix). ANY LATER RELEASE MUST CONTAIN 0c176a49 (merge claude/optimistic-gates-qwk1zg first), or step 122 leaves the site.
 - Switches: dela_conversation stays "everyone" (the question card, the interview and the card's new parts reach every attorney; Stacey 2026-12-13: "Everyone at once"). dela_training and tool_web_search were set to "staff" at the release (Lawfecta Team only), with decision_log and audit rows.

@@ -2,7 +2,13 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
+## Newest (2026-12-13, evening): the step 122 fixes are LIVE (code 024f62ad, api 239, release record 29)
+- Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
+- Needs real use: PILOT_CHECKS 122-8 and 122-9.
+- Waiting on Stacey: her words to open dela_training and tool_web_search to members.
+- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat), and test member numbers that can clash by chance between test files.
+
+## Earlier (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
 Testing: Stacey's one ChatGPT check, docs/tests/step-122-chatgpt-prompt.md (owner login). dela_training and tool_web_search are "staff"; they open to members after her check.
 Next work from the AI review (issue 77): make the search's limits settings (help pages checked, seconds, candidates, provider search turns and output size); word the daily cap as "in 24 hours"; mark a find settled only after the charge is finished; tests for "Still to confirm" and "Rules to keep in mind" reaching the draft, a search that finds nothing against a broken search, a focus dropped in a new chat, the reviewer role on the training page, RLS on tool_finds; confirm the category refresh never deletes a category that has training.
 What was built (2026-12-12):
