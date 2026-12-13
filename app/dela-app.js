@@ -9708,7 +9708,8 @@
     ta.addEventListener("input", function () { ewTaFit(ta); });
     // The box is measured once it is on the page (a draft that was being typed makes it as tall as its lines)
     setTimeout(function () { ewTaFit(ta); }, 0);
-    return h("div", { class: "composer ew-composer" }, chips, aiNoticeShort(), h("div", { class: "ew-sendrow" }, ta, pic || null, mic, btn), status);
+    // Step 125: "Picture" sits on its own line under the box, so the box keeps its width in the narrow chat beside the document
+    return h("div", { class: "composer ew-composer" }, chips, aiNoticeShort(), h("div", { class: "ew-sendrow" }, ta, mic, btn), pic ? h("div", { class: "ew-picrow" }, pic) : null, status);
   }
   // "Ask Dela AI" says the month's Dela AI actions are used up: the same words as everywhere, with "AI settings" and
   // "upgrade your plan" as links to the Settings and Subscription pages. With a draft waiting it also says what still works.
