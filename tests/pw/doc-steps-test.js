@@ -205,7 +205,12 @@ const DOC = {
     ok(near(await topOf(p, stepSel(2)), y0), "the next step takes its place on the screen (" + y0 + " then " + await topOf(p, stepSel(2)) + ")");
 
     // ---------- S. The line at the bottom of a step ----------
-    const line = (i) => inShadow(p, (r, sel) => { const c = r.querySelector(sel), b = c.querySelector(".dp-basis"), body = c.querySelector(".dp-step-b"); return { text: b.querySelector(".dp-basis-t") ? b.querySelector(".dp-basis-t").textContent : b.innerText.trim(), buttons: [...b.querySelectorAll("button")].map((x) => x.textContent), last: body.lastElementChild === b, tick: !!b.querySelector(".dp-basis-ok svg"), badge: c.querySelectorAll(".basis-tag").length }; }, stepSel(i));
+    const line = (i) => inShadow(p, (r, sel) => { const c = r.querySelector(sel), b = c.querySelector(".dp-basis"), body = c.querySelector(".dp-step-b"); return { text: b.querySelector(".dp-basis-t") ? b.querySelector(".dp-basis-t").textContent : b.innerText.trim(), buttons: [...b.querySelectorAll("button:not(.dp-ask-b)")].map((x) => x.textContent), last: body.lastElementChild === b, tick: !!b.querySelector(".dp-basis-ok svg"), badge: c.querySelectorAll(".basis-tag").length }; }, stepSel(i));
+    // The line is closed at first ("Not confirmed yet"); a click on it opens it in place (tests/pw/doc-confirm-line-test.js)
+    st = await line(2);
+    ok(st.text === "!\nNot confirmed yet" && st.buttons.length === 0 && st.last, "a step nobody confirmed shows one closed line, \"Not confirmed yet\": " + JSON.stringify(st));
+    await dela(p).locator(stepSel(2) + " .dp-ask-b").click();
+    await dela(p).locator(stepSel(4) + " .dp-ask-b").click();
     st = await line(2);
     ok(st.text === "Nobody has confirmed this step yet." && JSON.stringify(st.buttons) === JSON.stringify(["Confirm this step", "Change it"]) && st.last && st.badge === 0, "a step nobody confirmed says so in a line at its bottom, with \"Confirm this step\" and \"Change it\": " + JSON.stringify(st));
     st = await line(4);

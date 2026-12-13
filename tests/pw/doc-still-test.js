@@ -125,6 +125,8 @@ const DOC = {
     // ---------- Q. "Confirm" on a "Not known yet" line ----------
     await center(p, stepSel(2));
     y0 = await topOf(p, stepSel(2));
+    await dela(p).locator(stepSel(2) + " .dp-ask-b").click();
+    ok(near(await topOf(p, stepSel(2)), y0), "opening the line \"Not confirmed yet\" leaves step 3 where it was");
     ok((await dela(p).locator(stepSel(2) + " .dp-basis-t").innerText()) === "Nobody has confirmed this step yet.", "step 3 carries the line \"Nobody has confirmed this step yet.\"");
     await dela(p).locator(stepSel(2) + " .dp-confirm").click();
     ok(await dela(p).locator(stepSel(2) + " .dp-basis-t").count() === 0 && await dela(p).locator(stepSel(2) + " .dp-confirm").count() === 0, "\"Confirm this step\" clears the line and the button");
