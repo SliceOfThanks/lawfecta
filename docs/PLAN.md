@@ -2,6 +2,11 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-13, later): step 124 built and held
+- Done, not released: "Generate with Dela AI" on a new checklist opened from an SOP, and headings inside a checklist (switch checklist_generate). On branch claude/relaxed-curie-jhwpun.
+- Waiting on Stacey: her word that it is okay to release (other chats are releasing). Then: merge what went live, AI review, release, switch to "staff", check file.
+- Next after the release: Stacey runs the check file; on a pass, the switch goes to "everyone" by her word.
+
 ## Newest (2026-12-13): step 119h is on for everyone
 - Done: the document page (header, stage banner, pop-out chat, guiding chat, AI review, roles, time rules, related documents, triggers, "Post a Flex Gig") is live as c6d39d7b and on for all members by Stacey's word.
 - Needs work, next release: the banner's "Post a Flex Gig" only for someone allowed (restore the reader check in tests/pw/doc-gaps-test.js); count a guest Administrator or Editor as a reviewer, with a test; a shorter phone formatting bar (restore the check in tests/pw/doc-phone-test.js); the three help articles and the help check's old names, once Stacey allows help work.
