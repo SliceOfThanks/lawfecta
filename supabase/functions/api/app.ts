@@ -2349,13 +2349,13 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   // Fix (AI review of 0.68, payments 1 and 2): a draft the code refuses is given back like a free question (and counted
   // as one, see below). A draft is saved BEFORE its action is counted, and when the save fails
   // (the right to edit was just removed, or the chat was cleared while Dela AI was writing) the action is given back.
-  // Fix (AI review of 0.71, payments 1): a refused draft had no ceiling, so a member could make Lawfecta's key answer
-  // again and again for nothing. It is now one of the free questions: claimed in the database like a short question,
-  // so the limits per chat and per month in settings cover it. With no free question left it uses the Dela AI action.
+  // Stacey 2026-12-13: "If nothing is changed then it isn't an action. If Dela changes something that is a Dela action."
+  // A refused draft (it changes nothing, names no part, or adds what nobody asked for) never uses a Dela AI action.
+  // While free questions are left it is counted as one of them, like a short question; with none left it is still free.
   const claimFree = async () => await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
   const freeOne = async (text: string) => {
     const t = settle(text);
-    if (t.kind === "answer") return t.refused === true && await claimFree();
+    if (t.kind === "answer") { if (t.refused !== true) return false; await claimFree(); return true; }
     if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
     if ((t.reply + " " + t.question.text).length > maxChars) return false;
     return await claimFree();
