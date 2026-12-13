@@ -42,6 +42,7 @@ What is new:
 
 Things to know:
 - Choosing a tool from the list uses no Dela AI action.
+- When the firm's owner or a manager picks a listed tool, it is also added to the firm's tools, where Dela AI reads its help pages. The card says so.
 - For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
 - Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
 - A card shows up to 8 tools.
