@@ -1790,7 +1790,7 @@
           "unit": "parts",
           "status": "R",
           "source": "Claude 2026-12-13 (step 125), acceleration mode",
-          "note": "Shown under the draft as \"Work on ... next\" buttons. A button only moves the chat to that part. 0 shows none."
+          "note": "Shown under the draft as \"Work on ... next\" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none."
         },
         {
           "key": "documents.chat.images_per_message",
@@ -1800,6 +1800,15 @@
           "status": "R",
           "source": "Claude 2026-12-13 (step 125), acceleration mode",
           "note": "Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce."
+        },
+        {
+          "key": "documents.chat.free_left_show",
+          "label": "The chat beside a document says how many free questions are left once this many or fewer are left this month",
+          "value": 10,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it."
         },
         {
           "key": "ai.training.max_chars",

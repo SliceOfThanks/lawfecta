@@ -10175,7 +10175,7 @@
       if (shown.length) {
         // Step 125 (Stacey 2026-12-13: "what does No free questions left in this chat mean?"): the count is for the month,
         // shown only when 10 or fewer are left, with a tip that says what it means
-        var left = typeof g.left === "number" && g.left <= 10 && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") + " from Dela AI left this month." : "Free questions for this month are used. Dela AI now writes a draft from what you told it.") : "";
+        var left = typeof g.left === "number" && g.left <= g.leftShow && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") + " from Dela AI left this month." : "Free questions for this month are used. Dela AI now writes a draft from what you told it.") : "";
         top.appendChild(h("span", { class: "small muted grow", id: "gc-left" }, h("span", { text: left }), left ? h("button", { class: "help-q gc-left-q", type: "button", "aria-label": "What free questions mean", title: "What free questions mean", onclick: function (e) {
           e.preventDefault(); var tip = top.querySelector("#gc-left-tip"); if (tip) { tip.remove(); return; }
           top.querySelector("#gc-left").appendChild(h("span", { class: "small gc-left-tip", id: "gc-left-tip", role: "note", text: " When Dela AI needs one more fact, it asks a short question. Those questions are free, up to a number each month. A draft you add to the document uses 1 Dela AI action. When the free questions are used, Dela AI writes a draft from what you told it instead of asking, and lists what it assumed." }));
@@ -10244,7 +10244,7 @@
         g.loading = false; g.loaded = true;
         if (r && r.ok && r.guided) {
           g.msgs = (r.messages || []).map(function (m) { return { role: m.role, content: m.content || "", kind: m.kind, reply: m.role === "assistant" ? m.reply || "" : "", question: m.question || null, draft: m.draft || null, focus: m.focus || null, images: m.images || null, also: m.also || [] }; });
-          g.left = r.questions_left; g.canEdit = r.can_edit !== false; g.onLawfecta = r.lawfecta_key === true; g.picsOn = r.pictures === true; g.picsMax = Number(r.pictures_max) || 0;
+          g.left = r.questions_left; g.canEdit = r.can_edit !== false; g.onLawfecta = r.lawfecta_key === true; g.picsOn = r.pictures === true; g.picsMax = Number(r.pictures_max) || 0; g.leftShow = typeof r.questions_show === "number" ? r.questions_show : -1;
           // The chat goes on where it was: about the part its last message was about
           var lm = g.msgs[g.msgs.length - 1];
           if (!g.focus && !g.todo && lm && lm.focus && lm.focus.kind !== "document") g.focus = lm.focus;

@@ -51,9 +51,11 @@ insert into settings (key, value, label, section, unit, status, source, note) va
   ('documents.chat.max_parts', '4'::jsonb, 'Parts of a document (steps or sections) one draft from Dela AI may change', 'UX Phase 4: approved version, AI helpers, appearance', 'parts', 'R', 'Claude 2026-12-13 (step 125), acceleration mode',
     'A plain answer such as "the receptionist does every step and the attorney approves" changes the owner, the roles and the steps. All parts are added as one version and undone together.'),
   ('documents.chat.also_max', '3'::jsonb, 'Other parts Dela AI may suggest working on next after a draft', 'UX Phase 4: approved version, AI helpers, appearance', 'parts', 'R', 'Claude 2026-12-13 (step 125), acceleration mode',
-    'Shown under the draft as "Work on ... next" buttons. A button only moves the chat to that part. 0 shows none.'),
+    'Shown under the draft as "Work on ... next" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none.'),
   ('documents.chat.images_per_message', '3'::jsonb, 'Pictures a member may attach to one message in the chat beside a document', 'UX Phase 4: approved version, AI helpers, appearance', 'pictures', 'R', 'Claude 2026-12-13 (step 125), acceleration mode',
-    'Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce.')
+    'Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce.'),
+  ('documents.chat.free_left_show', '10'::jsonb, 'The chat beside a document says how many free questions are left once this many or fewer are left this month', 'UX Phase 4: approved version, AI helpers, appearance', 'questions', 'R', 'Claude 2026-12-13 (step 125), acceleration mode',
+    'Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it.')
 on conflict (key) do nothing;
 
 insert into decision_log (decision_id, status, approved_at, version, value, note)

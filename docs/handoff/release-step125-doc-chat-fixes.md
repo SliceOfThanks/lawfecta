@@ -91,6 +91,6 @@ How to add them in HelpCrunch: follow exports/helpcrunch/HOW-TO-IMPORT.md.
 ## 8. Consistency check
 - [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (git diff from 46e4a48f).
 - [x] Every button and box name matches the code of step 125: "Picture", "Send", "Review image", "Blur", "Save image", "Add to playbook", "Change it", "Undo", "Show what it replaces", "This may also affect:", "Work on ... next", "Step info (N)", "Stage info (N)", "Menu path and buttons (optional)", "Menu paths in your systems (optional)", "Suggestions (optional)".
-- [x] Every number comes from settings and matches config/decisions.json: 60 free questions a month (ai.conversation.free_questions_per_month), 3 pictures a message (documents.chat.images_per_message). The free questions line shows from 10 left; that number is in the screen code, not a setting.
+- [x] Every number comes from settings and matches config/decisions.json: 60 free questions a month (ai.conversation.free_questions_per_month), 3 pictures a message (documents.chat.images_per_message). The free questions line shows from 10 left (documents.chat.free_left_show).
 - [x] Every category and section name matches this project.
 - [ ] Every screenshot shows the released version: no screenshots in this release.

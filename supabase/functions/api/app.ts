@@ -2499,7 +2499,9 @@ async function pbChatGet(ctx: Ctx) {
   const pictures = dela_rank(role ?? "") >= 3 && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "doc_chat_pictures", p_person: s.person_id }).catch(() => false) === true;
   return json(ctx, { ok: true, guided: true, chat_id: past.chat_id ?? null, messages, can_edit: dela_rank(role ?? "") >= 3, lawfecta_key: onLawfecta,
     pictures, pictures_max: pictures ? Math.max(Math.round(Number(await setting(ctx, "documents.chat.images_per_message", "3")) || 0), 0) : 0,
-    questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null, onLawfecta) : null });
+    questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null, onLawfecta) : null,
+    // Step 125: the chat names the free questions left only once this many or fewer are left
+    questions_show: Math.max(Math.round(Number(await setting(ctx, "documents.chat.free_left_show", "10")) || 0), 0) });
 }
 
 // "Clear it": the member's messages and drafts about this document are deleted (migration 0340), and the next
