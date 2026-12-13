@@ -192,13 +192,15 @@ const others = (b, fields) => JSON.stringify(Object.keys(b).filter((k) => !field
 
     // ---------- ✦ on step 2 ----------
     await center(p, stepSel(1));
+    // Step 3 (nobody confirmed it) keeps "✦ Check this step with Dela AI" behind its "Not confirmed yet" line
+    await dela(p).locator(stepSel(2) + " .dp-ask-b").click();
     await dela(p).locator(stepSel(1)).hover();
     st = await inShadow(p, (r) => { const tb = r.querySelector('.dp-step[data-i="1"] .dp-tools'), b = tb.querySelectorAll("button"), h = r.querySelector('.dp-sec[data-gc="purpose"]');
-      return { first: b[0].textContent, title: b[0].getAttribute("title"), label: b[0].getAttribute("aria-label"), n: b.length, heads: r.querySelectorAll(".dp-page .gc-sec-b").length, secs: r.querySelectorAll(".dp-page .dp-sec").length, hTitle: h.querySelector(".gc-sec-b").getAttribute("title"), hText: h.querySelector(".dp-h").textContent, hOp: getComputedStyle(h.querySelector(".gc-sec-b")).opacity,
+      return { first: b[0].textContent, title: b[0].getAttribute("title"), label: b[0].getAttribute("aria-label"), n: b.length, heads: r.querySelectorAll(".dp-page .gc-sec-b").length, secs: r.querySelectorAll(".dp-page .dp-sec").length, hTitle: h.querySelector(".gc-sec-b").getAttribute("title"), hText: h.querySelector(".dp-h").textContent, hWords: h.querySelector(".gc-sec-b").textContent, hOp: getComputedStyle(h.querySelector(".gc-sec-b")).opacity,
         addAi: [...r.querySelectorAll(".dp-add-ai")].map((x) => x.textContent + "@" + x.getAttribute("data-at")), adds: [...r.querySelectorAll(".gc-add")].map((x) => x.textContent), link: [...r.querySelectorAll(".gc-link")].map((x) => x.textContent) }; });
     ok(st.first === "✦" && st.title === "Work on this with Dela AI" && st.label === "Work on this with Dela AI: step 2" && st.n === 3, "a step's first tool is ✦ \"Work on this with Dela AI\": " + JSON.stringify({ first: st.first, n: st.n }));
-    ok(st.heads === st.secs && st.hTitle === "Work on this with Dela AI" && st.hText === "Purpose" && st.hOp === "0", "every section heading has a quiet ✦ beside it (hidden until pointed at), and the heading's words are unchanged: " + st.heads + " of " + st.secs);
-    ok(st.addAi.length === 5 && st.addAi[2] === "✦ Add a step with Dela AI@2" && st.adds.join("|") === "✦ Add a trigger with Dela AI|✦ Add a decision with Dela AI|✦ Add a time rule with Dela AI" && st.link.join("|") === "Check this step with Dela AI",
+    ok(st.heads === st.secs && st.hTitle === "Work on this with Dela AI" && st.hText === "Purpose" && st.hWords === "✦ Ask Dela AI" && st.hOp === "1", "every section heading has \"✦ Ask Dela AI\" beside it (always shown), and the heading's words are unchanged: " + st.heads + " of " + st.secs);
+    ok(st.addAi.length === 5 && st.addAi[2] === "✦ Add a step with Dela AI@2" && st.adds.join("|") === "✦ Add a trigger with Dela AI|✦ Add a decision with Dela AI|✦ Add a time rule with Dela AI" && st.link.join("|") === "✦ Check this step with Dela AI",
       "\"✦ Add a step with Dela AI\" sits beside each \"+ Add a step\", and the trigger, decision and time rule lists each have theirs: " + JSON.stringify(st.adds));
     await shot(p, ".dp-main", "buttons-in-document");
     u0 = await used();
@@ -279,7 +281,7 @@ const others = (b, fields) => JSON.stringify(Object.keys(b).filter((k) => !field
     // ---------- A section heading; a double click on "Add to playbook" ----------
     await inShadow(p, (r) => r.querySelector('.dp-sec[data-gc="purpose"]').scrollIntoView({ block: "center" }));
     await dela(p).locator('.dp-sec[data-gc="purpose"]').hover();
-    ok(await until(async () => (await inShadow(p, (r) => getComputedStyle(r.querySelector('.dp-sec[data-gc="purpose"] .gc-sec-b')).opacity)) === "1"), "pointing at a section shows its ✦");
+    ok(await until(async () => (await inShadow(p, (r) => getComputedStyle(r.querySelector('.dp-sec[data-gc="purpose"] .gc-sec-b')).opacity)) === "1"), "a section shows its \"✦ Ask Dela AI\"");
     await shot(p, '.dp-sec[data-gc="purpose"]', "heading-button");
     await dela(p).locator('.dp-sec[data-gc="purpose"] .gc-sec-b').click();
     st = await answered(11);

@@ -55,6 +55,8 @@ const markPage = (page) => inShadow(page, (r) => { r.querySelector(".dp-page").s
 const samePage = (page) => inShadow(page, (r) => { const e = r.querySelector(".dp-page"); return !!e && e.getAttribute("data-same") === "1"; });
 const TA = '#ew-ask textarea[aria-label="Message about this document"]';
 // Every "Fill this in with Dela AI" on the page: where it sits and what it is about
+// A step nobody confirmed keeps what is still open behind its "Not confirmed yet" line: this opens every such line
+const openLines = (page) => inShadow(page, (r) => { for (let b; (b = r.querySelector('.dp-page .dp-ask-b[aria-expanded="false"]'));) b.click(); });
 const fills = (page) => inShadow(page, (r) => [].map.call(r.querySelectorAll(".dp-page .dp-fill-b"), (b) => {
   const st = b.closest(".dp-step"), sec = b.closest(".dp-sec"), row = b.closest(".dp-fill");
   return { text: b.textContent, label: b.getAttribute("aria-label"), where: st ? "step " + (Number(st.getAttribute("data-i")) + 1) : "section " + sec.querySelector(".dp-h").textContent, named: (row.querySelector(".dp-fill-t") || {}).textContent || "", shown: b.getClientRects().length > 0 };
@@ -155,7 +157,7 @@ const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: 
         STEP("c3", "Archive the file. " + GAP_WHERE + " Then tell the attorney. [Check the retention period]"), STEP("c4", "Mark the matter closed, [as the policy says](https://example.com/policy).")],
       done_when: "The matter shows as closed, and " + B.code + " is done.", related_links: [] }));
     const url = (d) => `&tab=library&pb=${d.id}`;
-    const openDoc = async (uid, o) => { if (s) await s.ctx.close(); s = await open(browser, uid || ATT, url(A), o); p = s.page; await waitFor(p, "Check the trust balance in Clio.", 20000); await dela(p).locator("#dp-related").waitFor({ timeout: 20000 }); await p.waitForTimeout(500); };
+    const openDoc = async (uid, o) => { if (s) await s.ctx.close(); s = await open(browser, uid || ATT, url(A), o); p = s.page; await waitFor(p, "Check the trust balance in Clio.", 20000); await dela(p).locator("#dp-related").waitFor({ timeout: 20000 }); await p.waitForTimeout(500); await openLines(p); };
     const save = async (least) => { await dela(p).getByRole("button", { name: "Save", exact: true }).first().click(); if (!(await until(async () => (await saved(A.id)).version >= least))) throw new Error("FAILED: the document was not saved as version " + least); await p.waitForTimeout(400); return saved(A.id); };
     const LABEL = (gap, where) => "Fill this in with Dela AI: " + gap + " (" + where + ")";
 

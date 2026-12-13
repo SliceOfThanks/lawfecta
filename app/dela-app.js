@@ -9521,7 +9521,7 @@
     ewShowTab("chat");
   }
   // The small ✦ button on a part of the document
-  function gcButton(cls, label, run) { return h("button", { class: cls, type: "button", title: GC_TITLE, "aria-label": GC_TITLE + ": " + label, onclick: run }, "✦"); }
+  function gcButton(cls, label, run, words) { return h("button", { class: cls, type: "button", title: GC_TITLE, "aria-label": (words ? words + ". " : "") + GC_TITLE + ": " + label, onclick: run }, words ? "✦ " + words : "✦"); }
   // "✦ Add a decision with Dela AI" (and a time rule, a trigger): the chat opens on that section and Dela AI asks first
   function gcAddWith(what, key, title) {
     return h("button", { class: "ghost small dp-row-add gc-add ai-btn", type: "button", "data-gc-add": key, onclick: function () { gcOpen(gcSecFocus(key, title), { text: "Add a " + what + "." }); } }, "✦ Add a " + what + " with Dela AI");
@@ -20101,9 +20101,9 @@
   function dpRowsOf(d, key, spec, ro) { var o = {}; Object.keys(spec).forEach(function (k) { o[k] = spec[k]; }); o.ro = ro; return dpRows(d, key, o); }
   function dpSec(title, kids, id) {
     var x = h("section", { class: "dp-sec", id: id || null }, h("h2", { class: "dp-h", text: title }));
-    // Step 119h (T): a quiet ✦ at the right of the heading opens the chat on this section. It sits beside the heading,
-    // not inside it, so the heading's words stay as they are.
-    if (GC_SEC[title]) { x.setAttribute("data-gc", GC_SEC[title]); if (gcEdit) x.classList.add("gc-sec"); if (gcEdit) x.appendChild(gcButton("gc-sec-b", title, function () { gcOpen(gcSecFocus(GC_SEC[title], title)); })); }
+    // Step 119h (T): "✦ Ask Dela AI" at the right of the heading opens the chat on this section. It sits beside the
+    // heading, not inside it, so the heading's words stay as they are.
+    if (GC_SEC[title]) { x.setAttribute("data-gc", GC_SEC[title]); if (gcEdit) x.classList.add("gc-sec"); if (gcEdit) x.appendChild(gcButton("gc-sec-b", title, function () { gcOpen(gcSecFocus(GC_SEC[title], title)); }, "Ask Dela AI")); }
     (kids || []).forEach(function (k) { if (k) x.appendChild(k); }); return x;
   }
   function dpPair(label, node) { return h("div", { class: "dp-pair" }, h("span", { class: "dp-pair-l", text: label }), node); }
@@ -20219,19 +20219,34 @@
       };
       fillFills();
       // Step 119h (S): where the step comes from is one plain line at the bottom of the step, in the same place on
-      // every step. A suggestion or a step nobody confirmed asks its question; a confirmed one shows a small tick.
-      var basis = h("div", { class: "dp-basis" });
+      // every step. A confirmed one shows a small tick. A suggestion or a step nobody confirmed shows one quiet line
+      // ("!" and "Not confirmed yet") that opens in place: what it means, the answers, and what is still to fill in.
+      var basis = h("div", { class: "dp-basis" }), fillsOut = h("div", { class: "dp-fills-out" });
       var fillBasis = function () {
         D.clear(basis); basis.className = "dp-basis";
         var b = st.basis, done = b === "said" || b === "source";
         if (done && (!ro || nProp || nUnk)) { basis.classList.add("ok"); basis.appendChild(h("span", { class: "dp-basis-ok" }, icon("check"), h("span", { text: "Confirmed" }))); }
-        if (ro || (b !== "proposed" && b !== "unknown")) return;
-        basis.classList.add("ask");
-        basis.appendChild(h("span", { class: "dp-basis-t", text: b === "proposed" ? "Dela AI wrote this " + word + ". Is it right?" : "Nobody has confirmed this " + word + " yet." }));
+        if (ro || (b !== "proposed" && b !== "unknown")) { fillsOut.appendChild(fills); return; }
+        var isOpen = dpAskIs(st), boxId = "dp-ask-" + i;
+        basis.classList.add("ask"); if (isOpen) basis.classList.add("open");
+        basis.appendChild(h("button", { class: "dp-ask-b", type: "button", "aria-expanded": isOpen ? "true" : "false", "aria-controls": boxId, onclick: function () {
+          // The step keeps its place on the screen while the line opens or closes
+          var still = dpHold(function () { return c; });
+          dpAskSet(st, !isOpen); fillBasis();
+          var again = basis.querySelector(".dp-ask-b"); if (again) { try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); } }
+          still();
+        } }, h("span", { class: "dp-ask-i", role: "img", "aria-label": "Needs confirming", text: "!" }),
+          h("span", { class: "dp-ask-w", text: b === "proposed" ? "Dela AI wrote this. Not confirmed yet" : "Not confirmed yet" }),
+          h("span", { class: "dp-ask-a", "aria-hidden": "true" }, icon("down"))));
+        if (!isOpen) { if (fills.parentNode) fills.parentNode.removeChild(fills); return; }
         var yes = b === "proposed" ? "Yes, it is right" : "Confirm this " + word;
-        basis.appendChild(h("button", { class: "ghost small dp-confirm", type: "button", "aria-label": yes + " (" + word + " " + n + ")", onclick: function () { st.basis = "said"; dpStill(dpStepSel(i), dpChanged); } }, yes));
-        basis.appendChild(h("button", { class: "linkish dp-change", type: "button", "aria-label": "Change it (" + word + " " + n + ")", onclick: function () { dpCursorEnd(textEl); } }, "Change it"));
-        if (gcEdit && b === "unknown") basis.appendChild(h("button", { class: "linkish gc-link", type: "button", "aria-label": "Check this " + word + " with Dela AI (" + word + " " + n + ")", onclick: function () { gcOpen(gcStepFocus(i)); } }, "Check this " + word + " with Dela AI"));
+        basis.appendChild(h("div", { class: "dp-ask-box", id: boxId, role: "group", "aria-label": "Confirm " + word + " " + n },
+          h("p", { class: "dp-basis-t", text: b === "proposed" ? "Dela AI wrote this " + word + ". Is it right?" : "Nobody has confirmed this " + word + " yet." }),
+          h("div", { class: "dp-ask-row" },
+            h("button", { class: "ghost small dp-confirm", type: "button", "aria-label": yes + " (" + word + " " + n + ")", onclick: function () { st.basis = "said"; dpAskSet(st, false); dpStill(dpStepSel(i), dpChanged); } }, yes),
+            h("button", { class: "linkish dp-change", type: "button", "aria-label": "Change it (" + word + " " + n + ")", onclick: function () { dpCursorEnd(textEl); } }, "Change it"),
+            gcEdit && b === "unknown" ? h("button", { class: "linkish gc-link", type: "button", "aria-label": "Check this " + word + " with Dela AI (" + word + " " + n + ")", onclick: function () { gcOpen(gcStepFocus(i)); } }, "✦ Check this " + word + " with Dela AI") : null),
+          fills));
       };
       fillBasis();
       // Step 119h (S): one toolbar at the right end of the step's top line, all in one quiet style. "Details" opens in
@@ -20331,7 +20346,7 @@
       starts.filter(function (x) { return !!st.id && x.step === st.id; }).forEach(function (x) {
         body.appendChild(h("p", { class: "dp-starts" }, h("span", { text: "Starts: " }), h("a", { href: docHref(x.id), target: "_blank", rel: "noopener", "aria-label": (x.title || "A document") + " (opens in a new tab)", text: x.title || "A document" })));
       });
-      body.appendChild(fills);
+      body.appendChild(fillsOut);
       body.appendChild(basis);
       c.appendChild(h("div", { class: "dp-step-n" }, handle, h("span", { class: "dp-num", "aria-hidden": "true", text: String(n) })));
       c.appendChild(body);
@@ -20423,6 +20438,19 @@
   // The same in one go, for a change that draws the page again at once: dpStill(what, change, whatAfterwards)
   function dpStill(key, fn, after) { var back = dpHold(key); fn(); back(after); }
   function dpStepSel(i) { return '.dp-step[data-i="' + i + '"]'; }
+  // Which "Not confirmed yet" lines are open, kept while this document stays open (drawing the page again, or reading
+  // it again after a change from the chat, must not close one). A step is known by its id, or by itself before it has one.
+  function dpAskList() {
+    var id = lib.pb.playbook.id;
+    if (!lib.askOpen || lib.askOpen.id !== id) lib.askOpen = { id: id, list: [] };
+    return lib.askOpen.list;
+  }
+  function dpAskIs(st) { var l = dpAskList(); return (!!st.id && l.indexOf(st.id) >= 0) || l.indexOf(st) >= 0; }
+  function dpAskSet(st, on) {
+    var l = dpAskList().filter(function (x) { return x !== st && !(st.id && x === st.id); });
+    if (on) l.push(st.id || st);
+    lib.askOpen.list = l;
+  }
   // ---------- Step 119i: "Fill this in with Dela AI" ----------
   // What Dela AI left open in a text: each placeholder in square brackets ("[Add the menu path in your system]",
   // "[Check this]"), as the server counts them. A link's words ("[words](https://...)") are not one.
@@ -20868,7 +20896,9 @@
     var ro = !edit, page = h("article", { class: "dp-page" + (ro ? " ro" : ""), "aria-label": "The document" });
     gcEdit = !!edit && gcCan();
     page.appendChild(dpText(d, "title", "Title", { tag: "h1", ro: ro, cls: "dp-title", ph: "Give this document a title" }));
-    var helper = function (key, label, getBody, opts) { return ro ? null : h("div", { class: "dp-helper" }, helperButton(key, label, getBody, opts)); };
+    // With the guiding chat on for this person, the section's "✦ Ask Dela AI" does these jobs (its starter buttons), so
+    // the two older buttons and their cost line are not shown. With it off they stay as they were.
+    var helper = function (key, label, getBody, opts) { return ro || gcCan() ? null : h("div", { class: "dp-helper" }, helperButton(key, label, getBody, opts)); };
     if (d.type === "sop" || d.type === "policy") {
       page.appendChild(dpSec("Purpose", [dpText(d, "purpose", "Purpose", { multi: true, rich: true, ro: ro, ph: "Why this exists, in one or two sentences" })]));
       page.appendChild(dpSec("Scope", [dpText(d, "scope", "Scope", { multi: true, rich: true, ro: ro, ph: "What it covers, and what it does not" }),
@@ -22913,7 +22943,7 @@
     if (d.type === "sop" || d.type === "policy") {
       box.appendChild(sec("Purpose", [tIn(d, "purpose", "Purpose", { rows: 2, ro: ro })]));
       box.appendChild(sec("Scope", [tIn(d, "scope", "Scope", { rows: 2, ro: ro })]));
-      if (!ro) box.appendChild(helperButton("improve_section", "✦ Improve this section", function () { return { playbook_id: lib.pb.playbook.id, purpose: d.purpose || "", scope: d.scope || "" }; },
+      if (!ro && !gcCan()) box.appendChild(helperButton("improve_section", "✦ Improve this section", function () { return { playbook_id: lib.pb.playbook.id, purpose: d.purpose || "", scope: d.scope || "" }; },
         { apply: function (f) { d[f.field] = f.suggestion; drawDocument(); }, canApply: function (f) { return f.field === "purpose" || f.field === "scope"; } }));
     }
     if (d.type === "sop") {
@@ -22921,7 +22951,7 @@
       box.appendChild(sec("Roles", [rolesLine(d, ro)]));
       box.appendChild(sec("Before you start", [lIn(d, "before_you_start", "Before you start", ro), sectionImages(d, "before_you_start", "Before you start", ro)]));
       box.appendChild(sec("Steps", [stepsEditor(d, ro)]));
-      if (!ro) box.appendChild(helperButton("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
+      if (!ro && !gcCan()) box.appendChild(helperButton("check_steps", "✦ Check these steps", function () { return { playbook_id: lib.pb.playbook.id, trigger: d.trigger || "", timing: d.timing || "", steps: (d.steps || []).map(function (x) { return { text: x.text, role: x.role, attorney_decides: !!x.attorney_decides }; }) }; },
         { rowWord: "Step", apply: function (f) { if (d.steps[f.row - 1]) { d.steps[f.row - 1].text = f.suggestion; drawDocument(); } }, canApply: function (f) { return f.field === "step" && !!f.row; } }));
       box.appendChild(sec("Decision points and escalation", [decisionsEditor(d, ro)]));
       box.appendChild(sec("Timing", [dpTimeRules(d, ro, true)]));
