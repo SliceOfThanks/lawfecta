@@ -35,6 +35,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "31": ROOT / "supabase" / "migrations" / "0337_help_document_stages.sql",
          # Wave 32 adds no article: it brings two articles in line with the renamed review settings (step 119h fixes)
          "32": ROOT / "supabase" / "migrations" / "0345_help_review_setting_names.sql",
+         "40": ROOT / "supabase" / "migrations" / "0370_help_step_122.sql",
+         # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
+         "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
          # Wave 33 is step 123 (plan limits), built in another chat
          "46": ROOT / "supabase" / "migrations" / "0421_help_checklist_generate.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"

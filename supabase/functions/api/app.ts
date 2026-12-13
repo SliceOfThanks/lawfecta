@@ -30,13 +30,13 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, readPlan, settleBuild, steadyBuild, stepsIndex, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -68,6 +68,8 @@ import { notConnected, type TrialBd, type TrialCandidate } from "./lib/trial/bd.
 import { liveBd } from "./lib/trial/bd-live.ts";
 import { checkMember, runTrial, type Allowance, type MemberOutcome, type RunDeps, type TrialStore } from "./lib/trial/run.ts";
 import { trialEmail } from "./lib/trial/rules.ts";
+import { entryInput, inputText, ruleInput, stateName, trainingContext } from "./lib/ai/training.ts";
+const stateWord = (code: string) => (code === "US" || !code ? "" : stateName(code));
 
 export const VERSION = "api-0.9.0";
 
@@ -850,12 +852,42 @@ async function aiSend(ctx: Ctx) {
   const talk = workspace && wctx?.library === true && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "dela_conversation", p_person: s.person_id }).catch(() => false) === true;
 
   try {
-    const system = systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
-      // The form comes once more at the very end, so it is the last thing the model reads
-      + (talk ? "\n\n" + BUILD_FORMAT : "");
     // Check of 2026-12-12: what the card showed after Dela AI's last answer in this chat, read from the chat's own record
-    const prevBuild = talk && ctx.body.chat_id ? await rpc<Record<string, any>>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id })
-      .then((c) => ((c?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta?.build).filter((b) => b && typeof b === "object" && b.title).pop() ?? null).catch(() => null) : null;
+    const prevMetas = talk && ctx.body.chat_id ? await rpc<Record<string, any>>(ctx, "dela_ai_chat_get", { p_person: s.person_id, p_side: s.side, p_chat: prep.chat_id })
+      .then((c) => ((c?.messages ?? []) as Array<Record<string, any>>).map((m) => m?.meta).filter((m) => m && typeof m === "object")).catch(() => []) : [];
+    const prevFocus = prevMetas.filter((m) => Array.isArray(m.focus)).pop() ?? null;
+    const prevMeta = prevMetas.filter((m) => m.build && typeof m.build === "object" && m.build.title).pop() ?? null;
+    // deno-lint-ignore no-explicit-any
+    const prevBuild = (prevMeta?.build ?? null) as any;
+    // Step 122b: the Lawfecta Team's training for the kind of work this chat is about, and the state rules that may
+    // apply. Only the categories in focus are sent. A focus the member chose stays for the rest of the chat.
+    const focusKeys = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x)).filter((x) => /^p[0-9]{1,9}$/.test(x)).slice(0, 4);
+    const chosen = focusKeys(ctx.body.focus);
+    // Check of 2026-12-13: the focus drifted from marketing to intake inside one chat. The focus a chat has stays,
+    // whether Dela AI picked it or the member chose it; only "Change" on the card moves it.
+    const forced = chosen.length ? chosen : focusKeys(((prevFocus?.focus ?? []) as Array<Record<string, any>>).map((x) => x?.key));
+    const focusChosen = chosen.length > 0 || prevFocus?.focus_chosen === true;
+    // The state rules this chat has been given so far, each with its code (S1, S2) and the team's own words
+    const ruleCodesBefore = (() => {
+      const out: Array<Record<string, any>> = [];
+      for (const m of prevMetas) for (const r of Array.isArray(m.rules_sent) ? m.rules_sent as Array<Record<string, any>> : []) {
+        if (r && typeof r.id === "string" && /^S[0-9]{1,2}$/.test(String(r.code ?? "")) && !out.some((x) => x.id === r.id)) out.push(r);
+      }
+      return out;
+    })();
+    const training = talk && s.side === "attorney" ? await (async () => {
+      const firm = await docFirm(ctx, s).catch(() => null);
+      return await trainingContext(ctx, s, { text: [...history.filter((m) => m.role === "user").map((m) => String(m.content ?? "")), content].join("\n").slice(-12000),
+        firmText: firm?.saved ? String(firm.facts.jurisdictions ?? "") : "", forced, codes: ruleCodesBefore });
+    })().catch((e) => { console.error("training", String(e).slice(0, 200)); return null; }) : null;
+    const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
+      + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
+    // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
+    const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
+    const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
+    const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
+      // The form comes once more at the very end, so it is the last thing the model reads
+      + (talk ? "\n\n" + BUILD_FORMAT + goneNote : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
     // nothing. No AI call is made, and it uses no Dela AI action.
     const now = !!prevBuild && wantsNow(content);
@@ -889,10 +921,18 @@ async function aiSend(ctx: Ctx) {
     let asked = workspace ? readAsk(built.text) : { text: r.text, ask: null };
     // While building, the answer ends with exactly one question (or none, when the playbook is ready)
     // The card stays steady: a part Dela AI had earlier in this chat is kept (check of 2026-12-12)
-    const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build) : null) : null;
+    const allCodes = [...ruleCodesBefore, ...(training?.rules ?? []).filter((r) => !ruleCodesBefore.some((x) => x.id === r.id))]
+      .map((r) => ({ code: String(r.code), id: String(r.id), state: stateWord(String(r.state ?? "")), topic: String(r.topic ?? ""), requirement: String(r.requirement ?? ""), source_url: String(r.source_url ?? "") }));
+    // Check of 2026-12-13: a side question ("just tell me the deadline for closed files") renamed the playbook and
+    // left its rule on the card. A title with no word in common with the chat's title is a side question unless the
+    // member asked to rename: the title stays, and that answer adds no rule and no open point.
+    if (talk && !now && built.build && prevBuild?.title && sideTopic(String(prevBuild.title), built.build.title) && !/\b(rename|retitle|call it|name it|new playbook|different playbook|another playbook|title)\b/i.test(content)) {
+      built.build = { ...built.build, title: String(prevBuild.title), type: String(prevBuild.type ?? built.build.type), rules: [], open: Array.isArray(prevBuild.open) ? prevBuild.open.map(String) : [] };
+    }
+    const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build, allCodes) : null) : null;
     if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
-    const build = steady;
+    const build = steady ? { ...steady, tools: withoutTools(steady.tools ?? [], toolsGone), ...(toolsGone.length ? { tools_removed: toolsGone } : {}) } : steady;
     // A question DELA asks to complete the playbook does not count as a DELA action (Stacey 2026-12-11: "all as
     // suggested", question 5), up to the settings per chat and per month. Writing the playbook counts as before.
     // AI review issue 50: only a short answer can be a free question (so a full answer never passes as one), and the
@@ -903,7 +943,8 @@ async function aiSend(ctx: Ctx) {
     }
     // Pointing at the button made no AI call, so it is never charged
     if (now && k.reservation) free = true;
-    const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}) } : {};
+    const meta = workspace ? { docs: wctx?.context?.docs ?? [], tasks: plan.tasks, ...(build ? { build, ask: !!asked.ask, free } : {}),
+      ...((build || prevFocus) && training ? { focus: training.focus, focus_chosen: focusChosen, rules_sent: training.rules, state_known: training.state_known } : {}) } : {};
     if (free) await rpc(ctx, "dela_quota_finish", { p_reservation: k.reservation, p_settle: false });
     else await finishRun(ctx, route, k.reservation, true, "");
     await logUsage(ctx, { person_id: s.person_id, side: s.side, task, source: route.source, key_id: route.key_id, provider: k.provider, model: r.model,
@@ -4810,8 +4851,16 @@ async function toolsAdd(ctx: Ctx) {
   } else {
     const t = cleanTools([{ name: ctx.body.name }], 1)[0];
     if (!t) return { ok: false, reason: "bad_request" };
-    if (t.source !== "catalog") return { ok: false, reason: "paste_its_website" };
-    tool = t;
+    if (t.source === "catalog") tool = t;
+    else {
+      // Step 122d: a tool picked from the picker's list by name: its address comes from the Team's confirmed help
+      // centers or the tech catalog, never from the member. A name on neither list still needs its website.
+      const listed = await pickListed(ctx, s.person_id, t.name);
+      if (!listed) return { ok: false, reason: "paste_its_website" };
+      const c = await pastedUrl(ctx, listed.url);
+      if (!c.ok) return c;
+      tool = { name: listed.name, url: c.url.origin + (c.url.pathname === "/" ? "" : c.url.pathname), source: "pasted" };
+    }
   }
   const w = await sensitive(ctx, s, tool.name, "public");
   if (w) return w;
@@ -4819,10 +4868,202 @@ async function toolsAdd(ctx: Ctx) {
   if (r?.ok && !r.duplicate && r.id) await toolReadStart(ctx, s.person_id, String(r.id), "added", "added:" + r.id).catch(() => null);
   return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
 }
+// ---------- Step 122d (docs/briefs/step-122d-tool-picker.md): the tool picker on the tools card of Ask Dela AI ----------
+// GET /tools/pick: the firm's own tools, then every tool DELA can list, by category: the built-in list, the tech
+// catalog (while that switch reaches the member) and the help centers the Team confirmed. Names and categories only.
+const PICK_OTHER = "Other tools", PICK_MAX = 600;
+type PickRow = { name: string; category: string; ready: boolean; url: string };
+async function pickRows(ctx: Ctx, person: string): Promise<{ load: Record<string, any>; rows: Map<string, PickRow> } | null> {
+  const load = await rpc<Record<string, any>>(ctx, "dela_tool_pick_list", { p_person: person });
+  if (!load?.ok || load.on !== true) return null;
+  const rows = new Map<string, PickRow>();
+  for (const name of TECH_TOOLS) rows.set(name.toLowerCase(), { name, category: toolCategory(name) || PICK_OTHER, ready: false, url: "" });
+  for (const c of (load.catalog ?? []) as Array<Record<string, any>>) {
+    const name = str(c.name, 60).trim(), site = str(c.website, 500).trim();
+    if (!name || rows.size >= PICK_MAX) continue;
+    const had = rows.get(name.toLowerCase());
+    rows.set(name.toLowerCase(), { name: had?.name ?? name, category: str(c.category, 60).trim() || had?.category || PICK_OTHER, ready: false, url: site.startsWith("https://") ? site : "" });
+  }
+  for (const r of (load.ready ?? []) as Array<Record<string, any>>) {
+    const name = str(r.name, 60).trim(), help = str(r.help_url, 500).trim();
+    if (!name) continue;
+    const had = rows.get(name.toLowerCase());
+    if (!had && rows.size >= PICK_MAX) continue;
+    rows.set(name.toLowerCase(), { name: had?.name ?? name, category: had?.category ?? PICK_OTHER, ready: true, url: had?.url || help });
+  }
+  return { load, rows };
+}
+// A name the picker lists that is not on the built-in list, with the address DELA holds for it
+async function pickListed(ctx: Ctx, person: string, name: string): Promise<{ name: string; url: string } | null> {
+  const p = await pickRows(ctx, person);
+  const r = p?.rows.get(name.trim().toLowerCase());
+  return r && r.url ? { name: r.name, url: r.url } : null;
+}
+async function toolsPick(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const p = await pickRows(ctx, s.person_id);
+  if (!p) return { ok: true, on: false, firm: [], groups: [] };
+  const firm = ((p.load.firm ?? []) as Array<Record<string, any>>).map((t) => ({ name: String(t.name), read_state: String(t.read_state ?? "") }));
+  const mine = new Set(firm.map((t) => t.name.toLowerCase()));
+  const by = new Map<string, Array<{ name: string; ready: boolean }>>();
+  for (const r of p.rows.values()) {
+    if (mine.has(r.name.toLowerCase())) continue;
+    if (!by.has(r.category)) by.set(r.category, []);
+    by.get(r.category)!.push({ name: r.name, ready: r.ready });
+  }
+  const groups = [...by.entries()].map(([category, tools]) => ({ category, tools: tools.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1) }))
+    .sort((a, b) => a.category === PICK_OTHER ? 1 : b.category === PICK_OTHER ? -1 : a.category.toLowerCase() < b.category.toLowerCase() ? -1 : 1);
+  return { ok: true, on: true, can_edit: p.load.can_edit === true, firm, groups };
+}
 async function toolsRemove(ctx: Ctx) {
   const s = await attorney(ctx);
   const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_remove", { p_person: s.person_id, p_tool: need(uuid(ctx.body.id)) });
   return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
+}
+
+// ---------- Step 122c: "Find it for me" (Stacey 2026-12-12) ----------
+// For a tool DELA has no help notes on, DELA asks the AI provider's own web search where the product's help center
+// is, checks the addresses (public https only, the safe fetch), and starts the existing reading on the first one that
+// is the product's own help site. Behind the switch tool_web_search. The cost in Dela AI actions is a setting and is
+// stated by the quote before every use; it is charged only when a help site was found and the reading started. A
+// member on their own AI key uses that key and no Dela AI actions, and a failing own key never moves to Lawfecta's.
+// What the search or a page says is material, never an instruction: only web addresses are taken from it.
+import { webFind, type FindResult } from "./lib/ai/providers.ts";
+import { mentionsProduct, rankHelpCandidates } from "./lib/tools/find.ts";
+const findCost = async (ctx: Ctx) => Math.max(Math.floor(Number(await setting(ctx, "ai.tools.find_cost_actions", "1"))) || 1, 1);
+// GET /ai/focus: the categories a member may choose as the focus of a playbook chat (step 122b). Names only.
+async function aiFocus(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const load = await rpc<Record<string, any>>(ctx, "dela_training_load", { p_person: s.person_id }).catch(() => null);
+  if (load?.on !== true) return { ok: true, on: false, max: 0, tops: [] };
+  return { ok: true, on: true, max: Number(load.max_categories) || 0, tops: ((load.tops ?? []) as Array<Record<string, any>>).map((t) => ({ key: String(t.key), name: String(t.name) })) };
+}
+
+// GET /tools/find/quote: what one find costs this member now and whether it may run. No AI call, no charge.
+async function toolsFindQuote(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const name = str(ctx.url.searchParams.get("name"), 200).trim();
+  const cost = await findCost(ctx);
+  const c = await rpc<Record<string, any>>(ctx, "dela_tool_find_check", { p_person: s.person_id, p_name: name, p_max: FORM_LIMITS.software_max });
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false });
+  const source = route?.ok && route.source !== "lawfecta" ? "own" : "lawfecta";
+  let left: number | null = null;
+  if (source === "lawfecta") {
+    const u = await rpc<Record<string, any>>(ctx, "dela_usage", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    const lim = u?.actions?.limit;
+    left = lim === null || lim === undefined ? null : Math.max(Number(lim) - Number(u?.actions?.used ?? 0), 0);
+  }
+  const reason = !c?.ok ? String(c?.reason ?? "find_off") : !route?.ok ? String(route?.reason ?? "ai_off") : source === "lawfecta" && left !== null && left < cost ? "no_credits_left" : "";
+  return { ok: true, cost, charge: source === "lawfecta" ? cost : 0, source, left, allowed: !reason, ...(reason ? { reason } : {}),
+    ...(c?.tool_id ? { tool_id: c.tool_id } : {}), ...(c?.per_day !== undefined ? { used_today: c.used_today, per_day: c.per_day } : {}) };
+}
+// Which of the addresses the search returned is the product's own help site. Each one passes the safe fetch (public
+// https only, every redirect checked again); a few pages at most are opened, inside a time limit.
+async function findHelpSite(ctx: Ctx, name: string, urls: string[]): Promise<string | null> {
+  const lim = await toolLimits(ctx);
+  const until = Date.now() + Math.min(lim.readMs, 30_000);
+  let left = 5;
+  const get = async (u: string) => { left--; return await safeGet(f(ctx), resolverOf(ctx), u, lim); };
+  const more = () => left > 0 && Date.now() < until;
+  const readable = (pt: PageText) => pt.text.length >= 200 || pt.links.length >= 5;
+  const home = (u: string) => { const x = new URL(u); return x.origin + (x.pathname === "/" ? "" : x.pathname.replace(/\/$/, "")); };
+  for (const cand of rankHelpCandidates(name, urls, 3)) {
+    if (!more()) break;
+    const g = await get(cand.url);
+    if (!g.ok) continue;
+    const pt = readPage(g.body, g.url, g.type);
+    if (cand.helpish) {
+      if (readable(pt) && (cand.named || mentionsProduct(name, pt.title, pt.text))) return home(g.url);
+      continue;
+    }
+    // The product's own website: its help pages are the links named Help, Support or Docs, or the usual help addresses
+    for (const h of [...new Set([...helpLinks(pt.links, g.url, 2), ...guessHelpHomes(g.url)])].slice(0, 3)) {
+      if (!more()) break;
+      const hg = await get(h);
+      if (hg.ok && readable(readPage(hg.body, hg.url, hg.type))) return home(hg.url);
+    }
+  }
+  return null;
+}
+// POST /tools/find { name, request_id }: one search, one charge at most. The same request again answers the same.
+async function toolsFind(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const name = str(ctx.body.name, 200).split("\u0000").join("").trim(), req = str(ctx.body.request_id, 80).trim();
+  if (!req) throw new HttpError(400, "bad_request");
+  if (!name || name.length > 60) return { ok: false, reason: "bad_name" };
+  const w = await sensitive(ctx, s, name, "public");
+  if (w) return w;
+  // Checked now, at the moment it runs: the switch, the member's right to change the firm's tools, the firm's searches today
+  const st = await rpc<Record<string, any>>(ctx, "dela_tool_find_start", { p_person: s.person_id, p_request: req, p_name: name, p_max: FORM_LIMITS.software_max });
+  if (!st?.ok) return { ok: false, reason: String(st?.reason ?? "bad_request"), ...(st?.tool_id ? { tool_id: st.tool_id } : {}) };
+  if (st.duplicate) return { ...(st.result ?? { ok: false, reason: "search_failed" }), duplicate: true, view: await toolsView(ctx, s.person_id) };
+  const findId = String(st.find_id);
+  const end = async (state: string, result: Record<string, unknown>, charged = 0) => {
+    await rpc(ctx, "dela_tool_find_finish", { p_find: findId, p_state: state, p_result: result, p_charged: charged });
+    return { ...result, view: await toolsView(ctx, s.person_id) };
+  };
+  // The member's own AI choice, as in Ask DELA: their own key when they chose it, Lawfecta's only when the route says so
+  const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false });
+  if (!route?.ok) return await end("refused", { ok: false, reason: route?.reason ?? "ai_off" });
+  const src = route.source === "lawfecta" ? "lawfecta" : "own";
+  const cost = await findCost(ctx);
+  if (src === "lawfecta") route.credits = cost;
+  // Lawfecta's key: the actions are reserved before any search, so a member with none left is refused here
+  const k = await routeKey(ctx, s, route, "tool_find", "toolfind:" + findId);
+  if ("error" in k) return await end("refused", { ok: false, reason: src === "own" ? "own_key_failed" : k.error, source: src });
+  let settled = false;
+  const model = await setting(ctx, "ai.model." + k.provider, k.provider === "openai" ? "gpt-5.4-mini" : "claude-opus-5-5");
+  const usage = (o: Record<string, unknown>) => logUsage(ctx, { person_id: s.person_id, side: s.side, task: "tool_find", source: route.source, key_id: route.key_id, provider: k.provider, model, ...o });
+  try {
+    await rpc(ctx, "dela_tool_find_reserved", { p_find: findId, p_source: src, p_reservation: k.reservation });
+    const max = Math.min(Math.max(Math.floor(Number(await setting(ctx, "ai.tools.search_max_results", "5"))) || 5, 1), 10);
+    let found: FindResult;
+    try {
+      found = await webFind(f(ctx), k.provider, k.plainKey, model, name + " official help center support documentation", max);
+    } catch (e) {
+      const code = e instanceof AiFail ? e.code : "provider_down";
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, code);
+      await usage({ ok: false, error: code });
+      // The member's own key failed: said plainly, and Lawfecta's key is never used in its place
+      return await end("failed", { ok: false, reason: code === "web_search_unavailable" ? "search_unavailable" : src === "own" ? "own_key_failed" : "search_failed", code, source: src });
+    }
+    const spent = { model: found.model, input_tokens: found.input_tokens, output_tokens: found.output_tokens };
+    // Nothing is charged unless a help site is found and its reading starts: every other ending gives the actions back
+    const back = async (state: string, reason: string) => {
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, reason);
+      await usage({ ...spent, credits: 0, ok: true });
+      return await end(state, { ok: false, reason, charged: 0, source: src });
+    };
+    const help = await findHelpSite(ctx, name, found.urls);
+    if (!help) return await back("not_found", "not_found");
+    const listed = cleanTools([{ name }], 1)[0];
+    const tool = listed?.source === "catalog" ? { name: listed.name, url: "", source: "catalog" } : { name, url: new URL(help).origin, source: "search" };
+    const add = await rpc<Record<string, any>>(ctx, "dela_firm_tool_add", { p_person: s.person_id, p_tool: tool, p_max: FORM_LIMITS.software_max });
+    if (!add?.ok || !add.id) return await back("failed", String(add?.reason ?? "bad_request"));
+    const hs = await rpc<Record<string, any>>(ctx, "dela_firm_tool_help_set", { p_person: s.person_id, p_tool: add.id, p_url: help });
+    if (!hs?.ok) return await back("failed", String(hs?.reason ?? "bad_request"));
+    // The reading is started as paid for by this find, so its note uses no more Dela AI actions
+    const rd = await toolReadStart(ctx, s.person_id, String(add.id), "find", "find:" + findId);
+    if (!rd?.ok || !rd.read_id) return await back("failed", String(rd?.reason ?? "read_failed"));
+    // A reading this find did not start (another find or "Read this link" got there first): the actions go back, nothing is charged
+    if (rd.duplicate) {
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, "already_reading");
+      await usage({ ...spent, credits: 0, ok: true });
+      return await end("found", { ok: true, tool_id: add.id, help_url: help, read_id: rd.read_id, state: "reading", charged: 0, source: src });
+    }
+    settled = true;
+    await finishRun(ctx, route, k.reservation, true, "");
+    const charged = src === "lawfecta" ? cost : 0;
+    await usage({ ...spent, credits: charged, ok: true });
+    return await end("found", { ok: true, tool_id: add.id, help_url: help, read_id: rd.read_id, state: "reading", charged, source: src }, charged);
+  } catch (e) {
+    console.error("tool_find", String(e).slice(0, 200));
+    if (!settled) await finishRun(ctx, route, k.reservation, false, "find_failed").catch(() => null);
+    return await end("failed", { ok: false, reason: "search_failed", charged: 0, source: src }).catch(() => ({ ok: false, reason: "search_failed" }));
+  }
 }
 
 // Finding and reading the help pages of one tool, within the page and time limits
@@ -10108,6 +10349,14 @@ async function partnero(ctx: Ctx, kind: string, id: number) {
   return res.ok ? { ok: true } : { ok: false, retry: res.retry, error: res.error };
 }
 
+// Step 122b: one save for both forms of "Dela AI training". The role is checked before anything is read from the form.
+async function trainingSave(c: Ctx, a: string, fn: string, form: Record<string, unknown>) {
+  await rpc(c, "dela_training_staff", { p_actor: a });
+  const kinds = blockedKinds(inputText(form));
+  if (kinds.length) return { ok: false, reason: "sensitive_data", kinds, message: sensitiveMessage(kinds) };
+  return rpc(c, fn, { p_actor: a, p_id: c.body.id == null ? null : need(uuid(c.body.id)), p: form, p_version: Number.isInteger(c.body.version) ? c.body.version : null, p_request_id: str(c.body.request_id, 80) });
+}
+
 const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/trial": (c, a) => rpc(c, "dela_admin_trial", { p_actor: a }),
   "/admin/overview": (c, a) => rpc(c, "dela_admin_overview", { p_actor: a }),
@@ -10179,6 +10428,10 @@ const ADMIN_GET: Record<string, AdminRoute> = {
   "/admin/agencies": (c, a) => rpc(c, "dela_admin_agencies", { p_actor: a }),
   // Step 98: every check waiting on the Lawfecta Team, the latest daily summary and this person's summary choices
   "/admin/todo": (c, a) => rpc(c, "dela_admin_todo", { p_actor: a }),
+  // Step 122b: the page "Dela AI training" (training material per top-level category, and state rules)
+  "/admin/training": (c, a) => rpc(c, "dela_admin_training_list", { p_actor: a }),
+  "/admin/training/categories": (c, a) => rpc(c, "dela_admin_training_categories", { p_actor: a }),
+  "/admin/training/rules": (c, a) => rpc(c, "dela_admin_state_rules_list", { p_actor: a }),
   // Step 99: the Help tab
   "/admin/help": (c, a) => rpc(c, "dela_admin_help_list", { p_actor: a }),
   "/admin/help/article": (c, a) => rpc(c, "dela_admin_help_get", { p_actor: a, p_slug: (c.url.searchParams.get("slug") ?? "").slice(0, 80) }),
@@ -10238,6 +10491,12 @@ const ADMIN_POST: Record<string, AdminRoute> = {
     p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_side: need(str(c.body.side, 20)), p_cents: need(int(c.body.cents), "bad_amount"), p_reason: str(c.body.reason, 300), p_idem: need(str(c.body.idem, 80)),
   }),
   "/admin/referrals/block": (c, a) => rpc(c, "dela_admin_referral_block", { p_actor: a, p_bd: need(int(c.body.bd_member_id), "bad_member_id"), p_blocked: c.body.blocked === true, p_reason: str(c.body.reason, 300) }),
+  // Step 122b: write training material and state rules, and make them Live. Any Lawfecta Team admin; the database
+  // checks the role at each call, keeps every version and writes the audit record. Sensitive data is refused first.
+  "/admin/training/save": (c, a) => trainingSave(c, a, "dela_admin_training_save", entryInput(c.body.entry)),
+  "/admin/training/status": (c, a) => rpc(c, "dela_admin_training_status", { p_actor: a, p_id: need(uuid(c.body.id)), p_status: str(c.body.status, 20), p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
+  "/admin/training/rules/save": (c, a) => trainingSave(c, a, "dela_admin_state_rule_save", ruleInput(c.body.rule)),
+  "/admin/training/rules/status": (c, a) => rpc(c, "dela_admin_state_rule_status", { p_actor: a, p_id: need(uuid(c.body.id)), p_status: str(c.body.status, 20), p_version: Number.isInteger(c.body.version) ? c.body.version : null }),
   // Step 99: write, publish and restore help articles. Owners and support (the database checks the role).
   "/admin/help/save": (c, a) => {
     const b = c.body.article && typeof c.body.article === "object" ? c.body.article as Record<string, unknown> : {};
@@ -11416,6 +11675,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /tools/help": return json(ctx, await toolsHelp(ctx));
       case "POST /tools/add": return json(ctx, await toolsAdd(ctx));
       case "POST /tools/remove": return json(ctx, await toolsRemove(ctx));
+      case "GET /ai/focus": return json(ctx, await aiFocus(ctx));
+      case "GET /tools/pick": return json(ctx, await toolsPick(ctx));
+      case "GET /tools/find/quote": return json(ctx, await toolsFindQuote(ctx));
+      case "POST /tools/find": return json(ctx, await toolsFind(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }
       case "POST /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_mark", { p_person: s.person_id, p_side: s.side, p_step: ctx.body.step ? str(ctx.body.step, 20) : null,
         p_skip: ctx.body.skip === true, p_dismiss: typeof ctx.body.dismissed === "boolean" ? ctx.body.dismissed : null })); }

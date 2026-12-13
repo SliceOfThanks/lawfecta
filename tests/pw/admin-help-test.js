@@ -1,7 +1,7 @@
-// Browser test of the Team help in the admin area (2026-11-29): six pages (To do, Verification, Agencies, Tech catalog,
-// Jobs, Release Control) each have a "How this page works" panel at the top. It starts closed, opens to show its text,
+// Browser test of the Team help in the admin area (2026-11-29): seven pages (To do, Verification, Agencies, Tech catalog,
+// Dela AI training, Jobs, Release Control) each have a "How this page works" panel at the top. It starts closed, opens to show its text,
 // names buttons and cards that are really on the page, and this browser remembers it open or closed per page.
-// The Guide page lists the six topics. A member who is not on the Lawfecta Team never sees the admin area.
+// The Guide page lists the seven topics. A member who is not on the Lawfecta Team never sees the admin area.
 //   node tests/pw/admin-help-test.js   (with tests/pw/server.ts running)
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -53,6 +53,7 @@ const PAGES = [
   ["agencies", "Agency benches and splits", ["Agency benches and splits", "Bench assignments"]],
   ["catalog", "Add a help address", ["Help addresses Dela AI reads", "Add and confirm"]],
   ["jobs", "Guided path for new attorneys", ["Job problems", "Guided path for new attorneys"]],
+  ["training", "While it is off, Dela AI uses nothing from this page", ["Category training", "State rules"]],
   ["control", "Version history", ["Version history", "Activity"]],
 ];
 
@@ -67,7 +68,7 @@ const PAGES = [
     }
     await sql(`insert into staff_roles (person_id, role) select id, 'owner' from people where bd_member_id = ${OWN} and not exists (select 1 from staff_roles r where r.person_id = people.id and r.role = 'owner' and r.revoked_at is null); select 1`);
 
-    // ---------- 1. As the owner: each of the six pages has the panel, closed at first ----------
+    // ---------- 1. As the owner: each of the seven pages has the panel, closed at first ----------
     ctx = await context(browser);
     let page = await ctx.newPage();
     page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
@@ -111,12 +112,12 @@ const PAGES = [
     for (const k of ["guided_onboarding", "onboarding_nudges", "proposals_while_checking", "tool_reading"]) ok((await optText(k)) === "Lawfecta Team and test accounts", k + ": \"staff\" reads \"Lawfecta Team and test accounts\"");
     ok((await optText("community")) === "Lawfecta Team only", "other switches keep \"Lawfecta Team only\"");
 
-    // ---------- 3. The Guide page lists the six topics ----------
+    // ---------- 3. The Guide page lists the seven topics ----------
     await load(page, "DELA-Admin", OWN, "&tab=guide");
     await waitFor(page, "Help on each page");
     await dela(page).getByRole("button", { name: "Help on each page", exact: true }).first().click();
-    const g = await waitFor(page, "Six pages have a \"How this page works\" button");
-    ok(["To do", "Verification", "Agencies", "Tech catalog", "Jobs", "Release Control"].every((x) => g.includes(x)), "the Guide's section names all six pages");
+    const g = await waitFor(page, "Seven pages have a \"How this page works\" button");
+    ok(["To do", "Verification", "Agencies", "Tech catalog", "Dela AI training", "Jobs", "Release Control"].every((x) => g.includes(x)), "the Guide's section names all seven pages");
     await ctx.close();
 
     // ---------- 4. A member who is not on the Team never sees the admin area or its help ----------

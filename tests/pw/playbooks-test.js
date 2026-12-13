@@ -628,6 +628,9 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
     const K118 = "('new_layout', 'dela_workspace_v2', 'recorder', 'file_uploads', 'document_standard')";
     const sw118 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in " + K118))[0].sw;
+    // Step 122: the switches this part turns on are put back at the end, so a later suite on the same database sees
+    // the pages as they were (GitHub runs every browser suite on one database)
+    const sw122 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('tool_web_search', 'tool_reading', 'dela_training', 'tool_picker')"))[0].sw;
     await sql("update feature_switches set state = 'everyone' where key in " + K118 + "; select 1");
     try {
       // Off: the answer has no card and the old button stays
@@ -642,6 +645,8 @@ async function makeMember(bd, side, plan) {
       await s.ctx.close();
 
       await sql("update feature_switches set state = 'everyone' where key = 'dela_conversation'; select 1");
+      await sql("update feature_switches set state = 'everyone' where key in ('tool_web_search', 'tool_reading', 'dela_training', 'tool_picker'); select 1");
+      await sql("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, sort) values ('p990122', 'top', 990122, 'p990122', null, 'Zebra Focus Work', 9900) on conflict do nothing; select 1");
       s = await open(browser, 2200, { width: 1500, height: 950 });
       await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context");
@@ -662,6 +667,138 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-of-link").click();
       await click(s.page, "The paralegal");
       ok(await dela(s.page).locator("#dw-msg").inputValue() === "The paralegal", "a suggested answer only fills the message box");
+      // Step 122a (Stacey 2026-12-12: the card "A useful next question" held answers and no question)
+      const askCard = (await dela(s.page).locator("#dw-ask").innerText()).replace(/\s+/g, " ");
+      ok(askCard.startsWith("Dela AI's question Who sends the closing letter?") && !t.includes("A useful next question") && (await dela(s.page).locator("#dw-ask-q").innerText()) === "Who sends the closing letter?", "the card is headed \"Dela AI's question\" and shows the question itself above its answers: " + askCard);
+      const askBtns = await dela(s.page).locator("#dw-ask button").allInnerTexts();
+      ok(askBtns.slice(-4).join("|") === "Not sure|Skip for now|Not applicable|Show me an example" && askBtns.length > 4, "every question also offers Not sure, Skip for now, Not applicable and Show me an example: " + askBtns.join("|"));
+      const card122 = (await dela(s.page).locator("#dw-build").innerText()).replace(/\s+/g, " ");
+      ok((await dela(s.page).locator("#dw-build-mode").innerText()) === "Writing down how your firm does it today" && card122.includes("Still to confirm where the closing letter template is saved who files the paper file These are marked \"To confirm\" in the draft.") && !card122.includes("<b>"),
+        "the card says what the attorney is doing and lists the points still to confirm, as plain text: " + card122);
+      const rules122 = (await dela(s.page).locator("#dw-build-rules").innerText()).replace(/\s+/g, " ");
+      ok(rules122.startsWith("Rules to keep in mind the attorney signs the closing letter Confirmed by you state rule on keeping closed files Attorney to verify") && !rules122.includes("dropped") && rules122.includes("Dela AI does not decide which rules apply."),
+        "the card lists the rules to keep in mind, each as confirmed or to verify: " + rules122);
+      // Step 122c: a tool the attorney named that Dela AI has no help pages for gets a card: paste the link, or "Find it for me"
+      await dela(s.page).locator("#dw-tools").waitFor({ timeout: 15000 });
+      const tools122 = (await dela(s.page).locator("#dw-tools").innerText()).replace(/\s+/g, " ");
+      ok(tools122.includes("Needs a help center (2)") && /Clio\s*No help center/.test(tools122) && /Made Up Tool 9\s*No help center/.test(tools122) && (await dela(s.page).locator("#dw-tool-find-0").innerText()).trim() === "Find it for me (uses 1 Dela AI action)" && tools122.includes("An action is used when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none."),
+        "each tool with no help pages has a card, and the button states its cost in Dela AI actions: " + tools122);
+      await dela(s.page).locator("#dw-tool-read-0").click();
+      ok((await dela(s.page).locator("#dw-tool-0").innerText()).includes("Paste the link first."), "\"Read this link\" asks for a link before it sends anything");
+      const used122 = (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u;
+      await dela(s.page).locator("#dw-tool-find-1").click();
+      for (let i = 0; i < 40 && !/No Dela AI action was used|could not find/.test(await dela(s.page).locator("#dw-tools").innerText()); i++) await s.page.waitForTimeout(500);
+      ok(/No Dela AI action was used/.test(await dela(s.page).locator("#dw-tools").innerText()) && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used122,
+        "a search that finds nothing says so and uses no Dela AI action: " + (await dela(s.page).locator("#dw-tool-1").innerText()).replace(/\s+/g, " "));
+      // Step 122 fix (ChatGPT check of 2026-12-13, step 18): after a search that used an action, the count by the
+      // message box stayed at the old number. The page now reads the actions left again when a find ends well.
+      {
+        let aiReads = 0;
+        const seen = (req) => { if (req.method() === "GET" && /\/ai$/.test(new URL(req.url()).pathname)) aiReads++; };
+        const found = (route) => route.fulfill({ json: { ok: true, tool_id: "00000000-0000-4000-8000-000000000122", help_url: "https://help.example.com/", state: "reading", charged: 1, source: "lawfecta" } });
+        await s.page.route("**/tools/find", found);
+        s.page.on("request", seen);
+        await dela(s.page).locator("#dw-tool-find-0").click();
+        for (let i = 0; i < 30 && aiReads === 0; i++) await s.page.waitForTimeout(200);
+        s.page.off("request", seen);
+        await s.page.unroute("**/tools/find", found);
+        ok(aiReads > 0 && await dela(s.page).locator("#chat-credits").count() === 1, "after a find that used an action, the Dela AI actions left by the message box are read again");
+      }
+      // Step 122d (Stacey 2026-12-13): the tools card has a plain name, folds, shows each tool as a pill with an X,
+      // has a picker (search, the list by category, "Add tool"), says when a help site cannot be read, and a
+      // progress check no longer redraws the chat (the page jumped up every 5 seconds).
+      {
+        const D = dela(s.page), tools = () => D.locator("#dw-tools"), flat = async (sel) => (await D.locator(sel).innerText()).replace(/\s+/g, " ");
+        ok((await D.locator("#dw-tools-h").innerText()).startsWith("Add the tech tools you use for this ") && !(await flat("#dw-tools")).includes("Your tools' help pages"), "the card is named for what to do: " + await D.locator("#dw-tools-h").innerText());
+        const pills0 = await flat("#dw-tool-pills");
+        ok(/Clio No help center/.test(pills0) && /Made Up Tool 9 No help center/.test(pills0) && await D.locator("#dw-pill-x-0").getAttribute("aria-label") === "Remove Clio from this " + (await D.locator("#dw-tools-h").innerText()).split(" ").pop(),
+          "each tool is a pill that says whether its help center is attached, with an X: " + pills0);
+        ok((await D.locator(".dw-tool-msg").count()) >= 1, "a search that found nothing is said in a notice that stands out");
+        // Hide and Show
+        await D.locator("#dw-tools-toggle").click();
+        ok(await D.locator("#dw-tools-body").count() === 0 && (await D.locator("#dw-tools-toggle").innerText()) === "Show" && await D.locator("#dw-tools-toggle").getAttribute("aria-expanded") === "false" && /Clio No help center/.test(await flat("#dw-tool-pills")),
+          "\"Hide\" folds the card; the pills stay");
+        await D.locator("#dw-pill-b-0").click();
+        ok(await D.locator("#dw-tools-body").count() === 1 && await s.page.evaluate(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a && a.id; }) === "dw-tool-url-0",
+          "clicking a pill that says \"No help center\" opens the card at that tool's link box");
+        // The page stays put while Dela AI reads: only the card is repainted
+        let toolsReads = 0, clioState = { read_state: "reading", note: "" };
+        const toolsRoute = (route) => { if (route.request().method() !== "GET") return route.continue(); toolsReads++; return route.fulfill({ json: { ok: true, on: true, can_edit: true, free_left: 5, pages_left: 50,
+          tools: [{ id: "00000000-0000-4000-8000-000000000123", name: "Clio", url: "", source: "catalog", read_state: clioState.read_state, note: clioState.note, help_url: "", lines: [], covers: [], links: [] }] } }); };
+        const findOk = (route) => route.fulfill({ json: { ok: true, tool_id: "00000000-0000-4000-8000-000000000123", help_url: "https://help.example.com/", state: "reading", charged: 0, source: "lawfecta" } });
+        await s.page.route(/\/tools$/, toolsRoute);
+        await s.page.route("**/tools/find", findOk);
+        await D.locator("#dw-tool-find-0").click();
+        for (let i = 0; i < 30 && !/Clio Reading help pages/.test(await flat("#dw-tool-pills")); i++) await s.page.waitForTimeout(200);
+        ok(/Clio Reading help pages/.test(await flat("#dw-tool-pills")) && (await flat("#dw-tools-reading")).includes("Dela AI is reading (1)"), "a tool being read is in its own group and its pill says so: " + await flat("#dw-tool-pills"));
+        await D.locator("#dw-tool-url-1").fill("https://help.madeup.example/start");
+        await D.locator("#dw-msg").evaluate((el) => { el.dataset.kept = "yes"; });
+        await s.page.evaluate(() => window.scrollTo(0, 260));
+        const y0 = await s.page.evaluate(() => window.pageYOffset), reads0 = toolsReads;
+        for (let i = 0; i < 40 && toolsReads < reads0 + 1; i++) await s.page.waitForTimeout(250);
+        await s.page.waitForTimeout(400);
+        ok(toolsReads > reads0 && await s.page.evaluate(() => window.pageYOffset) === y0 && await D.locator("#dw-msg").evaluate((el) => el.dataset.kept) === "yes" && await D.locator("#dw-tool-url-1").inputValue() === "https://help.madeup.example/start",
+          "Fix: a progress check repaints the tools card only; the page stays where it is, the chat is not redrawn and a typed link is kept");
+        // A help site that turns automatic readers away
+        clioState = { read_state: "needs_you", note: "blocked" };
+        for (let i = 0; i < 40 && !/Clio Help site cannot be read/.test(await flat("#dw-tool-pills")); i++) await s.page.waitForTimeout(250);
+        const blocked = await D.locator("#dw-tools-blocked").count() ? await flat("#dw-tools-blocked") : "";
+        ok(/Clio Help site cannot be read/.test(await flat("#dw-tool-pills")) && blocked.includes("Cannot be read automatically (1)") && blocked.includes("does not let automatic readers in") && blocked.includes("The Lawfecta Team has been told") && await D.locator("#dw-tool-find-0").count() === 0 && await D.locator("#dw-tool-url-0").count() === 0,
+          "a help site that cannot be read is said plainly, and its link box and search are put away: " + blocked);
+        await D.locator("#dw-tool-retry-0").click();
+        ok(await D.locator("#dw-tool-url-0").count() === 1 && (await flat("#dw-tool-0")).includes("Paste a different public help page"), "\"Try a different link\" brings the link box back");
+        await s.page.unroute(/\/tools$/, toolsRoute);
+        await s.page.unroute("**/tools/find", findOk);
+        // The picker: search, the list by category, "Add tool". Picking only fills the message box.
+        const adds = [];
+        const addRoute = (route) => { adds.push(JSON.parse(route.request().postData() || "{}")); return route.fulfill({ json: { ok: false, reason: "paste_its_website" } }); };
+        await s.page.route("**/tools/add", addRoute);
+        const sentBefore = (await sql("select count(*)::int n from ai_messages"))[0].n;
+        await D.locator("#dw-msg").fill("");
+        await D.locator("#dw-tool-search").fill("smoke");
+        const hits = await flat("#dw-tool-matches");
+        ok(hits.includes("Smokeball (Practice management)"), "the search finds a tool on the list and names its category: " + hits);
+        await D.locator("#dw-tool-hit-0").click();
+        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work." && /Smokeball No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && adds[0].name === "Smokeball" && (await flat("#dw-tool-pick-msg")).includes("was added to your message and to your firm's tools, where Dela AI reads its help pages. The message is not sent until you click \"Send\"."),
+          "picking a tool adds its pill and puts a sentence in the message box: " + await D.locator("#dw-msg").inputValue());
+        const groups = await D.locator("#dw-tool-list optgroup").evaluateAll((els) => els.map((e) => e.label));
+        ok(groups.includes("Practice management") && groups[groups.length - 1] === "Other tools" && (await D.locator("#dw-tool-list option").allInnerTexts()).includes("Smokeball"), "the list is grouped by category, \"Other tools\" last: " + groups.join("|"));
+        await D.locator("#dw-tool-search").fill("zz");
+        ok((await flat("#dw-tool-matches")).includes("No tool with that name is on the list. Click \"Add tool\" to add it."), "a name that is not listed points at \"Add tool\"");
+        await D.locator("#dw-tool-search").fill("Zed Tracker");
+        await D.locator("#dw-tool-add").click();
+        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball and Zed Tracker for this work." && /Zed Tracker No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && (await flat("#dw-tools-need")).includes("Zed Tracker"),
+          "\"Add tool\" adds a tool that is not listed, with its own link box: " + await D.locator("#dw-msg").inputValue());
+        await D.locator("#dw-tool-search").fill("clio");
+        await D.locator("#dw-tool-add").click();
+        ok((await flat("#dw-tool-pick-msg")).includes("Clio is already on this card."), "a tool already on the card is not added twice");
+        // The X: a picked tool leaves the message too; a tool Dela AI listed is kept off this playbook
+        const pillOf = async (name) => { const n = await D.locator("#dw-tool-pills .dw-pill").count(); for (let i = 0; i < n; i++) if ((await D.locator("#dw-pill-" + i).innerText()).includes(name)) return i; return -1; };
+        await D.locator("#dw-pill-x-" + await pillOf("Zed Tracker")).click();
+        ok(await pillOf("Zed Tracker") === -1 && await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work.", "the X takes a picked tool off the card and out of the message");
+        await D.locator("#dw-pill-x-" + await pillOf("Made Up Tool 9")).click();
+        const goneKept = await s.page.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("dela.tools.gone.") === 0).map((k) => localStorage.getItem(k)).join(" "));
+        ok(await pillOf("Made Up Tool 9") === -1 && goneKept.includes("Made Up Tool 9") && (await flat("#dw-pill-msg")).includes("Made Up Tool 9 was taken off this") && (await flat("#dw-pill-msg")).includes("It stays in your firm's tools."),
+          "the X takes a tool Dela AI listed off this playbook and says how to bring it back: " + await flat("#dw-pill-msg"));
+        ok((await sql("select count(*)::int n from ai_messages"))[0].n === sentBefore, "nothing on the tools card sends a message");
+        await s.page.unroute("**/tools/add", addRoute);
+        await D.locator("#dw-msg").fill("");
+        await s.page.evaluate(() => window.scrollTo(0, 0));
+      }
+      // Step 122b: the card says which kind of work Dela AI is focused on, and the attorney can change it
+      const focus122 = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122.startsWith("Focus: not chosen yet Choose") && focus122.includes("Dela AI uses Lawfecta's guidance for this kind of work only."), "the card shows the focus, here none yet, with \"Choose\": " + focus122);
+      await dela(s.page).locator("#dw-focus-change").click();
+      await dela(s.page).locator("#dw-focus-pick").waitFor({ timeout: 15000 });
+      await dela(s.page).locator("#dw-focus-pick").selectOption("p990122");
+      await dela(s.page).locator("#dw-focus-use").click();
+      const focus122b = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122b.startsWith("Focus: Zebra Focus Work Change") && focus122b.includes("You chose this focus. Dela AI uses it from your next message.") && await dela(s.page).locator("#dw-focus-pick").count() === 0,
+        "the focus the attorney chose shows on the card, with \"Change\": " + focus122b);
+      const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
+      await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
+      await s.page.waitForTimeout(300);
+      ok(await dela(s.page).locator("#dw-msg").inputValue() === "Show me an example" && (await sql("select count(*)::int n from ai_messages"))[0].n === sent122, "a fixed answer only fills the message box; nothing is sent");
       await s.page.screenshot({ path: path.join(SHOTS, "ask-dela-conversation.png"), fullPage: true });
       await s.page.setViewportSize({ width: 320, height: 800 });
       await s.page.waitForTimeout(300);
@@ -723,8 +860,17 @@ async function makeMember(bd, side, plan) {
       // AI review of step 119f: a limit of 0 means "no limit", so the playbook is written
       const noCap = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 0; j.playbooks.used = 5; } await route.fulfill({ response: r, json: j }); };
       await s.page.route("**/usage", noCap);
+      // Step 122 fix (the check's step 24 could not run: plan limit): what the draft is asked to write carries the
+      // open points and the rules, marked so that nothing is guessed
+      let draft122 = "";
+      const grab122 = (req) => { if (req.method() === "POST" && req.url().includes("/documents/draft")) draft122 = req.postData() || ""; };
+      s.page.on("request", grab122);
       await dela(s.page).locator("#dw-build-go").dblclick();
       for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === n0; i++) await s.page.waitForTimeout(500);
+      s.page.off("request", grab122);
+      ok(draft122.includes("[To confirm: the point]") && draft122.includes("where the closing letter template is saved") && draft122.includes("[Attorney to verify: the rule]") && draft122.includes("state rule on keeping closed files")
+        && draft122.includes("Rules the attorney confirmed for this work") && draft122.includes("the attorney signs the closing letter"),
+        "the draft request carries the open points as \"To confirm\", the unconfirmed rule as \"Attorney to verify\" and the confirmed rule to build in");
       await waitFor(s.page, "Closing a matter", 30000);
       await s.page.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#dw-build"), null, { timeout: 15000 });
       await s.page.unroute("**/usage", noCap);
@@ -1364,7 +1510,7 @@ async function makeMember(bd, side, plan) {
         }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
-    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
+    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; delete from bd_categories where key = 'p990122'; " + Object.entries({ ...(sw122 || {}), ...(sw118 || {}) }).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------
     s = await open(browser, 2202);

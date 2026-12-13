@@ -23,6 +23,76 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
+For: attorneys
+Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
+
+Summary: When you build a playbook by talking with Dela AI, the card that handles your tech tools is now easier to read and to use. It has a clearer name, folds away, shows each tool as a small pill that says whether its help center is attached, and lets you choose your tools yourself from a list. The page no longer jumps up while Dela AI reads a help center.
+
+What is new:
+- A clearer name. The card "Your tools' help pages" is now "Add the tech tools you use for this playbook". The last word follows your document: "SOP", "workflow", "policy" or "playbook". Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate). The card shows under Dela AI's newest answer while you build a playbook.
+- "Hide" and "Show". Click "Hide" at the top right of the card to fold it, and "Show" to open it again. Your choice is remembered in that browser. Why it helps: the card can be long, and you may want to keep answering Dela AI's questions first.
+- A pill for every tool, always shown. Under the card's name, each tool on this playbook is a small pill that says "Help center attached", "Reading help pages", "No help center" or "Help site cannot be read". The pills stay when the card is folded. Click a pill that says "No help center" and the card opens at that tool's link box.
+- An X on every pill. Click the X to take a tool off this playbook. It stays in your firm's tools. Dela AI stops using it in the steps. To bring it back, add it again or name it in a message.
+- Pick your tools yourself. At the top of the open card: type a name in the box "Search for a tool, for example Clio" and click a match, or pick one under "Pick a tool from the list". The list is grouped by category and your firm's tools come first, because Dela AI already has their help pages. For a tool that is not listed, type its name and click "Add tool". A tool you choose is put in the message box as a sentence, for example "We use Smokeball for this work." Nothing is sent until you click "Send", so you can add where the tool is used.
+- Clear groups. Under the picker the tools are sorted into "Needs a help center" (each tool in its own block with a colored heading), "Dela AI is reading", "Help center attached" and "Cannot be read automatically".
+- Help sites that cannot be read. Some help sites, for example Clio's, do not let automatic readers in. The card now says so plainly under "Cannot be read automatically", puts the link box away for that tool so you do not keep trying, and the Lawfecta Team is told so it can add what Dela AI needs to know about the tool. If you have another public help page for the tool, click "Try a different link".
+- Fixed: the page no longer jumps. While Dela AI read a help center, the page moved up every few seconds. Now only the card is refreshed. The page, a link you typed and your cursor stay where they are.
+- Fixed: a search that found nothing was easy to miss. It now shows in a notice that stands out.
+
+Things to know:
+- Choosing a tool from the list uses no Dela AI action.
+- For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
+- Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
+- A card shows up to 8 tools.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (https://www.lawfecta.co/dela?tab=help), step 5 and "Rules and common mistakes" revised.
+
+## 2026-12-13 · Version step 122 fixes · Rules on the playbook card stay on one line, and Dela AI keeps to your subject
+For: attorneys
+Where: Live (www.lawfecta.co). The first three fixes are on for every attorney. The last three are on for the Lawfecta Team only, with "Focus", the state rules and "Find it for me".
+
+Summary: Fixes found by the first live check of the guided playbook conversation in Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+
+What changed:
+- One line per rule. In the card "Your playbook so far", under "Rules to keep in mind", a rule now stays on one line with the same words for the whole chat. Before, Dela AI could word the same rule a little differently in each answer, and the card showed it two or three times. Why it helps: you see each rule once, with one label.
+- Your answer lands on the right rule. When you tell Dela AI that a rule applies, the label on that rule changes from "Attorney to verify" to "Confirmed by you". Before, your answer could show as a new line while the rule itself still read "Attorney to verify".
+- A side question no longer changes your playbook. If you ask about something else in the middle of the conversation, Dela AI answers briefly and returns to your playbook. The playbook keeps its title, and nothing from the side question is added to "Rules to keep in mind" or "Still to confirm". To rename the playbook, say so, for example "call it Monthly newsletter".
+- When you say that no rules apply, Dela AI says it has noted it and moves on.
+- For the Lawfecta Team only for now: a state rule recommended by Dela AI shows a "Source" link next to it on the card, and Dela AI writes the source address in its answer.
+- For the Lawfecta Team only for now: "Focus" stays on the kind of work the chat started with. It changes only when you click "Change" next to it.
+- For the Lawfecta Team only for now: after "Find it for me" uses a Dela AI action, the count of actions left by the message box updates at once.
+
+Things to know:
+- Dela AI still does not decide which rules apply. It recommends, you confirm.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (no change to the article).
+
+## 2026-12-13 · Version step 122 · Dela AI guides you through a playbook with better questions, and shows each question on its own card
+For: attorneys
+Where: Live (www.lawfecta.co). The first three changes below are on for every attorney. The last two are on for the Lawfecta Team only, for testing, and come to members after that.
+
+Summary: When you build a playbook by talking with Dela AI, the conversation is now guided the way a knowledgeable colleague would guide it. Dela AI first finds out what you want, asks one question at a time, shows each question on its own card with answers you can click, and sums up what it has every few answers. The card "Your playbook so far" now also shows what is still to confirm and which rules to keep in mind.
+
+What is new:
+- The card "Dela AI's question". Under Dela AI's answer, a card headed "Dela AI's question" repeats the question and shows suggested answers. Before, the card was headed "A useful next question" and showed only answers, with the question itself missing. Every question now also offers four fixed answers: "Not sure", "Skip for now", "Not applicable" and "Show me an example". Clicking an answer puts it in the message box and sends nothing; you can change it, then click "Send". Why it helps: you always see what is being asked, and you are never stuck on a question you cannot answer. Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+- A better interview. Dela AI first finds out what you want: to write down how your firm does the work today, to design a new process, or to improve one you have. Then it walks through the work the way a new person would meet it: what starts it, what is needed, who does each step, which tool is used, what gets decided, what can go wrong and what done looks like. It asks one question at a time, goes deeper only where your answer was vague, and every few answers it sums up what it has and what is still to confirm. Ideas to improve your process are offered as proposals and used only when you say yes. Dela AI does not make up screens, buttons or integrations, and it never states a legal rule or deadline on its own. How to use it: open Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), type the task you want written down in the message box in the middle of the page, for example "I want a playbook for how we close a matter", and click "Send".
+- More on the card "Your playbook so far". The card at the right of the page now says, under the title, what you are doing, for example "Writing down how your firm does it today". "Rules to keep in mind" lists each rule you and Dela AI talked about as "Confirmed by you" or "Attorney to verify". "Still to confirm" lists what Dela AI does not know yet. When you click "Generate playbook now", a rule you confirmed is written into the step it governs, a rule you have not confirmed shows in the draft as "Attorney to verify", and an open point shows as "To confirm". Nothing is guessed. Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+- For the Lawfecta Team only for now: "Focus" and Lawfecta's guidance by kind of work. The card "Your playbook so far" shows "Focus", the kind of work Dela AI is concentrating on, for example marketing. Dela AI then uses Lawfecta's guidance for that kind of work only, so a marketing playbook never gets human resources guidance. If the focus is wrong, click "Change" next to it, pick another kind of work in the list and click "Use this focus"; your choice stays for the rest of that chat. Dela AI also asks once which state or states your firm practises in. When a rule of your state may apply to the work, Dela AI recommends it, names its source and asks you to confirm it.
+- For the Lawfecta Team only for now: "Your tools' help pages". When you name a tool Dela AI has no help pages for, a card headed "Your tools' help pages" shows under the answer. Paste the link to the tool's help center and click "Read this link". If you do not have the link, click "Find it for me": Dela AI searches the web for the tool's help center and reads it, so the steps of your playbook can name the tool's real screens. The button says what it uses before you click: "Find it for me (uses 1 Dela AI action)", with the number of Dela AI actions you have left this month under it. An action is used only when Dela AI finds the help site and reads it; a search that finds nothing uses none. If you use your own AI key, the button reads "Find it for me (uses your own AI key, no Dela AI actions)": the search runs on your key, your AI provider bills you for it, and no Dela AI action is used.
+
+Things to know:
+- Dela AI does not decide which rules apply to your firm. It recommends, you confirm. Check the source before you rely on a rule.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Describe the process with made-up examples.
+- A help link must be a public help or support page. A page behind a login is refused, and a link must never hold a password, a key or client information.
+- "Focus", the guidance by kind of work, the state rules and "Find it for me" do not show for members yet. They are on for the Lawfecta Team while they are tested.
+- "Generate playbook now" works at any point, as before. A question Dela AI asks to complete your playbook still does not count as a Dela AI action, up to the same limits as before.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (revised; Help, https://www.lawfecta.co/dela?tab=help).
+
 ## 2026-12-12 · Version step 119f · A simpler document page that also works in dark mode, with the review score in view
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
