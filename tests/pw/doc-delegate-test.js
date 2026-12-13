@@ -18,8 +18,8 @@ let passed = 0;
 function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++; console.log("ok", msg); }
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); return (await r.json()).rows; }
 
-async function open(browser, uid, query) {
-  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 } });
+async function open(browser, uid, query, size) {
+  const ctx = await browser.newContext({ viewport: size || { width: 1500, height: 950 } });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { throw new Error("page error: " + e.message); });
   page.on("dialog", (d) => d.accept());
@@ -73,7 +73,8 @@ const tabState = (page) => inShadow(page, (r) => {
 
 (async () => {
   const browser = await chromium.launch();
-  const KEYS = "'document_editor_v2', 'editor_workspace', 'handoff_kit', 'document_standard', 'ai_generation', 'playbook_library', 'flex_gigs', 'new_layout', 'team_assignments', 'talent_search', 'automate_delegate', 'library_areas', 'help_center', 'agency_team', 'agency_hiring'";
+  let seeded = false, hadStart = false;
+  const KEYS = "'profiles', 'guided_onboarding', 'document_editor_v2', 'editor_workspace', 'handoff_kit', 'document_standard', 'ai_generation', 'playbook_library', 'flex_gigs', 'new_layout', 'team_assignments', 'talent_search', 'automate_delegate', 'library_areas', 'help_center', 'agency_team', 'agency_hiring'";
   const before = await sql("select key, state from feature_switches where key in (" + KEYS + ")");
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('ai_generation', 'playbook_library', 'document_standard', 'document_editor_v2', 'editor_workspace', 'handoff_kit', 'flex_gigs', 'new_layout', 'team_assignments', 'help_center'); update feature_switches set state = 'off' where key in ('talent_search', 'automate_delegate'); select 1");
@@ -120,6 +121,25 @@ const tabState = (page) => inShadow(page, (r) => {
     ok(st.head === "Post a Flex Gig" && st.others === 0, "the header button reads \"Post a Flex Gig\", and no button there reads \"Delegate\"");
     const wide = await inShadow(p, (r) => { const bar = r.querySelector("#ew-ask .ew-tabs"); return bar.scrollWidth <= bar.clientWidth + 1; });
     ok(wide, "the four tabs fit the card without scrolling sideways");
+    // The panel can be made narrower (the right arrow key on its handle): at its narrowest "Delegate" is still in full view
+    for (let i = 0; i < 3; i++) await dela(p).locator("#ew-grip").press("ArrowRight");
+    const thin = await inShadow(p, (r) => { const bar = r.querySelector("#ew-ask .ew-tabs"), b = bar.getBoundingClientRect(), t = r.querySelector("#ew-tab-delegate").getBoundingClientRect(), g = r.querySelector("#ew-grip");
+      return { w: Number(g.getAttribute("aria-valuenow")), min: Number(g.getAttribute("aria-valuemin")), card: Math.round(r.querySelector("#ew-ask").getBoundingClientRect().width), inside: t.width > 0 && t.left >= b.left - 1 && t.right <= b.right + 1, still: bar.scrollWidth <= bar.clientWidth + 1 }; });
+    ok(thin.w === thin.min && thin.card <= thin.min + 1 && thin.inside && thin.still, "with Ask Dela AI at its narrowest (" + thin.min + "px) the \"Delegate\" tab is still in full view, with nothing to scroll sideways: " + JSON.stringify(thin));
+    await dela(p).locator("#ew-grip").press("ArrowLeft");
+
+    // ---------- A draft with something that blocks approval: one line, and no "Approve" ----------
+    // Two Accountable people on step 1 (a version is never changed in real use: the test database is told to allow it once)
+    const raci = (v) => sql("set local session_replication_role = replica; update playbook_versions set body = jsonb_set(body, '{steps,0,raci}', '" + JSON.stringify(v) + "') where playbook_id = '" + docId + "' and version = (select current_version from playbooks where id = '" + docId + "'); select 1");
+    await raci({ Paralegal: "R,A", Attorney: "A" });
+    await openDoc(docId);
+    await openPanel();
+    st = await tabState(p);
+    ok(st.blocked === "1 thing blocks approval. Fix it on the \"Checklist\" tab, then approve this document. Only an approved document can be handed off." && st.buttons.length === 0 && st.go === null && !(await dela(p).locator("#dg-approve").count()),
+      "with a blocking checklist item the tab says what blocks approval and has no \"Approve\" button: " + JSON.stringify([st.blocked, st.buttons]));
+    ok(await inShadow(p, (r) => { const b = r.querySelector("#ew-go-approve"); return !!b && b.disabled; }), "and the stage line's own \"Approve\" is off as well");
+    await raci({ Paralegal: "R,A" });
+    await openDoc(docId);
 
     // ---------- A draft: one line, and "Approve" for someone who may approve ----------
     await openPanel();
@@ -139,10 +159,44 @@ const tabState = (page) => inShadow(page, (r) => {
     await dela(p).locator("#ew-tab-checklist").press("ArrowRight");
     await dela(p).locator("#ew-askbody #ew-delegate").waitFor();
 
-    // ---------- "Approve" on the tab approves, as the stage line's button does ----------
-    await dela(p).locator("#dg-approve").click();
+    // ---------- "Post a Flex Gig" with unsaved typing, and from another view ("Versions") ----------
+    await dela(p).locator("#ew-tab-chat").click();
+    const TYPED = "The closed matters folder " + RUN;
+    const savedIn = () => sql("select v.body->>'saved_in' t, pb.current_version n from playbooks pb join playbook_versions v on v.playbook_id = pb.id and v.version = pb.current_version where pb.id = '" + docId + "'").then((x) => x[0]);
+    const vBefore = (await savedIn()).n;
+    await dela(p).locator('.dp-t[aria-label="Saved in"]').click();
+    await p.keyboard.press("Control+A");
+    await p.keyboard.type(TYPED);
+    await dela(p).locator("#dp-open-delegate").click();
+    await dela(p).locator("#ew-askbody #ew-delegate").waitFor({ timeout: 8000 });
+    ok((await tabState(p)).tabs[3] === "Delegate*" && await inShadow(p, (r, a) => r.querySelector('.dp-t[aria-label="Saved in"]').textContent === a, TYPED), "\"Post a Flex Gig\" with unsaved typing opens the \"Delegate\" tab, and what was typed is still on the page");
+    // From "Versions" (in "More"): the change is saved on the way, and the button brings the document back with the tab open
+    await dela(p).locator("#ew-tab-chat").click();
+    await dela(p).locator("#ew-more").click();
+    await dela(p).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
+    await dela(p).locator("#ew-back-row").waitFor({ timeout: 15000 });
+    ok(await inShadow(p, (r) => !r.querySelector("#ew-delegate") && r.querySelector("#ew-back-row h2").textContent === "Versions"), "\"Versions\" is open, and the \"Delegate\" tab is not");
+    await dela(p).locator("#dp-open-delegate").click();
+    await dela(p).locator("#ew-askbody #ew-delegate").waitFor({ timeout: 8000 });
+    st = await tabState(p);
+    ok(st.tabs[3] === "Delegate*" && !st.panel && await inShadow(p, (r, a) => !r.querySelector("#ew-back-row") && r.querySelector('.dp-t[aria-label="Saved in"]').textContent === a, TYPED),
+      "\"Post a Flex Gig\" from \"Versions\" goes back to the document with the \"Delegate\" tab open, and the change is on the page");
+    const kept = await savedIn();
+    ok(kept.t === TYPED && kept.n === vBefore + 1, "the change was saved once, as the next version: version " + kept.n + ", \"" + kept.t + "\"");
+    await p.waitForFunction(() => { const q = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-delegate"); return q && !q.innerText.includes("Loading..."); });
+
+    // ---------- "Approve" on the tab approves, as the stage line's button does. A double click approves once ----------
+    const approvals = () => sql("select (select count(*)::int from document_changes where playbook_id = '" + docId + "' and kind = 'approval') a, (select count(*)::int from playbook_versions where playbook_id = '" + docId + "') v").then((x) => x[0]);
+    const was = await approvals();
+    let sent = 0;
+    p.on("request", (q) => { if (q.method() === "POST" && q.url().includes("/playbooks/status")) sent++; });
+    await dela(p).locator("#dg-approve").dblclick();
     await p.waitForFunction(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelector("#dp-state"); return b && /Approved/.test(b.textContent); }, null, { timeout: 15000 });
     ok((await sql("select status from playbooks where id = '" + docId + "'"))[0].status === "approved", "\"Approve\" on the tab approves the document");
+    await p.waitForTimeout(1200);
+    const now2 = await approvals();
+    ok(sent === 2, "both clicks of the double click reached the server: " + sent + " requests");
+    ok(was.a === 0 && now2.a === 1 && now2.v === was.v, "a double click on \"Approve\" leaves exactly one approval in the database, and no new version: " + JSON.stringify([was, now2]));
     await p.waitForFunction(() => { const q = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-askbody #ew-delegate"); return q && q.querySelector("#dg-go"); }, null, { timeout: 15000 });
     ok(true, "and the tab then asks what to hand off, without another click");
 
@@ -159,6 +213,22 @@ const tabState = (page) => inShadow(page, (r) => {
     await dela(p).locator("#ew-stage-delegate").click();
     await dela(p).locator("#ew-askbody #ew-delegate").waitFor({ timeout: 8000 });
     ok(await inShadow(p, (r) => r.querySelector("#ew-tab-delegate").getAttribute("aria-selected") === "true" && !r.querySelector("#ew-stage-box")), "the box about stage 4 has \"Open the \"Delegate\" tab\", which opens it and closes the box");
+
+    // ---------- "Other ways to hand this off" with every way on: three cards ----------
+    await sql("update feature_switches set state = 'everyone' where key in ('talent_search', 'automate_delegate'); select 1");
+    await openDoc(docId);
+    await openPanel();
+    ok((await tabState(p)).otherCards === 0, "with all three ways on, the section is still closed at first and holds no card");
+    await dela(p).locator("#dg-others-h").click();
+    await dela(p).locator("#dg-others #automate-card h2").waitFor({ timeout: 10000 });
+    await dela(p).locator("#dg-others #fits-card").getByText("Nobody is hired here.").waitFor({ timeout: 10000 });
+    await dela(p).locator("#dg-others #tw-assign-open").waitFor({ timeout: 5000 });
+    const ways = await inShadow(p, (r) => { const q = r.querySelector("#dg-others"); return { n: q.children.length, ids: [].map.call(q.children, (x) => x.id), heads: [].map.call(q.querySelectorAll("h2"), (x) => x.textContent.trim()), team: q.querySelector("#tw-assign-host").innerText.replace(/\s+/g, " ").trim(),
+      shown: [].every.call(q.children, (x) => x.getClientRects().length > 0 && x.innerText.trim().length > 0) }; });
+    ok(ways.n === 3 && ways.ids.join("|") === "automate-card|tw-assign-host|fits-card" && ways.shown, "with \"talent_search\" and \"automate_delegate\" on, \"Other ways to hand this off\" opens three cards: " + ways.ids.join("|"));
+    ok(ways.heads.some((x) => x.includes("Automate or delegate")) && ways.heads.includes("Freelancers who fit this work") && ways.team.includes("Work for your own team.") && ways.team.includes("Assign to your team"), "automate, your own team and the freelancers who fit: " + ways.heads.join(" | "));
+    await shot("delegate-other-ways-all");
+    await sql("update feature_switches set state = 'off' where key in ('talent_search', 'automate_delegate'); select 1");
 
     // ---------- Approved: the whole document ----------
     await openDoc(docId);
@@ -278,6 +348,14 @@ const tabState = (page) => inShadow(page, (r) => {
     const lk = await inShadow(p, (r) => { const a = r.querySelector("#ew-delegate #dg-type-help"); return a ? { text: a.textContent, href: a.getAttribute("href"), target: a.target } : null; });
     ok(lk && lk.text === "Which type should I use?" && lk.href.endsWith("?tab=help&article=which-document-type") && lk.target === "_blank", "with the link \"Which type should I use?\" to the help article, in a new tab: " + JSON.stringify(lk));
     await shot("delegate-policy");
+    // With the Help Center off there is no link to an article nobody can open
+    await sql("update feature_switches set state = 'off' where key = 'help_center'; select 1");
+    await openDoc(pol);
+    await openPanel();
+    st = await tabState(p);
+    ok(st.blocked === "Only SOPs and Workflows can become a Flex Gig." && !(await dela(p).locator("#dg-type-help").count()) && !st.text.includes("Which type should I use?") && await inShadow(p, (r) => !r.querySelector("#ew-delegate a")),
+      "with the Help Center off, the Policy line has no \"Which type should I use?\" link");
+    await sql("update feature_switches set state = 'everyone' where key = 'help_center'; select 1");
 
     // ---------- The plan's limit of open gigs is reached: the real number, one line, no button ----------
     await makeMember(4481, "attorney", "att_free");
@@ -308,6 +386,27 @@ const tabState = (page) => inShadow(page, (r) => {
     await shot("delegate-gigs-off");
     await sql("update feature_switches set state = 'everyone' where key = 'flex_gigs'; select 1");
 
+    // ---------- Tablet width: the older "Find someone to do this" entry opens the tab ----------
+    // The last screen of the guided start, with this document as the first one (prepared here: the path itself has its own test)
+    hadStart = (await sql("select count(*)::int n from start_progress where side = 'attorney' and person_id = (select id from people where bd_member_id = 4480)"))[0].n > 0;
+    await sql(`update feature_switches set state = 'everyone' where key in ('profiles', 'guided_onboarding');
+      insert into start_progress (person_id, side, step, max_step, doc_id) select id, 'attorney', 5, 5, '${docId}' from people where bd_member_id = 4480
+      on conflict (person_id, side) do update set step = 5, max_step = 5, doc_id = excluded.doc_id, done_at = null, dismissed_at = null; select 1`);
+    seeded = true;
+    await s.ctx.close(); s = await open(browser, 4480, "&tab=start", { width: 820, height: 1000 }); p = s.page;
+    await dela(p).locator("#st-find").waitFor({ timeout: 15000 });
+    ok((await dela(p).locator("#st-find").innerText()) === "Find someone to do this", "the guided start ends with \"Find someone to do this\"");
+    await dela(p).locator("#st-find").click();
+    await dela(p).locator("#ew-askbody #ew-delegate").waitFor({ timeout: 20000 });
+    await p.waitForFunction(() => { const q = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-delegate"); return q && !q.innerText.includes("Loading..."); });
+    st = await tabState(p);
+    const tb = await inShadow(p, (r) => { const g = r.querySelector("#ew-grid"), a = r.querySelector("#ew-ask").getBoundingClientRect(), go = r.querySelector("#dg-go").getBoundingClientRect();
+      return { narrow: g.classList.contains("narrow"), phone: g.classList.contains("phone"), seen: a.width > 0 && go.width > 0 && go.left >= 0 && go.right <= window.innerWidth + 1, doc: !!r.querySelector(".dp-page") }; });
+    ok(tb.narrow && !tb.phone && tb.doc, "at 820px the document page is in its tablet layout");
+    ok(st.tabs.join("|") === "Chat|AI review|Checklist|Delegate*" && !st.panel && st.go === "Continue to the Flex Gig draft" && tb.seen, "\"Find someone to do this\" opens the document with the \"Delegate\" tab in view, and no Delegate panel: " + st.tabs.join("|") + " " + JSON.stringify(tb));
+    await p.screenshot({ path: path.join(SHOTS, "delegate-tablet-find-light.png") });
+    for (const b of before) if (b.key === "profiles" || b.key === "guided_onboarding") await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1");
+
     // ---------- The freelancer side has no "Delegate" tab ----------
     // An agency that hires has a Library of its own; it is on the freelancer side
     await sql("update feature_switches set state = 'everyone' where key in ('agency_team', 'agency_hiring'); select 1");
@@ -322,8 +421,12 @@ const tabState = (page) => inShadow(page, (r) => {
       gig: [].filter.call(r.querySelectorAll("#ew-head button"), (b) => b.textContent === "Post a Flex Gig").length }));
     ok(st.ew && st.tabs.join("|") === "Chat|AI review|Checklist" && !st.tab && st.label === "Ask Dela AI: chat, review and checklist", "a member on the freelancer side (an agency that hires) has three tabs and no \"Delegate\" tab: " + st.tabs.join("|"));
     ok(st.gig === 0, "and no \"Post a Flex Gig\" in the header");
-    await dela(p).locator("#ew-go-delegate").click().catch(() => null);
-    ok(await inShadow(p, (r) => !r.querySelector("#ew-delegate") && !r.querySelector("#ew-tab-delegate")), "nothing there opens the tab's content for them");
+    // "Delegate" on the stage line opens the Delegate panel for them, as before
+    await dela(p).locator("#ew-go-delegate").click();
+    await dela(p).locator("#dp-panel").waitFor({ timeout: 8000 });
+    st = await inShadow(p, (r) => ({ label: r.querySelector("#dp-panel").getAttribute("aria-label"), head: r.querySelector("#dp-panel h2").textContent, shown: r.querySelector("#dp-panel").getClientRects().length > 0, tab: !!r.querySelector("#ew-delegate") || !!r.querySelector("#ew-tab-delegate") }));
+    ok(st.label === "Delegate this document" && st.head === "Delegate" && st.shown, "\"Delegate\" on the stage line opens the Delegate panel for an agency: " + JSON.stringify(st));
+    ok(!st.tab, "and nothing there opens the tab's content for them");
 
     // ---------- With the editor workspace off, the Delegate panel is as it was ----------
     await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
@@ -336,6 +439,8 @@ const tabState = (page) => inShadow(page, (r) => {
     console.log("\nAll " + passed + " checks passed.");
   } finally {
     for (const b of before) await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1");
+    // The guided start prepared for the tablet check is taken away again (a row that was there before is left finished)
+    if (seeded) await sql((hadStart ? "update start_progress set done_at = now()" : "delete from start_progress") + " where side = 'attorney' and person_id = (select id from people where bd_member_id = 4480); select 1").catch(() => {});
     // The agency made for this test must not stay an agency: the agency test that runs later expects exactly one
     await sql("update organizations set kind = 'firm' where kind = 'agency' and owner_person_id = (select id from people where bd_member_id = 4493); select 1").catch(() => {});
     await browser.close();
