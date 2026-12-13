@@ -23,6 +23,32 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-13 · Version step 123 · Upgrading keeps your work, and new document and export limits on attorney plans
+For: both (the upgrade path is for attorneys and freelancers; the new plan numbers are for attorneys)
+Where: Live (www.lawfecta.co)
+
+Summary: Every "Upgrade" button in Dela AI now opens the plans for your own workspace in a new browser tab, so the conversation or document you were working on stays open and nothing is lost. Attorney plans changed: Free now saves up to 10 documents (it was 3), and Plus, Pro and Business have no limit on saved documents. Attorney Free no longer includes document exports.
+
+What is new:
+- Upgrading never costs you your work. Before, clicking "Upgrade" replaced the page you were on, so a playbook you had just built with Dela AI could be lost. Now every "Upgrade" button opens the plans in a new browser tab. The first tab stays exactly as it was. When your plan has changed, go back to the first tab and try again: the conversation is still there, and "Generate playbook now" works from it.
+- "Upgrade" shows the plans for your own workspace, inside Dela AI. Attorneys see "Compare attorney plans" and freelancers see "Compare freelancer plans", on Subscription, "Compare Plans" (https://www.lawfecta.co/dela?tab=subscription&sub=compare). Before, the button went to a page of the Lawfecta website that could show the wrong side's plans or say there was no better plan.
+- The box "Limit reached" tells you your work is safe. When you reach a limit, the box now adds: "The plans open in a new tab and this page stays as it is. When your plan has changed, come back to this tab and try again." When the limit is saved documents it also says "Nothing you made is lost." In Ask Dela AI, the message after a refused playbook says the conversation is saved and tells you to come back and click "Generate playbook now".
+- A clear review before you change plan. On "Compare Plans", click "Upgrade to" or "Downgrade to" on a plan. The box "Review your plan change" shows what changes: the price, the platform fee and each limit, now and after. Then "Continue to the Lawfecta website" opens the website in a new tab, where the change is made and paid. Come back to the Dela AI tab and reload the page to see your new plan.
+- Plans set by the Lawfecta Team. If the team set your plan by hand, the review shows the button "Contact the Lawfecta Team" in place of the website button, because the website cannot change that plan. The button opens Help, where you can ask the team for the plan you want.
+- Attorney plans, saved documents: Free keeps up to 10 saved documents (it was 3). Plus, Pro and Business have no limit (they were 15, 50 and no limit). Archived and deleted documents do not count. See your count on Subscription, "Usage & Limits" (https://www.lawfecta.co/dela?tab=subscription).
+- Attorney plans, document exports each month: Free 0 (it was 3), Plus 15, Pro 30, Business no limit. On Free, the export buttons show "Document exports are not included in your plan. Upgrade to export a document.", and "Compare Plans" shows "not included". A document you already exported this month still downloads.
+- The Subscription page opens for every member, in the earlier page layout too.
+
+Things to know:
+- The platform fee did not change: 5% on every plan.
+- Freelancer plans and their limits did not change.
+- Nothing is deleted when a library on Attorney Free holds more than 10 documents, for example after a downgrade. The 10 documents changed most recently can be edited; the others are read-only (you can still view and assign them) until you archive some or upgrade.
+- An attorney on Free who exported fewer than 3 documents this month can no longer export a new one. Documents already exported this month still download.
+- Plans are still paid on the Lawfecta website. Dela AI never takes card details.
+- On the website's own account pages, the website's left menu is hidden once the Lawfecta Team installs the updated website code (version 1.2.0).
+
+Help Center: "Change your plan", "Plans and limits", "Export a document" and "The Library and the four document types" (all revised; Help, https://www.lawfecta.co/dela?tab=help).
+
 ## 2026-12-12 · Version step 119f · A simpler document page that also works in dark mode, with the review score in view
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
