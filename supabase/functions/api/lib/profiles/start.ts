@@ -218,6 +218,10 @@ const SYSTEM_OF: Record<string, string> = {
   DocuSign: "e_signature", LawPay: "billing", QuickBooks: "billing", Lawmatics: "phone_intake", Calendly: "calendaring",
   "Microsoft 365": "calendaring", "Google Workspace": "calendaring",
 };
+// Step 122d: the plain category a built-in tool is listed under in the tool picker. "" when DELA has no group for it.
+const GROUP_LABEL: Record<string, string> = { practice_management: "Practice management", document_management: "Documents", e_signature: "E-signature", billing: "Billing and payments",
+  phone_intake: "Phone and intake", calendaring: "Calendar, email and office" };
+export const toolCategory = (name: string): string => GROUP_LABEL[SYSTEM_OF[name] ?? ""] ?? "";
 // Where a tool DELA does not know goes, from words in its name or address. "other" when nothing fits.
 const SYSTEM_WORDS: Array<[string, RegExp]> = [
   ["billing", /bill|invoice|time ?(sheet|track|keep|solv)|timesolv|pay|account|book ?keep|ledger|trust/i], ["e_signature", /e-?sign|signature|sign(now|well|request)/i],

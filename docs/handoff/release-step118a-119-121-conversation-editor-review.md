@@ -10,7 +10,7 @@ Categories and sections are named exactly as the help articles in this project n
 - Version: steps 118a, 119a, 119b and 121
 - Where: Live (www.lawfecta.co)
 - For: attorneys
-- Switch: dela_conversation, editor_workspace and independent_review. Each is off for members and on for the owner only, for testing. A fourth switch, independent_review_score (a score out of 100), is off for everyone.
+- Switch: dela_conversation, editor_workspace and independent_review. Each is off for members and on for the Lawfecta Team only (state "staff"), for testing. A fourth switch, independent_review_score (a score out of 100), is off for everyone.
 - In short: an attorney describes a task, Dela AI asks about what is missing one question at a time, and the attorney generates the playbook whenever they like. An open document can be worked on with its outline and Ask Dela AI beside it. Before approving or delegating, the attorney can ask an independent reviewer whether a new person could follow the document from the page alone.
 - Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate) and the Library (https://www.lawfecta.co/dela?tab=library)
 - Numbers, read from settings: questions that complete a playbook are free up to 8 in one chat and 60 in a month (settings ai.conversation.*, waiting for Stacey's confirmation). The articles do not state these numbers.
@@ -203,7 +203,7 @@ None.
 None.
 
 ## 7. Annotated screenshots
-None. The three features are on for the owner only, and screenshots are taken from the site once Stacey's check has passed. They will be listed in the hand-off document of the release that turns each switch on.
+None. The three features are on for the Lawfecta Team only, and screenshots are taken from the site once Stacey's check has passed. They will be listed in the hand-off document of the release that turns each switch on.
 
 ## 8. Consistency check
 - [x] Sections 3 to 7 match the difference in docs/help/articles and docs/images/help since the last released version (three new files, no changed files, no pictures).

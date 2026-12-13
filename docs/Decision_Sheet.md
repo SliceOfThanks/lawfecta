@@ -125,6 +125,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Length of the extension | 14 days | Confirmed | C-11 | |
 | Reminders before an extended gig closes (days before) | 4, 1 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: 1A section 15 | |
 | Days proposals stay actionable after a gig closes | 7 days | Confirmed | C-11 | |
+| Most milestones in one Flex Gig's plan. Milestones past this number are not saved on a gig. The milestones suggested from a document's steps are joined so they fit. | 8 milestones | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
 | Allow more than one hire per gig by default | No | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: C-11 | |
 
 ## 6. Milestones, review and recurring work
@@ -245,6 +246,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | How often Dela AI reviews what it knows about each tool. Dela AI reads each confirmed help site again, with its changelog, release notes and roadmap, and updates the note every firm uses. | 6 months | Suggested | Stacey 2026-11-29 (every 6 months) | |
 | Most pages Dela AI reads for one tool in a review. The help home page, its main topic pages and the changelog, release notes, what's new and roadmap pages. | 8 pages | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
 | Most Lawfecta spends on AI in one review run. Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day. | $3 | Suggested | Claude 2026-11-29 (step 96b-3, acceleration mode) | |
+| Dela AI actions one "Find it for me" uses. Shown before every use. Charged only when Dela AI found a help site and started reading it. A member on their own AI key uses that key and no Dela AI actions. | 1 actions | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
+| Most web addresses Dela AI looks at in one "Find it for me". Only public https addresses are looked at, best match first. | 5 addresses | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
+| Most "Find it for me" searches for one firm in a day. Keeps the cost known and stops a loop of searches. | 20 searches | Suggested | Stacey 2026-12-12 (step 122c, "Find it for me") | |
 | Free answers a member can get from the Dela AI guide each day. Lawfecta's key; does not use Dela AI actions. The work the guide leads to counts as usual. | 20 answers a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | Hours the Dela AI guide stays closed after the member pauses it. It opens sooner when something new needs the member, such as a new gig that fits. | 24 hours | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
 | New gig alerts a freelancer can get each day. One alert per gig per freelancer. | 3 alerts a day | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: Stacey 2026-11-09 (step 13 brief) | |
@@ -274,8 +278,12 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Questions Dela AI may ask in one chat, while building a document, that do not count as a Dela AI action. Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. | 8 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Free questions from Dela AI for one member in one calendar month, over all chats. Stops a member from opening new chats to keep the questions free. 0 makes every answer count. | 60 questions | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
 | Longest answer from Dela AI that can be a free question. A longer answer counts as one Dela AI action, so a full answer can never pass as a question. | 700 characters | Suggested | Claude 2026-12-11 (step 118a), waiting for Stacey | |
+| Earlier messages of a document's chat that Dela AI is given with each new message. More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*). | 12 messages | Suggested | Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey | |
+| Most training text, in characters, Dela AI is sent for one answer. The Live training entries of the chat's categories are cut to this length together. State rules are sent in full after them. | 6000 characters | Suggested | Claude 2026-12-12 (step 122b), waiting for Stacey | |
+| Most top-level categories one chat with Dela AI can use training material from. Dela AI picks the categories from the conversation and shows them as its focus. The member can change them. | 2 categories | Suggested | Claude 2026-12-12 (step 122b), waiting for Stacey | |
 | Shortest document, in characters of its own text, that the independent review "Can someone new follow this?" reads. A shorter document gets "Review incomplete: not enough written yet" with no AI call and no Dela AI action used. 0 reviews any document. | 200 characters | Suggested | Claude 2026-12-11 (step 121), waiting for Stacey | |
 | Weights of the eight review criteria in the score of the independent review (they add up to 100). Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out. | {'outcome': 15, 'trigger': 15, 'roles': 15, 'sequence': 20, 'exceptions': 15, 'timing': 5, 'quality': 10, 'resources': 5} points | Suggested | Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown) | |
+| Words shown beside the score of the independent review: the lowest score for each. 90 to 100 reads Ready, 75 to 89 Nearly ready, 50 to 74 Needs work, and anything lower Not ready. A blocking gap caps the words at Needs work whatever the score. | {'ready': 90, 'nearly_ready': 75, 'needs_work': 50} points | Confirmed | Stacey 2026-12-12 (step 119f, four bands) | |
 
 ## 13. Security and sensitive data
 
@@ -330,6 +338,13 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Dela AI actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
 | Most items in one checklist. A checklist with more items cannot be approved. Dela AI keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Longest checklist item. A longer item is flagged by the quality check and blocks approval until it is shortened. | 200 characters | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
+| Choices for "Check this rule again every" under Timing. The numbers of months offered for a document's time rules. "No reminder" is always offered. A value that is not on this list is not saved. | 6, 12 | Suggested | Plan of 2026-12-12 (section W), waiting for Stacey's yes | |
+| Most roles in one document. A document that already holds this many roles takes no more: the role picker says so and asks to remove one first. | 20 roles | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Longest name of a role. A longer name is cut to this length when it is typed or saved, in a document and in the firm profile. | 60 characters | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most roles in a firm profile. When the firm profile already holds this many roles, "Save this role for the firm" is refused with a plain line that names the number. Saving the firm profile keeps the first roles up to this number. | 30 roles | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most time rules in one document. Time rules past this number are not saved. | 30 time rules | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most triggers in one document. Triggers past this number are not saved. | 20 triggers | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Job titles for the member categories in the role picker. A category name and the job title its role gets, for example {"Paralegal Services":"Paralegal"}. A category that is not listed keeps its own name. | {} | Open | Plan of 2026-12-12 (section Y), waiting for Stacey's list | |
 | Dela AI actions for one "Suggest milestones from the checklist". same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key. | same as gig draft | Confirmed | Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today) | |
 | Suggestions in one "What am I missing?" answer. Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8. | 5 suggestions | Confirmed | Stacey 2026-12-11 | |
 | Days a Library invitation link works. After this the invitation shows as expired and the administrator sends a new one. The link works once. | 14 days | Confirmed | Stacey 2026-12-11 | |
@@ -348,7 +363,17 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Hours an uploaded picture shows before it is saved in an article. After that a picture shows to others only while a published article holds it. The author still sees pictures of their own drafts. Pictures of a deleted article are removed. | 24 hours | Suggested | Claude 2026-12-10 (step 114 brief, acceleration mode) | |
 | Lawfecta Team reviews community articles before they go live. Match the website's Post Approval rule for Community Article (My Content > Edit Post Settings), which Dela AI cannot read. On: an article from Dela AI goes to the website as a draft and shows "Waiting for review" until the Team approves it in Manage Posts. | Yes | Confirmed | Stacey 2026-12-11 (step 117) | |
 
-## 18. On and off switches
+## 18. Promotions
+
+| Item | Suggested value | Status | Where it comes from | Your decision |
+|---|---|---|---|---|
+| Longest promotion title, in characters | 100 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion text, in characters. About 100 words. | 600 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Longest promotion code, in characters. Letters, numbers and dashes. | 30 characters | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Latest end date of a promotion, in days from today. Every promotion has an end date, so none stays up forever. | 365 days | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+| Current promotions one freelancer can have at a time. Ended and removed promotions do not count. | 5 promotions | Confirmed | Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief) | |
+
+## 19. On and off switches
 
 Every switch starts Off. In the admin area each one can be set to Off, Lawfecta Team only, Access list, or Everyone.
 
@@ -384,11 +409,15 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
+| "Find it for me": Dela AI searches the web for a tool's help center and reads it (step 122c) | Stacey reads the step 122c check report first |
+| Ask Dela AI: pick the tools for a playbook from the firm's tools and the tool list, search, "Add tool" (step 122d) | Stacey says who gets it (step 122d) |
 | The plain-language Library: cards, plain categories, "What would you like to document?" | Stacey reviews it on computer and phone (step 8b Part B, question B10) |
 | The daily Pro trial check: downgrade unpaid trials to Free (BD) | Stacey's read-only BD API check done, endpoints connected, then 3 clean dry-run days |
 | New gig alerts for freelancers in the guide, by email and in Notices (step 13) | Stacey turns it on for Live |
 | Refer and earn (member referral credit and affiliates) | Lawyer review of the program terms before everyone |
 | Ask Dela AI builds a document as a conversation: questions about what is missing, and a button to generate it now (step 118a) | Stacey checks it on the site, then opens it to everyone |
+| Ask Dela AI beside a document remembers the conversation, works on one step or section, asks one question at a time and writes a draft to add with one click (step 119h) | Stacey checks it on the site, then opens it to everyone |
 | An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a) | Stacey checks it on the site, then opens it to everyone |
 | The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
 | Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |
+| Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |

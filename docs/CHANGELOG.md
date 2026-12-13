@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-12 · Version step 107b · A smoother sign-up for new freelancers
+## 2026-12-13 · Version step 107b · A smoother sign-up for new freelancers
 For: freelancers
 Where: Live (www.lawfecta.co), for every freelancer. No switch.
 
@@ -45,9 +45,243 @@ Things to know:
 
 Help Center: "Get started in five short screens" and "Your profile and how attorneys see it" (freelancer articles). Both already describe the screens as they now work.
 
+## 2026-12-13 · Version step 112b · Add, change and remove promotions inside Dela AI
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: You now write your promotions in Dela AI itself. A short form takes the title, the offer, an optional code and the end date, and Dela AI puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave Dela AI, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
+
+What is new:
+- "Add a promotion": on your Profile page (https://www.lawfecta.co/dela?tab=profile), stay on the "Public profile" tab and scroll to the bottom, to the card "Your promotions". Click "Add a promotion". A form opens at the right of the page with four boxes: "Title", "What attorneys get", "Code (optional)" and "End date". Click "Save promotion". The promotion shows at once under "My promotions" in the card, on your profile under the "Promotions" tab, and to attorneys.
+- "Edit": next to each current promotion under "My promotions". The form opens with the promotion in it; change what you need and click "Save changes". The same promotion is changed; no copy is made.
+- "Remove": next to each promotion. The page asks "Remove this promotion? It comes off your profile and the Lawfecta website." Click "Yes, remove". It comes off your profile at once.
+- The same buttons are on your profile's "Promotions" tab while you edit your profile: "Add a promotion", and "Edit" and "Remove" under each of your promotions. Attorneys, and "Preview as attorney", never see these buttons.
+- The card's list shows each promotion with "Current" or "Ended", its code and its end date.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button. You can remove a promotion on any membership.
+- Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time. Ended and removed promotions do not count.
+- The code uses letters, numbers and dashes, and is saved in capitals.
+- Phone numbers, email addresses and links are taken out when you save, and you are told. Sensitive data stops the save. A promotion is public, so leave out client names and confidential client information.
+- An ended promotion can be removed but not edited. Add a new one instead.
+- If the Lawfecta Team takes a promotion down, it leaves your list and only the Team can put it back.
+- If the Lawfecta website does not answer, nothing is saved and you are asked to try again. Clicking again never makes a second copy.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
+For: attorneys
+Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
+
+Summary: When you build a playbook by talking with Dela AI, the card that handles your tech tools is now easier to read and to use. It has a clearer name, folds away, shows each tool as a small pill that says whether its help center is attached, and lets you choose your tools yourself from a list. The page no longer jumps up while Dela AI reads a help center.
+
+What is new:
+- A clearer name. The card "Your tools' help pages" is now "Add the tech tools you use for this playbook". The last word follows your document: "SOP", "workflow", "policy" or "playbook". Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate). The card shows under Dela AI's newest answer while you build a playbook.
+- "Hide" and "Show". Click "Hide" at the top right of the card to fold it, and "Show" to open it again. Your choice is remembered in that browser. Why it helps: the card can be long, and you may want to keep answering Dela AI's questions first.
+- A pill for every tool, always shown. Under the card's name, each tool on this playbook is a small pill that says "Help center attached", "Reading help pages", "No help center" or "Help site cannot be read". The pills stay when the card is folded. Click a pill that says "No help center" and the card opens at that tool's link box.
+- An X on every pill. Click the X to take a tool off this playbook. It stays in your firm's tools. Dela AI stops using it in the steps. To bring it back, add it again or name it in a message.
+- Pick your tools yourself. At the top of the open card: type a name in the box "Search for a tool, for example Clio" and click a match, or pick one under "Pick a tool from the list". The list is grouped by category and your firm's tools come first, because Dela AI already has their help pages. For a tool that is not listed, type its name and click "Add tool". A tool you choose is put in the message box as a sentence, for example "We use Smokeball for this work." Nothing is sent until you click "Send", so you can add where the tool is used.
+- Clear groups. Under the picker the tools are sorted into "Needs a help center" (each tool in its own block with a colored heading), "Dela AI is reading", "Help center attached" and "Cannot be read automatically".
+- Help sites that cannot be read. Some help sites, for example Clio's, do not let automatic readers in. The card now says so plainly under "Cannot be read automatically", puts the link box away for that tool so you do not keep trying, and the Lawfecta Team is told so it can add what Dela AI needs to know about the tool. If you have another public help page for the tool, click "Try a different link".
+- Fixed: the page no longer jumps. While Dela AI read a help center, the page moved up every few seconds. Now only the card is refreshed. The page, a link you typed and your cursor stay where they are.
+- Fixed: a search that found nothing was easy to miss. It now shows in a notice that stands out.
+
+Things to know:
+- Choosing a tool from the list uses no Dela AI action.
+- For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
+- Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
+- A card shows up to 8 tools.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (https://www.lawfecta.co/dela?tab=help), step 5 and "Rules and common mistakes" revised.
+
+## 2026-12-13 · Version step 122 fixes · Rules on the playbook card stay on one line, and Dela AI keeps to your subject
+For: attorneys
+Where: Live (www.lawfecta.co). The first three fixes are on for every attorney. The last three are on for the Lawfecta Team only, with "Focus", the state rules and "Find it for me".
+
+Summary: Fixes found by the first live check of the guided playbook conversation in Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+
+What changed:
+- One line per rule. In the card "Your playbook so far", under "Rules to keep in mind", a rule now stays on one line with the same words for the whole chat. Before, Dela AI could word the same rule a little differently in each answer, and the card showed it two or three times. Why it helps: you see each rule once, with one label.
+- Your answer lands on the right rule. When you tell Dela AI that a rule applies, the label on that rule changes from "Attorney to verify" to "Confirmed by you". Before, your answer could show as a new line while the rule itself still read "Attorney to verify".
+- A side question no longer changes your playbook. If you ask about something else in the middle of the conversation, Dela AI answers briefly and returns to your playbook. The playbook keeps its title, and nothing from the side question is added to "Rules to keep in mind" or "Still to confirm". To rename the playbook, say so, for example "call it Monthly newsletter".
+- When you say that no rules apply, Dela AI says it has noted it and moves on.
+- For the Lawfecta Team only for now: a state rule recommended by Dela AI shows a "Source" link next to it on the card, and Dela AI writes the source address in its answer.
+- For the Lawfecta Team only for now: "Focus" stays on the kind of work the chat started with. It changes only when you click "Change" next to it.
+- For the Lawfecta Team only for now: after "Find it for me" uses a Dela AI action, the count of actions left by the message box updates at once.
+
+Things to know:
+- Dela AI still does not decide which rules apply. It recommends, you confirm.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (no change to the article).
+
+## 2026-12-13 · Version step 122 · Dela AI guides you through a playbook with better questions, and shows each question on its own card
+For: attorneys
+Where: Live (www.lawfecta.co). The first three changes below are on for every attorney. The last two are on for the Lawfecta Team only, for testing, and come to members after that.
+
+Summary: When you build a playbook by talking with Dela AI, the conversation is now guided the way a knowledgeable colleague would guide it. Dela AI first finds out what you want, asks one question at a time, shows each question on its own card with answers you can click, and sums up what it has every few answers. The card "Your playbook so far" now also shows what is still to confirm and which rules to keep in mind.
+
+What is new:
+- The card "Dela AI's question". Under Dela AI's answer, a card headed "Dela AI's question" repeats the question and shows suggested answers. Before, the card was headed "A useful next question" and showed only answers, with the question itself missing. Every question now also offers four fixed answers: "Not sure", "Skip for now", "Not applicable" and "Show me an example". Clicking an answer puts it in the message box and sends nothing; you can change it, then click "Send". Why it helps: you always see what is being asked, and you are never stuck on a question you cannot answer. Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+- A better interview. Dela AI first finds out what you want: to write down how your firm does the work today, to design a new process, or to improve one you have. Then it walks through the work the way a new person would meet it: what starts it, what is needed, who does each step, which tool is used, what gets decided, what can go wrong and what done looks like. It asks one question at a time, goes deeper only where your answer was vague, and every few answers it sums up what it has and what is still to confirm. Ideas to improve your process are offered as proposals and used only when you say yes. Dela AI does not make up screens, buttons or integrations, and it never states a legal rule or deadline on its own. How to use it: open Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), type the task you want written down in the message box in the middle of the page, for example "I want a playbook for how we close a matter", and click "Send".
+- More on the card "Your playbook so far". The card at the right of the page now says, under the title, what you are doing, for example "Writing down how your firm does it today". "Rules to keep in mind" lists each rule you and Dela AI talked about as "Confirmed by you" or "Attorney to verify". "Still to confirm" lists what Dela AI does not know yet. When you click "Generate playbook now", a rule you confirmed is written into the step it governs, a rule you have not confirmed shows in the draft as "Attorney to verify", and an open point shows as "To confirm". Nothing is guessed. Page: Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate).
+- For the Lawfecta Team only for now: "Focus" and Lawfecta's guidance by kind of work. The card "Your playbook so far" shows "Focus", the kind of work Dela AI is concentrating on, for example marketing. Dela AI then uses Lawfecta's guidance for that kind of work only, so a marketing playbook never gets human resources guidance. If the focus is wrong, click "Change" next to it, pick another kind of work in the list and click "Use this focus"; your choice stays for the rest of that chat. Dela AI also asks once which state or states your firm practises in. When a rule of your state may apply to the work, Dela AI recommends it, names its source and asks you to confirm it.
+- For the Lawfecta Team only for now: "Your tools' help pages". When you name a tool Dela AI has no help pages for, a card headed "Your tools' help pages" shows under the answer. Paste the link to the tool's help center and click "Read this link". If you do not have the link, click "Find it for me": Dela AI searches the web for the tool's help center and reads it, so the steps of your playbook can name the tool's real screens. The button says what it uses before you click: "Find it for me (uses 1 Dela AI action)", with the number of Dela AI actions you have left this month under it. An action is used only when Dela AI finds the help site and reads it; a search that finds nothing uses none. If you use your own AI key, the button reads "Find it for me (uses your own AI key, no Dela AI actions)": the search runs on your key, your AI provider bills you for it, and no Dela AI action is used.
+
+Things to know:
+- Dela AI does not decide which rules apply to your firm. It recommends, you confirm. Check the source before you rely on a rule.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Describe the process with made-up examples.
+- A help link must be a public help or support page. A page behind a login is refused, and a link must never hold a password, a key or client information.
+- "Focus", the guidance by kind of work, the state rules and "Find it for me" do not show for members yet. They are on for the Lawfecta Team while they are tested.
+- "Generate playbook now" works at any point, as before. A question Dela AI asks to complete your playbook still does not count as a Dela AI action, up to the same limits as before.
+- No plan, limit or price changed.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" (revised; Help, https://www.lawfecta.co/dela?tab=help).
+
+## 2026-12-12 · Version step 119f · A simpler document page that also works in dark mode, with the review score in view
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: The page for an open document in the Library is simpler: fewer lines, fewer words and fewer cards, so a first-time user sees the document and Ask Dela AI and little else. The page is now readable in dark mode. The review score sits at the top of Ask Dela AI, with words beside the number that say how ready the document is.
+
+What is new:
+- Fewer things on the page. When you open a document you see one header (the title, the type, the area and the version, "Draft" and "Saved", and the buttons "Save", "Delegate" and "More"), the line "Build", "Review", "Approve", "Delegate", the document, and the card "Ask Dela AI" at the right. These no longer show on this page: the large card "The Dela AI workflow" at the bottom, the line of links above the title that started with "Library /", the line that started with "Area:", the large blue notice about sensitive data at the top, and the banner about a plan limit. Page: the Library (https://www.lawfecta.co/dela?tab=library), then open a document.
+- The area is named under the title. The grey line under the title reads, for example, "SOP · Matter management · Version 3". To change the area, click "More" at the top right of the header and then "Area". If a document has no area yet, the line where you choose one still shows by itself, because a document needs an area before it can be approved.
+- The outline is closed at first. A document opens with Ask Dela AI at its right. Click "Outline" in the line above the document to open the list of sections at the left. Your choice is remembered in your browser.
+- One short line about sensitive data. Above the document's text and above the chat box, one line reads "Never enter sensitive data. What counts". Click "What counts" to read the full rule. The rule did not change: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords are never entered.
+- Fewer words in the chat. The grey box of instructions in the chat about a document is now one sentence: "Ask a question or ask for a change. Nothing changes until you accept it."
+- The review score is at the top of Ask Dela AI. The card "Can someone new follow this?" sits above the tabs "Chat", "Review" and "Checklist". Before any review it has one button, "Run review". After a review it shows the number out of 100, words beside it, a small "i" that explains the rule, the link "How the score works", and "See what to fix", which opens the findings on the "Review" tab. After the document changes, the card says "The document changed since the last review." and the button reads "Run review again".
+- Words beside the number. 90 to 100 reads "Ready", 75 to 89 reads "Nearly ready", 50 to 74 reads "Needs work", and below 50 reads "Not ready". While a blocking gap is open, the words never read better than "Needs work", whatever the number.
+- Dark mode. The header, the "More" menu, the card "Ask Dela AI", the score card, the formatting bar, the outline and the suggested edit cards now follow the dark colors. Before, some of them stayed white with pale text that could not be read. To choose dark mode: Settings (https://www.lawfecta.co/dela?tab=ai), the card "Appearance", then "Dark".
+- "Limit reached" shows at once. If your plan's limit for saved documents is reached, "Generate playbook now" in Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate) opens the pop-up "Limit reached" right away. Before, the button first read "Writing your playbook..." and the pop-up came later. Nothing is written and no Dela AI action is used.
+
+Things to know:
+- Nothing was removed from Dela AI. The workflow card, the plan banner and the large notice still show on the other pages. "Comments", "Activity", "Versions", "Files" and "Details" are in the "More" menu as before.
+- The score approves nothing. A blocking gap counts whatever the score says, and approval stays its own step.
+- The score and its words show only when the independent review and its score are turned on for your account.
+- No plan, limit or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "How the independent review score is worked out" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
+
+## 2026-12-12 · Version step 119e fixes · An accepted suggested edit now stays in the document, and the document page has one formatting bar
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: Five fixes to the new document page in the Library, found in the check of 2026-12-12. The most important one: after you click "Accept" on a suggested edit from Dela AI, the new wording stays in the document and exactly one new draft version is saved.
+
+What is new:
+- An accepted suggested edit stays. Before, if you had changed some text and changed it back earlier (for example made words bold and then plain again), the page could put the old wording back after "Accept", show a notice that someone saved a newer version, and save one more version with the old wording when you opened "Versions". Now "Accept" saves one new draft version with the new wording, and nothing puts the old wording back. Page: the Library (https://www.lawfecta.co/dela?tab=library), open a document, then the card "Dela AI suggested edit" under the section it changes.
+- The header and the "Versions" page name the same version. When you open "More", then "Versions" or "Activity", the list is loaded fresh, so the newest version in the list is the one the header shows under the title.
+- A suggested edit card disappears at once. When the message "Rejected" or "Accepted. A new draft version was saved. Nothing was approved." shows, the card is already gone from the document, the outline no longer says "Suggested edit" for that section, and the "Review" tab no longer lists it.
+- One formatting bar. While your cursor is in a longer text, the extra buttons (headings, numbered list, table, picture, video) now show inside the bar above the document. The second small bar that floated over the text is gone on this page.
+- One notice about what not to enter. After switching between the "Attorney" and "Freelancer" workspaces, the blue notice at the top of the page could show older wording that told you not to enter client names, while the message box said client names are fine. The notice now always matches: client names and case facts are fine, and SSNs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords are never entered.
+
+Things to know:
+- Nothing you typed is discarded: "Accept" is still refused while you have unsaved changes on the page, with a message that says why.
+- Accepting a suggested edit still approves nothing. Approval stays its own step.
+- No plan, limit or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" (unchanged; Help, https://www.lawfecta.co/dela?tab=help). It shows in Dela AI's Help Center once its switch is on.
+
+## 2026-12-12 · Version step 119e · The document page has a new look: a header with a "More" menu, a formatting bar, short suggested edit cards and the review score
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: An open document in the Library now looks like a writing workspace. A header shows the title, the version and whether your changes are saved, a formatting bar sits above the text, and the old row of tabs is replaced by one "More" menu. A suggested edit is a short card that opens its wording on request, and the independent review can show a number out of 100 with an explanation of how it is worked out.
+
+What is new:
+- A header above the document. It shows the document's title, a line with its type, its ID and its version, a label such as "Draft", and a label that reads "Saved" once your changes are kept. At its right are "Save", "Delegate" and "More". Why it helps: you see at a glance what you are working on and that nothing is lost. Page: the Library, https://www.lawfecta.co/dela?tab=library, then open a document.
+- The stage line. Under the header, "Build", "Review", "Approve", "Delegate" are shown in one line with the current stage marked, and a label such as "Build stage" at the right, next to the buttons "Outline", "Ask Dela AI" and "Full screen".
+- A line about the approved version. When a document has an approved version and you are working on a new draft, a green line says "Approved version N remains in use until this draft is approved." Why it helps: nobody mistakes the draft for the procedure in use.
+- The "More" menu replaces the row of tabs. Click "More" at the top right of the header to open "Comments", "Activity", "Versions", "Files" or "Details". On any of those pages, click "← Back to the document". The chat and the suggested edits stay in the "Ask Dela AI" card at the right, on its tabs "Chat" and "Review".
+- A formatting bar above the document: "B" (bold), "I" (italic), "U" (underline), "• List", "Link" and "Undo". How to use it: click in one of the longer text boxes, choose the words, and click a button. Headings, tables, pictures and video stay on the small bar that appears at the text box. Word, PDF and web page exports show the formatting.
+- Short suggested edit cards. The pink card under a section shows what would change in one note, with "Accept" and "Reject". Click "Show the change" in the card to see the wording "Now, in this document" and "Proposed" before you decide. Why it helps: the document stays readable when several suggestions wait.
+- The score of the independent review. After "Run independent review" on the card "Can someone new follow this?" (in "Ask Dela AI" at the right, on the tab "Review"), a box headed "Independent AI assessment" shows a number out of 100 with the review's result beside it. Rest the pointer on the small "i", or click "How the score is worked out", to read the rule, and follow the link to the help article. The number comes from eight review areas with fixed weights that add up to 100: outcome and scope 15, start and what must be in place 15, roles and authority 15, steps and order 20, exceptions and escalation 15, timing 5, quality and completion 10, resources 5. An area covered fully counts in full, one covered in part counts half, and a missing one counts nothing.
+
+Things to know:
+- The score approves nothing, and a blocking gap counts whatever the number says. A document can score high and still say "Needs essential information".
+- No number shows when the review is out of date or could not be completed. Click "Review again".
+- "Accept" and "Reject" work as before: they decide the whole suggestion, accepting saves a new draft version, and nothing is approved.
+- Short boxes such as a title or a role take plain words only. Formatting works in the longer text boxes.
+- Freelancers see a document read-only in a gig or handoff, with its formatting, and cannot edit it there.
+- With the switches off, the document page looks as it did before.
+- A suggested edit for a part that this kind of document does not show sits above the first section and offers "Reject" only, so no words can land where you cannot see them.
+- If you tell Dela AI how the work is done with words such as "we just create a memo" or "we make it right away", Dela AI reads that as your answer and keeps going. Only a request about the playbook itself, such as "write the playbook now", gets the reply that points to "Generate playbook now".
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" (revised), "Check whether someone new could follow a document" (revised) and "How the independent review score is worked out" (new), all at https://www.lawfecta.co/dela?tab=help. Each shows in Dela AI's Help Center once its switch is on.
+
+## 2026-12-12 · Version step 119c, second fixes · A steadier playbook card, "Generate playbook now" on request, and suggested edits that always have a place
+For: attorneys
+Where: Live (www.lawfecta.co). Behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: Three faults found in the check of 2026-12-12 are fixed. The card "Your playbook so far" no longer loses parts Dela AI already had. When you tell Dela AI to skip the questions, it points you to "Generate playbook now" and stops asking. And a suggested edit from Dela AI now always changes a section the document really has, so it shows in the document.
+
+What is new:
+- The card "Your playbook so far" stays steady (Ask Dela AI, https://www.lawfecta.co/dela?tab=delegate). Once a part says "Dela AI has this", it keeps saying so for the rest of the chat. Before, the count could go from "4 of 8" to "3 of 4" to "2 of 5" in one conversation. Only four parts can ever say "Does not apply": the tools, the deadlines or time targets, what the attorney decides, and what goes wrong today. What starts the work, its steps, who does it and what done looks like always count.
+- Asking for the playbook now. In a conversation that is building a playbook, type that you want it now (for example "Skip the questions and write the playbook now"). Dela AI answers: Click "Generate playbook now" under this message. It asks nothing more and does not repeat its last question. This answer does not count as a Dela AI action.
+- Suggested edits fit the document's own sections (Library, https://www.lawfecta.co/dela?tab=library, open a document, then "Ask Dela AI" at the right, tab "Chat"). Each kind of document has its own sections: a Workflow has "Name and process owner", "Start and end points" and so on, and no "Purpose". Dela AI is now told which sections the open document has and changes only those, so the suggestion shows under its section with "Accept" and "Reject". If you ask for a change to a part the document does not have, Dela AI prepares no suggestion and lists the sections you can name.
+- An older suggestion with no section can be cleared in the document. A suggestion that changes a part this kind of document does not show now has a card above the first section, with "Reject" and a line that says why it is there. Before, it showed on the "Review" tab only.
+
+Things to know:
+- Nothing changed in who may accept a suggestion, in approval, or in what counts as a Dela AI action when the playbook is written.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The platform fee is unchanged: 5% on every plan.
+
+Help Center: "Build a playbook with Dela AI, one question at a time" and "Work on a document with the outline and Ask Dela AI beside it" (Help, https://www.lawfecta.co/dela?tab=help). Their wording is brought up to date with the next release of the document editor.
+
+## 2026-12-12 · Version step 119c, with fixes to step 118a · Suggested edits beside the section they change, and a steadier conversation with Dela AI
+For: attorneys
+Where: Live (www.lawfecta.co). Both parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
+
+Summary: When Dela AI or a colleague suggests a change to a document, the suggestion now shows in the document itself, right under the section it changes, with "Accept" and "Reject". The conversation that builds a playbook in Ask Dela AI was also fixed after its first live check: the card "Your playbook so far" shows from Dela AI's first answer, every answer ends with one question, those questions do not count as Dela AI actions, and "Generate playbook now" writes the playbook straight from the conversation.
+
+What is new:
+- Suggested edits in the document (Library, https://www.lawfecta.co/dela?tab=library, open a document). A suggested edit that waits for you shows as a card under the section it changes. The card is headed "Dela AI suggested edit", or "Suggested edit from" and the person's name. It shows the note, the wording "Now, in this document" at the left and the wording "Proposed" at the right. You read the section and the proposal together and decide there, without looking for the section in a separate list.
+- "Accept" and "Reject" on the card. "Accept" puts the proposed wording into the document and saves a new draft version. It approves nothing: the document stays a draft until its author or a Library administrator clicks "Approve". "Reject" leaves the document as it is and clears the card. Two fast clicks decide once.
+- The outline shows where suggestions wait. In "Outline" at the left of the document, a section with a waiting suggestion says "Suggested edit". Click it to go there.
+- One suggestion for several sections. A suggestion from Dela AI can change more than one section. Each of those sections shows a card that says "Part of one suggestion" and how many sections it changes. "Accept" and "Reject" decide the whole suggestion, and the card says so. "See the whole suggestion" opens the "Review" tab of Ask Dela AI with all of it.
+- The "Review" tab keeps the full list. In "Ask Dela AI" at the right of the document, the tab "Review" lists every waiting suggestion with its own "Accept" and "Reject". "Compare all changes" there opens the page "Playbook Changes & Version Approval", where all changes are compared side by side.
+- Ask for a change and see it in place. In the tab "Chat" of "Ask Dela AI" beside the document, ask for a change (for example "Change the Purpose to say ..."). The document stays open, and the suggestion appears under its section.
+- Ask Dela AI, the conversation that builds a playbook (https://www.lawfecta.co/dela?tab=delegate): the card "Your playbook so far" now shows after Dela AI's first answer. Each answer ends with exactly one question, asked once. A part of a playbook that does not fit your task says "Does not apply" on the card, and the count leaves it out.
+- Dela AI's questions are free again as intended. A question Dela AI asks to complete your playbook does not count as a Dela AI action, from the first one, up to the limit in each chat and each month. Writing the playbook counts as it always has.
+- "Generate playbook now" goes straight to your draft. If your firm profile is not saved yet, a page headed "One thing first: your firm profile" opens. Choose your firm size, fill in what you know and click "Save and continue". Dela AI then writes your playbook from the conversation and opens the draft. You are no longer sent to the "New document" page to pick a document type. "Back to the conversation" returns to the chat without writing anything.
+
+Things to know:
+- Who may decide a suggestion is unchanged: an editor or the administrator decides a suggestion from Dela AI; the author or the administrator decides a suggestion from a comment; only the administrator accepts one that removes an attorney decision. Without that right you see the card and no buttons.
+- A suggestion Dela AI wrote for an earlier version of the document cannot be accepted. Its card says so. Click "Reject" to clear it and ask Dela AI again.
+- If you typed changes into the document that are not saved as a version yet, Dela AI will not accept a suggestion over them. It tells you, so you can reject the suggestion, or undo your changes first. "Reject" always works and keeps what you typed.
+- A suggestion for a part that this kind of document does not show as a section stays on the "Review" tab only.
+- Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
+- The platform fee is unchanged: 5% on every plan.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "Build a playbook with Dela AI, one question at a time" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
+
+## 2026-12-11 · Version step 112 (promotions) · Add promotions from your Profile page, and a Promotions tab on your profile
+For: freelancers and agencies
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: Freelancers and agencies can now add and manage their promotions straight from their Profile page in DELA, and their profile has its own Promotions tab. Before, there was no way to reach promotions from DELA, and promotions sat at the bottom of the Services tab.
+
+What is new:
+- A "Your promotions" card on your Profile page (https://www.lawfecta.co/dela?tab=profile): stay on the "Public profile" tab and scroll to the bottom, past "Profile documents". The card has three buttons. "Add a promotion on the Lawfecta website" opens the website's promotion form in a new tab, where you give the title, the text, a code if you have one, and the end date. "Manage my promotions" opens the website's list of your promotions, to change or remove one. "See my promotions on my profile" opens your profile on its Promotions tab.
+- A "Promotions" tab on your profile, right after "Services". It shows each current promotion with its code and end date. It counts your promotions, for example "Promotions (1)".
+- Attorneys see the Promotions tab only when you have a current promotion. You always see it on your own profile, with the buttons to add and manage promotions, so you can add your first one. With no promotion, the tab says "You have no current promotions. Attorneys do not see this tab until you add one."
+- Click "Preview as attorney" at the top of your profile to see the page as an attorney does.
+- A promotion ends by itself on its end date, and leaves your profile that day.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button.
+- A new promotion shows on your profile usually within the hour, because DELA reads the website about once an hour.
+- Do not put phone numbers, email addresses, links, client names or confidential client information in a promotion. Attorneys reach you through Lawfecta.
+- A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
+- Attorneys still find promotions on the Promotions page under Talent, and on your Overview under "Current promotion". Nothing changed for attorneys except the new tab.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
-Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the owner only, for testing. Members see no change until each switch is turned on.
+Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
 
 Summary: Dela AI now builds a playbook with you as a conversation: it asks about what is missing, one question at a time, and you can generate the playbook at any moment. An open document has a new workspace with an outline at the left and Ask Dela AI at the right. And the card "Can someone new follow this?" now runs an independent review by a reviewer that knows nothing about your firm.
 

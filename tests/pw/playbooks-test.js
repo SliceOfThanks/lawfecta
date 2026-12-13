@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -628,6 +628,9 @@ async function makeMember(bd, side, plan) {
     // ---------- Step 118a (docs/briefs/step-118a-dela-conversation.md): building a playbook as a conversation ----------
     const K118 = "('new_layout', 'dela_workspace_v2', 'recorder', 'file_uploads', 'document_standard')";
     const sw118 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in " + K118))[0].sw;
+    // Step 122: the switches this part turns on are put back at the end, so a later suite on the same database sees
+    // the pages as they were (GitHub runs every browser suite on one database)
+    const sw122 = (await sql("select jsonb_object_agg(key, state) sw from feature_switches where key in ('tool_web_search', 'tool_reading', 'dela_training', 'tool_picker')"))[0].sw;
     await sql("update feature_switches set state = 'everyone' where key in " + K118 + "; select 1");
     try {
       // Off: the answer has no card and the old button stays
@@ -642,6 +645,8 @@ async function makeMember(bd, side, plan) {
       await s.ctx.close();
 
       await sql("update feature_switches set state = 'everyone' where key = 'dela_conversation'; select 1");
+      await sql("update feature_switches set state = 'everyone' where key in ('tool_web_search', 'tool_reading', 'dela_training', 'tool_picker'); select 1");
+      await sql("insert into bd_categories (key, kind, bd_id, top_key, parent_key, name, sort) values ('p990122', 'top', 990122, 'p990122', null, 'Zebra Focus Work', 9900) on conflict do nothing; select 1");
       s = await open(browser, 2200, { width: 1500, height: 950 });
       await click(s.page, "Ask Dela AI");
       await waitFor(s.page, "Conversation context");
@@ -662,6 +667,138 @@ async function makeMember(bd, side, plan) {
       await dela(s.page).locator("#dw-of-link").click();
       await click(s.page, "The paralegal");
       ok(await dela(s.page).locator("#dw-msg").inputValue() === "The paralegal", "a suggested answer only fills the message box");
+      // Step 122a (Stacey 2026-12-12: the card "A useful next question" held answers and no question)
+      const askCard = (await dela(s.page).locator("#dw-ask").innerText()).replace(/\s+/g, " ");
+      ok(askCard.startsWith("Dela AI's question Who sends the closing letter?") && !t.includes("A useful next question") && (await dela(s.page).locator("#dw-ask-q").innerText()) === "Who sends the closing letter?", "the card is headed \"Dela AI's question\" and shows the question itself above its answers: " + askCard);
+      const askBtns = await dela(s.page).locator("#dw-ask button").allInnerTexts();
+      ok(askBtns.slice(-4).join("|") === "Not sure|Skip for now|Not applicable|Show me an example" && askBtns.length > 4, "every question also offers Not sure, Skip for now, Not applicable and Show me an example: " + askBtns.join("|"));
+      const card122 = (await dela(s.page).locator("#dw-build").innerText()).replace(/\s+/g, " ");
+      ok((await dela(s.page).locator("#dw-build-mode").innerText()) === "Writing down how your firm does it today" && card122.includes("Still to confirm where the closing letter template is saved who files the paper file These are marked \"To confirm\" in the draft.") && !card122.includes("<b>"),
+        "the card says what the attorney is doing and lists the points still to confirm, as plain text: " + card122);
+      const rules122 = (await dela(s.page).locator("#dw-build-rules").innerText()).replace(/\s+/g, " ");
+      ok(rules122.startsWith("Rules to keep in mind the attorney signs the closing letter Confirmed by you state rule on keeping closed files Attorney to verify") && !rules122.includes("dropped") && rules122.includes("Dela AI does not decide which rules apply."),
+        "the card lists the rules to keep in mind, each as confirmed or to verify: " + rules122);
+      // Step 122c: a tool the attorney named that Dela AI has no help pages for gets a card: paste the link, or "Find it for me"
+      await dela(s.page).locator("#dw-tools").waitFor({ timeout: 15000 });
+      const tools122 = (await dela(s.page).locator("#dw-tools").innerText()).replace(/\s+/g, " ");
+      ok(tools122.includes("Needs a help center (2)") && /Clio\s*No help center/.test(tools122) && /Made Up Tool 9\s*No help center/.test(tools122) && (await dela(s.page).locator("#dw-tool-find-0").innerText()).trim() === "Find it for me (uses 1 Dela AI action)" && tools122.includes("An action is used when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none."),
+        "each tool with no help pages has a card, and the button states its cost in Dela AI actions: " + tools122);
+      await dela(s.page).locator("#dw-tool-read-0").click();
+      ok((await dela(s.page).locator("#dw-tool-0").innerText()).includes("Paste the link first."), "\"Read this link\" asks for a link before it sends anything");
+      const used122 = (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u;
+      await dela(s.page).locator("#dw-tool-find-1").click();
+      for (let i = 0; i < 40 && !/No Dela AI action was used|could not find/.test(await dela(s.page).locator("#dw-tools").innerText()); i++) await s.page.waitForTimeout(500);
+      ok(/No Dela AI action was used/.test(await dela(s.page).locator("#dw-tools").innerText()) && (await sql("select coalesce(sum(used),0)::int u from quota_usage where feature_key = 'ai.runs'"))[0].u === used122,
+        "a search that finds nothing says so and uses no Dela AI action: " + (await dela(s.page).locator("#dw-tool-1").innerText()).replace(/\s+/g, " "));
+      // Step 122 fix (ChatGPT check of 2026-12-13, step 18): after a search that used an action, the count by the
+      // message box stayed at the old number. The page now reads the actions left again when a find ends well.
+      {
+        let aiReads = 0;
+        const seen = (req) => { if (req.method() === "GET" && /\/ai$/.test(new URL(req.url()).pathname)) aiReads++; };
+        const found = (route) => route.fulfill({ json: { ok: true, tool_id: "00000000-0000-4000-8000-000000000122", help_url: "https://help.example.com/", state: "reading", charged: 1, source: "lawfecta" } });
+        await s.page.route("**/tools/find", found);
+        s.page.on("request", seen);
+        await dela(s.page).locator("#dw-tool-find-0").click();
+        for (let i = 0; i < 30 && aiReads === 0; i++) await s.page.waitForTimeout(200);
+        s.page.off("request", seen);
+        await s.page.unroute("**/tools/find", found);
+        ok(aiReads > 0 && await dela(s.page).locator("#chat-credits").count() === 1, "after a find that used an action, the Dela AI actions left by the message box are read again");
+      }
+      // Step 122d (Stacey 2026-12-13): the tools card has a plain name, folds, shows each tool as a pill with an X,
+      // has a picker (search, the list by category, "Add tool"), says when a help site cannot be read, and a
+      // progress check no longer redraws the chat (the page jumped up every 5 seconds).
+      {
+        const D = dela(s.page), tools = () => D.locator("#dw-tools"), flat = async (sel) => (await D.locator(sel).innerText()).replace(/\s+/g, " ");
+        ok((await D.locator("#dw-tools-h").innerText()).startsWith("Add the tech tools you use for this ") && !(await flat("#dw-tools")).includes("Your tools' help pages"), "the card is named for what to do: " + await D.locator("#dw-tools-h").innerText());
+        const pills0 = await flat("#dw-tool-pills");
+        ok(/Clio No help center/.test(pills0) && /Made Up Tool 9 No help center/.test(pills0) && await D.locator("#dw-pill-x-0").getAttribute("aria-label") === "Remove Clio from this " + (await D.locator("#dw-tools-h").innerText()).split(" ").pop(),
+          "each tool is a pill that says whether its help center is attached, with an X: " + pills0);
+        ok((await D.locator(".dw-tool-msg").count()) >= 1, "a search that found nothing is said in a notice that stands out");
+        // Hide and Show
+        await D.locator("#dw-tools-toggle").click();
+        ok(await D.locator("#dw-tools-body").count() === 0 && (await D.locator("#dw-tools-toggle").innerText()) === "Show" && await D.locator("#dw-tools-toggle").getAttribute("aria-expanded") === "false" && /Clio No help center/.test(await flat("#dw-tool-pills")),
+          "\"Hide\" folds the card; the pills stay");
+        await D.locator("#dw-pill-b-0").click();
+        ok(await D.locator("#dw-tools-body").count() === 1 && await s.page.evaluate(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a && a.id; }) === "dw-tool-url-0",
+          "clicking a pill that says \"No help center\" opens the card at that tool's link box");
+        // The page stays put while Dela AI reads: only the card is repainted
+        let toolsReads = 0, clioState = { read_state: "reading", note: "" };
+        const toolsRoute = (route) => { if (route.request().method() !== "GET") return route.continue(); toolsReads++; return route.fulfill({ json: { ok: true, on: true, can_edit: true, free_left: 5, pages_left: 50,
+          tools: [{ id: "00000000-0000-4000-8000-000000000123", name: "Clio", url: "", source: "catalog", read_state: clioState.read_state, note: clioState.note, help_url: "", lines: [], covers: [], links: [] }] } }); };
+        const findOk = (route) => route.fulfill({ json: { ok: true, tool_id: "00000000-0000-4000-8000-000000000123", help_url: "https://help.example.com/", state: "reading", charged: 0, source: "lawfecta" } });
+        await s.page.route(/\/tools$/, toolsRoute);
+        await s.page.route("**/tools/find", findOk);
+        await D.locator("#dw-tool-find-0").click();
+        for (let i = 0; i < 30 && !/Clio Reading help pages/.test(await flat("#dw-tool-pills")); i++) await s.page.waitForTimeout(200);
+        ok(/Clio Reading help pages/.test(await flat("#dw-tool-pills")) && (await flat("#dw-tools-reading")).includes("Dela AI is reading (1)"), "a tool being read is in its own group and its pill says so: " + await flat("#dw-tool-pills"));
+        await D.locator("#dw-tool-url-1").fill("https://help.madeup.example/start");
+        await D.locator("#dw-msg").evaluate((el) => { el.dataset.kept = "yes"; });
+        await s.page.evaluate(() => window.scrollTo(0, 260));
+        const y0 = await s.page.evaluate(() => window.pageYOffset), reads0 = toolsReads;
+        for (let i = 0; i < 40 && toolsReads < reads0 + 1; i++) await s.page.waitForTimeout(250);
+        await s.page.waitForTimeout(400);
+        ok(toolsReads > reads0 && await s.page.evaluate(() => window.pageYOffset) === y0 && await D.locator("#dw-msg").evaluate((el) => el.dataset.kept) === "yes" && await D.locator("#dw-tool-url-1").inputValue() === "https://help.madeup.example/start",
+          "Fix: a progress check repaints the tools card only; the page stays where it is, the chat is not redrawn and a typed link is kept");
+        // A help site that turns automatic readers away
+        clioState = { read_state: "needs_you", note: "blocked" };
+        for (let i = 0; i < 40 && !/Clio Help site cannot be read/.test(await flat("#dw-tool-pills")); i++) await s.page.waitForTimeout(250);
+        const blocked = await D.locator("#dw-tools-blocked").count() ? await flat("#dw-tools-blocked") : "";
+        ok(/Clio Help site cannot be read/.test(await flat("#dw-tool-pills")) && blocked.includes("Cannot be read automatically (1)") && blocked.includes("does not let automatic readers in") && blocked.includes("The Lawfecta Team has been told") && await D.locator("#dw-tool-find-0").count() === 0 && await D.locator("#dw-tool-url-0").count() === 0,
+          "a help site that cannot be read is said plainly, and its link box and search are put away: " + blocked);
+        await D.locator("#dw-tool-retry-0").click();
+        ok(await D.locator("#dw-tool-url-0").count() === 1 && (await flat("#dw-tool-0")).includes("Paste a different public help page"), "\"Try a different link\" brings the link box back");
+        await s.page.unroute(/\/tools$/, toolsRoute);
+        await s.page.unroute("**/tools/find", findOk);
+        // The picker: search, the list by category, "Add tool". Picking only fills the message box.
+        const adds = [];
+        const addRoute = (route) => { adds.push(JSON.parse(route.request().postData() || "{}")); return route.fulfill({ json: { ok: false, reason: "paste_its_website" } }); };
+        await s.page.route("**/tools/add", addRoute);
+        const sentBefore = (await sql("select count(*)::int n from ai_messages"))[0].n;
+        await D.locator("#dw-msg").fill("");
+        await D.locator("#dw-tool-search").fill("smoke");
+        const hits = await flat("#dw-tool-matches");
+        ok(hits.includes("Smokeball (Practice management)"), "the search finds a tool on the list and names its category: " + hits);
+        await D.locator("#dw-tool-hit-0").click();
+        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work." && /Smokeball No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && adds[0].name === "Smokeball" && (await flat("#dw-tool-pick-msg")).includes("was added to your message and to your firm's tools, where Dela AI reads its help pages. The message is not sent until you click \"Send\"."),
+          "picking a tool adds its pill and puts a sentence in the message box: " + await D.locator("#dw-msg").inputValue());
+        const groups = await D.locator("#dw-tool-list optgroup").evaluateAll((els) => els.map((e) => e.label));
+        ok(groups.includes("Practice management") && groups[groups.length - 1] === "Other tools" && (await D.locator("#dw-tool-list option").allInnerTexts()).includes("Smokeball"), "the list is grouped by category, \"Other tools\" last: " + groups.join("|"));
+        await D.locator("#dw-tool-search").fill("zz");
+        ok((await flat("#dw-tool-matches")).includes("No tool with that name is on the list. Click \"Add tool\" to add it."), "a name that is not listed points at \"Add tool\"");
+        await D.locator("#dw-tool-search").fill("Zed Tracker");
+        await D.locator("#dw-tool-add").click();
+        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball and Zed Tracker for this work." && /Zed Tracker No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && (await flat("#dw-tools-need")).includes("Zed Tracker"),
+          "\"Add tool\" adds a tool that is not listed, with its own link box: " + await D.locator("#dw-msg").inputValue());
+        await D.locator("#dw-tool-search").fill("clio");
+        await D.locator("#dw-tool-add").click();
+        ok((await flat("#dw-tool-pick-msg")).includes("Clio is already on this card."), "a tool already on the card is not added twice");
+        // The X: a picked tool leaves the message too; a tool Dela AI listed is kept off this playbook
+        const pillOf = async (name) => { const n = await D.locator("#dw-tool-pills .dw-pill").count(); for (let i = 0; i < n; i++) if ((await D.locator("#dw-pill-" + i).innerText()).includes(name)) return i; return -1; };
+        await D.locator("#dw-pill-x-" + await pillOf("Zed Tracker")).click();
+        ok(await pillOf("Zed Tracker") === -1 && await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work.", "the X takes a picked tool off the card and out of the message");
+        await D.locator("#dw-pill-x-" + await pillOf("Made Up Tool 9")).click();
+        const goneKept = await s.page.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("dela.tools.gone.") === 0).map((k) => localStorage.getItem(k)).join(" "));
+        ok(await pillOf("Made Up Tool 9") === -1 && goneKept.includes("Made Up Tool 9") && (await flat("#dw-pill-msg")).includes("Made Up Tool 9 was taken off this") && (await flat("#dw-pill-msg")).includes("It stays in your firm's tools."),
+          "the X takes a tool Dela AI listed off this playbook and says how to bring it back: " + await flat("#dw-pill-msg"));
+        ok((await sql("select count(*)::int n from ai_messages"))[0].n === sentBefore, "nothing on the tools card sends a message");
+        await s.page.unroute("**/tools/add", addRoute);
+        await D.locator("#dw-msg").fill("");
+        await s.page.evaluate(() => window.scrollTo(0, 0));
+      }
+      // Step 122b: the card says which kind of work Dela AI is focused on, and the attorney can change it
+      const focus122 = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122.startsWith("Focus: not chosen yet Choose") && focus122.includes("Dela AI uses Lawfecta's guidance for this kind of work only."), "the card shows the focus, here none yet, with \"Choose\": " + focus122);
+      await dela(s.page).locator("#dw-focus-change").click();
+      await dela(s.page).locator("#dw-focus-pick").waitFor({ timeout: 15000 });
+      await dela(s.page).locator("#dw-focus-pick").selectOption("p990122");
+      await dela(s.page).locator("#dw-focus-use").click();
+      const focus122b = (await dela(s.page).locator("#dw-build-focus").innerText()).replace(/\s+/g, " ");
+      ok(focus122b.startsWith("Focus: Zebra Focus Work Change") && focus122b.includes("You chose this focus. Dela AI uses it from your next message.") && await dela(s.page).locator("#dw-focus-pick").count() === 0,
+        "the focus the attorney chose shows on the card, with \"Change\": " + focus122b);
+      const sent122 = (await sql("select count(*)::int n from ai_messages"))[0].n;
+      await dela(s.page).locator("#dw-ask button", { hasText: "Show me an example" }).click();
+      await s.page.waitForTimeout(300);
+      ok(await dela(s.page).locator("#dw-msg").inputValue() === "Show me an example" && (await sql("select count(*)::int n from ai_messages"))[0].n === sent122, "a fixed answer only fills the message box; nothing is sent");
       await s.page.screenshot({ path: path.join(SHOTS, "ask-dela-conversation.png"), fullPage: true });
       await s.page.setViewportSize({ width: 320, height: 800 });
       await s.page.waitForTimeout(300);
@@ -676,19 +813,68 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator("#aw-gen").click();
         t = await waitFor(s.page, "Your firm profile for documents", 20000);
         ok((await sql("select count(*)::int n from playbooks"))[0].n === nA, "with no firm profile yet, \"Generate playbook now\" opens the firm profile form and writes nothing");
+        // Step 118a fix (check of 2026-12-11, steps 11, 12 and 16): the form says what happens next, and saving it
+        // writes the playbook from the conversation. No wizard and no type to pick in between.
+        ok(t.includes("One thing first: your firm profile") && (await dela(s.page).locator("#gen-firm-note").innerText()) === "Save this once. Dela AI then writes your playbook from the conversation." && !t.includes("New document"), "the firm profile form says that Dela AI writes the playbook after it is saved");
+        await dela(s.page).locator("#gen-firm-back").click();
+        await waitFor(s.page, "Your playbook so far", 15000);
+        ok((await sql("select count(*)::int n from playbooks"))[0].n === nA, "\"Back to the conversation\" returns to the chat and writes nothing");
+        await dela(s.page).locator("#aw-gen").click();
+        await waitFor(s.page, "One thing first: your firm profile", 20000);
+        await dela(s.page).locator("select[aria-label='Firm size']").selectOption({ index: 1 });
+        await dela(s.page).getByRole("button", { name: "Save and continue" }).click();
+        for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === nA; i++) await s.page.waitForTimeout(500);
+        await dela(s.page).locator(".dp-page, #pb-title, h1").first().waitFor({ timeout: 30000 });
+        const first = await sql("select p.title, p.status, p.doc_type, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
+        ok((await sql("select count(*)::int n from playbooks"))[0].n === nA + 1 && first[0].title === "Closing a matter" && first[0].status === "draft" && first[0].doc_type === "sop" && first[0].linked === true, "after the firm profile is saved, Dela AI writes one draft from the conversation, as the kind of document Dela AI named: " + JSON.stringify(first));
+        t = await text(s.page);
+        ok(!t.includes("New document") && !t.includes("One thing first"), "the draft opens; the new-document wizard never shows");
         await click(s.page, "Ask Dela AI");
         await waitFor(s.page, "Your playbook so far", 15000);
       }
       // The firm profile for documents is saved, as on a firm that has written a document before
       const fp118 = await sql("select dela_doc_firm_save_side(pe.id, 'attorney', '{\"size\":\"2-5\",\"practice_areas\":[\"Family law\"],\"jurisdictions\":\"Texas\",\"roles\":[{\"name\":\"Paralegal\",\"kind\":\"staff\"},{\"name\":\"Attorney\",\"kind\":\"attorney\"}],\"systems\":{}}'::jsonb) r from people pe where pe.bd_member_id = 2200");
       ok(fp118[0].r.ok === true, "the firm profile for documents is saved: " + JSON.stringify(fp118[0].r));
+      // Step 119f (check 3 of 2026-12-12): at the plan's limit for saved documents, "Generate playbook now" says so at once.
+      // Dela AI is not asked to write, and the page never says it is writing.
+      {
+        let asked = 0;
+        const full = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 3; j.playbooks.used = 3; } await route.fulfill({ response: r, json: j }); };
+        const count = (route) => { asked++; route.continue(); };
+        await s.page.route("**/usage", full);
+        await s.page.route("**/documents/draft", count);
+        const nL = (await sql("select count(*)::int n from playbooks"))[0].n;
+        await dela(s.page).locator("#dw-build-go").dblclick();
+        await s.page.getByRole("dialog", { name: "Limit reached" }).first().waitFor({ timeout: 15000 });
+        await s.page.waitForTimeout(1200);
+        const pops = await s.page.getByRole("dialog", { name: "Limit reached" }).count();
+        const tL = await s.page.evaluate(() => document.querySelector(".dela-host").shadowRoot.textContent);
+        ok(pops === 1 && asked === 0 && (await sql("select count(*)::int n from playbooks"))[0].n === nL && !tL.includes("is writing your playbook") && tL.includes("Nothing was written") && await dela(s.page).locator("#dw-build-go").isEnabled(),
+          "at the saved-document limit, \"Generate playbook now\" opens \"Limit reached\" at once, once for two quick clicks: nothing is written, the page never says it is writing, and the button is ready again");
+        await s.page.keyboard.press("Escape");
+        await s.page.unroute("**/usage", full);
+        await s.page.unroute("**/documents/draft", count);
+      }
       // Generate now, with five parts still missing: one draft, linked to the chat, not approved. Two clicks write one.
       const n0 = (await sql("select count(*)::int n from playbooks"))[0].n;
+      // AI review of step 119f: a limit of 0 means "no limit", so the playbook is written
+      const noCap = async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.playbooks) { j.playbooks.limit = 0; j.playbooks.used = 5; } await route.fulfill({ response: r, json: j }); };
+      await s.page.route("**/usage", noCap);
+      // Step 122 fix (the check's step 24 could not run: plan limit): what the draft is asked to write carries the
+      // open points and the rules, marked so that nothing is guessed
+      let draft122 = "";
+      const grab122 = (req) => { if (req.method() === "POST" && req.url().includes("/documents/draft")) draft122 = req.postData() || ""; };
+      s.page.on("request", grab122);
       await dela(s.page).locator("#dw-build-go").dblclick();
       for (let i = 0; i < 60 && (await sql("select count(*)::int n from playbooks"))[0].n === n0; i++) await s.page.waitForTimeout(500);
+      s.page.off("request", grab122);
+      ok(draft122.includes("[To confirm: the point]") && draft122.includes("where the closing letter template is saved") && draft122.includes("[Attorney to verify: the rule]") && draft122.includes("state rule on keeping closed files")
+        && draft122.includes("Rules the attorney confirmed for this work") && draft122.includes("the attorney signs the closing letter"),
+        "the draft request carries the open points as \"To confirm\", the unconfirmed rule as \"Attorney to verify\" and the confirmed rule to build in");
       await waitFor(s.page, "Closing a matter", 30000);
       await s.page.waitForFunction(() => !document.querySelector(".dela-host").shadowRoot.querySelector("#dw-build"), null, { timeout: 15000 });
-      ok(true, "the draft opens in the Library");
+      await s.page.unroute("**/usage", noCap);
+      ok(true, "the draft opens in the Library (with a saved-document limit of 0, which means no limit)");
       const made = await sql("select p.title, p.status, p.approved_version, p.from_chat is not null linked from playbooks p order by p.created_at desc limit 1");
       ok((await sql("select count(*)::int n from playbooks"))[0].n === n0 + 1 && made[0].title === "Closing a matter" && made[0].status === "draft" && made[0].approved_version === null && made[0].linked === true, "\"Generate playbook now\" writes one draft from the chat, with Dela AI's title, linked to the chat, not approved: " + JSON.stringify(made));
       await s.ctx.close();
@@ -714,12 +900,37 @@ async function makeMember(bd, side, plan) {
         await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
         s = await openDoc(1500);
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
-        let st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
+        // Step 119f: the simple page. At first the document, the outline and Ask Dela AI show (step 119h: both parts are on until the person turns one off), and the workflow
+        // card, the line of links, the Area line, the big notice and the plan banner are off the page.
+        await s.page.waitForTimeout(1500);
+        let st = await inShadow(s.page, (r) => {
+          const seen = (q) => [].some.call(r.querySelectorAll(q), (x) => x.getClientRects().length > 0);
+          return { pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"),
+            wf: seen("#wf-card"), crumb: seen(".lib2-crumb"), big: seen(".notice-wrap"), banner: seen(".limit-banner"), back: seen("#ew-head .ew-back"),
+            notes: [].map.call(r.querySelectorAll(".ew-note summary"), (x) => x.textContent), hint: (r.querySelector("#ew-chat-hint") || {}).textContent || "", sub: r.querySelector("#dp-id").textContent };
+        });
+        ok(st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false" && st.outline && st.ask, "at first the document shows with the outline and Ask Dela AI both on: " + st.pressed);
+        ok(!st.wf && !st.crumb && !st.big && !st.banner && st.back, "the workflow card, the line of links, the big notice and the plan banner are off the page, and \"← Library\" is in the header: " + JSON.stringify(st));
+        ok(st.notes.length === 2 && st.notes.every((t) => t === "Never enter sensitive data. What counts") && st.hint.startsWith("Ask a question or ask for a change."), "the sensitive data rule is one line above the document and above the chat box, and the chat starts with one sentence: " + JSON.stringify([st.notes, st.hint]));
+        await dela(s.page).locator(".ew-note summary").first().click();
+        ok((await inShadow(s.page, (r) => r.querySelector(".ew-note p").textContent)).includes("government ID numbers"), "a click on the line opens the full list of sensitive data");
+        await s.page.screenshot({ path: path.join(SHOTS, "119f-page-light.png"), fullPage: true });
+        await s.page.emulateMedia({ colorScheme: "dark" });
+        await s.page.waitForTimeout(300);
+        st = await inShadow(s.page, (r) => { const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+          const one = (q) => { const el = r.querySelector(q); if (!el) return null; let b = el, bg = "rgba(0, 0, 0, 0)"; while (b && b.nodeType === 1 && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(b).backgroundColor; b = b.parentNode && b.parentNode.host ? b.parentNode.host : b.parentNode; } return Math.round(Math.abs(lum(getComputedStyle(el).color) - lum(bg)) * 100); };
+          r.querySelector("#ew-more").click();
+          return { title: one("#ew-title"), menu: one("#ew-more-menu .ew-menu-i"), askH: one("#ew-ask .ew-h"), tab: one("#ew-ask .ew-tab"), bar: one("#ew-toolbar .ew-tb-b"), score: one("#ew-score .ew-score-h"), theme: getComputedStyle(r.querySelector("#ew-head")).backgroundColor }; });
+        ok(["title", "menu", "askH", "tab", "bar"].every((k) => st[k] !== null && st[k] >= 40) && st.theme !== "rgb(255, 255, 255)", "in dark mode the header, the \"More\" menu, the side card and the formatting bar are dark with words that can be read: " + JSON.stringify(st));
+        await s.page.screenshot({ path: path.join(SHOTS, "119f-page-dark.png"), fullPage: true });
+        await inShadow(s.page, (r) => r.querySelector("#ew-more").click());
+        await s.page.emulateMedia({ colorScheme: "light" });
+        st = await inShadow(s.page, (r) => ({ stages: [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent), now: r.querySelector("#ew-stages li.now").textContent, cur: r.querySelectorAll("#ew-stages [aria-current=step]").length,
           links: [].map.call(r.querySelectorAll("#ew-outline .ew-link .ew-name"), (l) => l.textContent), secs: [].map.call(r.querySelectorAll(".dp-page .dp-sec .dp-h"), (l) => l.textContent), ask: !!r.querySelector("#ew-ask textarea"), on: r.querySelector("#ew-outline .ew-link.on .ew-name").textContent,
-          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,Review=false,Checklist=false" }));
-        ok(st.stages.join("|") === "Now: Build|Later: Review|Later: Approve|Later: Delegate" && st.now === "Now: Build" && st.cur === 1, "a draft shows the four stages with Build marked: " + st.stages.join("|"));
+          pressed: [].map.call(r.querySelectorAll(".ew-tog"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), page: !!r.querySelector(".dp-page"), quality: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent + "=" + b.getAttribute("aria-selected")).join(",") === "Chat=true,AI review=false,Checklist=false,Delegate=false" }));
+        ok(st.stages.join("|") === "1You are here: Build|2Later: Team review|3Later: Approve|4Later: Delegate" && st.now === "1You are here: Build" && st.cur === 1, "a draft shows the four numbered stages with Build marked: " + st.stages.join("|"));
         ok(st.links.length === st.secs.length && st.links.length >= 8 && st.links.join("|") === st.secs.join("|") && st.links.includes("Steps") && st.on === st.links[0], "the outline lists the document's own sections in order, the first one marked: " + st.links.join("|"));
-        ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "the page stays, Ask Dela AI is beside it with its three tabs, and both parts show at first: " + st.pressed);
+        ok(st.ask && st.page && st.quality && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "the page stays, Ask Dela AI is beside it with its four tabs, and both parts show at first: " + st.pressed);
 
         // Step 119b: the three tabs of Ask DELA hold what was beside the document
         st = await inShadow(s.page, (r) => ({ sideQ: !!r.querySelector(".dp-side #dp-quality"), sideN: !!r.querySelector(".dp-side #newcomer-card"), chat: !!r.querySelector('#ew-askbody textarea[aria-label="Message about this document"]') }));
@@ -727,7 +938,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Add a step for the closing letter.");
         await dela(s.page).locator("#ew-tab-review").click();
         st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-review").getAttribute("aria-selected"), text: r.querySelector("#ew-askbody").innerText, nc: !!r.querySelector("#ew-askbody #newcomer-card"), run: (r.querySelector("#ew-askbody #newcomer-run") || {}).textContent, n: r.querySelectorAll("#newcomer-card").length }));
-        ok(st.sel === "true" && st.text.includes("Suggested edits") && st.text.includes("No suggestions waiting.") && st.nc && st.n === 1 && st.run === "✦ Check as someone new" && st.text.includes("Can someone new follow this?"), "\"Review\" holds the suggested edits and the check as someone new, with its own name and button: " + st.text.slice(0, 200));
+        ok(st.sel === "true" && !st.text.includes("No suggestions waiting.") && st.nc && st.n === 1 && st.run === "✦ Check as someone new" && st.text.includes("Can someone new follow this?"), "\"AI review\" holds the check as someone new, with its own name and button, and no empty box about suggestions: " + st.text.slice(0, 200));
         await dela(s.page).locator("#ew-tab-review").press("ArrowRight");
         st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-checklist").getAttribute("aria-selected"), focus: r.activeElement && r.activeElement.id, q: (r.querySelector("#ew-askbody #dp-quality") || { innerText: "" }).innerText, n: r.querySelectorAll("#dp-quality").length, buttons: [].map.call(r.querySelectorAll("#ew-askbody #dp-quality button"), (b) => b.textContent).join("|") }));
         ok(st.sel === "true" && st.focus === "ew-tab-checklist" && st.n === 1 && st.q.length > 20, "the right arrow moves to \"Checklist\", which holds the quality panel with its own actions: " + st.q.slice(0, 120).replace(/\n/g, " ") + " [" + st.buttons + "]");
@@ -759,8 +970,8 @@ async function makeMember(bd, side, plan) {
         // A message being typed to DELA survives hiding the outline; the choice is remembered
         await dela(s.page).locator("#ew-ask textarea").fill("Who does step 2?");
         await dela(s.page).locator("#ew-t-outline").click();
-        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout") }));
-        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
+        st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), typed: r.querySelector("#ew-ask textarea").value, grid: r.querySelector("#ew-grid").className, kept: localStorage.getItem("dela_editor_layout3") }));
+        ok(!st.outline && st.typed === "Who does step 2?" && st.grid === "ew-grid a" && st.kept === "{\"outline\":false,\"ask\":true,\"tablet\":\"\",\"fold\":false,\"askW\":0}", "\"Outline\" hides the outline, keeps the message being typed, and the browser remembers: " + JSON.stringify(st));
         await dela(s.page).locator("#ew-t-ask").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), page: !!r.querySelector(".dp-page"), grid: r.querySelector("#ew-grid").className }));
         ok(!st.outline && !st.ask && st.page && st.grid === "ew-grid", "with both off, the document is alone");
@@ -793,7 +1004,7 @@ async function makeMember(bd, side, plan) {
         await dela(s.page).getByText("Closing a matter").first().click();
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
         st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-stages li"), (l) => l.textContent).join("|"));
-        ok(st === "Done: Build|Now: Review|Later: Approve|Later: Delegate", "a document sent for review shows Build done and Review marked: " + st);
+        ok(st === "\u2713Done: Build|2You are here: Team review|3Later: Approve|4Later: Delegate", "a document sent for review shows Build done and Team review marked: " + st);
         await sql("update playbooks set status = 'draft' where title = 'Closing a matter'; select 1");
         await click(s.page, "← Library");
         await dela(s.page).getByText("Closing a matter").first().click();
@@ -806,20 +1017,30 @@ async function makeMember(bd, side, plan) {
 
         // ---------- Step 121 (docs/briefs/step-121-independent-reviewer.md): the independent review ----------
         await sql("update feature_switches set state = 'everyone' where key = 'independent_review'; select 1");
+        // Step 119g: the review runs by itself unless the person turned that off. The checks below run it by hand,
+        // so it is off for them; the automatic review has its own checks further down.
+        await sql("insert into person_review_auto (person_id, auto) select id, false from people on conflict (person_id) do update set auto = false; select 1");
         try {
           s = await openDoc(1400);
           await dela(s.page).locator("#ew-tab-review").click();
-          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { innerText: "" }).innerText, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
-          ok(st.card && !st.old && st.run === "Run independent review" && st.text.includes("Independent review") && st.text.includes("Not reviewed yet") && st.text.includes("What the reviewer is given") && st.text.includes("Never given: your firm profile") && st.aud === "Not stated|Paralegal|Legal assistant", "with the switch on, \"Review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
+          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-askbody #review-card"), old: !!r.querySelector("#newcomer-card"), text: (r.querySelector("#review-card") || { textContent: "" }).textContent, run: (r.querySelector("#rv-run") || {}).textContent, aud: [].map.call(r.querySelectorAll("#rv-audience option"), (o) => o.textContent).slice(0, 3).join("|") }));
+          ok(st.card && !st.old && st.run === "Run review" && st.text.includes("Not reviewed yet") && st.text.includes("About this review") && st.text.includes("Never given: your firm profile") && st.aud === "Choose who (recommended)|Paralegal|Legal assistant", "with the switch on, \"AI review\" holds the independent review in place of the old check, and says what the reviewer is and is not given: " + st.run + " [" + st.aud + "]");
           const rv0 = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
+          // Step 119h: "Who will follow this document?" is under "How Dela AI reviews this document", closed until clicked
+          await dela(s.page).locator("#rv-settings summary").click();
           await dela(s.page).locator("#rv-audience").selectOption({ label: "Paralegal" });
-          await dela(s.page).locator("#rv-run").dblclick();
+          // Step 119f: before any review, the card at the top of Ask Dela AI has one button, "Run review"
+          st = await inShadow(s.page, (r) => ({ btn: (r.querySelector("#ew-score-run") || {}).textContent || "", text: (r.querySelector("#ew-score") || { innerText: "" }).innerText.replace(/\s+/g, " ") }));
+          ok(st.btn === "Run review" && st.text.includes("Can someone new follow this?") && st.text.includes("Independent AI assessment"), "before any review, the card at the top of Ask Dela AI offers one button, \"Run review\": " + JSON.stringify(st));
+          await dela(s.page).locator("#rv-run-top").dblclick();
           try { await dela(s.page).locator("#rv-result .rv-item").first().waitFor({ timeout: 20000 }); } catch (e) { throw new Error("the review did not show findings. The page says: " + await inShadow(s.page, (r) => r.querySelector("#review-card").innerText.slice(-300) + " // " + [].map.call(r.querySelectorAll(".toast,[role=alert]"), (x) => x.textContent).join(" | "))); }
-          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.innerText.replace(/\n+/g, " | ")), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
-          ok(st.badge === "Needs essential information" && st.counts.startsWith("Blocking: 1 · Important: 1") && st.items.length === 2 && st.items[0].includes("Blocking") && st.items[0].includes("Approval owner not named") && st.items[0].includes("A new person would ask: Who approves this") && st.items[1].includes("Nothing in this part of the document covers this.") && !st.text.includes("Made-up quote") && /1 finding was left out/.test(st.dropped || "") && st.run === "Review again" && !st.score, "a run lists the blocking finding first with its quote and question, leaves out the finding whose quote is not in the document and says so, and shows no score: " + st.badge + " / " + st.counts + " / " + st.dropped);
+          st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, counts: r.querySelector("#rv-counts").textContent, items: [].map.call(r.querySelectorAll(".rv-item"), (x) => x.textContent), dropped: (r.querySelector("#rv-dropped") || {}).textContent, run: r.querySelector("#rv-run").textContent, score: !!r.querySelector("#rv-score"), text: r.querySelector("#review-card").innerText }));
+          ok(st.badge === "Needs essential information" && st.counts.startsWith("1 Blocking1 Important") && st.items.length === 2 && st.items[0].includes("Approval owner not named") && st.items[0].includes("A new person would ask") && st.items[0].includes("Who approves this") && st.items[1].includes("Nothing in this part of the document covers this.") && !st.text.includes("Made-up quote") && /1 finding was left out/.test(st.dropped || "") && st.run === "Run review again" && !st.score, "a run lists the blocking finding first with its quote and question, leaves out the finding whose quote is not in the document and says so, and shows no score: " + st.badge + " / " + st.counts + " / " + st.dropped);
           ok((await sql("select count(*)::int n from doc_independent_reviews"))[0].n === rv0 + 1, "a double click on \"Run independent review\" saves one review");
           // "Does not apply" needs a reason; the finding stays on the record
           const second = dela(s.page).locator(".rv-item").nth(1);
+          // Step 119h: a finding is a closed row until clicked
+          await second.locator(".rv-top").click();
           await second.getByRole("button", { name: "Does not apply" }).click();
           await second.getByRole("button", { name: "Save reason" }).click();
           ok((await second.locator(".rv-why").textContent()) === "Say in a few words why it does not apply.", "\"Does not apply\" without a reason is refused in words");
@@ -827,15 +1048,15 @@ async function makeMember(bd, side, plan) {
           await second.getByRole("button", { name: "Save reason" }).click();
           await dela(s.page).locator("#rv-aside").waitFor({ timeout: 15000 });
           st = await inShadow(s.page, (r) => ({ counts: r.querySelector("#rv-counts").textContent, open: r.querySelectorAll("#rv-result > .rv-item").length, aside: r.querySelector("#rv-aside").textContent }));
-          ok(st.counts.startsWith("Blocking: 1 · Important: 0") && st.aside.includes("Template not reachable") && st.aside.includes("every freelancer gets") && (await sql("select count(*)::int n from doc_review_dismissals"))[0].n === 1, "the finding set aside leaves the counts, stays on the card with its reason, and is recorded: " + st.counts);
+          ok(st.counts.startsWith("1 Blocking0 Important") && st.aside.includes("Template not reachable") && st.aside.includes("every freelancer gets") && (await sql("select count(*)::int n from doc_review_dismissals"))[0].n === 1, "the finding set aside leaves the counts, stays on the card with its reason, and is recorded: " + st.counts);
           // "Go to section" moves the page; "Ask DELA to help fix this" hands the finding to the firm-aware chat
           await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Go to section" }).click();
           await s.page.waitForTimeout(400);
           st = await inShadow(s.page, (r) => { const hd = [].filter.call(r.querySelectorAll(".dp-page .dp-h"), (x) => x.textContent === "Steps")[0]; return Math.round(hd.getBoundingClientRect().top); });
           ok(st > -400 && st < 700, "\"Go to section\" brings the steps into view: " + st);
-          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Ask Dela AI to help fix this" }).click();
+          await dela(s.page).locator(".rv-item").first().getByRole("button", { name: "Work on this with Dela AI" }).click();
           st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-tab-chat").getAttribute("aria-selected"), typed: r.querySelector('#ew-ask textarea[aria-label="Message about this document"]').value }));
-          ok(st.tab === "true" && st.typed.includes("Approval owner not named") && st.typed.includes("Who approves this"), "\"Ask Dela AI to help fix this\" opens \"Chat\" with the finding ready to send, and sends nothing by itself: " + st.typed.slice(0, 90));
+          ok(st.tab === "true" && st.typed.includes("Approval owner not named") && st.typed.includes("Who approves this"), "\"Work on this with Dela AI\" opens \"Chat\" with the finding ready to send, and sends nothing by itself: " + st.typed.slice(0, 90));
           await dela(s.page).locator('#ew-ask textarea[aria-label="Message about this document"]').fill("");
           const sent = await sql("select audience, status, rubric_version from doc_independent_reviews order by created_at desc limit 1");
           ok(sent[0].audience === "Paralegal" && sent[0].status === "needs_essential" && sent[0].rubric_version.length > 0, "the review is saved with who it was written for and its status: " + JSON.stringify(sent[0]));
@@ -844,36 +1065,452 @@ async function makeMember(bd, side, plan) {
           await purpose.click(); await purpose.press("End"); await purpose.pressSequentially(" The office manager approves every closing before the letter goes out.");
           await s.page.waitForTimeout(3500);
           await click(s.page, "← Library");
+          // The typing is saved on the way out: the Library list is there once the document page is gone
+          await dela(s.page).locator("#ew-bar").waitFor({ state: "detached", timeout: 15000 });
           await dela(s.page).getByText("Closing a matter").first().click();
           await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
           await dela(s.page).locator("#ew-tab-review").click();
           st = await inShadow(s.page, (r) => ({ text: r.querySelector("#review-card").innerText, run: r.querySelector("#rv-run").textContent, na: [].filter.call(r.querySelectorAll(".rv-item button"), (b) => b.textContent === "Does not apply").length }));
-          ok(st.text.includes("Out of date") && st.run === "Review again" && st.na === 0, "after the document changes, the card says the review is out of date and nothing can be set aside on it");
-          await dela(s.page).locator("#rv-run").click();
+          ok(st.text.includes("The document changed since.") && st.run === "Run review again" && st.na === 0, "after the document changes, the card says the document changed since the review and nothing can be set aside on it");
+          await dela(s.page).locator("#rv-run-top").click();
           await dela(s.page).locator("#rv-none").waitFor({ timeout: 20000 });
           st = await inShadow(s.page, (r) => ({ badge: r.querySelector("#rv-badge").textContent, none: r.querySelector("#rv-none").textContent, text: r.querySelector("#review-card").innerText }));
-          ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("Out of date"), "\"Review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
+          ok(st.badge === "Ready for attorney review" && st.none.includes("This is not an approval") && !st.text.includes("The document changed since."), "\"Run review again\" on the fixed document says \"Ready for attorney review\", and that this is not an approval");
           ok((await sql("select status, approved_version from playbooks where title = 'Closing a matter'"))[0].approved_version === null, "the review approved nothing: the document is still a draft with no approved version");
+          // Step 119e: with the score switch on, the card shows the number, how it is worked out and the help link
+          // Step 119f: the review is in view at the top of the side card, on every tab. With the score switch off it
+          // shows the review's own result and no number.
+          st = await inShadow(s.page, (r) => ({ card: !!r.querySelector("#ew-score"), num: !!r.querySelector("#rv-num"), old: !!r.querySelector("#rv-score"), status: (r.querySelector("#ew-score-status") || {}).textContent || "", h: (r.querySelector("#ew-score .ew-score-h") || {}).textContent || "" }));
+          ok(st.card && !st.num && !st.old && st.status === "Ready for attorney review" && st.h === "Can someone new follow this?", "with independent_review_score off, the card at the top of Ask Dela AI shows the result and no number: " + JSON.stringify(st));
+          await sql("update feature_switches set state = 'everyone' where key = 'independent_review_score'; select 1");
+          await click(s.page, "← Library");
+          await dela(s.page).getByText("Closing a matter").first().click();
+          await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+          await dela(s.page).locator("#ew-score #rv-num").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ tab: r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent, num: r.querySelector("#rv-num").textContent, band: (r.querySelector("#ew-score-band") || {}).textContent || "", tip: r.querySelector("#ew-score .rv-tip").getAttribute("title"), href: r.querySelector("#rv-score-help").getAttribute("href"), open: r.querySelector("#ew-score-open").textContent, one: r.querySelectorAll("#rv-num").length }));
+          const want = Number(st.num.split("/")[0]) >= 90 ? "Ready" : Number(st.num.split("/")[0]) >= 75 ? "Nearly ready" : Number(st.num.split("/")[0]) >= 50 ? "Needs work" : "Not ready";
+          ok(/^\d{1,3}\/100$/.test(st.num) && st.band === want && st.tip.includes("weights add up to 100") && st.href.endsWith("?tab=help&article=independent-review-score") && st.one === 1,
+            "with the score switch on, the number out of 100 and its words show at the top of Ask Dela AI, above the tabs, with the rule and a link to the help article: " + JSON.stringify(st));
+          // Pictures for the release message: the score card in light and in dark
+          await s.page.screenshot({ path: path.join(SHOTS, "119f-score-light.png") });
+          await s.page.emulateMedia({ colorScheme: "dark" });
+          await s.page.waitForTimeout(300);
+          st = await inShadow(s.page, (r) => { const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; };
+            const one = (q) => { const el = r.querySelector(q); if (!el) return null; let b = el, bg = "rgba(0, 0, 0, 0)"; while (b && b.nodeType === 1 && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(b).backgroundColor; b = b.parentNode && b.parentNode.host ? b.parentNode.host : b.parentNode; } return Math.round(Math.abs(lum(getComputedStyle(el).color) - lum(bg)) * 100); };
+            return { h: one("#ew-score .ew-score-h"), num: one("#ew-score #rv-num") }; });
+          ok(st.h !== null && st.h >= 40 && st.num !== null && st.num >= 40, "in dark mode the score card's heading and number can be read: " + JSON.stringify(st));
+          await s.page.screenshot({ path: path.join(SHOTS, "119f-score-dark.png") });
+          await s.page.emulateMedia({ colorScheme: "light" });
+          await dela(s.page).locator("#ew-score-open").click();
+          ok(await inShadow(s.page, (r) => r.querySelector("#ew-ask [role=tab][aria-selected=true]").textContent.startsWith("AI review") && !!r.querySelector("#review-card")), "the link under the score opens the \"AI review\" tab with the findings");
+          // The document changes: the card says so and offers one button
+          await dela(s.page).locator(".dp-page .dp-t.rich").first().click();
+          await s.page.keyboard.press("End");
+          await s.page.keyboard.type(" Checked each week.");
+          await dela(s.page).locator("#dp-save").click();
+          await dela(s.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ btn: r.querySelector("#ew-score-run").textContent, num: !!r.querySelector("#rv-num"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
+          ok(st.btn === "Run review again" && st.num && st.text.includes("The document changed since."), "after the document changes, the card keeps the last score, says the document changed since, and has one button, \"Run review again\": " + JSON.stringify(st));
+          // AI review of step 119f: the button on the card itself runs the review, once for two quick clicks
+          const rvC = (await sql("select count(*)::int n from doc_independent_reviews"))[0].n;
+          await dela(s.page).locator("#ew-score-run").dblclick();
+          await dela(s.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+          await s.page.waitForTimeout(800);
+          ok((await sql("select count(*)::int n from doc_independent_reviews"))[0].n === rvC + 1, "\"Run review again\" on the card runs the review, and two quick clicks save one review");
+          // Someone who cannot run a review: the page and the card still show, with no button
+          {
+            let mode = "none";
+            const x = await open(browser, 2200, { width: 1500, height: 950 });
+            await x.page.route("**/playbooks/get?*", async (route) => { const r = await route.fetch(); const j = await r.json(); if (j && j.review) { j.review.can_run = false; if (mode === "none") j.review.latest = null; else if (j.review.latest) j.review.latest.stale = true; } await route.fulfill({ response: r, json: j }); });
+            await click(x.page, "Library");
+            await dela(x.page).getByText("Closing a matter").first().click();
+            await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
+            const a = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " "), full: r.querySelector(".ew-note-full").textContent }));
+            mode = "stale";
+            await click(x.page, "← Library");
+            await dela(x.page).getByText("Closing a matter").first().click();
+            await dela(x.page).locator("#ew-score").waitFor({ timeout: 15000 });
+            const b = await inShadow(x.page, (r) => ({ page: !!r.querySelector(".dp-page"), btn: !!r.querySelector("#ew-score-run"), text: r.querySelector("#ew-score").innerText.replace(/\s+/g, " ") }));
+            ok(a.page && !a.btn && a.text.includes("No review yet.") && b.page && !b.btn && b.text.includes("The document changed since."), "for someone who cannot run a review the document and the card still show, with no button: " + JSON.stringify([a, b]));
+            // Leaving the document brings the page notice and the plan banner back: the page is no longer marked
+            await click(x.page, "← Library");
+            const l1 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
+            await click(x.page, "Ask Dela AI");
+            await x.page.waitForTimeout(600);
+            const l2 = await inShadow(x.page, (r) => ({ mark: !!r.querySelector(".wrap.ew-doc"), hidden: [].some.call(r.querySelectorAll(".notice-wrap,.limit-banner"), (n) => getComputedStyle(n).display === "none") }));
+            ok(!l1.mark && !l1.hidden && !l2.mark && !l2.hidden, "after leaving a document, the page notice and the plan banner are not hidden on the Library or on Ask Dela AI: " + JSON.stringify([l1, l2]));
+            await x.ctx.close();
+            // The words behind "What counts" are the page notice from settings: they follow the sensitive data rule
+            const sens = (await sql("select value #>> '{}' v from settings where key = 'data.notice_text_sensitive'"))[0].v;
+            await sql("update feature_switches set state = 'everyone' where key = 'client_details_allowed'; select 1");
+            let full2 = "";
+            try {
+              const y = await open(browser, 2200, { width: 1500, height: 950 });
+              await click(y.page, "Library");
+              await dela(y.page).getByText("Closing a matter").first().click();
+              await dela(y.page).locator("#ew-bar").waitFor({ timeout: 15000 });
+              full2 = await inShadow(y.page, (r) => r.querySelector(".ew-note-full").textContent);
+              await y.ctx.close();
+            } finally { await sql("update feature_switches set state = 'off' where key = 'client_details_allowed'; select 1"); }
+            ok(a.full.length > 40 && a.full !== sens && full2 === sens, "the words behind \"What counts\" follow the sensitive data rule and the notice in settings: " + JSON.stringify([a.full.slice(0, 60), full2.slice(0, 60)]));
+            // The area: named under the title; the Area line shows by itself while no area is chosen; "Area" in "More" opens and closes it
+            const la0 = (await sql("select state from feature_switches where key = 'library_areas'"))[0].state;
+            const docA = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0].id;
+            const areaA = (await sql("select area_key k from playbooks where id = '" + docA + "'"))[0].k;
+            await sql("update feature_switches set state = 'everyone' where key = 'library_areas'; update playbooks set area_key = null where id = '" + docA + "'; select 1");
+            try {
+              const z = await open(browser, 2200, { width: 1500, height: 950 });
+              const line = () => inShadow(z.page, (r) => { const l = r.querySelector("#lib2-arealine"); return { shown: !!l && l.getClientRects().length > 0, sub: r.querySelector("#dp-id").textContent }; });
+              const openA = async () => { const u = new URL(z.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docA); await z.page.goto(u.toString()); await dela(z.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await z.page.waitForTimeout(1200); };
+              await openA();
+              const a1 = await line();
+              await sql("update playbooks set area_key = 'matter_management' where id = '" + docA + "'; select 1");
+              await openA();
+              const a2 = await line();
+              // Step 119g: the area is a dropdown in the header, between the status and "Delegate"; "More" has no "Area"
+              const head = () => inShadow(z.page, (r) => {
+                const kids = [].slice.call(r.querySelector("#ew-sub").children), at = (q) => kids.findIndex((k) => k.matches(q) || !!k.querySelector(q));
+                const sel = r.querySelector("#ew-area-sel");
+                return { order: [at("#ew-type"), at("#ew-area-sel"), at("#dp-state")], inBar: !!r.querySelector("#ew-bar #dp-open-delegate"), value: sel ? sel.value : null, label: sel ? sel.options[sel.selectedIndex].textContent : "", sub: r.querySelector("#dp-id").textContent,
+                  menu: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent).join("|") };
+              });
+              const a3 = await head();
+              ok(a1.shown === false && a2.shown === false && a3.order[0] >= 0 && a3.order[0] < a3.order[1] && a3.order[1] < a3.order[2] && a3.inBar && a3.value === "matter_management" && !a3.sub.includes("Matter management") && !/(^|\|)Area(\||$)/.test(a3.menu),
+                "the area is a chip in the line under the title, between the type and the status (F7), the line at the top left is gone and \"More options\" has no \"Area\": " + JSON.stringify([a1, a2, a3]));
+              const other = await inShadow(z.page, (r) => { const o = [].find.call(r.querySelector("#ew-area-sel").options, (x) => x.value && x.value !== "matter_management"); return o.value; });
+              await dela(z.page).locator("#ew-area-sel").selectOption(other);
+              await waitFor(z.page, "Area saved");
+              const a4 = await head();
+              ok((await sql("select area_key k from playbooks where id = '" + docA + "'"))[0].k === other && a4.value === other, "choosing another area in the dropdown saves it: " + other);
+              await sql("update playbooks set area_key = null where id = '" + docA + "'; select 1");
+              await openA();
+              const a5 = await head();
+              ok(a5.value === "" && a5.label === "Choose an area", "a document with no area shows \"Choose an area\" in the same dropdown: " + JSON.stringify(a5));
+              await z.ctx.close();
+            } finally { await sql("update feature_switches set state = '" + la0 + "' where key = 'library_areas'; update playbooks set area_key = " + (areaA ? "'" + areaA + "'" : "null") + " where id = '" + docA + "'; select 1"); }
+          }
+          // ---------- Step 119g (Stacey 2026-12-12): one scrolling area, Export in "More", the automatic review ----------
+          {
+            const meG = "(select id from people where bd_member_id = 2200)";
+            const docG = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0].id;
+            const runsG = async () => (await sql("select count(*)::int n from doc_independent_reviews where playbook_id = '" + docG + "'"))[0].n;
+            const until = async (fn, ms) => { const end = Date.now() + (ms || 30000); while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
+            const g = await open(browser, 2200, { width: 1500, height: 950 });
+            const openG = async () => { const u = new URL(g.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docG); await g.page.goto(u.toString()); await dela(g.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await g.page.waitForTimeout(1200); };
+            const typeAndSave = async (words) => { await dela(g.page).locator(".dp-page .dp-t.rich").first().click(); await g.page.keyboard.press("End"); await g.page.keyboard.type(words); await dela(g.page).locator("#dp-save").click(); };
+            try {
+              await openG();
+              // Step 119h: an empty chat has its box at the top and nothing to scroll, so one message is sent first
+              await dela(g.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Who does step 1?");
+              await dela(g.page).locator("#ew-askbody .composer button", { hasText: "Send" }).click();
+              await dela(g.page).locator("#ew-askbody .msg.assistant").first().waitFor({ timeout: 30000 });
+              const sc = await inShadow(g.page, (r) => {
+                const oy = (q) => { const e = r.querySelector(q); return e ? getComputedStyle(e).overflowY : null; };
+                const pane = r.querySelector("#ew-ask").getBoundingClientRect(), send = [].find.call(r.querySelectorAll("#ew-askbody .composer button"), (b) => b.textContent === "Send").getBoundingClientRect();
+                return { pane: oy("#ew-ask"), body: oy("#ew-askbody"), chat: oy("#ew-askbody .chat"), inside: send.bottom <= pane.bottom + 1 && send.bottom <= window.innerHeight, paneFits: pane.bottom <= window.innerHeight + 1, hc: document.documentElement.classList.contains("dela-hc-doc") };
+              });
+              ok(sc.pane === "hidden" && sc.body === "hidden" && sc.chat === "auto" && sc.inside && sc.paneFits && sc.hc, "beside the document only the messages scroll: the card and the tab do not, \"Send\" stays inside the card, and the support bubble is off this page: " + JSON.stringify(sc));
+              await dela(g.page).locator("#ew-tab-checklist").click();
+              const ckText = await inShadow(g.page, (r) => r.querySelector("#ew-askbody").innerText);
+              await dela(g.page).locator("#ew-more").click();
+              const ex = await inShadow(g.page, (r) => ({ h: (r.querySelector("#ew-export-h") || {}).textContent, n: r.querySelectorAll("#ew-more-menu [id^=ew-export-]").length - 1 }));
+              await dela(g.page).locator("#ew-more").click();
+              ok(!/Export/.test(ckText) && /^Export/.test(ex.h || "") && ex.n === 5, "\"Export\" is in the \"More\" menu with its five formats, and no longer under the checklist: " + JSON.stringify(ex));
+              // The automatic review: on for this person, a saved version gets its review with no click
+              await sql("update person_review_auto set auto = true where person_id = " + meG + "; select 1");
+              await openG();
+              await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
+              const r0 = await runsG();
+              await typeAndSave(" Auto one.");
+              ok(await until(async () => (await runsG()) === r0 + 1, 30000), "with \"Review after every save\" on, saving the document runs one review with no click");
+              await dela(g.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+              await g.page.waitForTimeout(1500);
+              ok((await runsG()) === r0 + 1 && !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-run"))), "the new score shows by itself, once, and the card has no button to press");
+              // Off under "Review": nothing runs by itself, and the button is back
+              await dela(g.page).locator("#ew-tab-review").click();
+              // Step 119h: the switch is under "How Dela AI reviews this document", closed until clicked
+              await dela(g.page).locator("#rv-settings summary").click();
+              const sw = await inShadow(g.page, (r) => ({ on: r.querySelector("#rv-auto").checked, text: r.querySelector("#rv-auto-row").innerText.replace(/\s+/g, " ") }));
+              ok(sw.on && sw.text.includes("Review after every save"), "the \"AI review\" tab has the \"Review after every save\" switch under \"How Dela AI reviews this document\", on: " + JSON.stringify(sw));
+              await dela(g.page).locator("#rv-auto").click();
+              ok(await until(async () => (await sql("select auto from person_review_auto where person_id = " + meG))[0].auto === false, 10000), "turning the switch off is saved for the person");
+              await typeAndSave(" Auto two.");
+              await dela(g.page).locator("#ew-score-run").waitFor({ timeout: 15000 });
+              await g.page.waitForTimeout(2500);
+              ok((await runsG()) === r0 + 1 && (await inShadow(g.page, (r) => r.querySelector("#ew-score-run").textContent)) === "Run review again", "with the switch off a save runs no review, and the card offers \"Run review again\"");
+              // On again: the document changed since its review, so the review runs at once
+              await dela(g.page).locator("#ew-tab-review").click();
+              await dela(g.page).locator("#rv-auto").click();
+              ok(await until(async () => (await runsG()) === r0 + 2, 30000), "turning the switch back on reviews the changed document at once");
+              await until(async () => !(await inShadow(g.page, (r) => !!r.querySelector("#ew-score-busy"))), 30000);
+              // Fixed in step 119g: "Save" reads the document again. When that answer came back after the review's
+              // answer, it carried the older state and the new score never showed (seen in GitHub's Tests).
+              await dela(g.page).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
+              const slow = async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.continue(); };
+              await g.page.route("**/playbooks/get", slow);
+              await typeAndSave(" Auto three.");
+              ok(await until(async () => (await runsG()) === r0 + 3, 30000), "a save runs its review while the document is still being read again");
+              await g.page.waitForTimeout(4500);
+              await g.page.unroute("**/playbooks/get", slow);
+              const late = await inShadow(g.page, (r) => ({ num: !!r.querySelector("#ew-score #rv-num"), run: !!r.querySelector("#ew-score-run"), busy: !!r.querySelector("#ew-score-busy") }));
+              ok(late.num && !late.run && !late.busy && (await runsG()) === r0 + 3, "the new score shows even when the document's own answer comes back after the review's: " + JSON.stringify(late));
+            } finally { await sql("update person_review_auto set auto = false where person_id = " + meG + "; select 1"); await g.ctx.close(); }
+          }
+          await sql("update feature_switches set state = 'off' where key = 'independent_review_score'; select 1");
           await s.ctx.close();
-        } finally { await sql("update feature_switches set state = 'off' where key = 'independent_review'; select 1"); }
+        } finally { await sql("update feature_switches set state = 'off' where key in ('independent_review', 'independent_review_score'); select 1"); }
 
-        // A narrow screen: the two parts open over the document, one at a time
+        // A tablet-size screen (Stacey 2026-12-13): "Ask Dela AI" is beside the document, and "Outline" opens over
+        // the document's left without closing it
         s = await openDoc(820);
         await dela(s.page).locator("#ew-bar").waitFor({ timeout: 15000 });
-        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 0 && await dela(s.page).locator(".dp-page").count() === 1, "on a narrow screen the document comes first, with both parts closed");
+        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 1 && await dela(s.page).locator(".dp-page").count() === 1, "on a tablet-size screen the document opens with \"Ask Dela AI\" beside it and the outline closed");
         await dela(s.page).locator("#ew-t-outline").click();
         st = await inShadow(s.page, (r) => ({ outline: !!r.querySelector("#ew-outline"), ask: !!r.querySelector("#ew-ask"), close: r.querySelector("#ew-outline .ew-close").offsetParent !== null, over: r.querySelector("#ew-app,.dela") ? r.host.scrollWidth <= r.host.clientWidth + 1 : true }));
-        ok(st.outline && !st.ask && st.close && st.over, "\"Outline\" opens it over the document with a Close button, and nothing runs off the side");
+        ok(st.outline && st.ask && st.close && st.over, "\"Outline\" opens it over the document with a Close button, \"Ask Dela AI\" stays, and nothing runs off the side");
         await dela(s.page).locator("#ew-t-ask").click();
-        ok(await dela(s.page).locator("#ew-outline").count() === 0 && await dela(s.page).locator("#ew-ask").count() === 1, "\"Ask Dela AI\" takes its place: one part at a time");
-        await dela(s.page).locator("#ew-t-outline").click();
+        ok(await dela(s.page).locator("#ew-ask").count() === 0, "\"Ask Dela AI\" turns the card off");
+        await dela(s.page).locator("#ew-t-ask").click();
+        if (await dela(s.page).locator("#ew-outline").count() === 0) await dela(s.page).locator("#ew-t-outline").click();
         await dela(s.page).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
         await s.page.waitForTimeout(400);
         ok(await dela(s.page).locator("#ew-outline").count() === 0 && await inShadow(s.page, (r) => r.activeElement && r.activeElement.textContent) === "Timing", "picking a section closes the outline and goes there");
         await s.ctx.close();
+
+        // ---------- Step 119c (docs/briefs/step-119c-suggested-edits-in-place.md): suggested edits beside their section ----------
+        {
+          const D9 = (await sql("select p.id, p.current_version v, pe.id person from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' and p.status = 'draft' order by p.created_at desc limit 1"))[0];
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; select 1");
+          const body9 = (await sql("select body from playbook_versions where playbook_id = '" + D9.id + "' and version = " + D9.v))[0].body;
+          const suggest = async (p) => (await sql("select dela_pb_suggest('" + JSON.stringify({ person_id: D9.person, id: D9.id, ...p }).replace(/'/g, "''") + "'::jsonb) r"))[0].r;
+          const two = await suggest({ kind: "ai", note: "Tighten the timing", proposed: { ...body9, timing: "Within two business days of the last invoice.", purpose: "So that every closed matter leaves nothing open." } });
+          const com = await suggest({ kind: "comment", part: "step:1", comment: "Name the tool", note: "Name the tool", proposed: { text: "Check the trust balance in Clio first." } });
+          const old = await suggest({ kind: "ai", base_version: D9.v - 1, note: "An older idea", proposed: { ...body9, trigger: "When the last invoice is paid in full." } });
+          const kpi = await suggest({ kind: "ai", note: "Add a measure", proposed: { ...body9, kpis: [{ name: "Days to close", target: "5" }] } });
+          ok(two.ok && com.ok && old.ok && kpi.ok, "four suggested edits wait on the test document: " + JSON.stringify([two, com, old, kpi]));
+          const open9 = async () => { const x = await open(browser, 2200, { width: 1500, height: 950 }); await click(x.page, "Library"); await dela(x.page).getByText("Suggested edits test").first().click(); await dela(x.page).locator(".dp-page").waitFor({ timeout: 15000 }); /* step 119f: the outline is closed at first */ if (await dela(x.page).locator("#ew-t-outline").count() && !(await dela(x.page).locator("#ew-outline").count())) await dela(x.page).locator("#ew-t-outline").click(); return x; };
+          const cards = (page) => inShadow(page, (r) => [...r.querySelectorAll(".dp-page .dp-sec")].filter((x) => x.querySelector(".ew-sg")).map((x) => ({ sec: x.querySelector(".dp-h").textContent,
+            cards: [...x.querySelectorAll(".ew-sg")].map((c) => { c.querySelectorAll("details").forEach((d) => { d.open = true; }); return c; }).map((c) => ({ text: c.innerText.replace(/\s+/g, " "), btns: [...c.querySelectorAll("button[data-sg]")].map((b) => b.textContent).join("|") })) })));
+          const vers = async () => (await sql("select count(*)::int n from playbook_versions where playbook_id = '" + D9.id + "'"))[0].n;
+          const status = async (id) => (await sql("select status from playbook_suggestions where id = '" + id + "'"))[0].status;
+
+          // With the editor workspace off, nothing shows in the document
+          await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
+          s = await open9();
+          ok((await cards(s.page)).length === 0, "with editor_workspace off, no suggested edit shows in the document");
+          await s.ctx.close();
+          await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
+
+          s = await open9();
+          // Step 119e: the card is short. The old and new wording sits behind "Show the change", closed until clicked
+          const short9 = await inShadow(s.page, (r) => { const d = [...r.querySelectorAll(".dp-page .ew-sg details.ew-sg-more")]; return { n: d.length, open: d.filter((x) => x.open).length, sum: d[0] ? d[0].querySelector("summary").textContent.trim() : "" }; });
+          ok(short9.n >= 4 && short9.open === 0 && short9.sum === "Show the change", "each suggested edit card is short, with the wording behind a closed \"Show the change\": " + JSON.stringify(short9));
+          await dela(s.page).locator(".dp-sec .ew-sg details.ew-sg-more summary").first().click();
+          ok(await inShadow(s.page, (r) => r.querySelector(".dp-sec .ew-sg details.ew-sg-more").open), "a click on \"Show the change\" opens the wording inside the card");
+          let c9 = await cards(s.page);
+          const at = (name) => (c9.filter((x) => x.sec === name)[0] || { cards: [] }).cards;
+          // Check of 2026-12-12: a suggestion for a part this kind of document has no section for shows above the first section, with its buttons
+          const loose9 = await inShadow(s.page, (r) => { const b = r.querySelector(".dp-page #ew-sg-loose"), c = b && b.querySelector(".ew-sg"); if (c) c.querySelectorAll("details").forEach((d) => { d.open = true; }); return { n: b ? b.querySelectorAll(".ew-sg").length : 0, text: c ? c.innerText.replace(/\s+/g, " ") : "", btns: c ? [...c.querySelectorAll("button[data-sg]")].map((x) => x.textContent).join("|") : "", first: b && b.nextElementSibling ? (b.nextElementSibling.querySelector(".dp-h") || {}).textContent : "" }; });
+          ok(loose9.n === 1 && loose9.text.includes("Add a measure") && loose9.text.includes("does not show as a section") && loose9.btns === "Reject" && loose9.first === "Purpose", "a suggestion for a part with no section shows above the first section, with \"Reject\" only: " + JSON.stringify(loose9));
+          ok(c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Steps|Timing", "a suggested edit shows under each section it changes, and only there: " + c9.map((x) => x.sec).join("|"));
+          ok(at("Timing").length === 1 && at("Timing")[0].text.includes("Dela AI suggested edit") && at("Timing")[0].text.includes("Part of one suggestion (2 sections)") && at("Timing")[0].text.includes("Tighten the timing")
+            && at("Timing")[0].text.includes("Within two business days of the last invoice.") && !at("Timing")[0].text.includes("nothing open") && at("Timing")[0].btns === "Accept|Reject"
+            && at("Timing")[0].text.includes("\"Accept\" and \"Reject\" decide the whole suggestion, in all 2 sections.") && at("Timing")[0].text.includes("Accepting saves a new draft version. It approves nothing."),
+            "the card under \"Timing\" shows its own wording only, says it is part of one suggestion for 2 sections, and that accepting approves nothing: " + JSON.stringify(at("Timing")));
+          ok(at("Purpose")[0].text.includes("So that every closed matter leaves nothing open.") && at("Purpose")[0].btns === "Accept|Reject", "the same suggestion shows under \"Purpose\" with its wording there");
+          ok(at("Steps").length === 1 && at("Steps")[0].text.includes("Suggested edit from ") && at("Steps")[0].text.includes("Step 1") && at("Steps")[0].text.includes("Check the trust balance in Clio first.") && !at("Steps")[0].text.includes("Part of one suggestion"), "a suggestion from a comment shows under \"Steps\", for its step: " + JSON.stringify(at("Steps")));
+          ok(at("Trigger")[0].text.includes("Made for version " + (D9.v - 1) + ". The document has changed since, so it cannot be accepted.") && at("Trigger")[0].btns === "Reject", "a suggestion made for an earlier version cannot be accepted, only rejected: " + JSON.stringify(at("Trigger")));
+          const flags = await inShadow(s.page, (r) => [...r.querySelectorAll("#ew-outline .ew-link")].filter((b) => b.querySelector(".ew-flag-sg")).map((b) => b.querySelector(".ew-name").textContent).join("|"));
+          ok(flags === "Purpose|Trigger|Steps|Timing", "the outline marks those sections \"Suggested edit\": " + flags);
+          // "See the whole suggestion" opens the Review tab, which lists all four, also the one with no section in this document
+          await dela(s.page).locator(".dp-sec .ew-sg button", { hasText: "See the whole suggestion" }).first().click();
+          st = await inShadow(s.page, (r) => ({ sel: r.querySelector("#ew-tab-review").getAttribute("aria-selected"), n: r.querySelectorAll("#ew-askbody [id^='sg-item-']").length, text: r.querySelector("#ew-askbody").innerText, moved: !!r.querySelector("#sg-moved") }));
+          ok(st.sel === "true" && st.n === 4 && st.text.includes("Add a measure") && st.text.includes("KPIs") && !st.moved, "\"See the whole suggestion\" opens \"Review\", which lists all four suggestions with their buttons: " + JSON.stringify({ sel: st.sel, n: st.n, moved: st.moved }));
+          await s.page.screenshot({ path: path.join(SHOTS, "editor-suggested-edit.png"), fullPage: true });
+
+          // Reject from the card, with two fast clicks: decided once, no wording changes, no new version
+          const v0 = await vers();
+          let decides = 0;
+          s.page.on("request", (q) => { if (q.url().includes("/playbooks/decide")) decides++; });
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + com.suggestion_id + "'][data-do='reject']").dblclick();
+          for (let i = 0; i < 40 && await status(com.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Rejected", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          c9 = await cards(s.page);
+          ok(await status(com.suggestion_id) === "rejected" && await vers() === v0 && c9.map((x) => x.sec).join("|") === "Purpose|Trigger|Timing", "\"Reject\" on the card rejects the suggestion once, saves no version, and the card is gone: " + c9.map((x) => x.sec).join("|"));
+          ok(decides === 1, "two fast clicks on \"Reject\" send one decision: " + decides);
+
+          // Accept from the card under "Timing", with two fast clicks: one new draft version with both sections changed, nothing approved
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + two.suggestion_id + "'][data-do='accept']").last().dblclick();
+          for (let i = 0; i < 40 && await status(two.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Nothing was approved.", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          const after = (await sql("select p.current_version v, p.approved_version a, p.status, (select body from playbook_versions x where x.playbook_id = p.id and x.version = p.current_version) body from playbooks p where p.id = '" + D9.id + "'"))[0];
+          ok(await status(two.suggestion_id) === "accepted" && await vers() === v0 + 1 && after.v === D9.v + 1 && after.a === null && after.status === "draft" && after.body.timing === "Within two business days of the last invoice." && after.body.purpose === "So that every closed matter leaves nothing open.",
+            "\"Accept\" on one card accepts the whole suggestion once: one new draft version with both sections changed, and nothing approved: " + JSON.stringify({ v: after.v, a: after.a, status: after.status }));
+          ok((await cards(s.page)).length === 0 && (await text(s.page)).includes("Within two business days of the last invoice."), "the cards are gone and the document shows the accepted wording");
+          ok(decides === 2, "two fast clicks on \"Accept\" send one decision: " + (decides - 1));
+          // Asked for in the chat beside the document: the document stays open and the suggestion shows under its sections
+          await dela(s.page).locator("#ew-tab-chat").click();
+          await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Please add a welcome email step");
+          await dela(s.page).locator("#ew-askbody button", { hasText: "Send" }).click();
+          await dela(s.page).locator(".dp-page .ew-sg").first().waitFor({ timeout: 30000 });
+          c9 = await cards(s.page);
+          st = await inShadow(s.page, (r) => ({ page: !!r.querySelector(".dp-page"), chat: r.querySelector("#ew-askbody").innerText }));
+          ok(st.page && c9.map((x) => x.sec).join("|") === "Purpose|Steps" && c9[1].cards[0].text.includes("Add a welcome email step") && c9[1].cards[0].text.includes("Send the welcome email.") && st.chat.includes("Nothing has changed yet: it shows under the section it changes, and on the \"AI review\" tab."),
+            "a change asked for in the chat beside the document becomes a suggestion that shows under its sections, and the document stays open: " + c9.map((x) => x.sec).join("|"));
+          await s.ctx.close();
+
+          // Changes typed and not saved as a version: a Dela AI suggestion is not accepted over them
+          const body10 = (await sql("select body from playbook_versions where playbook_id = '" + D9.id + "' and version = " + after.v))[0].body;
+          const five = await suggest({ kind: "ai", note: "Say where it is saved", proposed: { ...body10, timing: "Within one business day." } });
+          // Accepting saved the document under the title in its body: the test's own title is put back
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; select 1");
+          s = await open9();
+          const editB = dela(s.page).getByRole("button", { name: "Edit", exact: true });
+          if (await editB.count()) await editB.first().click();
+          const purpose9 = dela(s.page).getByRole("textbox", { name: "Purpose", exact: true });
+          await purpose9.click();
+          await purpose9.pressSequentially(" Typed by the attorney.");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + five.suggestion_id + "'][data-do='accept']").click();
+          await waitFor(s.page, "those changes are not saved as a version yet", 15000);
+          ok(await status(five.suggestion_id) === "open" && await vers() === v0 + 1, "with unsaved changes on the page, \"Accept\" decides nothing and says why");
+          // "Reject" with unsaved typing, two fast clicks: one decision, no new version, and what was typed is still there
+          let rejects = 0;
+          s.page.on("request", (q) => { if (q.url().includes("/playbooks/decide")) rejects++; });
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + five.suggestion_id + "'][data-do='reject']").dblclick();
+          for (let i = 0; i < 40 && await status(five.suggestion_id) === "open"; i++) await s.page.waitForTimeout(250);
+          await waitFor(s.page, "Rejected", 15000);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await status(five.suggestion_id) === "rejected" && rejects === 1 && await vers() === v0 + 1 && (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body::text like '%Typed by the attorney.%'"))[0].n === 1 && (await text(s.page)).includes("are back in the document"), "\"Reject\" with unsaved typing decides once, saves no version, and keeps what was typed: " + JSON.stringify({ rejects, v: await vers() - v0 }));
+          await s.ctx.close();
+
+          // ---- Step 119e: the editor as in Stacey's mockups ----
+          s = await open9();
+          st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), title: (r.querySelector("#ew-title") || {}).textContent, sub: (r.querySelector("#dp-id") || {}).textContent, tabs: r.querySelectorAll(".dp-tabs").length,
+            pill: !!r.querySelector("#ew-stage-pill, .ew-stage-pill"), now: (r.querySelector("#ew-stages li.now") || {}).textContent, say: (r.querySelector("#ew-guide-say") || {}).textContent, line: !!r.querySelector("#ew-approved-line"), more: (r.querySelector("#ew-more") || {}).textContent, menu: r.querySelector("#ew-more-menu").style.display }));
+          ok(st.head && st.title === "Closing a matter" && /^SOP · .*Version \d+$/.test(st.sub) && st.tabs === 0 && st.more === "More options" && st.menu === "none", "the document header shows the title, \"SOP · ... · Version N\" (inside \"Document details\") and \"More options\", and the old row of tabs is gone: " + JSON.stringify(st));
+          ok(!st.pill && st.now === "1You are here: Build" && String(st.say).startsWith("You are writing this document.") && !st.line, "the stage line marks the stage and says what to do next (the \"Build stage\" pill is gone), and a draft that was never approved has no line about an approved version: " + st.say);
+          await dela(s.page).locator("#ew-more").click();
+          st = await inShadow(s.page, (r) => ({ items: [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent.replace(/\(\d+\)/, "(n)")).join("|"), exp: r.querySelector("#ew-more").getAttribute("aria-expanded") }));
+          ok(st.items === "Post a Flex Gig|Comments (n)|Activity|Versions|Files (n)|Details|Word|PDF|Markdown|Web page|Step checklist" && st.exp === "true", "\"More options\" opens \"Post a Flex Gig\", Comments, Activity, Versions, Files and Details, and holds \"Export\": " + st.items);
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
+          await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ back: r.querySelector("#ew-back").textContent, h: r.querySelector("#ew-back-row h2").textContent, page: !!r.querySelector(".dp-page"), tabs: r.querySelectorAll(".dp-tabs").length, text: r.textContent.includes("Version 1") }));
+          ok(st.back === "← Back to the document" && st.h === "Versions" && !st.page && st.tabs === 0 && st.text, "\"Versions\" from the menu opens the versions page with \"← Back to the document\": " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-more").click();
+          ok(await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-more-menu .ew-menu-i"), (b) => b.textContent)[1]) === "Document", "on another page the menu has \"Document\" after \"Post a Flex Gig\"");
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await dela(s.page).locator("#ew-back").count() === 0, "\"← Back to the document\" brings the document back");
+          // The formatting bar: bold on chosen words is saved as a mark and the pill says the draft is not saved as a version
+          const edit11 = dela(s.page).getByRole("button", { name: "Edit", exact: true });
+          if (await edit11.count()) await edit11.first().click();
+          await dela(s.page).locator("#ew-toolbar").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => [].map.call(r.querySelectorAll("#ew-toolbar button"), (b) => b.getAttribute("aria-label")).join("|"));
+          ok(st === "Bold|Italic|Underline|Bulleted list|Link the chosen words|Undo", "the formatting bar above the document has Bold, Italic, Underline, a list, a link and Undo: " + st);
+          await dela(s.page).locator("#ew-toolbar button[aria-label='Bold']").click();
+          await waitFor(s.page, "Click in the text you want to change first.", 10000);
+          const timing11 = dela(s.page).getByRole("textbox", { name: "Do this, time rule 1", exact: true });
+          await timing11.click();
+          await s.page.keyboard.press("Control+A");
+          // Check of 2026-12-12: one formatting bar. With the cursor in a long text, the fuller set of buttons sits in the bar above the document
+          st = await inShadow(s.page, (r) => ({ bars: r.querySelectorAll(".dp-fmt").length, docked: !!r.querySelector("#ew-toolbar .dp-fmt.docked"), short: r.querySelector("#ew-toolbar .ew-tb-static").offsetParent !== null }));
+          ok(st.bars === 1 && st.docked && !st.short, "with the cursor in a text there is one formatting bar, above the document: " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-toolbar .dp-fmt button[aria-label='Bold']").click();
+          let bold11 = 0;
+          for (let i = 0; i < 40 && !bold11; i++) { await s.page.waitForTimeout(250); bold11 = (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "' and body->>'timing' like '**%**'"))[0].n; }
+          st = await inShadow(s.page, (r) => ({ saved: (r.querySelector("#ew-saved") || {}).textContent, b: !!r.querySelector(".dp-page .dp-t b, .dp-page .dp-t strong") }));
+          ok(bold11 === 1 && st.b && st.saved === "All changes saved", "\"Bold\" on chosen words shows them bold, keeps them as a mark in the draft, and the header says \"All changes saved\" once the draft is kept: " + JSON.stringify({ bold11, ...st }));
+          // The pill says the same after the page is drawn again
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Activity" }).click();
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok(await inShadow(s.page, (r) => (r.querySelector("#ew-saved") || {}).textContent) === "All changes saved", "the header still reads \"All changes saved\" after a visit to \"Activity\" and back");
+          // ---- Check of 2026-12-12 (steps 17, 19, 20): an accepted suggestion was undone by an old working copy ----
+          const wk = async () => (await sql("select count(*)::int n from playbook_working where playbook_id = '" + D9.id + "'"))[0].n;
+          const cur9 = async () => (await sql("select current_version v from playbooks where id = '" + D9.id + "'"))[0].v;
+          const timing12 = dela(s.page).getByRole("textbox", { name: "Do this, time rule 1", exact: true });
+          const boldBtn = dela(s.page).locator("#ew-toolbar .dp-fmt button[aria-label='Bold']");
+          // Bold off (the saved version has it bold), then on again: the page reads as the saved version, so no working copy is kept
+          await timing12.click(); await s.page.keyboard.press("Control+A"); await boldBtn.click();
+          for (let i = 0; i < 40 && await wk() === 0; i++) await s.page.waitForTimeout(250);
+          ok(await wk() === 1, "a change to the text is kept as a working copy");
+          await s.page.keyboard.press("Control+A"); await boldBtn.click();
+          for (let i = 0; i < 40 && await wk() === 1; i++) await s.page.waitForTimeout(250);
+          ok(await wk() === 0, "when the text reads as the saved version again, no working copy is left behind");
+          const ask12 = async (words) => {
+            await dela(s.page).locator("#ew-tab-chat").click();
+            await dela(s.page).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill(words);
+            await dela(s.page).locator("#ew-askbody button", { hasText: "Send" }).click();
+            await dela(s.page).locator(".dp-page .ew-sg").first().waitFor({ timeout: 30000 });
+            return (await sql("select id from playbook_suggestions where playbook_id = '" + D9.id + "' and status = 'open' order by created_at desc limit 1"))[0].id;
+          };
+          const sgA = await ask12("Please add a welcome email step");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + sgA + "'][data-do='reject']").first().click();
+          await waitFor(s.page, "Rejected", 15000);
+          st = await inShadow(s.page, (r) => ({ cards: r.querySelectorAll(".dp-page .ew-sg").length, flags: r.querySelectorAll("#ew-outline .ew-flag-sg").length }));
+          ok(st.cards === 0 && st.flags === 0, "when \"Rejected\" shows, the card and the outline marks are gone: " + JSON.stringify(st));
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          const v12 = await cur9();
+          const sgB = await ask12("Please add a welcome email step");
+          await dela(s.page).locator(".dp-sec .ew-sg button[data-sg='" + sgB + "'][data-do='accept']").first().click();
+          await waitFor(s.page, "Nothing was approved.", 15000);
+          for (let i = 0; i < 40 && await status(sgB) === "open"; i++) await s.page.waitForTimeout(250);
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          await s.page.waitForTimeout(1500);
+          st = await inShadow(s.page, (r) => ({ words: r.querySelector(".dp-page").innerText.includes("Send the welcome email."), stale: (r.querySelector("#dp-stale") || { textContent: "" }).textContent, sub: r.querySelector("#dp-id").textContent }));
+          ok(await cur9() === v12 + 1 && await wk() === 0 && st.words && !st.stale.includes("newer version") && st.sub.endsWith("Version " + (v12 + 1)),
+            "after \"Accept\" the document holds the accepted words, exactly one version was added, and nothing says a newer version was saved: " + JSON.stringify({ v: await cur9(), was: v12, wk: await wk(), ...st }));
+          await dela(s.page).locator("#ew-more").click();
+          await dela(s.page).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();
+          await dela(s.page).locator("#ew-back").waitFor({ timeout: 15000 });
+          st = await inShadow(s.page, (r) => ({ sub: r.querySelector("#dp-id").textContent, list: (function () { var n = Number(r.querySelector("#dp-id").textContent.split("Version ").pop()); var c = r.querySelector("#dp-id").closest(".ew-head, .card, header") ; var t = ""; [].forEach.call(r.querySelectorAll("*"), function (e) { if (!e.children.length && !(c && c.contains(e))) t += " " + e.textContent; }); return t.includes("Version " + n) && !t.includes("Version " + (n + 1)); })() }));
+          ok(await cur9() === v12 + 1 && st.sub.endsWith("Version " + (v12 + 1)) && st.list, "\"Versions\" lists the same newest version the header names, and opening it saved nothing more: " + JSON.stringify(st));
+          await dela(s.page).locator("#ew-back").click();
+          await dela(s.page).locator(".dp-page").waitFor({ timeout: 15000 });
+          ok((await inShadow(s.page, (r) => r.querySelector(".dp-page").innerText)).includes("Send the welcome email."), "the accepted words are still there after a visit to \"Versions\"");
+          await s.ctx.close();
+          // Switch off: the old screen, with its row of tabs and no new header
+          await sql("update playbooks set title = 'Suggested edits test' where id = '" + D9.id + "'; update feature_switches set state = 'off' where key = 'editor_workspace'; select 1");
+          s = await open9();
+          st = await inShadow(s.page, (r) => ({ head: !!r.querySelector("#ew-head"), bar: !!r.querySelector("#ew-toolbar"), tabs: [].map.call(r.querySelectorAll(".dp-tabs [role=tab]"), (b) => b.textContent.replace(/ \(\d+\)/, "")).join("|") }));
+          ok(!st.head && !st.bar && st.tabs === "Document|Chat|Suggested edits|Comments|Activity|Versions|Files", "with editor_workspace off the old screen shows, with its row of tabs: " + JSON.stringify(st));
+          await s.ctx.close();
+          await sql("update feature_switches set state = 'everyone' where key = 'editor_workspace'; select 1");
+          // ---------- Step 119g: an approved document shows "Edit"; someone who can only read sees "View only" ----------
+          {
+            const docE = (await sql("select p.id from playbooks p join organizations o on o.id = p.org_id join people pe on pe.id = o.owner_person_id where pe.bd_member_id = 2200 and p.title = 'Closing a matter' order by p.created_at desc limit 1"))[0].id;
+            const apr = (await sql("select dela_pb_status((select id from people where bd_member_id = 2200), '" + docE + "', 'approve') r"))[0].r;
+            ok(apr && apr.ok === true, "the test document is approved for this check: " + JSON.stringify(apr));
+            const av0 = (await sql("select state from feature_switches where key = 'approved_view'"))[0].state;
+            await sql("update feature_switches set state = 'everyone' where key = 'approved_view'; select 1");
+            let viewer = false;
+            const e = await open(browser, 2200, { width: 1500, height: 950 });
+            await e.page.route("**/playbooks/get?*", async (route) => { const r = await route.fetch(); const j = await r.json(); if (viewer && j && j.role) { j.role = "viewer"; if (j.review) j.review.can_run = false; } await route.fulfill({ response: r, json: j }); });
+            const openE = async () => { const u = new URL(e.page.url()); u.searchParams.set("tab", "library"); u.searchParams.set("pb", docE); await e.page.goto(u.toString()); await dela(e.page).locator("#ew-bar").waitFor({ timeout: 20000 }); await e.page.waitForTimeout(1000); };
+            const lookE = () => inShadow(e.page, (r) => ({ edit: (r.querySelector("#ew-head #dp-new-draft") || {}).textContent || "", only: (r.querySelector("#ew-viewonly") || {}).textContent || "", bar: !!r.querySelector("#ew-toolbar"), typing: r.querySelectorAll(".dp-page [contenteditable=true]").length, note: (r.querySelector("#dp-inuse") || { innerText: "" }).innerText.replace(/\s+/g, " ") }));
+            await openE();
+            const e1 = await lookE();
+            ok(e1.edit === "Edit" && !e1.only && !e1.bar && e1.typing === 0 && e1.note.includes("click \"Edit\" at the top"), "an approved document in use shows one \"Edit\" button in the header, and nothing can be typed yet: " + JSON.stringify(e1));
+            await dela(e.page).locator("#ew-head #dp-new-draft").click();
+            await dela(e.page).locator("#ew-toolbar").waitFor({ timeout: 15000 });
+            const e2 = await lookE();
+            ok(e2.bar && e2.typing > 0 && !e2.edit, "\"Edit\" opens a new draft with the formatting bar, ready to type in: " + JSON.stringify(e2));
+            ok((await sql("select status, approved_version v from playbooks where id = '" + docE + "'"))[0].status === "approved", "opening the draft changed nothing yet: the approved version is still in use");
+            viewer = true;
+            await openE();
+            const e3 = await lookE();
+            ok(e3.only === "View only" && !e3.edit && !e3.bar && e3.typing === 0, "someone who can only read sees \"View only\" and no \"Edit\": " + JSON.stringify(e3));
+            await e.ctx.close();
+            await sql("update feature_switches set state = '" + av0 + "' where key = 'approved_view'; select 1");
+          }
+        }
         void root;
       } finally { await sql("update feature_switches set state = 'off' where key = 'editor_workspace'; update feature_switches set state = '" + ed0 + "' where key = 'document_editor_v2'; update feature_switches set state = '" + hk0 + "' where key = 'handoff_kit'; select 1"); }
-    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; " + Object.entries(sw118 || {}).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
+    } finally { await sql("update feature_switches set state = 'off' where key = 'dela_conversation'; delete from bd_categories where key = 'p990122'; " + Object.entries({ ...(sw122 || {}), ...(sw118 || {}) }).map(([k, v]) => "update feature_switches set state = '" + v + "' where key = '" + k + "'; ").join("") + "select 1"); }
 
     // ---------- Freelancer ----------
     s = await open(browser, 2202);

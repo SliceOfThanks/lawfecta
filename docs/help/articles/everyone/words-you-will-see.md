@@ -3,6 +3,7 @@ slug: words-you-will-see
 title: Words you will see in Dela AI
 audience: everyone
 wave: 4
+revised: 30
 kind: glossary
 screen: ""
 sort: 95
@@ -28,7 +29,7 @@ Read any screen with confidence.
 8. **Match-ready:** a freelancer attorneys can find. See [Become match-ready](help:become-match-ready).
 9. **Dela AI actions:** your monthly allowance for the AI helpers. See [Dela AI actions and your usage](help:dela-actions-and-usage).
 10. **SOP, Workflow, Policy, Playbook:** the four document types. See [The Library and the four document types](help:library-and-document-types).
-11. **RACI:** who is Responsible, Accountable, Consulted and Informed for each step.
+11. **RACI:** who is Responsible, Accountable, Consulted and Informed for each step. On a document it is the card "Who does what", with "(RACI chart)" beside the title.
 12. **KPI:** a measure of whether a process works.
 
 ## The goal
