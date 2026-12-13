@@ -519,6 +519,42 @@ Deno.test("step 80: what a member types is kept as their own working copy, check
   // Throwing it away
   assertEquals((await call("POST", "/playbooks/working/discard", att.token, { id: sop })).body.ok, true);
   assertEquals((await get()).working, undefined);
+  // Check of 2026-12-12 (an accepted suggestion was undone by an old working copy):
+  // 1. typing that ends as the saved version's own words is not kept as a working copy
+  const now1 = await get();
+  await call("POST", "/playbooks/working", att.token, { id: sop, base_version: now1.playbook.version, body: { ...now1.body, purpose: "Made bold, then plain again." } });
+  assert((await get()).working, "something typed is kept");
+  const back = (await call("POST", "/playbooks/working", att.token, { id: sop, base_version: now1.playbook.version, body: now1.body })).body;
+  assertEquals([back.ok, back.cleared, back.stale], [true, true, false], JSON.stringify(back));
+  assertEquals((await get()).working, undefined, "a working copy that says what the saved version says is not kept");
+  // 2. accepting a suggestion clears the decider's working copy, so it cannot come back over the accepted words
+  await pool.query("insert into playbook_working (playbook_id, person_id, base_version, body) values ($1, $2, $3, $4)", [sop, att.id, now1.playbook.version, JSON.stringify(now1.body)]);
+  const sg = (await pool.query("select dela_pb_suggest($1::jsonb) r", [JSON.stringify({ person_id: att.id, id: sop, kind: "ai", note: "New purpose", proposed: { ...now1.body, purpose: "The accepted purpose, with nothing left open." } })])).rows[0].r;
+  assertEquals(sg.ok, true, JSON.stringify(sg));
+  const acc = (await call("POST", "/playbooks/decide", att.token, { suggestion_id: sg.suggestion_id, accept: true })).body;
+  assertEquals(acc.ok, true, JSON.stringify(acc));
+  const now2 = await get();
+  assertEquals([now2.playbook.version, now2.working], [now1.playbook.version + 1, undefined], "after \"Accept\" there is one new version and no working copy");
+  assert(now2.body.purpose.startsWith("The accepted purpose"), now2.body.purpose);
+  // 3. a working copy left from an older version that holds only that version's words is marked, so the page does not put it back
+  await pool.query("insert into playbook_working (playbook_id, person_id, base_version, body) values ($1, $2, $3, $4)", [sop, att.id, now1.playbook.version, JSON.stringify(now1.body)]);
+  const now3 = await get();
+  assertEquals([now3.working?.stale, now3.working?.same], [true, true], "an old working copy with nothing of its own is marked as the same");
+  await pool.query("update playbook_working set body = $3 where playbook_id = $1 and person_id = $2", [sop, att.id, JSON.stringify({ ...now1.body, scope: "Typed by the member on the old version." })]);
+  assertEquals((await get()).working?.same, undefined, "an old working copy with the member's own words is still given back");
+  // AI review of the step 119e fixes: a copy whose only change is a picture is the member's own work, and is given back
+  await pool.query("update playbook_working set body = $3 where playbook_id = $1 and person_id = $2", [sop, att.id, JSON.stringify({ ...now1.body, section_images: { before_you_start: [{ id: "11111111-2222-4333-8444-555555555555", caption: "The intake screen" }] } })]);
+  assertEquals((await get()).working?.same, undefined, "an old working copy that only adds a picture is still given back");
+  // 4. AI review of the step 119e fixes: "Accept" leaves a working copy that holds the member's own typing (typed in another tab)
+  const now4 = await get();
+  await pool.query("update playbook_working set base_version = $3, body = $4 where playbook_id = $1 and person_id = $2", [sop, att.id, now4.playbook.version, JSON.stringify({ ...now4.body, scope: "Typed in the other tab and not saved." })]);
+  const sg4 = (await pool.query("select dela_pb_suggest($1::jsonb) r", [JSON.stringify({ person_id: att.id, id: sop, kind: "ai", note: "Purpose again", proposed: { ...now4.body, purpose: "A second accepted purpose." } })])).rows[0].r;
+  assertEquals(sg4.ok, true, JSON.stringify(sg4));
+  assertEquals((await call("POST", "/playbooks/decide", att.token, { suggestion_id: sg4.suggestion_id, accept: true })).body.ok, true);
+  const now5 = await get();
+  assertEquals([now5.playbook.version, now5.working?.stale, now5.working?.same], [now4.playbook.version + 1, true, undefined], "the typing is kept, marked as written for an older version");
+  assert(now5.working.body.scope.startsWith("Typed in the other tab"), "the member's own words are still in the working copy");
+  await call("POST", "/playbooks/working/discard", att.token, { id: sop });
   await pool.query("update feature_switches set state = 'off' where key = 'document_editor_v2'");
 });
 
@@ -578,6 +614,18 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals((await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv1", audience: "Paralegal" })).body.review.runs, 1, "the same request kept twice is one run");
     assertEquals(prompts.length, sentBefore, "a repeat of the same request is answered from what was saved: the AI is not called again");
 
+    // Step 119g: the automatic review. Words that were already reviewed are answered from that review (no AI call, no
+    // new run), and the person's switch is on until they turn it off.
+    const ra = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-1", audience: "Paralegal", auto: true })).body;
+    assertEquals([ra.ok, ra.review.runs, ra.review.auto, prompts.length], [true, 1, true, sentBefore], "an automatic review of text already reviewed makes no AI call and no new run");
+    assertEquals((await call("POST", "/documents/review-auto", att.token, { on: false })).body, { ok: true, auto: false });
+    const runsOff = (await one("select count(*)::int n from doc_independent_reviews where playbook_id = '" + sop + "'")).n;
+    assertEquals([(await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv-auto-2", audience: "Someone else entirely", auto: true })).body, prompts.length, (await one("select count(*)::int n from doc_independent_reviews where playbook_id = '" + sop + "'")).n],
+      [{ ok: false, reason: "auto_off" }, sentBefore, runsOff], "with the person's switch off the server refuses an automatic review, even of words not reviewed yet: no AI call, no new run");
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.auto, false, "the switch is off for this person after they turn it off");
+    assertEquals((await call("POST", "/documents/review-auto", other.token, { on: true })).body.ok, true, "each person has their own switch");
+    assertEquals((await call("POST", "/documents/review-auto", att.token, { on: true })).body, { ok: true, auto: true });
+
     // An answer that leaves out a criterion is refused whole: nothing is kept and nothing is shown
     reviewMode = "missing_criterion";
     const bad = (await call("POST", "/documents/review", att.token, { id: sop, request_id: "rv2" })).body;
@@ -616,6 +664,17 @@ Deno.test("step 121, the independent review: sent only the document; ungrounded 
     assertEquals([r3.review.latest.status, r3.review.latest.score, r3.review.latest.audience], ["needs_essential", null, ""], "a blocker with every area sufficient is still \"needs essential information\"");
     await pool.query("update feature_switches set state = 'everyone' where key = 'independent_review_score'");
     assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.score, 100, "with the score switch on, the number worked out from the areas shows (and the status still says a blocker)");
+    // Step 119f: the words beside the score come from the setting, and an open blocking gap caps them at "Needs work"
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.band, "needs_work", "a score of 100 with a blocking gap open reads \"Needs work\"");
+    // AI review of step 119f: once the blocking gap is set aside with a reason, the words follow the number again
+    const blk = r3.review.latest.findings.filter((f: any) => f.severity === "blocking")[0];
+    assertEquals((await call("POST", "/documents/review/dismiss", att.token, { id: sop, review_id: r3.review.latest.id, finding: blk.id, reason: "The approver is named in the firm profile" })).body.ok, true);
+    assertEquals((await call("GET", "/playbooks/get?id=" + sop, att.token)).body.review.latest.band, "ready", "with the blocking gap set aside, a score of 100 reads \"Ready\"");
+    const { scoreBand } = await import("./lib/documents/reviewer.ts");
+    const bands = { ready: 90, nearly_ready: 75, needs_work: 50 };
+    assertEquals([100, 90, 89, 75, 74, 50, 49, 0].map((n) => scoreBand(n, bands, false)), ["ready", "ready", "nearly_ready", "nearly_ready", "needs_work", "needs_work", "not_ready", "not_ready"]);
+    assertEquals([scoreBand(95, bands, true), scoreBand(80, bands, true), scoreBand(40, bands, true), scoreBand(95, {}, false)], ["needs_work", "needs_work", "not_ready", null], "a blocker caps the words; with no bands set there are no words");
+    assertEquals((await pool.query("select value from settings where key = 'review.independent.bands'")).rows[0].value, bands, "the bands are a setting (migration 0331)");
     await pool.query("update feature_switches set state = 'off' where key = 'independent_review_score'");
     reviewMode = "";
 

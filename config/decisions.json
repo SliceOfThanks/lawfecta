@@ -715,6 +715,15 @@
           "source": "C-11"
         },
         {
+          "key": "gig.milestones.max",
+          "label": "Most milestones in one Flex Gig's plan",
+          "value": 8,
+          "unit": "milestones",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Milestones past this number are not saved on a gig. The milestones suggested from a document's steps are joined so they fit."
+        },
+        {
           "key": "gig.multiple_hires_default",
           "label": "Allow more than one hire per gig by default",
           "value": false,
@@ -1509,6 +1518,33 @@
           "note": "Reviews are free for firms. The tools not reviewed when the cap is reached wait for the next day."
         },
         {
+          "key": "ai.tools.find_cost_actions",
+          "label": "Dela AI actions one \"Find it for me\" uses",
+          "value": 1,
+          "unit": "actions",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Shown before every use. Charged only when Dela AI found a help site and started reading it. A member on their own AI key uses that key and no Dela AI actions."
+        },
+        {
+          "key": "ai.tools.search_max_results",
+          "label": "Most web addresses Dela AI looks at in one \"Find it for me\"",
+          "value": 5,
+          "unit": "addresses",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Only public https addresses are looked at, best match first."
+        },
+        {
+          "key": "ai.tools.search_per_day",
+          "label": "Most \"Find it for me\" searches for one firm in a day",
+          "value": 20,
+          "unit": "searches",
+          "status": "R",
+          "source": "Stacey 2026-12-12 (step 122c, \"Find it for me\")",
+          "note": "Keeps the cost known and stops a loop of searches."
+        },
+        {
           "key": "guide.ai_replies_per_day",
           "label": "Free answers a member can get from the Dela AI guide each day",
           "value": 20,
@@ -1730,6 +1766,33 @@
           "note": "A longer answer counts as one Dela AI action, so a full answer can never pass as a question."
         },
         {
+          "key": "documents.chat.memory_messages",
+          "label": "Earlier messages of a document's chat that Dela AI is given with each new message",
+          "value": 12,
+          "unit": "messages",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey",
+          "note": "More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*)."
+        },
+        {
+          "key": "ai.training.max_chars",
+          "label": "Most training text, in characters, Dela AI is sent for one answer",
+          "value": 6000,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "The Live training entries of the chat's categories are cut to this length together. State rules are sent in full after them."
+        },
+        {
+          "key": "ai.training.max_categories",
+          "label": "Most top-level categories one chat with Dela AI can use training material from",
+          "value": 2,
+          "unit": "categories",
+          "status": "R",
+          "source": "Claude 2026-12-12 (step 122b), waiting for Stacey",
+          "note": "Dela AI picks the categories from the conversation and shows them as its focus. The member can change them."
+        },
+        {
           "key": "review.independent.min_chars",
           "label": "Shortest document, in characters of its own text, that the independent review \"Can someone new follow this?\" reads",
           "value": 200,
@@ -1755,6 +1818,19 @@
           "status": "R",
           "source": "Stacey's handoff 2026-12-11 (proposed weights, to be validated before the score is shown)",
           "note": "Used only when the switch independent_review_score is on. Sufficient counts in full, partial counts half, missing or contradictory counts nothing, and a criterion that does not apply is left out."
+        },
+        {
+          "key": "review.independent.bands",
+          "label": "Words shown beside the score of the independent review: the lowest score for each",
+          "value": {
+            "ready": 90,
+            "nearly_ready": 75,
+            "needs_work": 50
+          },
+          "unit": "points",
+          "status": "C",
+          "source": "Stacey 2026-12-12 (step 119f, four bands)",
+          "note": "90 to 100 reads Ready, 75 to 89 Nearly ready, 50 to 74 Needs work, and anything lower Not ready. A blocking gap caps the words at Needs work whatever the score."
         }
       ]
     },
@@ -2071,6 +2147,69 @@
           "note": "A longer item is flagged by the quality check and blocks approval until it is shortened."
         },
         {
+          "key": "documents.time_rules.recheck_months",
+          "label": "Choices for \"Check this rule again every\" under Timing",
+          "value": [6, 12],
+          "unit": "months",
+          "status": "R",
+          "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
+          "note": "The numbers of months offered for a document's time rules. \"No reminder\" is always offered. A value that is not on this list is not saved."
+        },
+        {
+          "key": "documents.roles.max",
+          "label": "Most roles in one document",
+          "value": 20,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A document that already holds this many roles takes no more: the role picker says so and asks to remove one first."
+        },
+        {
+          "key": "documents.roles.name_max_chars",
+          "label": "Longest name of a role",
+          "value": 60,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A longer name is cut to this length when it is typed or saved, in a document and in the firm profile."
+        },
+        {
+          "key": "documents.firm_roles.max",
+          "label": "Most roles in a firm profile",
+          "value": 30,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "When the firm profile already holds this many roles, \"Save this role for the firm\" is refused with a plain line that names the number. Saving the firm profile keeps the first roles up to this number."
+        },
+        {
+          "key": "documents.time_rules.max",
+          "label": "Most time rules in one document",
+          "value": 30,
+          "unit": "time rules",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Time rules past this number are not saved."
+        },
+        {
+          "key": "documents.triggers.max",
+          "label": "Most triggers in one document",
+          "value": 20,
+          "unit": "triggers",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Triggers past this number are not saved."
+        },
+        {
+          "key": "documents.role_titles",
+          "label": "Job titles for the member categories in the role picker",
+          "value": {},
+          "unit": "",
+          "status": "O",
+          "source": "Plan of 2026-12-12 (section Y), waiting for Stacey's list",
+          "note": "A category name and the job title its role gets, for example {\"Paralegal Services\":\"Paralegal\"}. A category that is not listed keeps its own name."
+        },
+        {
           "key": "ai.credits.milestones_from_checklist",
           "label": "Dela AI actions for one \"Suggest milestones from the checklist\"",
           "value": "same_as_gig_draft",
@@ -2192,8 +2331,8 @@
           "label": "Longest promotion title, in characters",
           "value": 100,
           "unit": "characters",
-          "status": "R",
-          "source": "Claude 2026-12-11 (step 112b brief, acceleration mode)",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
           "note": ""
         },
         {
@@ -2201,8 +2340,8 @@
           "label": "Longest promotion text, in characters",
           "value": 600,
           "unit": "characters",
-          "status": "R",
-          "source": "Claude 2026-12-11 (step 112b brief, acceleration mode)",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
           "note": "About 100 words."
         },
         {
@@ -2210,8 +2349,8 @@
           "label": "Longest promotion code, in characters",
           "value": 30,
           "unit": "characters",
-          "status": "R",
-          "source": "Claude 2026-12-11 (step 112b brief, acceleration mode)",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
           "note": "Letters, numbers and dashes."
         },
         {
@@ -2219,8 +2358,8 @@
           "label": "Latest end date of a promotion, in days from today",
           "value": 365,
           "unit": "days",
-          "status": "R",
-          "source": "Claude 2026-12-11 (step 112b brief, acceleration mode)",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
           "note": "Every promotion has an end date, so none stays up forever."
         },
         {
@@ -2228,8 +2367,8 @@
           "label": "Current promotions one freelancer can have at a time",
           "value": 5,
           "unit": "promotions",
-          "status": "R",
-          "source": "Claude 2026-12-11 (step 112b brief, acceleration mode)",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)",
           "note": "Ended and removed promotions do not count."
         }
       ]
@@ -2387,6 +2526,11 @@
       "gate": "Stacey reviews it on the test site (step 109c)"
     },
     {
+      "key": "tool_web_search",
+      "label": "\"Find it for me\": Dela AI searches the web for a tool's help center and reads it (step 122c)",
+      "gate": "Stacey reads the step 122c check report first"
+    },
+    {
       "key": "library_workspace",
       "label": "The plain-language Library: cards, plain categories, \"What would you like to document?\"",
       "gate": "Stacey reviews it on computer and phone (step 8b Part B, question B10)"
@@ -2412,6 +2556,11 @@
       "gate": "Stacey checks it on the site, then opens it to everyone"
     },
     {
+      "key": "guided_document_chat",
+      "label": "Ask Dela AI beside a document remembers the conversation, works on one step or section, asks one question at a time and writes a draft to add with one click (step 119h)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
       "key": "editor_workspace",
       "label": "An open document shows an outline, Ask Dela AI beside the page, the four stages and a full screen (step 119a)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
@@ -2425,6 +2574,11 @@
       "key": "independent_review_score",
       "label": "Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers",
       "gate": "Stacey decides after the pilot"
+    },
+    {
+      "key": "dela_training",
+      "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
+      "gate": "Stacey checks it on the site, then opens it to everyone"
     }
   ]
 }

@@ -15,11 +15,11 @@ create table if not exists promotion_requests (
 alter table promotion_requests enable row level security;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('promotions.title_max', '100'::jsonb, 'Longest promotion title, in characters', 'Promotions', 'characters', 'R', 'Claude 2026-12-11 (step 112b brief, acceleration mode)', ''),
-  ('promotions.text_max', '600'::jsonb, 'Longest promotion text, in characters', 'Promotions', 'characters', 'R', 'Claude 2026-12-11 (step 112b brief, acceleration mode)', 'About 100 words.'),
-  ('promotions.code_max', '30'::jsonb, 'Longest promotion code, in characters', 'Promotions', 'characters', 'R', 'Claude 2026-12-11 (step 112b brief, acceleration mode)', 'Letters, numbers and dashes.'),
-  ('promotions.max_days', '365'::jsonb, 'Latest end date of a promotion, in days from today', 'Promotions', 'days', 'R', 'Claude 2026-12-11 (step 112b brief, acceleration mode)', 'Every promotion has an end date, so none stays up forever.'),
-  ('promotions.max_current', '5'::jsonb, 'Current promotions one freelancer can have at a time', 'Promotions', 'promotions', 'R', 'Claude 2026-12-11 (step 112b brief, acceleration mode)', 'Ended and removed promotions do not count.')
+  ('promotions.title_max', '100'::jsonb, 'Longest promotion title, in characters', 'Promotions', 'characters', 'C', 'Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)', ''),
+  ('promotions.text_max', '600'::jsonb, 'Longest promotion text, in characters', 'Promotions', 'characters', 'C', 'Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)', 'About 100 words.'),
+  ('promotions.code_max', '30'::jsonb, 'Longest promotion code, in characters', 'Promotions', 'characters', 'C', 'Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)', 'Letters, numbers and dashes.'),
+  ('promotions.max_days', '365'::jsonb, 'Latest end date of a promotion, in days from today', 'Promotions', 'days', 'C', 'Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)', 'Every promotion has an end date, so none stays up forever.'),
+  ('promotions.max_current', '5'::jsonb, 'Current promotions one freelancer can have at a time', 'Promotions', 'promotions', 'C', 'Stacey 2026-12-13 (approved; suggested by Claude in the step 112b brief)', 'Ended and removed promotions do not count.')
 on conflict (key) do nothing;
 insert into decision_log (decision_id, status, version, value, note)
 select s.key, s.status, 'step-112b', s.value, 'Starting value (step 112b, the promotion form in DELA)' from settings s

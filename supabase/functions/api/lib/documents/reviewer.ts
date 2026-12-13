@@ -4,7 +4,7 @@
 // holds the reviewer's instructions, and reads its answer strictly: a finding that points at a section that does not
 // exist, or quotes words that are not in the document, never reaches the screen.
 // Nothing here imports the firm-aware rules, the member's profile, the firm's tools, a chat or an earlier review.
-import type { DocBody } from "./model.ts";
+import { rolesOnly, type DocBody } from "./model.ts";
 
 export const RUBRIC_VERSION = "1";
 export const INSTRUCTION_VERSION = "1";
@@ -30,7 +30,9 @@ const lines = (v: unknown) => (Array.isArray(v) ? v.map((x) => plain(x)).filter(
 
 // The review packet. Every field is named here; anything not named is not sent. No owner, no author, no firm
 // profile, no member, no chat, no comments, no earlier versions, no pictures, no link addresses.
-export function buildPacket(body: DocBody, audience: string): Packet {
+export function buildPacket(body0: DocBody, audience: string): Packet {
+  // Step 119h: the reviewer reads roles only, never a person of the firm
+  const body = rolesOnly(body0);
   const b = body as unknown as Record<string, unknown>;
   const steps = Array.isArray(body.steps) ? body.steps : [];
   const excluded: string[] = [];
@@ -201,4 +203,15 @@ export function reviewScore(r: Review, weights: Record<string, unknown>): number
     sum += w * (c.assessment === "sufficient" ? 1 : c.assessment === "partial" ? 0.5 : 0);
   }
   return of > 0 ? Math.round((sum / of) * 100) : null;
+}
+
+// Step 119f: the words beside the score. Each band names the lowest score that gets it; a score under the lowest band
+// is "not_ready". With no usable bands there are no words (null). An open blocking gap never reads better than
+// "needs_work".
+export function scoreBand(score: number, bands: Record<string, unknown>, blocking: boolean): string | null {
+  const n = (k: string) => { const v = Number(bands?.[k]); return Number.isFinite(v) ? v : null; };
+  const r = n("ready"), nr = n("nearly_ready"), nw = n("needs_work");
+  if (r === null || nr === null || nw === null || !Number.isFinite(score)) return null;
+  const band = score >= r ? "ready" : score >= nr ? "nearly_ready" : score >= nw ? "needs_work" : "not_ready";
+  return blocking && (band === "ready" || band === "nearly_ready") ? "needs_work" : band;
 }
