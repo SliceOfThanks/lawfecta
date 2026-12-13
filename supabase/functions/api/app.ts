@@ -30,13 +30,13 @@ import { guideRow, guideSteps, looksLikeScribeKey, scribeCall, type ScribeCode }
 import { AiFail, chat, guessProvider, looksLikeKey, testKey, transcribe, transcribeLines, type ChatImage, type ChatMsg, type Provider } from "./lib/ai/providers.ts";
 import { plainText } from "./lib/ai/text.ts";
 import { IMAGE_SECTIONS } from "./lib/documents/images.ts";
-import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
+import { BACK_OFFICE, BUILD_FORMAT, BUILD_REMINDER, BUILD_RULES, WORKSPACE_RULES, guidanceText, NOW_REPLY, readAsk, readBuild, sideTopic, readPlan, settleBuild, steadyBuild, stepsIndex, toolsRemoved, withoutTools, wantsNow, wantsPlaybook, type PlanDoc } from "./lib/ai/ask.ts";
 import { CHECK_PROMPT, SENSITIVE_CHECK_PROMPT, clientDetails, messageLooksSensitive, patternCheck, readCheckAnswer, readSensitiveAnswer, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { CONTENT_TYPES, readText, sha256, sniff } from "./lib/files/check.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
-import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
+import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
 import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
@@ -882,9 +882,12 @@ async function aiSend(ctx: Ctx) {
     })().catch((e) => { console.error("training", String(e).slice(0, 200)); return null; }) : null;
     const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
       + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
+    // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
+    const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content) : [];
+    const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
     const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads
-      + (talk ? "\n\n" + BUILD_FORMAT : "");
+      + (talk ? "\n\n" + BUILD_FORMAT + goneNote : "");
     // The member asks for the playbook now, in a chat that is building one: Dela AI points at the button and asks
     // nothing. No AI call is made, and it uses no Dela AI action.
     const now = !!prevBuild && wantsNow(content);
@@ -929,7 +932,7 @@ async function aiSend(ctx: Ctx) {
     const steady = talk ? (now ? { ...prevBuild, offer: [] } as typeof built.build : built.build ? steadyBuild(prevBuild, built.build, allCodes) : null) : null;
     if (talk && steady && !now) asked = settleBuild(asked.text, steady, asked.ask);
     r.text = asked.text;
-    const build = steady;
+    const build = steady ? { ...steady, tools: withoutTools(steady.tools ?? [], toolsGone), ...(toolsGone.length ? { tools_removed: toolsGone } : {}) } : steady;
     // A question DELA asks to complete the playbook does not count as a DELA action (Stacey 2026-12-11: "all as
     // suggested", question 5), up to the settings per chat and per month. Writing the playbook counts as before.
     // AI review issue 50: only a short answer can be a free question (so a full answer never passes as one), and the
@@ -4812,14 +4815,69 @@ async function toolsAdd(ctx: Ctx) {
   } else {
     const t = cleanTools([{ name: ctx.body.name }], 1)[0];
     if (!t) return { ok: false, reason: "bad_request" };
-    if (t.source !== "catalog") return { ok: false, reason: "paste_its_website" };
-    tool = t;
+    if (t.source === "catalog") tool = t;
+    else {
+      // Step 122d: a tool picked from the picker's list by name: its address comes from the Team's confirmed help
+      // centers or the tech catalog, never from the member. A name on neither list still needs its website.
+      const listed = await pickListed(ctx, s.person_id, t.name);
+      if (!listed) return { ok: false, reason: "paste_its_website" };
+      const c = await pastedUrl(ctx, listed.url);
+      if (!c.ok) return c;
+      tool = { name: listed.name, url: c.url.origin + (c.url.pathname === "/" ? "" : c.url.pathname), source: "pasted" };
+    }
   }
   const w = await sensitive(ctx, s, tool.name, "public");
   if (w) return w;
   const r = await rpc<Record<string, any>>(ctx, "dela_firm_tool_add", { p_person: s.person_id, p_tool: tool, p_max: FORM_LIMITS.software_max });
   if (r?.ok && !r.duplicate && r.id) await toolReadStart(ctx, s.person_id, String(r.id), "added", "added:" + r.id).catch(() => null);
   return { ...r, view: r?.ok ? await toolsView(ctx, s.person_id) : undefined };
+}
+// ---------- Step 122d (docs/briefs/step-122d-tool-picker.md): the tool picker on the tools card of Ask Dela AI ----------
+// GET /tools/pick: the firm's own tools, then every tool DELA can list, by category: the built-in list, the tech
+// catalog (while that switch reaches the member) and the help centers the Team confirmed. Names and categories only.
+const PICK_OTHER = "Other tools", PICK_MAX = 600;
+type PickRow = { name: string; category: string; ready: boolean; url: string };
+async function pickRows(ctx: Ctx, person: string): Promise<{ load: Record<string, any>; rows: Map<string, PickRow> } | null> {
+  const load = await rpc<Record<string, any>>(ctx, "dela_tool_pick_list", { p_person: person });
+  if (!load?.ok || load.on !== true) return null;
+  const rows = new Map<string, PickRow>();
+  for (const name of TECH_TOOLS) rows.set(name.toLowerCase(), { name, category: toolCategory(name) || PICK_OTHER, ready: false, url: "" });
+  for (const c of (load.catalog ?? []) as Array<Record<string, any>>) {
+    const name = str(c.name, 60).trim(), site = str(c.website, 500).trim();
+    if (!name || rows.size >= PICK_MAX) continue;
+    const had = rows.get(name.toLowerCase());
+    rows.set(name.toLowerCase(), { name: had?.name ?? name, category: str(c.category, 60).trim() || had?.category || PICK_OTHER, ready: false, url: site.startsWith("https://") ? site : "" });
+  }
+  for (const r of (load.ready ?? []) as Array<Record<string, any>>) {
+    const name = str(r.name, 60).trim(), help = str(r.help_url, 500).trim();
+    if (!name) continue;
+    const had = rows.get(name.toLowerCase());
+    if (!had && rows.size >= PICK_MAX) continue;
+    rows.set(name.toLowerCase(), { name: had?.name ?? name, category: had?.category ?? PICK_OTHER, ready: true, url: had?.url || help });
+  }
+  return { load, rows };
+}
+// A name the picker lists that is not on the built-in list, with the address DELA holds for it
+async function pickListed(ctx: Ctx, person: string, name: string): Promise<{ name: string; url: string } | null> {
+  const p = await pickRows(ctx, person);
+  const r = p?.rows.get(name.trim().toLowerCase());
+  return r && r.url ? { name: r.name, url: r.url } : null;
+}
+async function toolsPick(ctx: Ctx) {
+  const s = await attorney(ctx);
+  const p = await pickRows(ctx, s.person_id);
+  if (!p) return { ok: true, on: false, firm: [], groups: [] };
+  const firm = ((p.load.firm ?? []) as Array<Record<string, any>>).map((t) => ({ name: String(t.name), read_state: String(t.read_state ?? "") }));
+  const mine = new Set(firm.map((t) => t.name.toLowerCase()));
+  const by = new Map<string, Array<{ name: string; ready: boolean }>>();
+  for (const r of p.rows.values()) {
+    if (mine.has(r.name.toLowerCase())) continue;
+    if (!by.has(r.category)) by.set(r.category, []);
+    by.get(r.category)!.push({ name: r.name, ready: r.ready });
+  }
+  const groups = [...by.entries()].map(([category, tools]) => ({ category, tools: tools.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1) }))
+    .sort((a, b) => a.category === PICK_OTHER ? 1 : b.category === PICK_OTHER ? -1 : a.category.toLowerCase() < b.category.toLowerCase() ? -1 : 1);
+  return { ok: true, on: true, can_edit: p.load.can_edit === true, firm, groups };
 }
 async function toolsRemove(ctx: Ctx) {
   const s = await attorney(ctx);
@@ -11581,6 +11639,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /tools/add": return json(ctx, await toolsAdd(ctx));
       case "POST /tools/remove": return json(ctx, await toolsRemove(ctx));
       case "GET /ai/focus": return json(ctx, await aiFocus(ctx));
+      case "GET /tools/pick": return json(ctx, await toolsPick(ctx));
       case "GET /tools/find/quote": return json(ctx, await toolsFindQuote(ctx));
       case "POST /tools/find": return json(ctx, await toolsFind(ctx));
       case "GET /setup": { const s = await memberSide(ctx); return json(ctx, await rpc(ctx, "dela_setup_state", { p_person: s.person_id, p_side: s.side })); }

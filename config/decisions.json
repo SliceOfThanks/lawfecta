@@ -2481,6 +2481,11 @@
       "gate": "Stacey reads the step 122c check report first"
     },
     {
+      "key": "tool_picker",
+      "label": "Ask Dela AI: pick the tools for a playbook from the firm's tools and the tool list, search, \"Add tool\" (step 122d)",
+      "gate": "Stacey says who gets it (step 122d)"
+    },
+    {
       "key": "library_workspace",
       "label": "The plain-language Library: cards, plain categories, \"What would you like to document?\"",
       "gate": "Stacey reviews it on computer and phone (step 8b Part B, question B10)"

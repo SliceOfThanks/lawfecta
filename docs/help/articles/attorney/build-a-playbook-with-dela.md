@@ -3,7 +3,7 @@ slug: build-a-playbook-with-dela
 title: Build a playbook with Dela AI, one question at a time
 audience: attorney
 wave: 18
-revised: 24, 40
+revised: 24, 40, 41
 kind: article
 switch: dela_conversation
 screen: delegate
@@ -26,7 +26,7 @@ A conversation in Ask Dela AI. You describe a task your firm does. Dela AI first
 2. In the message box in the middle of the page, type the task you want written down. For example: "I want a playbook for how we close a matter." Click **Send**.
 3. Read Dela AI's answer. It says what it understood and ends with one question. The card **Dela AI's question** under the answer repeats the question and shows suggested answers. Click one to put it in the message box, or type your own, then click **Send**. Every question also offers **Not sure**, **Skip for now**, **Not applicable** and **Show me an example**.
 4. When the work happens on a screen, Dela AI offers ways to show it under **Show Dela AI instead of typing**: **Record my screen**, **Upload screenshots**, **Import from Scribe**, **Talk**, or **Paste a tool's help link**. Use one, or keep typing.
-5. When you name a tool Dela AI has no help pages for, the card **Your tools' help pages** shows under the answer. Paste the link to the tool's help center and click **Read this link**. If you do not have the link, click **Find it for me**: Dela AI searches the web for the tool's help center and reads it. The button says how many Dela AI actions it uses before you click.
+5. When you name a tool Dela AI has no help pages for, a card shows under the answer. Its name starts with **Add the tech tools you use for this** and ends with the kind of document, for example "playbook" or "workflow". Paste the link to the tool's help center and click **Read this link**. If you do not have the link, click **Find it for me**: Dela AI searches the web for the tool's help center and reads it. The button says how many Dela AI actions it uses before you click. Click **Hide** at the top right of the card to fold it to one line, and **Show** to open it again. Where the card has a search box, you can also choose your tools yourself: type a name in the box and click a match, or pick one from the list under it, where your firm's tools come first. For a tool that is not listed, type its name and click **Add tool**. A tool you choose is put in the message box as a sentence; nothing is sent until you click **Send**.
 6. Look at the card **Your playbook so far** at the right of the page. It shows from Dela AI's first answer on. Each part says "Dela AI has this" or "Not yet". A part that does not fit your task says "Does not apply". Under the title the card says what you are doing, for example "Writing down how your firm does it today". **Focus** names the kind of work Dela AI is concentrating on; click **Change** next to it to pick another and click **Use this focus**. **Rules to keep in mind** lists each rule as "Confirmed by you" or "Attorney to verify". **Still to confirm** lists what Dela AI does not know yet.
 7. Click **Generate playbook now** whenever you are ready. The button is under Dela AI's newest answer and at the bottom of the card. Dela AI writes the playbook and opens the draft in your Library. This takes about a minute.
 

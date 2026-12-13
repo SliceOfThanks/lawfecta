@@ -437,6 +437,77 @@ Deno.test("a find that never ended is closed and its reserved action given back"
   assertEquals((await rpc("dela_tool_find_finish", { p_find: st.find_id, p_state: "found", p_result: { ok: true }, p_charged: 1 })).duplicate, true, "a finished find is finished once");
 });
 
+// ---------- Step 122d: the tool picker (docs/briefs/step-122d-tool-picker.md) ----------
+Deno.test("step 122d: the tool picker lists the firm's tools, then the tool list by category; a listed tool is added by its name", async () => {
+  const was = Object.fromEntries((await pool.query("select key, state from feature_switches where key in ('tool_picker', 'tech_catalog')")).rows.map((r: Record<string, string>) => [r.key, r.state]));
+  assertEquals(was.tool_picker, "off", "the switch starts off");
+  const READY = "PickReady " + RUN, CAT = "PickCat " + RUN, PAUSED = "PickPaused " + RUN;
+  await pool.query("insert into tool_help_sources (name, help_url, state, proposed_by) values ($1, 'https://support.casetool.example/hc', 'confirmed', 'team')", [READY]);
+  // The catalog: use the active version, or make one for this test
+  let version = (await one("select id from tech_catalog_versions where state = 'active'"))?.id as string | undefined;
+  const made = !version;
+  if (!version) version = (await one("insert into tech_catalog_versions (uploaded_by, file_name, sha256, row_count, state) values ($1, 'pick.csv', $2, 2, 'active') returning id", [att.id, "pick" + RUN])).id;
+  const row = (id: string, name: string, status: string) => pool.query("insert into tech_catalog_tools (version_id, tool_id, name, category, status, data) values ($1, $2, $3, 'Court deadlines', $4, $5)",
+    [version, id, name, status, JSON.stringify({ tool_id: id, name, category: "Court deadlines", website: "https://www.docketly.example/", status })]);
+  await row("pickcat-" + RUN, CAT, "active");
+  await row("pickpaused-" + RUN, PAUSED, "paused");
+  try {
+    // Off: nothing is listed, and a name that is not on the built-in list still needs its website
+    await pool.query("update feature_switches set state = 'everyone' where key = 'tech_catalog'");
+    const off = (await call("GET", "/tools/pick", att.token)).body;
+    assertEquals([off.ok, off.on, off.groups.length, off.firm.length], [true, false, 0, 0], JSON.stringify(off));
+    assertEquals((await call("POST", "/tools/add", att.token, { name: READY })).body.reason, "paste_its_website");
+    await pool.query("update feature_switches set state = 'everyone' where key = 'tool_picker'");
+    // A freelancer gets nothing
+    const f = await call("GET", "/tools/pick", fl.token);
+    assert(f.status !== 200 || f.body.ok !== true, JSON.stringify(f.body));
+    // On: the firm's own tools first, then the list by category, "Other tools" last
+    const v = (await call("GET", "/tools/pick", att.token)).body;
+    assertEquals([v.ok, v.on, v.can_edit], [true, true, true], JSON.stringify(v).slice(0, 300));
+    const mine = (await call("GET", "/tools", att.token)).body.tools.map((t: Record<string, any>) => t.name).sort();
+    assertEquals(v.firm.map((t: Record<string, any>) => t.name).sort(), mine);
+    assert(mine.length > 0, "the firm has tools from the finds above");
+    const cats = v.groups.map((g: Record<string, any>) => g.category) as string[];
+    assertEquals(cats.at(-1), "Other tools");
+    assert(cats.includes("Practice management") && cats.includes("Court deadlines"), cats.join(","));
+    const all = v.groups.flatMap((g: Record<string, any>) => g.tools.map((t: Record<string, any>) => ({ ...t, category: g.category }))) as Array<Record<string, any>>;
+    const at = (n: string) => all.find((t) => t.name === n);
+    assertEquals([at("Clio")?.category, at("Clio")?.ready], ["Practice management", false]);
+    assertEquals([at(READY)?.category, at(READY)?.ready], ["Other tools", true]);
+    assertEquals([at(CAT)?.category, at(CAT)?.ready], ["Court deadlines", false]);
+    assertEquals(at(PAUSED), undefined, "a paused catalog tool is not listed");
+    assert(!all.some((t) => mine.includes(t.name)), "a tool the firm has is listed once, under the firm's tools");
+    assert(!JSON.stringify(v).includes("https://"), "names and categories only: no address leaves the server");
+    // Without the catalog switch the catalog tool is gone and the rest stays
+    await pool.query("update feature_switches set state = 'off' where key = 'tech_catalog'");
+    const noCat = JSON.stringify((await call("GET", "/tools/pick", att.token)).body);
+    assert(!noCat.includes(CAT) && noCat.includes(READY));
+    assertEquals((await call("POST", "/tools/add", att.token, { name: CAT })).body.reason, "paste_its_website");
+    await pool.query("update feature_switches set state = 'everyone' where key = 'tech_catalog'");
+    // A listed tool is added by name: the address is the one DELA holds, never one from the member
+    const u0 = await used(att);
+    const a = (await call("POST", "/tools/add", att.token, { name: READY.toLowerCase() })).body;
+    assertEquals([a.ok, byName(a.view, READY)?.url], [true, "https://support.casetool.example/hc"], JSON.stringify(a).slice(0, 300));
+    assertEquals((await call("POST", "/tools/add", att.token, { name: READY })).body.duplicate, true);
+    const c = (await call("POST", "/tools/add", att.token, { name: CAT })).body;
+    assertEquals([c.ok, byName(c.view, CAT)?.url], [true, "https://www.docketly.example"], JSON.stringify(c).slice(0, 300));
+    assertEquals(await used(att), u0, "picking a tool uses no Dela AI action");
+    // Now they are the firm's tools, so they moved to the firm's group
+    const v2 = (await call("GET", "/tools/pick", att.token)).body;
+    assert(v2.firm.some((t: Record<string, any>) => t.name === READY) && v2.firm.some((t: Record<string, any>) => t.name === CAT));
+    assert(!v2.groups.some((g: Record<string, any>) => g.tools.some((t: Record<string, any>) => t.name === READY || t.name === CAT)));
+    // A name on no list, and a member who may not change the firm's tools
+    assertEquals((await call("POST", "/tools/add", att.token, { name: "Nobody Knows This Tool " + RUN })).body.reason, "paste_its_website");
+  } finally {
+    await pool.query("delete from firm_tool_reads where tool_id in (select id from firm_tools where name in ($1, $2))", [READY, CAT]);
+    await pool.query("delete from firm_tools where name in ($1, $2)", [READY, CAT]);
+    await pool.query("delete from tool_help_sources where name = $1", [READY]);
+    await pool.query("delete from tech_catalog_tools where tool_id in ($1, $2)", ["pickcat-" + RUN, "pickpaused-" + RUN]);
+    if (made) await pool.query("delete from tech_catalog_versions where id = $1", [version]);
+    for (const [k, st] of Object.entries(was)) await pool.query("update feature_switches set state = $1 where key = $2", [st, k]);
+  }
+});
+
 Deno.test("teardown", async () => {
   for (const [k, v] of Object.entries(before)) await pool.query("update feature_switches set state = $1 where key = $2", [v, k]);
   for (const [k, v] of Object.entries(settingsBefore)) await pool.query("update settings set value = $2 where key = $1", [k, JSON.stringify(v)]);
