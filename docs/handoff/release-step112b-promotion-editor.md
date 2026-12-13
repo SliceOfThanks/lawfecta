@@ -1,6 +1,6 @@
 # Release hand-off: promotions added, changed and removed inside Dela AI, version step 112b
 
-Written 2026-12-12. This document lists every change to make in the outside knowledge base
+Written 2026-12-12, released 2026-12-13. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in DELA.
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.
@@ -10,7 +10,7 @@ Categories and sections are named exactly as the help articles in this project n
 - Version: step 112b
 - Where: Live (www.lawfecta.co)
 - For: freelancers and agency owners (the freelancer side)
-- Switch: "Your promotions on the Profile and the Promotions tab" (fl_promotions), on "Access list" at release (the test accounts and the Lawfecta Team). Members get it when the Lawfecta Team sets it to Everyone.
+- Switch: "Your promotions on the Profile and the Promotions tab" (fl_promotions), set to "Everyone" at release on 2026-12-13 (Stacey: "release to everyone"). All freelancers and agencies get it.
 - In short: The "Your promotions" card at the bottom of the Profile page has an "Add a promotion" button that opens a form in Dela AI (Title, What attorneys get, Code (optional), End date), and a list "My promotions" with "Edit" and "Remove". The profile's Promotions tab has the same buttons while the member edits their profile. Nothing opens the website's member pages. This replaces the website buttons of step 112 (hand-off docs/handoff/release-step112-promotions.md): if that hand-off's article was already added to the outside knowledge base, revise it as below; if not, add the article with the full text in section 4.
 - Page: Profile (https://www.lawfecta.co/dela?tab=profile), card "Your promotions" at the bottom of the "Public profile" tab
 

@@ -23,9 +23,9 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-12 · Version step 112b · Add, change and remove promotions inside Dela AI
+## 2026-12-13 · Version step 112b · Add, change and remove promotions inside Dela AI
 For: freelancers and agencies
-Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+Where: Live (www.lawfecta.co), on for everyone.
 
 Summary: You now write your promotions in Dela AI itself. A short form takes the title, the offer, an optional code and the end date, and Dela AI puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave Dela AI, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
 
