@@ -37,7 +37,9 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "32": ROOT / "supabase" / "migrations" / "0345_help_review_setting_names.sql",
          "40": ROOT / "supabase" / "migrations" / "0370_help_step_122.sql",
          # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
-         "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql"}
+         "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
+         # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
+         "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

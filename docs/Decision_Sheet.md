@@ -411,3 +411,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The independent review "Can someone new follow this?": an AI that knows nothing about the firm reads a document and lists what a new person could not follow (step 121) | Stacey checks it on the site, then opens it to everyone |
 | Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |
 | Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |
+| Library: a workflow's "Start and end points" lists what starts it ("Starts when", including another document being finished), "Finished when" and "Next after this is done", and the links show on both documents (step 126) | Stacey checks it on the site with the Lawfecta Team, then opens it to everyone |

@@ -279,6 +279,10 @@ function rulesFromOld(timing: string, r: Rule | null, id = ""): TimeRule[] {
   return readTimeRules([{ id, do: timing, source: { name: r?.name ?? "", link: r?.link ?? "" } }]);
 }
 const triggersFromOld = (trigger: string, id = ""): Trigger[] => (trigger ? readTriggers([{ id, kind: "event", text: trigger }]) : []);
+// Step 126: a Workflow's "Starts when" is a list of triggers too, as an SOP's "Trigger" is (something happens, or another
+// document or one of its steps is done). The list's sentence is kept in the older field every export, check and AI
+// reads: "start_point" on a Workflow, "trigger" on every other type.
+export const triggerField = (type: DocType): "trigger" | "start_point" => (type === "workflow" ? "start_point" : "trigger");
 
 export function normalizeDoc(raw: unknown): DocBody {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
@@ -328,7 +332,8 @@ export function normalizeDoc(raw: unknown): DocBody {
     purpose: s(b.purpose, 800), scope: s(b.scope, 1500), trigger, roles, before_you_start: list(b.before_you_start), steps,
     decisions, timing, timing_rule,
     // Step 119h: a list that is there is read as it is (an empty one too); a document without one reads the older field
-    role_categories: cats, triggers: Array.isArray(b.triggers) ? readTriggers(b.triggers) : triggersFromOld(trigger),
+    // Step 126: a Workflow saved before then has an empty list beside its "Starts when" words: the words are its trigger
+    role_categories: cats, triggers: Array.isArray(b.triggers) && (type !== "workflow" || b.triggers.length) ? readTriggers(b.triggers) : triggersFromOld(type === "workflow" ? s(b.start_point, 600) : trigger),
     time_rules: Array.isArray(b.time_rules) ? readTimeRules(b.time_rules) : b.no_deadlines === true ? [] : rulesFromOld(timing, timing_rule),
     no_deadlines: b.no_deadlines === true, time_rules_recheck_months: Number.isInteger(months) && months > 0 && months <= 120 ? months : null,
     ...(ownerP ? { owner_person: ownerP } : {}), ...(reviewerP ? { quality_reviewer_person: reviewerP } : {}),
@@ -949,7 +954,7 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
       told = true;
       return [{ id: g.id, kind: "event", text: OTHER_DOC_TRIGGER, doc: "", step: "", title: "", code: "", step_no: null, step_text: "" }];
     });
-    db.trigger = oldTrigger(db);
+    db[triggerField(db.type)] = oldTrigger(db); // a Workflow's "Starts when" words name no document of the firm either
   }
   if (!nos) return db;
   const part = gigPart(db, nos);
@@ -1003,7 +1008,10 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
     out.push({ title: "Done when", paras: [b.done_when + (b.saved_in ? " Saved in: " + b.saved_in + "." : "")] }, { title: "Related links", items: links });
   } else if (b.type === "workflow") {
     out.push({ title: "Name and process owner", paras: [b.title + (b.process_owner_role ? ". Process owner: " + b.process_owner_role + "." : "")] });
-    out.push({ title: "Start and end points", items: ["Starts when: " + (b.start_point || "Not set"), "Finished when: " + (b.end_point || "Not set")] });
+    // Step 126: more than one trigger, each on its own line; the documents that come next, by name
+    const nexts = b.related_links.filter((l) => l.kind === "next").map((l) => l.label + (l.url ? " (" + l.url + ")" : ""));
+    out.push({ title: "Start and end points", items: [...(b.triggers.length > 1 ? b.triggers.map((g) => "Starts when: " + triggerSentence(g)).filter((x) => x.length > 13) : ["Starts when: " + (b.start_point || "Not set")]),
+      "Finished when: " + (b.end_point || "Not set"), ...(nexts.length ? ["Next after this is done: " + nexts.join("; ")] : [])] });
     if ((b.section_images.chart ?? []).length) out.push({ title: "Swimlane chart", images: b.section_images.chart });
     out.push({ title: "Stages", table: { head: ["#", "Stage", "Lane (role)", "What happens"], rows: b.steps.map((st, i) => [String(i + 1), st.stage || "Stage " + (i + 1), st.role, stripMarks(st.text).replaceAll("\n", " ") + (st.attorney_decides ? " ATTORNEY DECIDES." : "")]) } });
     const withImg = b.steps.map((st, i) => ({ st, i })).filter((x) => x.st.images.length);
@@ -1426,16 +1434,17 @@ export function syncOldFields(before: DocBody | null, body0: DocBody, raw?: unkn
     else if (before && before.no_deadlines && body.timing === NO_DEADLINES_TEXT) body.timing = ""; // "No deadlines apply" was unticked
     else body.time_rules = rulesFromOld(body.timing, body.timing_rule);
   }
-  // Trigger
+  // Trigger (a Workflow's "Starts when", step 126)
+  const F = triggerField(body.type);
   const trigSame = !!before && j(before.triggers) === j(body.triggers);
-  const trigNew = !!before && before.trigger !== body.trigger;
+  const trigNew = !!before && before[F] !== body[F];
   if (trigSame && trigNew && (body.triggers.length === 0 || (body.triggers.length === 1 && body.triggers[0].kind === "event"))) {
-    body.triggers = triggersFromOld(body.trigger, body.triggers[0]?.id ?? "");
+    body.triggers = triggersFromOld(body[F], body.triggers[0]?.id ?? "");
   } else {
-    if (trigSame && trigNew) kept.push("Trigger");
-    if (body.triggers.length) body.trigger = oldTrigger(body);
-    else if (before && before.triggers.length) body.trigger = "";
-    else body.triggers = triggersFromOld(body.trigger);
+    if (trigSame && trigNew) kept.push(F === "start_point" ? "Starts when" : "Trigger");
+    if (body.triggers.length) body[F] = oldTrigger(body);
+    else if (before && before.triggers.length) body[F] = "";
+    else body.triggers = triggersFromOld(body[F]);
   }
   // Related links
   if (before) {
@@ -1476,7 +1485,7 @@ export function withoutMirrors<T extends DocBody>(b: T): T {
   const out = { ...b } as Record<string, unknown>;
   const noId = (l: Array<{ id: string }>) => JSON.stringify(l.map((x) => ({ ...x, id: "" })));
   if (!b.no_deadlines && noId(b.time_rules ?? []) === noId(rulesFromOld(b.timing, b.timing_rule))) delete out.time_rules;
-  if (noId(b.triggers ?? []) === noId(triggersFromOld(b.trigger))) delete out.triggers;
+  if (noId(b.triggers ?? []) === noId(triggersFromOld(b[triggerField(b.type)]))) delete out.triggers;
   return out as T;
 }
 

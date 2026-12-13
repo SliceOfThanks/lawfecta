@@ -2534,6 +2534,11 @@
       "key": "dela_training",
       "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "workflow_links",
+      "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
+      "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
     }
   ]
 }

@@ -322,3 +322,113 @@ Deno.test("step 72: a step says where it comes from; code never trusts a label o
   assert(RULES.includes('"proposed": it is your own suggestion') && RULES.includes("a step nobody stated is \"proposed\""), "Dela AI is told to label its own suggestions as such");
   assertEquals(gigPrereqs(doc, [2, 3]).map((x) => x.no), [1]);
 });
+
+// Step 126: a Workflow's "Starts when" is a list of triggers, as an SOP's "Trigger" is. The sentence stays in start_point.
+const DOC126 = "7d0c2a4e-1b3f-4c5d-8e9f-0a1b2c3d4e5f";
+const docTrig126 = { kind: "document", doc: DOC126, title: "Intake checklist", code: "INT-01" };
+const wf126 = (extra: Record<string, unknown> = {}) => ({ type: "workflow", title: "Inquiry to consult", owner_role: "Attorney", process_owner_role: "Attorney", end_point: "Consult booked", roles,
+  steps: [{ stage: "Inquiry", text: "Answer the inquiry.", raci: { Paralegal: "R", Attorney: "A" } }], ...extra });
+
+Deno.test("step 126: a Workflow saved before step 126 reads its Starts when words as one trigger", async () => {
+  const { triggerField } = await import("./lib/documents/model.ts");
+  assertEquals([triggerField("workflow"), triggerField("sop"), triggerField("playbook")], ["start_point", "trigger", "trigger"]);
+  const old = normalizeDoc(wf126({ start_point: "An inquiry", triggers: [] }));
+  assertEquals(old.triggers.map((g) => [g.kind, g.text]), [["event", "An inquiry"]], "an empty list beside the words: the words are the trigger");
+  assertEquals(normalizeDoc(wf126({ start_point: "An inquiry" })).triggers.map((g) => g.text), ["An inquiry"], "no list at all reads the same");
+  assertEquals(normalizeDoc(wf126({ start_point: "", triggers: [] })).triggers, [], "no words and no list: no trigger");
+  assertEquals(old.start_point, "An inquiry");
+});
+
+Deno.test("step 126: on a Workflow the triggers and the Starts when words stay the same on every save", async () => {
+  const { syncOldFields } = await import("./lib/documents/model.ts");
+  const save = (before: DocBody | null, raw: Record<string, unknown>) => syncOldFields(before, normalizeDoc(raw), raw);
+  const first = save(null, wf126({ start_point: "An inquiry", triggers: [] })).body;
+  assertEquals(first.triggers.map((g) => g.text), ["An inquiry"]);
+  // A document trigger added beside the event: both, joined by "; or "
+  let r = save(first, { ...first, triggers: [...first.triggers, docTrig126] });
+  assertEquals([r.body.start_point, r.kept], ["An inquiry; or Intake checklist (INT-01) is completed.", []]);
+  assertEquals(r.body.triggers.map((g) => g.kind), ["event", "document"]);
+  // Only the document trigger: its sentence
+  r = save(first, { ...first, triggers: [docTrig126] });
+  assertEquals([r.body.start_point, r.body.trigger], ["Intake checklist (INT-01) is completed.", ""], "the Workflow's words go in Starts when, never in Trigger");
+  const withDoc = r.body;
+  // Every trigger taken out: the words go too
+  r = syncOldFields(withDoc, { ...withDoc, triggers: [] });
+  assertEquals([r.body.start_point, r.body.triggers], ["", []]);
+  r = save(withDoc, { ...withDoc, triggers: [], start_point: "" });
+  assertEquals([r.body.start_point, r.body.triggers], ["", []], "from the browser: an empty list and no words");
+  // Only the words changed, with one plain trigger: the trigger is rebuilt from the words and keeps its id
+  r = save(first, { ...first, start_point: "A call comes in" });
+  assertEquals([r.body.triggers.map((g) => [g.kind, g.text]), r.body.triggers[0].id, r.kept], [[["event", "A call comes in"]], first.triggers[0].id, []]);
+  assertEquals(r.body.start_point, "A call comes in");
+  // Only the words changed while a document trigger is there: the list stays, the words are written from it again
+  r = save(withDoc, { ...withDoc, start_point: "Something else" });
+  assertEquals([r.body.start_point, r.body.triggers.map((g) => g.doc), r.kept], ["Intake checklist (INT-01) is completed.", [DOC126], ["Starts when"]]);
+});
+
+Deno.test("step 126: an SOP's Trigger works as before, and its start_point is never touched", async () => {
+  const { syncOldFields } = await import("./lib/documents/model.ts");
+  const raw0 = { ...goodSop(), start_point: "Left alone" };
+  const first = syncOldFields(null, normalizeDoc(raw0), raw0).body;
+  assertEquals([first.trigger, first.triggers.map((g) => g.text), first.start_point], ["A prospective client asks for a consult.", ["A prospective client asks for a consult."], "Left alone"]);
+  const raw1 = { ...first, triggers: [...first.triggers, docTrig126] };
+  let r = syncOldFields(first, normalizeDoc(raw1), raw1);
+  assertEquals([r.body.trigger, r.body.start_point, r.kept], ["A prospective client asks for a consult.; or Intake checklist (INT-01) is completed.", "Left alone", []]);
+  const raw2 = { ...r.body, trigger: "Free words" };
+  r = syncOldFields(r.body, normalizeDoc(raw2), raw2);
+  assertEquals([r.body.trigger, r.body.start_point, r.kept], ["A prospective client asks for a consult.; or Intake checklist (INT-01) is completed.", "Left alone", ["Trigger"]]);
+  const raw3 = { ...first, trigger: "A call comes in" };
+  r = syncOldFields(first, normalizeDoc(raw3), raw3);
+  assertEquals([r.body.triggers.map((g) => g.text), r.body.start_point], [["A call comes in"], "Left alone"]);
+  const raw4 = { ...first, triggers: [] };
+  r = syncOldFields(first, normalizeDoc(raw4), raw4);
+  assertEquals([r.body.trigger, r.body.triggers], ["", []], "an SOP's empty list is read as it is");
+});
+
+Deno.test("step 126: a freelancer's copy of a Workflow names no document of the firm in Starts when", async () => {
+  const { freelancerCopy, syncOldFields, OTHER_DOC_TRIGGER } = await import("./lib/documents/model.ts");
+  const raw = wf126({ triggers: [{ kind: "event", text: "An inquiry" }, docTrig126] });
+  const wf = syncOldFields(null, normalizeDoc(raw), raw).body;
+  assert(wf.start_point.includes("Intake checklist (INT-01)"), "the firm's own copy names the document");
+  const fc = freelancerCopy(wf, null);
+  assert(fc.start_point.includes(OTHER_DOC_TRIGGER), fc.start_point);
+  assert(!fc.start_point.includes("Intake checklist") && !fc.start_point.includes("INT-01"), fc.start_point);
+  assertEquals(fc.start_point, "An inquiry; or " + OTHER_DOC_TRIGGER);
+  const md = docToMarkdown(fc, META);
+  assert(!md.includes("Intake checklist") && !md.includes(DOC126), "nor does the file made from it");
+  // Only a document trigger: the plain words alone
+  const raw2 = wf126({ triggers: [docTrig126] });
+  assertEquals(freelancerCopy(syncOldFields(null, normalizeDoc(raw2), raw2).body, null).start_point, OTHER_DOC_TRIGGER);
+});
+
+Deno.test("step 126: what the AI reads leaves out a Workflow's trigger list that only repeats Starts when", async () => {
+  const { withoutMirrors } = await import("./lib/documents/model.ts");
+  const plain = normalizeDoc(wf126({ start_point: "An inquiry", triggers: [{ id: "gabc", kind: "event", text: "An inquiry" }] }));
+  assertEquals("triggers" in withoutMirrors(plain), false, "a list that says what the words say is left out");
+  const more = normalizeDoc(wf126({ start_point: "Intake checklist (INT-01) is completed.", triggers: [docTrig126] }));
+  assertEquals(withoutMirrors(more).triggers?.map((g) => g.doc), [DOC126], "a list that holds more goes along");
+  // An SOP still compares with its Trigger words
+  const sop = normalizeDoc({ ...goodSop(), start_point: "Unrelated" });
+  assertEquals("triggers" in withoutMirrors(sop), false);
+});
+
+Deno.test("step 126: a Workflow's export has one Starts when line per trigger and names what comes next", async () => {
+  const { syncOldFields } = await import("./lib/documents/model.ts");
+  const raw = wf126({ triggers: [{ kind: "event", text: "An inquiry" }, docTrig126],
+    related_links: [{ label: "Send the engagement letter", url: "ENG-01", kind: "next" }, { label: "Fee schedule", url: "", kind: "with" }, { label: "Book the consult", url: "", kind: "next" }] });
+  const wf = syncOldFields(null, normalizeDoc(raw), raw).body;
+  const md = docToMarkdown(wf, META);
+  assert(md.includes("Starts when: An inquiry\n"), md);
+  assert(md.includes("Starts when: Intake checklist (INT-01) is completed."), md);
+  assert(!md.includes("Starts when: An inquiry; or"), "two triggers: two lines, not one joined sentence");
+  assert(md.includes("Next after this is done: Send the engagement letter (ENG-01); Book the consult"), md);
+  assert(!/Next after this is done:[^\n]*Fee schedule/.test(md), "a document used with it is not next");
+  const xml = strFromU8(unzipSync(docToDocx(wf, META))["word/document.xml"]);
+  assert(xml.includes("Next after this is done") && xml.includes("Starts when: Intake checklist (INT-01) is completed."), "Word too");
+  // One trigger and nothing next: one line from the words, no "Next" line
+  const one = normalizeDoc(wf126({ start_point: "An inquiry", triggers: [] }));
+  const md1 = docToMarkdown(one, META);
+  assertEquals(md1.split("Starts when:").length - 1, 1);
+  assert(md1.includes("Starts when: An inquiry") && !md1.includes("Next after this is done"), md1);
+  assert(docToMarkdown(normalizeDoc(wf126({})), META).includes("Starts when: Not set"));
+});
