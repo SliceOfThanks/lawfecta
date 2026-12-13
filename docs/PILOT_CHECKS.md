@@ -457,7 +457,7 @@ How to read the "State" column:
 | HL-1 | On a real iPhone (Safari) and a real Android phone (Chrome), on a document page: choose words in "Purpose" with a finger, then tap "B", "I", "U" and "Highlight" then "Yellow", "Pink", "Green" and "No highlight" in the formatting bar. Each tap changes the chosen words, and the words stay chosen | Stacey on her own phone, as the owner, at https://www.lawfecta.co/dela?tab=library on any draft document | Not yet | Owner's report of 2026-12-13 ("on mobile I cannot highlight to bold, italic"). Tested with Chromium's touch emulation only (tests/pw/doc-highlight-test.js); no real phone and no Safari was used |
 | 119h-1 | Members (not staff) open a document and get the new page: header in three rows, the stage banner, "Ask Dela AI" with "Chat", "AI review", "Checklist", "Delegate", and the guiding chat answers | A member opens a draft at https://www.lawfecta.co/dela?tab=library and reports; switches went to everyone 2026-12-13 | Seen with the test attorney (not staff): the new page shows. A real member has not reported yet | Stacey 2026-12-13 |
 
-## Step 122: Dela AI guides the playbook conversation (built 2026-12-12, not released: waiting for Stacey's OK)
+## Step 122: Dela AI guides the playbook conversation (live 2026-12-13, code 0c176a49; waiting for Stacey's one ChatGPT check)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|

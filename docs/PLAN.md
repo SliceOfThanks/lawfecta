@@ -2,7 +2,10 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-12, evening, second chat): step 122 built and tested, NOT released (waiting for Stacey's OK)
+## Newest (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
+Testing: Stacey's one ChatGPT check, docs/tests/step-122-chatgpt-prompt.md (owner login). dela_training and tool_web_search are "staff"; they open to members after her check.
+Next work from the AI review (issue 77): make the search's limits settings (help pages checked, seconds, candidates, provider search turns and output size); word the daily cap as "in 24 hours"; mark a find settled only after the charge is finished; tests for "Still to confirm" and "Rules to keep in mind" reaching the draft, a search that finds nothing against a broken search, a focus dropped in a new chat, the reviewer role on the training page, RLS on tool_finds; confirm the category refresh never deletes a category that has training.
+What was built (2026-12-12):
 Built on branch claude/optimistic-gates-qwk1zg: the question card with the question and four fixed answers; the new interview rules; the card's "Focus", "Rules to keep in mind" and "Still to confirm"; the admin page "Dela AI training" (category training and state rules, switch dela_training); "Find it for me" with a real web search and its cost on the button (switch tool_web_search). Brief docs/briefs/step-122-dela-ai-guided-conversation.md.
 Waiting on Stacey: her OK to release (she asked that nothing be released, not even to the Lawfecta Team, until she says so). Then one ChatGPT check for the whole step.
 Needs work after release: the team writes the first training entries and state rules (none are seeded); the real AI and the real web search are unproven (docs/PILOT_CHECKS.md, 122-1 to 122-7).
