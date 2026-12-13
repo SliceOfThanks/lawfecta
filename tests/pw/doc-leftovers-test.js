@@ -107,7 +107,7 @@ const shot = async (page, sel, name) => {
 const ink = (page, sel) => inShadow(page, (r, q) => { const e = r.querySelector(q); if (!e) return null; const c = getComputedStyle(e); return { color: c.color, bg: c.backgroundColor }; }, sel);
 const light = (rgb) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(rgb || ""); return m ? (Number(m[1]) + Number(m[2]) + Number(m[3])) / 3 : -1; };
 
-const ATT = 4630, RD = 4631, OTHER = 4632;
+const ATT = 4670, RD = 4671, OTHER = 4672;
 const GAP_MENU = "[Add the menu path in your system]", GAP_WHERE = "[Add where the file is archived]", GAP_WHO = "[Add who signs off]", GAP_BOX = "[Add the mailbox name]";
 const STEP = (id, text, extra = {}) => ({ id, text, role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" }, basis: "said", ...extra });
 const BODY = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owner_role: "Attorney", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" },
