@@ -2397,11 +2397,16 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const maxParts = Math.max(Math.round(Number(await setting(ctx, "documents.chat.max_parts", "4")) || 1), 1);
   const alsoMax = Math.max(Math.round(Number(await setting(ctx, "documents.chat.also_max", "3")) || 0), 0);
   const loose = at.kind === "document" || at.kind === "finding" || at.kind === "check";
+  // Fix (AI review of step 125, payments 3): a draft puts a chat picture on a step only while the step has room under
+  // the same setting as a picture added by hand
+  const perStep = Math.max(Math.round(Number(await setting(ctx, "documents.images.per_step", "3")) || 0), 0);
+  // Fix (AI review of step 125, payments 4): a message with pictures is never a free question unless the setting says so
+  const picturesFree = pics.length === 0 || String(await setting(ctx, "documents.chat.pictures_free", "false")) === "true";
   const read = (text: string): GuideTurn => {
     const g = readGuide(text);
     const reply = plainText(g.reply);
     if (g.kind === "draft" && g.draft && canEdit) {
-      const built = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow, pictures, loose, maxParts });
+      const built = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow, pictures, loose, maxParts, perStep });
       // "refused": Dela AI wrote a draft and it cannot be used (it changes nothing, names no part, adds a step nobody asked for)
       return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built, also: readAlso(db, g.also, built.patch, alsoMax) }
         : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true, why: built.why, raw: g.draft };
@@ -2430,12 +2435,19 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   // A refused draft (it changes nothing, names no part, or adds what nobody asked for) never uses a Dela AI action.
   // While free questions are left it is counted as one of them, like a short question; with none left it is still free.
   const claimFree = async () => await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
-  // Step 125: the one more try after a refused draft never claims a second free question for the same message
-  let repairing = false;
+  // Step 125: the one more try after a refused draft never claims a second free question for the same message.
+  // Fix (AI review of step 125, payments 2): the first try that is sent back is never counted either; a free question
+  // is counted only for the refusal the member sees, once, after the one more try (see below).
+  let repairing = false, deferred = false;
   const freeOne = async (text: string) => {
     const t = settle(text);
-    if (t.kind === "answer") { if (t.refused !== true) return false; if (!repairing) await claimFree(); return true; }
+    if (t.kind === "answer") {
+      if (t.refused !== true) return false;
+      if (repairing || (t.why && REPAIR_WHY.includes(t.why))) { deferred = true; return true; }
+      await claimFree(); return true;
+    }
     if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
+    if (!picturesFree) return false;
     if ((t.reply + " " + t.question.text).length > maxChars) return false;
     return await claimFree();
   };
@@ -2459,6 +2471,8 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     repairing = false;
     if (again.ok) { const t2 = settle(again.text); if (!(t2.kind === "answer" && t2.refused)) { out = again; turn = t2; } }
   }
+  // The member sees a refusal: that one message is counted as one free question, like a short question
+  if (deferred && turn.kind === "answer" && turn.refused) await claimFree();
   let card: Card | null = null;
   if (turn.kind === "draft") {
     const b = turn.built;
@@ -2520,7 +2534,31 @@ async function pbChatClear(ctx: Ctx) {
   if (!await guidedOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
   const org = await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }).catch(() => null);
   if (!org || !await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }).catch(() => null) || !await guideSideOk(ctx, s, org)) return json(ctx, { ok: false, reason: "not_found" });
-  return json(ctx, await rpc(ctx, "dela_doc_chat_clear", { p_person: s.person_id, p_id: id }));
+  // Fix (AI review of step 125, data 1): the pictures of the chat go with it, unless a step uses one
+  const past = await rpc<Record<string, any>>(ctx, "dela_doc_chat_get", { p_person: s.person_id, p_id: id, p_limit: 1000 }).catch(() => null);
+  const ids = [...new Set(((past?.messages ?? []) as GuideMsg[]).flatMap((m) => (Array.isArray(m.meta?.images) ? m.meta.images.map((x: Record<string, string>) => uuid(x?.id)) : [])).filter(Boolean) as string[])];
+  const r = await rpc<Record<string, any>>(ctx, "dela_doc_chat_clear", { p_person: s.person_id, p_id: id });
+  if (r?.ok && ids.length) await chatPicturesDrop(ctx, s.person_id, id, ids);
+  return json(ctx, r);
+}
+
+// Step 125, fix (AI review, data 1): a picture added for the chat and not kept is removed for good, file and all
+async function chatPicturesDrop(ctx: Ctx, person: string, playbook: string, ids: string[]): Promise<number> {
+  const d = await rpc<Record<string, any>>(ctx, "dela_doc_chat_pictures_drop", { p_person: person, p_playbook: playbook, p_ids: ids }).catch(() => null);
+  const paths = (Array.isArray(d?.paths) ? d!.paths : []) as string[];
+  if (paths.length) await storageOf(ctx).remove(paths).catch((e) => console.error("chat_picture_remove", String(e).slice(0, 120)));
+  return Number(d?.dropped) || 0;
+}
+
+// "x" on a picture above the message box, or a picture the client information check held: it is not kept
+async function pbChatPicturesDrop(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.playbook_id));
+  const ids = [...new Set((Array.isArray(ctx.body.image_ids) ? ctx.body.image_ids : []).map((x: unknown) => uuid(x)).filter(Boolean) as string[])].slice(0, 20);
+  if (!ids.length) return json(ctx, { ok: false, reason: "bad_request" });
+  const org = await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }).catch(() => null);
+  if (!org || !await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }).catch(() => null)) return json(ctx, { ok: false, reason: "not_found" });
+  return json(ctx, { ok: true, dropped: await chatPicturesDrop(ctx, s.person_id, id, ids) });
 }
 
 // A draft and the document it belongs to, for the member who was given the draft. The right to edit is read now.
@@ -11879,6 +11917,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /playbooks/chat/apply": return await pbChatApply(ctx);
       case "POST /playbooks/chat/undo": return await pbChatUndo(ctx);
       case "POST /playbooks/chat/clear": return await pbChatClear(ctx);
+      case "POST /playbooks/chat/pictures/drop": return await pbChatPicturesDrop(ctx);
       case "POST /playbooks/decide": return await pbDecide(ctx);
       case "POST /playbooks/comment": return await pbComment(ctx);
       case "POST /playbooks/export": return await pbExport(ctx);
