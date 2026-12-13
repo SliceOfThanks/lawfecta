@@ -409,6 +409,21 @@ Deno.test("the firm's searches in a day are capped; a member who may not change 
   await pool.query("update org_members set member_role = 'owner' where org_id = $1 and person_id = $2", [org, cap.id]);
 });
 
+Deno.test("step 122 fix: two finds for one tool from two tabs (different requests) search once and charge once", async () => {
+  const u0 = await used(att), s0 = searches.length;
+  const [a, b] = await Promise.all([find(att, "Docketly Two", "tab-1"), find(att, "Docketly Two", "tab-2")]);
+  assertEquals([a.ok, b.ok].filter(Boolean).length, 1, JSON.stringify([a, b]));
+  assertEquals((a.ok ? b : a).reason, "in_progress", JSON.stringify([a, b]));
+  assertEquals([await used(att), searches.length], [u0 + 1, s0 + 1], "one search and one action for the two tabs");
+  assertEquals(Number((await one("select coalesce(sum(charged), 0) n from tool_finds where org_id = (select org_id from tool_finds where request_id = 'tab-1' limit 1) and lower(name) = 'docketly two'")).n), 1);
+  // A find already running for this tool, seen by a later click: refused before any search, nothing reserved
+  const st = await rpc("dela_tool_find_start", { p_person: att.id, p_request: "tab-3", p_name: "Waiting Tool", p_max: 30 });
+  const late = await find(att, "WAITING TOOL", "tab-4");
+  assertEquals([late.ok, late.reason, await used(att), searches.length], [false, "in_progress", u0 + 1, s0 + 1], JSON.stringify(late));
+  await rpc("dela_tool_find_finish", { p_find: st.find_id, p_state: "failed", p_result: { ok: false, reason: "search_failed" }, p_charged: 0 });
+  await worker();
+});
+
 Deno.test("a find that never ended is closed and its reserved action given back", async () => {
   const u0 = await used(att);
   const st = await rpc("dela_tool_find_start", { p_person: att.id, p_request: "stuck-1", p_name: "Stuck Tool", p_max: 30 });

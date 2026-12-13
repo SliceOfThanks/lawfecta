@@ -4933,6 +4933,13 @@ async function toolsFind(ctx: Ctx) {
     // The reading is started as paid for by this find, so its note uses no more Dela AI actions
     const rd = await toolReadStart(ctx, s.person_id, String(add.id), "find", "find:" + findId);
     if (!rd?.ok || !rd.read_id) return await back("failed", String(rd?.reason ?? "read_failed"));
+    // A reading this find did not start (another find or "Read this link" got there first): the actions go back, nothing is charged
+    if (rd.duplicate) {
+      settled = true;
+      await finishRun(ctx, route, k.reservation, false, "already_reading");
+      await usage({ ...spent, credits: 0, ok: true });
+      return await end("found", { ok: true, tool_id: add.id, help_url: help, read_id: rd.read_id, state: "reading", charged: 0, source: src });
+    }
     settled = true;
     await finishRun(ctx, route, k.reservation, true, "");
     const charged = src === "lawfecta" ? cost : 0;

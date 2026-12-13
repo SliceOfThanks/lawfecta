@@ -113,6 +113,10 @@ begin
   end if;
   c := dela_tool_find_check(p_person, v_name, p_max);
   if not (c->>'ok')::boolean then return c; end if;
+  -- One running find per firm and tool: a second click from a reloaded page or another tab (a new request) waits for the first
+  if exists (select 1 from tool_finds where org_id = v_org and lower(name) = lower(v_name) and state = 'started' and created_at > clock_timestamp() - interval '3 minutes') then
+    return jsonb_build_object('ok', false, 'reason', 'in_progress');
+  end if;
   insert into tool_finds (org_id, person_id, request_id, name) values (v_org, p_person, v_req, v_name) returning id into v_id;
   return jsonb_build_object('ok', true, 'find_id', v_id);
 end $$;
