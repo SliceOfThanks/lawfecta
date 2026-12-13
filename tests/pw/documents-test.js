@@ -414,8 +414,9 @@ async function makeMember(bd, side, plan) {
       const step1 = dela(p).getByRole("textbox", { name: "Step 1", exact: true });
       const was1 = await step1.innerText(), was2 = await dela(p).getByRole("textbox", { name: "Step 2", exact: true }).innerText();
       await step1.fill(was1.trim() + " Use the full legal name.");
-      st = await sr(p, `const c = r.querySelector(".dp-step"); return { fields: c.querySelectorAll("input, select").length - c.querySelectorAll("input[type=file]").length, tags: [...c.querySelectorAll(".dp-tag")].map((x) => x.textContent) }`);
-      ok(st.fields === 0 && st.tags.length >= 1, "a step shows its text and small tags, with no boxes open: " + JSON.stringify(st.tags));
+      st = await sr(p, `const c = r.querySelector(".dp-step"); return { fields: c.querySelectorAll("input, select").length - c.querySelectorAll("input[type=file]").length, tags: [...c.querySelectorAll(".dp-tag, .dp-facts-b")].map((x) => x.textContent.trim()) }`);
+      // Step 125: role, system and the rest fold into one "Step info (N)" toggle
+      ok(st.fields === 0 && st.tags.some((t) => /^. Step info \(\d+\)$/.test(t)), "a step shows its text and one folded \"Step info\" toggle, with no boxes open: " + JSON.stringify(st.tags));
       await dela(p).getByRole("button", { name: "Details of step 1" }).click();
       await dela(p).getByLabel("System for step 1").fill("Clio Manage");
       // Step 102: an SOP step says what it hands on, too (check 44)
