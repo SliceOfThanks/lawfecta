@@ -2495,7 +2495,10 @@ async function pbChatGet(ctx: Ctx) {
   // lawfecta_key: this chat runs on Lawfecta's key, so writing a change uses the member's Dela AI actions. On the
   // member's own AI key it is false and the page says nothing about actions.
   const onLawfecta = await guideOnLawfecta(ctx, s);
+  // Step 125: "Add a picture" in the chat, behind its switch, and how many pictures one message may hold
+  const pictures = dela_rank(role ?? "") >= 3 && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "doc_chat_pictures", p_person: s.person_id }).catch(() => false) === true;
   return json(ctx, { ok: true, guided: true, chat_id: past.chat_id ?? null, messages, can_edit: dela_rank(role ?? "") >= 3, lawfecta_key: onLawfecta,
+    pictures, pictures_max: pictures ? Math.max(Math.round(Number(await setting(ctx, "documents.chat.images_per_message", "3")) || 0), 0) : 0,
     questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null, onLawfecta) : null });
 }
 

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-55432} PGUSER=${PGUSER:-postgres}
-DB=dela_test
+DB=${PGDATABASE:-dela_test}
 psql -q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 psql -q -d $DB -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
