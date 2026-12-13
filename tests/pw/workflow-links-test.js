@@ -168,7 +168,7 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     // ---------- The other side ----------
     await reopen(B);
     f = await flow(p);
-    ok(f.after.length === 1 && f.after[0].doc === A.id && f.after[0].text === "Comes after " + A.title + " " + A.code + " Draft Set in " + A.title, "the next workflow says it comes after this one, and where that was set: " + JSON.stringify(f.after));
+    ok(f.after.length === 1 && f.after[0].doc === A.id && f.after[0].text === "Comes after Workflow " + A.title + " " + A.code + " Draft Set in " + A.title, "the next workflow says it comes after this one, and where that was set: " + JSON.stringify(f.after));
     ok(f.chain === A.title + " → then " + B.title && !f.triggers.some((g) => g.kind === "document"), "its chain line starts with the first workflow, and it gets no trigger of its own: " + f.chain);
     await reopen(C, "#dp-related");
     const starts = await inShadow(p, (r) => { const x = r.querySelector("#dl-starts"); return x ? x.innerText.replace(/\s+/g, " ").trim() : ""; });
@@ -179,7 +179,7 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     await reopen(A);
     f = await flow(p);
     const th = f.next.filter((x) => x.theirs);
-    ok(th.length === 1 && th[0].doc === D.id && th[0].text === D.title + " " + D.code + " Draft starts when this is done Set in " + D.title && !th[0].remove, "a workflow whose trigger is this one shows under \"Next after this is done\", read only: " + JSON.stringify(th));
+    ok(th.length === 1 && th[0].doc === D.id && th[0].text === "Workflow " + D.title + " " + D.code + " Draft starts when this is done Set in " + D.title && !th[0].remove, "a workflow whose trigger is this one shows under \"Next after this is done\", read only: " + JSON.stringify(th));
     ok(f.chain === C.title + " → then " + A.title + " → then " + B.title + ", " + D.title, "the chain line names both next documents: " + f.chain);
 
     // ---------- Remove asks first ----------
