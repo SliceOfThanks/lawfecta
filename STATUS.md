@@ -7,6 +7,11 @@ What still has to be seen working for real during the pilot: docs/PILOT_CHECKS.m
 The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Stacey 2026-11-04: beta users start after Steps 4 to 6 are built and tested; meetings stay on Vectera.
 
 
+## Fix, 2026-12-13: the profile form opened in two tabs (step 116). NOT released; branch claude/dazzling-feynman-3knhr0 on top of claude/kind-hawking-94js0v
+- The flaky profile test (about one failure in three) was a real fault: the second of two forms opened at the same moment could answer the old words and the old version after a website edit. Fixed in supabase/functions/api/app.ts (listingPull compares the version read with the snapshot to the profile's version and answers with what is saved now). No migration, no switch, no help article change.
+- Test: profiles_test.ts forces the order that went wrong (fails before, passes after). Local: dbtest, then Deno profiles 27, 20 runs in a row on a new database each time, all passed.
+- To do: include it in the next api release.
+
 ## Step 119f, 2026-12-12: the simple document page. LIVE as b2361dd0 (api 230, health ok). Switches unchanged: dela_conversation, editor_workspace, independent_review, independent_review_score on "staff" (Lawfecta Team only)
 - WARNING FOR EVERY CHAT: the project is at jsDelivr's size limit. jsDelivr refuses a commit over 50 MB ("Package size exceeded the configured limit of 50 MB", answer 403), and then the api function cannot be deployed. 77f86cb0 (51.46 MB) was refused; b2361dd0 (49.96 MB) is served. Add no pictures or large files to the project until a clean-up is done (largest: docs/images 12.9 MB, exports/helpcrunch 11 MB, docs/handoff 4.1 MB). Check with: git ls-tree -r -l HEAD | awk '{s+=$4} END {print s}'.
 - Released 2026-12-12 from branch claude/kind-hawking-94js0v on top of c3ae6e21. Migrations 0331 (setting review.independent.bands, Stacey's four bands) and 0332 (help wave 28: editor-workspace and independent-review-score revised). GitHub Tests passed on b2361dd0 (run 48993443021). Local on the same code (77f86cb0): dbtest, Deno ai_files 17, playbooks 36, documents 18, client_details 11, browser playbooks 239.

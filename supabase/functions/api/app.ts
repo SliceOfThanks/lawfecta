@@ -4074,6 +4074,17 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   const st = await rpc<Record<string, any>>(ctx, "dela_profile_sync_state", { p_person: s.person_id, p_side: s.side });
   // A save on its way to the page, or one that failed, wins: the page is read again after it arrives
   if (!st?.exists || st.bd_state === "waiting" || st.bd_state === "failed") return same;
+  // What is saved now, with its version (for a form that read the profile just before someone else changed it)
+  const savedNow = async () => {
+    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
+    if (!again?.ok) return null;
+    r.version = again.version; r.missing = again.missing; r.score = again.score;
+    return { body: normalizeProfile(again.body), pulled: [] as string[] };
+  };
+  // The profile was saved between this form's two reads (the form open in two tabs): the words this form holds are
+  // old, and compared with what the other tab just remembered of the page they would look unchanged. Answer with
+  // what is saved now; the tab that saved it already took the website's edit.
+  if (Number(st.version) !== Number(r.version)) return (await savedNow()) ?? same;
   const map = await twoWayMap(ctx, s.person_id, s.side, (await rpc<BdMap>(ctx, "dela_setting", { p_key: "bd.profile_map" }).catch(() => null)) ?? {});
   const now = await listingNow(ctx, s.bd_member_id, map, s.side);
   if (!now) return same;
@@ -4113,8 +4124,8 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
   const u = await rpc<Record<string, any>>(ctx, "dela_profile_listing_pull", { p_person: s.person_id, p_side: s.side, p_version: r.version, p_changes: picked, p_snapshot: now, p_missing: rd.missing, p_score: rd.score }).catch(() => null);
   if (u && !u.ok && u.reason === "changed") {
     // Opened twice at the same moment (two tabs): answer with what is saved now, so this page has the right version
-    const again = await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null);
-    if (again?.ok) { r.version = again.version; r.missing = again.missing; r.score = again.score; return { body: normalizeProfile(again.body), pulled: [] }; }
+    const saved = await savedNow();
+    if (saved) return saved;
   }
   if (!u?.ok || !u.changed) return same;
   r.version = u.version; r.missing = rd.missing; r.score = rd.score;
