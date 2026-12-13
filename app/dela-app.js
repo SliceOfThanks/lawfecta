@@ -9208,11 +9208,20 @@
     return box;
   }
 
+  // One status change at a time. A second click while the first is still on its way does nothing: before this, two
+  // clicks on "Approve" with unsaved changes sent the same save twice, and the page then said that someone else had
+  // saved a newer version (tests/pw/doc-gaps-test.js).
+  var statusBusy = false;
   function status(action, done) {
-    dpThen(function () {
-      api.post("/playbooks/status", { id: lib.pb.playbook.id, action: action }).then(okOr).then(function () { D.toast(app, done); lib.doc = dpOn() ? null : lib.doc; if (dpOn()) lib.dp = null; openPlaybook(lib.pb.playbook.id); })
-        .catch(function (e) { if (action === "approve" && e && e.reason === "needs_area" && lib2On()) lib2NeedsArea(); else if (action === "approve" && e && e.reason === "checklist_not_approved" && ckOn()) ckNotApproved(e.checklist_id); else pbFail(e); });
-    });
+    if (statusBusy) return;
+    statusBusy = true;
+    var go = function () {
+      return api.post("/playbooks/status", { id: lib.pb.playbook.id, action: action }).then(okOr).then(function () { statusBusy = false; D.toast(app, done); lib.doc = dpOn() ? null : lib.doc; if (dpOn()) lib.dp = null; openPlaybook(lib.pb.playbook.id); })
+        .catch(function (e) { statusBusy = false; if (action === "approve" && e && e.reason === "needs_area" && lib2On()) lib2NeedsArea(); else if (action === "approve" && e && e.reason === "checklist_not_approved" && ckOn()) ckNotApproved(e.checklist_id); else pbFail(e); });
+    };
+    // What was typed is saved first, so the status change reads the saved version
+    if (!dpDirty()) { go(); return; }
+    dpCommit("").then(go).catch(function (e) { statusBusy = false; pbFail(e); });
   }
 
   function questionsCard() {
@@ -22364,11 +22373,13 @@
   // under the stage steps both read this, so their buttons follow one rule and run one code path.
   function docMoves(P, ck) {
     var open = P.status === "draft" || P.status === "in_review";
-    return { blocked: ck.blocking > 0, nf: (ck.items || []).filter(function (it) { return it.status === "blocking"; }).length || ck.blocking || 0, open: open,
+    var mv = { blocked: ck.blocking > 0, nf: (ck.items || []).filter(function (it) { return it.status === "blocking"; }).length || ck.blocking || 0, open: open,
       imgDue: !!(lib.pb.images_due && lib.pb.images_due.due && (lib.pb.images_due.ids || []).length),
       send: can(3) && P.status === "draft", approve: canApprove() && open,
-      doSend: function () { status("submit", "Sent to the author and the administrator for review"); },
-      doApprove: function () { status("approve", "Approved"); } };
+      // While a button is off its action does nothing, however the click arrived (the server refuses it too)
+      doSend: function () { if (mv.blocked) return; status("submit", "Sent to the author and the administrator for review"); },
+      doApprove: function () { if (mv.blocked || mv.imgDue) return; status("approve", "Approved"); } };
+    return mv;
   }
   function qualityTab(P, d, ck, edit) {
     var items = ck.items || [], fixes = items.filter(function (it) { return it.status === "blocking"; }), sugg = items.filter(function (it) { return it.status === "attention"; }), passed = items.filter(function (it) { return it.status === "pass"; });
@@ -22505,12 +22516,14 @@
   // Step 119h (Y): what the "Roles" pills do to a document, in the browser. Pure functions on the document body. They
   // give exactly what roleUses / renameRole / removeRole in supabase/functions/api/lib/documents/model.ts give for a
   // body the server sent (checked in supabase/functions/api/doc_roles_browser_test.ts).
-  // The most roles a document holds and the longest a role's name can be: the same as ROLES_CEILING in
-  // lib/documents/model.ts. Used only until the server's own number (max_roles of /documents/role-categories) is known.
-  var ROLE_CEILING = { roles: 20, chars: 60 };
+  // The most roles a document holds and the longest a role's name can be. Both are settings (documents.roles.max and
+  // documents.roles.name_max_chars): the server sends them with an open document and with /documents/role-categories
+  // (max_roles, max_role_chars), and roleLimitsSeen puts them here. 0: not told yet, so nothing is cut or refused in
+  // the browser; the server applies the limit when the document is saved.
+  var ROLE_CEILING = { roles: 0, chars: 0 };
   var ROLE_FNS = (function () {
     var LETTERS = ["R", "A", "C", "I"], RESERVED = "attorney_only";
-    function clean(v) { return String(v === null || v === undefined ? "" : v).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/\s+/g, " ").trim().slice(0, ROLE_CEILING.chars).trim(); }
+    function clean(v) { return String(v === null || v === undefined ? "" : v).replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/\s+/g, " ").trim().slice(0, ROLE_CEILING.chars || undefined).trim(); }
     function cell(v) { var u = String(v || "").toUpperCase(); return LETTERS.filter(function (l) { return u.indexOf(l) >= 0; }).join(","); }
     function at(l, f) { var out = []; (l || []).forEach(function (x, i) { if (f(x)) out.push(i + 1); }); return out; }
     function uses(b, role) {
@@ -22558,12 +22571,19 @@
     return { clean: clean, uses: uses, rename: rename, remove: remove };
   })();
   // ---- role helpers: end ----
-  var roleCatsP = null, roleMaxSeen = 0;
+  var roleCatsP = null;
+  // The server's numbers, from an answer that carries them (the open document, or the role categories)
+  function roleLimitsSeen(r) {
+    if (r && Number(r.max_roles) > 0) ROLE_CEILING.roles = Number(r.max_roles);
+    if (r && Number(r.max_role_chars) > 0) ROLE_CEILING.chars = Number(r.max_role_chars);
+  }
   function roleCatsLoad() {
-    if (!roleCatsP) roleCatsP = api.get("/documents/role-categories").then(function (r) { if (r && Number(r.max_roles)) roleMaxSeen = Number(r.max_roles); return r && r.ok ? r : { ok: false, tops: [], max_roles: r && r.max_roles }; }).catch(function () { roleCatsP = null; return { ok: false, tops: [] }; });
+    if (!roleCatsP) roleCatsP = api.get("/documents/role-categories").then(function (r) { roleLimitsSeen(r); return r && r.ok ? r : { ok: false, tops: [], max_roles: r && r.max_roles }; }).catch(function () { roleCatsP = null; return { ok: false, tops: [] }; });
     return roleCatsP;
   }
-  function roleMax(cats) { return (cats && Number(cats.max_roles)) || roleMaxSeen || ROLE_CEILING.roles; }
+  function roleMax(cats) { roleLimitsSeen(lib.pb); return (cats && Number(cats.max_roles)) || ROLE_CEILING.roles || Infinity; }
+  // The longest role name for a typing box, once the server said it (left out until then)
+  function roleChars() { roleLimitsSeen(lib.pb); return ROLE_CEILING.chars ? String(ROLE_CEILING.chars) : null; }
   function roleFullLine(max) { return "This document has " + max + " roles, the most a document can hold. Remove one before you add another."; }
   function roleHas(d, name) { var low = String(name).toLowerCase(); return (d.roles || []).filter(function (r) { return r.toLowerCase() === low; })[0] || ""; }
   // The firm's people, for firms with a team (the document read says so). A name is shown only here, inside the firm:
@@ -22595,7 +22615,7 @@
     var tell = function (t) { say.textContent = t; say.hidden = !t; };
     var search = h("input", { type: "search", class: "role-search", "aria-label": "Search roles", placeholder: "Search roles, for example paralegal", autocomplete: "off" });
     var body = h("div", { class: "role-add-b" }, h("p", { class: "small muted", text: "Loading the roles..." }));
-    var own = h("input", { class: "role-own", "aria-label": "Type your own role", maxlength: String(ROLE_CEILING.chars), placeholder: "For example Associate attorney", autocomplete: "off" });
+    var own = h("input", { class: "role-own", "aria-label": "Type your own role", maxlength: roleChars(), placeholder: "For example Associate attorney", autocomplete: "off" });
     var ownAdd = h("button", { class: "blue small", type: "button" }, "Add");
     var keep = null, keepRow = null;
     if (roleFirmCan()) {
@@ -22775,7 +22795,7 @@
     };
     function rename(pill, r) {
       shut();
-      var nameB = pill.querySelector(".role-name"), box = h("input", { class: "role-rename", "aria-label": "New name for the role " + r, value: r, maxlength: String(ROLE_CEILING.chars) }), over = false;
+      var nameB = pill.querySelector(".role-name"), box = h("input", { class: "role-rename", "aria-label": "New name for the role " + r, value: r, maxlength: roleChars() }), over = false;
       var back = function () { over = true; if (box.parentNode) pill.replaceChild(nameB, box); D.clear(under); };
       var go = function () {
         if (over) return;

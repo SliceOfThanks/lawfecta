@@ -125,6 +125,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Length of the extension | 14 days | Confirmed | C-11 | |
 | Reminders before an extended gig closes (days before) | 4, 1 | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: 1A section 15 | |
 | Days proposals stay actionable after a gig closes | 7 days | Confirmed | C-11 | |
+| Most milestones in one Flex Gig's plan. Milestones past this number are not saved on a gig. The milestones suggested from a document's steps are joined so they fit. | 8 milestones | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
 | Allow more than one hire per gig by default | No | Confirmed | Stacey 2026-11-10 (undecided numbers answers); was: C-11 | |
 
 ## 6. Milestones, review and recurring work
@@ -333,6 +334,11 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Most items in one checklist. A checklist with more items cannot be approved. Dela AI keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Longest checklist item. A longer item is flagged by the quality check and blocks approval until it is shortened. | 200 characters | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Choices for "Check this rule again every" under Timing. The numbers of months offered for a document's time rules. "No reminder" is always offered. A value that is not on this list is not saved. | 6, 12 | Suggested | Plan of 2026-12-12 (section W), waiting for Stacey's yes | |
+| Most roles in one document. A document that already holds this many roles takes no more: the role picker says so and asks to remove one first. | 20 roles | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Longest name of a role. A longer name is cut to this length when it is typed or saved, in a document and in the firm profile. | 60 characters | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most roles in a firm profile. When the firm profile already holds this many roles, "Save this role for the firm" is refused with a plain line that names the number. Saving the firm profile keeps the first roles up to this number. | 30 roles | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most time rules in one document. Time rules past this number are not saved. | 30 time rules | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
+| Most triggers in one document. Triggers past this number are not saved. | 20 triggers | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
 | Job titles for the member categories in the role picker. A category name and the job title its role gets, for example {"Paralegal Services":"Paralegal"}. A category that is not listed keeps its own name. | {} | Open | Plan of 2026-12-12 (section Y), waiting for Stacey's list | |
 | Dela AI actions for one "Suggest milestones from the checklist". same_as_gig_draft means it costs what the gig draft costs (ai.credits.chat), read when it runs. A number here replaces it. Lawfecta's key only; nothing is counted on the member's own key. | same as gig draft | Confirmed | Stacey 2026-12-08 (step 109c brief, question 10: the same as drafting milestones today) | |
 | Suggestions in one "What am I missing?" answer. Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8. | 5 suggestions | Confirmed | Stacey 2026-12-11 | |

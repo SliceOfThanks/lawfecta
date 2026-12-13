@@ -38,8 +38,20 @@ export const DEFAULT_ROLES: Array<{ name: string; kind: RoleKind }> = [
   { name: "Attorney", kind: "attorney" }, { name: "Supervising attorney", kind: "attorney" }, { name: "Paralegal", kind: "staff" }, { name: "Legal assistant", kind: "staff" },
   { name: "Intake specialist", kind: "staff" }, { name: "Billing/bookkeeper", kind: "staff" }, { name: "Office manager", kind: "staff" }, { name: "Outsourced freelancer", kind: "freelancer" },
 ];
-// The most roles one document holds, and the longest role name (as before step 119h; read here by the role picker too)
-export const ROLES_CEILING = { roles: 20, chars: 60 };
+// The limits a document is held to: the most roles one document holds, the longest role name, and the most time
+// rules and triggers. They are settings (documents.roles.max, documents.roles.name_max_chars,
+// documents.time_rules.max, documents.triggers.max), never numbers typed here: the api reads them at the start of
+// every request and hands them over with setDocLimits. A limit that was never handed over, or that is missing in
+// Settings, is not applied (the api then refuses to save documents, see app.ts), so no number is made up here.
+export type DocLimits = { roles: number; role_chars: number; time_rules: number; triggers: number };
+const NO_LIMITS: DocLimits = { roles: Infinity, role_chars: Infinity, time_rules: Infinity, triggers: Infinity };
+let LIMITS: DocLimits = { ...NO_LIMITS };
+const limitOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : Infinity);
+export function setDocLimits(l: Partial<Record<keyof DocLimits, unknown>> | null | undefined): DocLimits {
+  LIMITS = { roles: limitOf(l?.roles), role_chars: limitOf(l?.role_chars), time_rules: limitOf(l?.time_rules), triggers: limitOf(l?.triggers) };
+  return LIMITS;
+}
+export const docLimits = (): DocLimits => LIMITS;
 export const SOLO_ROLES = ["Attorney", "Outsourced freelancer"];
 export const SYSTEM_GROUPS: Array<[string, string]> = [["practice_management", "Practice management"], ["document_management", "Document management"], ["calendaring", "Calendaring"],
   ["billing", "Billing"], ["e_signature", "E-signature"], ["phone_intake", "Phone and intake"], ["other", "Other"]];
@@ -158,6 +170,8 @@ export const sectionNames = (type: DocType) => (SECTIONS[type] ?? []).filter((x)
 // No em or en dashes anywhere (writing rule), trimmed and length-limited
 export const tidy = (t: string) => t.replace(/\s*[—–]\s*/g, ", ").replace(/,\s*,/g, ",").replace(/[ \t]+/g, " ").trim();
 const s = (v: unknown, max = 3000) => cleanMarks(tidy(typeof v === "string" ? v.slice(0, max * 2) : typeof v === "number" ? String(v) : "")).slice(0, max);
+// A role's name, cut at the setting documents.roles.name_max_chars
+const rn = (v: unknown) => s(v, LIMITS.role_chars);
 const list = (v: unknown, max = 60, len = 1000): string[] => {
   if (typeof v === "string") v = v.split("\n");
   return Array.isArray(v) ? v.map((x) => s(typeof x === "object" && x ? (x as any).text ?? (x as any).name ?? "" : x, len)).map((x) => x.replace(/^\s*(?:[-•]\s+|\*\s+|\d{1,3}[.)]\s*)+/, "").trim()).filter(Boolean).slice(0, max) : [];
@@ -191,7 +205,7 @@ export function readItems(v: unknown): ChecklistItem[] {
     while (!id || seen.has(id)) id = newItemId();
     seen.add(id);
     const named = typeof o.role === "string" ? o.role.trim() : "";
-    const role = named === ATTORNEY_ONLY || o.attorney_only === true ? ATTORNEY_ONLY : s(named, 60);
+    const role = named === ATTORNEY_ONLY || o.attorney_only === true ? ATTORNEY_ONLY : rn(named);
     out.push({ id, text, required: o.required !== false, role });
   }
   return out;
@@ -232,15 +246,15 @@ function readUses(v: unknown): StepUses | null {
   return doc ? { doc, title: stripMarks(s(typeof v === "string" ? "" : (v as any)?.title, 200)) } : null;
 }
 function readTimeRules(v: unknown[]): TimeRule[] {
-  const out = v.slice(0, 30).map((x: any): TimeRule => {
+  const out = v.slice(0, LIMITS.time_rules).map((x: any): TimeRule => {
     const o = x && typeof x === "object" ? x : {};
     const a = o.after && typeof o.after === "object" ? o.after : { kind: "text", text: typeof o.after === "string" ? o.after : "" };
     const kind = a.kind === "step" && ANY_ID.test(String(a.step ?? "")) ? "step" : a.kind === "trigger" ? "trigger" : "text";
     const unit: TimeUnit | "" = TIME_UNITS.includes(o.unit) ? o.unit : "";
     const n = Number(o.amount);
-    const person = s(o.who, 60) ? personRef(o.who_person) : "";
+    const person = rn(o.who) ? personRef(o.who_person) : "";
     return { id: typeof o.id === "string" ? o.id : "", after: { kind, text: kind === "text" ? s(a.text, 300) : "", step: kind === "step" ? String(a.step) : "" },
-      amount: unit && unit !== "same_day" && Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 10000) : null, unit, do: s(o.do, 1200), who: s(o.who, 60), hard: o.hard === true,
+      amount: unit && unit !== "same_day" && Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 10000) : null, unit, do: s(o.do, 1200), who: rn(o.who), hard: o.hard === true,
       source: { name: s(o.source?.name, 200), link: url(o.source?.link) }, ...(person ? { who_person: person } : {}), ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}) };
   }).filter((r) => r.do || r.after.text || r.after.kind !== "text" || r.unit)
     // a unit that needs a number and has none says nothing
@@ -248,7 +262,7 @@ function readTimeRules(v: unknown[]): TimeRule[] {
   return withIds(out, "t", (r) => JSON.stringify([r.after, r.amount, r.unit, r.do]));
 }
 function readTriggers(v: unknown[]): Trigger[] {
-  const out = v.slice(0, 20).map((x: any): Trigger => {
+  const out = v.slice(0, LIMITS.triggers).map((x: any): Trigger => {
     const o = typeof x === "string" ? { kind: "event", text: x } : x && typeof x === "object" ? x : {};
     const doc = o.kind === "document" ? docRef(o.doc) : "";
     const no = Number(o.step_no), step = doc && ANY_ID.test(String(o.step ?? "")) ? String(o.step) : "";
@@ -269,48 +283,48 @@ const triggersFromOld = (trigger: string, id = ""): Trigger[] => (trigger ? read
 export function normalizeDoc(raw: unknown): DocBody {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
   const type: DocType = DOC_TYPES.includes(b.type) ? b.type : "sop";
-  const roles = [...new Set(list(b.roles, ROLES_CEILING.roles, ROLES_CEILING.chars))];
+  const roles = [...new Set(list(b.roles, LIMITS.roles, LIMITS.role_chars))];
   // Step 119h: a role may carry its member category, in role_categories or on the role itself ({ name, category })
   const cats: Record<string, RoleCategory> = {};
-  for (const [k, v] of Object.entries(b.role_categories && typeof b.role_categories === "object" ? b.role_categories : {})) { const c = roleCategory(v), n = s(k, 60); if (c && roles.includes(n)) cats[n] = c; }
-  for (const x of Array.isArray(b.roles) ? b.roles : []) { const c = roleCategory(x?.category), n = x && typeof x === "object" ? s(x.name ?? x.text, 60) : ""; if (c && roles.includes(n)) cats[n] = c; }
+  for (const [k, v] of Object.entries(b.role_categories && typeof b.role_categories === "object" ? b.role_categories : {})) { const c = roleCategory(v), n = rn(k); if (c && roles.includes(n)) cats[n] = c; }
+  for (const x of Array.isArray(b.roles) ? b.roles : []) { const c = roleCategory(x?.category), n = x && typeof x === "object" ? rn(x.name ?? x.text) : ""; if (c && roles.includes(n)) cats[n] = c; }
   const kinds: Record<string, RoleKind> = {};
-  for (const [k, v] of Object.entries(b.role_kinds && typeof b.role_kinds === "object" ? b.role_kinds : {})) if (["attorney", "staff", "freelancer"].includes(String(v))) kinds[s(k, 60)] = v as RoleKind;
+  for (const [k, v] of Object.entries(b.role_kinds && typeof b.role_kinds === "object" ? b.role_kinds : {})) if (["attorney", "staff", "freelancer"].includes(String(v))) kinds[rn(k)] = v as RoleKind;
   for (const r of roles) if (!kinds[r]) kinds[r] = guessKind(r);
   const steps = withIds((Array.isArray(b.steps) ? b.steps : []).slice(0, 80).map((x: any): DocStep => {
     const o = typeof x === "string" ? { text: x } : (x ?? {});
     const m = Number(o.minutes);
     const raci: Raci = {};
-    for (const [k, v] of Object.entries(o.raci && typeof o.raci === "object" ? o.raci : {})) { const c = raciCell(v); if (c) raci[s(k, 60)] = c; }
+    for (const [k, v] of Object.entries(o.raci && typeof o.raci === "object" ? o.raci : {})) { const c = raciCell(v); if (c) raci[rn(k)] = c; }
     return {
-      text: s(o.text, 1200), role: s(o.role ?? o.who, 60), raci, attorney_decides: o.attorney_decides === true, not_judgment: o.not_judgment === true,
+      text: s(o.text, 1200), role: rn(o.role ?? o.who), raci, attorney_decides: o.attorney_decides === true, not_judgment: o.not_judgment === true,
       system: s(o.system ?? o.tool, 120), menu_path: s(o.menu_path, 300), minutes: Number.isFinite(m) && m > 0 ? Math.min(Math.round(m), 10000) : null,
       rule: rule(o.rule), stage: s(o.stage, 120), handoff: s(o.handoff, 600), target_time: s(o.target_time, 120), linked_sop: s(o.linked_sop, 120),
       screenshot: /^[0-9a-f-]{36}$/.test(String(o.screenshot ?? "")) ? String(o.screenshot) : "",
       images: stepsTakeImages(type) ? readRefs(o.images, (t) => s(t, 200)) : [],
-      id: typeof o.id === "string" ? o.id : "", ...(personRef(o.person) && s(o.role ?? o.who, 60) ? { person: personRef(o.person) } : {}), // a person always stands beside a role
+      id: typeof o.id === "string" ? o.id : "", ...(personRef(o.person) && rn(o.role ?? o.who) ? { person: personRef(o.person) } : {}), // a person always stands beside a role
       ...(readUses(o.uses) ? { uses: readUses(o.uses)! } : {}),
       ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}),
       ...(typeof o.source_url === "string" && /^https:\/\/[^\s"'<>]+$/i.test(o.source_url.trim()) && o.source_url.trim().length <= 500 ? { source_url: o.source_url.trim() } : {}),
       ...(typeof o.source_label === "string" && o.source_label.trim() && o.source_label.trim().length <= 200 && !/[<>]|https?:/i.test(o.source_label) ? { source_label: o.source_label.trim() } : {}),
     };
   }).filter((x: DocStep) => x.text), "s", (x) => x.text);
-  const decisions = (Array.isArray(b.decisions) ? b.decisions : []).slice(0, 30).map((d: any): Decision => ({ if: s(d?.if, 500), then: s(d?.then, 800), attorney_decides: d?.attorney_decides === true, escalate_to: s(d?.escalate_to, 60),
-    ...(personRef(d?.escalate_person) && s(d?.escalate_to, 60) ? { escalate_person: personRef(d?.escalate_person) } : {}) })).filter((d: Decision) => d.if || d.then);
+  const decisions = (Array.isArray(b.decisions) ? b.decisions : []).slice(0, 30).map((d: any): Decision => ({ if: s(d?.if, 500), then: s(d?.then, 800), attorney_decides: d?.attorney_decides === true, escalate_to: rn(d?.escalate_to),
+    ...(personRef(d?.escalate_person) && rn(d?.escalate_to) ? { escalate_person: personRef(d?.escalate_person) } : {}) })).filter((d: Decision) => d.if || d.then);
   // Step 119h: one list of roles. An "Escalate to" typed by hand is added to the roles (while the list has room); one
   // that differs only in capitals takes the list's spelling.
   for (const d of decisions) {
     if (!d.escalate_to || roles.includes(d.escalate_to)) continue;
     const same = roles.find((r) => r.toLowerCase() === d.escalate_to.toLowerCase());
     if (same) d.escalate_to = same;
-    else if (roles.length < ROLES_CEILING.roles) { roles.push(d.escalate_to); if (!kinds[d.escalate_to]) kinds[d.escalate_to] = guessKind(d.escalate_to); }
+    else if (roles.length < LIMITS.roles) { roles.push(d.escalate_to); if (!kinds[d.escalate_to]) kinds[d.escalate_to] = guessKind(d.escalate_to); }
   }
   const timing = s(b.timing, 1200), timing_rule = rule(b.timing_rule), trigger = s(b.trigger, 600);
   const months = Number(b.time_rules_recheck_months);
-  const ownerP = s(b.owner_role, 60) ? personRef(b.owner_person) : "", reviewerP = s(b.quality_reviewer_role, 60) ? personRef(b.quality_reviewer_person) : "";
+  const ownerP = rn(b.owner_role) ? personRef(b.owner_person) : "", reviewerP = rn(b.quality_reviewer_role) ? personRef(b.quality_reviewer_person) : "";
   return {
     schema: 2, type, title: s(b.title, 200), lifecycle: PREFIXES.includes(b.lifecycle) ? b.lifecycle : "", high_risk: b.high_risk === true,
-    owner_role: s(b.owner_role, 60), process_owner_role: s(b.process_owner_role, 60), practice_area: s(b.practice_area, 100), jurisdiction: s(b.jurisdiction, 200), role_kinds: kinds,
+    owner_role: rn(b.owner_role), process_owner_role: rn(b.process_owner_role), practice_area: s(b.practice_area, 100), jurisdiction: s(b.jurisdiction, 200), role_kinds: kinds,
     purpose: s(b.purpose, 800), scope: s(b.scope, 1500), trigger, roles, before_you_start: list(b.before_you_start), steps,
     decisions, timing, timing_rule,
     // Step 119h: a list that is there is read as it is (an empty one too); a document without one reads the older field
@@ -318,16 +332,16 @@ export function normalizeDoc(raw: unknown): DocBody {
     time_rules: Array.isArray(b.time_rules) ? readTimeRules(b.time_rules) : b.no_deadlines === true ? [] : rulesFromOld(timing, timing_rule),
     no_deadlines: b.no_deadlines === true, time_rules_recheck_months: Number.isInteger(months) && months > 0 && months <= 120 ? months : null,
     ...(ownerP ? { owner_person: ownerP } : {}), ...(reviewerP ? { quality_reviewer_person: reviewerP } : {}),
-    quality_check: list(b.quality_check), quality_reviewer_role: s(b.quality_reviewer_role, 60),
+    quality_check: list(b.quality_check), quality_reviewer_role: rn(b.quality_reviewer_role),
     done_when: s(b.done_when, 800), saved_in: s(b.saved_in, 300),
     related_links: (Array.isArray(b.related_links) ? b.related_links : []).slice(0, 30).map((l: any): Link => typeof l === "string" ? { label: s(l, 200), url: "", kind: "with" } : { label: s(l?.label, 200), url: url(l?.url), kind: LINK_KINDS.includes(l?.kind) ? l.kind : "with", ...(docRef(l?.doc) ? { doc: docRef(l?.doc) } : {}) }).filter((l: Link) => l.label),
     start_point: s(b.start_point, 600), end_point: s(b.end_point, 600),
     kpis: (Array.isArray(b.kpis) ? b.kpis : []).slice(0, 8).map((k: any): Kpi => ({ name: s(k?.name, 120), measures: s(k?.measures, 300), kind: k?.kind === "leading" || k?.kind === "lagging" ? k.kind : "",
-      source: s(k?.source, 200), owner_role: s(k?.owner_role, 60), baseline: s(k?.baseline, 120), target: s(k?.target, 120), rhythm: s(k?.rhythm, 60) })).filter((k: Kpi) => k.name),
+      source: s(k?.source, 200), owner_role: rn(k?.owner_role), baseline: s(k?.baseline, 120), target: s(k?.target, 120), rhythm: s(k?.rhythm, 60) })).filter((k: Kpi) => k.name),
     situations: list(b.situations), principles: list(b.principles), preferred: s(b.preferred, 2000), fallbacks: list(b.fallbacks), hard_limits: list(b.hard_limits),
-    escalation: (Array.isArray(b.escalation) ? b.escalation : []).slice(0, 20).map((e: any) => ({ issue: s(e?.issue, 300), decider_role: s(e?.decider_role, 60), how_fast: s(e?.how_fast, 120) })).filter((e: Escalation) => e.issue),
+    escalation: (Array.isArray(b.escalation) ? b.escalation : []).slice(0, 20).map((e: any) => ({ issue: s(e?.issue, 300), decider_role: rn(e?.decider_role), how_fast: s(e?.how_fast, 120) })).filter((e: Escalation) => e.issue),
     scripts: list(b.scripts, 30, 2000), examples: list(b.examples, 20, 1500), rules_must: list(b.rules_must), rules_must_not: list(b.rules_must_not),
-    exceptions: s(b.exceptions, 1500), exceptions_role: s(b.exceptions_role, 60), skipped: list(b.skipped, 10, 80),
+    exceptions: s(b.exceptions, 1500), exceptions_role: rn(b.exceptions_role), skipped: list(b.skipped, 10, 80),
     section_images: Object.fromEntries(IMAGE_SECTIONS[type].map((x) => [x.key, readRefs(b.section_images?.[x.key], (t) => s(t, 200))])),
     items: type === "checklist" ? readItems(b.items) : [],
   };
@@ -649,8 +663,10 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const ruleSteps = b.steps.map((st, i) => ((RULE_WORDS.test(st.text) || named(st.rule)) && (!st.rule?.link || !st.rule?.verify_by) ? i + 1 : 0)).filter(Boolean);
   // Step 119h: Timing holds time rules with no fixed date, so it needs the rule's link and no verify-by date
   const timingRule = (RULE_WORDS.test(b.timing) || named(b.timing_rule)) && !b.timing_rule?.link && !b.time_rules.some((r) => r.source.link);
+  // The words say what this check asks for: a step's rule needs its link and a verify-by date, Timing only the link
+  const ruleFix = ruleSteps.length && timingRule ? "Add each rule's link, and a date to verify the rules in the steps." : timingRule ? "Add the rule's link under Timing." : "Add the rule's link and a date to verify it.";
   add("rules", "Every rule or deadline has a link and a verify-by date", ruleSteps.length > 0 || timingRule,
-    [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. Add the rule's link and a date to verify it. Dela AI copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
+    [ruleSteps.length ? "Steps " + ruleSteps.join(", ") : "", timingRule ? "Timing" : ""].filter(Boolean).join(" and ") + " mention a court rule, statute or filing deadline. " + ruleFix + " Dela AI copies the rules and deadlines you give it and does not check them.", "", "attention", ruleSteps);
   const stale = b.steps.map((x) => x.rule).filter((r) => r?.verify_by && r.verify_by < today).length;
   add("rules_current", "Rule references are not past their verify-by date", stale > 0, stale + " rule reference" + (stale === 1 ? " is" : "s are") + " past the verify-by date. Check the rule again.", "");
   // Step 119h: time rules, the documents this one points at and the people it names. Suggestions, never blocking.
@@ -1271,7 +1287,7 @@ export function roleUses(b: DocBody, role: string): RoleUses {
 // already a role, the two become one (the chart's letters are put together). The reserved word of a checklist item
 // (ATTORNEY_ONLY) is never a role name.
 export function renameRole(b: DocBody, from: string, to0: string): DocBody {
-  const to = s(to0, 60);
+  const to = rn(to0);
   if (!from || !to || from === to || to === ATTORNEY_ONLY || from === ATTORNEY_ONLY) return b;
   const out = JSON.parse(JSON.stringify(b)) as DocBody;
   const merge = out.roles.includes(to);
