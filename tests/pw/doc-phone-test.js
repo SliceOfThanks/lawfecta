@@ -55,6 +55,39 @@ const layout = (page) => inShadow(page, (r) => {
     pressed: [].map.call(r.querySelectorAll(".ew-tog, .ew-dock-b"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), vw: window.innerWidth, vh: window.innerHeight, y: Math.round(window.scrollY),
     lock: document.documentElement.classList.contains("dela-ew-lock") };
 });
+// The Library area's own width (the layout follows it, not the window's), and a window sized so that it is w pixels
+const libWidth = (page) => inShadow(page, (r) => Math.round(r.querySelector("#ew-head").parentNode.getBoundingClientRect().width));
+async function setLib(page, w) {
+  for (let i = 0; i < 4; i++) {
+    const now = await libWidth(page), vp = page.viewportSize();
+    if (now === w) break;
+    await page.setViewportSize({ width: vp.width + (w - now), height: vp.height });
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(300);
+}
+// The tablet-size page: where each part is, what the old side column holds, and what was typed
+const tablet = (page) => inShadow(page, (r) => {
+  const box = (q) => { const el = typeof q === "string" ? r.querySelector(q) : q; if (!el || !el.getClientRects().length) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+  const send = [].find.call(r.querySelectorAll("#ew-askbody .composer button"), (b) => b.textContent === "Send"), close = r.querySelector("#ew-ask > .row > .ew-close"), oc = r.querySelector("#ew-outline .ew-close");
+  const msg = r.querySelector('#ew-askbody textarea[aria-label="Message about this document"]'), on = r.querySelector("#ew-ask [role=tab][aria-selected=true]"), first = r.querySelector(".dp-page .dp-sec .dp-t.rich");
+  return { lib: Math.round(r.querySelector("#ew-head").parentNode.getBoundingClientRect().width), grid: r.querySelector("#ew-grid").className, outline: box("#ew-outline"), doc: box("#ew-grid > .dp-wrap"), main: box(".dp-main"), side: box(".dp-side"), ask: box("#ew-ask"), bar: box("#ew-toolbar"), dock: box("#ew-dock"),
+    jump: box("#ck-sop-jump"), ck: box("#ck-sop"), ckH: box("#ck-sop-h"), tabs: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent).join("|"), tabOn: on ? on.firstChild.textContent : "",
+    close: !!close && close.getClientRects().length > 0, outlineClose: !!oc && oc.getClientRects().length > 0, sendB: send ? Math.round(send.getBoundingClientRect().bottom) : 0,
+    over: (() => { const o = r.querySelector("#ew-outline"); if (!o || !o.getClientRects().length) return false; const b = o.getBoundingClientRect(), at = r.elementFromPoint(b.left + b.width / 2, b.top + 20); return !!at && !!at.closest("#ew-outline"); })(),
+    oldQuality: !!r.querySelector(".dp-side #dp-quality"), oldReview: !!r.querySelector(".dp-side #review-card, .dp-side #newcomer-card"),
+    pressed: [].map.call(r.querySelectorAll(".ew-tog, .ew-dock-b"), (b) => b.textContent + "=" + b.getAttribute("aria-pressed")).join(","), focus: (r.activeElement || {}).textContent || "",
+    typed: first ? first.textContent : "", words: first ? Math.round(first.getBoundingClientRect().width) : 0, msg: msg ? msg.value : "",
+    sw: document.documentElement.scrollWidth, vw: window.innerWidth, vh: window.innerHeight };
+});
+// The formatting bar: its rows, and the tools that are not whole inside it and the screen
+const toolbar = (page) => inShadow(page, (r) => {
+  const tb = r.querySelector("#ew-toolbar"), b = tb.getBoundingClientRect(), vw = window.innerWidth;
+  const all = [].filter.call(tb.querySelectorAll("button, select"), (x) => x.getClientRects().length > 0), tops = new Set(), out = [];
+  let minH = 999;
+  all.forEach((x) => { const k = x.getBoundingClientRect(); tops.add(Math.round(k.top / 8)); minH = Math.min(minH, Math.round(k.height)); if (k.left < b.left - 0.5 || k.right > b.right + 0.5 || k.left < 0 || k.right > vw) out.push((x.getAttribute("aria-label") || x.textContent) + " " + Math.round(k.left) + ".." + Math.round(k.right)); });
+  return { tools: all.length, rows: tops.size, out, minH, h: Math.round(b.height), l: Math.round(b.left), right: Math.round(b.right), inner: tb.scrollWidth, own: tb.clientWidth, sticky: getComputedStyle(tb).position === "sticky", vw, sw: document.documentElement.scrollWidth };
+});
 const STEP = (t) => ({ text: t, role: "Paralegal", raci: { Paralegal: "R", Attorney: "A" } });
 const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owner_role: "Attorney", roles: ["Attorney", "Paralegal"], role_kinds: { Attorney: "attorney", Paralegal: "staff" },
   purpose: "Close every matter the same way so nothing is left open.", scope: "Every matter that ends.", trigger: "The final invoice is paid.", before_you_start: ["Access to Clio"],
@@ -72,16 +105,25 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_pro', 'staff_grant');
       insert into access_list (bd_member_id, channel) select ${ATT}, 'access' where not exists (select 1 from access_list where bd_member_id = ${ATT} and channel = 'access' and revoked_at is null); select 1`);
     const ids = (await sql(`select (select id from people where bd_member_id = ${ATT}) att, dela_side_org((select id from people where bd_member_id = ${ATT}), 'attorney') org`))[0];
-    const make = async (key, title) => {
+    const make = async (key, title, body) => {
       const had = (await sql(`select id from playbooks where request_id = '${key}'`))[0];
       if (had) return had.id;
       const pb = (await sql(`insert into playbooks (org_id, title, status, current_version, completeness, request_id, created_by, doc_type, lifecycle) values ('${ids.org}', '${title}', 'draft', 1, 80, '${key}', '${ids.att}', 'sop', 'INT') returning id`))[0].id;
-      await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${pb}', 1, '${JSON.stringify(BODY(title)).replace(/'/g, "''")}', '${ids.att}'); select 1`);
+      await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${pb}', 1, '${JSON.stringify(body || BODY(title)).replace(/'/g, "''")}', '${ids.att}'); select 1`);
       return pb;
     };
     const A = await make("phone-doc-a", "Close a matter and tell the client it is closed");
     const B = await make("phone-doc-b", "Second phone document");
+    // A document whose steps and roles have long words, for the dropdown lists
+    const LONG = BODY("Close a matter with long steps");
+    LONG.steps = ["Open the matter in Clio and read the closing checklist from the first line to the last line before anything else.", "Check the matter trust balance in Clio and confirm whether any client funds are left to return to the client.",
+      "Send the closing letter to the client by email and by post, and save a copy of it in the matter's correspondence folder."].map((t, i) => Object.assign(STEP(t), { id: "long" + (i + 1) }));
+    LONG.roles = ["Attorney", "Paralegal", "Senior litigation paralegal who also covers the billing desk on Fridays"]; LONG.role_kinds["Senior litigation paralegal who also covers the billing desk on Fridays"] = "staff";
+    LONG.time_rules = [{ id: "tr1", after: { kind: "step", text: "", step: "long2" }, amount: 2, unit: "business_days", do: "Send the closing letter.", who: "Paralegal", hard: false, source: { name: "", link: "" }, basis: "firm" }];
+    const C = await make("phone-doc-c", "Close a matter with long steps", LONG);
     const docUrl = (id) => "&tab=library&pb=" + id;
+    // Text typed in an earlier run and not saved as a version would come back with a notice above the document
+    await sql(`delete from playbook_working where playbook_id in ('${A}', '${B}', '${C}'); select 1`);
 
     // ---------- A phone (iPhone 13): the page is never wider than the screen ----------
     s = await open(browser, PHONE, docUrl(A)); p = s.page;
@@ -89,15 +131,28 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     st = await layout(p);
     ok(/\bphone\b/.test(st.grid) && st.dock && !st.outline && !st.ask, "on a phone the document comes first, with a bar at the bottom and both parts closed: " + st.grid);
     ok(await fits(p) && st.bar && st.bar.r <= st.vw && st.bar.l >= 0, "on a phone the page is not wider than the screen, with the formatting bar showing: " + JSON.stringify(st.bar));
-    await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
-    await p.waitForTimeout(400);
-    st = await inShadow(p, (r) => { const tb = r.querySelector("#ew-toolbar"), b = tb.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), inner: tb.scrollWidth, own: tb.clientWidth, flow: getComputedStyle(tb).overflowX, wrap: getComputedStyle(tb).flexWrap, vw: window.innerWidth, tools: tb.querySelectorAll("button").length }; });
-    ok(await fits(p) && st.right <= st.vw && st.h <= 64 && st.wrap === "nowrap" && st.flow === "auto" && st.tools >= 6, "with the cursor in the text, the formatting bar is one row that scrolls sideways inside itself and the page still fits: " + JSON.stringify(st));
+    // Fixed stays fixed (Stacey 2026-12-13): the bar was one row that scrolled sideways inside itself, and looked cut
+    // off ("Table" read "Tab"). It wraps onto as many rows as it needs, with every button whole.
+    st = await toolbar(p);
+    ok(st.rows === 2 && !st.out.length && st.inner === st.own && st.minH >= 36 && st.h <= 96 && st.sticky && await fits(p), "on a phone the formatting bar is two rows with every button whole and at least 36 pixels tall, and nothing scrolls sideways: " + JSON.stringify(st));
     await p.evaluate(() => window.scrollTo(0, 700));
     await p.waitForTimeout(300);
     st = await layout(p);
-    ok(st.y > 300 && st.bar.t >= 0 && st.bar.t <= 4 && await fits(p), "scrolled down, the formatting bar stays at the top of the screen: " + JSON.stringify(st.bar));
+    ok(st.y > 300 && st.bar.t >= 0 && st.bar.t <= 4 && await fits(p), "scrolled down, the short formatting bar stays at the top of the screen: " + JSON.stringify(st.bar));
     await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(300);
+    await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
+    await p.waitForTimeout(400);
+    st = await toolbar(p);
+    ok(await fits(p) && !st.out.length && st.inner === st.own && st.minH >= 36 && st.tools >= 6, "with the cursor in the text, the full formatting bar wraps too: every tool is inside the bar and the screen: " + JSON.stringify(st));
+    const tall = st.h > 96;
+    await p.evaluate(() => window.scrollTo(0, 700));
+    await p.waitForTimeout(300);
+    st = await layout(p);
+    ok(st.y > 300 && (tall ? st.bar.b < 0 : st.bar.t >= 0 && st.bar.t <= 4) && await fits(p), "scrolled down, a formatting bar taller than 96 pixels goes up with the page and does not cover the text: " + JSON.stringify([tall, st.bar]));
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(300);
+    await inShadow(p, (r) => { if (r.activeElement) r.activeElement.blur(); });
     await p.waitForTimeout(300);
 
     // The header is two short rows, and the document starts near the top
@@ -114,7 +169,8 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(st.row2Text.startsWith("Draft Saved") && st.row2.h <= 44 && st.head.h <= 120, "row 2 of the header: the status and \"Saved\" (and the area when the document has one): " + JSON.stringify([st.row2Text, st.head]));
     ok(st.stage === "Step 1 of 4: Build" && !st.stages && !st.pill && !st.full, "the stage is one short line, \"Step 1 of 4: Build\", with no \"Build stage\" pill and no \"Full screen\": " + st.stage);
     ok(st.note === "Draft, not approved. Not in use yet." && st.noteH <= 40, "the draft notice is one small line: " + st.note + " (" + st.noteH + " pixels)");
-    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.72 && st.h1.t < st.dock.t - 40, "the document's first heading is in view, under the line that says what to do next and above the bar at the bottom: " + JSON.stringify([st.h1, st.dock, st.vh]));
+    // (the formatting bar is two rows on a phone since 2026-12-13, so the heading starts about 40 pixels lower than before)
+    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.8 && st.h1.t < st.dock.t - 20, "the document's first heading starts in view, under the line that says what to do next and above the bar at the bottom: " + JSON.stringify([st.h1, st.dock, st.vh]));
     await p.screenshot({ path: path.join(SHOTS, "119h-phone-document.png") });
 
     // ---------- "Ask Dela AI": a sheet that covers the screen ----------
@@ -251,31 +307,163 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(st.outline && st.ask && !st.dock && !st.lock && (await inShadow(p, (r) => r.querySelector(".dp-page .dp-sec .dp-t.rich").textContent)).includes("Typed before the screen got small."), "made wide again, the three columns are back with the typed text");
     await s.ctx.close();
 
-    // ---------- A tablet-size screen: one part at a time, in view, remembered; then made wide ----------
-    s = await open(browser, { viewport: { width: 820, height: 700 } }, docUrl(A)); p = s.page;
+    // ---------- A tablet-size screen (Stacey 2026-12-13): the document at the left, "Ask Dela AI" at the right ----------
+    // Fixed stays fixed: at this size the card was gone and the old side column (linked checklist, the old quality
+    // panel, the old review card) stood in its place, with "Outline" and "Ask Dela AI" both looking switched off.
+    s = await open(browser, { viewport: { width: 940, height: 760 } }, docUrl(A)); p = s.page;
     await docReady(p);
-    st = await layout(p);
-    ok(st.grid === "ew-grid narrow" && !st.outline && !st.ask && !st.dock && st.pressed === "Outline=false,Ask Dela AI=false,Full screen=false" && await fits(p), "on a tablet-size screen the document comes first with both parts closed, and nothing runs off the side: " + st.grid);
-    await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
-    await p.waitForTimeout(300);
-    ok(await fits(p), "with the cursor in the text (the full formatting bar), the tablet page still fits the screen");
-    await p.setViewportSize({ width: 700, height: 700 });
+    for (const w of [900, 700]) {
+      await setLib(p, w);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.waitForTimeout(300);
+      st = await tablet(p);
+      ok(st.lib === w && st.grid === "ew-grid narrow tab a" && !st.dock, "at " + w + " pixels of Library width the page is the tablet-size page with \"Ask Dela AI\" open: " + st.grid);
+      ok(st.ask && st.doc && st.ask.l >= st.doc.r && st.ask.r <= st.vw && st.tabs === "Chat|AI review|Checklist|Delegate" && !st.close, "at " + w + ": the \"Ask Dela AI\" card is at the right of the document with its tabs, and has no \"Close\": " + JSON.stringify([st.doc, st.ask, st.tabs]));
+      ok(st.ask.w >= 300 && st.ask.w <= 340 && st.doc.w >= 360, "at " + w + ": the document column is at least 360 pixels wide (" + st.doc.w + ") beside a card of " + st.ask.w);
+      ok(st.pressed === "Outline=false,Ask Dela AI=true,Full screen=false", "at " + w + ": the \"Ask Dela AI\" button shows as on, \"Outline\" as off: " + st.pressed);
+      ok(!st.oldQuality && !st.oldReview && (!st.side || (st.side.t >= st.main.b - 1 && st.side.r <= st.doc.r + 1)), "at " + w + ": the old side column is not beside the document, and the checklist and the review are only in the card: " + JSON.stringify([st.main, st.side]));
+      ok(st.sw === st.vw && await fits(p), "at " + w + ": the page does not scroll sideways (" + st.sw + " of " + st.vw + ")");
+      // Like on a wide screen, the card follows the screen: scrolled down, it fills the screen's height and "Send" is in view
+      await p.evaluate(() => window.scrollTo(0, 900));
+      await p.waitForTimeout(400);
+      st = await tablet(p);
+      ok(st.ask.t >= 0 && st.ask.t <= 14 && st.ask.b <= st.vh && st.ask.h >= st.vh - 30 && st.sendB > 0 && st.sendB <= st.vh && st.ask.l >= st.doc.r, "at " + w + ": scrolled down, the card stays beside the document and is as tall as the screen, with \"Send\" in view: " + JSON.stringify([st.ask, st.vh, st.sendB]));
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.waitForTimeout(300);
+      await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
+      await p.waitForTimeout(400);
+      st = await tablet(p);
+      ok(st.bar && st.bar.l >= st.doc.l - 1 && st.bar.r <= st.doc.r + 1 && st.bar.r <= st.ask.l && st.sw === st.vw, "at " + w + ": with the cursor in the text, the formatting bar is not wider than the document column: " + JSON.stringify([st.bar, st.doc]));
+      await inShadow(p, (r) => { if (r.activeElement) r.activeElement.blur(); });
+    }
+    // "Outline" opens over the left of the page and "Ask Dela AI" stays
+    await setLib(p, 900);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await dela(p).locator("#ew-t-outline").click();
     await p.waitForTimeout(400);
-    ok(await fits(p) && (await layout(p)).grid === "ew-grid narrow", "and at 700 pixels too");
-    await p.setViewportSize({ width: 820, height: 700 });
+    st = await tablet(p);
+    ok(st.outline && st.ask && st.grid === "ew-grid narrow tab o a" && st.pressed === "Outline=true,Ask Dela AI=true,Full screen=false", "\"Outline\" opens without closing \"Ask Dela AI\", and both buttons show as on: " + st.pressed);
+    ok(Math.abs(st.outline.l - st.doc.l) <= 1 && st.outline.r < st.doc.r && st.outline.r <= st.ask.l && st.outline.t >= 0 && st.outline.b <= st.vh && st.outline.w <= 300 && st.over && st.outlineClose && st.focus === "Close" && st.sw === st.vw && st.doc.w >= 360,
+      "the outline lies over the left of the document, in view, with \"Close\" at its top, and the document keeps its width: " + JSON.stringify([st.outline, st.doc]));
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(SHOTS, "tablet-900-outline-light.png") });
+    await dela(p).locator("#ew-outline .ew-link", { hasText: "Timing" }).click();
+    await p.waitForTimeout(500);
+    st = await tablet(p);
+    ok(!st.outline && st.ask && st.focus === "Timing" && st.pressed === "Outline=false,Ask Dela AI=true,Full screen=false" && st.doc.w >= 360, "a click on \"Timing\" closes the outline, goes there and leaves the card where it was: " + JSON.stringify([st.focus, st.pressed]));
+    await dela(p).locator("#ew-t-outline").click();
+    await dela(p).locator("#ew-outline .ew-close").click();
+    await p.waitForTimeout(300);
+    st = await tablet(p);
+    ok(!st.outline && st.ask && st.focus === "Outline", "\"Close\" on the outline closes it and leaves the card open");
+    // A message typed in the card, then the card turned off: one column, and the browser remembers
+    await dela(p).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("Typed on the tablet-size page");
     await p.evaluate(() => window.scrollTo(0, 0));
     await dela(p).locator("#ew-t-ask").click();
     await p.waitForTimeout(400);
-    st = await layout(p);
-    ok(st.ask && !st.outline && st.ask.t >= 0 && st.ask.b <= st.vh + 1 && await fits(p), "\"Ask Dela AI\" opens over the document and is brought into view, \"Send\" included: " + JSON.stringify([st.ask, st.vh]));
-    await dela(p).locator("#ew-t-outline").click();
-    await p.waitForTimeout(400);
-    st = await layout(p);
-    ok(st.outline && !st.ask && st.outline.t >= 0 && st.outline.t < st.vh - 100 && await fits(p), "\"Outline\" takes its place, in view: one part at a time");
+    st = await tablet(p);
+    ok(!st.ask && st.grid === "ew-grid narrow tab" && st.pressed === "Outline=false,Ask Dela AI=false,Full screen=false" && JSON.parse(await p.evaluate(() => localStorage.getItem("dela_editor_layout3"))).tablet === "off", "the \"Ask Dela AI\" button turns the card off, and the browser remembers it: " + st.pressed);
+    ok(st.doc.w >= st.lib - 2 && st.oldQuality && st.side && st.side.t >= st.main.b - 1 && st.side.w >= st.main.w - 2 && st.sw === st.vw, "with the card off the document takes the width, and the checklist sits under it, not in a column beside it: " + JSON.stringify([st.main, st.side]));
     await p.reload();
     await docReady(p);
-    st = await layout(p);
-    ok(st.grid === "ew-grid narrow o" && st.outline && !st.ask, "after the page is loaded again the tablet page remembers which part was open: " + st.grid);
+    st = await tablet(p);
+    ok(!st.ask && st.grid === "ew-grid narrow tab" && st.pressed === "Outline=false,Ask Dela AI=false,Full screen=false", "after the page is loaded again the card is still off: " + st.grid);
+    await dela(p).locator("#ew-t-outline").click();
+    await p.waitForTimeout(300);
+    st = await tablet(p);
+    ok(st.outline && !st.ask && st.pressed === "Outline=true,Ask Dela AI=false,Full screen=false", "with the card off, \"Outline\" still opens by itself: " + st.pressed);
+    await dela(p).locator("#ew-outline").press("Escape");
+    await p.waitForTimeout(300);
+    ok(!(await tablet(p)).outline, "Escape closes the outline");
+    await dela(p).locator("#ew-t-ask").click();
+    await p.waitForTimeout(400);
+    await p.reload();
+    await docReady(p);
+    st = await tablet(p);
+    ok(st.ask && st.grid === "ew-grid narrow tab a" && JSON.parse(await p.evaluate(() => localStorage.getItem("dela_editor_layout3"))).tablet === "ask", "turned on again, the card is back after the page is loaded again: " + st.grid);
+    // "Post a Flex Gig" in the header opens the "Delegate" tab in the card, also after the card was turned off
+    await dela(p).locator("#ew-t-ask").click();
+    await p.waitForTimeout(300);
+    ok(!(await tablet(p)).ask, "the card is off again");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await dela(p).locator("#ew-head #dp-open-delegate").click();
+    await p.waitForTimeout(500);
+    st = await tablet(p);
+    ok(st.ask && st.tabOn === "Delegate" && st.ask.l >= st.doc.r && st.pressed === "Outline=false,Ask Dela AI=true,Full screen=false" && JSON.parse(await p.evaluate(() => localStorage.getItem("dela_editor_layout3"))).tablet === "ask", "\"Post a Flex Gig\" turns the card on at the right, on the \"Delegate\" tab: " + JSON.stringify([st.tabOn, st.pressed]));
+    await s.ctx.close();
+
+    // ---------- Wide, then tablet-size, then wide: the same card at the right, and what was typed stays ----------
+    s = await open(browser, { viewport: { width: 1400, height: 800 } }, docUrl(A)); p = s.page;
+    await docReady(p);
+    await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
+    await p.keyboard.press("End");
+    await p.keyboard.type(" Typed before the window got smaller.");
+    await dela(p).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("A question typed on the wide screen");
+    st = await tablet(p);
+    ok(st.grid === "ew-grid o a" && st.outline && st.ask && st.ask.l >= st.doc.r, "wide: the outline, the document and the card");
+    for (const w of [900, 700]) {
+      await setLib(p, w);
+      st = await tablet(p);
+      ok(st.grid === "ew-grid narrow tab a" && st.ask && !st.outline && st.ask.l >= st.doc.r && st.doc.w >= 360 && st.tabs === "Chat|AI review|Checklist|Delegate" && st.sw === st.vw && !st.oldQuality && (!st.side || st.side.t >= st.main.b - 1),
+        "made " + w + " pixels wide, the same card stays at the right of the document: " + JSON.stringify([st.grid, st.doc, st.ask]));
+      ok(st.typed.includes("Typed before the window got smaller.") && st.msg === "A question typed on the wide screen" && st.words > 40, "at " + w + " the typed text and the message are still there, and the document is not one word wide (" + st.words + " pixels for its first text)");
+    }
+    await p.setViewportSize({ width: 1400, height: 800 });
+    await p.waitForFunction(() => { const g = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-grid"); return g && g.className === "ew-grid o a"; }, null, { timeout: 8000 });
+    await p.waitForTimeout(400);
+    st = await tablet(p);
+    ok(st.outline && st.ask && st.outline.r <= st.doc.l && st.doc.r <= st.ask.l && st.ask.w === 340 && st.typed.includes("Typed before the window got smaller.") && st.msg === "A question typed on the wide screen" && st.sw === st.vw, "made wide again, the three columns are back with the typed text and the message: " + JSON.stringify([st.outline.w, st.doc.w, st.ask.w]));
+    await dela(p).locator('#ew-askbody textarea[aria-label="Message about this document"]').fill("");
+    await s.ctx.close();
+    // What was typed is not kept for the next part of this test (it would come back with a notice above the document)
+    await sql(`delete from playbook_working where playbook_id in ('${A}', '${B}'); select 1`);
+
+    // ---------- The linked checklist of an SOP: under the document, reached from the jump link ----------
+    await sql("update feature_switches set state = 'everyone' where key in ('library_areas', 'library_checklists'); select 1");
+    for (const size of [["900", 940], ["700", 740], ["wide", 1400]]) {
+      s = await open(browser, { viewport: { width: size[1], height: 760 } }, docUrl(A)); p = s.page;
+      await docReady(p);
+      if (size[0] !== "wide") await setLib(p, Number(size[0]));
+      await dela(p).locator("#ck-sop-jump button").waitFor({ timeout: 15000 });
+      st = await tablet(p);
+      ok(st.ask && st.jump && st.jump.t < st.vh && st.ck && st.ck.t >= st.main.b - 1 && st.ck.r <= st.doc.r + 1 && st.ask.l >= st.doc.r && st.sw === st.vw, "at " + size[0] + ": \"Go to the linked checklist\" is above the document, the \"Linked checklist\" card under it, and the card \"Ask Dela AI\" at the right: " + JSON.stringify([st.jump, st.ck, st.ask]));
+      await dela(p).locator("#ck-sop-jump button").click();
+      await p.waitForTimeout(500);
+      st = await tablet(p);
+      ok(st.focus === "Linked checklist" && st.ckH.t >= 0 && st.ckH.b <= st.vh && st.ask, "at " + size[0] + ": the link goes to the heading \"Linked checklist\", in view: " + JSON.stringify(st.ckH));
+      await s.ctx.close();
+    }
+    await sql("update feature_switches set state = 'off' where key in ('library_areas', 'library_checklists'); select 1");
+
+    // ---------- The tablet-size page in the light and the dark look (pictures with SHOTS=<folder>) ----------
+    {
+      const pic = (name, opts) => process.env.SHOTS ? p.screenshot(Object.assign({ path: path.join(SHOTS, name) }, opts || {})) : null;
+      for (const scheme of ["light", "dark"]) {
+        s = await open(browser, { viewport: { width: 940, height: 760 }, colorScheme: scheme }, docUrl(A)); p = s.page;
+        await docReady(p);
+        for (const w of [900, 700]) {
+          await setLib(p, w);
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await p.waitForTimeout(300);
+          await pic("tablet-" + w + "-" + scheme + ".png");
+          if (scheme === "dark") {
+            st = await inShadow(p, (r) => { const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; }; const a = getComputedStyle(r.querySelector("#ew-ask")), t = getComputedStyle(r.querySelector("#ew-ask .ew-h")); return { bg: lum(a.backgroundColor), ink: lum(t.color) }; });
+            ok(st.bg < 0.2 && st.ink - st.bg > 0.5, "in the dark look at " + w + " the card is dark and its heading can be read: " + JSON.stringify(st));
+          }
+        }
+        await dela(p).locator("#ew-t-outline").click(); await p.waitForTimeout(400);
+        await pic("tablet-700-outline-" + scheme + ".png");
+        await dela(p).locator("#ew-outline .ew-close").click();
+        await dela(p).locator("#ew-t-ask").click(); await p.waitForTimeout(400);
+        await pic("tablet-700-card-off-" + scheme + ".png", { fullPage: true });
+        await s.ctx.close();
+      }
+    }
+
+    // ---------- A page opened at tablet size with the outline open, then made wide ----------
+    s = await open(browser, { viewport: { width: 820, height: 700 } }, docUrl(A)); p = s.page;
+    await docReady(p);
+    await dela(p).locator("#ew-t-outline").click();
+    await p.waitForTimeout(300);
 
     // Step 119h, the outline click: a page opened narrow with the outline open, then made wide
     await p.setViewportSize({ width: 1400, height: 700 });
@@ -297,6 +485,125 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     const hd2 = await inShadow(p, (r) => Math.round([].filter.call(r.querySelectorAll(".dp-page .dp-h"), (n) => n.textContent === "Steps")[0].getBoundingClientRect().top));
     ok(st.outline && st.outline.w === 200 && st.y > 100 && hd2 >= st.bar.b && hd2 <= st.bar.b + 40, "a click on \"Steps\" scrolls it to just under the formatting bar, not behind it: heading at " + hd2 + ", bar ends at " + st.bar.b);
     await s.ctx.close();
+
+    // ---------- Dropdown lists and menus stay inside a small screen (Stacey 2026-12-13) ----------
+    // Fixed stays fixed: on a phone the open list of the "After" step dropdown of a time rule was about three times
+    // as wide as the page ("Step 2: Check the matter trust balance in Clio and confirm whether..."), so its ends
+    // could not be read. A browser makes an open list as wide as its longest option: the options' words are cut.
+    const selects = (page, cut) => inShadow(page, (r, n) => {
+      const vw = window.innerWidth, all = [].filter.call(r.querySelectorAll("#ew-head select, #ew-grid select, .dp-side select, #dp-panel select"), (x) => x.getClientRects().length > 0);
+      const long = [], off = []; let cutN = 0, step = null;
+      all.forEach((x) => {
+        const b = x.getBoundingClientRect(), name = x.getAttribute("aria-label") || x.id || x.className;
+        if (b.right > vw + 0.5 || b.left < -0.5) off.push(name + " " + Math.round(b.left) + ".." + Math.round(b.right));
+        [].forEach.call(x.options, (o) => { if (o.textContent.length > n) long.push(name + ": " + o.textContent); if (o.getAttribute("data-full")) { cutN++; if (/^Step 2: /.test(o.title)) step = { text: o.textContent, title: o.title, value: o.value }; } });
+      });
+      return { n: all.length, names: all.map((x) => x.getAttribute("aria-label") || x.id || x.className), long, off, cutN, step, vw, sw: document.documentElement.scrollWidth };
+    }, cut);
+    const menuBox = (page, q) => inShadow(page, (r, sel) => { const m = r.querySelector(sel); if (!m || !m.getClientRects().length) return null; const b = m.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width), vw: window.innerWidth, sw: document.documentElement.scrollWidth }; }, q);
+    const inside = (b) => !!b && b.l >= 0 && b.r <= b.vw && b.sw <= b.vw;
+    for (const w of [390, 360]) {
+      s = await open(browser, { viewport: { width: w, height: 740 }, hasTouch: true }, docUrl(C)); p = s.page;
+      await docReady(p);
+      st = await selects(p, 34);
+      ok(/\bphone\b/.test((await layout(p)).grid) && st.n >= 5 && st.names.some((x) => /^Which step/.test(x)) && st.names.some((x) => /^Unit of time/.test(x)), "at " + w + " pixels the document page has its dropdowns (" + st.n + "), the step of a time rule among them");
+      ok(!st.long.length && st.cutN >= 3, "at " + w + ": no option of any dropdown is longer than 34 characters, so an open list fits the screen: " + JSON.stringify(st.long.slice(0, 3)));
+      ok(st.step && st.step.text === "Step 2: Check the matter trust ba…" && st.step.title.startsWith("Step 2: Check the matter trust balance in Clio and confirm whether") && st.step.value === "long2", "at " + w + ": a step reads \"" + (st.step || {}).text + "\", with its full words in the option's title and its own value kept");
+      ok(!st.off.length && st.sw <= st.vw, "at " + w + ": every dropdown ends inside the screen, and the page does not scroll sideways: " + JSON.stringify(st.off));
+      // The formatting bar at this width: wrapped, every button whole, with and without the cursor in the text
+      let tbs = await toolbar(p);
+      ok(tbs.rows >= 2 && !tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.h <= 96 && tbs.sticky && tbs.sw === tbs.vw, "at " + w + ": the formatting bar wraps onto " + tbs.rows + " rows, every button inside the bar and the screen, and nothing scrolls sideways: " + JSON.stringify(tbs));
+      if (process.env.SHOTS) for (const dark of [false, true]) {
+        await p.emulateMedia({ colorScheme: dark ? "dark" : "light" }); await p.waitForTimeout(200);
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await dela(p).locator("#ew-toolbar").scrollIntoViewIfNeeded();
+        await p.screenshot({ path: path.join(SHOTS, "phone-" + w + "-bar-" + (dark ? "dark" : "light") + ".png") });
+        await p.emulateMedia({ colorScheme: "light" });
+      }
+      await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
+      await p.waitForTimeout(400);
+      tbs = await toolbar(p);
+      ok(!tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.sw === tbs.vw && tbs.sticky === (tbs.h <= 96), "at " + w + ": with the cursor in the text every tool is whole too, and a bar taller than 96 pixels does not stay over the text: " + JSON.stringify(tbs));
+      await inShadow(p, (r) => { if (r.activeElement) r.activeElement.blur(); });
+      await p.waitForTimeout(300);
+      // A dropdown that the page draws later gets the same cut: "A step is done" on a new time rule
+      await dela(p).locator("#dp-rows-time_rules .dp-add, .tr-add, button:has-text('+ Add a time rule')").first().click();
+      await p.waitForTimeout(400);
+      await inShadow(p, (r) => { const k = [].filter.call(r.querySelectorAll('select[aria-label^="What starts the clock"]'), (x) => x.value === "text").pop(); k.value = "step"; k.dispatchEvent(new Event("change", { bubbles: true })); });
+      await p.waitForTimeout(500);
+      st = await selects(p, 34);
+      ok(st.names.filter((x) => /^Which step/.test(x)).length === 2 && !st.long.length && !st.off.length && st.sw <= st.vw, "at " + w + ": the step dropdown of a time rule added now is cut the same way: " + JSON.stringify([st.long.slice(0, 2), st.off]));
+      // The role dropdowns ("Reviewed by", the role of a time rule) hold the long role, cut
+      ok(await inShadow(p, (r) => [].some.call(r.querySelectorAll("select.role-pick-s option, .tr-row select option"), (o) => /^Senior litigation paralegal who also covers the billing desk/.test(o.title) && o.textContent.length <= 34 && /…$/.test(o.textContent))), "at " + w + ": a long role is cut in the role dropdowns, with its full words in the title");
+      // The custom menus: "More", the "..." menus of the steps and of a time rule, the menu of a role, the box about a stage
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await dela(p).locator("#ew-more").click();
+      await p.waitForTimeout(200);
+      let mb = await menuBox(p, "#ew-more-menu");
+      ok(inside(mb), "at " + w + ": the \"More\" menu is inside the screen: " + JSON.stringify(mb));
+      await dela(p).locator("#ew-more").click();
+      await dela(p).locator("#ew-stage1").click();
+      await p.waitForTimeout(200);
+      mb = await menuBox(p, "#ew-stage-box");
+      ok(inside(mb), "at " + w + ": the box about a stage is inside the screen: " + JSON.stringify(mb));
+      await dela(p).locator("#ew-stage1").click();
+      const dots = await dela(p).locator(".dp-page .dp-more").count();
+      const bad = [];
+      for (let i = 0; i < Math.min(dots, 14); i++) {
+        const b = dela(p).locator(".dp-page .dp-more").nth(i);
+        await b.scrollIntoViewIfNeeded(); await b.click();
+        await p.waitForTimeout(120);
+        mb = await menuBox(p, ".dp-menu");
+        if (!inside(mb)) bad.push([i, mb]);
+        await p.keyboard.press("Escape");
+      }
+      // The "..." of a time rule opens by itself (a details box)
+      const trm = dela(p).locator(".dp-page details.tr-menu");
+      for (let i = 0; i < await trm.count(); i++) {
+        await trm.nth(i).locator("summary").scrollIntoViewIfNeeded(); await trm.nth(i).locator("summary").click();
+        await p.waitForTimeout(150);
+        mb = await menuBox(p, ".dp-page details.tr-menu[open] .menu-panel");
+        if (!inside(mb)) bad.push(["time rule " + i, mb]);
+        await trm.nth(i).locator("summary").click();
+      }
+      ok(dots >= 3 && await trm.count() >= 1 && !bad.length, "at " + w + ": each \"...\" menu of the document (" + Math.min(dots, 14) + " of steps, " + await trm.count() + " of time rules) opens inside the screen: " + JSON.stringify(bad));
+      const rm = dela(p).locator(".dp-page .role-more");
+      const rbad = [];
+      for (let i = 0; i < await rm.count(); i++) {
+        await rm.nth(i).scrollIntoViewIfNeeded(); await rm.nth(i).click();
+        await p.waitForTimeout(120);
+        mb = await menuBox(p, ".role-menu");
+        if (!inside(mb)) rbad.push([i, mb]);
+        await rm.nth(i).click();
+        await p.waitForTimeout(80);
+        if (await dela(p).locator(".role-menu").count()) await p.keyboard.press("Escape");
+      }
+      ok(await rm.count() >= 3 && !rbad.length, "at " + w + ": the menu of each role opens inside the screen, the long role's too: " + JSON.stringify(rbad));
+      // "Details" (in "More") has dropdowns of its own: the owner's role and the type
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await dela(p).locator("#ew-more").click();
+      await dela(p).locator("#ew-more-menu .ew-menu-i", { hasText: "Details" }).click();
+      await dela(p).locator("#dp-panel").waitFor({ timeout: 10000 });
+      await p.waitForTimeout(300);
+      st = await selects(p, 34);
+      ok(st.names.includes("Owner (role)") && st.names.includes("Change the type") && !st.long.length && !st.off.length && st.sw <= st.vw, "at " + w + ": the dropdowns of \"Details\" are cut and inside the screen too: " + JSON.stringify([st.long.slice(0, 2), st.off]));
+      if (process.env.SHOTS && w === 390) { await dela(p).locator('select[aria-label^="Which step"]').first().scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(SHOTS, "phone-390-dropdowns.png") }); }
+      await s.ctx.close();
+      await sql(`delete from playbook_working where playbook_id = '${C}'; select 1`);
+    }
+    // A tablet-size screen has more room: about 60 characters
+    s = await open(browser, { viewport: { width: 1100, height: 760 } }, docUrl(C)); p = s.page;
+    await docReady(p);
+    await setLib(p, 800);
+    st = await selects(p, 60);
+    ok(/\btab\b/.test((await layout(p)).grid) && !st.long.length && !st.off.length && st.step && st.step.text.length > 34 && st.step.text.length <= 60 && /\u2026$/.test(st.step.text) && st.step.text.startsWith("Step 2: Check the matter trust balance in Clio and") && st.sw <= st.vw, "on a tablet-size screen an option is cut at no more than 60 characters: " + (st.step || {}).text);
+    // A wide screen keeps the words whole
+    await p.setViewportSize({ width: 1500, height: 760 });
+    await p.waitForFunction(() => { const g = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-grid"); return g && !/narrow/.test(g.className); }, null, { timeout: 8000 });
+    await p.waitForTimeout(400);
+    ok(await inShadow(p, (r) => { const o = r.querySelector('select[aria-label^="Which step"] option[value=long2]'); return !!o && !o.getAttribute("data-full") && o.textContent.startsWith("Step 2: Check the matter trust balance in Clio"); }), "on a wide screen the options keep their words");
+    await s.ctx.close();
+    await sql(`delete from playbook_working where playbook_id = '${C}'; select 1`);
 
     // ---------- The score beside "Ask Dela AI" on the phone bar, and the dark look ----------
     await sql("update feature_switches set state = 'everyone' where key in ('independent_review', 'independent_review_score'); select 1");
