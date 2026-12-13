@@ -53,6 +53,7 @@ import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleH
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
   carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
+import { normalizeSwimlane, readSwimlaneAnswer, SWIMLANE_SYSTEM, swimlanePrompt, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
@@ -3536,6 +3537,65 @@ async function docFix(ctx: Ctx) {
   } else if (item.fix === "image") return json(ctx, { ok: false, reason: "fix_in_image_window", images: item.images ?? [] });
   else return json(ctx, { ok: false, reason: "fix_by_hand" });
   return json(ctx, await docSave(ctx, s, id, cur!.playbook.version, next, body, "Fixed: " + item.label, "ai_change", firm));
+}
+
+// Step 126: the swimlane chart editor on Workflow documents. Dela AI draws a chart from the workflow ("create") or
+// changes the chart the page holds as the member asks ("change"). It never saves: the page puts the chart into the
+// document and its autosave keeps it. Costs and limits are settings; the switch is swimlane_editor.
+const SWIM_LIMIT_KEYS: Array<[keyof SwimLimits, string, string]> = [["lanes", "swimlane.max_lanes", "12"], ["stages", "swimlane.max_stages", "20"], ["boxes", "swimlane.max_boxes", "80"],
+  ["arrows", "swimlane.max_arrows", "120"], ["box_chars", "swimlane.box_chars", "120"]];
+async function swimSettings(ctx: Ctx) {
+  const num = async (key: string, dflt: string, zeroOk: boolean) => { const v = Number(await setting(ctx, key, dflt)); return Number.isInteger(v) && (v > 0 || (zeroOk && v === 0)) ? v : Number(dflt); };
+  const limits = {} as SwimLimits;
+  for (const [k, key, dflt] of SWIM_LIMIT_KEYS) limits[k] = await num(key, dflt, false);
+  return { credits: { create: await num("ai.credits.swimlane_create", "2", true), change: await num("ai.credits.swimlane_change", "1", true) }, limits };
+}
+const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "swimlane_editor", p_person: s.person_id }).catch(() => false) === true;
+async function docSwimlaneInfo(ctx: Ctx) {
+  const s = await client(ctx);
+  const on = await swimOn(ctx, s);
+  const { credits, limits } = await swimSettings(ctx);
+  // Whether this member's AI work runs on their own key right now (true or false only; nothing about the key)
+  const route = on ? await rpc<Record<string, any>>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: false }).catch(() => null) : null;
+  return json(ctx, { ok: true, on, credits, limits, own_key: !!route?.ok && route.source !== "lawfecta" });
+}
+async function docSwimlane(ctx: Ctx) {
+  const s = await client(ctx);
+  if (!await swimOn(ctx, s)) return json(ctx, { ok: false, reason: "swimlane_off" });
+  const id = need(uuid(ctx.body.id));
+  const mode = ctx.body.mode === "change" ? "change" : ctx.body.mode === "create" ? "create" : null;
+  if (!mode) throw new HttpError(400, "bad_request");
+  const { cur, body: saved } = await docCurrent(ctx, s, id);
+  if (!cur?.ok) return json(ctx, { ok: false, reason: cur?.reason ?? "not_found" });
+  if (!saved || saved.type !== "workflow") return json(ctx, { ok: false, reason: "not_a_workflow" });
+  if (dela_rank(cur.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  if (await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: id })) return json(ctx, { ok: false, reason: "document_read_only" });
+  // The working document the page holds (not saved yet), read as the saved type; else the saved one
+  const doc = ctx.body.doc && typeof ctx.body.doc === "object" && !Array.isArray(ctx.body.doc) ? normalizeDoc({ ...(ctx.body.doc as object), type: saved.type }) : saved;
+  const message = str(ctx.body.message, 600).replace(/\s+/g, " ").trim();
+  const { credits: costs, limits } = await swimSettings(ctx);
+  const chart = mode === "change" ? normalizeSwimlane(ctx.body.chart, limits) : null;
+  if (mode === "change" && !message) return json(ctx, { ok: false, reason: "message_needed" });
+  if (mode === "change" && !chart) return json(ctx, { ok: false, reason: "no_chart" });
+  if (mode === "create" && !doc.steps.length && !doc.title) return json(ctx, { ok: false, reason: "nothing_to_draw" });
+  // The client information check on what goes to Dela AI: the request, the steps and the chart's own words
+  const typed = [message, ...doc.steps.map((st) => [st.stage, st.text, st.handoff].join(" ")),
+    ...(chart ? [...chart.lanes.map((l) => l.name), ...chart.stages.map((x) => x.name), ...chart.boxes.map((b) => b.text), ...chart.arrows.map((a) => a.label)] : [])].filter(Boolean).join("\n");
+  const warn = await sensitive(ctx, s, typed, "ai");
+  if (warn) return json(ctx, warn);
+  // Dela AI reads roles only, never the people the firm picked
+  const prompt = swimlanePrompt(mode, rolesOnly(doc), chart, message, limits);
+  const credits = mode === "create" ? costs.create : costs.change;
+  const idem = `swimlane:${id}:${cur.playbook.version}:${mode}:` + (await sha256Hex(prompt)).slice(0, 32);
+  const ai = await runAi(ctx, s, idem, SWIMLANE_SYSTEM, [{ role: "user", content: prompt }], credits, true, (t) => readSwimlaneAnswer(readJson(t), limits) !== null);
+  if (!ai.ok) return json(ctx, ai);
+  const read = readSwimlaneAnswer(readJson(ai.text), limits);
+  if (!read) return json(ctx, { ok: false, reason: "ai_failed", code: "bad_answer", source: ai.source });
+  // Names of the firm's people become their roles, as in every document
+  const firm = await docFirm(ctx, s);
+  const named = namesToRoles(normalizeDoc({ ...doc, swimlane: read.chart }), firm.people).body.swimlane;
+  const out = normalizeSwimlane(named ?? read.chart, limits) ?? read.chart;
+  return json(ctx, { ok: true, chart: { ...out, made_by: "dela" }, reply: read.reply, credits: ai.source === "lawfecta" ? credits : 0, source: ai.source === "lawfecta" ? "lawfecta" : "own" });
 }
 
 async function docSplit(ctx: Ctx, s: Session, cur: Record<string, any>, body: DocBody, firm: DocFirm) {
@@ -11788,6 +11848,8 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);
+      case "GET /documents/swimlane/info": return await docSwimlaneInfo(ctx);
+      case "POST /documents/swimlane": return await docSwimlane(ctx);
       case "POST /documents/newcomer": return await docNewcomer(ctx);
       case "POST /documents/newcomer/fill": return await docNewcomerFill(ctx);
       case "POST /documents/review-auto": { const s = await client(ctx); return json(ctx, await rpc(ctx, "dela_review_auto_set", { p_person: s.person_id, p_on: ctx.body.on === true })); }

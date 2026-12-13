@@ -2244,6 +2244,69 @@
           "status": "C",
           "source": "Stacey 2026-12-11",
           "note": "An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place."
+        },
+        {
+          "key": "ai.credits.swimlane_create",
+          "label": "Dela AI actions for drawing a swimlane chart with Dela AI",
+          "value": 2,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"✦ Draw it with Dela AI\" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. \"Use my stages\" is free."
+        },
+        {
+          "key": "ai.credits.swimlane_change",
+          "label": "Dela AI actions for one change to a swimlane chart in the chat",
+          "value": 1,
+          "unit": "credits",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "Each message sent in \"Change the chart with Dela AI\". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing."
+        },
+        {
+          "key": "swimlane.max_lanes",
+          "label": "Most lanes (roles) in one swimlane chart",
+          "value": 12,
+          "unit": "lanes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Lane\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_stages",
+          "label": "Most stages (columns) in one swimlane chart",
+          "value": 20,
+          "unit": "stages",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"+ Stage\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_boxes",
+          "label": "Most boxes in one swimlane chart",
+          "value": 80,
+          "unit": "boxes",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "Steps and decisions together. \"+ Box\" and \"◇ Decision\" stop at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.max_arrows",
+          "label": "Most arrows in one swimlane chart",
+          "value": 120,
+          "unit": "arrows",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "\"→ Connect\" stops at this number, and a chart Dela AI draws is cut to it."
+        },
+        {
+          "key": "swimlane.box_chars",
+          "label": "Longest text in one box of a swimlane chart",
+          "value": 120,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "note": "A longer text is cut to this length when it is typed or when Dela AI draws the chart."
         }
       ]
     },

@@ -349,6 +349,13 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Suggestions in one "What am I missing?" answer. Dela AI is asked for this many and the list is cut to it. Kept between 1 and 8. | 5 suggestions | Confirmed | Stacey 2026-12-11 | |
 | Days a Library invitation link works. After this the invitation shows as expired and the administrator sends a new one. The link works once. | 14 days | Confirmed | Stacey 2026-12-11 | |
 | Most Library invitations waiting at once in one Library. An administrator cancels one before sending another. Waiting invitations also hold a seat or a guest place. | 10 invitations | Confirmed | Stacey 2026-12-11 | |
+| Dela AI actions for drawing a swimlane chart with Dela AI. "✦ Draw it with Dela AI" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. "Use my stages" is free. | 2 credits | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Dela AI actions for one change to a swimlane chart in the chat. Each message sent in "Change the chart with Dela AI". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing. | 1 credits | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most lanes (roles) in one swimlane chart. "+ Lane" stops at this number, and a chart Dela AI draws is cut to it. | 12 lanes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most stages (columns) in one swimlane chart. "+ Stage" stops at this number, and a chart Dela AI draws is cut to it. | 20 stages | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most boxes in one swimlane chart. Steps and decisions together. "+ Box" and "◇ Decision" stop at this number, and a chart Dela AI draws is cut to it. | 80 boxes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most arrows in one swimlane chart. "→ Connect" stops at this number, and a chart Dela AI draws is cut to it. | 120 arrows | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Longest text in one box of a swimlane chart. A longer text is cut to this length when it is typed or when Dela AI draws the chart. | 120 characters | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 
 ## 17. Community articles
 

@@ -9,6 +9,7 @@ import type { Body as LegacyBody } from "../playbooks/model.ts";
 import { patternCheck } from "../ai/clientcheck.ts";
 import { carryImages, IMAGE_SECTIONS, type ExportImages, type ImageFacts, type ImageRef, placedImages, readRefs, stepsTakeImages } from "./images.ts";
 export * from "./images.ts";
+import { normalizeSwimlane, swimlaneSvg, swimlaneTable, type Swimlane } from "./swimlane.ts";
 import { cleanMarks, HIGHLIGHTS, type Highlight, marksToHtml, marksToMarkdown, marksToPieces, type Piece, stripMarks, withoutHighlights } from "./marks.ts";
 export { stripMarks } from "./marks.ts";
 
@@ -130,6 +131,7 @@ export type DocBody = {
   section_images: Record<string, ImageRef[]>; // images on sections other than steps (IMAGE_SECTIONS); never on a Policy
   skipped: string[]; // the process questions the attorney skipped (shown as quality panel flags, never exported)
   items: ChecklistItem[]; // step 109c: a Checklist's items (empty on every other type)
+  swimlane?: Swimlane | null; // step 126: a Workflow's swimlane chart (lib/documents/swimlane.ts); absent on every other type
 };
 
 // The sections of each type, in order (labels as members and exports show them)
@@ -344,6 +346,8 @@ export function normalizeDoc(raw: unknown): DocBody {
     exceptions: s(b.exceptions, 1500), exceptions_role: rn(b.exceptions_role), skipped: list(b.skipped, 10, 80),
     section_images: Object.fromEntries(IMAGE_SECTIONS[type].map((x) => [x.key, readRefs(b.section_images?.[x.key], (t) => s(t, 200))])),
     items: type === "checklist" ? readItems(b.items) : [],
+    // Step 126: a body without the key stays without it (an AI answer never holds it: carryPeople puts it back)
+    ...(type === "workflow" && "swimlane" in b ? { swimlane: normalizeSwimlane(b.swimlane) } : {}),
   };
 }
 
@@ -458,6 +462,8 @@ export function eachText(b: DocBody, fn: (t: string) => string, lists = true): D
     escalation: b.escalation.map((e) => ({ ...e, issue: m(e.issue) })), scripts: ml(b.scripts), examples: ml(b.examples), rules_must: ml(b.rules_must), rules_must_not: ml(b.rules_must_not), exceptions: m(b.exceptions),
     section_images: Object.fromEntries(Object.entries(b.section_images ?? {}).map(([k, v]) => [k, v.map((im) => ({ ...im, caption: m(im.caption) }))])),
     items: (b.items ?? []).map((it) => ({ ...it, text: m(it.text) })),
+    ...(b.swimlane ? { swimlane: { ...b.swimlane, lanes: b.swimlane.lanes.map((l) => ({ ...l, name: m(l.name) })), stages: b.swimlane.stages.map((x) => ({ ...x, name: m(x.name) })),
+      boxes: b.swimlane.boxes.map((x) => ({ ...x, text: m(x.text) })), arrows: b.swimlane.arrows.map((a) => ({ ...a, label: m(a.label) })) } } : {}),
   });
 }
 export function docText(b: DocBody, opts: { header?: boolean } = {}): string {
@@ -966,7 +972,7 @@ export type Change = { at: string; what: string; by: string; approved_by: string
 export type DocMeta = { version: number; date: string; status: string; firm: string; doc_id: string; last_reviewed: string; next_review: string; changes: Change[] };
 const approved = (m: DocMeta) => m.status === "approved";
 const DRAFT_BANNER = "Draft, not approved";
-type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][] };
+type Block = { title: string; paras?: string[]; items?: string[]; numbered?: boolean; table?: { head: string[]; rows: string[][] }; images?: ImageRef[]; itemImages?: ImageRef[][]; svg?: string };
 
 function raciTable(b: DocBody): Block | null {
   if (!usesRaci(b.type) || !b.steps.length || !b.roles.length) return null;
@@ -1004,7 +1010,10 @@ export function blocks(b: DocBody, m: DocMeta): Block[] {
   } else if (b.type === "workflow") {
     out.push({ title: "Name and process owner", paras: [b.title + (b.process_owner_role ? ". Process owner: " + b.process_owner_role + "." : "")] });
     out.push({ title: "Start and end points", items: ["Starts when: " + (b.start_point || "Not set"), "Finished when: " + (b.end_point || "Not set")] });
-    if ((b.section_images.chart ?? []).length) out.push({ title: "Swimlane chart", images: b.section_images.chart });
+    // Step 126: the chart drawn in the editor (a table for Word and Markdown, the picture for HTML and PDF), then any pictures attached
+    const sl = b.swimlane?.boxes.length ? b.swimlane : null;
+    if (sl) out.push({ title: "Swimlane chart", table: swimlaneTable(sl), svg: swimlaneSvg(sl) });
+    if ((b.section_images.chart ?? []).length) out.push({ title: sl ? "Swimlane chart pictures" : "Swimlane chart", images: b.section_images.chart });
     out.push({ title: "Stages", table: { head: ["#", "Stage", "Lane (role)", "What happens"], rows: b.steps.map((st, i) => [String(i + 1), st.stage || "Stage " + (i + 1), st.role, stripMarks(st.text).replaceAll("\n", " ") + (st.attorney_decides ? " ATTORNEY DECIDES." : "")]) } });
     const withImg = b.steps.map((st, i) => ({ st, i })).filter((x) => x.st.images.length);
     if (withImg.length) out.push({ title: "Stage images", items: withImg.map((x) => "Stage " + (x.i + 1) + ": " + (x.st.stage || stripMarks(x.st.text).slice(0, 60))), itemImages: withImg.map((x) => x.st.images) });
@@ -1069,7 +1078,8 @@ export function docToHtml(b: DocBody, m: DocMeta, imgs?: ExportImages): string {
     let inner = "";
     if (bl.paras) inner = bl.paras.some(Boolean) ? bl.paras.filter(Boolean).map((t) => marksToHtml(t, esc, inImg)).join("") : `<p><em>${NOT_SET}</em></p>`;
     if (bl.items) inner = bl.items.length ? `<${bl.numbered ? "ol" : "ul"}>${bl.items.map((t, i) => `<li>${marksToHtml(t, esc, inImg)}${(bl.itemImages?.[i] ?? []).map((im) => htmlImage(im, imgs)).join("")}</li>`).join("")}</${bl.numbered ? "ol" : "ul"}>` : `<p><em>${NOT_SET}</em></p>`;
-    if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
+    if (bl.svg) inner = `<div class="swimlane" style="overflow-x:auto">${bl.svg}</div>`;
+    else if (bl.table) inner = `<table>${bl.table.head.some(Boolean) ? `<tr>${bl.table.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>` : ""}${bl.table.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(stripMarks(c))}</td>`).join("")}</tr>`).join("")}</table>`;
     if (bl.images?.length) inner += bl.images.map((im) => htmlImage(im, imgs)).join("");
     return `<p class="h"><strong>${esc(bl.title)}</strong></p>\n${inner}`;
   }).join("\n");
@@ -1238,6 +1248,7 @@ export function changeSummary(before: DocBody | null, after: DocBody): string {
   if (hl) changed.push("Highlights");
   if (JSON.stringify(before.steps.map((x) => x.raci)) !== JSON.stringify(after.steps.map((x) => x.raci)) && !changed.includes("Steps")) changed.push("RACI");
   if (JSON.stringify(placedImages(before)) !== JSON.stringify(placedImages(after))) changed.push("Images");
+  if (JSON.stringify(before.swimlane ?? null) !== JSON.stringify(after.swimlane ?? null)) changed.push("Swimlane chart"); // step 126
   return changed.length ? "Changed: " + changed.slice(0, 6).join(", ") : "No change to the content";
 }
 
@@ -1467,6 +1478,8 @@ export function carryPeople(before: DocBody, after: DocBody): DocBody {
   for (const r of after.time_rules ?? []) { const old = tr.get(r.id); if (!r.who_person && old?.who_person && old.who === r.who) r.who_person = old.who_person; }
   if (!after.owner_person && before.owner_person && before.owner_role === after.owner_role) after.owner_person = before.owner_person;
   if (!after.quality_reviewer_person && before.quality_reviewer_person && before.quality_reviewer_role === after.quality_reviewer_role) after.quality_reviewer_person = before.quality_reviewer_person;
+  // Step 126: nor does it see the swimlane chart (withoutMirrors), so a Workflow keeps the chart it had
+  if (after.type === "workflow" && before.type === "workflow" && !("swimlane" in after) && "swimlane" in before) after.swimlane = before.swimlane;
   return after;
 }
 export const triggersText = (b: DocBody) => oldTrigger(b);
@@ -1477,6 +1490,7 @@ export function withoutMirrors<T extends DocBody>(b: T): T {
   const noId = (l: Array<{ id: string }>) => JSON.stringify(l.map((x) => ({ ...x, id: "" })));
   if (!b.no_deadlines && noId(b.time_rules ?? []) === noId(rulesFromOld(b.timing, b.timing_rule))) delete out.time_rules;
   if (noId(b.triggers ?? []) === noId(triggersFromOld(b.trigger))) delete out.triggers;
+  delete out.swimlane; // step 126: the chart has its own Dela AI (POST /documents/swimlane); carryPeople keeps it
   return out as T;
 }
 
