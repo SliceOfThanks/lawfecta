@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
+- Waiting on real use: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
+- Waiting on Stacey's words: opening dela_training and tool_web_search to members.
+- Next from the AI reviews: the 8 tools per card limit and the search limits as settings, the "in 24 hours" wording, the extra tests; the help generator so a revision reaches an article that step 120 renamed.
+- The Lawfecta Team can add training material for Clio: its help site cannot be read automatically.
+
 ## Newest (2026-12-13, evening): the step 122 fixes are LIVE (code 024f62ad, api 239, release record 29)
 - Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
 - Needs real use: PILOT_CHECKS 122-8 and 122-9.
