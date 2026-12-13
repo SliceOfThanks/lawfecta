@@ -29,7 +29,7 @@ The section folds open and shut. When it is shut, its heading says how many lane
 
 ## How to use it
 1. Open a Workflow document: go to the **Library** (https://www.lawfecta.co/dela?tab=library) and click the document. Scroll about a third of the way down to the section **Swimlane chart**. If it is folded shut, click **Show** at the right of the heading **Swimlane chart** to open it.
-2. Draw the chart. Under the section's first line, click **✦ Draw it with Dela AI**. Dela AI reads the document's roles, start and end points and stages, and draws the lanes, stages, boxes and arrows. A line over the chart then says "Drawn by Dela AI. Check that the lanes match who really does the work." It uses {num:ai.credits.swimlane_create} Dela AI actions, or none on your own AI key. To draw it for free from your own stages instead, click **Use my stages**, next to it: one lane for each role, one column for each stage, in the order of your stages.
+2. Draw the chart. Under the section's first line, click **✦ Draw it with Dela AI**. Dela AI reads the document's roles, start and end points and stages, and draws the lanes, stages, boxes and arrows. A line under the section's first line, marked "AI suggestion", then says "Drawn by Dela AI. Check that the lanes match who really does the work." It uses {num:ai.credits.swimlane_create} Dela AI actions, or none on your own AI key. To draw it for free from your own stages instead, click **Use my stages**, next to it: one lane for each role, one column for each stage, in the order of your stages.
 3. Change it by hand with the buttons in the row above the chart:
    - Drag a box to another lane or stage. Or click the box and press an arrow key on your keyboard to move it one lane or one stage. Drag a lane name (at the left) or a stage name (at the top) to put it in another place.
    - **+ Lane** adds a lane and **+ Stage** adds a stage. Type the name and press Enter.
@@ -53,7 +53,7 @@ A chart that shows how the work really moves through your firm: every role that 
 - Use the chat for big changes: "Add a lane for the billing coordinator and move every invoice step into it", "Split the Engagement stage into Send and Sign". Use dragging for small ones.
 - Write your stages first. A Workflow whose stages name a role and a stage draws a better chart, by Dela AI and by **Use my stages** alike.
 - Keep your own drawing too. If your firm already has a chart from Visio or Lucidchart, open "Attached pictures", at the bottom of the section under the chat, and add it there. In exports, those pictures come after the chart.
-- The chart goes with the document through review and approval. People who can only read the document see the chart and "Chart as a list", without the buttons.
+- The chart goes with the document through review and approval. People who can only read the document see the chart, "Chart as a list" and **⤓ Download picture**, without the buttons that change it.
 
 ## Rules and common mistakes
 - Roles, never people's names. Name a lane "Paralegal", not the person who is your paralegal today.
@@ -69,8 +69,8 @@ A chart that shows how the work really moves through your firm: every role that 
 - **The chat says there is no chart yet:** draw one first with "✦ Draw it with Dela AI" or "Use my stages".
 - **Dela AI could not finish:** try again. A try that gives no chart uses no Dela AI actions.
 - **You are out of Dela AI actions:** "Use my stages" and every change by hand still work, and cost nothing.
-- **A button is grey:** you reached a limit (see above), or you need to click a box or an arrow first.
-- **The section has no buttons:** you can read this document but not edit it, or your plan saves fewer documents and this one is read-only ("🔒 Upgrade to edit this document").
+- **A button is grey:** click a box or an arrow first ("✎ Edit", "⚖ Attorney decides" and "🗑 Delete"), or add a lane first ("+ Stage", "+ Box" and "◇ Decision"). "→ Connect" needs two boxes. When the chart is full, a message at the bottom of the screen names the limit (see above).
+- **The section has no buttons to change the chart (only "⤓ Download picture"):** you can read this document but not edit it, or your plan saves fewer documents and this one is read-only ("🔒 Upgrade to edit this document").
 
 ## Related
 - [The Library and the four document types](help:library-and-document-types)

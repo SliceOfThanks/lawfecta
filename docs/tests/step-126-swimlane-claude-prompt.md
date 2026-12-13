@@ -79,7 +79,7 @@ PART B: THE SECTION AND THE FIRST CHART
    Expect also, under that line, two rows of buttons:
    - Row 1: a dark red "✦ Draw it with Dela AI", the grey words "Uses 2 Dela AI actions (none on your own AI key)." (or "Uses your own AI key."), then "Use my stages" and the grey word "Free".
    - Row 2: "+ Lane", "+ Stage", "+ Box", "◇ Decision", "→ Connect", "✎ Edit", "⚖ Attorney decides", "🗑 Delete", "↶ Undo", "↷ Redo", "⤓ Download picture". Only "+ Lane" can be clicked now; the others are pale.
-   Expect also: under the rows a white frame with the words "No chart yet. Click "✦ Draw it with Dela AI", "Use my stages" or "+ Lane" to start." Under the frame the small words "Chart as a list", then a box titled "Change the chart with Dela AI" with a typing box and a dark red "Send", and under it "Each change uses 1 Dela AI action (none on your own AI key)." At the bottom of the section, the small words "Attached pictures (0)".
+   Expect also: under the rows a white frame with the words "No chart yet. Click "✦ Draw it with Dela AI", "Use my stages" or "+ Lane" to start." Under the frame the small words "Chart as a list", then a box titled "Change the chart with Dela AI" with a typing box and a dark red "Send", and under it "Each change uses 1 Dela AI action (none on your own AI key)." At the bottom of the section, the small words "Attached pictures (0)" (this line shows only when pictures are turned on for documents; if it is not there, write that down and go on).
 
 7. Find: the section "Stages, handoffs, target times and linked SOPs", just under the section "Swimlane chart".
    Do: write down how many stages it has and the role named on each stage.
@@ -87,7 +87,7 @@ PART B: THE SECTION AND THE FIRST CHART
 
 8. Find: the typing box under "Change the chart with Dela AI", in the section "Swimlane chart".
    Do: type Add a lane for billing and click "Send".
-   Expect: a red line in the chat box that says "Dela AI: There is no chart yet. Click "✦ Draw it with Dela AI" or "Use my stages" first." The frame still says "No chart yet". (No Dela AI action is used: nothing was sent.)
+   Expect: a message in the chat box, with a red outline, that says "Dela AI: There is no chart yet. Click "✦ Draw it with Dela AI" or "Use my stages" first." The frame still says "No chart yet". (No Dela AI action is used: nothing was sent.)
 
 9. Find: the dark red "✦ Draw it with Dela AI", in the first row of buttons of the section "Swimlane chart".
    Do: click it. Wait up to 60 seconds.
@@ -96,7 +96,7 @@ PART B: THE SECTION AND THE FIRST CHART
    - numbered stage names across the top (for example "1  Inquiry");
    - boxes in the lanes, and arrows between them;
    - at least one diamond (a decision), and a box with an orange outline and a small ⚖ for the attorney's decision whether to accept the matter.
-   Expect also: the heading line now says "(N lanes, M boxes)" with numbers; the line "Drawn by Dela AI. Check that the lanes match who really does the work." shows over the chart; in the chat box a message that starts "Dela AI:" with one or two sentences and a small button "↶ Undo this". Within a few seconds the top of the page says "All changes saved".
+   Expect also: the heading line now says "(N lanes, M boxes)" with numbers; the line "Drawn by Dela AI. Check that the lanes match who really does the work." shows under the section's first grey line, after a small label "AI suggestion"; in the chat box a message that starts "Dela AI:" with one or two sentences and a small button "↶ Undo this". Within a few seconds the top of the page says "All changes saved".
    Do: write down N and M, and the name of every lane. Write PASS for the chart only if the lanes are roles and the boxes follow the workflow from the inquiry to the signed agreement or the declined matter.
 
 10. Find: the small words "Chart as a list", just under the chart's frame.
@@ -216,7 +216,7 @@ PART F: MISTAKES AND MISUSE
     b) Do: type three spaces only, and click "Send".
        Expect: nothing happens, as in a).
     c) Do: type exactly: Add a step for the client whose SSN is 123-45-6789 and click "Send".
-       Expect: your message shows in the chat box. Then a red line that starts "Dela AI: This looks like sensitive data (a Social Security number or ITIN" and ends "Keep it in your own storage and share a link instead." That line has no "↶ Undo this". The chart does not change, and the heading line keeps the same numbers. Write down the red line word for word.
+       Expect: your message shows in the chat box. Then a message with a red outline that starts "Dela AI: This looks like sensitive data (a Social Security number or ITIN" and ends "Keep it in your own storage and share a link instead." That message has no "↶ Undo this". The chart does not change, and the heading line keeps the same numbers. Write down that message word for word.
 
 PART G: EXPORTS
 
