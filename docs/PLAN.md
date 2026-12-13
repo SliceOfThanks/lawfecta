@@ -3,6 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-13): step 119h is on for everyone
+- BEFORE THE NEXT RELEASE FROM THIS BRANCH (checked 2026-12-13): the site runs 0c176a49 (step 122, branch claude/optimistic-gates-qwk1zg, which contains ac28b360). Merge origin/claude/optimistic-gates-qwk1zg first, or step 122 leaves the site. Migration numbers up to 0370 and help wave 40 are taken.
 - Done: the document page (header, stage banner, pop-out chat, guiding chat, AI review, roles, time rules, related documents, triggers, "Post a Flex Gig") is live as c6d39d7b and on for all members by Stacey's word.
 - Needs work, next release: the banner's "Post a Flex Gig" only for someone allowed (restore the reader check in tests/pw/doc-gaps-test.js); count a guest Administrator or Editor as a reviewer, with a test; a shorter phone formatting bar (restore the check in tests/pw/doc-phone-test.js); the three help articles and the help check's old names, once Stacey allows help work.
 - Waiting on Stacey: role job titles; the numbers (question limits, score weights, six document limits); whether "Clear it" may delete chat messages; the change log entry and hand-off document (on hold by her word).
