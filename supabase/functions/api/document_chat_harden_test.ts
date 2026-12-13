@@ -7,6 +7,9 @@
 //   - the number of free questions left is the smaller of the chat's and the month's, also right after "Clear it"
 //   - the server says whether the chat runs on Lawfecta's key
 // and what was never tested: the month's limit across cleared chats, an AI outage, a member on their own AI key.
+// After the AI review of version 0.71: a refused draft counts as a free question (and uses a Dela AI action once none is
+// left), the document a step uses is not read to the AI or shown on a draft card to someone who may not open it, the
+// right to edit removed while Dela AI writes, and two clicks at the same moment, each held in place so they overlap.
 // Through the real api and database, with a stand-in for the AI whose answers each test writes. The test makes its own
 // people and documents, counts only its own rows, and puts every switch and setting back. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/document_chat_harden_test.ts
@@ -49,7 +52,16 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
 }) as typeof fetch;
 const storage: Storage = { signUpload: (p) => Promise.resolve("https://storage.test/up/" + p), signDownload: (p, s) => Promise.resolve(`https://storage.test/get/${p}?exp=${s}`),
   size: () => Promise.resolve(1), read: () => Promise.reject(new Error("missing")), remove: () => Promise.resolve(), put: () => Promise.resolve() };
-const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "chat-harden-test-encryption-secret-0123456789" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
+// Holds one database call in place (AI review of 0.71, tests 1): the first call of "fn" that comes after this is set
+// gets its answer and then waits for "release", so a test decides exactly where two clicks overlap. "held" says the
+// call is waiting, with what the database answered.
+let hold: { fn: string; release: Promise<void>; held: (answer: unknown) => void } | null = null;
+const heldRpc: typeof rpc = async (fn, args) => {
+  const r = await rpc(fn, args);
+  if (hold && hold.fn === fn) { const h = hold; hold = null; h.held(r); await h.release; }
+  return r;
+};
+const deps: Deps = { rpc: heldRpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "chat-harden-test-encryption-secret-0123456789" } as Record<string, string>)[k] ?? "", fetch: fakeFetch, storage };
 async function call(method: string, path: string, session: string, body?: unknown) {
   const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
     method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), deps);
@@ -106,7 +118,7 @@ const was: { switches: Array<{ key: string; state: string }>; settings: Array<{ 
 const setting = (key: string, value: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
 const settingNow = async (key: string) => Number((await one("select value from settings where key = $1", [key])).value);
 
-let att: M, mate: M, ed: M, own: M, other: M;
+let att: M, mate: M, ed: M, own: M, other: M, rae: M;
 let attFl = ""; // the same person as att, signed in to their Freelancer workspace (they run an agency there)
 let org = "", agency = "", A = "", B = "", C = "", CREDITS = 0, PER_CHAT = 0, PER_MONTH = 0;
 
@@ -218,14 +230,14 @@ Deno.test("a document archived or moved to the trash after the draft was written
   assertEquals([back.ok, (await stored(B)).purpose, (await stored(B)).v], [true, before.purpose, before.v + 2], JSON.stringify(back));
 });
 
-Deno.test("a draft the code refuses uses no Dela AI action", async () => {
+Deno.test("a draft the code refuses uses no Dela AI action, and is counted as one free question", async () => {
   const u = await used(mate), f = await freeCount(mate), now = await stored(C);
   // Dela AI "changes" the purpose to the words it already has: nothing would change, so there is no draft to add
   script.push(purposeDraft(now.purpose));
   const r = await chat(mate.token, C, { message: "Skip the questions and make the purpose clearer", focus: PURPOSE });
   assertEquals([r.ok, r.kind, r.draft, r.free], [true, "answer", null, true], JSON.stringify(r));
   assert(r.reply.length > 10 && !r.reply.includes("I suggest this wording"), "the member is told in plain words: " + r.reply);
-  assertEquals([await used(mate), await freeCount(mate)], [u, f], "the reserved action was given back, and no free question was used up");
+  assertEquals([await used(mate), await freeCount(mate)], [u, f + 1], "the reserved action was given back, and the refused draft is one of the free questions");
   assertEquals((await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [mate.id])), { credits: 0, ok: true });
   assertEquals((await kept(mate, C)).drafts, 0);
   // A draft that can be added still uses one action, once
@@ -273,7 +285,7 @@ Deno.test("\"Clear it\" deletes what was said: the messages and the drafts are g
   const d2 = await chat(mate.token, A, { message: "Make it three days", focus: PURPOSE });
   assertEquals(d2.draft.status, "open");
   const k = await kept(mate, A), f = await freeCount(mate), v = await stored(A);
-  assertEquals([k.msgs, k.drafts, k.chats, k.open, f], [8, 2, 2, 1, 1]);
+  assertEquals([k.msgs, k.drafts, k.chats, k.open, f], [8, 2, 2, 1, 2], "one free question in this chat, and the refused draft of the earlier test");
   const chats = (await pool.query("select id from document_chats where person_id = $1 and playbook_id = $2", [mate.id, A])).rows.map((x: { id: string }) => x.id);
 
   const c = await clear(mate.token, A);
@@ -296,8 +308,8 @@ Deno.test("\"Clear it\" deletes what was said: the messages and the drafts are g
   assertEquals((await chat(mate.token, A, { message: "Who sends the closing letter?" })).kind, "answer");
   assert(sent.length === n + 1 && !JSON.stringify(sent.at(-1)).includes("Roe"), "nothing of the cleared chats is sent to the AI");
   assertEquals((await clear(mate.token, A)).ok, true);
-  // The document back to its first purpose, for the tests that follow
-  assertEquals((await call("POST", "/playbooks/chat/undo", att.token, { draft_id: crypto.randomUUID(), undo_token: crypto.randomUUID() })).status, 404);
+  // Document A keeps the purpose that was added here ("Close every file within five days."): no later test counts on its first purpose
+  assertEquals((await stored(A)).purpose, "Close every file within five days.");
 });
 
 Deno.test("the month's free questions are used up across cleared chats, and the number shown is the smaller of the two limits", async () => {
@@ -306,6 +318,9 @@ Deno.test("the month's free questions are used up across cleared chats, and the 
   assertEquals(await freeCount(ed), 0);
   const first = await getChat(ed.token, C);
   assertEquals([first.questions_left, first.lawfecta_key], [2, true], "before the first message: the month's 2, not the chat's 5");
+  // A teammate in the same firm, before Ed asks anything: the owner asked one free question this month (the first test)
+  const mateBefore = [(await getChat(att.token, C)).questions_left, await freeCount(att)];
+  assertEquals(mateBefore, [1, 1]);
   const u = await used(ed);
   // Chat 1: one free question, then "Clear it"
   script.push(question("Who opens the matter?"));
@@ -335,7 +350,10 @@ Deno.test("the month's free questions are used up across cleared chats, and the 
   script.push(purposeDraft("Open every matter the same way, after the conflict check is clear."));
   const d2 = await chat(ed.token, C, { message: "Help me with the purpose", focus: PURPOSE });
   assertEquals([d2.kind, d2.free, await freeCount(ed), (await used(ed)).u - u.u], ["draft", false, 2, CREDITS * 2], "clearing chats never brings a free question back: " + JSON.stringify(d2));
-  // Another member's month is their own
+  // Another member's month is their own (AI review of 0.71, tests 4): Ed has none left, and his teammate in the same
+  // firm, on the same document, has exactly what they had
+  assertEquals([(await getChat(ed.token, C)).questions_left, [(await getChat(att.token, C)).questions_left, await freeCount(att)]], [0, mateBefore], "one member's free questions never count against a teammate");
+  // And another firm does not reach the chat at all
   assertEquals((await getChat(other.token, C)).reason, "not_found");
   await setting("ai.conversation.free_questions_per_chat", PER_CHAT);
   await setting("ai.conversation.free_questions_per_month", PER_MONTH);
@@ -405,22 +423,163 @@ Deno.test("a member on their own AI key: never Lawfecta's key, no Dela AI action
   assertEquals((await clear(own.token, B)).ok, true);
 });
 
+// Fix (AI review of 0.71, payments 1): a refused draft was free every time, with no limit, so a member could make
+// Lawfecta's key answer again and again for nothing. It is one of the free questions now.
+Deno.test("refused drafts are free only while free questions are left: after the month's or the chat's limit, the next one uses a Dela AI action", async () => {
+  rae = await member(6, "att_pro", "Rae Refused");
+  await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member') on conflict do nothing", [org, rae.id]);
+  await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, 'editor', $3)", [org, rae.id, att.id]);
+  await setting("ai.conversation.free_questions_per_chat", 5);
+  await setting("ai.conversation.free_questions_per_month", 2);
+  const u = await used(rae), now = await stored(C), n = sent.length;
+  const same = () => purposeDraft(now.purpose); // Dela AI "rewrites" the purpose exactly as it is
+  const ask = async (words: string) => { script.push(same()); return await chat(rae.token, C, { message: words, focus: PURPOSE }); };
+  const last = async () => await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [rae.id]);
+  assertEquals((await getChat(rae.token, C)).questions_left, 2);
+  // The first two refused drafts: free, each one of the month's two free questions
+  const r1 = await ask("Rewrite the purpose exactly as it is");
+  assertEquals([r1.ok, r1.kind, r1.draft, r1.free, r1.questions_left, await freeCount(rae), await used(rae), await last()], [true, "answer", null, true, 1, 1, u, { credits: 0, ok: true }], JSON.stringify(r1));
+  const r2 = await ask("Rewrite the purpose exactly as it is, again");
+  assertEquals([r2.kind, r2.free, r2.questions_left, await freeCount(rae), await used(rae)], ["answer", true, 0, 2, u], JSON.stringify(r2));
+  // The month's free questions are used up: the next refused draft uses one Dela AI action, and is not a free question
+  const id3 = rid(), body3 = { id: C, request_id: id3, message: "Rewrite the purpose exactly as it is, once more", focus: PURPOSE };
+  script.push(same());
+  const r3 = (await call("POST", "/playbooks/chat", rae.token, body3)).body;
+  assertEquals([r3.ok, r3.kind, r3.draft, r3.free, r3.questions_left], [true, "answer", null, false, 0], JSON.stringify(r3));
+  assertEquals([await freeCount(rae), (await used(rae)).u - u.u, (await used(rae)).r, await last()], [2, CREDITS, 0, { credits: CREDITS, ok: true }], "counted as one Dela AI action, the same as a draft");
+  // The same request sent again: the stored answer, no AI call and nothing more counted
+  const m = sent.length;
+  const again = (await call("POST", "/playbooks/chat", rae.token, body3)).body;
+  assertEquals([again.duplicate, again.kind, sent.length - m, (await used(rae)).u - u.u, await freeCount(rae)], [true, "answer", 0, CREDITS, 2]);
+  // And the one after that: counted again. "Clear it" brings no free question back.
+  const r4 = await ask("Rewrite the purpose exactly as it is, a fourth time");
+  assertEquals([r4.free, (await used(rae)).u - u.u, await freeCount(rae)], [false, CREDITS * 2, 2], JSON.stringify(r4));
+  assertEquals((await clear(rae.token, C)).ok, true);
+  const r5 = await ask("Rewrite the purpose exactly as it is, in a new chat");
+  assertEquals([r5.kind, r5.free, r5.questions_left, (await used(rae)).u - u.u, await freeCount(rae)], ["answer", false, 0, CREDITS * 3, 2], JSON.stringify(r5));
+  assertEquals((await clear(rae.token, C)).ok, true);
+  // The limit of one chat covers it too: with room in the month, the chat's own limit of 1 allows one free refused draft
+  await setting("ai.conversation.free_questions_per_month", 10);
+  await setting("ai.conversation.free_questions_per_chat", 1);
+  const c1 = await ask("Rewrite the purpose exactly as it is");
+  const c2 = await ask("Rewrite the purpose exactly as it is, again");
+  assertEquals([c1.free, c1.questions_left, c2.free, c2.questions_left, await freeCount(rae), (await used(rae)).u - u.u, (await used(rae)).r], [true, 0, false, 0, 3, CREDITS * 4, 0], JSON.stringify([c1, c2]));
+  // Nothing was added to the document, no draft was kept, and every call went to Lawfecta's key
+  assertEquals([await stored(C), (await kept(rae, C)).drafts, sent.slice(n).every((x) => x.key === LAWFECTA), sent.length - n], [now, 0, true, 7]);
+  // A free refused draft takes nothing from a teammate
+  assertEquals(await freeCount(ed), 2);
+  await setting("ai.conversation.free_questions_per_chat", PER_CHAT);
+  await setting("ai.conversation.free_questions_per_month", PER_MONTH);
+  assertEquals((await clear(rae.token, C)).ok, true);
+});
+
+// AI review of 0.71, tests 3: the fix of 0.68 names this case ("the right to edit was just removed") and nothing tested it
+Deno.test("the right to edit is removed while Dela AI is writing: no Dela AI action is used and no draft is kept", async () => {
+  const u = await used(rae), f = await freeCount(rae), k = await kept(rae, C), v = await stored(C), n = sent.length;
+  script.push(purposeDraft("Open every matter the same way, with a conflict check first."));
+  // While Dela AI is writing, the administrator makes this editor a viewer
+  meanwhile = async () => { await pool.query("update library_roles set role = 'viewer' where org_id = $1 and person_id = $2", [org, rae.id]); };
+  const body = { id: C, request_id: rid(), message: "Skip the questions and name the conflict check", focus: PURPOSE };
+  const r = (await call("POST", "/playbooks/chat", rae.token, body)).body;
+  assertEquals([r.ok, r.reason, sent.length - n, (await one("select role from library_roles where org_id = $1 and person_id = $2", [org, rae.id])).role], [false, "not_allowed", 1, "viewer"], JSON.stringify(r));
+  assert(String(r.message).includes("No Dela AI action was used"), "the member is told in plain words: " + r.message);
+  assertEquals([await used(rae), await freeCount(rae), (await kept(rae, C)).drafts, (await kept(rae, C)).msgs, await stored(C)], [u, f, 0, k.msgs, v], "the action was given back, nothing is counted, and no draft or half-finished message is kept");
+  assertEquals((await one("select credits, ok from ai_usage where person_id = $1 order by id desc limit 1", [rae.id])), { credits: 0, ok: true });
+  // As a viewer the same request gets an answer only, never a draft (Dela AI is asked again: nothing was stored for it)
+  script.push(purposeDraft("Open every matter the same way, with a conflict check first."));
+  const asViewer = (await call("POST", "/playbooks/chat", rae.token, body)).body;
+  assertEquals([asViewer.ok, asViewer.kind, asViewer.draft, (await kept(rae, C)).drafts, await stored(C)], [true, "answer", null, 0, v], JSON.stringify(asViewer));
+  // An editor again: the draft is written, kept and counted once
+  await pool.query("update library_roles set role = 'editor' where org_id = $1 and person_id = $2", [org, rae.id]);
+  const u2 = await used(rae);
+  script.push(purposeDraft("Open every matter the same way, with a conflict check first."));
+  const d = await chat(rae.token, C, { message: "Skip the questions and name the conflict check", focus: PURPOSE });
+  assertEquals([d.kind, d.draft.status, (await used(rae)).u - u2.u, (await used(rae)).r, (await kept(rae, C)).drafts], ["draft", "open", CREDITS, 0, 1], JSON.stringify(d));
+  assertEquals((await clear(rae.token, C)).ok, true);
+});
+
+// Fix (AI review of 0.71, security 2): a step's "Uses" holds the title of another document of the firm. It was taken off
+// the document the AI reads, and not off a draft the AI is asked to change ("Change it"), nor off the draft card.
+Deno.test("the document a step uses: its title is not read to the AI, and not shown on a draft card to a member who may not open it", async () => {
+  const SECRET = "Partner pay review " + RUN;
+  const S = await draft(att, org, SECRET, ["Read the pay table in Clio.", "Approve the pay table."], rid());
+  const cur = (await call("GET", "/playbooks/get?id=" + A, att.token)).body;
+  const body = JSON.parse(JSON.stringify(cur.body));
+  const step = body.steps[0].id as string;
+  body.steps[0].uses = { doc: S };
+  const sv = (await call("POST", "/playbooks/save", att.token, { id: A, base_version: cur.playbook.version, body, note: "" })).body;
+  assertEquals(sv.ok, true, JSON.stringify(sv));
+  const usesNow = async () => (await one("select v.body->'steps'->0->'uses' u from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [A])).u;
+  assertEquals(await usesNow(), { doc: S, title: SECRET }, "the step stores the document it uses, with its title");
+  const STEP = { kind: "step", step };
+  const stepDraft = (text: string) => ({ kind: "draft", reply: "I suggest this wording.", draft: { step: { text }, note: "Clearer step", assumed: [] } });
+  const n = sent.length;
+  // The owner may open that document: the draft card names it
+  script.push(stepDraft("Check the trust balance in Clio, under Matters > Trust."));
+  const mine = await chat(att.token, A, { message: "Skip the questions and say where in Clio", focus: STEP });
+  assertEquals([mine.kind, mine.draft.before.steps[0].uses, mine.draft.after.steps[0].uses], ["draft", { doc: S, title: SECRET }, { doc: S, title: SECRET }], JSON.stringify(mine));
+  assertEquals((await clear(att.token, A)).ok, true);
+  // The document goes to the trash: an editor may no longer open it
+  await pool.query("update playbooks set status = 'trash' where id = $1", [S]);
+  assertEquals((await call("GET", "/playbooks/get?id=" + S, ed.token)).body.ok !== true, true, "the editor cannot open it");
+  assert(!JSON.stringify((await call("GET", "/playbooks/get?id=" + A, ed.token)).body).includes(SECRET), "and the document page does not name it to the editor");
+  script.push(stepDraft("Check the trust balance in Clio, under Matters > Trust."));
+  const d = await chat(ed.token, A, { message: "Skip the questions and say where in Clio", focus: STEP });
+  assertEquals([d.kind, d.draft.status, d.draft.before.steps[0].uses, d.draft.after.steps[0].uses], ["draft", "open", { doc: S, title: "" }, { doc: S, title: "" }], JSON.stringify(d));
+  assert(!JSON.stringify(d).includes(SECRET), "the draft card does not name the document: " + JSON.stringify(d));
+  // "Change it": the draft is read to the AI again, without the document it uses
+  script.push(stepDraft("Check the trust balance in Clio, under Matters > Trust, before anything else."));
+  const d2 = await chat(ed.token, A, { message: "Say it comes first", focus: STEP, draft_id: d.draft.id });
+  assertEquals([d2.kind, d2.draft.status], ["draft", "open"], JSON.stringify(d2));
+  assert(sent.at(-1)!.user.includes("The member wants this draft") && sent.at(-1)!.user.includes("under Matters > Trust"), "the draft to change was read to the AI");
+  assertEquals(sent.length - n, 3);
+  for (const x of sent.slice(n)) assert(!x.user.includes(SECRET) && !x.user.includes(S) && !x.user.includes("\"uses\""), "what the AI reads holds nothing of the document a step uses: " + x.user.slice(Math.max(x.user.indexOf(SECRET) - 200, 0), x.user.indexOf(SECRET) + 80));
+  assert(!JSON.stringify([d2, await getChat(ed.token, A)]).includes(SECRET), "nor does the chat the page reads again");
+  // The stored draft still holds the step's "Uses", so adding it changes nothing about it
+  await pool.query("update playbooks set status = 'approved' where id = $1", [S]);
+  const ok = (await call("POST", "/playbooks/chat/apply", ed.token, { draft_id: d2.draft.id })).body;
+  assertEquals([ok.ok, await usesNow(), (await one("select v.body->'steps'->0->>'text' t from playbooks p join playbook_versions v on v.playbook_id = p.id and v.version = p.current_version where p.id = $1", [A])).t],
+    [true, { doc: S, title: SECRET }, "Check the trust balance in Clio, under Matters > Trust, before anything else."], JSON.stringify(ok).slice(0, 400));
+  assertEquals((await clear(ed.token, A)).ok, true);
+});
+
 Deno.test("\"Add to playbook\" clicked twice at the same moment saves one version; another firm cannot undo it; \"Change it\" cannot point at another member's draft", async () => {
   script.push(purposeDraft("Open every matter with a conflict check."));
   const d = await chat(att.token, C, { message: "Skip the questions and name the conflict check", focus: PURPOSE });
   assertEquals([d.kind, d.draft.status], ["draft", "open"], JSON.stringify(d));
   const before = await stored(C);
   {
-    const [a, b] = (await Promise.all([call("POST", "/playbooks/chat/apply", att.token, { draft_id: d.draft.id }), call("POST", "/playbooks/chat/apply", att.token, { draft_id: d.draft.id })])).map((x) => x.body);
-    assertEquals([a.ok, b.ok, a.version, b.version, a.undo_token === b.undo_token], [true, true, before.v + 1, before.v + 1, true], JSON.stringify([a, b]));
-    assertEquals([(await stored(C)).n, (await stored(C)).v, [a.duplicate === true, b.duplicate === true].filter(Boolean).length], [before.n + 1, before.v + 1, 1], "one new version, and one of the two clicks did nothing");
+    // AI review of 0.71, tests 1: two clicks sent together only overlap by luck, and when they do not, the second is an
+    // ordinary repeat. Here the first click is held right after it read the draft as "open", the second click runs to
+    // its end, and then the first goes on: it finds the part changed, and must answer "already added", not "changed".
+    const overlap = async (path: string, body: Record<string, unknown>, was: string) => {
+      let release!: () => void, held!: (answer: unknown) => void;
+      const waiting = new Promise<unknown>((r) => { held = r; });
+      hold = { fn: "dela_doc_chat_draft", release: new Promise<void>((r) => { release = r; }), held };
+      const slow = call("POST", path, att.token, body);
+      const read = await waiting as Record<string, unknown>;
+      assertEquals([read.id, read.status, hold], [d.draft.id, was, null], "the first click read the draft before the other click did anything");
+      const fast = (await call("POST", path, att.token, body)).body;
+      release();
+      return [fast, (await slow).body];
+    };
+    const [a, b] = await overlap("/playbooks/chat/apply", { draft_id: d.draft.id }, "open");
+    assertEquals([a.ok, a.duplicate, a.version, (await stored(C)).purpose], [true, undefined, before.v + 1, "Open every matter with a conflict check."], "the click that was not held added the draft: " + JSON.stringify(a));
+    assertEquals([b.ok, b.duplicate, b.reason, b.version, b.undo_token === a.undo_token, b.draft], [true, true, undefined, before.v + 1, true, { id: d.draft.id, status: "applied" }],
+      "the held click, which had read the draft as open, gets the same answer as a second click, not \"changed\": " + JSON.stringify(b));
+    assertEquals([(await stored(C)).n, (await stored(C)).v, (await one("select status from document_chat_drafts where id = $1", [d.draft.id])).status], [before.n + 1, before.v + 1, "applied"], "one new version, and the draft is not marked as out of date");
+    // Sent together without a hold, as before: still one version (whichever way they fall)
+    const [a2, b2] = (await Promise.all([call("POST", "/playbooks/chat/apply", att.token, { draft_id: d.draft.id }), call("POST", "/playbooks/chat/apply", att.token, { draft_id: d.draft.id })])).map((x) => x.body);
+    assertEquals([a2.duplicate, b2.duplicate, a2.version, b2.version, (await stored(C)).n], [true, true, before.v + 1, before.v + 1, before.n + 1]);
     // "Undo" by another firm, and with a login that is not valid
     assertEquals((await call("POST", "/playbooks/chat/undo", other.token, { draft_id: d.draft.id, undo_token: a.undo_token })).status, 404);
     assertEquals((await call("POST", "/playbooks/chat/undo", "ds_test_nobody", { draft_id: d.draft.id, undo_token: a.undo_token })).status, 401);
     assertEquals((await stored(C)).v, before.v + 1);
-    // "Undo" clicked twice at the same moment: one more version, once
-    const [x, y] = (await Promise.all([call("POST", "/playbooks/chat/undo", att.token, { draft_id: d.draft.id, undo_token: a.undo_token }), call("POST", "/playbooks/chat/undo", att.token, { draft_id: d.draft.id, undo_token: a.undo_token })])).map((r) => r.body);
-    assertEquals([x.ok, y.ok, (await stored(C)).n, (await stored(C)).purpose], [true, true, before.n + 2, before.purpose], JSON.stringify([x, y]));
+    // "Undo" clicked twice at the same moment, held the same way: one more version, once
+    const [x, y] = await overlap("/playbooks/chat/undo", { draft_id: d.draft.id, undo_token: a.undo_token }, "applied");
+    assertEquals([x.ok, x.duplicate, x.version, y.ok, y.duplicate, y.reason, y.version, y.draft], [true, undefined, before.v + 2, true, true, undefined, before.v + 2, { id: d.draft.id, status: "undone" }],
+      "the held click gets the answer of a second click, not \"changed\": " + JSON.stringify([x, y]));
+    assertEquals([(await stored(C)).n, (await stored(C)).purpose], [before.n + 2, before.purpose]);
   }
   // The owner has an open draft; an editor of the same firm sends "Change it" with that draft's id
   script.push(purposeDraft("Open every matter after a conflict check."));
@@ -436,10 +595,10 @@ Deno.test("\"Add to playbook\" clicked twice at the same moment saves one versio
 });
 
 Deno.test("teardown: the switches and settings are put back, and nothing is waiting", async () => {
-  assertEquals([script.length, meanwhile, trouble], [0, null, ""], "every answer that was lined up was used");
+  assertEquals([script.length, meanwhile, trouble, hold], [0, null, "", null], "every answer that was lined up was used");
   for (const s of was.switches) await pool.query("update feature_switches set state = $2 where key = $1", [s.key, s.state]);
   for (const s of was.settings) await setting(s.key, s.value);
   assertEquals((await pool.query("select key, state from feature_switches where key = any($1::text[]) order by key", [SWITCHES])).rows, [...was.switches].sort((a, b) => a.key.localeCompare(b.key)));
-  for (const who of [att, mate, ed, own]) assertEquals((await used(who)).r, 0, "no Dela AI action is left reserved");
+  for (const who of [att, mate, ed, own, rae]) assertEquals((await used(who)).r, 0, "no Dela AI action is left reserved");
   await pool.end();
 });

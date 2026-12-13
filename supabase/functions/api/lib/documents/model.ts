@@ -917,10 +917,24 @@ export function handoffLinks(b0: DocBody): Link[] {
   return LINK_KINDS.flatMap((k) => b.related_links.filter((l) => l.kind === k));
 }
 // The document as a hired freelancer's own copy (their Word file): roles only, the steps handed over ("nos"; null is
-// the whole document), the time rules that go with those steps, and no reminder of the firm's own.
+// the whole document), the time rules that go with those steps, no reminder of the firm's own, and no other document
+// of the firm named by a trigger.
+// Fix (AI review of 0.71): a trigger that points at another document of the firm is written in the plain words of the
+// gig page, once: no title, no ID and no reference to that document ever reaches the freelancer's file.
+export const OTHER_DOC_TRIGGER = "Another document of the firm is finished.";
 export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
   const db = rolesOnly(normalizeDoc(b0));
   db.time_rules_recheck_months = null;
+  if (db.triggers.some((g) => g.kind === "document")) {
+    let told = false;
+    db.triggers = db.triggers.flatMap((g): Trigger[] => {
+      if (g.kind !== "document") return [g];
+      if (told) return [];
+      told = true;
+      return [{ id: g.id, kind: "event", text: OTHER_DOC_TRIGGER, doc: "", step: "", title: "", code: "", step_no: null, step_text: "" }];
+    });
+    db.trigger = oldTrigger(db);
+  }
   if (!nos) return db;
   const part = gigPart(db, nos);
   if (!part.ok) return db;

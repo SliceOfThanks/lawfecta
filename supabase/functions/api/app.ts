@@ -2169,8 +2169,10 @@ type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: s
 type Card = ReturnType<typeof draftCard>;
 type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
   | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }> } | { kind: "answer"; reply: string; refused?: true };
-// What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change
-const noPeople = (v: unknown) => JSON.stringify(v, (k, x) => (["person", "escalate_person", "who_person", "owner_person", "quality_reviewer_person", "images", "screenshot"].includes(k) ? undefined : x));
+// What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change.
+// Fix (AI review of 0.71): the document a step uses comes off too, as rolesOnly takes it off the document itself: its
+// title is the firm's own, and this member may not be allowed to open it.
+const noPeople = (v: unknown) => JSON.stringify(v, (k, x) => (["person", "escalate_person", "who_person", "owner_person", "quality_reviewer_person", "images", "screenshot", "uses"].includes(k) ? undefined : x));
 
 // The earlier messages of the chat as the AI gets them: the member's words, Dela AI's answers, and what became of each draft
 function guideHistory(msgs: GuideMsg[], drafts: Record<string, any>): ChatMsg[] {
@@ -2322,15 +2324,19 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const accept = (text: string) => !(writeNow && settle(text).kind === "question");
   // Asked on Lawfecta's key before the reserved Dela AI action is counted: true gives the action back.
   // A short question is free while the limits allow: claimed in the database in one step, at this moment.
-  // Fix (AI review of 0.68, payments 1 and 2): a member is never charged for a draft they cannot add. A draft the code
-  // refuses is given back like a free question. A draft is saved BEFORE its action is counted, and when the save fails
+  // Fix (AI review of 0.68, payments 1 and 2): a draft the code refuses is given back like a free question (and counted
+  // as one, see below). A draft is saved BEFORE its action is counted, and when the save fails
   // (the right to edit was just removed, or the chat was cleared while Dela AI was writing) the action is given back.
+  // Fix (AI review of 0.71, payments 1): a refused draft had no ceiling, so a member could make Lawfecta's key answer
+  // again and again for nothing. It is now one of the free questions: claimed in the database like a short question,
+  // so the limits per chat and per month in settings cover it. With no free question left it uses the Dela AI action.
+  const claimFree = async () => await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
   const freeOne = async (text: string) => {
     const t = settle(text);
-    if (t.kind === "answer") return t.refused === true;
+    if (t.kind === "answer") return t.refused === true && await claimFree();
     if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
     if ((t.reply + " " + t.question.text).length > maxChars) return false;
-    return await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
+    return await claimFree();
   };
   const history = memory > 0 ? guideHistory(msgs.slice(-memory), drafts) : [];
   const credits = await pbCredits(ctx);
@@ -2347,6 +2353,14 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
     const kept = await saveDraft(b);
     if (!kept.ok) return json(ctx, { ...kept, message: "Dela AI wrote a draft, and it could not be saved. No Dela AI action was used. Send your message again." });
     card = draftCard(String(kept.draft_id), "open", b.patch, b.before, { note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, label: b.label, base_version: version });
+    // Step 119i, on the draft card too (AI review of 0.71): the title of the document a step uses is shown only to a
+    // member who may open that document. The stored draft keeps it, so adding the draft changes nothing about "Uses".
+    const shown = [card.before, card.after].flatMap((x) => (Array.isArray((x as { steps?: unknown })?.steps) ? (x as { steps: DocBody["steps"] }).steps : []));
+    if (shown.some((st) => st?.uses)) {
+      const titles = await docUseTitles(ctx, s.person_id, { steps: shown } as DocBody, String(cur.playbook.org_id));
+      const seen = <T>(x: T): T => (Array.isArray((x as { steps?: unknown })?.steps) ? { ...x, steps: (x as unknown as { steps: DocBody["steps"] }).steps.map((st) => (st?.uses ? { ...st, uses: { doc: st.uses.doc, title: titles.get(st.uses.doc) ?? "" } } : st)) } : x);
+      card = { ...card, before: seen(card.before), after: seen(card.after) };
+    }
   }
   return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true,
     ...(usedUp && !skip && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
