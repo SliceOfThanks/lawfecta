@@ -2250,8 +2250,8 @@
           "label": "Dela AI actions for drawing a swimlane chart with Dela AI",
           "value": 2,
           "unit": "credits",
-          "status": "R",
-          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
           "note": "\"✦ Draw it with Dela AI\" on a Workflow document. Lawfecta's key only; nothing on the member's own key. A chart Dela AI could not draw costs nothing. \"Use my stages\" is free."
         },
         {
@@ -2259,8 +2259,8 @@
           "label": "Dela AI actions for one change to a swimlane chart in the chat",
           "value": 1,
           "unit": "credits",
-          "status": "R",
-          "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
+          "status": "C",
+          "source": "Stacey 2026-12-13 (approved in the step 126 chat)",
           "note": "Each message sent in \"Change the chart with Dela AI\". Lawfecta's key only; nothing on the member's own key. An answer Dela AI could not use costs nothing."
         },
         {
