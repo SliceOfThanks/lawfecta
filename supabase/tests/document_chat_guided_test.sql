@@ -28,7 +28,7 @@ begin
   foreach fn in array array['dela_doc_chat_open(uuid, text, uuid)', 'dela_doc_chat_get(uuid, uuid, int)', 'dela_doc_chat_reply(uuid, uuid, text)', 'dela_doc_chat_add(uuid, uuid, text, text, jsonb, text)',
     'dela_doc_chat_close(uuid, uuid)', 'dela_doc_chat_draft_add(jsonb)', 'dela_doc_chat_draft(uuid, uuid)', 'dela_doc_chat_draft_stale(uuid, uuid)',
     'dela_doc_chat_draft_apply(uuid, uuid, int, jsonb, jsonb, text, jsonb)', 'dela_doc_chat_draft_undo(uuid, uuid, uuid, int, jsonb, jsonb)',
-    'dela_doc_chat_free_claim(uuid, text, uuid, text)', 'dela_doc_chat_free_left(uuid, text, uuid)'] loop
+    'dela_doc_chat_free_claim(uuid, text, uuid, text)', 'dela_doc_chat_free_left(uuid, text, uuid)', 'dela_doc_chat_clear(uuid, uuid)'] loop
     perform t_ok(not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'), fn || ' is closed to anon and authenticated');
   end loop;
 

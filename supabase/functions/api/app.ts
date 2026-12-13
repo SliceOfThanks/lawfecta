@@ -2163,7 +2163,7 @@ const GUIDE_SHOWN = 200; // how many messages of a chat the page gets at once (a
 type GuideMsg = { id: number; at: string; role: "user" | "assistant"; content: string; meta: Record<string, any> };
 type Card = ReturnType<typeof draftCard>;
 type GuideTurn = { kind: "question"; reply: string; question: { text: string; choices: string[]; ask_part: boolean } }
-  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }> } | { kind: "answer"; reply: string };
+  | { kind: "draft"; reply: string; built: Extract<ReturnType<typeof buildDraft>, { ok: true }> } | { kind: "answer"; reply: string; refused?: true };
 // What an AI reads never names a person of the firm and holds no images, also inside a draft it is asked to change
 const noPeople = (v: unknown) => JSON.stringify(v, (k, x) => (["person", "escalate_person", "who_person", "owner_person", "quality_reviewer_person", "images", "screenshot"].includes(k) ? undefined : x));
 
@@ -2182,12 +2182,24 @@ function guideHistory(msgs: GuideMsg[], drafts: Record<string, any>): ChatMsg[] 
   return out;
 }
 const guideSide = (s: Session) => (s.side === "freelancer" ? "freelancer" : "attorney");
-// How many more free questions this chat may ask: null on the member's own AI key, where nothing is counted
-async function guideLeft(ctx: Ctx, s: Session, chat: string | null): Promise<number | null> {
+// Does this member's chat run on Lawfecta's key (and so on their Dela AI actions and free questions)? False on the
+// member's own AI key, and when Dela AI is off or not set up.
+async function guideOnLawfecta(ctx: Ctx, s: Session): Promise<boolean> {
   const route = await rpc<Route>(ctx, "dela_ai_route", { p_person: s.person_id, p_side: s.side, p_task: "chat", p_lawfecta_once: ctx.body.lawfecta_once === true }).catch(() => null);
-  if (!route?.ok || route.source !== "lawfecta") return null;
-  if (!chat) return Math.max(Math.min(Number(await setting(ctx, "ai.conversation.free_questions_per_chat", "0")) || 0, Number(await setting(ctx, "ai.conversation.free_questions_per_month", "0")) || 0), 0);
-  return Number(await rpc<number>(ctx, "dela_doc_chat_free_left", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat }).catch(() => 0)) || 0;
+  return !!route?.ok && route.source === "lawfecta";
+}
+// How many more free questions this chat may ask: null on the member's own AI key, where nothing is counted.
+// Fix (AI review of 0.68, the guiding chat): with no chat open (a new document, or just after "Clear it") the number was
+// the two settings alone, so a member who had used the month's free questions was still shown a full count. The
+// database gives the smaller of what this chat has left and what the month has left, with or without an open chat.
+async function guideLeft(ctx: Ctx, s: Session, chat: string | null, onLawfecta?: boolean): Promise<number | null> {
+  if (!(onLawfecta ?? await guideOnLawfecta(ctx, s))) return null;
+  return Math.max(Number(await rpc<number>(ctx, "dela_doc_chat_free_left", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat }).catch(() => 0)) || 0, 0);
+}
+// The two sides stay apart (AI review of 0.68): a firm's Library is reached from the attorney side and an agency's from
+// the freelancer side, here as in the picker. Someone who holds both sides reaches a document's chat only on its side.
+async function guideSideOk(ctx: Ctx, s: Session, org: string | null | undefined): Promise<boolean> {
+  return !!org && await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false) === true;
 }
 
 async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, cur: Record<string, any>) {
@@ -2195,6 +2207,7 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   const version = Number(cur.playbook.version);
   const start = !message;
   const requestId = str(ctx.body.request_id, 80) || crypto.randomUUID();
+  if (!await guideSideOk(ctx, s, cur.playbook.org_id)) return json(ctx, { ok: false, reason: "not_found" });
   // Someone who may not edit gets answers only, as before
   const canEdit = dela_rank(cur.role) >= 3 && !["trash", "archived", "deleted"].includes(String(cur.playbook.status));
   let focus: Focus | null = readFocus(ctx.body.focus, db);
@@ -2279,22 +2292,39 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
 
   const said = [...msgs.filter((m) => m.role === "user").map((m) => m.content), message].join("\n").toLowerCase();
   const target = focusTarget(at);
-  const settle = (text: string): GuideTurn => {
+  const read = (text: string): GuideTurn => {
     const g = readGuide(text);
     const reply = plainText(g.reply);
     if (g.kind === "draft" && g.draft && canEdit) {
       const built = buildDraft(db, target, g.draft, { said, allowAdd, allowSplit, forceProposed: writeNow });
-      return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built } : { kind: "answer", reply: draftProblem(built.why, at, db) };
+      // "refused": Dela AI wrote a draft and it cannot be used (it changes nothing, names no part, adds a step nobody asked for)
+      return built.ok ? { kind: "draft", reply: reply || "I prepared a draft for you to look at.", built } : { kind: "answer", reply: draftProblem(built.why, at, db), refused: true };
     }
     if (g.kind === "question" && canEdit) return { kind: "question", reply, question: { text: g.question, choices: g.askPart && !target ? sectionChoices : g.choices, ask_part: g.askPart && !target } };
     return { kind: "answer", reply: [reply, g.kind === "question" ? g.question : ""].filter(Boolean).join(" ") || "(no answer)" };
   };
+  // One answer is read once, however often it is asked about
+  const turns = new Map<string, GuideTurn>();
+  const settle = (text: string): GuideTurn => { let t = turns.get(text); if (!t) { t = read(text); turns.set(text, t); } return t; };
+  // The draft is saved once, at the moment it is known to be usable
+  let made: Record<string, any> | null = null;
+  const saveDraft = async (b: Extract<GuideTurn, { kind: "draft" }>["built"]) => {
+    made ??= await rpc<Record<string, any>>(ctx, "dela_doc_chat_draft_add", { p: { person_id: s.person_id, chat_id: chat, request_id: requestId, base_version: version, focus: at, patch: b.patch, before: b.before,
+      note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, replaces: changing?.id ?? "" } }).catch(() => null) ?? { ok: false, reason: "draft_not_saved" };
+    return made;
+  };
   // Told to write the draft now, a question is not an answer Dela AI may give: nothing is counted and it is asked once more
   const accept = (text: string) => !(writeNow && settle(text).kind === "question");
-  // A short question is free while the limits allow: claimed in the database in one step, at this moment
+  // Asked on Lawfecta's key before the reserved Dela AI action is counted: true gives the action back.
+  // A short question is free while the limits allow: claimed in the database in one step, at this moment.
+  // Fix (AI review of 0.68, payments 1 and 2): a member is never charged for a draft they cannot add. A draft the code
+  // refuses is given back like a free question. A draft is saved BEFORE its action is counted, and when the save fails
+  // (the right to edit was just removed, or the chat was cleared while Dela AI was writing) the action is given back.
   const freeOne = async (text: string) => {
     const t = settle(text);
-    if (t.kind !== "question" || (t.reply + " " + t.question.text).length > maxChars) return false;
+    if (t.kind === "answer") return t.refused === true;
+    if (t.kind === "draft") return (await saveDraft(t.built)).ok !== true;
+    if ((t.reply + " " + t.question.text).length > maxChars) return false;
     return await rpc<boolean>(ctx, "dela_doc_chat_free_claim", { p_person: s.person_id, p_side: guideSide(s), p_chat: chat, p_request: requestId }).catch(() => false) === true;
   };
   const history = memory > 0 ? guideHistory(msgs.slice(-memory), drafts) : [];
@@ -2308,10 +2338,10 @@ async function pbChatGuided(ctx: Ctx, s: Session, id: string, message: string, c
   let card: Card | null = null;
   if (turn.kind === "draft") {
     const b = turn.built;
-    const made = await rpc<Record<string, any>>(ctx, "dela_doc_chat_draft_add", { p: { person_id: s.person_id, chat_id: chat, request_id: requestId, base_version: version, focus: at, patch: b.patch, before: b.before,
-      note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, replaces: changing?.id ?? "" } });
-    if (!made?.ok) return json(ctx, made);
-    card = draftCard(String(made.draft_id), "open", b.patch, b.before, { note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, label: b.label, base_version: version });
+    // On Lawfecta's key the draft was saved before its action was counted (freeOne); on the member's own key it is saved here
+    const kept = await saveDraft(b);
+    if (!kept.ok) return json(ctx, { ...kept, message: "Dela AI wrote a draft, and it could not be saved. No Dela AI action was used. Send your message again." });
+    card = draftCard(String(kept.draft_id), "open", b.patch, b.before, { note: b.note, assumed: b.assumed, confirm: b.confirm, removes_review: b.removesReview, label: b.label, base_version: version });
   }
   return await finish({ kind: turn.kind, reply: turn.reply, question: turn.kind === "question" ? turn.question : null, card, source: out.source, free: out.free === true,
     ...(usedUp && !skip && turn.kind === "draft" ? { notice: "Dela AI has asked all its free questions for now, so it wrote this draft from what it knows. What it assumed is listed on the draft." } : {}) });
@@ -2323,8 +2353,12 @@ async function pbChatGet(ctx: Ctx) {
   const id = uuid(ctx.url.searchParams.get("id"));
   if (!id) throw new HttpError(400, "bad_request");
   if (!await guidedOn(ctx, s.person_id)) return json(ctx, { ok: true, guided: false, messages: [] });
+  const org = await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }).catch(() => null);
+  if (!await guideSideOk(ctx, s, org)) return json(ctx, { ok: false, reason: "not_found" });
   const past = await rpc<Record<string, any>>(ctx, "dela_doc_chat_get", { p_person: s.person_id, p_id: id, p_limit: GUIDE_SHOWN });
   if (!past?.ok) return json(ctx, past);
+  // A chat that was opened on the other side is not shown here; the next message starts a new one on this side
+  if (past.chat_id && past.side !== guideSide(s)) { past.chat_id = null; past.messages = []; past.drafts = {}; }
   const drafts = (past.drafts ?? {}) as Record<string, any>;
   const messages = ((past.messages ?? []) as GuideMsg[]).map((m) => {
     const r = (m.meta?.response ?? {}) as Record<string, any>, d = r.draft ? drafts[r.draft.id] : null;
@@ -2332,17 +2366,24 @@ async function pbChatGet(ctx: Ctx) {
       ...(m.role === "assistant" ? { kind: m.meta?.kind ?? "answer", reply: r.reply ?? m.content, question: r.question ?? null, free: m.meta?.free === true,
         draft: r.draft ? { ...r.draft, status: d?.status ?? r.draft.status, ...(d?.status === "applied" ? { applied_version: d.applied_version, undo_token: d.undo_token } : {}) } : null } : {}) };
   });
-  const role = await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }) }).catch(() => null);
-  return json(ctx, { ok: true, guided: true, chat_id: past.chat_id ?? null, messages, can_edit: dela_rank(role ?? "") >= 3, questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null) : null });
+  const role = await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }).catch(() => null);
+  // lawfecta_key: this chat runs on Lawfecta's key, so writing a change uses the member's Dela AI actions. On the
+  // member's own AI key it is false and the page says nothing about actions.
+  const onLawfecta = await guideOnLawfecta(ctx, s);
+  return json(ctx, { ok: true, guided: true, chat_id: past.chat_id ?? null, messages, can_edit: dela_rank(role ?? "") >= 3, lawfecta_key: onLawfecta,
+    questions_left: dela_rank(role ?? "") >= 3 ? await guideLeft(ctx, s, past.chat_id ?? null, onLawfecta) : null });
 }
 
-// "Start over": the chat is closed and the next message opens a new one
+// "Clear it": the member's messages and drafts about this document are deleted (migration 0340), and the next
+// message opens a new chat. The free questions already asked this month stay counted.
 async function pbChatClear(ctx: Ctx) {
   const s = await client(ctx);
   const id = uuid(ctx.body.id);
   if (!id) throw new HttpError(400, "bad_request");
   if (!await guidedOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "feature_off" });
-  return json(ctx, await rpc(ctx, "dela_doc_chat_close", { p_person: s.person_id, p_id: id }));
+  const org = await rpc<string | null>(ctx, "dela_pb_org", { p_id: id }).catch(() => null);
+  if (!org || !await rpc<string | null>(ctx, "dela_pb_role", { p_person: s.person_id, p_org: org }).catch(() => null) || !await guideSideOk(ctx, s, org)) return json(ctx, { ok: false, reason: "not_found" });
+  return json(ctx, await rpc(ctx, "dela_doc_chat_clear", { p_person: s.person_id, p_id: id }));
 }
 
 // A draft and the document it belongs to, for the member who was given the draft. The right to edit is read now.
@@ -2352,9 +2393,16 @@ async function guideDraft(ctx: Ctx, s: Session): Promise<{ stop: Response } | { 
   if (!await guidedOn(ctx, s.person_id)) return { stop: json(ctx, { ok: false, reason: "feature_off" }) };
   const d = await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: did });
   if (!d) throw new HttpError(404, "not_found");
+  // The two sides stay apart: the draft is reached on the side its document's Library belongs to, and only on the
+  // side it was written on (AI review of 0.68)
+  if (d.side !== guideSide(s) || !await guideSideOk(ctx, s, d.org_id)) throw new HttpError(404, "not_found");
   const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: d.playbook_id });
   if (!cur?.ok) return { stop: json(ctx, cur) };
   if (dela_rank(cur.role) < 3) return { stop: json(ctx, { ok: false, reason: "not_allowed" }) };
+  // Checked again at this moment, as the chat itself does: a document that was archived or moved to the trash after
+  // the draft was written gets no new version (AI review of 0.68)
+  if (["trash", "archived", "deleted"].includes(String(cur.playbook.status))) return { stop: json(ctx, { ok: false, reason: "not_allowed", status: String(cur.playbook.status),
+    message: "This document is archived or in the trash, so it cannot be changed. Restore it first." }) };
   if (!isDoc(cur.body)) return { stop: json(ctx, { ok: false, reason: "bad_request" }) };
   return { d, cur, db: normalizeDoc(cur.body), patch: d.patch as Patch };
 }
@@ -2383,6 +2431,10 @@ async function pbChatApply(ctx: Ctx) {
   const now = partNow(db, patch);
   const next = now && sameDoc(now, d.before) ? applyPatch(db, patch) : null;
   if (!next) {
+    // Two clicks at the same moment: the other one added the draft while this one was reading. It is added once, and
+    // this click gets the same answer as a second click
+    const latest = await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: d.id }).catch(() => null);
+    if (latest?.status === "applied") return json(ctx, { ok: true, duplicate: true, version: latest.applied_version, undo_token: latest.undo_token, draft: { id: d.id, status: "applied" } });
     await rpc(ctx, "dela_doc_chat_draft_stale", { p_person: s.person_id, p_draft: d.id });
     return json(ctx, { ok: false, reason: "changed", current_version: cur.playbook.version, current: now, label,
       message: (now ? label + " changed after Dela AI wrote this draft" : "That part is no longer in the document") + ", so the draft was not added. Ask Dela AI to write it again." });
@@ -2411,6 +2463,11 @@ async function pbChatUndo(ctx: Ctx) {
   if (!token || token !== String(d.undo_token)) return json(ctx, { ok: false, reason: "bad_token" });
   const label = patchLabel(db, patch) || "That part";
   const back = undoPatch(db, patch, d.undo);
+  if (!back.ok) {
+    // Two clicks at the same moment: the other one already put the part back
+    const latest = await rpc<Record<string, any> | null>(ctx, "dela_doc_chat_draft", { p_person: s.person_id, p_draft: d.id }).catch(() => null);
+    if (latest?.status === "undone") return json(ctx, { ok: true, duplicate: true, version: latest.undone_version, draft: { id: d.id, status: "undone" } });
+  }
   if (!back.ok) return json(ctx, { ok: false, reason: "changed", current_version: cur.playbook.version, current: back.current, label, message: label + " was changed again after the draft was added, so it was not put back. Change it by hand, or open \"Versions\" to restore an earlier version." });
   const prep = await docPrepare(ctx, await docFirm(ctx, s), back.next, db, cur.playbook.org_id, { person: s.person_id, id });
   const wkEmpty = await guideWorkingEmpty(ctx, s, id, cur);

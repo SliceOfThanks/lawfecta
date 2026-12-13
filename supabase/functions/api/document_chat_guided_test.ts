@@ -243,9 +243,21 @@ const firmBody = (owner: M) => ({ size: "2-5", practice_areas: ["Family law"], j
   roles: [{ name: "Attorney", kind: "attorney", person_id: owner.id }, { name: "Paralegal", kind: "staff" }, { name: "Outsourced freelancer", kind: "freelancer" }] });
 let step: string[] = [];
 
+// Fix (AI review of 0.68, tests 5): this file passed only when it ran first on a fresh database. It asserted that the
+// switch was off and that the chat tables were empty, and it left the switch and three settings changed. It now puts
+// the switch off itself (that it SHIPS off is checked in supabase/tests/document_chat_guided_test.sql), counts only
+// its own rows, and puts every switch and setting it changes back in "teardown".
+const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "profiles", "document_editor_v2", "guided_document_chat", "client_details_allowed"];
+const SETTINGS = ["documents.chat.memory_messages", "ai.conversation.free_questions_per_chat", "ai.conversation.free_question_max_chars"];
+const was: { switches: Array<{ key: string; state: string }>; settings: Array<{ key: string; value: unknown }> } = { switches: [], settings: [] };
+// The messages of this test's own people
+const myMessages = async () => (await one("select count(*)::int n from document_chat_messages m join document_chats c on c.id = m.chat_id where c.person_id = any($1::uuid[])", [[att.id, mate.id, viewer.id, other.id]])).n as number;
+
 Deno.test("setup", async () => {
+  was.switches = (await pool.query("select key, state from feature_switches where key = any($1::text[])", [SWITCHES])).rows;
+  was.settings = (await pool.query("select key, value from settings where key = any($1::text[])", [SETTINGS])).rows;
   await pool.query("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'ai_generation', 'profiles', 'document_editor_v2')");
-  assertEquals((await one("select state from feature_switches where key = 'guided_document_chat'")).state, "off", "the guiding chat ships off");
+  await pool.query("update feature_switches set state = 'off' where key in ('guided_document_chat', 'client_details_allowed')");
   att = await member(1, "att_pro", "Ada Owner"); mate = await member(2, "att_free", "Maria Lopez"); viewer = await member(3, "att_free", "Vic Viewer"); other = await member(4, "att_pro", "Otto Other");
   org = (await one("select dela_side_org($1, 'attorney') o", [att.id])).o;
   await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member') on conflict do nothing", [org, mate.id, viewer.id]);
@@ -273,7 +285,7 @@ Deno.test("with the switch off the chat answers exactly as before, and nothing o
   for (const path of ["/playbooks/chat/apply", "/playbooks/chat/undo"]) assertEquals((await call("POST", path, att.token, { draft_id: crypto.randomUUID(), undo_token: crypto.randomUUID() })).body, { ok: false, reason: "feature_off" });
   assertEquals((await call("POST", "/playbooks/chat/clear", att.token, { id: A })).body, { ok: false, reason: "feature_off" });
   assertEquals((await get(att, A)).guided_chat, undefined);
-  assertEquals([(await one("select count(*)::int n from document_chats")).n, sent.length, (await stored(A)).v], [0, 0, before.v]);
+  assertEquals([(await one("select count(*)::int n from document_chats where playbook_id = any($1::uuid[])", [[A, B]])).n, sent.length, (await stored(A)).v], [0, 0, before.v]);
   // The suggestion is accepted the way it always was
   const ok = (await call("POST", "/playbooks/decide", att.token, { suggestion_id: r.suggestion_id, accept: true })).body;
   assertEquals([ok.ok, ok.status], [true, "accepted"], JSON.stringify(ok));
@@ -506,9 +518,9 @@ Deno.test("the limits: free questions run out and Dela AI writes the draft inste
   const row = await one("select used from quota_usage where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [att.id, period]);
   await pool.query("update quota_usage set used = 1000000 where person_id = $1 and side = 'attorney' and feature_key = 'ai.runs' and period_start = $2", [att.id, period]);
   try {
-    const n = sent.length, msgs = (await one("select count(*)::int n from document_chat_messages")).n, fq = await freeCount(att);
+    const n = sent.length, msgs = await myMessages(), fq = await freeCount(att);
     const none = await chat(att, A, { message: "One more thing about the scope", focus: { kind: "section", section: "scope" } });
-    assertEquals([none.ok, none.reason, sent.length - n, (await one("select count(*)::int n from document_chat_messages")).n - msgs, await freeCount(att) - fq, (await used(att)).r], [false, "no_credits_left", 0, 0, 0, 0], JSON.stringify(none));
+    assertEquals([none.ok, none.reason, sent.length - n, await myMessages() - msgs, await freeCount(att) - fq, (await used(att)).r], [false, "no_credits_left", 0, 0, 0, 0], JSON.stringify(none));
     // The question asked in code still works in a new chat: it costs nothing
     assertEquals((await call("POST", "/playbooks/chat/clear", att.token, { id: A })).body.ok, true);
     assertEquals((await chat(att, A, { message: "Make this more specific" })).kind, "question");
@@ -576,4 +588,9 @@ Deno.test("a finding of the review opens the same chat: its words go to the AI w
   await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
 });
 
-Deno.test("teardown", async () => { await pool.end(); });
+Deno.test("teardown: the switches and settings are put back", async () => {
+  for (const x of was.switches) await pool.query("update feature_switches set state = $2 where key = $1", [x.key, x.state]);
+  for (const x of was.settings) await setting(x.key, x.value);
+  assertEquals((await pool.query("select key, state from feature_switches where key = any($1::text[]) order by key", [SWITCHES])).rows, [...was.switches].sort((a, b) => a.key.localeCompare(b.key)));
+  await pool.end();
+});

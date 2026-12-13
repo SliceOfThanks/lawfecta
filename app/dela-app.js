@@ -9769,7 +9769,9 @@
           var o = x[1] || {}; send({ action: o.action, where: o.where });
         } }, x[0]));
       });
-      if (ways.length) starters.appendChild(h("p", { class: "small muted gc-cost", id: "gc-cost", text: "Questions are free. Writing a change uses Dela AI actions." }));
+      // What a change costs is said only when the server says this chat runs on Lawfecta's key: on the member's own
+      // AI key nothing uses Dela AI actions (AI review of 0.68)
+      if (ways.length && g.onLawfecta === true) starters.appendChild(h("p", { class: "small muted gc-cost", id: "gc-cost", text: "Short questions are free. Writing a change uses Dela AI actions." }));
       starters.style.display = ways.length ? "" : "none";
       btn.disabled = g.busy || !g.loaded;
       // The newest message is the one in view, and the part the chat is about is marked on the page
@@ -9791,7 +9793,7 @@
         g.loading = false; g.loaded = true;
         if (r && r.ok && r.guided) {
           g.msgs = (r.messages || []).map(function (m) { return { role: m.role, content: m.content || "", kind: m.kind, reply: m.role === "assistant" ? m.reply || "" : "", question: m.question || null, draft: m.draft || null, focus: m.focus || null }; });
-          g.left = r.questions_left; g.canEdit = r.can_edit !== false;
+          g.left = r.questions_left; g.canEdit = r.can_edit !== false; g.onLawfecta = r.lawfecta_key === true;
           // The chat goes on where it was: about the part its last message was about
           var lm = g.msgs[g.msgs.length - 1];
           if (!g.focus && !g.todo && lm && lm.focus && lm.focus.kind !== "document") g.focus = lm.focus;

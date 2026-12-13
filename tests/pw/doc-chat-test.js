@@ -133,8 +133,10 @@ const others = (b, fields) => JSON.stringify(Object.keys(b).filter((k) => !field
     // ---------- Switch on ----------
     await sql("update feature_switches set state = 'everyone' where key = 'guided_document_chat'; select 1");
     s = await openDoc(); p = s.page;
+    // The line on what is free comes once the server has said this chat runs on Lawfecta's key
+    await until(async () => (await chat(p)).cost !== "", 10000);
     st = await chat(p);
-    ok(st.guided && st.hint === "Ask a question or ask for a change." && st.starters.join("|") === "Make this more specific|Find what is missing|Add a section" && st.cost === "Questions are free. Writing a change uses Dela AI actions." && !st.newChat,
+    ok(st.guided && st.hint === "Ask a question or ask for a change." && st.starters.join("|") === "Make this more specific|Find what is missing|Add a section" && st.cost === "Short questions are free. Writing a change uses Dela AI actions." && !st.newChat,
       "switch on: an empty chat has its starters and one line on what is free: " + JSON.stringify({ starters: st.starters, cost: st.cost }));
 
     // A vague ask: "Which part should I work on?", and no action is used
@@ -168,6 +170,24 @@ const others = (b, fields) => JSON.stringify(Object.keys(b).filter((k) => !field
     ok(await until(async () => (await chat(p)).msgs.length === 0), "\"Clear it\" empties the chat");
     st = await chat(p);
     ok(st.hint !== "" && st.starters.length === 3 && (await sql(`select count(*)::int n from document_chats where playbook_id = '${pb}' and closed_at is null`))[0].n === 0, "and the chat starts again with its starters");
+    // "Clear it" removes what was said, as its words say (AI review of 0.68)
+    const keptNow = (await sql(`select (select count(*)::int from document_chat_messages m join document_chats c on c.id = m.chat_id where c.playbook_id = '${pb}' and c.person_id = '${ids.att}') msgs, (select count(*)::int from document_chat_drafts where playbook_id = '${pb}' and person_id = '${ids.att}') drafts`))[0];
+    ok(keptNow.msgs === 0 && keptNow.drafts === 0, "\"Clear it\" deletes the messages and the drafts of the chat: " + JSON.stringify(keptNow));
+    // A member on their own AI key uses no Dela AI actions: the server says so and the line about actions is not shown
+    {
+      const o = await openDoc(), q = o.page;
+      await q.route("**/playbooks/chat?id=*", async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const res = await route.fetch(), j = await res.json();
+        await route.fulfill({ response: res, json: Object.assign({}, j, { lawfecta_key: false, questions_left: null }) });
+      });
+      await q.reload();
+      await waitFor(q, "Confirm that the last invoice is paid.", 20000);
+      const loaded = await until(async () => !(await inShadow(q, (r) => { const b = [...r.querySelectorAll("#ew-askbody .composer button")].filter((x) => x.textContent === "Send")[0]; return !b || b.disabled; })), 15000);
+      const own = await chat(q);
+      ok(loaded && own.guided && own.starters.length === 3 && own.cost === "", "on the member's own AI key the chat has its starters and no line about Dela AI actions: " + JSON.stringify({ starters: own.starters, cost: own.cost }));
+      await o.ctx.close();
+    }
 
     // ---------- ✦ on step 2 ----------
     await center(p, stepSel(1));
