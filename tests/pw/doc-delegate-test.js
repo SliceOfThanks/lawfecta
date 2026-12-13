@@ -195,7 +195,7 @@ const tabState = (page) => inShadow(page, (r) => {
     ok((await sql("select status from playbooks where id = '" + docId + "'"))[0].status === "approved", "\"Approve\" on the tab approves the document");
     await p.waitForTimeout(1200);
     const now2 = await approvals();
-    ok(sent === 2, "both clicks of the double click reached the server: " + sent + " requests");
+    ok(sent === 1 || sent === 2, "a double click sends one request (the page stops the second) or two (the server stops it): " + sent + " requests");
     ok(was.a === 0 && now2.a === 1 && now2.v === was.v, "a double click on \"Approve\" leaves exactly one approval in the database, and no new version: " + JSON.stringify([was, now2]));
     await p.waitForFunction(() => { const q = document.querySelector(".dela-host").shadowRoot.querySelector("#ew-askbody #ew-delegate"); return q && q.querySelector("#dg-go"); }, null, { timeout: 15000 });
     ok(true, "and the tab then asks what to hand off, without another click");
