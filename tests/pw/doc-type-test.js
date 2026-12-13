@@ -42,13 +42,15 @@ async function waitFor(page, words, ms) {
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
 
 // The sections of each type as the server holds them (SECTIONS in model.ts), without "Header" and "Change log"
+// The page calls the "related_links" section "Related documents and links" (the server's list keeps its older label)
+const PAGE_LABEL = { related_links: "Related documents and links" };
 function modelSections() {
   const src = fs.readFileSync(path.join(ROOT, "supabase/functions/api/lib/documents/model.ts"), "utf8");
   const block = src.slice(src.indexOf("export const SECTIONS"), src.indexOf("};", src.indexOf("export const SECTIONS")));
   const out = {};
   for (const type of ["sop", "workflow", "playbook", "policy"]) {
     const at = block.indexOf("\n  " + type + ": ["), next = block.indexOf("}],", at);
-    out[type] = [...block.slice(at, next + 2).matchAll(/key: "([a-z_]+)", label: "([^"]+)"/g)].map((m) => [m[1], m[2]]).filter((x) => x[0] !== "header" && x[0] !== "change_log");
+    out[type] = [...block.slice(at, next + 2).matchAll(/key: "([a-z_]+)", label: "([^"]+)"/g)].map((m) => [m[1], PAGE_LABEL[m[1]] || m[2]]).filter((x) => x[0] !== "header" && x[0] !== "change_log");
   }
   return out;
 }
@@ -134,7 +136,7 @@ const CK_LINE = "Looking for a checklist? A checklist is its own document in the
       ok(c.line === LINES[type], "choosing " + W + " changes the line: " + c.line);
       ok(c.warn === want && aside.length > 0, "before the change, one line says which sections are kept and which are set aside, from the server's own list: " + c.warn);
     }
-    ok(M.policy.map((x) => x[1]).join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related links" && M.workflow.some((x) => x[1] === "KPIs") && M.playbook.some((x) => x[1] === "Hard limits") && M.sop.some((x) => x[1] === "Quality check"),
+    ok(M.policy.map((x) => x[1]).join("|") === "Purpose|Scope|The rules|Exceptions and who approves them|Related documents and links" && M.workflow.some((x) => x[1] === "KPIs") && M.playbook.some((x) => x[1] === "Hard limits") && M.sop.some((x) => x[1] === "Quality check"),
       "each line names parts that type really has (rules and exceptions, KPIs, hard limits, a quality check)");
     ok((await sql(`select doc_type from playbooks where id = '${sop}'`))[0].doc_type === "sop" && (await sql(`select count(*)::int n from playbook_versions where playbook_id = '${sop}'`))[0].n === 1, "choosing in the list changes nothing until \"Change type\" is clicked");
     await sel.selectOption("sop");
@@ -154,7 +156,7 @@ const CK_LINE = "Looking for a checklist? A checklist is its own document in the
     ok(c.value === "policy" && c.line === LINES.policy && c.warn === "", "the card then shows the Policy line: " + c.line);
     await dela(p).locator("#doc-type-card select").selectOption("sop");
     c = await card(p);
-    ok(c.warn.startsWith("If you change this to SOP: Dela AI moves what you wrote into the sections of an SOP and saves it as a new version. Kept as sections: Purpose, Scope, Related links. Set aside, because an SOP has no such section: The rules, Exceptions and who approves them."), "from a Policy to an SOP the line names the Policy's own sections that are set aside: " + c.warn);
+    ok(c.warn.startsWith("If you change this to SOP: Dela AI moves what you wrote into the sections of an SOP and saves it as a new version. Kept as sections: Purpose, Scope, Related documents and links. Set aside, because an SOP has no such section: The rules, Exceptions and who approves them."), "from a Policy to an SOP the line names the Policy's own sections that are set aside: " + c.warn);
     // The earlier version is where the line says: "More", "Versions", and "Restore" brings the SOP back
     await dela(p).locator("#ew-more").click();
     await dela(p).locator("#ew-more-menu .ew-menu-i", { hasText: "Versions" }).click();

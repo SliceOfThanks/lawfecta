@@ -199,10 +199,12 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await shot("approved-line", "#ew-bar");
     await dela(p).locator("#ew-go-delegate").click();
     await p.waitForTimeout(400);
-    ok(await inShadow(p, (r) => { const pn = r.querySelector("#dp-panel"); return !!pn && pn.getAttribute("aria-label") === "Delegate this document" && r.querySelector("#dp-open-delegate").getAttribute("aria-expanded") === "true"; }), "\"Delegate\" on the line opens the same panel as \"Delegate\" in the header");
+    // Plan section P: the line's "Delegate" opens the "Delegate" tab of Ask Dela AI, as "Post a Flex Gig" in the header does
+    const dgTab = (r) => { const t = r.querySelector("#ew-tab-delegate"); return !!t && t.getAttribute("aria-selected") === "true" && !!r.querySelector("#ew-askbody #ew-delegate") && !r.querySelector("#dp-panel") && r.querySelector("#dp-open-delegate").textContent === "Post a Flex Gig"; };
+    ok(await inShadow(p, dgTab), "\"Delegate\" on the line opens the \"Delegate\" tab, the same one \"Post a Flex Gig\" in the header opens");
     await dela(p).locator("#ew-go-delegate").click();
     await p.waitForTimeout(300);
-    ok(await inShadow(p, (r) => !!r.querySelector("#dp-panel")), "a second click keeps the panel open");
+    ok(await inShadow(p, dgTab), "a second click keeps the tab open");
 
     // ---------- Review is not forced: a draft is approved straight from Build ----------
     await reopen(B);

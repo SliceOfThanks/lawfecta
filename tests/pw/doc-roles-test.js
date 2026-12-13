@@ -103,7 +103,7 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql("select key, state from feature_switches where key in ('document_editor_v2', 'editor_workspace', 'handoff_kit', 'document_standard', 'ai_generation', 'playbook_library')");
+  const before = await sql("select key, state from feature_switches where key in ('document_editor_v2', 'editor_workspace', 'handoff_kit', 'document_standard', 'ai_generation', 'playbook_library', 'approved_view')");
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('ai_generation', 'playbook_library', 'document_standard', 'document_editor_v2', 'editor_workspace'); update feature_switches set state = 'off' where key = 'handoff_kit'; select 1");
     await makeMember(4490, "attorney", "att_business");
@@ -384,6 +384,75 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     fake.firmRole = null;
     await kept();
 
+    // ---------- The same dropdown in a step's "Details", on a decision card and on a time rule (plan R, V, AA) ----------
+    const topOf = (q) => inShadow(p, (r, a) => Math.round(r.querySelector(a).getBoundingClientRect().top), q);
+    // "+ Add new role" from one of those dropdowns: the box opens in place, the role is typed, and the thing stays where it was
+    const addFrom = async (label, host, name) => {
+      await pick(p, label, "+ Add new role");
+      const box = dela(p).locator(host + " .role-add");
+      await box.waitFor({ timeout: 8000 });
+      if (await box.locator(".role-keep input").count()) await box.locator(".role-keep input").uncheck();
+      await box.getByLabel("Type your own role").fill(name);
+      await box.getByRole("button", { name: "Add", exact: true }).scrollIntoViewIfNeeded();
+      const t0 = await topOf(host);
+      await inShadow(p, (r, a) => [].filter.call(r.querySelectorAll(a + " .role-add button"), (b) => b.textContent === "Add")[0].click(), host);
+      await pill(p, name).waitFor({ timeout: 8000 });
+      return [t0, await topOf(host)];
+    };
+    const S1 = '.dp-step[data-i="0"]';
+    await dela(p).locator(S1 + " .dp-det").click();
+    sel = await selectState(p, "Responsible role for step 1");
+    ok(sel.picker && sel.options[0] === "Choose" && sel.options[sel.options.length - 1] === "+ Add new role" && sel.groups.length === 1 && sel.groups[0].label === "People in your firm" && sel.groups[0].options.includes("Maria Lopez · Supervising attorney"),
+      "a step's \"Role\" under \"Details\" is the same dropdown, with \"People in your firm\" and \"+ Add new role\": " + sel.options.join(" | "));
+    await pick(p, "Responsible role for step 1", "Attorney");
+    body = await kept();
+    ok(body.steps[0].role === "Attorney" && !body.steps[0].person && await inShadow(p, (r, a) => [].some.call(r.querySelectorAll(a + " .dp-tags .dp-tag"), (x) => x.textContent === "Attorney"), S1), "choosing a role saves it on the step, with no person, and the step's tag follows at once");
+    at = await addFrom("Responsible role for step 1", S1, "Intake clerk");
+    sel = await selectState(p, "Responsible role for step 1");
+    body = await kept();
+    ok(Math.abs(at[1] - at[0]) <= 2 && sel.value === "Intake clerk" && body.steps[0].role === "Intake clerk" && body.roles.includes("Intake clerk") && await dela(p).locator(S1 + " .dp-details").count() === 1,
+      "\"+ Add new role\" from a step adds the role, chooses it for the step, keeps \"Details\" open, and the page does not jump (" + at.join(" to ") + ")");
+    ok((await cols()).includes("Intake clerk"), "and \"Who does what\" has a column for it");
+    await pick(p, "Responsible role for step 1", "Maria Lopez · Supervising attorney");
+    sel = await selectState(p, "Responsible role for step 1");
+    body = await kept();
+    ok(sel.value === "Maria Lopez · Supervising attorney" && body.steps[0].person === MARIA && body.steps[0].role === "Supervising attorney", "picking a person for a step saves \"person\" (the id) beside the role: " + sel.value);
+    await dela(p).locator(S1 + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
+    ok(await inShadow(p, (r, a) => [].some.call(r.querySelectorAll(a + " .dp-tags .dp-tag"), (x) => x.textContent === "Maria Lopez · Supervising attorney"), S1), "inside the firm the step's tag reads \"Maria Lopez · Supervising attorney\"");
+    await shot("roles-step-details-picker", S1);
+    // A decision card
+    if (!(await dela(p).locator("#dp-rows-decisions .dp-dec").count())) await dela(p).locator("#dp-rows-decisions .dp-row-add").first().click();
+    const D1 = '#dp-rows-decisions .dp-dec[data-i="0"]';
+    await dela(p).locator(D1).waitFor({ timeout: 8000 });
+    await dela(p).locator(D1).scrollIntoViewIfNeeded();
+    sel = await selectState(p, "Escalate to, decision 1");
+    ok(sel.picker && sel.options[0] === "Choose a role" && sel.options[sel.options.length - 1] === "+ Add new role" && sel.groups.length === 1 && sel.options.includes("Intake clerk"), "\"Escalate to\" on a decision card is the same dropdown: " + sel.options.join(" | "));
+    at = await addFrom("Escalate to, decision 1", D1, "Risk partner");
+    await pick(p, "Escalate to, decision 1", "Sam Reed");
+    sel = await selectState(p, "Escalate to, decision 1");
+    body = await kept();
+    ok(Math.abs(at[1] - at[0]) <= 2 && sel.value === "Sam Reed · Risk partner" && body.decisions[0].escalate_to === "Risk partner" && body.decisions[0].escalate_person === SAM && body.roles.includes("Risk partner"),
+      "a new role added from the decision is chosen there with no jump (" + at.join(" to ") + "), and picking a person saves \"escalate_person\": " + sel.value);
+    await shot("roles-decision-picker", D1);
+    // A time rule
+    await dela(p).locator("#tr-add").click();
+    const trN = await dela(p).locator("#tr-list .tr-card").count(), TR = "#tr-list .tr-card:nth-of-type(" + trN + ")", who = "Who, time rule " + trN;
+    await dela(p).locator(TR).scrollIntoViewIfNeeded();
+    await dela(p).locator('[aria-label="Do this, time rule ' + trN + '"]').fill("Calendar the hearing.");
+    sel = await selectState(p, who);
+    ok(sel.picker && sel.options[0] === "Choose a role" && sel.options[sel.options.length - 1] === "+ Add new role" && sel.groups.length === 1 && sel.options.includes("Risk partner"), "\"Who\" on a time rule is the same dropdown: " + sel.options.join(" | "));
+    at = await addFrom(who, TR, "Docketing clerk");
+    ok(await dela(p).locator("#tr-list .tr-card").count() === trN && (await selectState(p, who)).value === "Docketing clerk", "a new role added from the time rule is chosen there");
+    await pick(p, who, "Sam Reed");
+    sel = await selectState(p, who);
+    body = await kept();
+    const rule = body.time_rules.filter((x) => x.do === "Calendar the hearing.")[0] || {};
+    ok(Math.abs(at[1] - at[0]) <= 2 && sel.value === "Sam Reed · Docketing clerk" && rule.who === "Docketing clerk" && rule.who_person === SAM,
+      "with no jump (" + at.join(" to ") + "), and picking a person saves \"who_person\": " + sel.value);
+    ok(!JSON.stringify(body).includes("Sam Reed") && !JSON.stringify(body).includes("Maria Lopez"), "the saved document holds ids only, never a name");
+    await shot("roles-time-rule-picker", TR);
+    ok(["Intake clerk", "Risk partner", "Docketing clerk"].every((x) => body.roles.includes(x)) && (await cols()).slice(-3).join("|") === "Intake clerk|Risk partner|Docketing clerk", "the three new roles are in the one list, and the chart's last columns: " + (await cols()).slice(-3).join("|"));
+
     // ---------- A person who is no longer on the team: the role alone, with "Pick a person" ----------
     await sql("update org_members set status = 'removed' where org_id = '" + ORG + "' and person_id = '" + MARIA + "'; select 1");
     fake.team = fake.team.filter((m) => m.person_id !== MARIA);
@@ -444,6 +513,22 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     const ver = (await sql("select v.body from playbook_versions v join playbooks pb on pb.id = v.playbook_id and pb.current_version = v.version where pb.id = '" + docId + "'"))[0].body;
     ok(ver.roles.length === TREE.max_roles && ver.role_categories["Paralegal · Family Law"].sub === "s308" && ver.quality_reviewer_role === "Supervising attorney" && ver.owner_role === "Law clerk" && ver.owner_person === SAM,
       "the saved version holds the roles, their categories, the quality reviewer and the owner with the person");
+
+    // ---------- Reading (not editing): the roles are quiet pills, and a person shows beside the role inside the firm ----------
+    // An approved version in use opens for reading (the "approved_view" switch), until "Edit" starts a new draft
+    await sql("update feature_switches set state = 'everyone' where key = 'approved_view'; update playbooks set status = 'approved', approved_version = current_version where id = '" + docId + "'; select 1");
+    fake.team = [{ person_id: ME, name: "Member 4490", member_role: "owner", roles: ["Attorney"] }, { person_id: SAM, name: "Sam Reed", member_role: "manager", roles: [] }];
+    await reopen();
+    const read = await inShadow(p, (r) => { const l = r.querySelector("#role-line"), pills = [].slice.call(l.querySelectorAll(".role-pill"));
+      return { ro: !!r.querySelector(".dp-page.ro"), pills: pills.map((x) => x.textContent), allRo: pills.every((x) => x.classList.contains("ro")), buttons: l.querySelectorAll("button, input, select").length, note: !!l.querySelector(".role-note"),
+        bg: pills.length ? getComputedStyle(pills[0]).backgroundColor : "", ink: pills.length ? getComputedStyle(pills[0]).color : "", sentence: [].some.call(r.querySelectorAll(".dp-page p.dp-t"), (x) => x.textContent === pills.map((y) => y.textContent).join(", ")),
+        step: [].map.call(r.querySelectorAll('.dp-step[data-i="0"] .dp-tags .dp-tag'), (x) => x.textContent), dec: (r.querySelector('#dp-rows-decisions .dp-dec[data-i="0"] .dp-dec-read') || {}).textContent || "",
+        who: [].map.call(r.querySelectorAll(".tr-read .tr-marks .dp-tag"), (x) => x.textContent), selects: r.querySelectorAll(".dp-page select").length }; });
+    ok(read.ro && read.pills.length === TREE.max_roles && read.allRo && read.buttons === 0 && !read.note && !read.sentence && read.selects === 0, "someone who reads sees one quiet pill per role, with nothing to click and no comma sentence: " + read.pills.slice(0, 4).join(" | "));
+    ok(read.dec.includes("Escalate to: Sam Reed · Risk partner."), "a decision reads \"Escalate to: Sam Reed · Risk partner.\" inside the firm: " + read.dec);
+    ok(read.who.includes("Sam Reed · Docketing clerk"), "a time rule's mark reads \"Sam Reed · Docketing clerk\": " + read.who.join(" | "));
+    ok(read.step.includes("Supervising attorney") && !read.step.some((x) => x.includes("Maria")), "a step whose person left the team reads as the role alone: " + read.step.join(" | "));
+    await shot("roles-read-pills", ".dp-sec:has(#role-line)");
     console.log("\nALL " + passed + " DOCUMENT ROLE CHECKS PASSED");
   } finally {
     for (const b of before) await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1");

@@ -110,7 +110,7 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
         return { tabs: [].map.call(r.querySelectorAll("#ew-ask [role=tab]"), (b) => b.firstChild.textContent).join("|"), hint: hint ? hint.textContent : "", hintAbove: !!hint && hint.getBoundingClientRect().bottom <= ta.top, gap: hint ? Math.round(ta.top - hint.getBoundingClientRect().bottom) : -1,
           topHalf: ta.bottom < pane.top + pane.height / 2, starters: stb, under: sr.top >= ta.bottom && sr.bottom < pane.bottom, seen: r.querySelector("#ew-starters").getClientRects().length > 0 };
       }, TA);
-      ok(st.tabs === "Chat|AI review|Checklist", "the tabs of Ask Dela AI are \"Chat\", \"AI review\" and \"Checklist\": " + st.tabs);
+      ok(st.tabs === "Chat|AI review|Checklist|Delegate", "the tabs of Ask Dela AI are \"Chat\", \"AI review\", \"Checklist\" and \"Delegate\": " + st.tabs);
       ok(st.hint === "Ask a question or ask for a change." && st.hintAbove && st.gap < 140 && st.topHalf, "an empty chat has its message box right under the opening line, in the top half of the card: " + JSON.stringify(st));
       ok(st.seen && st.under && st.starters.join("|") === "Make this more specific|Find what is missing|Add a section|Fix what the review found", "under the box are the starter buttons, with \"Fix what the review found\" because the review has open items: " + st.starters.join("|"));
       if (SHOTS) {

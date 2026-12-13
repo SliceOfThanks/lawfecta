@@ -64,7 +64,8 @@ const DOC = {
   purpose: "Close every matter the same way, so nothing is left open.", scope: "Every matter that ends. Not matters that are only paused.", trigger: "The last invoice is paid.",
   before_you_start: ["Access to Clio", "The closing letter template", "The trust ledger for the matter"],
   steps: [STEP("Confirm that the last invoice is paid."), STEP("Send the closing letter to the client.", { system: "Clio", menu_path: "Documents" }), STEP("Return the original documents to the client.", { basis: "unknown" }),
-    STEP("Move the file to the closed matters folder."), STEP("Set the date the file may be destroyed.", { basis: "proposed" }), STEP("Mark the matter closed in Clio.")],
+    // A rule with a "Verify by" date from before the date box was taken away (plan section W)
+    STEP("Move the file to the closed matters folder.", { rule: { name: "Local Rule 3.1", link: "https://example.com/rule-3-1", verify_by: "2027-03-01" } }), STEP("Set the date the file may be destroyed.", { basis: "proposed" }), STEP("Mark the matter closed in Clio.")],
   decisions: [{ if: "Money is left in trust", then: "Stop and ask the attorney", attorney_decides: true, escalate_to: "Attorney" },
     { if: "The client does not answer the closing letter.", then: "Send it again after ten days.", attorney_decides: false, escalate_to: "Office manager" },
     { if: "If an original document is missing", then: "Tell the paralegal the same day", attorney_decides: false, escalate_to: "" }],
@@ -141,7 +142,17 @@ const DOC = {
     ok(await shown(1) === "1", "a step whose details are open keeps its toolbar in view");
     await shot(p, stepSel(1), "step-open-light");
     await theme(p, true); await p.waitForTimeout(200); await shot(p, stepSel(1), "step-open-dark"); await theme(p, false);
+    // Plan section W: no calendar date in a step's "Details". The rule's name and link stay, and a date stored earlier is kept, unseen.
+    st = await inShadow(p, (r, sel) => { const d = r.querySelector(sel + " .dp-details"); return { dates: d.querySelectorAll('input[type="date"], input[type="datetime-local"], input[type="month"]').length, text: d.innerText,
+      labels: [].map.call(d.querySelectorAll("[aria-label]"), (x) => x.getAttribute("aria-label")) }; }, stepSel(1));
+    ok(st.dates === 0 && !st.text.includes("Verify by") && !st.labels.includes("Verify by") && st.labels.includes("Rule or statute") && st.labels.includes("Link to the rule"), "a step's \"Details\" has no date box and no \"Verify by\"; the rule's name and link are still there");
     await dela(p).locator(stepSel(1) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
+    await dela(p).getByRole("button", { name: "Details of step 4", exact: true }).click();
+    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), d = c.querySelector(".dp-details"); return { dates: d.querySelectorAll('input[type="date"]').length, name: d.querySelector('input[aria-label="Rule or statute"]').value, text: d.innerText + " " + [].map.call(d.querySelectorAll("input"), (x) => x.value).join(" "),
+      tags: [].map.call(c.querySelectorAll(".dp-tags .dp-tag"), (x) => x.textContent) }; }, stepSel(3));
+    ok(st.dates === 0 && st.name === "Local Rule 3.1" && !st.text.includes("2027") && st.tags.includes("Rule: Local Rule 3.1") && !st.tags.some((x) => /verify|2027/i.test(x)), "a step that holds an older \"Verify by\" date shows the rule and no date, in \"Details\" and on its tag: " + st.tags.join(" | "));
+    await dela(p).locator(stepSel(3) + ' input[aria-label="Rule or statute"]').fill("Local Rule 3.2");
+    await dela(p).locator(stepSel(3) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
     ok(await dela(p).locator(".dp-page .dp-details").count() === 0 && await inShadow(p, (r, sel) => r.querySelector(sel + " .dp-det").getAttribute("aria-expanded"), stepSel(1)) === "false", "\"Done\" closes the form and the arrow points down again");
 
     // ---------- S. The "..." menu: four worded actions, by mouse and by keyboard ----------
@@ -244,11 +255,12 @@ const DOC = {
 
     // "Escalate to" lists the document's roles and keeps a role typed earlier
     const roleOf = (n) => dela(p).getByLabel("Escalate to, decision " + n, { exact: true });
-    const opts = (n) => roleOf(n).evaluate((e) => ({ value: e.value, list: [...e.options].map((o) => o.value) }));
+    // (the shared role dropdown: "Choose a role" is the empty choice, and "+ Add new role" is the last one)
+    const opts = (n) => roleOf(n).evaluate((e) => ({ value: e.selectedIndex > 0 ? e.options[e.selectedIndex].textContent : "", list: [...e.options].map((o) => o.textContent).slice(1, -1), ends: e.options[0].textContent + "|" + e.options[e.options.length - 1].textContent }));
     st = await opts(1);
-    ok(st.value === "Attorney" && JSON.stringify(st.list) === JSON.stringify(["", "Attorney", "Paralegal", "Office manager"]), "\"Escalate to\" is a dropdown of the document's roles (a role typed in a decision earlier has joined them): " + JSON.stringify(st));
+    ok(st.ends === "Choose a role|+ Add new role" && st.value === "Attorney" && JSON.stringify(st.list) === JSON.stringify(["Attorney", "Paralegal", "Office manager"]), "\"Escalate to\" is a dropdown of the document's roles (a role typed in a decision earlier has joined them): " + JSON.stringify(st));
     st = await opts(2);
-    ok(st.value === "Office manager" && JSON.stringify(st.list) === JSON.stringify(["", "Attorney", "Paralegal", "Office manager"]), "a role typed earlier that is not in the list is kept as an extra choice and stays chosen: " + JSON.stringify(st));
+    ok(st.value === "Office manager" && JSON.stringify(st.list) === JSON.stringify(["Attorney", "Paralegal", "Office manager"]), "a role typed earlier that is not in the list is kept as an extra choice and stays chosen: " + JSON.stringify(st));
     st = await opts(3);
     ok(st.value === "" && st.list.includes("Office manager"), "a decision with no role shows no choice, and offers the same one list of roles");
 
@@ -256,7 +268,7 @@ const DOC = {
     y0 = await topOf(p, decSel(1));
     await dela(p).getByLabel("The attorney decides this, decision 2", { exact: true }).check();
     ok(await dela(p).locator(decSel(1) + " .dp-dec-mark").innerText() === "Attorney decides" && near(await topOf(p, decSel(1)), y0), "ticking \"The attorney decides this\" on decision 2 shows its mark, and the page does not move");
-    await roleOf(3).selectOption("Paralegal");
+    await roleOf(3).selectOption({ label: "Paralegal" });
     await dela(p).getByRole("textbox", { name: "Then, decision 3", exact: true }).fill("Tell the paralegal the same day.");
     await dela(p).locator(".dp-title").click();
     sv = await save(3);
@@ -265,6 +277,8 @@ const DOC = {
       { if: "If an original document is missing", then: "Tell the paralegal the same day.", attorney_decides: false, escalate_to: "Paralegal" }];
     ok(sv.version === 3 && JSON.stringify(sv.body.decisions.map((x) => ({ if: x.if, then: x.then, attorney_decides: x.attorney_decides, escalate_to: x.escalate_to }))) === JSON.stringify(want) && sv.body.decisions.every((x) => Object.keys(x).sort().join(",") === "attorney_decides,escalate_to,if,then"),
       "read back after \"Save\": the same four fields as before, the tick as true, the old typed role kept, the chosen role saved: " + JSON.stringify(sv.body.decisions));
+    const rl = sv.body.steps[3].rule || {};
+    ok(rl.name === "Local Rule 3.2" && rl.link === "https://example.com/rule-3-1" && rl.verify_by === "2027-03-01", "the step's rule is saved with its new name, and the older \"Verify by\" date is still in the document: " + JSON.stringify(sv.body.steps[3].rule));
 
     // The card's menu: move and delete (asks first)
     await center(p, decSel(1));
