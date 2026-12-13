@@ -160,4 +160,11 @@ Deno.test("Dela AI's edits keep a highlight where the words are unchanged, and d
   const plain = plainDoc(sop());
   assertEquals(carryHighlights(plain, { ...plain, purpose: "New words." }).purpose, "New words.");
   assertEquals(JSON.stringify(carryHighlights(plain, plain)), JSON.stringify(plain));
+  // A highlighted line that reads the same as a role or a system never changes the role or the system
+  const one = normalizeDoc({ ...sop(), before_you_start: ["{hl:yellow}Paralegal{/hl}", "{hl:pink}Clio{/hl}"] });
+  const back = carryHighlights(one, plainDoc(one));
+  assertEquals(back.before_you_start, ["{hl:yellow}Paralegal{/hl}", "{hl:pink}Clio{/hl}"]);
+  assertEquals(JSON.stringify(back.roles), JSON.stringify(plainDoc(one).roles));
+  assertEquals(JSON.stringify(back.steps.map((st) => [st.role, st.system])), JSON.stringify(plainDoc(one).steps.map((st) => [st.role, st.system])));
+  assertEquals(JSON.stringify(back).split("{hl:").length, JSON.stringify(one).split("{hl:").length);
 });

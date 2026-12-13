@@ -1256,16 +1256,19 @@ export function aiEdited(before: DocBody, ai: DocBody, people: Array<{ name: str
 // The AI reads the plain words (plainDoc), so it never sees a highlight. Where it hands a text back with its words
 // unchanged, the text keeps the formatting it had, highlights included. A text the AI reworded starts plain.
 export function carryHighlights(before: DocBody, after: DocBody): DocBody {
+  // A highlight goes back only on the same kind of field it came from (the purpose on the purpose, a step's words on a
+  // step's words), never on a role name or a system name that happens to read the same
   const had = new Map<string, string>();
-  const note = (v: unknown): void => {
-    if (typeof v === "string") { if (v.indexOf("{hl:") >= 0 && withoutHighlights(v) !== v) had.set(stripMarks(v), v); }
-    else if (Array.isArray(v)) v.forEach(note);
-    else if (v && typeof v === "object") Object.values(v as Record<string, unknown>).forEach(note);
+  const at = (path: string, k: string) => (path ? path + "." : "") + k;
+  const note = (v: unknown, path: string): void => {
+    if (typeof v === "string") { if (v.indexOf("{hl:") >= 0 && withoutHighlights(v) !== v) had.set(path + "\n" + stripMarks(v), v); }
+    else if (Array.isArray(v)) v.forEach((x) => note(x, path));
+    else if (v && typeof v === "object") Object.entries(v as Record<string, unknown>).forEach(([k, x]) => note(x, at(path, k)));
   };
-  note(before);
+  note(before, "");
   if (!had.size) return after;
-  const put = (v: unknown): unknown => typeof v === "string" ? (had.get(v) ?? v) : Array.isArray(v) ? v.map(put) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, put(x)])) : v;
-  return put(after) as DocBody;
+  const put = (v: unknown, path: string): unknown => typeof v === "string" ? (had.get(path + "\n" + v) ?? v) : Array.isArray(v) ? v.map((x) => put(x, path)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, put(x, at(path, k))])) : v;
+  return put(after, "") as DocBody;
 }
 
 // Step 104: a step the AI kept word for word keeps where it came from (its help page, label and basis), so an AI fix pass
