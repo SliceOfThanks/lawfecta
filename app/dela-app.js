@@ -2910,7 +2910,7 @@
         row.push(findBtn);
         under.push(h("span", { class: "small muted", id: "dw-tool-cost-" + i, text: own ? "The search runs on your own AI key. Your AI provider bills you for it, and no Dela AI action is used."
           : off ? (FIND_ERR[q.reason] || "Searching is not available right now. Paste the link instead.")
-          : (q.left === null || q.left === undefined ? "" : "You have " + q.left + " Dela AI action" + (q.left === 1 ? "" : "s") + " left this month. ") + "An action is used only when Dela AI finds the help site and reads it." }));
+          : (q.left === null || q.left === undefined ? "" : "You have " + q.left + " Dela AI action" + (q.left === 1 ? "" : "s") + " left this month. ") + "An action is used when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none." }));
       }
       cards.push(h("div", { class: "dw-tool", id: "dw-tool-" + i },
         h("div", { class: "dw-tool-h" }, h("b", { text: name }), dwTag("No help center", "held")),

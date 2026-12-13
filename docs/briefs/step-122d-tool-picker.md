@@ -36,7 +36,7 @@ a. Does picking a tool send a message? No. It fills the message box; the attorne
 b. Does picking a listed tool add it to the firm's tools? Yes, for an owner or manager, so its help pages are read once and reused in every later playbook. That is what makes "tools used in other playbooks" work.
 c. Folded or open at first? Open while a tool still needs a help link; the attorney's last choice wins after that.
 d. Which word ends the name? The document's kind as Dela AI has it; "playbook" until it is known.
-e. Who gets the picker first? Nobody: the switch tool_picker starts off. Stacey chooses (the Lawfecta Team only, or everyone).
+e. Who gets the picker first? The switch tool_picker starts off in the migration. Stacey 2026-12-13: "TURN ON FOR EVERYONE", so it is set to everyone at the release.
 f. New business number? None.
 
 ## Added the same day, from Stacey's live use of the card (2026-12-13)
@@ -50,4 +50,4 @@ f. New business number? None.
 Questions and answers (acceleration mode):
 g. Does the X delete the tool from the firm? No. Only from this playbook.
 h. Can a removed tool come back? Yes: add it again or name it in a message (unless the message says it is not used).
-i. Open for Stacey, a business rule, not changed here: "Find it for me" used 1 Dela AI action each for Clio Manage and Clio Grow, because the help site was found and the reading started, and then the site turned the reader away. Should the action be given back when the reading ends as "cannot be read"?
+i. Open for Stacey, a business rule, not changed here: "Find it for me" used 1 Dela AI action each for Clio Manage and Clio Grow, because the help site was found and the reading started, and then the site turned the reader away. Should the action be given back when the reading ends as "cannot be read"? Stacey 2026-12-13: "NO". The action stays used. The line under the button and the help article now say so.

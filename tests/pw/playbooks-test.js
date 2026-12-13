@@ -681,7 +681,7 @@ async function makeMember(bd, side, plan) {
       // Step 122c: a tool the attorney named that Dela AI has no help pages for gets a card: paste the link, or "Find it for me"
       await dela(s.page).locator("#dw-tools").waitFor({ timeout: 15000 });
       const tools122 = (await dela(s.page).locator("#dw-tools").innerText()).replace(/\s+/g, " ");
-      ok(tools122.includes("Needs a help center (2)") && /Clio\s*No help center/.test(tools122) && /Made Up Tool 9\s*No help center/.test(tools122) && (await dela(s.page).locator("#dw-tool-find-0").innerText()).trim() === "Find it for me (uses 1 Dela AI action)" && tools122.includes("An action is used only when Dela AI finds the help site and reads it."),
+      ok(tools122.includes("Needs a help center (2)") && /Clio\s*No help center/.test(tools122) && /Made Up Tool 9\s*No help center/.test(tools122) && (await dela(s.page).locator("#dw-tool-find-0").innerText()).trim() === "Find it for me (uses 1 Dela AI action)" && tools122.includes("An action is used when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none."),
         "each tool with no help pages has a card, and the button states its cost in Dela AI actions: " + tools122);
       await dela(s.page).locator("#dw-tool-read-0").click();
       ok((await dela(s.page).locator("#dw-tool-0").innerText()).includes("Paste the link first."), "\"Read this link\" asks for a link before it sends anything");

@@ -42,7 +42,7 @@ A draft playbook in your Library that already names your tools, who does each st
 - Dela AI does not write the full playbook in the chat. The button writes it, so it goes through your firm''s document standard and its checks.
 - A help link must be a public help or support page. A page behind a login is refused.
 - Dela AI does not decide which rules apply to your firm, and it does not state a legal deadline on its own. You confirm each rule. Check the source before you rely on it.
-- **Find it for me** uses a Dela AI action only when Dela AI finds the help site and reads it. A search that finds nothing uses none. With your own AI key, the search runs on your key and uses no Dela AI actions.
+- **Find it for me** uses a Dela AI action when Dela AI finds the tool''s help site. A search that finds nothing uses none. Some help sites do not let automatic readers in: the action is still used, the card lists the tool under "Cannot be read automatically", and the Lawfecta Team adds what Dela AI needs to know about it. With your own AI key, the search runs on your key and uses no Dela AI actions.
 - **Focus** decides which of Lawfecta''s guidance Dela AI uses. A marketing playbook uses marketing guidance only. If the focus is wrong, change it before you go on.
 - The first playbook asks for your firm profile once. Dela AI takes you to that form, and when you save it, Dela AI writes your playbook from the conversation.
 
@@ -100,7 +100,7 @@ A draft playbook in your Library that already names your tools, who does each st
 - Dela AI does not write the full playbook in the chat. The button writes it, so it goes through your firm''s document standard and its checks.
 - A help link must be a public help or support page. A page behind a login is refused.
 - Dela AI does not decide which rules apply to your firm, and it does not state a legal deadline on its own. You confirm each rule. Check the source before you rely on it.
-- **Find it for me** uses a Dela AI action only when Dela AI finds the help site and reads it. A search that finds nothing uses none. With your own AI key, the search runs on your key and uses no Dela AI actions.
+- **Find it for me** uses a Dela AI action when Dela AI finds the tool''s help site. A search that finds nothing uses none. Some help sites do not let automatic readers in: the action is still used, the card lists the tool under "Cannot be read automatically", and the Lawfecta Team adds what Dela AI needs to know about it. With your own AI key, the search runs on your key and uses no Dela AI actions.
 - **Focus** decides which of Lawfecta''s guidance Dela AI uses. A marketing playbook uses marketing guidance only. If the focus is wrong, change it before you go on.
 - The first playbook asks for your firm profile once. Dela AI takes you to that form, and when you save it, Dela AI writes your playbook from the conversation.
 
