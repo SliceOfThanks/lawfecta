@@ -3,7 +3,7 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
-revised: 28
+revised: 28, 30
 kind: article
 switch: independent_review_score
 screen: library
@@ -53,11 +53,11 @@ While a blocking gap is open, the words never read better than "Needs work", wha
 ## How to use it
 1. Open your **Library** (https://www.lawfecta.co/dela?tab=library) and open a document.
 2. Find the card **Can someone new follow this?**. It is at the top of **Ask Dela AI**, at the right of the document.
-3. Click **Run review** in that card and wait for the result. After the document changes, the button reads **Run review again**.
+3. If the card has no number yet, click **Run review** in it and wait for the result. With "Automatic review" on, the review runs by itself when you open a document that has no current review, and each time you save it.
 4. Read the card: the number out of 100, and beside it the words, such as "Nearly ready".
 5. Rest the pointer on the small "i" next to the number to read the rule in short. **How the score works** opens this article.
-6. Click **See what to fix** in the card. The tab **Review** opens with the findings. Open **How each area did** at the bottom of the card there to see which of the eight areas are covered fully, in part or not at all.
-7. Fix the areas with the largest weight first, then click **Review again**.
+6. Click **See what to fix** in the card. The number beside it counts the findings that are still open. It reads "See the review" when nothing is left to fix. The tab **AI review** opens. Open **How each area did** at the bottom of **What to fix** there to see which of the eight areas are covered fully, in part or not at all.
+7. Fix the areas with the largest weight first and save. With "Automatic review" on, the number updates by itself after the save. With it off, click **Run review again** in the card.
 
 ## The goal
 A number you can explain: every point comes from an area the reviewer checked against the document's own words.
@@ -72,10 +72,11 @@ A number you can explain: every point comes from an area the reviewer checked ag
 - A blocking gap counts whatever the number says. A document can score high and still say "Needs essential information", for example when it does not say who approves the work.
 - The score approves nothing. "Ready for attorney review" is not an approval either. Read the document yourself, then approve it in the usual way.
 - The score measures whether the written instructions are complete for a newcomer. It does not check that the document is legally correct.
-- No number shows when the review is out of date or could not be completed. Click **Run review again** in the card.
+- The last number stays on the card when the document changes. The card then reads "You have unsaved changes. The score updates when you save." or, after a save without a new review, "From version 3. The document changed since." (with the number of the version that was reviewed). Until the next review the number is from that earlier version. Click **Run review again** in the card.
+- No number shows when the review could not be completed.
 
 ## If something goes wrong
-- There is no number on the card: the score is not turned on for your account, the review is out of date, or the review could not be completed.
+- There is no number on the card: the score is not turned on for your account, the document has not been reviewed yet, or the review could not be completed.
 - The number went down after an edit: an area that was covered is now only partly covered, or contradicts another part. Open **How each area did** to see which.
 
 ## Related

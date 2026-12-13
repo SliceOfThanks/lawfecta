@@ -1,10 +1,10 @@
 -- Step 123 (Stacey 2026-12-12): attorney plans save 10 documents on Free and have no cap on Plus, Pro and Business;
--- Free has 0 document exports a month (Plus 15, Pro 30, Business no cap). Migration 0340 run for real: the starting
--- plans go through 0051 (3, 15, 50), so the fresh test database has already run 0340 on Free, Plus and Pro.
+-- Free has 0 document exports a month (Plus 15, Pro 30, Business no cap). Migration 0360 run for real: the starting
+-- plans go through 0051 (3, 15, 50), so the fresh test database has already run 0360 on Free, Plus and Pro.
 -- Here: the numbers, price and fee after it; a second run changes nothing; a draft stops it; and what a limit of 0
 -- does end to end (a clean refusal, never "no cap"), the repeat download rule, and documents over the saved limit.
 \set ON_ERROR_STOP 1
-\set mig `cat supabase/migrations/0340_plan_limits_documents_exports.sql`
+\set mig `cat supabase/migrations/0360_plan_limits_documents_exports.sql`
 select set_config('t123.mig', :'mig', false);
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$
@@ -33,11 +33,11 @@ begin
                'freelancer plans did not gain the attorney lines');
   perform t_ok(dela_setting('agency.playbooks_saved')::text = '0', 'the agency setting is unchanged (0 there means no limit)');
   perform t_ok(not exists (select 1 from plan_versions where status = 'approved' and plan_code ~ '^(att|fl)_' and fee_bps <> 500), 'every plan keeps the 5% fee');
-  -- 0340 made a new version of Free, Plus and Pro (Business was already on both numbers), with the price, the fee and
+  -- 0360 made a new version of Free, Plus and Pro (Business was already on both numbers), with the price, the fee and
   -- every other line copied, and logged each one
   perform t_ok((select count(*) from plan_versions where note = 'Saved documents and exports (Stacey 2026-12-12)') = 3
            and not exists (select 1 from plan_versions where plan_code = 'att_business' and note = 'Saved documents and exports (Stacey 2026-12-12)'),
-           '0340 made three versions and left Business alone');
+           '0360 made three versions and left Business alone');
   perform t_ok((select count(*) from decision_log where note = 'Saved documents and exports (Stacey 2026-12-12)') = 3, 'one decision log row per changed plan');
   perform t_ok(not exists (
       select 1 from plan_versions n join plan_versions o on o.plan_code = n.plan_code and o.version = n.version - 1
@@ -55,7 +55,7 @@ begin
   select count(*) into v_n from plan_versions;
   select count(*) into v_log from decision_log;
   execute current_setting('t123.mig');
-  perform t_ok((select count(*) from plan_versions) = v_n and (select count(*) from decision_log) = v_log, 'a second run of 0340 changes nothing');
+  perform t_ok((select count(*) from plan_versions) = v_n and (select count(*) from decision_log) = v_log, 'a second run of 0360 changes nothing');
 end $$;
 
 -- From the numbers before the release (as on the site), and a draft waiting in the admin area
@@ -90,7 +90,7 @@ begin
     execute current_setting('t123.mig');
   exception when others then v_err := sqlerrm;
   end;
-  perform t_ok(v_err like '0340: plan att_plus has a draft version%', 'a draft stops 0340 with a plain message, got: ' || v_err);
+  perform t_ok(v_err like '0360: plan att_plus has a draft version%', 'a draft stops 0360 with a plain message, got: ' || v_err);
   perform t_ok(exists (select 1 from plan_versions where plan_code = 'att_plus' and note = 'a draft in the admin area' and status = 'draft'), 'the draft is never deleted');
   perform t_ok((select pf.quota_limit from plan_features pf join plan_versions v on v.id = pf.plan_version_id where v.plan_code = 'att_plus' and v.status = 'approved' and pf.feature_key = 'att.playbooks_saved') = 15, 'nothing changed on that plan');
 end $$;

@@ -27,7 +27,7 @@ Attorneys on every plan (the limits and the pop-ups are on the attorney side). F
 - Attorney plan numbers: Saved documents Free 10, Plus, Pro and Business no limit. Document exports per month Free 0, Plus 15, Pro 30, Business no limit.
 
 ## Where
-app/dela-app.js (upgradeButton, upgradeHref, limitPopup, dwGenerate, planChangeReview, subscriptionView), widgets/DELA-No-Website-Dashboard.html, migrations 0340 (plan numbers) and 0341 (help articles), config/decisions.json.
+app/dela-app.js (upgradeButton, upgradeHref, limitPopup, dwGenerate, planChangeReview, subscriptionView), widgets/DELA-No-Website-Dashboard.html, migrations 0360 (plan numbers) and 0361 (help articles), config/decisions.json.
 
 ## When
 The numbers apply from the release. An attorney on Free with more than 10 saved documents keeps them all; the newest ones above 10 are read-only, as the rule has been since step 9b. An attorney on Free who already exported this month can still download those documents again this month.

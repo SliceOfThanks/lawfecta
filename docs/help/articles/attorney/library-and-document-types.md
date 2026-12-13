@@ -3,7 +3,7 @@ slug: library-and-document-types
 title: The Library and the four document types
 audience: attorney
 wave: 3
-revised: 30
+revised: 33
 kind: article
 switch: playbook_library
 screen: library

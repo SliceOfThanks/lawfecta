@@ -3,7 +3,7 @@ slug: plans-and-limits
 title: Plans and limits
 audience: everyone
 wave: 2
-revised: 30
+revised: 33
 kind: article
 screen: subscription
 sort: 3

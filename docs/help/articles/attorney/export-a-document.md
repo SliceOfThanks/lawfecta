@@ -3,7 +3,7 @@ slug: export-a-document
 title: Export a document
 audience: attorney
 wave: 3
-revised: 30
+revised: 33
 kind: article
 screen: ""
 sort: 10

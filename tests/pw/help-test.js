@@ -6,7 +6,7 @@
 const { chromium } = require("playwright");
 const path = require("path");
 
-const BASE = "http://127.0.0.1:8787";
+const BASE = process.env.DELA_TEST_BASE || "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || "";
 let passed = 0;

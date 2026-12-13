@@ -29,7 +29,7 @@ begin
        and exists (select 1 from plan_features where plan_version_id = v_app.id and feature_key = 'att.exports' and enabled and quota_limit is not distinct from p.ex) then continue; end if;
     -- A draft someone started in the admin area is never thrown away: stop and ask the owner what to do with it
     if exists (select 1 from plan_versions where plan_code = p.code and status = 'draft') then
-      raise exception '0340: plan % has a draft version in the admin area (Plans). Approve or discard it first, then run this again.', p.code;
+      raise exception '0360: plan % has a draft version in the admin area (Plans). Approve or discard it first, then run this again.', p.code;
     end if;
     select coalesce(max(version), 0) + 1 into v_num from plan_versions where plan_code = p.code;
     insert into plan_versions (plan_code, version, monthly_cents, annual_cents, fee_bps, note)
