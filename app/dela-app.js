@@ -19916,6 +19916,7 @@
           fillBasis();
           var bs = c.querySelector(".basis-sel"); if (bs) bs.value = "said";
         }
+        fillFills();
       } });
       var handle = ro ? null : h("button", { class: "dp-handle", type: "button", draggable: "true", "aria-label": "Drag " + word + " " + n + " to another place", title: "Drag to reorder" }, icon("grip"));
       if (handle) {
@@ -19958,6 +19959,27 @@
         if (st.source_url || st.source_label) tags.appendChild(sourceTag(st, word + " " + n));
       };
       fillTags();
+      // Step 119i: the Library document this step uses ("Uses: <title>"), under the step in the same place for a reader
+      // and an editor. Drawn again in place when it is picked or removed in "Details".
+      var uses = h("p", { class: "dp-uses" });
+      var fillUses = function () {
+        D.clear(uses);
+        var on = !!(st.uses && st.uses.doc);
+        uses.style.display = on ? "" : "none";
+        if (on) { uses.appendChild(h("span", { text: "Uses: " })); uses.appendChild(usesDoc(st.uses)); }
+      };
+      fillUses();
+      // Step 119i: what Dela AI could not fill in this step (a placeholder in square brackets, in the words or in the
+      // menu path) gets "Fill this in with Dela AI", which opens the chat on this step
+      var fills = h("div", { class: "dp-fills" });
+      var fillFills = function () {
+        var gaps = ro || !ewOn() ? [] : dpGaps((st.text || "") + "\n" + (st.menu_path || ""));
+        if (fills.getAttribute("data-k") === gaps.join("\n") && fills.firstChild) return;
+        D.clear(fills); fills.setAttribute("data-k", gaps.join("\n"));
+        gaps.forEach(function (gap) { fills.appendChild(dpFillRow(gap, gaps.length > 1, function () { return gcStepFocus(i); }, word + " " + n)); });
+        fills.style.display = gaps.length ? "" : "none";
+      };
+      fillFills();
       // Step 119h (S): where the step comes from is one plain line at the bottom of the step, in the same place on
       // every step. A suggestion or a step nobody confirmed asks its question; a confirmed one shows a small tick.
       var basis = h("div", { class: "dp-basis" });
@@ -20008,10 +20030,10 @@
         var still = dpHold(function () { return c; });
         var was = body.querySelector(".dp-details"), btn = body.querySelector(".dp-det");
         if (was) was.remove();
-        if (on) body.insertBefore(details(), slot ? slot.el : basis);
+        if (on) body.insertBefore(details(), slot ? slot.el : uses);
         c.classList.toggle("dp-open", !!on);
         if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
-        fillTags();
+        fillTags(); fillFills();
         if (!on && btn) { try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); } }
         still();
       };
@@ -20026,9 +20048,35 @@
         var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, "aria-label": "Not a judgment step, " + word + " " + n });
         nj.addEventListener("change", function () { st.not_judgment = nj.checked; });
         var wide = function (x) { if (x) x.classList.add("wide"); return x; };
+        var menuIn = tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" });
+        menuIn.addEventListener("input", fillFills);
+        // Step 119i: "Uses", a document of the firm's Library this step uses (the same search as "Related documents and
+        // links"). It is a reference: it gives nobody access to that document.
+        var usesF = h("div", { class: "dp-usesf" });
+        var usesDraw = function (pick, focus) {
+          var still = dpHold(function () { return c; });
+          D.clear(usesF);
+          var has = !!(st.uses && st.uses.doc), choose = null;
+          if (pick) {
+            var pk = docPicker({ org: lib.pb.playbook.org_id, exclude: lib.pb.playbook.id, create: false, label: "Search your Library, the document " + word + " " + n + " uses", onCancel: function () { usesDraw(false, true); }, onPick: function (x) {
+              dlKnow(x); st.uses = { doc: x.id, title: x.title || "Untitled document" };
+              usesDraw(false, true); fillUses(); dpTouch();
+            } });
+            usesF.appendChild(pk); setTimeout(pk.focusIn, 0);
+          } else {
+            if (has) usesF.appendChild(usesDoc(st.uses));
+            choose = h("button", { class: has ? "linkish dp-uses-pick" : "ghost small dp-uses-pick", type: "button", "aria-label": (has ? "Change the document " : "Choose a document ") + word + " " + n + " uses", onclick: function () { usesDraw(true); } }, has ? "Change" : "Choose a document");
+            usesF.appendChild(choose);
+            if (has) usesF.appendChild(h("button", { class: "linkish dp-uses-x", type: "button", "aria-label": "Remove the document " + word + " " + n + " uses", onclick: function () { delete st.uses; usesDraw(false, true); fillUses(); dpTouch(); } }, "Remove"));
+          }
+          still();
+          if (focus && choose) dlFocus(choose);
+        };
+        if (ewOn()) usesDraw(false);
         return h("div", { class: "dp-details", role: "group", "aria-label": "Details of " + word + " " + n },
           field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})),
-          wide(field("Menu path and buttons", tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" }))),
+          wide(field("Menu path and buttons", menuIn)),
+          ewOn() ? wide(field("Uses", usesF, "A document from your Library this " + word + " uses, for example a template. It shows under the " + word + " as \"Uses\". It does not give anyone access to that document.")) : null,
           wf ? wide(field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {}))) : wide(field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
           wf ? field("Target time", tIn(st, "target_time", "Target time " + n, {})) : null, wf ? field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" })) : null,
           h("div", { class: "dp-details-ck wide" }, h("label", { style: "display:flex;gap:6px;font-weight:400" }, ad, h("span", { text: "Attorney decides (the A must be an attorney role)" })),
@@ -20039,11 +20087,13 @@
       };
       if (open && !ro) body.appendChild(details());
       if (slot) { body.appendChild(slot.el); if (!ro && imagesOn(d)) slot.wire(c); }
+      body.appendChild(uses);
       // Plan section Z: a document this step starts is named under the step, as a link. It is tied to the step itself,
       // so it moves with the step.
       starts.filter(function (x) { return !!st.id && x.step === st.id; }).forEach(function (x) {
         body.appendChild(h("p", { class: "dp-starts" }, h("span", { text: "Starts: " }), h("a", { href: docHref(x.id), target: "_blank", rel: "noopener", "aria-label": (x.title || "A document") + " (opens in a new tab)", text: x.title || "A document" })));
       });
+      body.appendChild(fills);
       body.appendChild(basis);
       c.appendChild(h("div", { class: "dp-step-n" }, handle, h("span", { class: "dp-num", "aria-hidden": "true", text: String(n) })));
       c.appendChild(body);
@@ -20135,6 +20185,52 @@
   // The same in one go, for a change that draws the page again at once: dpStill(what, change, whatAfterwards)
   function dpStill(key, fn, after) { var back = dpHold(key); fn(); back(after); }
   function dpStepSel(i) { return '.dp-step[data-i="' + i + '"]'; }
+  // ---------- Step 119i: "Fill this in with Dela AI" ----------
+  // What Dela AI left open in a text: each placeholder in square brackets ("[Add the menu path in your system]",
+  // "[Check this]"), as the server counts them. A link's words ("[words](https://...)") are not one.
+  function dpGaps(text) {
+    var out = [], m, re = /\[(?:add|check|fill in|insert)\b[^\]\n]{0,160}\](?!\()/gi;
+    while ((m = re.exec(String(text || ""))) && out.length < 5) { if (out.indexOf(m[0]) < 0) out.push(m[0]); }
+    return out;
+  }
+  // The small button under a line that still holds a placeholder. `focus` gives the part of the document the chat
+  // opens on (a step or a section); `where` names it in words ("step 2", "the section \"Purpose\"").
+  function dpFillRow(gap, named, focus, where) {
+    return h("div", { class: "dp-fill" }, named ? h("span", { class: "dp-fill-t", text: gap }) : null,
+      h("button", { class: "linkish gc-link dp-fill-b", type: "button", "aria-label": "Fill this in with Dela AI: " + gap + " (" + where + ")", onclick: function () { dpFillAsk(gap, focus(), where); } }, "Fill this in with Dela AI"));
+  }
+  // With the guiding chat on, the "Chat" tab opens on that part and the request is sent, so Dela AI asks for exactly
+  // what is missing. With it off, the chat opens as it works today with the request in the box, not sent.
+  function dpFillAsk(gap, focus, where) {
+    var text = "Help me fill in " + gap + " in " + where + ". Ask me what you need to know.";
+    if (gcCan()) { gcOpen(focus, { text: text }); return; }
+    lib.chatSeed = text;
+    ewShowTab("chat");
+    var ta = libEl.querySelector('.ew-ask textarea[aria-label="Message about this document"]');
+    if (ta) dlFocus(ta);
+  }
+  // The same for every other line of the page (a section's text, a line of a list): drawn again in place while the
+  // person types, so the button goes when the placeholder is gone. Steps draw their own (see dpSteps).
+  function dpFillScan(page) {
+    [].forEach.call(page.querySelectorAll(".dp-sec .dp-t"), function (el) {
+      if (el.closest(".dp-step")) return;
+      var gaps = dpGaps(el.textContent || ""), key = gaps.join("\n");
+      var was = el.nextElementSibling && el.nextElementSibling.classList.contains("dp-fills") ? el.nextElementSibling : null;
+      if (was && was.getAttribute("data-k") === key) return;
+      if (was) was.remove();
+      if (!gaps.length) return;
+      var sec = el.closest(".dp-sec"), hd = sec.querySelector(".dp-h"), title = hd ? hd.textContent : "", gk = sec.getAttribute("data-gc");
+      var box = h("div", { class: "dp-fills sec", "data-k": key }, gaps.map(function (gap) { return dpFillRow(gap, gaps.length > 1, function () { return gk ? gcSecFocus(gk, title) : null; }, "the section \"" + title + "\""); }));
+      el.parentNode.insertBefore(box, el.nextSibling);
+    });
+  }
+  // Step 119i: the Library document a step uses, as a link that opens it in a new tab. One this person cannot open, or
+  // one that is archived or deleted, has no link.
+  function usesDoc(u) {
+    var f = dlRel().refs[u.doc];
+    if (!f || f.available === false) return h("span", { class: "dp-uses-doc gone" }, h("span", { text: u.title || "A document" }), h("span", { class: "badge off", text: "No longer available" }));
+    return h("a", { class: "dp-uses-doc", href: docHref(u.doc), target: "_blank", rel: "noopener", "aria-label": (f.title || u.title || "A document") + " (opens in a new tab)", text: f.title || u.title || "A document" });
+  }
   // A change to the structure: draw again where the reader was, and keep it
   function dpRedraw() {
     var y = window.scrollY, act = dwRoot().activeElement, lab = act && act.getAttribute ? act.getAttribute("aria-label") : null;
@@ -20358,8 +20454,41 @@
       setTimeout(pk.focusIn, 0);
       return pk;
     };
+    // Step 119i: "Suggest related documents". The server names the firm's own documents this document mentions (a plain
+    // match, no Dela AI action); each shows with its reason and "Add". Nothing is added without a click.
+    var sug = null;
+    var sugStill = function (fn) { var back = dpHold(function () { return box.querySelector(".dl-sug"); }); box.style.minHeight = ""; fn(); back(); };
+    var sugAsk = function () {
+      if (sug && sug.busy) return;
+      sug = { busy: true }; sugStill(draw);
+      var done = function (next) { if (!box.isConnected) return; sug = next; sugStill(draw); dlFocus(box.querySelector(".dl-sug-add") || box.querySelector("#dl-sug-b")); };
+      api.post("/documents/related/suggest", { id: P.id, body: d }).then(function (r) {
+        if (!r || !r.ok) { done({ fail: true }); return; }
+        done({ rows: (r.suggestions || []).filter(function (x) { return !d.related_links.some(function (l) { return l.doc === x.id; }); }) });
+      }).catch(function () { done({ fail: true }); });
+    };
+    var sugBox = function () {
+      var w = h("div", { class: "dl-sug", id: "dl-sug" });
+      w.appendChild(h("button", { class: "ghost small ai-btn dl-sug-b", type: "button", id: "dl-sug-b", disabled: !!(sug && sug.busy), onclick: sugAsk }, "✦ Suggest related documents"));
+      if (!sug) return w;
+      if (sug.busy) { w.appendChild(h("p", { class: "small muted dl-sug-say", role: "status", text: "Looking through your Library..." })); return w; }
+      if (sug.fail) { w.appendChild(h("p", { class: "small dl-say", role: "alert", text: "Dela AI could not read your Library. Try again." })); return w; }
+      if (!sug.rows.length) { w.appendChild(h("p", { class: "small muted dl-sug-say", id: "dl-sug-none", role: "status", text: "Nothing to suggest yet." })); return w; }
+      w.appendChild(h("p", { class: "small muted dl-sug-say", role: "status", text: "Documents in your Library that this document mentions. Nothing is added until you click \"Add\"." }));
+      w.appendChild(h("ul", { class: "dl-rows dl-sug-rows", "aria-label": "Suggested documents" }, sug.rows.map(function (x) {
+        return h("li", { class: "dl-row dl-sug-row", "data-doc": x.id }, dlDoc(x.id, x.title), h("span", { class: "dl-from dl-sug-why", text: x.reason }),
+          h("span", { class: "dl-acts" }, h("button", { class: "ghost small dl-sug-add", type: "button", "aria-label": "Add \"" + (x.title || "Untitled document") + "\" under Used with this", onclick: function () {
+            if (!d.related_links.some(function (l) { return l.doc === x.id && (l.kind || "with") === "with"; })) d.related_links.push({ label: x.title || "Untitled document", url: "", kind: "with", doc: x.id });
+            sug.rows = sug.rows.filter(function (y) { return y.id !== x.id; });
+            sugStill(draw); dpTouch();
+            dlFocus(box.querySelector(".dl-sug-add") || box.querySelector("#dl-sug-b"));
+          } }, "Add")));
+      })));
+      return w;
+    };
     function draw() {
       var rel = dlRel();
+      if (sug && sug.rows) sug.rows.forEach(function (x) { if (!rel.refs[x.id]) dlKnow(x); });
       D.clear(box);
       var c = chain(); if (c) box.appendChild(c);
       if ((rel.starts || []).length) {
@@ -20392,6 +20521,7 @@
         box.appendChild(g);
       });
       if (ro && !any) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
+      if (!ro && ewOn()) box.appendChild(sugBox());
     }
     draw();
     dlAgain = function () { if (box.isConnected) draw(); };
@@ -20545,6 +20675,12 @@
     if (edit) {
       page.addEventListener("input", function (e) { if (!(e.target.classList && e.target.classList.contains("dp-t"))) dpTouch(); });
       page.addEventListener("change", function () { dpTouch(); });
+    }
+    // Step 119i: "Fill this in with Dela AI" under each line that still holds a placeholder, kept right while typing
+    if (edit && ewOn()) {
+      dpFillScan(page);
+      var scan = function () { setTimeout(function () { if (page.isConnected) dpFillScan(page); }, 0); };
+      page.addEventListener("input", scan); page.addEventListener("keyup", function (e) { if (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete") scan(); });
     }
     return page;
   }

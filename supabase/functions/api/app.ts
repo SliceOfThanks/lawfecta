@@ -52,7 +52,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
-  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
+  carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
@@ -1847,7 +1847,10 @@ async function pbGet(ctx: Ctx) {
     // Step 80c: a version in the current format comes with its reading layout, as the approved version does
     if (isDoc((r as Record<string, any>).body)) {
       const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
-      if (cur?.ok) out.blocks = docBlocks(await docUpgradeImages(ctx, normalizeDoc((r as Record<string, any>).body), cur.playbook.org_id), docMetaFor(approvedCur(cur, v), await today(ctx))).filter((b) => b.title !== "Header");
+      // Step 119i: an older version names the document a step uses only to someone who may open that document
+      const vb = await docUsesFor(ctx, s.person_id, normalizeDoc((r as Record<string, any>).body), cur?.ok ? String(cur.playbook.org_id) : null);
+      if (vb.steps.some((st) => st.uses)) (r as Record<string, any>).body = { ...(r as Record<string, any>).body, steps: vb.steps };
+      if (cur?.ok) out.blocks = docBlocks(await docUpgradeImages(ctx, vb, cur.playbook.org_id), docMetaFor(approvedCur(cur, v), await today(ctx))).filter((b) => b.title !== "Header");
     }
     return json(ctx, out);
   }
@@ -1863,7 +1866,7 @@ async function pbGet(ctx: Ctx) {
     const firm = await docFirm(ctx, s);
     const org = r.playbook.org_id;
     // Step 119h: an address that is one of the firm's document IDs reads as a reference to that document
-    const body = await docResolveCodes(ctx, s.person_id, await docUpgradeImages(ctx, normalizeDoc(r.body), org), org, id);
+    let body = await docResolveCodes(ctx, s.person_id, await docUpgradeImages(ctx, normalizeDoc(r.body), org), org, id);
     const cc = await docCtx(ctx, firm, body, org);
     // Step 119h: the documents this one points at and the ones that point at it, and the firm's team for the person
     // picker (a firm with one person gets no list). Names stay inside the firm: only someone with a role in this
@@ -1871,6 +1874,8 @@ async function pbGet(ctx: Ctx) {
     const rel = await docRelated(ctx, s.person_id, body, org, id);
     r.related = rel.related;
     cc.links = rel.links;
+    // Step 119i: the document a step uses is named only when this person may open it
+    body = usesSeen(body, rel.titles);
     const team = await docMembers(ctx, s.person_id, org);
     // Names stay inside the firm: a guest of the Library (someone with no place in the firm itself) gets no list
     const inside = team?.team === true && await docInsideFirm(ctx, s.person_id, s.side, org);
@@ -2745,9 +2750,17 @@ async function docSettleRefs(ctx: Ctx, person: string, body0: DocBody, before: D
     const st = g.step ? f.steps.find((x) => x.id === g.step) : null;
     return { ...g, title: f.title, code: f.code, ...(st ? { step_no: st.no, step_text: st.text } : {}) };
   });
+  // Step 119i: the document a step uses, by the same rule. Its title is the Library's own, as it is now; for one this
+  // person cannot open (kept because it was already there) the title that was saved stays.
+  const hadTitle = new Map((before?.steps ?? []).filter((st) => st.uses).map((st) => [st.uses!.doc, st.uses!.title]));
+  const steps = body.steps.map((st) => {
+    if (!st.uses) return st;
+    if (!ok(st.uses.doc)) { dropped = true; const { uses: _u, ...rest } = st; return rest; }
+    return { ...st, uses: { doc: st.uses.doc, title: facts.get(st.uses.doc)?.title ?? hadTitle.get(st.uses.doc) ?? "" } };
+  });
   if (dropped) notices.push("Dela AI took off a link to a document that is not in this Library, or that you cannot open.");
-  if (dropped || JSON.stringify(triggers) !== JSON.stringify(body.triggers) || JSON.stringify(related_links) !== JSON.stringify(body.related_links)) {
-    body = normalizeDoc({ ...body, related_links, triggers });
+  if (dropped || JSON.stringify(triggers) !== JSON.stringify(body.triggers) || JSON.stringify(related_links) !== JSON.stringify(body.related_links) || JSON.stringify(steps) !== JSON.stringify(body.steps)) {
+    body = normalizeDoc({ ...body, related_links, triggers, steps });
     if (body.triggers.length) body.trigger = triggersText(body);
     body = normalizeDoc(body);
   }
@@ -2764,7 +2777,7 @@ async function docSettleRefs(ctx: Ctx, person: string, body0: DocBody, before: D
 }
 // On a read: what the page needs about the documents this one points at, and the documents that point at this one
 // (worked out now; nothing is written into either document). A document this person may not open is never named.
-async function docRelated(ctx: Ctx, person: string, body: DocBody, org: string, self: string): Promise<{ related: Record<string, unknown>; links: NonNullable<CheckContext["links"]> }> {
+async function docRelated(ctx: Ctx, person: string, body: DocBody, org: string, self: string): Promise<{ related: Record<string, unknown>; links: NonNullable<CheckContext["links"]>; titles: Map<string, string> }> {
   const ids = docRefs(body);
   const facts = await docRefFacts(ctx, person, ids, org);
   const withSteps = new Set(body.triggers.filter((g) => g.kind === "document").map((g) => g.doc));
@@ -2788,7 +2801,51 @@ async function docRelated(ctx: Ctx, person: string, body: DocBody, org: string, 
       starts.push({ ...card({ id: String(d.id), title: String(d.title ?? ""), code: String(d.doc_id ?? ""), doc_type: String(d.doc_type ?? ""), status: String(d.status ?? "") }), step: String(g.step ?? ""), step_no: st?.no ?? null, step_missing: !!g.step && !st });
     }
   }
-  return { related: { refs, before, next, starts }, links: linkFacts(ids, facts) };
+  return { related: { refs, before, next, starts }, links: linkFacts(ids, facts), titles: new Map([...facts].map(([k, f]) => [k, f.title])) };
+}
+// Step 119i: the documents the steps use, as this person may see them (see usesSeen). "org": the Library the document
+// is in; null when it is not known (a freelancer's copy), and then the database's own check of who may open is all.
+async function docUseTitles(ctx: Ctx, person: string, body: DocBody, org: string | null): Promise<Map<string, string>> {
+  const ids = [...new Set(body.steps.map((st) => st.uses?.doc ?? "").filter(Boolean))];
+  if (!ids.length) return new Map();
+  const rows = (await rpc<Array<Record<string, any>>>(ctx, "dela_doc_refs", { p_person: person, p_ids: ids }).catch(() => [])) ?? [];
+  return new Map(rows.filter((r) => (!org || String(r.org_id) === org) && !["trash", "deleted"].includes(String(r.status))).map((r) => [String(r.id), String(r.title ?? "")]));
+}
+async function docUsesFor(ctx: Ctx, person: string, body: DocBody, org: string | null): Promise<DocBody> {
+  return body.steps.some((st) => st.uses) ? usesSeen(body, await docUseTitles(ctx, person, body, org)) : body;
+}
+// What leaves the firm (a file, a freelancer's copy, what a connector reads): roles only, and the document a step uses
+// only when this person may open it
+async function docOut(ctx: Ctx, person: string, body: DocBody, org: string | null): Promise<DocBody> {
+  const out = rolesOnly(body);
+  return body.steps.some((st) => st.uses) ? usesOut(out, body, await docUseTitles(ctx, person, body, org)) : out;
+}
+// POST /documents/related/suggest { id, body? }: "Suggest related documents". A plain match, no AI and nothing saved: which of
+// the firm's own documents this document's words name, by title or by ID. Only documents this person may open are ever
+// read or named (the same list and the same side check as the picker), never the trash or the archive, never the
+// document itself, and never one already under "Related documents and links" or behind a trigger. "body" is the
+// document as the page holds it now (what was typed and not saved yet); left out, the saved one is read.
+async function docSuggest(ctx: Ctx) {
+  const s = await client(ctx);
+  const id = need(uuid(ctx.body.id));
+  if (await rpc<boolean>(ctx, "dela_switch_on", { p_key: "editor_workspace", p_person: s.person_id }).catch(() => false) !== true) return json(ctx, { ok: false, reason: "feature_off" });
+  const cur = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: s.person_id, p_id: id });
+  if (!cur?.ok || !isDoc(cur.body)) return json(ctx, { ok: false, reason: "not_found" });
+  const org = String(cur.playbook.org_id);
+  if (!await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false)) return json(ctx, { ok: false, reason: "not_found" });
+  const list = await rpc<Record<string, any>>(ctx, "dela_pb_list", { p_person: s.person_id, p_org: org });
+  if (!list?.ok) return json(ctx, { ok: false, reason: "not_found" });
+  const typed = ctx.body.body && typeof ctx.body.body === "object" ? ctx.body.body as Record<string, unknown> : null;
+  const body = normalizeDoc(typed ? { ...typed, type: cur.body.type } : cur.body);
+  const have = new Set([id, ...body.related_links.map((l) => l.doc ?? ""), ...body.triggers.filter((g) => g.kind === "document").map((g) => g.doc)]);
+  const docs = ((list.playbooks ?? []) as Array<Record<string, any>>).filter((p) => !["trash", "archived"].includes(String(p.status)) && !have.has(String(p.id)));
+  const by = new Map(docs.map((p) => [String(p.id), p]));
+  const max = Math.max(Number(await setting(ctx, "library.search_max", "50")) || 50, 1);
+  const found = docMentions(body, docs.map((p) => ({ id: String(p.id), title: String(p.title ?? ""), code: String(p.doc_id ?? "") })));
+  return json(ctx, { ok: true, more: found.length > max, suggestions: found.slice(0, max).map((m) => {
+    const p = by.get(m.id)!, type = (DOC_TYPES as string[]).includes(String(p.doc_type)) ? String(p.doc_type) : "";
+    return { id: m.id, title: String(p.title ?? ""), doc_type: type, type_label: type ? TYPE_INFO[type as DocType].label : "", code: String(p.doc_id ?? ""), status: String(p.status ?? ""), approved: !!p.approved_version, reason: m.reason };
+  }) });
 }
 
 // GET /documents/picker?org=&q=&exclude=: the firm's Library for the pickers ("Related documents and links", a
@@ -3492,7 +3549,8 @@ async function docExportFile(ctx: Ctx, s: Session, cur: Record<string, any>, bod
   const firm = await docFirm(ctx, s);
   const org = cur.playbook.org_id;
   // Step 119h: a file can leave the firm, so it names roles only
-  body = rolesOnly(await docUpgradeImages(ctx, body, org));
+  // Step 119i: and the document a step uses only when the person exporting may open it
+  body = await docOut(ctx, s.person_id, await docUpgradeImages(ctx, body, org), org);
   const cc = await docCtx(ctx, firm, body, org);
   const check = checkDoc(body, cc);
   if (check.blocking > 0) return { ok: false, reason: "checks_failing", items: check.items.filter((i) => i.status === "blocking") };
@@ -7895,8 +7953,11 @@ async function engagementExport(ctx: Ctx) {
   if (!pb?.playbook) return json(ctx, { ok: false, reason: "export_not_available" });
   if (isDoc(pb.playbook)) {
     // Step 119h: a freelancer's copy names roles only. Step 56: when the gig hands over only some steps, the copy
-    // holds only those, with the time rules that go with them.
-    const db = freelancerCopy(normalizeDoc(pb.playbook), await gigStepNos(ctx, v.agreement.gig_id));
+    // holds only those, with the time rules that go with them. Step 119i: the document a step uses shows only when
+    // this person may open it.
+    const full = normalizeDoc(pb.playbook);
+    const cut = freelancerCopy(full, await gigStepNos(ctx, v.agreement.gig_id));
+    const db = full.steps.some((st) => st.uses) ? usesOut(cut, full, await docUseTitles(ctx, s.person_id, full, null)) : cut;
     const dm: DocMeta = { version: 1, date: await today(ctx), status: "approved", firm: "", doc_id: "", last_reviewed: "", next_review: "", changes: [] };
     // Images under the same rule as the gig: a freelancer's copy has them only while the engagement is open
     const imgs: ExportImages = new Map();
@@ -8784,7 +8845,7 @@ Where it stands: ${words[st?.readiness] ?? st?.readiness ?? "unknown"}. ${ver}.`
     const r = await rpc<Record<string, any>>(ctx, "dela_pb_get", { p_person: w.person_id, p_id: uuid(a.document_id) });
     if (!r?.ok) fail(r);
     if (isDoc(r.body)) {
-      const db = rolesOnly(normalizeDoc(r.body)); // step 119h: what a connector reads names roles only
+      const db = await docOut(ctx, w.person_id, normalizeDoc(r.body), String(r.playbook.org_id)); // step 119h: what a connector reads names roles only (step 119i: see docOut)
       const chk = checkDoc(db, await docCtx(ctx, await docFirm(ctx, s), db, r.playbook.org_id));
       const open = chk.items.filter((i) => i.status !== "pass");
       return { text: docToMarkdown(db, docMetaFor(r, await today(ctx))) + `\nStatus: ${r.playbook.status}.` + (open.length ? " Needs attention: " + open.map((i) => i.label + (i.status === "blocking" ? " (blocks export and approval)" : "")).join("; ") + "." : " Every check passes."),
@@ -11406,6 +11467,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "GET /documents/picker": return await docPicker(ctx);
       case "GET /documents/steps": return await docStepList(ctx);
       case "GET /documents/members": return await docMemberList(ctx);
+      case "POST /documents/related/suggest": return await docSuggest(ctx);
       case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
       case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }

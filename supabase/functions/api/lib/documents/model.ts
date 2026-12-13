@@ -65,7 +65,12 @@ export type DocStep = {
   id: string;
   // Step 119h: a person of the firm beside the role (a people id). Shown inside the firm only: see rolesOnly.
   person?: string;
+  // Step 119i: a Library document of the same firm this step uses, for example a template (doc: the document's own id;
+  // title: its title when the document was last saved). Absent on every step saved before, and on a step that uses
+  // none. A reference, never a grant: see rolesOnly and usesSeen.
+  uses?: StepUses;
 };
+export type StepUses = { doc: string; title: string };
 export type Decision = { if: string; then: string; attorney_decides: boolean; escalate_to: string; escalate_person?: string };
 export type Kpi = { name: string; measures: string; kind: "leading" | "lagging" | ""; source: string; owner_role: string; baseline: string; target: string; rhythm: string };
 // Step 119h: a related document or link says what it is for ("before": comes before this document, "next": comes next,
@@ -221,6 +226,11 @@ function roleCategory(v: unknown): RoleCategory | null {
   const top = String((v as any).top ?? ""), sub = String((v as any).sub ?? "");
   return CAT_TOP.test(top) ? { top, ...(CAT_SUB.test(sub) ? { sub } : {}) } : null;
 }
+// Step 119i: what a step uses, as { doc, title } or as the bare id of the document
+function readUses(v: unknown): StepUses | null {
+  const doc = docRef(typeof v === "string" ? v : (v as any)?.doc);
+  return doc ? { doc, title: stripMarks(s(typeof v === "string" ? "" : (v as any)?.title, 200)) } : null;
+}
 function readTimeRules(v: unknown[]): TimeRule[] {
   const out = v.slice(0, 30).map((x: any): TimeRule => {
     const o = x && typeof x === "object" ? x : {};
@@ -279,6 +289,7 @@ export function normalizeDoc(raw: unknown): DocBody {
       screenshot: /^[0-9a-f-]{36}$/.test(String(o.screenshot ?? "")) ? String(o.screenshot) : "",
       images: stepsTakeImages(type) ? readRefs(o.images, (t) => s(t, 200)) : [],
       id: typeof o.id === "string" ? o.id : "", ...(personRef(o.person) && s(o.role ?? o.who, 60) ? { person: personRef(o.person) } : {}), // a person always stands beside a role
+      ...(readUses(o.uses) ? { uses: readUses(o.uses)! } : {}),
       ...(BASES.includes(o.basis) ? { basis: o.basis as Basis } : {}),
       ...(typeof o.source_url === "string" && /^https:\/\/[^\s"'<>]+$/i.test(o.source_url.trim()) && o.source_url.trim().length <= 500 ? { source_url: o.source_url.trim() } : {}),
       ...(typeof o.source_label === "string" && o.source_label.trim() && o.source_label.trim().length <= 200 && !/[<>]|https?:/i.test(o.source_label) ? { source_label: o.source_label.trim() } : {}),
@@ -649,8 +660,9 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
   const noSource = b.time_rules.map((r, i) => (r.hard && !r.source.name && !r.source.link ? i + 1 : 0)).filter(Boolean);
   if (b.time_rules.some((r) => r.hard)) add("hard_sources", "Every hard deadline says where it comes from", noSource.length > 0, (noSource.length === 1 ? "Time rule " + noSource[0] + " is" : "Time rules " + noSource.join(", ") + " are") + " a hard deadline with no rule or statute named. Add where it comes from. Dela AI does not check deadlines.", "");
   const gone = (id: string) => { const f = c.links?.[id]; return !f || !f.open || ["archived", "trash", "deleted"].includes(f.status); };
-  if (c.links && (b.related_links.some((l) => l.doc) || b.triggers.some((g) => g.kind === "document"))) {
+  if (c.links && (b.related_links.some((l) => l.doc) || b.triggers.some((g) => g.kind === "document") || b.steps.some((st) => st.uses))) {
     const lost = [...b.related_links.filter((l) => l.doc && gone(l.doc!)).map((l) => "\"" + l.label + "\" under Related links"),
+      ...b.steps.map((st, i) => (st.uses && gone(st.uses.doc) ? "the document " + (b.type === "workflow" ? "stage " : "step ") + (i + 1) + " uses" : "")).filter(Boolean),
       ...b.triggers.filter((g) => g.kind === "document" && gone(g.doc)).map((g) => "the trigger \"" + (g.title || "Another document") + "\""),
       ...b.triggers.filter((g) => g.kind === "document" && g.step && !gone(g.doc) && !c.links![g.doc].steps.includes(g.step)).map((g) => "a step of the trigger \"" + (g.title || "Another document") + "\"")];
     add("linked_docs", "Every linked document can still be opened", lost.length > 0, "No longer available: " + lost.join(", ") + ". Pick another document or step, or take the link out.", "");
@@ -931,7 +943,7 @@ function raciTable(b: DocBody): Block | null {
   return { title: "RACI", table: { head: [b.type === "workflow" ? "Stage" : "Step", ...b.roles], rows: b.steps.map((st, i) => [(i + 1) + ". " + stripMarks(st.stage || st.text).slice(0, 80), ...b.roles.map((r) => (st.raci[r] ?? "").replace(",", ", "))]) } };
 }
 function stepLine(st: DocStep, b: DocBody): string {
-  const bits = [st.role && "Role: " + st.role, st.system && "System: " + st.system, st.menu_path && "Where: " + st.menu_path, st.minutes && "About " + st.minutes + " min",
+  const bits = [st.role && "Role: " + st.role, st.system && "System: " + st.system, st.menu_path && "Where: " + st.menu_path, st.minutes && "About " + st.minutes + " min", st.uses?.title && "Uses: " + st.uses.title,
     st.rule && (st.rule.name || st.rule.link) && "Rule: " + [st.rule.name, st.rule.link].filter(Boolean).join(" ") + (st.rule.verify_by ? " (verify by " + st.rule.verify_by + ")" : "")].filter(Boolean);
   const wf = b.type === "workflow" ? [st.handoff && "Handoff: " + st.handoff, st.target_time && "Target time: " + st.target_time, st.linked_sop && "SOP: " + st.linked_sop].filter(Boolean)
     : st.handoff ? ["Hands on: " + st.handoff] : []; // Step 102: an SOP step says what it hands on, too
@@ -1298,9 +1310,12 @@ export function peopleIn(b: DocBody): Array<{ person: string; where: string }> {
 // THE one place people come off a document. Names stay inside the firm: whatever leaves it (a freelancer's copy, a gig
 // draft, an export, what an AI reads) goes through here first and carries roles only. "keep", when given, says which
 // people may stay (used on a save, never on the way out).
+// Step 119i: the same holds for the document a step uses. Its title is the firm's own: on the way out (no "keep") it
+// comes off every step, and usesOut puts it back only for a reader who may open that document.
 export function rolesOnly<T extends DocBody>(b: T, keep?: (person: string) => boolean): T {
   const ok = (p?: string) => !!p && !!keep && keep(p);
-  const out = { ...b, steps: b.steps.map((st) => { if (!st.person || ok(st.person)) return st; const { person: _p, ...rest } = st; return rest; }),
+  const noUses = (st: DocStep): DocStep => { if (keep || !st.uses) return st; const { uses: _u, ...rest } = st; return rest; };
+  const out = { ...b, steps: b.steps.map(noUses).map((st) => { if (!st.person || ok(st.person)) return st; const { person: _p, ...rest } = st; return rest; }),
     decisions: b.decisions.map((d) => { if (!d.escalate_person || ok(d.escalate_person)) return d; const { escalate_person: _p, ...rest } = d; return rest; }),
     time_rules: (b.time_rules ?? []).map((r) => { if (!r.who_person || ok(r.who_person)) return r; const { who_person: _p, ...rest } = r; return rest; }) } as T;
   if (!ok(out.owner_person)) delete out.owner_person;
@@ -1390,7 +1405,11 @@ export function syncOldFields(before: DocBody | null, body0: DocBody, raw?: unkn
 export function carryPeople(before: DocBody, after: DocBody): DocBody {
   const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const byId = new Map(before.steps.map((st) => [st.id, st])), byText = new Map(before.steps.map((st) => [key(st.text), st]));
-  for (const st of after.steps) { const old = byId.get(st.id) ?? byText.get(key(st.text)); if (!st.person && old?.person && old.role === st.role) st.person = old.person; }
+  for (const st of after.steps) {
+    const old = byId.get(st.id) ?? byText.get(key(st.text));
+    if (!st.person && old?.person && old.role === st.role) st.person = old.person;
+    if (!st.uses && old?.uses) st.uses = old.uses; // step 119i: nor does the AI see what a step uses
+  }
   const dec = new Map(before.decisions.map((d) => [key(d.if + " " + d.then), d]));
   for (const d of after.decisions) { const old = dec.get(key(d.if + " " + d.then)); if (!d.escalate_person && old?.escalate_person && old.escalate_to === d.escalate_to) d.escalate_person = old.escalate_person; }
   const tr = new Map((before.time_rules ?? []).map((r) => [r.id, r]));
@@ -1412,7 +1431,58 @@ export function withoutMirrors<T extends DocBody>(b: T): T {
 
 // The ids of the Library documents a document points at (related documents and document triggers), each once
 export function docRefs(b: DocBody): string[] {
-  return [...new Set([...b.related_links.map((l) => l.doc ?? ""), ...(b.triggers ?? []).filter((g) => g.kind === "document").map((g) => g.doc)].filter(Boolean))];
+  return [...new Set([...b.related_links.map((l) => l.doc ?? ""), ...(b.triggers ?? []).filter((g) => g.kind === "document").map((g) => g.doc), ...b.steps.map((st) => st.uses?.doc ?? "")].filter(Boolean))];
+}
+// Step 119i: what one reader sees of the documents the steps use. "titles" holds the documents this reader may open
+// (id -> the title as the Library has it now). Any other keeps its place with no title, so the reader learns nothing
+// about it and a save by this reader does not lose the reference.
+export function usesSeen<T extends DocBody>(b: T, titles: Map<string, string>): T {
+  if (!b.steps.some((st) => st.uses)) return b;
+  return { ...b, steps: b.steps.map((st) => (st.uses ? { ...st, uses: { doc: st.uses.doc, title: titles.get(st.uses.doc) ?? "" } } : st)) };
+}
+// Step 119i: on the way out of the firm (after rolesOnly took every "uses" off): a step gets its "uses" back only when
+// this reader may open that document. Steps are matched by their ids.
+export function usesOut<T extends DocBody>(out: T, full: DocBody, titles: Map<string, string>): T {
+  const by = new Map(full.steps.filter((st) => st.uses && titles.has(st.uses.doc)).map((st) => [st.id, st.uses!.doc]));
+  if (!by.size) return out;
+  return { ...out, steps: out.steps.map((st) => (by.has(st.id) ? { ...st, uses: { doc: by.get(st.id)!, title: titles.get(by.get(st.id)!)! } } : st)) };
+}
+// Step 119i: "Suggest related documents". A plain match, no AI: which of the firm's documents (the ones this reader may
+// open, given as "docs") this document's words name, by title or by ID. Each comes once, with the first place that
+// names it, in the order of the page. A title must be two words or more, or one word of eight letters or more, so a title like "Intake" does not
+// match half the Library.
+export type DocMention = { id: string; reason: string };
+export function docMentions(b: DocBody, docs: Array<{ id: string; title: string; code: string }>): DocMention[] {
+  const flat = (t: string) => " " + stripMarks(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  const word = b.type === "workflow" ? "Stage" : "Step";
+  const parts: Array<{ where: string; text: string }> = [];
+  const put = (where: string, ...texts: Array<string | null | undefined>) => { const text = texts.filter(Boolean).join("\n"); if (text.trim()) parts.push({ where, text }); };
+  // In the order of the page
+  put("\"Purpose\"", b.purpose); put("\"Scope\"", b.scope); put("\"Trigger\"", b.trigger, ...(b.triggers ?? []).map((g) => g.text));
+  put("\"Start and end points\"", b.start_point, b.end_point);
+  put("\"Before you start\"", ...b.before_you_start);
+  b.steps.forEach((st, i) => put(word + " " + (i + 1), st.stage, st.text, st.menu_path, st.handoff, st.linked_sop));
+  (b.items ?? []).forEach((it, i) => put("Item " + (i + 1), it.text));
+  put(b.type === "workflow" ? "\"Decision points\"" : "\"Decision points and escalation\"", ...b.decisions.map((d) => d.if + " " + d.then));
+  put("\"Timing\"", b.timing, ...(b.time_rules ?? []).map((r) => r.do + " " + r.after.text));
+  put("\"Quality check\"", ...b.quality_check); put("\"Done when\"", b.done_when, b.saved_in);
+  put("\"Situations covered\"", ...b.situations); put("\"Guiding principles\"", ...b.principles); put("\"Preferred approach\"", b.preferred);
+  put("\"Acceptable fallbacks\"", ...b.fallbacks); put("\"Hard limits\"", ...b.hard_limits); put("\"Escalation\"", ...b.escalation.map((e) => e.issue + " " + e.how_fast));
+  put("\"Scripts and templates\"", ...b.scripts); put("\"Examples\"", ...b.examples);
+  put("\"The rules\"", ...b.rules_must, ...b.rules_must_not); put("\"Exceptions and who approves them\"", b.exceptions);
+  const flats = parts.map((p) => flat(p.text));
+  const out: Array<DocMention & { at: number; title: string }> = [];
+  for (const d of docs) {
+    const title = flat(d.title), words = title.trim().split(" ").filter(Boolean);
+    const byTitle = words.length >= 2 || (words[0] ?? "").length >= 8 ? flats.findIndex((t) => t.includes(title)) : -1;
+    const code = /^[A-Z]{3}-\d{2,3}$/.test(d.code) ? d.code : "";
+    const byCode = code ? parts.findIndex((p) => new RegExp("(^|[^A-Za-z0-9-])" + code + "($|[^A-Za-z0-9-])").test(p.text)) : -1;
+    const at = byTitle >= 0 && (byCode < 0 || byTitle <= byCode) ? byTitle : byCode;
+    if (at < 0) continue;
+    out.push({ id: d.id, at, title: d.title.toLowerCase(), reason: parts[at].where + " mentions " + (at === byTitle ? "\"" + stripMarks(d.title).trim() + "\"" : "the ID " + code) + "." });
+  }
+  // In the order the document names them
+  return out.sort((a, z) => a.at - z.at || a.title.localeCompare(z.title) || a.id.localeCompare(z.id)).map(({ id, reason }) => ({ id, reason }));
 }
 // The steps (or stages, or checklist items) of a document, for another document's trigger: the id to point at, the
 // number and the first words
