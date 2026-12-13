@@ -36,7 +36,7 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 32 adds no article: it brings two articles in line with the renamed review settings (step 119h fixes)
          "32": ROOT / "supabase" / "migrations" / "0345_help_review_setting_names.sql",
          # Wave 33 is step 123 (plan limits), built in another chat
-         "34": ROOT / "supabase" / "migrations" / "0381_help_checklist_generate.sql"}
+         "46": ROOT / "supabase" / "migrations" / "0421_help_checklist_generate.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]

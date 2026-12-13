@@ -2,7 +2,7 @@
 slug: generate-a-checklist-from-an-sop
 title: Have Dela AI write a checklist from an SOP, and group items under headings
 audience: attorney
-wave: 34
+wave: 46
 kind: article
 switch: checklist_generate
 screen: library

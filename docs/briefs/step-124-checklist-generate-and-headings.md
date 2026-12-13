@@ -69,7 +69,7 @@ An attorney who just wrote an SOP has already said what the work is. Typing it a
 12. The button's words? Answer: "✦ Generate with Dela AI", the product's name since step 120.
 
 ## Going back
-Additive. Turn the switch checklist_generate off first. Older code ignores headings. Migration 0380 only adds a field to what two functions read.
+Additive. Turn the switch checklist_generate off first. Older code ignores headings. Migration 0420 only adds a field to what two functions read.
 
 ## Success looks like
 Attorney (owner login, Attorney workspace):

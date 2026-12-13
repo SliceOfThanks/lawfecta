@@ -29,7 +29,7 @@ begin
   if position('''section''' in v_src) = 0 then
     v_find := '''role'', coalesce(x->>''role'', ''''),';
     v_new := replace(v_src, v_find, v_find || ' ''section'', coalesce(x->>''section'', ''''),');
-    if v_new = v_src then raise exception 'dela_ck_run_json changed (item line); update 0380'; end if;
+    if v_new = v_src then raise exception 'dela_ck_run_json changed (item line); update 0420'; end if;
     execute v_new;
   end if;
 end $mig$;
