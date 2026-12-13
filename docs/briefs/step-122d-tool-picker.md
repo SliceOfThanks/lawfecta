@@ -51,3 +51,11 @@ Questions and answers (acceleration mode):
 g. Does the X delete the tool from the firm? No. Only from this playbook.
 h. Can a removed tool come back? Yes: add it again or name it in a message (unless the message says it is not used).
 i. Open for Stacey, a business rule, not changed here: "Find it for me" used 1 Dela AI action each for Clio Manage and Clio Grow, because the help site was found and the reading started, and then the site turned the reader away. Should the action be given back when the reading ends as "cannot be read"? Stacey 2026-12-13: "NO". The action stays used. The line under the button and the help article now say so.
+
+## After the AI review (2026-12-13)
+Fixed before the release, each with a test:
+- A removed tool's name is kept only when the chat itself listed that tool. Other text sent in its place is dropped: it is not stored and does not reach Dela AI.
+- A removed tool comes back when the member picks it again on the card. An unrelated "not" in another sentence no longer keeps it off, and a short name inside a longer word ("Box" in "inbox") does not bring it back.
+- When an owner or manager picks a listed tool, the card says the tool was also added to the firm's tools, where Dela AI reads its help pages.
+- A test proves a firm member who is not the owner or a manager cannot add a tool by name.
+Left for later: the 8 tools per card limit as a setting, and tests for a full tools list, the staff-only switch, the reading switch off and keyboard focus.

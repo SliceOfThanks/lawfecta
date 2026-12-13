@@ -759,7 +759,7 @@ async function makeMember(bd, side, plan) {
         const hits = await flat("#dw-tool-matches");
         ok(hits.includes("Smokeball (Practice management)"), "the search finds a tool on the list and names its category: " + hits);
         await D.locator("#dw-tool-hit-0").click();
-        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work." && /Smokeball No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && adds[0].name === "Smokeball" && (await flat("#dw-tool-pick-msg")).includes("Nothing is sent until you click \"Send\"."),
+        ok(await D.locator("#dw-msg").inputValue() === "We use Smokeball for this work." && /Smokeball No help center/.test(await flat("#dw-tool-pills")) && adds.length === 1 && adds[0].name === "Smokeball" && (await flat("#dw-tool-pick-msg")).includes("was added to your message and to your firm's tools, where Dela AI reads its help pages. The message is not sent until you click \"Send\"."),
           "picking a tool adds its pill and puts a sentence in the message box: " + await D.locator("#dw-msg").inputValue());
         const groups = await D.locator("#dw-tool-list optgroup").evaluateAll((els) => els.map((e) => e.label));
         ok(groups.includes("Practice management") && groups[groups.length - 1] === "Other tools" && (await D.locator("#dw-tool-list option").allInnerTexts()).includes("Smokeball"), "the list is grouped by category, \"Other tools\" last: " + groups.join("|"));

@@ -883,7 +883,7 @@ async function aiSend(ctx: Ctx) {
     const trainingNote = !training ? "" : (training.text ? training.text + "\n\n" : "")
       + (training.state_known ? "" : "The state or states this firm practises in are not known. While building a playbook, ask once, within your first three questions, which state or states the firm practises in, because rules differ by state.\n\n");
     // Step 122d: tools the member took off the tools card stay off the playbook until they name one again
-    const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content) : [];
+    const toolsGone = talk ? toolsRemoved(ctx.body.tools_removed, prevBuild?.tools_removed, content, prevBuild?.tools, ctx.body.tools_back) : [];
     const goneNote = toolsGone.length ? "\n\nThe member removed these tools from this playbook: " + toolsGone.join(", ") + ". Do not write them on the TOOLS field and do not use them in a step, unless the member names one again." : "";
     const system = trainingNote + systemPrompt(s.side, await rpc<boolean>(ctx, "dela_switch_on", { p_key: "client_details_allowed", p_person: s.person_id }).catch(() => false) === true) + (workspace ? WORKSPACE_RULES : "") + (talk ? BUILD_RULES : "") + await memberContext(ctx, s) + await catalogContext(ctx, s, content) + await helpAiContext(ctx, s, content)
       // The form comes once more at the very end, so it is the last thing the model reads

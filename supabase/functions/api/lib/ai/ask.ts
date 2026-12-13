@@ -264,11 +264,19 @@ export const BUILD_TOOLS_MAX = 8, BUILD_OPEN_MAX = 5;
 // Step 122d: the tools the member took off the tools card with its X. What the page sends now, plus what the chat
 // already held; a tool the member names again in a message (without saying it is not used) comes back.
 const NOT_USED = /\b(not|no longer|never|don'?t|doesn'?t|stopped?|remove[ds]?|without|instead of)\b/i;
-export function toolsRemoved(sent: unknown, before: unknown, message: string): string[] {
+// Step 122d: the tools the member took off this playbook. Only a name the chat itself listed is kept (a hand-made
+// request cannot put other text here, so nothing unchecked is stored or reaches the model). A tool comes back when
+// the member picks it again on the card (back), or names it as a whole word in a sentence that does not say "not used".
+const wordIn = (text: string, name: string) => new RegExp("(^|[^a-z0-9])" + name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z0-9])").test(text.toLowerCase());
+export function toolsRemoved(sent: unknown, before: unknown, message: string, known: unknown = null, back: unknown = null): string[] {
   const clean = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean);
-  const said = message.toLowerCase(), back = (n: string) => said.includes(n.toLowerCase()) && !NOT_USED.test(message);
+  const was = clean(before), listed = [...clean(known), ...was];
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const picked = clean(back), sentences = message.split(/[.!?\n]+/);
+  const named = (n: string) => sentences.some((t) => wordIn(t, n) && !NOT_USED.test(t));
+  const fromPage = clean(sent).map((n) => listed.find((k) => same(k, n))).filter((n): n is string => !!n);
   const out: string[] = [];
-  for (const n of [...clean(sent), ...clean(before).filter((n) => !back(n))]) if (out.length < 16 && !out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
+  for (const n of [...fromPage, ...was.filter((n) => !named(n))]) if (out.length < 16 && !picked.some((x) => same(x, n)) && !out.some((x) => same(x, n))) out.push(n);
   return out;
 }
 export const withoutTools = (tools: string[], gone: string[]) => tools.filter((t) => !gone.some((g) => g.toLowerCase() === t.toLowerCase()));

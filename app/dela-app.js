@@ -2770,10 +2770,13 @@
       if (it) name = it.name;
       if (names.some(function (n) { return String(n).toLowerCase() === key; })) { say(name + " is already on this card.", true); return; }
       if (names.length >= TOOLS_MAX) { say("This card holds " + TOOLS_MAX + " tools at most.", true); return; }
+      if (dwToolsGoneAll(build).some(function (n) { return n.toLowerCase() === key; })) dwToolsBack().push(name);
       dw.gone = dwToolsGone().filter(function (n) { return n.toLowerCase() !== key; }); dwToolsGoneSave();
       dw.pillMsg = "";
       dwToolsPicked().push(name); dwToolsSay(build);
-      dw.pickMsg = name + " was added to your message. Nothing is sent until you click \"Send\"."; dw.pickBad = false;
+      dw.pickMsg = it && !it.firm && pick.can_edit
+        ? name + " was added to your message and to your firm's tools, where Dela AI reads its help pages. The message is not sent until you click \"Send\"."
+        : name + " was added to your message. Nothing is sent until you click \"Send\"."; dw.pickBad = false;
       if (it && !it.firm && pick.can_edit) {
         api.post("/tools/add", { name: name }).then(function (r) {
           if (r && r.ok) { dw.toolsPolls = 0; dwToolsLoad(true); return; }
@@ -2820,16 +2823,26 @@
     return dw.gone || (dw.gone = []);
   }
   function dwToolsGoneSave() { try { localStorage.setItem(dwToolsGoneKey(), JSON.stringify(dwToolsGone())); } catch (e) { /* no storage */ } }
+  // A removed tool the member picked again on the card: sent once with the next message, so the chat takes it back
+  function dwToolsBack() { if (dw.backFor !== chat.id) { dw.backFor = chat.id; dw.back = []; } return dw.back || (dw.back = []); }
   function dwToolsGoneAll(build) {
-    var out = dwToolsGone().slice();
+    var out = dwToolsGone().slice(), back = dwToolsBack();
     ((build && build.tools_removed) || []).forEach(function (n) { if (!out.some(function (x) { return x.toLowerCase() === String(n).toLowerCase(); })) out.push(String(n)); });
-    return out;
+    return out.filter(function (n) { return !back.some(function (x) { return x.toLowerCase() === n.toLowerCase(); }); });
   }
   // What goes with the next message: the tools taken off. A tool the member names again in that message comes back.
   var TOOL_NOT_USED = new RegExp("\\b(not|no longer|never|don'?t|doesn'?t|stopped?|remove[ds]?|without|instead of)\\b", "i");
+  function dwToolNamed(text, name) {
+    var n = name.toLowerCase(), ok = function (c) { return !c || !new RegExp("[a-z0-9]").test(c); };
+    return String(text || "").split(new RegExp("[.!?\\n]+")).some(function (t) {
+      var low = t.toLowerCase(), i = low.indexOf(n);
+      while (i >= 0) { if (ok(low.charAt(i - 1)) && ok(low.charAt(i + n.length))) return !TOOL_NOT_USED.test(t); i = low.indexOf(n, i + 1); }
+      return false;
+    });
+  }
   function dwToolsGoneFor(text) {
-    var said = String(text || "").toLowerCase(), neg = TOOL_NOT_USED.test(text || ""), g = dwToolsGone();
-    var keep = g.filter(function (n) { return neg || said.indexOf(n.toLowerCase()) < 0; });
+    var g = dwToolsGone();
+    var keep = g.filter(function (n) { return !dwToolNamed(text, n); });
     if (keep.length !== g.length) { dw.gone = keep; dwToolsGoneSave(); }
     return keep.length ? keep : undefined;
   }
@@ -4631,7 +4644,7 @@
     chat.problem = null;
     drawChat();
     chat.ask = null;
-    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, tools_removed: convOn() ? dwToolsGoneFor(p.content) : undefined, file_ids: p.file_ids, attempt: p.attempt, focus: chat.focus && chat.focus.length ? chat.focus.map(function (f) { return f.key; }) : undefined, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
+    api.post("/ai/chat/send", { content: p.content, request_id: p.request_id, chat_id: chat.id, tools_removed: convOn() ? dwToolsGoneFor(p.content) : undefined, tools_back: convOn() && dwToolsBack().length ? dwToolsBack().splice(0) : undefined, file_ids: p.file_ids, attempt: p.attempt, focus: chat.focus && chat.focus.length ? chat.focus.map(function (f) { return f.key; }) : undefined, doc_ids: wsOn() ? chat.docs.map(function (d) { return d.id; }) : undefined,
       lawfecta_once: extra.lawfecta_once === true, confirm_no_client_info: p.confirmed === true, client_details_ok: p.detailsOk === true }).then(function (r) {
       // Stopped, or sent again since: this answer is not shown here (it stays saved with the chat on the server)
       if (p.stopped || (p.gen || 0) !== gen) { if (r && r.chat_id && !chat.id) chat.id = r.chat_id; return; }

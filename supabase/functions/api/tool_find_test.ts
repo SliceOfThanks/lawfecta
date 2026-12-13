@@ -498,6 +498,18 @@ Deno.test("step 122d: the tool picker lists the firm's tools, then the tool list
     assert(!v2.groups.some((g: Record<string, any>) => g.tools.some((t: Record<string, any>) => t.name === READY || t.name === CAT)));
     // A name on no list, and a member who may not change the firm's tools
     assertEquals((await call("POST", "/tools/add", att.token, { name: "Nobody Knows This Tool " + RUN })).body.reason, "paste_its_website");
+    // Fix (AI review of step 122d): a firm member who is not the owner or a manager sees the list and cannot add by name
+    const org = (await one("select dela_side_org($1, 'attorney') o", [cap.id])).o;
+    await pool.query("update organizations set owner_person_id = $2 where id = $1", [org, fl.id]);
+    await pool.query("update org_members set member_role = 'member' where org_id = $1 and person_id = $2", [org, cap.id]);
+    try {
+      const capPick = (await call("GET", "/tools/pick", cap.token)).body, capAdd = (await call("POST", "/tools/add", cap.token, { name: READY })).body;
+      assertEquals([capPick.ok, capPick.on, capPick.can_edit, capAdd.ok === true, capAdd.reason], [true, true, false, false, "owner_or_manager_only"], JSON.stringify(capAdd).slice(0, 200));
+      assertEquals(Number((await one("select count(*)::int n from firm_tools where org_id = $1 and name = $2", [org, READY])).n), 0, "nothing was added");
+    } finally {
+      await pool.query("update organizations set owner_person_id = $2 where id = $1", [org, cap.id]);
+      await pool.query("update org_members set member_role = 'owner' where org_id = $1 and person_id = $2", [org, cap.id]);
+    }
   } finally {
     await pool.query("delete from firm_tool_reads where tool_id in (select id from firm_tools where name in ($1, $2))", [READY, CAT]);
     await pool.query("delete from firm_tools where name in ($1, $2)", [READY, CAT]);
