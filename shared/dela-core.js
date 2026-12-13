@@ -333,6 +333,7 @@
       bookmarks_off: "Bookmarks are not turned on.", not_bookmarked: "Bookmark this freelancer first. Then you can add tags and a note.", bookmarks_unreachable: "The Lawfecta website's bookmarks could not be reached just now. Try again in a minute.", bookmarks_not_allowed: "The Lawfecta website did not let Dela AI use its bookmarks. The Lawfecta Team has been asked to allow it.",
       needs_completed_gig: "This opens after you have completed a gig with this freelancer. Canceled, refunded or disputed gigs do not count.",
       sensitive_data: "This looks like sensitive data (a Social Security number or ITIN, a government ID number, an account or card number, or a password). Sensitive data never goes in Dela AI. Keep it in your own storage and share a link instead.",
+      swimlane_too_big: "The swimlane chart is over its size limit, so this change was not saved. Remove some lanes, stages, boxes or arrows, or shorten a box, and it saves again.",
       note_required: "Add a note saying why.", bad_amount: "Enter a number of actions from 1 to 100,000.",
       document_read_only: "This document is read-only on your plan. Upgrade to edit it.", no_subscription_id: "Brilliant Directories did not say which plan this member is on.",
       bd_member_not_found: "Brilliant Directories has no member with this number.",

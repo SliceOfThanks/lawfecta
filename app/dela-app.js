@@ -20525,12 +20525,14 @@
     nothing_to_draw: "Give the document a title or add a stage first, so Dela AI has something to draw.",
     ai_failed: "Dela AI could not finish the chart this time. Try again in a minute.",
     // Built from the limits in settings when they are known
-    swimlane_too_big: function () {
+    swimlane_too_big: function (x) {
+      var one = { lanes: " lanes", stages: " stages", boxes: " boxes", arrows: " arrows", box_chars: " characters in one box" }, k = x && x.limit, most = x && x.most;
+      if (one[k] && typeof most === "number") return "This chart is over the limit: a chart holds at most " + most + one[k] + ". Make it smaller and try again.";
       var n = ["lanes", "stages", "boxes", "arrows"].map(function (k) { return slLim(k); });
       if (n.some(function (x) { return x === Infinity; })) return "This chart is over the size limit. Remove some lanes, stages, boxes or arrows and try again.";
       return "This chart is over the limit: a chart holds at most " + n[0] + " lanes, " + n[1] + " stages, " + n[2] + " boxes and " + n[3] + " arrows.";
     } };
-  function slErr(r) { var m = SL_ERR[r]; return typeof m === "function" ? m() : m; }
+  function slErr(r, x) { var m = SL_ERR[r]; return typeof m === "function" ? m(x) : m; }
   function slOn() { return !!(me && (me.switches || {}).swimlane_editor); }
   // The costs and limits come from settings (GET /documents/swimlane/info), read again after a minute
   function slInfo() {
@@ -21010,7 +21012,7 @@
       }).catch(function (e) {
         busy(false);
         var r = e && (e.reason || e.message);
-        say({ who: "ai", bad: true, text: slErr(r) || HELPER_ERR[r] || D.errorText(r) });
+        say({ who: "ai", bad: true, text: slErr(r, e) || HELPER_ERR[r] || D.errorText(r) });
       });
     }
     function chatSend() {
