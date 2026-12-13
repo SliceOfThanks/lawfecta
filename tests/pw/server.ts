@@ -103,6 +103,13 @@ function guideAnswer(user: string): unknown {
   const now = c.includes("Write the draft now"), changing = c.includes("wants this draft"), add = /asked to add a step (after|before) this step/.exec(c), split = c.includes("asked to split this step");
   const item = (/fix this (?:finding of the review|item of the checklist): "([^"]+)"/.exec(c) ?? [])[1] ?? "";
   if (c.includes("cannot change it")) return { kind: "answer", reply: "The paralegal runs the search, and the attorney decides." };
+  // Step 125 (doc-chat-fixes-test.js): "Smith.ai ..." changes the first two steps at once, and names step 3 to look at next
+  if (said.includes("Smith.ai")) {
+    const d = json("as JSON:\n") as Record<string, any>, sts = (Array.isArray(d.steps) ? d.steps : []) as Record<string, any>[];
+    const fix = (st: Record<string, any>) => ({ ...st, text: String(st.text ?? "").replace(/[.\s]+$/, "") + ", by the Smith.ai receptionist." });
+    return { kind: "draft", reply: "I suggest changing two parts.", draft: { parts: sts.slice(0, 2).map((st) => ({ step_id: st.id, action: "replace", step: fix(st) })), note: "The receptionist does the work" },
+      also: sts[2] ? [{ part: (d.type === "workflow" ? "Stage" : "Step") + " 3", why: "The receptionist may do this one too." }] : [] };
+  }
   if (c.includes("Speak first.")) {
     if (add) return { kind: "question", reply: "A new step goes " + add[1] + " " + label + ".", question: "What happens at this point?", choices: ["The paralegal tells the attorney", "The result is saved"] };
     if (item) return { kind: "question", reply: "This is about: " + item.slice(0, 80), question: "Who approves this?", choices: ["The attorney", "The office manager"] };

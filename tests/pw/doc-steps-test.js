@@ -43,6 +43,10 @@ async function waitFor(page, words, ms) {
 }
 // Runs a function inside the widget (r is its root)
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
+// Step 125: a step's role, system and other facts fold into "Step info (N)". This opens it and reads them the way the
+// old tags read: the role and the system alone, the rest as "Label: value", plus any tag still shown
+const facts = (page, sel) => inShadow(page, (r, s) => { const c = r.querySelector(s); if (!c) return []; const b = c.querySelector(".dp-tags .dp-facts-b"); if (b && b.getAttribute("aria-expanded") !== "true") b.click();
+  return [...c.querySelectorAll(".dp-tags .dp-tag")].map((x) => x.textContent).concat([...c.querySelectorAll(".dp-tags .dp-facts dt")].map((dt) => (dt.textContent === "Role" || dt.textContent === "System" ? "" : dt.textContent + ": ") + dt.nextElementSibling.textContent)); }, sel);
 const topOf = (page, sel) => inShadow(page, (r, s) => { const e = r.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top * 10) / 10 : null; }, sel);
 const stepSel = (i) => '.dp-step[data-i="' + i + '"]';
 const decSel = (i) => '.dp-dec[data-i="' + i + '"]';
@@ -148,8 +152,8 @@ const DOC = {
     ok(st.dates === 0 && !st.text.includes("Verify by") && !st.labels.includes("Verify by") && st.labels.includes("Rule or statute") && st.labels.includes("Link to the rule"), "a step's \"Details\" has no date box and no \"Verify by\"; the rule's name and link are still there");
     await dela(p).locator(stepSel(1) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
     await dela(p).getByRole("button", { name: "Details of step 4", exact: true }).click();
-    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), d = c.querySelector(".dp-details"); return { dates: d.querySelectorAll('input[type="date"]').length, name: d.querySelector('input[aria-label="Rule or statute"]').value, text: d.innerText + " " + [].map.call(d.querySelectorAll("input"), (x) => x.value).join(" "),
-      tags: [].map.call(c.querySelectorAll(".dp-tags .dp-tag"), (x) => x.textContent) }; }, stepSel(3));
+    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel), d = c.querySelector(".dp-details"); return { dates: d.querySelectorAll('input[type="date"]').length, name: d.querySelector('input[aria-label="Rule or statute"]').value, text: d.innerText + " " + [].map.call(d.querySelectorAll("input"), (x) => x.value).join(" ") }; }, stepSel(3));
+    st.tags = await facts(p, stepSel(3));
     ok(st.dates === 0 && st.name === "Local Rule 3.1" && !st.text.includes("2027") && st.tags.includes("Rule: Local Rule 3.1") && !st.tags.some((x) => /verify|2027/i.test(x)), "a step that holds an older \"Verify by\" date shows the rule and no date, in \"Details\" and on its tag: " + st.tags.join(" | "));
     await dela(p).locator(stepSel(3) + ' input[aria-label="Rule or statute"]').fill("Local Rule 3.2");
     await dela(p).locator(stepSel(3) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
@@ -189,7 +193,8 @@ const DOC = {
     ok(await dela(p).locator(".dp-page .dp-step").count() === 7 && await stepText(p, 1) === "Send the closing letter to the client." && await stepText(p, 2) === "Send the closing letter to the client." && await stepText(p, 3) === "Return the original documents to the client.",
       "\"Duplicate step\" puts a copy right after step 2");
     ok(near(await topOf(p, stepSel(1)), y0), "step 2 sits where it was after the copy (" + y0 + " then " + await topOf(p, stepSel(1)) + ")");
-    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel); return { tags: [...c.querySelectorAll(".dp-tag")].map((x) => x.textContent), line: c.querySelector(".dp-basis").innerText.trim() }; }, stepSel(2));
+    st = await inShadow(p, (r, sel) => { const c = r.querySelector(sel); return { line: c.querySelector(".dp-basis").innerText.trim() }; }, stepSel(2));
+    st.tags = await facts(p, stepSel(2));
     ok(st.tags.includes("Clio") && st.tags.includes("Where: Documents") && st.line === "Confirmed", "the copy carries the step's details and is marked as a person's own step: " + JSON.stringify(st));
 
     // "Delete step": asks first, with the real number; both answers
@@ -292,7 +297,7 @@ const DOC = {
     await dela(p).locator(stepSel(3) + ' input[aria-label="Rule or statute"]').fill("");
     await dela(p).locator(stepSel(3) + ' input[aria-label="Link to the rule"]').fill("");
     await dela(p).locator(stepSel(3) + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
-    ok(await inShadow(p, (r, sel) => ![].some.call(r.querySelectorAll(sel + " .dp-tags .dp-tag"), (x) => /^Rule/.test(x.textContent)), stepSel(3)), "with the rule's name and link cleared, step 4 has no \"Rule\" tag");
+    ok(!(await facts(p, stepSel(3))).some((x) => /^Rule/.test(x)), "with the rule's name and link cleared, step 4 has no \"Rule\" tag");
     sv = await save(4);
     ok(sv.version === 4 && sv.body.steps[3].text === "Move the file to the closed matters folder." && !sv.body.steps[3].rule && !JSON.stringify(sv.body.steps[3]).includes("2027"),
       "read back after \"Save\": the step has no rule, and the older \"Verify by\" date is gone with it: " + JSON.stringify(sv.body.steps[3].rule));
