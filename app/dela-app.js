@@ -9361,6 +9361,41 @@
   }
 
   var pbChatLog = {};
+  // The message box beside a document (Stacey 2026-12-13, "the chat feels tight"): one line tall, growing as the
+  // person types up to six lines, with "Send" beside it. The sensitive data notice stays as one small line above it.
+  var EW_TA_LINES = 6;
+  function ewTaFit(ta) {
+    if (!ta || !ta.classList.contains("ew-ta") || !ta.isConnected) return;
+    var cs = getComputedStyle(ta), line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4 || 20;
+    var pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    ta.style.height = "auto";
+    var want = ta.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), most = Math.round(line * EW_TA_LINES + pad);
+    ta.style.height = Math.min(want, most) + "px";
+    ta.style.overflowY = want > most ? "auto" : "hidden";
+  }
+  function ewComposer(chips, ta, mic, status, btn) {
+    if (!ewOn()) return h("div", { class: "composer" }, chips, aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn));
+    ta.classList.add("ew-ta"); ta.rows = 1; ta.setAttribute("style", "");
+    ta.addEventListener("input", function () { ewTaFit(ta); });
+    // The box is measured once it is on the page (a draft that was being typed makes it as tall as its lines)
+    setTimeout(function () { ewTaFit(ta); }, 0);
+    return h("div", { class: "composer ew-composer" }, chips, aiNoticeShort(), h("div", { class: "ew-sendrow" }, ta, mic, btn), status);
+  }
+  // "Ask Dela AI" says the month's Dela AI actions are used up: the same words as everywhere, with "AI settings" and
+  // "upgrade your plan" as links to the Settings and Subscription pages. With a draft waiting it also says what still works.
+  function ewCreditsNote(draftWaiting) {
+    var words = D.errorText("no_credits_left"), a = "AI settings", b = "upgrade your plan", ia = words.indexOf(a), ib = words.indexOf(b);
+    var box = h("p", { class: "notice gc-err gc-credits", id: "gc-say", role: "alert" });
+    var link = function (id, key, text) { return h("a", { id: id, href: location.pathname + "?tab=" + key, onclick: function (ev) { ev.preventDefault(); if (key === "subscription") subTab = "plan"; goTab(key); } }, text); };
+    if (ia < 0 || ib < ia) box.appendChild(h("span", { text: words }));
+    else {
+      box.appendChild(h("span", { text: words.slice(0, ia) })); box.appendChild(link("gc-link-ai", "ai", a));
+      box.appendChild(h("span", { text: words.slice(ia + a.length, ib) })); box.appendChild(link("gc-link-plan", me.side === "attorney" && !NL() ? "usage" : "subscription", b));
+      box.appendChild(h("span", { text: words.slice(ib + b.length) }));
+    }
+    if (draftWaiting) box.appendChild(h("span", { id: "gc-credits-still", text: " You can still add this draft to the playbook and edit by hand." }));
+    return box;
+  }
   function pbChatView(area) {
     // Step 119h, release 4: with the guiding chat on, the chat keeps its conversation and works on one part
     if (gcOn()) return gcChatView(area);
@@ -9407,9 +9442,10 @@
         }
         log.push({ role: "user", text: text });
         log.push({ role: "assistant", text: r.reply + (r.suggestion_id ? "\n\nThis is a suggestion. Nothing has changed yet: " + (ewOn() ? "it shows under the section it changes, and on the \"AI review\" tab." : "it is waiting on the \"Suggested edits\" tab.") + (r.removes_review ? " It removes an attorney review point, so only the administrator can accept it." : "") : "") });
-        ta.value = "";
+        ta.value = ""; ewTaFit(ta);
         req = null;
         attempt = 0;
+        ewPopAnswered();
         // Step 119c: in the editor workspace the chat is beside the document, and the suggestion shows under its section
         if (r.suggestion_id) { openPlaybook(id, ewOn() ? "read" : "chat"); return; }
         drawLog();
@@ -9417,7 +9453,7 @@
     }
     btn.addEventListener("click", function () { send(); });
     area.appendChild(list);
-    area.appendChild(h("div", { class: "composer" }, ewOn() ? aiNoticeShort() : aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
+    area.appendChild(ewComposer(null, ta, mic, status, btn));
     if (ewOn()) {
       // A click puts the words in the box and sends them, as a typed message is sent
       var fix = reviewOn() ? rvToFix() : [];
@@ -9589,7 +9625,7 @@
       var focus = g.focus, change = g.change;
       var what = JSON.stringify([text, !!o.start, gcWire(focus), o.action || "", change]);
       if (g.reqFor !== what) { g.req = newId(); g.reqFor = what; g.attempt = 0; }
-      g.busy = true; g.say = ""; paint();
+      g.busy = true; g.say = ""; g.sayCredits = false; paint();
       gcSaved(focus).then(function () {
         if (focus && focus.kind === "step" && !focus.step) throw { reason: "focus_gone" };
         var p = { id: id, request_id: g.req, focus: gcWire(focus), attempt: g.attempt, lawfecta_once: o.once === true, confirm_no_client_info: o.confirm === true };
@@ -9613,13 +9649,14 @@
         if (fromBox) { g.typed = ""; if (g.box) g.box.value = ""; }
         if (r.kind !== "question") loadUsage(true);
         paint();
+        ewPopAnswered();
       }).catch(function (e) { g.busy = false; if (e && e.reason) fail(e, o, text); else { g.say = "Dela AI did not answer. Check your connection and send it again."; paint(); } });
     }
     function fail(r, o, text) {
       var again = function (more) { var n = { text: text, start: o.start, skip: o.skip, action: o.action, where: o.where }; Object.keys(more).forEach(function (k) { n[k] = more[k]; }); if (o.start) delete n.text; send(n); };
       if (r.reason === "looks_like_client_info" && confirm(ciNote(r, "This may include " + kindsText(r.kinds) + ". Send anyway? Only if it has no client information."))) { again({ confirm: true }); return; }
       if (r.reason === "ai_failed" && r.source && r.source !== "lawfecta" && confirm(failText(r) + " Use Lawfecta's Dela AI actions this time?")) { g.attempt++; again({ once: true }); return; }
-      g.attempt++;
+      g.attempt++; g.sayCredits = r.reason === "no_credits_left";
       if (r.reason === "focus_gone") { g.focus = null; g.change = ""; g.say = "That part is no longer in the document. The chat is about the whole document again."; }
       else if (r.reason === "no_credits_left") { if (me.side === "attorney") limitPopup("actions"); g.say = D.errorText("no_credits_left"); }
       else g.say = failText(r);
@@ -9743,22 +9780,28 @@
       else if (empty) list.appendChild(h("p", { class: "small muted", id: "ew-chat-hint", style: "margin:0", text: mayEdit() ? "Ask a question or ask for a change." : "Ask a question about this document." }));
       g.msgs.forEach(function (m, i) { var el = turn(m, i === g.msgs.length - 1 && !g.busy); if (el) list.appendChild(el); });
       if (g.busy) list.appendChild(h("div", { class: "msg assistant gc-wait", role: "status", text: "Dela AI is thinking..." }));
-      if (g.say) list.appendChild(h("p", { class: "notice gc-err", id: "gc-say", role: "alert", text: g.say }));
-      // Above the messages: how many free questions are left (only when few), and "New chat"
+      // The month's Dela AI actions are used up: a draft that waits can still be added by hand, and the notice says so
+      if (g.say && g.sayCredits) list.appendChild(ewCreditsNote(mayEdit() && g.msgs.some(function (m) { return m.draft && (m.draft.status || "open") === "open"; })));
+      else if (g.say) list.appendChild(h("p", { class: "notice gc-err", id: "gc-say", role: "alert", text: g.say }));
+      // Above the messages: how many free questions are left (only when few). "New chat" is in the card's title row
+      // beside the document, and on this line where the chat is a page of its own.
       D.clear(top);
+      var inHead = area.id === "ew-askbody" && lib.ewSlot ? lib.ewSlot : null, newTo = inHead || top;
+      if (inHead) D.clear(inHead);
       if (shown.length) {
         var left = typeof g.left === "number" && g.left <= 3 && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") : "No free questions") + " left in this chat" : "";
         top.appendChild(h("span", { class: "small muted grow", id: "gc-left", text: left }));
         if (g.askNew) {
-          top.appendChild(h("span", { class: "small", text: "Clear this chat?" }));
-          top.appendChild(h("button", { class: "linkish gc-new-yes", type: "button", onclick: function () {
+          newTo.appendChild(h("span", { class: "small", text: "Clear this chat?" }));
+          newTo.appendChild(h("button", { class: "linkish gc-new-yes", type: "button", onclick: function () {
             g.askNew = false;
-            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
+            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
           } }, "Clear it"));
-          top.appendChild(h("button", { class: "linkish", type: "button", onclick: function () { g.askNew = false; paint(); } }, "Keep it"));
-        } else top.appendChild(h("button", { class: "linkish gc-new", type: "button", id: "gc-new", disabled: g.busy || g.acting, onclick: function () { g.askNew = true; paint(); } }, "New chat"));
+          newTo.appendChild(h("button", { class: "linkish gc-new-no", type: "button", onclick: function () { g.askNew = false; paint(); } }, "Keep it"));
+        } else newTo.appendChild(h("button", { class: "linkish gc-new", type: "button", id: "gc-new", disabled: g.busy || g.acting, onclick: function () { g.askNew = true; paint(); } }, "New chat"));
       }
-      top.style.display = shown.length ? "" : "none";
+      // The line of its own shows only when it has something to say
+      top.style.display = shown.length && (!inHead || top.textContent) ? "" : "none";
       // Above the message box: what the chat is about, and the draft the next message changes
       D.clear(chips);
       if (g.focus) chips.appendChild(h("span", { class: "gc-chip", id: "gc-chip" }, h("span", { class: "gc-chip-t", text: g.focus.label || "One part" }),
@@ -9767,6 +9810,7 @@
         h("button", { class: "gc-x", type: "button", "aria-label": "Stop changing the draft", title: "Stop changing the draft", onclick: function () { g.change = ""; paint(); } }, "x")));
       chips.style.display = chips.firstChild ? "" : "none";
       ta.placeholder = g.change ? "Say what to change in the draft" : "";
+      ewTaFit(ta);
       D.clear(starters);
       var ways = starts();
       ways.forEach(function (x) {
@@ -9774,7 +9818,7 @@
           if (g.busy) return;
           if (typeof x[1] === "function") { x[1](); return; }
           // The words go in the box and are sent, as a typed message is sent
-          ta.value = x[0]; g.typed = x[0];
+          ta.value = x[0]; g.typed = x[0]; ewTaFit(ta);
           var o = x[1] || {}; send({ action: o.action, where: o.where });
         } }, x[0]));
       });
@@ -9793,7 +9837,7 @@
     btn.addEventListener("click", function () { send(); });
     area.appendChild(top);
     area.appendChild(list);
-    area.appendChild(h("div", { class: "composer" }, chips, ewOn() ? aiNoticeShort() : aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn)));
+    area.appendChild(ewComposer(chips, ta, mic, status, btn));
     area.appendChild(starters);
     draw();
     if (!g.loaded && !g.loading) {
@@ -20916,12 +20960,26 @@
       // "off"), and the outline opens over the left of the document when asked for.
       lib.ew = { outline: p.outline !== false, ask: p.ask !== false, tablet: p.tablet === "off" || p.tablet === "ask" ? p.tablet : "", full: false, drawer: "", mode: "",
         // Plan section U: the score card made small, and the width the person dragged "Ask Dela AI" to (0 = the usual width)
-        fold: p.fold === true, askW: ewAskClamp(p.askW) };
+        fold: p.fold === true, askW: ewAskClamp(p.askW),
+        // Stacey 2026-12-13 ("the chat feels tight"): "Ask Dela AI" popped out of its column into a window over the
+        // page, that window made small, and where it is (pixels from the right and the bottom, width and height)
+        pop: p.pop === true, popMin: p.popMin === true, popBox: ewPopBoxOk(p.popBox), popDot: false };
     }
     return lib.ew;
   }
+  var EW_POP = { w: 460, h: 680, minW: 320, minH: 360, gap: 8, edge: 16 };
+  function ewPopBoxOk(b) {
+    if (!b || typeof b !== "object") return null;
+    var o = {}, good = true;
+    ["r", "b", "w", "h"].forEach(function (k) { var v = Math.round(Number(b[k])); if (!isFinite(v) || v < 0 || v > 20000) good = false; o[k] = v; });
+    return good && o.w && o.h ? o : null;
+  }
   function ewAskClamp(w) { w = Math.round(Number(w)); return w ? Math.min(EW_ASK_W[1], Math.max(EW_ASK_W[0], w)) : 0; }
-  function ewKeep() { var e = ewState(); try { localStorage.setItem(EW_KEY, JSON.stringify({ outline: e.outline, ask: e.ask, tablet: e.tablet || "", fold: !!e.fold, askW: e.askW || 0 })); } catch (x) { /* no storage: the layout lasts for this visit */ } }
+  function ewKeep() {
+    var e = ewState(), o = { outline: e.outline, ask: e.ask, tablet: e.tablet || "", fold: !!e.fold, askW: e.askW || 0 };
+    // The pop-out window is written down once it was used (a layout that never popped out is kept as it always was)
+    if (e.pop || e.popBox) { o.pop = !!e.pop; o.popMin = !!(e.pop && e.popMin); o.popBox = e.popBox || null; }
+    try { localStorage.setItem(EW_KEY, JSON.stringify(o)); } catch (x) { /* no storage: the layout lasts for this visit */ } }
   // Step 119h (Stacey 2026-12-12, "mobile version is an absolute mess"): the layout follows the screen. Three sizes, from the
   // width of the Library area: wide (1000 pixels and up), tablet (640 to 999) and phone (under 640).
   function ewMode() {
@@ -21069,7 +21127,7 @@
   function ewDelegateGo() {
     var s = dpState();
     if (lib.pb && ewDelegateOn(lib.pb.playbook, docWork())) {
-      if (ewState().tab !== "delegate" || !libEl.querySelector("#ew-ask")) ewShowTab("delegate");
+      if (ewState().tab !== "delegate" || !libEl.querySelector("#ew-ask")) ewShowTab("delegate"); else ewPopUp();
       var ask = libEl.querySelector("#ew-ask"), tb = libEl.querySelector("#ew-tab-delegate");
       if (ask && ewState().mode !== "phone") ask.scrollIntoView({ block: "nearest" });
       if (tb) { try { tb.focus({ preventScroll: true }); } catch (x) { tb.focus(); } }
@@ -21228,8 +21286,115 @@
   // Opens one tab of Ask Dela AI: beside the document on a wide screen and on a tablet-size one, over it on a phone
   function ewShowTab(k) {
     var e = ewState(), narrow = ewMode() !== "wide";
-    e.tab = k; if (narrow) e.drawer = "ask"; else { e.ask = true; ewKeep(); }
+    e.tab = k; if (e.popMin) { e.popMin = false; e.popDot = false; }
+    if (narrow) e.drawer = "ask"; else e.ask = true;
+    ewKeep();
     dpRedraw();
+  }
+  // ---------- "Pop out" (Stacey 2026-12-13): "Ask Dela AI" as a window over the page, on wide and tablet-size screens ----------
+  // A window inside the page, not a browser tab: the step stays highlighted and "Add to playbook" changes the page
+  // being looked at. A phone keeps its full-screen sheet. The window is dragged by its title bar and resized from a
+  // corner; where it is, its size and whether it is folded to the round button are kept on this browser.
+  function ewPopped() { var e = ewState(); return !!e.pop && (e.mode || ewMode()) !== "phone"; }
+  function ewPopView() { var de = document.documentElement; return { w: de.clientWidth || window.innerWidth, h: window.innerHeight }; }
+  // The box as it fits the screen now: never larger than the screen, never off it
+  function ewPopBox() {
+    var e = ewState(), v = ewPopView(), b = e.popBox || { r: EW_POP.edge, b: EW_POP.edge, w: EW_POP.w, h: EW_POP.h };
+    var maxW = Math.max(200, v.w - 2 * EW_POP.gap), maxH = Math.max(200, v.h - 2 * EW_POP.gap);
+    var w = Math.min(maxW, Math.max(Math.min(EW_POP.minW, maxW), b.w)), hh = Math.min(maxH, Math.max(Math.min(EW_POP.minH, maxH), b.h));
+    var r = Math.min(Math.max(EW_POP.gap, b.r), v.w - w - EW_POP.gap), bt = Math.min(Math.max(EW_POP.gap, b.b), v.h - hh - EW_POP.gap);
+    return { r: Math.max(EW_POP.gap, r), b: Math.max(EW_POP.gap, bt), w: w, h: hh };
+  }
+  function ewPopPlace() {
+    var pane = libEl && libEl.querySelector("#ew-ask.ew-pop"); if (!pane) return;
+    var b = ewPopBox();
+    pane.style.right = b.r + "px"; pane.style.bottom = b.b + "px"; pane.style.width = b.w + "px"; pane.style.height = b.h + "px";
+  }
+  function ewPopSet(on) {
+    var e = ewState();
+    ewTyped();
+    e.pop = !!on; e.popMin = false; e.popDot = false;
+    if (e.mode === "wide") e.ask = true; else if (e.mode === "tablet") e.tablet = "ask";
+    ewKeep(); dpRedraw();
+    var b = libEl.querySelector(on ? "#ew-pop-min" : "#ew-pop-out"); if (b) { try { b.focus({ preventScroll: true }); } catch (x) { b.focus(); } }
+  }
+  // "Minimize" folds the window to the round "Ask Dela AI" button; that button opens it again. Nothing is drawn
+  // again, so what was typed and the chat stay as they are.
+  function ewPopMin(on, focus) {
+    var e = ewState(), pane = libEl.querySelector("#ew-ask.ew-pop"), bub = libEl.querySelector("#ew-pop-bubble");
+    e.popMin = !!on; if (!on) e.popDot = false;
+    ewKeep();
+    if (pane) pane.classList.toggle("min", !!on);
+    if (bub) { bub.style.display = on ? "" : "none"; ewPopDotPaint(); }
+    if (!on) { ewPopPlace(); var l = pane && pane.querySelector(".chat"); if (l) l.scrollTop = l.scrollHeight; }
+    if (focus === false) return;
+    var to = on ? bub : pane && (pane.querySelector('textarea[aria-label="Message about this document"]') || pane.querySelector("#ew-pop-min"));
+    if (to) { try { to.focus({ preventScroll: true }); } catch (x) { to.focus(); } }
+  }
+  // Something asked for "Ask Dela AI" while its window is folded: it opens again
+  function ewPopUp() { if (lib.ew && lib.ew.pop && lib.ew.popMin) { if (libEl.querySelector("#ew-ask.ew-pop")) ewPopMin(false, false); else { lib.ew.popMin = false; lib.ew.popDot = false; ewKeep(); } } }
+  // Dela AI answered while the window was folded: a dot on the round button
+  function ewPopAnswered() { var e = lib.ew; if (!e || !e.pop || !e.popMin || !libEl.querySelector("#ew-pop-bubble")) return; e.popDot = true; ewPopDotPaint(); }
+  function ewPopDotPaint() {
+    var bub = libEl && libEl.querySelector("#ew-pop-bubble"); if (!bub) return;
+    var on = !!ewState().popDot, dot = bub.querySelector(".ew-bubble-dot"), sr = bub.querySelector(".sr");
+    bub.classList.toggle("has-dot", on); if (dot) dot.style.display = on ? "" : "none"; if (sr) sr.textContent = on ? ", Dela AI answered" : "";
+  }
+  // The score in short for the window's title bar ("57/100"), when there is one
+  function ewPopScoreText() {
+    var st = lib.pb && lib.pb.review, L = st && st.latest;
+    return reviewOn() && st && st.score_on && L && L.score !== null && L.score !== undefined ? L.score + "/100" : "";
+  }
+  function ewPopScorePaint() { var el = libEl && libEl.querySelector("#ew-pop-score"); if (!el) return; var t = ewPopScoreText(); el.textContent = t; el.style.display = t ? "" : "none"; }
+  function ewPopBubble() {
+    var e = ewState();
+    return h("button", { class: "blue ew-bubble" + (e.popDot ? " has-dot" : ""), type: "button", id: "ew-pop-bubble", title: "Open Ask Dela AI", style: e.popMin ? null : "display:none", onclick: function () { ewPopMin(false); } },
+      h("span", { class: "ew-bubble-i", "aria-hidden": "true", text: "\u2726" }), h("span", { text: "Ask Dela AI" }),
+      h("span", { class: "ew-bubble-dot", "aria-hidden": "true", style: e.popDot ? null : "display:none" }), h("span", { class: "sr", text: e.popDot ? ", Dela AI answered" : "" }));
+  }
+  // The title bar drags the window; the two corners resize it. Arrow keys on a corner do the same in steps.
+  function ewPopWire(pane, bar) {
+    var e = ewState(), from = null;
+    var keep = function () { ewKeep(); };
+    var start = function (el, ev, kind) {
+      if (ev.button) return;
+      var b = ewPopBox();
+      from = { x: ev.clientX, y: ev.clientY, b: b, kind: kind };
+      try { el.setPointerCapture(ev.pointerId); } catch (x) { /* the drag still works while the pointer is on it */ }
+      pane.classList.add("moving"); ev.preventDefault();
+    };
+    var move = function (ev) {
+      if (!from) return;
+      var dx = ev.clientX - from.x, dy = ev.clientY - from.y, b = from.b, v = ewPopView();
+      if (from.kind === "move") e.popBox = { r: b.r - dx, b: b.b - dy, w: b.w, h: b.h };
+      // The top left corner: the bottom right stays where it is
+      else if (from.kind === "tl") e.popBox = { r: b.r, b: b.b, w: Math.min(Math.max(EW_POP.minW, b.w - dx), v.w - b.r - EW_POP.gap), h: Math.min(Math.max(EW_POP.minH, b.h - dy), v.h - b.b - EW_POP.gap) };
+      // The bottom right corner: the top left stays where it is
+      else { var w = Math.max(EW_POP.minW, Math.min(b.w + dx, b.w + b.r - EW_POP.gap)), hh = Math.max(EW_POP.minH, Math.min(b.h + dy, b.h + b.b - EW_POP.gap)); e.popBox = { r: b.r - (w - b.w), b: b.b - (hh - b.h), w: w, h: hh }; }
+      e.popBox = ewPopBox(); ewPopPlace();
+    };
+    var end = function () { if (!from) return; from = null; pane.classList.remove("moving"); e.popBox = ewPopBox(); keep(); };
+    var wire = function (el, kind) {
+      el.addEventListener("pointerdown", function (ev) { if (kind === "move" && ev.target.closest && ev.target.closest("button,a,input,textarea,select")) return; start(el, ev, kind); });
+      el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+    };
+    wire(bar, "move");
+    var grip = function (kind, id, label) {
+      var g = h("div", { class: "ew-pop-grip " + kind, id: id, role: "separator", tabindex: "0", "aria-label": label, title: "Drag to resize" });
+      wire(g, kind);
+      g.addEventListener("keydown", function (ev) {
+        var d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[ev.key]; if (!d) return;
+        ev.preventDefault();
+        var b = ewPopBox();
+        e.popBox = kind === "tl" ? { r: b.r, b: b.b, w: b.w - d[0], h: b.h - d[1] } : { r: b.r - d[0], b: b.b - d[1], w: b.w + d[0], h: b.h + d[1] };
+        e.popBox = ewPopBox(); ewPopPlace(); keep();
+      });
+      return g;
+    };
+    pane.appendChild(grip("tl", "ew-pop-grip-tl", "Size of the Ask Dela AI window, from its top left corner. The arrow keys change it."));
+    pane.appendChild(grip("br", "ew-pop-grip", "Size of the Ask Dela AI window, from its bottom right corner. The arrow keys change it."));
+    // Esc folds the window to the round button
+    pane.addEventListener("keydown", function (ev) { if (ev.key !== "Escape" || ev.defaultPrevented || e.popMin) return; ev.preventDefault(); ewPopMin(true); });
   }
   // Opens the "Review" tab of Ask Dela AI, at one suggestion
   function ewShowReview(id) {
@@ -21326,9 +21491,20 @@
   function ewAsk(P, edit) {
     var e = ewState(), TABS = ewTabs(P);
     if (!e.tab || !TABS.some(function (t) { return t[0] === e.tab; })) e.tab = "chat";
-    var pane = h("aside", { class: "ew-ask", id: "ew-ask", "aria-label": "Ask Dela AI about this document" },
-      h("div", { class: "row" }, h("h2", { class: "grow ew-h", text: "Ask Dela AI" }),
-        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask Dela AI", onclick: function () { ewShut("ask"); } }, "Close")));
+    // "Pop out" is for a wide and a tablet-size screen; a phone keeps its full-screen sheet
+    var pop = ewPopped(), slot = h("span", { class: "ew-hslot", id: "ew-hslot" }), pscore = ewPopScoreText();
+    var head = pop
+      ? h("div", { class: "row ew-askhead ew-pop-bar", id: "ew-pop-bar", title: "Drag to move" }, h("h2", { class: "ew-h", text: "Ask Dela AI" }),
+        h("span", { class: "ew-pop-score", id: "ew-pop-score", style: pscore ? null : "display:none", text: pscore }), h("span", { class: "grow" }), slot,
+        h("button", { class: "ghost small ew-pop-b", type: "button", id: "ew-pop-min", "aria-label": "Minimize Ask Dela AI", onclick: function () { ewPopMin(true); } }, "Minimize"),
+        h("button", { class: "ghost small ew-pop-b", type: "button", id: "ew-pop-dock", "aria-label": "Dock Ask Dela AI beside the document", onclick: function () { ewPopSet(false); } }, "Dock"))
+      : h("div", { class: "row ew-askhead" }, h("h2", { class: "grow ew-h", text: "Ask Dela AI" }), slot,
+        e.mode === "phone" ? null : h("button", { class: "ghost small ew-pop-b", type: "button", id: "ew-pop-out", "aria-label": "Pop out Ask Dela AI into its own window", title: "Open Ask Dela AI in a window you can move", onclick: function () { ewPopSet(true); } }, "Pop out"),
+        h("button", { class: "ghost small ew-close", type: "button", "aria-label": "Close Ask Dela AI", onclick: function () { ewShut("ask"); } }, "Close"));
+    var pane = h("aside", { class: "ew-ask" + (pop ? " ew-pop" + (e.popMin ? " min" : "") : ""), id: "ew-ask", "aria-label": "Ask Dela AI about this document" }, head);
+    if (pop) pane.setAttribute("role", "dialog");
+    // The chat puts "New chat" in the title row (lib.ewSlot); another tab leaves the row empty
+    lib.ewSlot = slot;
     var ck = lib.pb.check || { items: [], blocking: 0 }, nc = reviewOn() ? rvToFix().length : lib.pb.newcomer && lib.pb.newcomer.on && lib.pb.newcomer.check ? (lib.pb.newcomer.check.findings || []).length : 0;
     // Step 119h (G): with the independent review on, the number on the "AI review" tab is the things to fix that are
     // still open, the same number as the heading "What to fix (n)"
@@ -21336,7 +21512,7 @@
     var words = { review: function (n) { return reviewOn() ? n + (n === 1 ? " thing to fix" : " things to fix") : n + (n === 1 ? " item to review" : " items to review"); }, checklist: function (n) { return n + (n === 1 ? " item to fix before approval" : " items to fix before approval"); } };
     var body = h("div", { class: "ew-askbody", id: "ew-askbody", role: "tabpanel" }), btns = {};
     var fill = function () {
-      D.clear(body);
+      D.clear(body); D.clear(slot);
       body.setAttribute("aria-labelledby", "ew-tab-" + e.tab);
       body.classList.toggle("chatty", e.tab === "chat");
       TABS.forEach(function (t) { btns[t[0]].setAttribute("aria-selected", String(e.tab === t[0])); btns[t[0]].tabIndex = e.tab === t[0] ? 0 : -1; });
@@ -21385,7 +21561,8 @@
     var sc = ewScore(P, lib.ewToReview);
     if (sc) pane.appendChild(sc);
     pane.appendChild(bar); pane.appendChild(body);
-    if (e.mode === "wide") pane.appendChild(ewGrip(pane));
+    if (pop) ewPopWire(pane, head);
+    else if (e.mode === "wide") pane.appendChild(ewGrip(pane));
     fill();
     return pane;
   }
@@ -21473,6 +21650,7 @@
   function ewScorePaint() {
     var old = libEl && libEl.querySelector("#ew-score");
     if (old && lib.pb && lib.ewToReview) { var fresh = ewScore(lib.pb.playbook, lib.ewToReview); if (fresh) old.parentNode.replaceChild(fresh, old); }
+    ewPopScorePaint();
   }
   function ewScore(P, toReview) {
     var st = lib.pb && lib.pb.review;
@@ -21845,13 +22023,15 @@
     if (ew) ewSuggest(main);
     var wrap = h("div", { class: "dp-wrap" }, h("div", { class: "dp-grid" + (s.panel ? " panel" : "") }, main, side));
     if (ew) {
-      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewAskOpen();
+      // Popped out, "Ask Dela AI" is a window over the page: it has no column, and the document takes the width
+      var es = ewState(), showO = ewNarrow ? es.drawer === "outline" : es.outline, showA = ewAskOpen(), popA = showA && ewPopped();
       // "tab" is the tablet-size page: the document at the left and "Ask Dela AI" at the right, like a wide screen
-      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : ewNarrow ? " tab" : "") + (showO ? " o" : "") + (showA ? " a" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
+      var grid = h("div", { class: "ew-grid" + (ewNarrow ? " narrow" : "") + (ewPhone ? " phone" : ewNarrow ? " tab" : "") + (showO ? " o" : "") + (showA && !popA ? " a" : "") + (popA ? " popped" : ""), id: "ew-grid", style: es.askW ? "--ew-ask-w:" + es.askW + "px" : null });
       if (showO) grid.appendChild(ewOutline(main)); else ewWatch(null);
       grid.appendChild(wrap);
-      if (showA) grid.appendChild(ewAsk(P, edit));
+      if (showA && !popA) grid.appendChild(ewAsk(P, edit));
       area.appendChild(grid);
+      if (popA) { area.appendChild(ewAsk(P, edit)); area.appendChild(ewPopBubble()); }
       // Step 119h: on a phone "Outline" and "Ask Dela AI" are two buttons in a bar at the bottom of the screen. Each
       // opens a sheet that covers the screen, and the page behind it does not scroll.
       if (ewPhone) area.appendChild(ewDock());
@@ -21881,6 +22061,8 @@
     }
     var pane = libEl && libEl.querySelector("#ew-ask");
     if (!pane) return;
+    // The popped-out window keeps its own box, and stays on the screen when the browser is made smaller
+    if (pane.classList.contains("ew-pop")) { ewPopPlace(); return; }
     var top = Math.max(pane.getBoundingClientRect().top, 12);
     pane.style.height = Math.max(window.innerHeight - top - 12, 320) + "px";
   }
@@ -22321,7 +22503,7 @@
     }
     lib.chatSeed = "A new person could not follow this part of the document (" + rvSectionName(f.section) + "): " + f.title + ". They would ask: " + f.question + " Ask me what you need to know, then propose an edit to that part.";
     // Step 119h (I): the chat opens with the finding ready, and the document goes to the finding's section
-    if (ewOn() && lib.ew && ewAskOpen()) { lib.ew.tab = "chat"; dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
+    if (ewOn() && lib.ew && ewAskOpen()) { lib.ew.tab = "chat"; ewPopUp(); dpRedraw(); rvGo(f.section, true); var t = libEl.querySelector('#ew-ask textarea[aria-label="Message about this document"]'); if (t) { try { t.focus({ preventScroll: true }); } catch (x) { t.focus(); } } return; }
     dpThen(function () { lib.view = "chat"; drawDocument(); window.scrollTo(0, 0); });
   }
   function reviewerCard(P, edit) {

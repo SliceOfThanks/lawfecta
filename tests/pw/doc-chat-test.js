@@ -165,7 +165,8 @@ const others = (b, fields) => JSON.stringify(Object.keys(b).filter((k) => !field
 
     // "New chat" asks first, then clears
     await dela(p).locator("#gc-new").click();
-    ok((await inShadow(p, (r) => r.querySelector("#gc-top").innerText.replace(/\s+/g, " "))).includes("Clear this chat? Clear it Keep it") && (await chat(p)).msgs.length === 6, "\"New chat\" asks first");
+    // "New chat" is in the card's title row, beside "Ask Dela AI" (Stacey 2026-12-13)
+    ok((await inShadow(p, (r) => r.querySelector("#ew-ask .ew-askhead #ew-hslot").innerText.replace(/\s+/g, " "))).includes("Clear this chat? Clear it Keep it") && (await chat(p)).msgs.length === 6, "\"New chat\" asks first, in the card's title row");
     await dela(p).locator(".gc-new-yes").click();
     ok(await until(async () => (await chat(p)).msgs.length === 0), "\"Clear it\" empties the chat");
     st = await chat(p);
