@@ -19125,12 +19125,100 @@
     }
     return false;
   }
+  // Highlights (Stacey 2026-12-13): {hl:yellow}words{/hl}, {hl:pink}words{/hl}, {hl:green}words{/hl}. Three named
+  // colours and no others; the colour value is never stored. The same rules as lib/documents/marks.ts on the server.
+  // Each name has a tint for light mode and one for dark mode (the same values as --hl-* in shared/dela-core.js).
+  var FMT_HL = { yellow: ["#fff3a3", "#5c4a00"], pink: ["#ffd1e3", "#6b2145"], green: ["#c9f2d0", "#1f5132"] };
+  var FMT_HL_NAMES = ["yellow", "pink", "green"], FMT_HL_CLOSE = "{/hl}";
+  function fmtHlOpen(line, k) { for (var n = 0; n < 3; n++) if (line.substr(k, FMT_HL_NAMES[n].length + 5) === "{hl:" + FMT_HL_NAMES[n] + "}") return FMT_HL_NAMES[n]; return ""; }
+  function fmtHlCloses(line, from) {
+    for (var k = from; k < line.length; k++) {
+      if (line[k] === "\\" && line[k + 1] === "{") { k++; continue; }
+      if (line[k] === "{" && line.substr(k, 5) === FMT_HL_CLOSE) return k;
+    }
+    return -1;
+  }
+  // A colour as "r,g,b", however the browser wrote it
+  function fmtRgb(c) {
+    c = String(c || "").toLowerCase().split(" ").join("");
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(c);
+    if (m) return parseInt(m[1], 16) + "," + parseInt(m[2], 16) + "," + parseInt(m[3], 16);
+    m = /^rgba?\((\d+),(\d+),(\d+)(?:,(?:1|1\.0+))?\)$/.exec(c);
+    return m ? m[1] + "," + m[2] + "," + m[3] : "";
+  }
+  // The highlight an element in the text box carries: the name of its background tint, or "" for any other colour
+  function fmtHlOf(n) {
+    var c = fmtRgb(n && n.style ? n.style.backgroundColor : "");
+    if (!c) return "";
+    for (var k = 0; k < 3; k++) { var t = FMT_HL[FMT_HL_NAMES[k]]; if (c === fmtRgb(t[0]) || c === fmtRgb(t[1])) return FMT_HL_NAMES[k]; }
+    return "";
+  }
+  // The tint for a name on the screen as it is now (light or dark)
+  function fmtHlTint(name) {
+    var v = "";
+    try { v = getComputedStyle(app).getPropertyValue("--hl-" + name).trim(); } catch (e) { /* the light tint */ }
+    return fmtRgb(v) ? v : FMT_HL[name][0];
+  }
+  // A highlight as it stands in a text: the name is on the element in words too (title, description), never colour alone
+  function fmtHlDress(n, name) {
+    if (n.getAttribute("data-hl") === name && n.classList.contains("dp-hl")) return;
+    n.classList.add("dp-hl"); n.setAttribute("data-hl", name); n.setAttribute("role", "mark"); n.setAttribute("title", "Highlighted " + name); n.setAttribute("aria-description", "highlighted " + name);
+  }
+  // After a change in the text box: every element says the highlight its tint stands for, and no other
+  function fmtHlTidy(el) {
+    [].slice.call(el.querySelectorAll(".dp-hl, [style*=background]")).forEach(function (n) {
+      var name = fmtHlOf(n);
+      if (name) { fmtHlDress(n, name); return; }
+      if (n.classList.contains("dp-hl")) { n.classList.remove("dp-hl"); ["data-hl", "role", "title", "aria-description"].forEach(function (a) { n.removeAttribute(a); }); }
+    });
+  }
+  // One line of text with a highlight around it. A highlight inside takes over until it closes; nothing is nested.
+  function fmtHlWrap(inner, name) {
+    var open = "{hl:" + name + "}";
+    return inner.split("\n").map(function (line) {
+      var t = line.trim();
+      if (!t) return line;
+      var lead = line.slice(0, line.indexOf(t)), tail = line.slice(line.indexOf(t) + t.length), out = open;
+      for (var k = 0; k < t.length; k++) {
+        if (t[k] === "\\" && t[k + 1] === "{") { out += "\\{"; k++; continue; }
+        var op = t[k] === "{" ? fmtHlOpen(t, k) : "";
+        if (op) { out += FMT_HL_CLOSE + "{hl:" + op + "}"; k += op.length + 4; continue; }
+        if (t[k] === "{" && t.substr(k, 5) === FMT_HL_CLOSE) { out += FMT_HL_CLOSE + open; k += 4; continue; }
+        out += t[k];
+      }
+      out += FMT_HL_CLOSE;
+      FMT_HL_NAMES.forEach(function (nm) { out = out.split("{hl:" + nm + "}" + FMT_HL_CLOSE).join(""); });
+      return lead + out + tail;
+    }).join("\n");
+  }
+  // The text with its highlights taken off and its words kept: what a comparison of wording reads
+  function fmtNoHl(text) {
+    var t = String(text || "");
+    if (t.indexOf("{hl:") < 0 && t.indexOf(FMT_HL_CLOSE) < 0) return t;
+    return t.split("\n").map(function (line) {
+      var out = "";
+      for (var k = 0; k < line.length; k++) {
+        if (line[k] === "\\" && line[k + 1] === "{") { out += "\\{"; k++; continue; }
+        var op = line[k] === "{" ? fmtHlOpen(line, k) : "";
+        if (op) { k += op.length + 4; continue; }
+        if (line[k] === "{" && line.substr(k, 5) === FMT_HL_CLOSE) { k += 4; continue; }
+        out += line[k];
+      }
+      return out;
+    }).join("\n");
+  }
   function fmtSegs(line) {
-    var out = [], buf = "", b = false, i = false, u = false;
-    var flush = function () { if (buf) { out.push({ t: buf, b: b, i: i, u: u }); buf = ""; } };
+    var out = [], buf = "", b = false, i = false, u = false, hl = "";
+    var flush = function () { if (buf) { out.push({ t: buf, b: b, i: i, u: u, hl: hl }); buf = ""; } };
     for (var k = 0; k < line.length; k++) {
       var ch = line[k];
       if (ch === "\\" && (line[k + 1] === "*" || line[k + 1] === "_")) { buf += line[k + 1]; k++; continue; }
+      if (ch === "\\" && line[k + 1] === "{" && (line.substr(k + 2, 3) === "hl:" || line.substr(k + 2, 4) === "/hl}")) { buf += "{"; k++; continue; }
+      if (ch === "{") {
+        var hop = fmtHlOpen(line, k);
+        if (hop && fmtHlCloses(line, k + hop.length + 5) >= 0) { flush(); hl = hop; k += hop.length + 4; continue; }
+        if (hl && line.substr(k, 5) === FMT_HL_CLOSE) { flush(); hl = ""; k += 4; continue; }
+      }
       if (ch === "_" && line[k + 1] === "_") {
         if (u ? line[k + 2] !== "_" : (line[k + 2] !== undefined && line[k + 2] !== " " && line[k + 2] !== "_" && fmtClosesUnder(line, k + 2))) { flush(); u = !u; k++; continue; }
         buf += ch; continue;
@@ -19143,7 +19231,7 @@
         var close = line.indexOf("](", k + 1), end = close < 0 ? -1 : line.indexOf(")", close + 2);
         if (close > k + 1 && end > close + 2) {
           var words = line.slice(k + 1, close), href = line.slice(close + 2, end);
-          if (fmtHttps(href) && words.indexOf("[") < 0) { flush(); out.push({ t: fmtSegs(words).map(function (s) { return s.t; }).join(""), b: b, i: i, u: u, href: href }); k = end; continue; }
+          if (fmtHttps(href) && words.indexOf("[") < 0) { flush(); out.push({ t: fmtSegs(words).map(function (s) { return s.t; }).join(""), b: b, i: i, u: u, hl: hl, href: href }); k = end; continue; }
         }
       }
       buf += ch;
@@ -19162,6 +19250,7 @@
         if (s.u) { var un = h("u"); un.appendChild(node); node = un; }
         if (s.i) { var it = h("i"); it.appendChild(node); node = it; }
         if (s.b) { var bo = h("b"); bo.appendChild(node); node = bo; }
+        if (s.hl) { var hs = h("span"); hs.style.backgroundColor = fmtHlTint(s.hl); fmtHlDress(hs, s.hl); hs.appendChild(node); node = hs; }
         host.appendChild(node);
       });
     };
@@ -19206,7 +19295,7 @@
     var walk = function (node) {
       var out = "";
       [].slice.call(node.childNodes).forEach(function (n) {
-        if (n.nodeType === 3) { out += String(n.nodeValue || "").split(" ").join(" ").split("*").join("\\*").split("__").join("\\_\\_"); return; }
+        if (n.nodeType === 3) { out += String(n.nodeValue || "").split(" ").join(" ").split("*").join("\\*").split("__").join("\\_\\_").split("{hl:").join("\\{hl:").split("{/hl}").join("\\{/hl}"); return; }
         if (n.nodeType !== 1) return;
         var tag = n.tagName, inner;
         if (n.getAttribute("data-img") || n.getAttribute("data-vid")) {
@@ -19229,6 +19318,9 @@
           return;
         }
         inner = walk(n);
+        // A highlight is the tint the bar put on the words; any other background colour is dropped
+        var hlName = fmtHlOf(n);
+        if (hlName) inner = fmtHlWrap(inner, hlName);
         var al = fmtAlignOf(n), brk = out && out.slice(-1) !== "\n" ? "\n" : "";
         if (tag.length === 2 && tag.charAt(0) === "H" && "123456".indexOf(tag.charAt(1)) >= 0) {
           var ht = inner.split("\n").join(" ").trim();
@@ -19237,12 +19329,20 @@
         }
         if (tag === "U") { out += fmtWrap(inner, "__"); return; }
         if (al && (tag === "DIV" || tag === "P")) {
-          out += brk + inner.split("\n").map(function (l) { return l && l.charAt(0) !== "{" && fmtLine(l).k !== "ul" && fmtLine(l).k !== "ol" ? "{" + al + "} " + l : l; }).join("\n") + "\n";
+          out += brk + inner.split("\n").map(function (l) { return l && !/^\{(center|right|justify)\} /.test(l) && fmtLine(l).k !== "ul" && fmtLine(l).k !== "ol" ? "{" + al + "} " + l : l; }).join("\n") + "\n";
           return;
         }
         if (tag === "B" || tag === "STRONG") { out += fmtWrap(inner, "**"); return; }
         if (tag === "I" || tag === "EM") { out += fmtWrap(inner, "*"); return; }
-        if (tag === "A") { var href = n.getAttribute("href") || ""; out += fmtHttps(href) && inner.trim() ? "[" + inner.split("\n").join(" ").trim() + "](" + href + ")" : inner; return; }
+        if (tag === "A") {
+          var href = n.getAttribute("href") || "";
+          if (!fmtHttps(href) || !inner.trim()) { out += inner; return; }
+          // The words of a link carry no marks of their own: a highlight on the whole link goes around it
+          var lw = inner.split("\n").join(" ").trim(), lh = lw.charAt(0) === "{" ? fmtHlOpen(lw, 0) : "";
+          if (lh && fmtHlCloses(lw, lh.length + 5) === lw.length - 5) out += "{hl:" + lh + "}[" + fmtNoHl(lw) + "](" + href + ")" + FMT_HL_CLOSE;
+          else out += "[" + fmtNoHl(lw) + "](" + href + ")";
+          return;
+        }
         if (tag === "DIV" || tag === "P" || tag === "LI") { out += (out && out.slice(-1) !== "\n" ? "\n" : "") + inner + "\n"; return; }
         out += inner;
       });
@@ -19284,13 +19384,42 @@
     fmtBar.style.left = Math.max(8, Math.min(Math.max(b.left, b.right - fmtBar.offsetWidth), window.innerWidth - fmtBar.offsetWidth - 8)) + "px";
     fmtBar.style.top = Math.max(8, b.top - fmtBar.offsetHeight - 6) + "px";
   }
-  function fmtHide() { var done = fmtDone; if (fmtBar && fmtBar.parentNode) { fmtBar.parentNode.classList.remove("has-fmt", "has-fmt-undo"); fmtBar.parentNode.removeChild(fmtBar); } fmtBar = null; fmtFor = null; fmtRange = null; fmtDone = null; if (done) done(); }
+  function fmtHide() { var done = fmtDone; if (fmtBar && fmtBar.off) fmtBar.off(); if (fmtBar && fmtBar.parentNode) { fmtBar.parentNode.classList.remove("has-fmt", "has-fmt-undo"); fmtBar.parentNode.removeChild(fmtBar); } fmtBar = null; fmtFor = null; fmtRange = null; fmtDone = null; if (done) done(); }
   function fmtShow(el, multi, sync, done) {
     if (fmtFor === el && fmtBar) return;
     fmtHide();
     fmtFor = el; fmtDone = done || null;
     try { document.execCommand("styleWithCSS", false, false); } catch (e) { /* not every browser has it */ }
-    var doIt = function (cmd, arg) { el.focus(); try { document.execCommand(cmd, false, arg || null); } catch (e) { /* the browser refused */ } sync(); };
+    // The words chosen in this text are remembered (Stacey 2026-12-13: "on mobile I cannot highlight to bold"). On a
+    // touch screen a tap on the bar can take the selection out of the text before the button's click arrives, so the
+    // bar keeps the last selection made in the text, holds it from the moment a finger or the mouse goes down on the
+    // bar, and puts it back before the command runs.
+    var kept = null, holding = false, holdT = 0;
+    var rangeNow = function () {
+      var s0 = fmtSel(), r0 = s0 && s0.rangeCount ? s0.getRangeAt(0) : null;
+      if (r0 && el.contains(r0.commonAncestorContainer)) return r0;
+      // Browsers that read a selection inside the page's own part only this way
+      try {
+        var ds = document.getSelection(), root = dwRoot(), list = null;
+        if (!ds || !ds.getComposedRanges || root === document) return null;
+        try { list = ds.getComposedRanges({ shadowRoots: [root] }); } catch (e1) { list = null; }
+        if (!list || !list.length || !el.contains(list[0].startContainer)) list = ds.getComposedRanges(root);
+        var c0 = list && list[0];
+        if (!c0 || !el.contains(c0.startContainer) || !el.contains(c0.endContainer)) return null;
+        var made = document.createRange(); made.setStart(c0.startContainer, c0.startOffset); made.setEnd(c0.endContainer, c0.endOffset);
+        return made;
+      } catch (e2) { return null; }
+    };
+    var onSel = function () { if (holding) return; var r1 = rangeNow(); if (r1) kept = r1.cloneRange(); };
+    var hold = function () { if (!holding) { var r2 = rangeNow(); if (r2 && !(r2.collapsed && kept && !kept.collapsed && !el.contains(dwRoot().activeElement))) kept = r2.cloneRange(); } holding = true; clearTimeout(holdT); holdT = setTimeout(function () { holding = false; }, 1500); };
+    // The cursor goes back into the text, with the words that were chosen there
+    var back = function () {
+      if (dwRoot().activeElement !== el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+      var live = rangeNow(), ok = kept && kept.startContainer.isConnected && kept.endContainer.isConnected && el.contains(kept.commonAncestorContainer);
+      if (ok && (!live || (holding && live.collapsed && !kept.collapsed))) { try { var s1 = fmtSel(); s1.removeAllRanges(); s1.addRange(kept); } catch (e3) { /* the cursor stays where the browser put it */ } }
+      holding = false; clearTimeout(holdT);
+    };
+    var doIt = function (cmd, arg) { back(); try { document.execCommand(cmd, false, arg || null); } catch (e) { /* the browser refused */ } sync(); onSel(); };
     var btn = function (label, name, cmd, cls) {
       var b = h("button", { class: "dp-fmt-b" + (cls ? " " + cls : ""), type: "button", "aria-label": name, title: name }, label);
       b.addEventListener("mousedown", function (e) { e.preventDefault(); });
@@ -19305,7 +19434,7 @@
       fmtRange = s && s.rangeCount && el.contains(s.getRangeAt(0).commonAncestorContainer) ? s.getRangeAt(0).cloneRange() : null;
       main.style.display = "none"; if (row2) row2.style.display = "none"; if (trow) trow.style.display = "none"; link.style.display = ""; note.textContent = ""; url.value = ""; fmtPlace(); url.focus();
     };
-    var closeLink = function (back) { link.style.display = "none"; main.style.display = ""; if (row2) row2.style.display = ""; fmtPlace(); if (back) el.focus(); };
+    var closeLink = function (goBack) { link.style.display = "none"; main.style.display = ""; if (row2) row2.style.display = ""; fmtPlace(); if (goBack) el.focus(); };
     var addLink = function () {
       var u = url.value.trim();
       if (!fmtHttps(u)) { note.textContent = "A link must start with https://"; return; }
@@ -19324,7 +19453,7 @@
     var ub = h("button", { class: "dp-fmt-b", type: "button", "aria-label": "Remove the link", title: "Remove the link" }, "Unlink");
     ub.addEventListener("mousedown", function (e) { e.preventDefault(); });
     ub.addEventListener("click", function () { doIt("unlink"); });
-    var tools = fmtTools(), row2 = null, styleSel = null, tform = null, trow = null, fmtCellAt = null, vform = null;
+    var tools = fmtTools(), row2 = null, styleSel = null, tform = null, trow = null, fmtCellAt = null, vform = null, hrow = null;
     if (tools && multi) {
       styleSel = h("select", { class: "dp-fmt-sel", "aria-label": "Text style", title: "Text style" }, [["div", "Text"], ["h3", "Heading"], ["h4", "Small heading"]].map(function (o) { return h("option", { value: o[0], text: o[1] }); }));
       var keep = function () { var s0 = fmtSel(); fmtRange = s0 && s0.rangeCount && el.contains(s0.getRangeAt(0).commonAncestorContainer) ? s0.getRangeAt(0).cloneRange() : fmtRange; };
@@ -19339,6 +19468,45 @@
     }
     main.appendChild(btn("B", "Bold", "bold", "b")); main.appendChild(btn("I", "Italic", "italic", "i"));
     if (tools) main.appendChild(btn("U", "Underline", "underline", "u"));
+    // Highlight (Stacey 2026-12-13): one button that opens three colours and "No highlight". It marks the chosen words.
+    if (tools) {
+      hrow = h("div", { class: "dp-fmt-row dp-fmt-hlrow", style: "display:none", role: "group", "aria-label": "Highlight colour" });
+      var hb = h("button", { class: "dp-fmt-b dp-fmt-hlb", type: "button", id: "dp-fmt-hl", "aria-label": "Highlight the chosen words", title: "Highlight the chosen words", "aria-haspopup": "true", "aria-expanded": "false" },
+        h("span", { class: "dp-hl-ic", "aria-hidden": "true" }), "Highlight");
+      var closeH = function (toButton) { hrow.style.display = "none"; main.style.display = ""; if (row2) row2.style.display = ""; hb.setAttribute("aria-expanded", "false"); fmtPlace(); if (fmtBar && fmtBar.upd) fmtBar.upd(); if (toButton) hb.focus(); };
+      var hlDo = function (name) {
+        back();
+        var rH = rangeNow();
+        if (!rH || rH.collapsed) { closeH(false); D.toast(app, "Choose the words to highlight first."); return; }
+        // The browser puts the tint on the words itself, so "Undo" takes it off again like any other change
+        try { document.execCommand("styleWithCSS", false, true); document.execCommand("hiliteColor", false, name ? fmtHlTint(name) : "transparent"); } catch (e) { /* the browser refused */ }
+        try { document.execCommand("styleWithCSS", false, false); } catch (e2) { /* not every browser has it */ }
+        sync(); onSel(); closeH(false);
+      };
+      var hlBtn = function (label, name) {
+        var b4 = h("button", { class: "dp-fmt-b dp-fmt-hlc", type: "button", "data-hl": name || "none", "aria-label": name ? "Highlight " + name.toLowerCase() : "No highlight", title: name ? "Highlight " + name.toLowerCase() : "Take the highlight off the chosen words" },
+          h("span", { class: "dp-hl-sw" + (name ? "" : " none"), "data-hl": name || null, "aria-hidden": "true" }), label);
+        b4.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        b4.addEventListener("click", function () { hlDo(name); });
+        b4.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); closeH(true); } });
+        return b4;
+      };
+      var hy = hlBtn("Yellow", "yellow");
+      hrow.appendChild(hy); hrow.appendChild(hlBtn("Pink", "pink")); hrow.appendChild(hlBtn("Green", "green")); hrow.appendChild(hlBtn("No highlight", ""));
+      var hx = h("button", { class: "dp-fmt-b dp-fmt-hlc dp-fmt-hlx", type: "button", "aria-label": "Close the highlight colours", title: "Close" }, "Close");
+      hx.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      hx.addEventListener("click", function () { var kb = dwRoot().activeElement === hx; closeH(kb); if (!kb) back(); });
+      hx.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); closeH(true); } });
+      hrow.appendChild(hx);
+      hb.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      hb.addEventListener("click", function () {
+        var kb = dwRoot().activeElement === hb;
+        main.style.display = "none"; if (row2) row2.style.display = "none"; if (trow) trow.style.display = "none"; hrow.style.display = ""; hb.setAttribute("aria-expanded", "true"); fmtPlace();
+        // A keyboard lands on the first colour; a tap leaves the cursor, and the phone's keyboard, where they are
+        if (kb) hy.focus();
+      });
+      main.appendChild(hb);
+    }
     if (multi) main.appendChild(btn("• List", "Bulleted list", "insertUnorderedList"));
     if (tools && multi) main.appendChild(btn("1. List", "Numbered list", "insertOrderedList"));
     main.appendChild(lb); main.appendChild(ub);
@@ -19487,8 +19655,20 @@
     cancel.addEventListener("click", function () { closeLink(true); });
     url.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addLink(); } if (e.key === "Escape") { e.preventDefault(); closeLink(true); } });
     link.appendChild(url); link.appendChild(add); link.appendChild(cancel); link.appendChild(note);
-    fmtBar = h("div", { class: "dp-fmt", role: "toolbar", "aria-label": "Formatting", id: "dp-fmt" }, main, row2, trow, link, tform, vform);
+    fmtBar = h("div", { class: "dp-fmt", role: "toolbar", "aria-label": "Formatting", id: "dp-fmt" }, main, row2, trow, link, tform, vform, hrow);
     fmtBar.openLink = openLink;
+    // The selection is held from the moment a finger or the mouse goes down on the bar. A button of the bar never
+    // takes the cursor out of the text (a keyboard still reaches every button with Tab); the boxes of the bar do.
+    ["pointerdown", "mousedown", "touchstart"].forEach(function (ev) {
+      fmtBar.addEventListener(ev, function (e) {
+        hold();
+        if (ev !== "touchstart" && e.target && e.target.closest && e.target.closest("button.dp-fmt-b") && !e.target.closest("input,select,textarea")) e.preventDefault();
+      }, ev === "touchstart" ? { capture: true, passive: true } : true);
+    });
+    document.addEventListener("selectionchange", onSel);
+    onSel();
+    fmtBar.holding = function () { return holding; };
+    fmtBar.off = function () { document.removeEventListener("selectionchange", onSel); clearTimeout(holdT); };
     // The style list follows the cursor: it names the kind of line the cursor stands in
     fmtBar.upd = function () {
       if (!styleSel) return;
@@ -19496,9 +19676,9 @@
       while (nd && nd !== el) { var tg = nd.nodeType === 1 ? nd.tagName : ""; if (tg === "H1" || tg === "H2" || tg === "H3") { v = "h3"; break; } if (tg === "H4" || tg === "H5" || tg === "H6") { v = "h4"; break; } nd = nd.parentNode; }
       if (dwRoot().activeElement !== styleSel) styleSel.value = v;
       // The table tools show while the cursor stands in a table
-      if (trow && tform && tform.style.display === "none" && link.style.display === "none" && (!vform || vform.style.display === "none")) { var inT = !!(fmtCellAt && fmtCellAt()); if ((trow.style.display !== "none") !== inT) { trow.style.display = inT ? "" : "none"; fmtPlace(); } }
+      if (trow && tform && tform.style.display === "none" && link.style.display === "none" && (!vform || vform.style.display === "none") && (!hrow || hrow.style.display === "none")) { var inT = !!(fmtCellAt && fmtCellAt()); if ((trow.style.display !== "none") !== inT) { trow.style.display = inT ? "" : "none"; fmtPlace(); } }
     };
-    fmtBar.addEventListener("focusout", function () { setTimeout(function () { var a = dwRoot().activeElement; if (fmtBar && a !== el && !el.contains(a) && !fmtBar.contains(a)) fmtHide(); }, 0); });
+    fmtBar.addEventListener("focusout", function () { setTimeout(function () { var a = dwRoot().activeElement; if (fmtBar && !holding && a !== el && !el.contains(a) && !fmtBar.contains(a)) fmtHide(); }, 0); });
     // One formatting bar (check of 2026-12-12: two showed at once). With the workspace on, these buttons take the
     // place of the short set in the bar above the document while the cursor is in this text.
     var dock = ewOn() && libEl ? libEl.querySelector("#ew-toolbar") : null;
@@ -19533,7 +19713,7 @@
       while (v.indexOf("\n\n\n") >= 0) v = v.split("\n\n\n").join("\n\n");
       return v.trim();
     };
-    var sync = function () { obj[key] = read(); if (o.onInput) o.onInput(); dpTouch(); };
+    var sync = function () { if (rich) fmtHlTidy(el); obj[key] = read(); if (o.onInput) o.onInput(); dpTouch(); };
     var bar = function () { fmtShow(el, multi, sync, function () { var a0 = dwRoot().activeElement; if (el.isConnected && a0 !== el && !el.contains(a0)) show(); }); };
     el.addEventListener("input", sync);
     el.addEventListener("keydown", function (e) {
@@ -19579,6 +19759,8 @@
       setTimeout(function () {
         var a = dwRoot().activeElement;
         if (a === el || el.contains(a) || (fmtBar && fmtFor === el && fmtBar.contains(a))) return;
+        // A finger is on the bar: the tap's click is still to come, and it puts the cursor back in this text
+        if (fmtBar && fmtFor === el && fmtBar.holding && fmtBar.holding()) return;
         if (fmtFor === el) fmtHide(); else if (el.isConnected) show();
       }, 0);
     });
@@ -23068,7 +23250,8 @@
   function docDiff(before, after) {
     var out = [];
     DOC_PART.forEach(function (p) {
-      var a = docPartLines(p[0], (before || {})[p[0]]), z = docPartLines(p[0], (after || {})[p[0]]);
+      // A highlight is a look, not wording: the comparison reads both sides without it
+      var a = docPartLines(p[0], (before || {})[p[0]]).map(fmtNoHl), z = docPartLines(p[0], (after || {})[p[0]]).map(fmtNoHl);
       if (JSON.stringify(a) === JSON.stringify(z)) return;
       // A step keeps its number in front; compare the words after it so a new step does not mark every later one
       var bare = function (t) { return p[0] === "steps" ? t.replace(/^[0-9]+[.] /, "") : t; };
@@ -23083,7 +23266,7 @@
     if (sg.kind === "ai") return docDiff(cur, sg.proposed || {});
     var part = String(sg.part || ""), isStep = part.indexOf("step:") === 0, lbl = isStep ? "Step " + part.slice(5) : docPartName(DOC_PART.filter(function (p) { return p[0] === part; })[0] || [0, part || "This part"]);
     var nowText = isStep ? ((cur.steps || [])[Number(part.slice(5)) - 1] || {}).text || "" : docPartLines(part, cur[part]).join("\n");
-    return [{ key: isStep ? "steps" : part, label: lbl, now: nowText ? [{ text: nowText, mark: "" }] : [], next: [{ text: (sg.proposed || {}).text || "", mark: "changed" }] }];
+    return [{ key: isStep ? "steps" : part, label: lbl, now: nowText ? [{ text: fmtNoHl(nowText), mark: "" }] : [], next: [{ text: fmtNoHl((sg.proposed || {}).text || ""), mark: "changed" }] }];
   }
   function docDiffView(sg, titles, only) {
     var rows = only || sgRows(sg);
@@ -23169,14 +23352,16 @@
       text: "From " + (st.system ? st.system + "'s" : "the tool's") + " help page" });
   }
   function docGigView(b, gig, mine) {
-    var box = h("div");
-    if (b.purpose) box.appendChild(h("p", null, h("b", { text: "Purpose: " }), b.purpose));
-    if ((b.before_you_start || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Before you start" })), h("ul", null, b.before_you_start.map(function (x) { return h("li", { text: x }); }))));
+    var box = h("div"), mk = b.marks || {};
+    // The words handed over are plain. Where the firm highlighted them, the same words come with the highlight.
+    var hw = function (plain, marked) { return marked ? fmtInto(h("span"), String(marked).split("\n").join(" "), false) : plain; };
+    if (b.purpose) box.appendChild(h("p", null, h("b", { text: "Purpose: " }), hw(b.purpose, mk.purpose)));
+    if ((b.before_you_start || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Before you start" })), h("ul", null, b.before_you_start.map(function (x, i) { return h("li", null, hw(x, (mk.before_you_start || [])[i])); }))));
     var bi = imagesRead(b.before_images || (b.section_images || {}).before_you_start, gig); if (bi) box.appendChild(bi);
     box.appendChild(h("p", { class: "doc-h" }, h("b", { text: "Steps" })));
     // A part keeps the document's own step numbers, so "After step 5" points at the step numbered 5
     box.appendChild(h("ol", null, (b.steps || []).map(function (st) {
-      return h("li", b.gig_view && st.no ? { value: String(st.no) } : null, (st.stage ? st.stage + ": " : "") + st.text, st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
+      return h("li", b.gig_view && st.no ? { value: String(st.no) } : null, (st.stage ? st.stage + ": " : ""), hw(st.text, st.text_marks), st.menu_path && st.menu_path.indexOf("[Add the menu path") < 0 ? h("div", { class: "small muted", text: "Where: " + st.menu_path }) : null,
         st.source_url || st.source_label ? h("div", { class: "small" }, sourceTag(st, "this step")) : null,
         st.attorney_decides ? h("div", { class: "small", style: "color:var(--brand);font-weight:700", text: "Attorney decides: ask the attorney inside the engagement before you go on." }) : null, imagesRead(st.images, gig));
     })));
@@ -23184,8 +23369,8 @@
     // (the firm's own page gets the document itself, so its rules are put into words here; roles only)
     if (Array.isArray(b.time_rules)) { var hr = hoRules(b.gig_view ? b.time_rules : hoOwnRules(b, null), b); if (hr) box.appendChild(hr); }
     else String(b.timing || "").split("\n").filter(Boolean).forEach(function (line, i) { box.appendChild(h("p", { class: "tr-gig" }, i ? null : h("b", { text: "Timing: " }), line)); });
-    if ((b.quality_check || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Quality check" })), h("ul", null, b.quality_check.map(function (x) { return h("li", { text: x }); }))));
-    if (b.done_when) box.appendChild(h("p", null, h("b", { text: "Done when: " }), b.done_when));
+    if ((b.quality_check || []).length) box.appendChild(h("div", null, h("p", { class: "doc-h" }, h("b", { text: "Quality check" })), h("ul", null, b.quality_check.map(function (x, i) { return h("li", null, hw(x, (mk.quality_check || [])[i])); }))));
+    if (b.done_when) box.appendChild(h("p", null, h("b", { text: "Done when: " }), hw(b.done_when, mk.done_when)));
     // Step 119h (X): what comes before, what comes next and what is used with this document
     var rel = b.gig_view ? hoRelated(b.related, mine ? "mine" : "preview") : hoRelated(hoOwnLinks(b), "own"); if (rel) box.appendChild(rel);
     return box;
