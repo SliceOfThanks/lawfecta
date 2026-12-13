@@ -5,7 +5,7 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
 - Waiting on real use: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 - Waiting on Stacey's words: opening dela_training and tool_web_search to members.
-- Next from the AI reviews: the 8 tools per card limit and the search limits as settings, the "in 24 hours" wording, the extra tests; the help generator so a revision reaches an article that step 120 renamed.
+- The leftovers from the AI reviews are on the 2027 roadmap, to consider (Stacey 2026-12-13: only what is critical to the release is worked on now): docs/ROADMAP.md, last section.
 - The Lawfecta Team can add training material for Clio: its help site cannot be read automatically.
 
 ## Newest (2026-12-13, evening): the step 122 fixes are LIVE (code 024f62ad, api 239, release record 29)
