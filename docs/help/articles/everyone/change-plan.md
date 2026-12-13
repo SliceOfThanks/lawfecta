@@ -6,7 +6,7 @@ wave: 2
 kind: article
 screen: ""
 sort: 19
-revised: 33
+revised: 50
 summary: Upgrade or downgrade from the Subscription page. The change is made on the Lawfecta website, and Dela AI updates your limits once it is done.
 ---
 ## What this guide covers

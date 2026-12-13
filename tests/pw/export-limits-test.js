@@ -142,7 +142,7 @@ const ATT = 4430;
     ok(t.includes("Document exports are not included in your plan. Upgrade to Plus to export documents.") && !t.includes("You have exported 0"), "Free: the box says exports are not in the plan and names the next plan");
     const upFree = dela(p).getByRole("link", { name: "Upgrade to Plus" });
     const upHref = await upFree.getAttribute("href");
-    ok(upHref.includes("tab=subscription") && upHref.includes("sub=compare") && !upHref.includes("/account/") && await upFree.getAttribute("target") === "_blank", "Free: Upgrade opens the plans inside Dela AI in a new tab: " + upHref);
+    ok(upHref.includes("tab=subscription") && upHref.includes("sub=compare") && !upHref.includes("/account/") && !upHref.includes("pb=") && await upFree.getAttribute("target") === "_blank", "Free: Upgrade opens the plans inside Dela AI in a new tab: " + upHref);
     await click(p, "Not now");
     await p.goto(`${BASE}/page/DELA-App?uid=${ATT}&plan=&tab=library&pb=${a}`);
     await waitFor(p, "Export the approved version:", 15000);

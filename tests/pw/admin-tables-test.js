@@ -13,7 +13,7 @@ function ok(cond, msg) { if (!cond) throw new Error("FAILED: " + msg); passed++;
 async function sql(q) { const r = await fetch(BASE + "/test/sql", { method: "POST", body: JSON.stringify({ sql: q }) }); const j = await r.json(); if (j.error) throw new Error("sql: " + j.error); return j.rows; }
 
 const OWN = 4995;
-const TABS = ["todo", "control", "guide", "help", "overview", "access", "people", "plans", "settings", "switches", "aifiles", "verify", "catalog", "gigs", "meet", "pay", "disputes", "reviews", "agencies", "recurring", "trials", "usage", "code", "team", "pipeline", "referrals", "move", "security", "holds", "audit", "jobs"];
+const TABS = ["todo", "control", "guide", "help", "training", "overview", "access", "people", "plans", "settings", "switches", "aifiles", "verify", "catalog", "gigs", "meet", "pay", "disputes", "reviews", "agencies", "recurring", "trials", "usage", "code", "team", "pipeline", "referrals", "move", "security", "holds", "audit", "jobs"];
 
 (async () => {
   const browser = await chromium.launch();

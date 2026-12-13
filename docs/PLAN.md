@@ -10,6 +10,27 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Next: a direct address to the website's checkout for one chosen plan, once the connector report shows there is one.
 
 ## Newest (2026-12-12, afternoon): step 119f released, the simple document page
+## Newest (2026-12-13, evening): the step 122 fixes are LIVE (code 024f62ad, api 239, release record 29)
+- Fixed from Stacey's one ChatGPT check: the rule lines on the playbook card, the Source link, the sticky focus, side questions, "No rules apply", the action count by the message box. No second check file (Stacey tests once).
+- Needs real use: PILOT_CHECKS 122-8 and 122-9.
+- Waiting on Stacey: her words to open dela_training and tool_web_search to members.
+- Next build (left from the AI review): the search limits as settings, the "in 24 hours" wording, extra tests (RLS on tool_finds, reviewer role, focus in a new chat), and test member numbers that can clash by chance between test files.
+
+## Earlier (2026-12-13): step 122 is LIVE (code 0c176a49, api 238, release record 28)
+Testing: Stacey's one ChatGPT check, docs/tests/step-122-chatgpt-prompt.md (owner login). dela_training and tool_web_search are "staff"; they open to members after her check.
+Next work from the AI review (issue 77): make the search's limits settings (help pages checked, seconds, candidates, provider search turns and output size); word the daily cap as "in 24 hours"; mark a find settled only after the charge is finished; tests for "Still to confirm" and "Rules to keep in mind" reaching the draft, a search that finds nothing against a broken search, a focus dropped in a new chat, the reviewer role on the training page, RLS on tool_finds; confirm the category refresh never deletes a category that has training.
+What was built (2026-12-12):
+Built on branch claude/optimistic-gates-qwk1zg: the question card with the question and four fixed answers; the new interview rules; the card's "Focus", "Rules to keep in mind" and "Still to confirm"; the admin page "Dela AI training" (category training and state rules, switch dela_training); "Find it for me" with a real web search and its cost on the button (switch tool_web_search). Brief docs/briefs/step-122-dela-ai-guided-conversation.md.
+Waiting on Stacey: her OK to release (she asked that nothing be released, not even to the Lawfecta Team, until she says so). Then one ChatGPT check for the whole step.
+Needs work after release: the team writes the first training entries and state rules (none are seeded); the real AI and the real web search are unproven (docs/PILOT_CHECKS.md, 122-1 to 122-7).
+
+## Newest (2026-12-13): step 119h is on for everyone
+- Done: the document page (header, stage banner, pop-out chat, guiding chat, AI review, roles, time rules, related documents, triggers, "Post a Flex Gig") is live as c6d39d7b and on for all members by Stacey's word.
+- Needs work, next release: the banner's "Post a Flex Gig" only for someone allowed (restore the reader check in tests/pw/doc-gaps-test.js); count a guest Administrator or Editor as a reviewer, with a test; a shorter phone formatting bar (restore the check in tests/pw/doc-phone-test.js); the three help articles and the help check's old names, once Stacey allows help work.
+- Waiting on Stacey: role job titles; the numbers (question limits, score weights, six document limits); whether "Clear it" may delete chat messages; the change log entry and hand-off document (on hold by her word).
+- Next, after Stacey finishes her other chat: "Tech tools" on a document. A section listing every tech tool the document uses (from the steps' "System" boxes, matched to the tech catalog in the admin area), "+ Add a tool", "System" on a step as a dropdown of that list, and per tool a help center link: paste it so Dela AI reads it, or let Dela AI find it (more Dela AI actions). The reading and finding are built in another chat under "Ask Dela AI": read that work first, store only the tool and link here, keep both choices behind a switch that is off until that API exists. Brief first (docs/briefs).
+- Next week: the homepage "Try Dela AI" box (steps 118b and 118c).
+
 ## Newest (2026-12-12, evening): step 119g part 1 released, document page fixes
 Released as d1218f4b (api 231, migration 0333): "Appearance" stays in the avatar menu after a side switch; the "Ask Dela AI" card fits the screen and only the messages scroll; an approved document shows "Edit" in the header and a reader sees "View only"; one formatting bar names Heading, Table, Picture, Video; the review runs by itself on each save (1 Dela AI action, as before) with the switch "Automatic review" under "Review"; the area is a dropdown in the header; "Export" is in "More". On for the Lawfecta Team only (owner). Brief: docs/briefs/step-119g-document-page-fixes.md. AI review: GitHub issue 62, no must-fix; fixed from it: the server respects the person's switch, and a dropped connection no longer points to a second paid review.
 Testing: Stacey looks at the page herself as the owner. On hold by her word (2026-12-12): change log entries, hand-off documents and Help Center changes, until she says. Owed when she does: 119g entries, and the help articles editor-workspace, independent-review and independent-review-score must say the document's words go to the AI reviewer on each save and how to turn that off (before independent_review goes to members).

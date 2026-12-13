@@ -23,7 +23,7 @@
   var boot = api.boot || {};
   var me = boot.me || {};
   var isOwner = (me.staff || []).indexOf("owner") >= 0;
-  var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
+  var TABS = [["todo", "To do"], ["control", "Release Control"], ["guide", "Guide"], ["help", "Help Center"], ["training", "Dela AI training"], ["overview", "Overview"], ["access", "Access list"], ["people", "People"], ["plans", "Plans"], ["settings", "Settings"],
     ["switches", "Switches"], ["aifiles", "AI and files"], ["verify", "Verification"], ["catalog", "Tech catalog"], ["gigs", "Gigs"], ["meet", "Meetings and messages"], ["pay", "Payments"], ["disputes", "Disputes"], ["reviews", "Reviews and bench"], ["agencies", "Agencies"], ["recurring", "Recurring"], ["trials", "Trials"], ["usage", "Usage"], ["code", "Site code"], ["team", "Lawfecta Team"], ["pipeline", "Pipeline"], ["referrals", "Referrals"], ["move", "Move members"], ["security", "Security"], ["holds", "Holds"], ["audit", "Audit log"], ["jobs", "Jobs"]];
   // Someone whose only team role is "growth" starts on the one page they may open
   // Step 98: the Team opens on To do (what waits on them); finance staff, who do no checks, on Release Control
@@ -106,7 +106,7 @@
   // The pages sit in a sidebar, in groups that open and close; one account button holds My account, Appearance,
   // Member view and Sign out; on a phone a "Menu" button opens the same list. With the switch off the tab row below is used.
   var NLA = !!((me.switches || {}).new_layout);
-  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "aifiles", "catalog", "trials", "usage", "code"]],
+  var GROUPS = [["", ["todo", "control", "guide"]], ["Members", ["overview", "access", "people", "team", "agencies", "pipeline", "referrals", "move"]], ["Plans and settings", ["plans", "settings", "switches", "help", "training", "aifiles", "catalog", "trials", "usage", "code"]],
     ["Marketplace", ["verify", "gigs", "meet", "reviews"]], ["Payments", ["pay", "disputes", "recurring"]], ["Safety", ["security", "holds", "audit", "jobs"]]];
   var LABEL = { account: "My account" };
   TABS.forEach(function (x) { LABEL[x[0]] = x[1]; });
@@ -307,7 +307,7 @@
     if (controlTimer) { clearTimeout(controlTimer); controlTimer = null; }
     drawTabs();
     loading();
-    ({ todo: todoTab, help: helpTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
+    ({ todo: todoTab, help: helpTab, training: trainingTab, account: accountTab, control: function () { controlTab(true); }, guide: guide, overview: overview, access: access, people: people, plans: plans, settings: settings, switches: switches, aifiles: aiFiles, verify: verifyTab, catalog: catalogTab, gigs: gigsTab, meet: meetTab, pay: payTab, disputes: disputesTab, reviews: reviewsTab, agencies: agenciesTab, recurring: recurringTab, trials: trialsTab, usage: usageTab, code: siteCodeTab, security: securityTab, team: team, pipeline: pipelineTab, referrals: referrals, move: moveTab, holds: holds, audit: audit, jobs: jobs })[tab]();
   }
 
   // Stripe's own settings that can break a payout (sandbox run 2026-11-12): money held for milestones sits on Lawfecta's
@@ -410,13 +410,14 @@
         ["Jobs", "Background work Dela AI does every minute, such as emails and reminders, and anything that failed and why."],
       ] },
     ]],
-    ["g_team", "Help on each page", "\"How this page works\" at the top of six pages, for the Lawfecta Team", [
-      { p: "Six pages have a \"How this page works\" button at the top. Click it to open a short list: what the page is for, what each main button does, what the member sees after, and the mistake to avoid. Click it again to close it. This browser remembers your choice for each page." },
+    ["g_team", "Help on each page", "\"How this page works\" at the top of seven pages, for the Lawfecta Team", [
+      { p: "Seven pages have a \"How this page works\" button at the top. Click it to open a short list: what the page is for, what each main button does, what the member sees after, and the mistake to avoid. Click it again to close it. This browser remembers your choice for each page." },
       { terms: [
         ["To do", "Every check that waits on the Team, how long it has waited against the target, \"Do it now\", and the \"Daily summary\" card with its two choices."],
         ["Verification", "Freelancer LinkedIn checks (the two ticks, \"Checked\", \"More needed\", \"Not verified\") and attorney license checks (email or video call), and what the member sees after."],
         ["Agencies", "The business check: \"Business details are right\" or \"Ask for a change\", and seat limits."],
         ["Tech catalog", "The card \"Google Sheet\" (the sheet link, \"Read the sheet now\", a read that waits for you, \"Download the current catalog\"), \"Suggested by members\" with \"Copy as a row\", and the card \"Help addresses Dela AI reads\": Proposed and Confirmed, \"Confirm\", \"Reject\", \"Add and confirm\", and why a tool can show \"Needs you\"."],
+        ["Dela AI training", "\"Category training\" (training for each top-level category) and \"State rules\" (what a playbook must contain in one state, with its source and dates), and the three buttons \"Save draft\", \"Make live\" and \"Retire\"."],
         ["Jobs", "Background jobs, the \"Six-hour check\" and its lines (the email service too), and the guided path cards for freelancers, attorneys and agencies."],
         ["Release Control", "What a version is, how Claude makes releases, \"Version history\", \"Activity\" and the release password."],
       ] },
@@ -1949,6 +1950,193 @@
     api.get("/admin/help/article?slug=" + encodeURIComponent(st.slug)).then(function (r) { draw(check(r)); }).catch(function (e) { el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
   function goItem(tab, id) { pendingItem = id || ""; go(tab); showItem(); }
+  // ---------- Step 122b: Dela AI training (docs/briefs/step-122-dela-ai-guided-conversation.md) ----------
+  // The Lawfecta Team writes what Dela AI knows about each top-level category (what to ask, issues to spot, controls to
+  // propose, good practice) and the state rules it recommends to attorneys. Only a Live entry is used, and a rule only
+  // inside its dates. Every save is a new version; the database keeps the old ones and checks the role at each call.
+  var TRN_STATES = [["US", "All states (US)"], ["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"], ["CT", "Connecticut"], ["DE", "Delaware"],
+    ["DC", "District of Columbia"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"], ["ID", "Idaho"], ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"],
+    ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"], ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"], ["MS", "Mississippi"], ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"],
+    ["NV", "Nevada"], ["NH", "New Hampshire"], ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"], ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"], ["OK", "Oklahoma"], ["OR", "Oregon"],
+    ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"], ["SD", "South Dakota"], ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"], ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"],
+    ["WV", "West Virginia"], ["WI", "Wisconsin"], ["WY", "Wyoming"]];
+  var TRN_STATUS = { draft: ["Draft", "held"], live: ["Live", "ready"], retired: ["Retired", ""] };
+  var TRN_SENSITIVE = "Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Write about how the work is done, never about a client.";
+  var TRN_REASON = {
+    changed: "Someone saved this after you opened it. Open it again to see their change, then make yours.",
+    bad_category: "Choose a top-level category from the list.", bad_sub_category: "A sub category must belong to the chosen top-level category.",
+    title_needed: "Write a title of at least 3 characters.", topic_needed: "Write a topic of at least 3 characters.", too_long: "The text is too long. Shorten it and save again.",
+    bad_state: "Choose a state from the list.", bad_date: "Check the dates: \"Effective until\" cannot be before \"Effective from\".",
+    https_only: "Use the source's full https address, for example https://www.example.gov/rule.", source_needed: "Add the source link before you make the rule Live.",
+    not_found: "This entry is no longer there. Go back to the list.", bad_request: "That did not save. Reload the page and try again.",
+  };
+  var trn = { tab: "cat", top: "", edit: null };
+  function trnWords(v) { return String(v || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); }
+  function trnBadge(status) { var s = TRN_STATUS[status] || [status, ""]; return h("span", { class: "badge " + s[1], text: s[0] }); }
+  function trnRow(label, field, hint, id) {
+    return h("div", { style: "margin:0 0 12px" }, h("label", { class: "small", "for": id || null, style: "display:block;font-weight:700;margin:0 0 4px", text: label }), field,
+      hint ? h("span", { class: "small muted", style: "display:block;margin-top:4px", text: hint }) : null);
+  }
+  function trainingTab() {
+    var el = h("div", null, h("h1", { text: "Dela AI training" }), h("p", { class: "muted", text: "Loading..." }));
+    body(el);
+    Promise.all([api.get("/admin/training/categories"), api.get("/admin/training"), api.get("/admin/training/rules")]).then(function (rs) {
+      var cats = check(rs[0]), d = check(rs[1]), rl = check(rs[2]), tops = cats.tops || [], sw = d.switch || {};
+      if (!trn.top || !tops.some(function (t) { return t.key === trn.top; })) trn.top = tops.length ? tops[0].key : "";
+      D.clear(el);
+      el.appendChild(h("h1", { text: "Dela AI training" }));
+      el.appendChild(pageGuide("training"));
+      el.appendChild(h("p", { class: "muted", text: "What Dela AI knows when it helps an attorney build a playbook: training for each top-level category, and the state rules it recommends. Dela AI uses only what is Live, and only for the category the conversation is about. A change here reaches attorneys as soon as you make it Live, with no release." }));
+      el.appendChild(h("p", { class: "notice", id: "trn-switch" }, "The switch dela_training is " + (sw.state === "everyone" ? "on for everyone" : sw.state === "list" ? "on for the access list" : sw.state === "staff" ? "on for the Lawfecta Team" : "off") + ". While it is off, Dela AI uses nothing from this page. ",
+        h("button", { class: "linkish", type: "button", onclick: function () { go("switches"); } }, "Open the Switches page")));
+      // An entry that is no longer in the list (opened from an old page) goes back to the list
+      if (trn.edit && trn.edit.id && !((trn.edit.kind === "rule" ? rl.rules : d.entries) || []).some(function (x) { return x.id === trn.edit.id; })) trn.edit = null;
+      if (trn.edit) { el.appendChild(trn.edit.kind === "rule" ? trnRuleForm(tops, rl) : trnEntryForm(tops, d)); return; }
+      var tab = function (key, label) {
+        return h("button", { class: trn.tab === key ? "blue small" : "ghost small", type: "button", role: "tab", id: "trn-tab-" + key, "aria-selected": String(trn.tab === key), onclick: function () { trn.tab = key; trainingTab(); } }, label);
+      };
+      el.appendChild(h("div", { class: "row", role: "tablist", "aria-label": "Dela AI training", style: "gap:8px;flex-wrap:wrap;margin:0 0 12px" }, tab("cat", "Category training"), tab("rules", "State rules")));
+      el.appendChild(trn.tab === "rules" ? trnRulesCard(tops, rl) : trnCatCard(tops, d));
+    }).catch(function (e) { D.clear(el); el.appendChild(h("h1", { text: "Dela AI training" })); el.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+  }
+  function trnCatCard(tops, d) {
+    var card = h("div", { class: "card", id: "trn-cat" }, h("h2", { text: "Category training" }));
+    if (!tops.length) { card.appendChild(h("p", { class: "muted", text: "No categories yet. Copy the website's categories first: open the Tech catalog page and, in the card \"Website categories\", click \"Refresh now\"." })); return card; }
+    var sel = h("select", { id: "trn-top", onchange: function () { trn.top = sel.value; trainingTab(); } }, tops.map(function (t) {
+      var n = (d.entries || []).filter(function (e) { return e.top_key === t.key && e.status === "live"; }).length;
+      return h("option", { value: t.key, text: t.name + (n ? " (" + n + " Live)" : ""), selected: t.key === trn.top });
+    }));
+    card.appendChild(h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px" }, trnRow("Top-level category", sel, "", "trn-top"),
+      h("button", { class: "blue small", type: "button", id: "trn-add", style: "margin:0 0 12px", onclick: function () { trn.edit = { kind: "entry", id: null, req: "tr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) }; trainingTab(); } }, "+ Add training")));
+    var rows = (d.entries || []).filter(function (e) { return e.top_key === trn.top; });
+    if (!rows.length) card.appendChild(h("p", { class: "muted", id: "trn-none", text: "No training for this category yet. Dela AI asks its general questions here." }));
+    else card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "trn-table" },
+      h("thead", null, h("tr", null, ["Title", "Status", "Version", "Last changed", ""].map(function (t) { return h("th", { text: t }); }))),
+      h("tbody", null, rows.map(function (e) {
+        return h("tr", { "data-id": e.id }, h("td", { "data-label": "Title" }, h("b", { text: e.title })), h("td", { "data-label": "Status" }, trnBadge(e.status)),
+          h("td", { "data-label": "Version", text: String(e.version) }), h("td", { "data-label": "Last changed", text: D.dateTime(e.updated_at) + (e.updated_by ? " by " + e.updated_by : "") }),
+          h("td", null, h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + e.title, onclick: function () { trn.edit = { kind: "entry", id: e.id }; trainingTab(); } }, "Edit")));
+      })))));
+    card.appendChild(h("p", { class: "small muted", text: "Dela AI is sent at most " + d.max_chars + " characters of training for one answer, from at most " + d.max_categories + " categories (settings ai.training.max_chars and ai.training.max_categories)." }));
+    return card;
+  }
+  function trnDates(r) { return r.effective_from && r.effective_until ? r.effective_from + " to " + r.effective_until : r.effective_from ? "From " + r.effective_from : r.effective_until ? "Until " + r.effective_until : "No dates"; }
+  function trnRulesCard(tops, rl) {
+    var card = h("div", { class: "card", id: "trn-rules" }, h("h2", { text: "State rules" }));
+    card.appendChild(h("p", { class: "small muted", text: "A rule says what a playbook must contain in one state. Dela AI recommends a Live rule to an attorney of that state when the conversation matches, names the source, and asks the attorney to confirm it." }));
+    card.appendChild(h("div", { class: "row", style: "margin:0 0 12px" }, h("button", { class: "blue small", type: "button", id: "trn-rule-add", onclick: function () { trn.edit = { kind: "rule", id: null, req: "sr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) }; trainingTab(); } }, "+ Add state rule")));
+    var rows = rl.rules || [], today = String(rl.today || "");
+    if (!rows.length) card.appendChild(h("p", { class: "muted", id: "trn-rules-none", text: "No state rules yet." }));
+    else card.appendChild(h("div", { class: "scroll" }, h("table", { class: "stack", id: "trn-rules-table" },
+      h("thead", null, h("tr", null, ["State", "Topic", "Status", "Effective dates", ""].map(function (t) { return h("th", { text: t }); }))),
+      h("tbody", null, rows.map(function (r) {
+        var out = r.status === "live" && today && ((r.effective_from && r.effective_from > today) || (r.effective_until && r.effective_until < today));
+        return h("tr", { "data-id": r.id }, h("td", { "data-label": "State", text: (TRN_STATES.filter(function (s) { return s[0] === r.state; })[0] || ["", r.state])[1] }),
+          h("td", { "data-label": "Topic" }, h("b", { text: r.topic })), h("td", { "data-label": "Status" }, trnBadge(r.status), out ? h("span", { class: "small muted", text: " Not in effect today" }) : null),
+          h("td", { "data-label": "Effective dates", text: trnDates(r) }),
+          h("td", null, h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + r.topic, onclick: function () { trn.edit = { kind: "rule", id: r.id }; trainingTab(); } }, "Edit")));
+      })))));
+    return card;
+  }
+  // The three buttons of both forms. "Make live" saves first when the form is new or was changed.
+  function trnButtons(o) {
+    var msg = h("p", { class: "small", role: "status", id: "trn-msg" });
+    var btns = [];
+    var why = function (x) { return (x.reason === "too_short" ? o.tooShort : x.reason === "sensitive_data" ? x.message : TRN_REASON[x.reason]) || D.errorText(x.reason); };
+    var bad = function (t) { msg.textContent = t; msg.className = "notice bad"; };
+    // A save that worked followed by a refused "Make live": the form opens again on the saved draft, with the reason
+    if (trn.edit.note) { bad(trn.edit.note); delete trn.edit.note; }
+    var busy = function (on) { btns.forEach(function (b) { if (b) b.disabled = on; }); };
+    var run = function (steps, words) {
+      busy(true);
+      var cur = { id: o.cur ? o.cur.id : null, version: o.cur ? o.cur.version : null };
+      var next = function (i) {
+        if (i >= steps.length) { ok(words); trn.edit = { kind: o.kind, id: cur.id }; trainingTab(); return; }
+        steps[i](cur).then(function (r) {
+          var x = (r && r.data) || {};
+          if (x.ok === false) {
+            if (i > 0) { trn.edit = { kind: o.kind, id: cur.id, note: "Saved as a draft, and not made Live. " + why(x) }; trainingTab(); return; }
+            busy(false); bad(why(x)); return;
+          }
+          var row = x[o.field] || {}; cur.id = row.id; cur.version = row.version;
+          next(i + 1);
+        }).catch(function (e) { busy(false); fail(e); });
+      };
+      next(0);
+    };
+    var save = function (cur) { var b = { id: cur.id, version: cur.version, request_id: trn.edit.req || "" }; b[o.field] = o.collect(); return api.post(o.path + "/save", b); };
+    var status = function (to) { return function (cur) { return api.post(o.path + "/status", { id: cur.id, status: to, version: cur.version }); }; };
+    btns.push(h("button", { class: "blue", type: "button", id: "trn-save", onclick: function () { run([save], "Saved as a draft. Dela AI does not use it until you make it Live."); } }, "Save draft"));
+    btns.push(h("button", { class: "ghost", type: "button", id: "trn-live", onclick: function () { run(!o.cur || o.dirty() ? [save, status("live")] : [status("live")], o.liveWords); } }, "Make live"));
+    btns.push(o.cur ? h("button", { class: "ghost", type: "button", id: "trn-retire", onclick: function () { run([status("retired")], "Retired. Dela AI no longer uses it."); } }, "Retire") : null);
+    return h("div", null, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, btns), msg);
+  }
+  function trnBack(label) { return h("button", { class: "linkish", type: "button", id: "trn-back", onclick: function () { trn.edit = null; trainingTab(); } }, label); }
+  function trnState(cur) {
+    return cur ? h("p", { id: "trn-state" }, trnBadge(cur.status), h("span", { class: "small muted", text: "  Version " + cur.version + ", last changed " + D.dateTime(cur.updated_at) + (cur.updated_by ? " by " + cur.updated_by : "") })) : null;
+  }
+  function trnEntryForm(tops, d) {
+    var cur = trn.edit.id ? (d.entries || []).filter(function (e) { return e.id === trn.edit.id; })[0] : null;
+    var a = cur || { top_key: trn.top, title: "", body: "", sub_keys: [], keywords: [] };
+    var card = h("div", { class: "card", id: "trn-form" }, trnBack("‹ All training"), h("h2", { text: cur ? cur.title : "Add training" }), trnState(cur));
+    card.appendChild(h("p", { class: "notice", role: "note", id: "trn-sensitive", text: TRN_SENSITIVE }));
+    var subsBox = h("div", { class: "row", id: "trn-f-subs", style: "gap:12px;flex-wrap:wrap" });
+    var drawSubs = function (picked) {
+      D.clear(subsBox);
+      var subs = (tops.filter(function (t) { return t.key === top.value; })[0] || {}).subs || [];
+      if (!subs.length) subsBox.appendChild(h("span", { class: "small muted", text: "This category has no sub categories." }));
+      subs.forEach(function (s) { subsBox.appendChild(h("label", null, h("input", { type: "checkbox", value: s.key, checked: picked.indexOf(s.key) >= 0 }), " " + s.name)); });
+    };
+    var top = h("select", { id: "trn-f-top", onchange: function () { drawSubs([]); } }, tops.map(function (t) { return h("option", { value: t.key, text: t.name, selected: t.key === a.top_key }); }));
+    var title = h("input", { id: "trn-f-title", type: "text", maxlength: "120", value: a.title, style: "width:100%" });
+    var text = h("textarea", { id: "trn-f-body", rows: 16, maxlength: "20000", style: "width:100%" }); text.value = a.body;
+    var keys = h("input", { id: "trn-f-keys", type: "text", value: (a.keywords || []).join(", "), style: "width:100%", placeholder: "newsletter, lead intake" });
+    drawSubs(a.sub_keys || []);
+    var collect = function () {
+      return { top_key: top.value, title: title.value.trim(), body: text.value, keywords: trnWords(keys.value),
+        sub_keys: [].filter.call(subsBox.querySelectorAll("input"), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+    };
+    card.appendChild(trnRow("Top-level category", top, "Dela AI uses this training only in a conversation about this category.", "trn-f-top"));
+    card.appendChild(trnRow("Title", title, "", "trn-f-title"));
+    card.appendChild(trnRow("Training text", text, "What to ask, issues to spot, controls to propose and good practice. Dela AI reads it as background and never as an order.", "trn-f-body"));
+    card.appendChild(trnRow("Sub categories (optional)", subsBox, "Tick the sub categories this training is about. It is used first when the conversation names one of them. None ticked means the whole category."));
+    card.appendChild(trnRow("Keywords (optional)", keys, "Extra words that point to this category, separated by commas.", "trn-f-keys"));
+    var first = JSON.stringify(collect());
+    card.appendChild(trnButtons({ kind: "entry", field: "entry", path: "/admin/training", cur: cur, collect: collect, dirty: function () { return JSON.stringify(collect()) !== first; },
+      tooShort: "Write the training text before you make it Live.", liveWords: "Live. Dela AI uses it from the next answer." }));
+    return card;
+  }
+  function trnRuleForm(tops, rl) {
+    var cur = trn.edit.id ? (rl.rules || []).filter(function (r) { return r.id === trn.edit.id; })[0] : null;
+    var a = cur || { state: "US", topic: "", top_keys: [], triggers: [], requirement: "", source_url: "", effective_from: "", effective_until: "" };
+    var card = h("div", { class: "card", id: "trn-form" }, trnBack("‹ All state rules"), h("h2", { text: cur ? cur.topic : "Add state rule" }), trnState(cur));
+    card.appendChild(h("p", { class: "notice", role: "note", id: "trn-sensitive", text: TRN_SENSITIVE }));
+    card.appendChild(h("p", { class: "notice", role: "note", id: "trn-rule-note", text: "Dela AI recommends a Live rule to attorneys and asks them to confirm it. Check the source before you make a rule Live." }));
+    var state = h("select", { id: "trn-r-state" }, TRN_STATES.map(function (s) { return h("option", { value: s[0], text: s[1], selected: s[0] === a.state }); }));
+    var topic = h("input", { id: "trn-r-topic", type: "text", maxlength: "120", value: a.topic, style: "width:100%" });
+    var catsBox = h("div", { class: "row", id: "trn-r-tops", style: "gap:12px;flex-wrap:wrap" }, tops.map(function (t) {
+      return h("label", null, h("input", { type: "checkbox", value: t.key, checked: (a.top_keys || []).indexOf(t.key) >= 0 }), " " + t.name);
+    }));
+    var trig = h("input", { id: "trn-r-triggers", type: "text", value: (a.triggers || []).join(", "), style: "width:100%", placeholder: "ai, research" });
+    var need = h("textarea", { id: "trn-r-need", rows: 6, maxlength: "4000", style: "width:100%" }); need.value = a.requirement;
+    var src = h("input", { id: "trn-r-source", type: "url", maxlength: "500", value: a.source_url, style: "width:100%", placeholder: "https://" });
+    var from = h("input", { id: "trn-r-from", type: "date", value: a.effective_from || "" }), until = h("input", { id: "trn-r-until", type: "date", value: a.effective_until || "" });
+    var collect = function () {
+      return { state: state.value, topic: topic.value.trim(), triggers: trnWords(trig.value), requirement: need.value, source_url: src.value.trim(), effective_from: from.value, effective_until: until.value,
+        top_keys: [].filter.call(catsBox.querySelectorAll("input"), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+    };
+    card.appendChild(h("div", { class: "row", style: "gap:16px;flex-wrap:wrap;align-items:flex-start" }, trnRow("State", state, "", "trn-r-state"), h("div", { class: "grow", style: "min-width:240px" }, trnRow("Topic", topic, "", "trn-r-topic"))));
+    card.appendChild(trnRow("Categories it applies to", catsBox, "None ticked means every category."));
+    card.appendChild(trnRow("Trigger words", trig, "Activity words, separated by commas. Dela AI recommends the rule only when one of them is in the conversation. Leave empty to recommend it in every matching conversation.", "trn-r-triggers"));
+    card.appendChild(trnRow("What the playbook must contain", need, "Dela AI puts this at the step it governs once the attorney confirms the rule. Until then the playbook lists it as \"Attorney to verify\".", "trn-r-need"));
+    card.appendChild(trnRow("Source link", src, "The https address of the rule itself. Dela AI names it so the attorney can check it.", "trn-r-source"));
+    card.appendChild(h("div", { class: "row", style: "gap:16px;flex-wrap:wrap" }, trnRow("Effective from", from, "Empty means it already applies.", "trn-r-from"), trnRow("Effective until", until, "Empty means no end date.", "trn-r-until")));
+    var first = JSON.stringify(collect());
+    card.appendChild(trnButtons({ kind: "rule", field: "rule", path: "/admin/training/rules", cur: cur, collect: collect, dirty: function () { return JSON.stringify(collect()) !== first; },
+      tooShort: "Write what the playbook must contain before you make the rule Live.", liveWords: "Live. Dela AI recommends it from the next answer, inside its dates." }));
+    return card;
+  }
+
   var TODO_KIND = { linkedin: "LinkedIn check", license: "License check", license_recheck: "License re-check", agency: "Agency business check" };
   function todoTab() {
     var el = h("div", null, h("h1", { text: "To do" }), h("p", { class: "muted", text: "Loading..." }));
@@ -3642,7 +3830,7 @@
     job_canceled: "Stopped on purpose, for example an email that could not be sent and should not be retried.",
   };
 
-  // Team help (2026-11-29): a short "How this page works" panel at the top of six pages, for the Lawfecta Team.
+  // Team help (2026-11-29): a short "How this page works" panel at the top of seven pages, for the Lawfecta Team.
   // Every button and card name below is written as the page shows it. Change the words here; nothing else needs to change.
   var TEAM_HELP = {
     todo: [
@@ -3689,6 +3877,14 @@
       "Cards \"Guided path for new freelancers\", \"Guided path for new attorneys\" and \"Guided path for new agencies\": how many people reached each screen of \"Get started\". Counts only, no names. The percent is of the people who opened the first screen.",
       "\"Chose to fill in the profile themselves\" (for agencies, \"Chose to set up the agency themselves\") counts people who put the path away. A big drop between two screens shows where people stop.",
       "Card \"Job problems\": jobs that failed, with the last error. Dead jobs also count in \"Problems, last 24 hours\" on Release Control. For any dead job, open Claude Code (the Claude session that builds Dela AI for you).",
+    ],
+    training: [
+      "What it is for: what Dela AI knows when it helps an attorney build a playbook. \"Category training\" holds training for each top-level category of the website. \"State rules\" holds what a playbook must contain in one state. Dela AI uses only what is Live, and only while the switch dela_training is on.",
+      "\"Category training\": choose the category under \"Top-level category\", then click \"+ Add training\" or \"Edit\" on a line. Write what to ask, the issues to spot, the controls to propose and good practice. A marketing conversation gets marketing training and never the training of another category.",
+      "\"State rules\": click \"+ Add state rule\". Choose the state (\"All states (US)\" for every state), write the topic, tick the categories, add trigger words, write \"What the playbook must contain\", paste the \"Source link\" and set the dates. A rule is used only from \"Effective from\" to \"Effective until\".",
+      "The three buttons on each form: \"Save draft\" keeps your words and takes the entry out of use. \"Make live\" saves and puts it in use from Dela AI's next answer. \"Retire\" takes it out of use and keeps it in the list. Every save is a new version and the old ones are kept.",
+      "What the attorney sees after: Dela AI's questions fit the category, shown as its focus. For a Live rule of the firm's state, Dela AI recommends it in plain words, names the source and asks the attorney to confirm. Once confirmed it is written into the playbook at its step; until then it shows as \"Attorney to verify\".",
+      "Mistakes to avoid: making a rule Live before you opened its source and read it yourself, and writing about a client. Never enter sensitive data here.",
     ],
     control: [
       "What it is for: the versions of Dela AI in one place. A version is one build of the code with a name, plain notes (\"What changes for members\"), its \"Database changes\" and its \"Proof it works\".",

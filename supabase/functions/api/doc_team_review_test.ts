@@ -68,6 +68,15 @@ Deno.test("the owner alone is one reviewer; a Commenter or a Viewer does not add
   assertEquals(await reviewers(owner), 1, "someone who was removed no longer counts");
 });
 
+Deno.test("a guest of the Library who is an Editor or an Administrator counts as a reviewer", async () => {
+  for (const r of ["editor", "administrator"]) {
+    await pool.query("insert into library_roles (org_id, person_id, role, guest, added_by) values ($1, $2, $3, true, $4) on conflict (org_id, person_id) do update set role = excluded.role, guest = true, removed_at = null", [org, mate.id, r, owner.id]);
+    assertEquals(await reviewers(owner), 2, "a guest " + r + " can read and change or approve a draft, so the Library has two reviewers");
+  }
+  await role(null);
+  assertEquals(await reviewers(owner), 1, "and none once the guest is removed");
+});
+
 Deno.test("only a count is given, and only to someone with a role in the Library", async () => {
   await role("editor");
   const r = await get("/playbooks/get?id=" + pb, owner.token);

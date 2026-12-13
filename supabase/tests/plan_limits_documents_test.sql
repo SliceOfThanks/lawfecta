@@ -4,7 +4,7 @@
 -- Here: the numbers, price and fee after it; a second run changes nothing; a draft stops it; and what a limit of 0
 -- does end to end (a clean refusal, never "no cap"), the repeat download rule, and documents over the saved limit.
 \set ON_ERROR_STOP 1
-\set mig `cat supabase/migrations/0360_plan_limits_documents_exports.sql`
+\set mig `cat supabase/migrations/0430_plan_limits_documents_exports.sql`
 select set_config('t123.mig', :'mig', false);
 
 create or replace function t_ok(p boolean, p_msg text) returns void language plpgsql as $$

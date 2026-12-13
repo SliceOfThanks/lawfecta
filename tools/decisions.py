@@ -212,7 +212,7 @@ def build_sql(c):
                 elif v is None:
                     vals.append(f"({q(l['key'])}, true, null)")
                 else:
-                    vals.append(f"({q(l['key'])}, {'true' if v > 0 else 'false'}, {v})")
+                    vals.append(f"({q(l['key'])}, {'true' if v > 0 or l.get('zero_stays_on') else 'false'}, {v})")
             L.append("insert into plan_features (plan_version_id, feature_key, enabled, quota_limit) select v.id, x.k, x.e, x.l from v, (values "
                      + ", ".join(vals) + ") as x(k, e, l);")
     L.append("update plan_versions set status = 'approved', effective_from = now() where version = 1 and status = 'draft';")
