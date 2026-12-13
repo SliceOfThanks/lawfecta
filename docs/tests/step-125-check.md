@@ -1,11 +1,11 @@
 You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check covers one release, step 125: the chat "Ask Dela AI" beside a document in the Library. It covers the page width, the folded "Stage info" button under each stage, optional menu paths, a draft that changes several parts at once, a menu path typed in the chat, pictures in the chat, the free questions line, and mistakes and misuse.
 
-Run this check alone. While it runs, nobody else uses www.lawfecta.co with the owner account, in any other tab or browser.
+Run this check alone. While it runs, nobody else uses www.lawfecta.co with the test attorney account, in any other tab or browser.
 
 Login (I log in for you; ask me when the group starts):
-- the owner: stacey@lawfecta.com
+- the test attorney: stacey+test-attorney@lawfecta.com
 
-What was prepared: a copy of the workflow "New lead intake and consult booking" is in the owner's Attorney Library, made only for this check. It has 7 stages. Stage 6 ("Confirmation") sends the confirmation email from Helpwise.io and has no real menu path. Stage 7 ("Quality check") names three systems and has no real menu path. You may change this copy freely: it is not used for anything else. Its link is in step 2.
+What was prepared: nothing was copied. The check uses the test attorney's own workflow "New lead intake and consult booking" in its Attorney Library (the one the owner was editing on 2026-12-13). It has 7 stages. Stage 6 ("Confirmation") sends the confirmation email from Helpwise.io and has no real menu path. Stage 7 ("Quality check") names three systems and has no real menu path. Its link is in step 2. Step 8 adds a draft and then undoes it, so that part ends as it started. Step 10 adds the Helpwise path to Stage 6 and keeps it: that is the change the attorney asked for. Never click "Approve" on this document.
 
 Made-up details for this check (never type anything else): the client "Maria Example", phone 555-0100, case 24-CV-0001.
 
@@ -31,14 +31,14 @@ HOW TO WORK (read this first; it saves time and credits)
 9. Never type real client information. Use only the made-up details in the steps.
 10. Report one line per step: the step number, PASS or FAIL, and a few words. Add a screenshot only to FAIL lines. At the end, list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Then put the whole report (every step line, the FAIL list and the notes) in a plain text file named Dela-AI-test-report.txt and give me a link to download it.
 
-GROUP 1: THE OWNER, IN THE ATTORNEY WORKSPACE
-Log in as the owner (stacey@lawfecta.com). Ask me to log in.
+GROUP 1: THE TEST ATTORNEY
+Log in as the test attorney (stacey+test-attorney@lawfecta.com). Ask me to log in.
 
 1. Go to: https://www.lawfecta.co/dela?tab=library
    Find: the left menu. If it has no line "Library", look at the light bar across the top of the page: to the left of the "Inbox" button are two small buttons side by side, "Attorney" and "Freelancer". Click "Attorney" and wait until the page has changed, then go to the link above again.
    Expect: a page with the heading "Library".
 
-2. Go to: https://www.lawfecta.co/dela?tab=library&pb=PB_LEAD_INTAKE
+2. Go to: https://www.lawfecta.co/dela?tab=library&pb=650c5d3d-c04a-453d-ac98-b1fcb5f72d36
    Find: the white box at the very top of the page.
    Expect: the workflow "New lead intake and consult booking" opens, with the label "Draft".
    Do: if the browser window is narrower than about 1300 pixels, make it as wide as your screen allows. Write down the window's width if you can see it.
