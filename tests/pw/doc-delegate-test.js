@@ -336,6 +336,8 @@ const tabState = (page) => inShadow(page, (r) => {
     console.log("\nAll " + passed + " checks passed.");
   } finally {
     for (const b of before) await sql("update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; select 1");
+    // The agency made for this test must not stay an agency: the agency test that runs later expects exactly one
+    await sql("update organizations set kind = 'firm' where kind = 'agency' and owner_person_id = (select id from people where bd_member_id = 4493); select 1").catch(() => {});
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
