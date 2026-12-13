@@ -119,9 +119,8 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     // ---------- 1. Someone who reads only: the stage line and every tab, with nothing that changes the document ----------
     const CHANGE_WORDS = /^(Send for review|Approve|Approve this document|Delegate|Post a Flex Gig|Post as a Flex Gig|Save|Save and review|Run review|Run review again|Fix|Fix this|Add to playbook|Undo|Start a new draft|Edit)$/i; // asking Dela AI a question ("Send" in the chat) changes no document
     const CHANGE_IDS = ["ew-go-send", "ew-go-approve", "ew-go-delegate", "qc-send", "qc-approve", "qc-gig", "rv-run", "rv-run-top", "rv-auto", "dp-save", "dp-new-draft"];
-    // F7: "Post a Flex Gig" moved from the header into the banner (#dp-open-delegate). It opens the "Delegate" tab, which
-    // this loop opens too and checks for anything that changes the document.
-    const changers = (c) => c.bar.concat(c.ask).filter((x) => x.id !== "dp-open-delegate" && (CHANGE_IDS.includes(x.id) || CHANGE_WORDS.test(x.text))).map((x) => x.id || x.text);
+    // "Post a Flex Gig" in the banner (#dp-open-delegate) is for someone who may hand the document off: a reader has none
+    const changers = (c) => c.bar.concat(c.ask).filter((x) => x.id === "dp-open-delegate" || CHANGE_IDS.includes(x.id) || CHANGE_WORDS.test(x.text)).map((x) => x.id || x.text);
     for (const [pb, name, say, marked] of [[DRAFT, "a draft", "This document is being written. It is not approved yet.", "Build [now]"], [REVIEW, "a document in review", "Waiting for the author or the administrator to read it.", "Team review [now]"], [DONE, "an approved document", "Approved. Version 1 is the one in use.", "Delegate [now]"]]) {
       await reopen(READER, pb);
       const before = await state(pb);

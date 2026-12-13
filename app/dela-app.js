@@ -22123,7 +22123,8 @@
     var dg = ewDelegateOn(P, d) ? item("Post a Flex Gig", function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().ask = true; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); })
       : item("Delegate", function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); var pn = libEl.querySelector("#dp-panel"); if (pn && s.panel) pn.scrollIntoView({ block: phone ? "start" : "nearest" }); }, s.panel === "delegate");
     dg.id = "ew-more-delegate";
-    menu.insertBefore(dg, menu.firstChild);
+    // Only someone who may hand the document off (an Editor or an Administrator) gets the line; the server refuses the rest
+    if (!ewDelegateOn(P, d) || can(3)) menu.insertBefore(dg, menu.firstChild);
     // Step 119h: on a phone the header is two short rows. Row 1: back, the title on one line, "Save" or "Edit",
     // "More options" (which also holds "Post a Flex Gig"). Row 2: the status, the save state and the area.
     if (phone) {
@@ -22308,7 +22309,7 @@
       save: edit ? h("button", { class: "ghost small", type: "button", id: "dp-save", onclick: function () { if (!dpDirty()) { D.toast(app, "Everything is saved."); return; } dpCommit("").then(function () { openPlaybook(P.id, "read"); }).catch(pbFail); } }, "Save") : null,
       // Plan section P: with the editor workspace on, the attorney side's button reads "Post a Flex Gig" and opens the
       // "Delegate" tab of Ask Dela AI. Otherwise it opens the Delegate panel, as before.
-      delegate: ew && ewDelegateOn(P, d) ? h("button", { class: "ghost small", type: "button", id: "dp-open-delegate", onclick: function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().ask = true; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); } }, "Post a Flex Gig")
+      delegate: ew && ewDelegateOn(P, d) ? !can(3) ? null : h("button", { class: "ghost small", type: "button", id: "dp-open-delegate", onclick: function () { if (lib.view !== "read") dpThen(function () { lib.view = "read"; ewState().tab = "delegate"; ewState().ask = true; ewState().drawer = "ask"; drawDocument(); }); else ewDelegateGo(); } }, "Post a Flex Gig")
         : h("button", { class: "ghost small" + (s.panel === "delegate" ? " on" : ""), type: "button", id: "dp-open-delegate", "aria-expanded": s.panel === "delegate" ? "true" : "false", onclick: function () { s.panel = s.panel === "delegate" ? "" : "delegate"; dpRedraw(); } }, "Delegate") };
     // F7: "Post a Flex Gig" (or "Delegate") sits in the banner under the header, and is a line of "More options"
     lib.ewDg = ew ? top.delegate : null;
