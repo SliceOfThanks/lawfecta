@@ -715,6 +715,15 @@
           "source": "C-11"
         },
         {
+          "key": "gig.milestones.max",
+          "label": "Most milestones in one Flex Gig's plan",
+          "value": 8,
+          "unit": "milestones",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Milestones past this number are not saved on a gig. The milestones suggested from a document's steps are joined so they fit."
+        },
+        {
           "key": "gig.multiple_hires_default",
           "label": "Allow more than one hire per gig by default",
           "value": false,
@@ -2100,6 +2109,51 @@
           "status": "R",
           "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
           "note": "The numbers of months offered for a document's time rules. \"No reminder\" is always offered. A value that is not on this list is not saved."
+        },
+        {
+          "key": "documents.roles.max",
+          "label": "Most roles in one document",
+          "value": 20,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A document that already holds this many roles takes no more: the role picker says so and asks to remove one first."
+        },
+        {
+          "key": "documents.roles.name_max_chars",
+          "label": "Longest name of a role",
+          "value": 60,
+          "unit": "characters",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "A longer name is cut to this length when it is typed or saved, in a document and in the firm profile."
+        },
+        {
+          "key": "documents.firm_roles.max",
+          "label": "Most roles in a firm profile",
+          "value": 30,
+          "unit": "roles",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "When the firm profile already holds this many roles, \"Save this role for the firm\" is refused with a plain line that names the number. Saving the firm profile keeps the first roles up to this number."
+        },
+        {
+          "key": "documents.time_rules.max",
+          "label": "Most time rules in one document",
+          "value": 30,
+          "unit": "time rules",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Time rules past this number are not saved."
+        },
+        {
+          "key": "documents.triggers.max",
+          "label": "Most triggers in one document",
+          "value": 20,
+          "unit": "triggers",
+          "status": "R",
+          "source": "Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had",
+          "note": "Triggers past this number are not saved."
         },
         {
           "key": "documents.role_titles",

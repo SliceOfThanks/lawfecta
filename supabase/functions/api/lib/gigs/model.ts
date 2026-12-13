@@ -22,8 +22,9 @@ export function normalizePublic(raw: unknown): GigPublic {
   };
 }
 
-export function normalizeMilestones(raw: unknown): Milestone[] {
-  return (Array.isArray(raw) ? raw : []).slice(0, 8).map((x) => {
+// max: the most milestones a gig's plan holds, the setting gig.milestones.max (the api reads it and passes it in)
+export function normalizeMilestones(raw: unknown, max: number): Milestone[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, Math.max(0, Math.floor(max) || 0)).map((x) => {
     const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
     const pct = typeof o.share_pct === "number" && o.share_pct >= 0 && o.share_pct <= 100 ? Math.round(o.share_pct) : null;
     return { title: s(o.title, 120), due: /^\d{4}-\d{2}-\d{2}$/.test(String(o.due ?? "")) ? String(o.due) : "", share_pct: pct };

@@ -52,7 +52,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
-  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, type GigMilestoneIdea } from "./lib/documents/model.ts";
+  carryPeople, docRefs, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
@@ -82,7 +82,10 @@ export type Deps = {
 };
 
 type Session = { session_id: string; person_id: string; side: string | null; staff: string[]; bd_member_id: number };
-type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string };
+type Ctx = { req: Request; deps: Deps; body: Record<string, unknown>; url: URL; ip: string; limits?: Limits };
+// The limits that are settings and were once numbers in code (migration 0342): read once at the start of each
+// request. null: the setting is missing or is not a whole number above zero, and nothing is guessed in its place.
+type Limits = { roles: number | null; role_chars: number | null; firm_roles: number | null; time_rules: number | null; triggers: number | null; gig_milestones: number | null };
 
 class HttpError extends Error {
   constructor(public status: number, public code: string) { super(code); }
@@ -454,6 +457,23 @@ function aiReady(deps: Deps) {
 }
 
 const f = (ctx: Ctx) => limited(ctx.deps.fetch ?? fetch);
+
+// Reads the limits for this request and hands the document model its own (lib/documents/model.ts cuts roles, role
+// names, time rules and triggers at them). One database read; a failed read leaves every limit unknown.
+async function loadLimits(ctx: Ctx): Promise<Limits> {
+  const r = await Promise.resolve().then(() => ctx.deps.rpc("dela_doc_limits", {})).catch(() => null) as Record<string, unknown> | null;
+  const n = (k: string) => { const v = r && typeof r === "object" ? r[k] : null; return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null; };
+  const l: Limits = { roles: n("roles"), role_chars: n("role_chars"), firm_roles: n("firm_roles"), time_rules: n("time_rules"), triggers: n("triggers"), gig_milestones: n("gig_milestones") };
+  setDocLimits(l);
+  ctx.limits = l;
+  return l;
+}
+// A limit a route cannot work without: a missing setting stops the request with a plain reason, never with a guess
+function limit(ctx: Ctx, k: keyof Limits): number {
+  const v = ctx.limits?.[k];
+  if (!v) { console.error("limit not set", k); throw new HttpError(503, "limit_not_set"); }
+  return v;
+}
 
 async function setting(ctx: Ctx, key: string, dflt: string) {
   return await rpc<string>(ctx, "dela_setting_text", { p_key: key, p_default: dflt });
@@ -1773,7 +1793,7 @@ async function gigChecklistSuggest(ctx: Ctx) {
     if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id }).catch(() => false)) return json(ctx, { ok: false, reason: "ai_off" });
     const credits = await checklistMilestoneCredits(ctx);
     if (credits === null) return json(ctx, { ok: false, reason: "ai_not_set_up" });
-    const max = normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length;
+    const max = limit(ctx, "gig_milestones");
     const ai = await runAi(ctx, s, `ckmilestones:${gig}:${requestId}`, CK_MILESTONE_SYSTEM, [{ role: "user", content: ckMilestonePrompt(items) }], credits, true,
       (t) => groupMilestones(readJson(t), items, max) !== null);
     if (!ai.ok) return json(ctx, ai);
@@ -1876,6 +1896,8 @@ async function pbGet(ctx: Ctx) {
     const inside = team?.team === true && await docInsideFirm(ctx, s.person_id, s.side, org);
     r.people = { team: inside, members: inside ? team!.members : [] };
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
+    // The role limits from Settings, for the Roles pills (the screen never types its own number)
+    r.max_roles = ctx.limits?.roles ?? null; r.max_role_chars = ctx.limits?.role_chars ?? null;
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
     r.check = checkDoc(body, cc);
@@ -2790,7 +2812,7 @@ async function docMemberList(ctx: Ctx) {
 // is checked in the database when it runs. Roles are job titles: the sensitive data check reads the name.
 async function docFirmRoleAdd(ctx: Ctx) {
   const s = await client(ctx);
-  const name = str(ctx.body.name, 60).replace(/\s+/g, " ").trim();
+  const name = str(ctx.body.name, limit(ctx, "role_chars")).replace(/\s+/g, " ").trim();
   if (!name) return json(ctx, { ok: false, reason: "name_needed" });
   const warn = await sensitive(ctx, s, name, "ai");
   if (warn) return json(ctx, warn);
@@ -2816,7 +2838,7 @@ async function docRoleCategories(ctx: Ctx) {
   const parents = new Set(all.filter((x) => x[2]).map((x) => String(x[2])));
   const subs = all.filter((x) => !x[2] && (parents.has(String(x[0])) || typeof titles[x[3]] === "string"));
   const tops = ((r?.tops ?? []) as Array<[string, string]>).map(([key, name]) => ({ key, name, title: title(name), subs: subs.filter((x) => x[1] === key).map((x) => ({ key: x[0], name: x[3], title: title(x[3]) })) }));
-  return json(ctx, { ok: true, empty: !tops.length, synced_at: r?.synced_at ?? null, max_roles: ROLES_CEILING.roles, tops });
+  return json(ctx, { ok: true, empty: !tops.length, synced_at: r?.synced_at ?? null, max_roles: ctx.limits?.roles ?? null, max_role_chars: ctx.limits?.role_chars ?? null, tops });
 }
 
 async function docCtx(ctx: Ctx, firm: DocFirm, body?: DocBody | null, org?: string | null, person?: string | null): Promise<CheckContext> {
@@ -3032,7 +3054,7 @@ async function docFirmSave(ctx: Ctx) {
   const s = await client(ctx);
   const systems: Record<string, string[]> = {};
   for (const [k] of SYSTEM_GROUPS) systems[k] = (Array.isArray((ctx.body.systems as any)?.[k]) ? (ctx.body.systems as any)[k] : []).map((x: unknown) => str(x, 80).trim()).filter(Boolean).slice(0, 10);
-  const roles = (Array.isArray(ctx.body.roles) ? ctx.body.roles : []).slice(0, 30).map((x: any) => ({ name: str(x?.name, 60).trim(), kind: str(x?.kind, 20), person_id: uuid(x?.person_id) ?? "", email: str(x?.email, 200).trim() }));
+  const roles = (Array.isArray(ctx.body.roles) ? ctx.body.roles : []).slice(0, limit(ctx, "firm_roles")).map((x: any) => ({ name: str(x?.name, limit(ctx, "role_chars")).trim(), kind: str(x?.kind, 20), person_id: uuid(x?.person_id) ?? "", email: str(x?.email, 200).trim() }));
   const text = [str(ctx.body.jurisdictions, 500), ...roles.map((r: any) => r.name), ...Object.values(systems).flat()].join("\n");
   const warn = (await sensitive(ctx, s, text, "ai"));
   if (warn) return json(ctx, warn);
@@ -5194,7 +5216,7 @@ async function gigDraft(ctx: Ctx) {
     const part = gigPart(db, chosen);
     if (!part.ok) return json(ctx, { ok: false, reason: part.reason });
     handoff = part;
-    ideas = gigMilestoneIdeas(db, part.nos, normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length);
+    ideas = gigMilestoneIdeas(db, part.nos, limit(ctx, "gig_milestones"));
     roleCats = [...new Set(part.steps.flatMap(stepDoers).map((r) => db.role_categories[r]?.sub ?? "").filter(Boolean))];
     handoffPre = gigPrereqs(db, part.whole ? null : part.nos).map((x) => ({ no: x.no, label: x.label }));
     const gc = checkDoc(db, await docCtx(ctx, await docFirm(ctx, s), db, cur.playbook.org_id));
@@ -5235,7 +5257,7 @@ async function gigDraft(ctx: Ctx) {
   // Plan section P: suggested milestones carry titles only (no price, no share, no date)
   const suggest = ctx.body.suggest_milestones === true && ideas.length > 0;
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_create", { p_person: s.person_id, p: { playbook_id: pbId, request_id: requestId, public: pub,
-    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title }))) : [],
+    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), limit(ctx, "gig_milestones")) : [],
     kind: ctx.body.kind === "monthly" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "recurring_engagements", p_person: s.person_id }) ? "monthly" : "one_off" } });
   // Steps 56 and 57: keep the chosen steps, and start the list of what the freelancer needs from "Before you start"
   if (r?.ok && !r.duplicate && handoffOn && handoff) {
@@ -5489,7 +5511,7 @@ async function gigSave(ctx: Ctx) {
   if (warn) return json(ctx, warn);
   // Milestones change only when they are sent, so a budget edit never wipes them
   const p: Record<string, unknown> = { public: pub };
-  if (Array.isArray(ctx.body.milestones)) p.milestones = normalizeMilestones(ctx.body.milestones);
+  if (Array.isArray(ctx.body.milestones)) p.milestones = normalizeMilestones(ctx.body.milestones, limit(ctx, "gig_milestones"));
   const min = toCents(ctx.body.budget_min), max = toCents(ctx.body.budget_max);
   if (min !== null) p.budget_min_cents = min;
   if (max !== null) p.budget_max_cents = max;
@@ -5606,7 +5628,7 @@ async function gigGet(ctx: Ctx) {
       r.gig_part = { steps: part.steps.length, of: db.steps.length, checkpoints: part.checkpoints.length, images: part.images, nos: part.nos, eligible: part.eligible, whole: part.whole,
         prereqs: gigPrereqs(db, part.whole ? null : part.nos).map((x) => ({ no: x.no, text: x.text })) };
       // Plan section P: what "done" looks like for each suggested milestone, while the gig is a draft
-      if (r.gig?.status === "draft" && part.ok) r.milestone_ideas = gigMilestoneIdeas(db, part.nos, normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length);
+      if (r.gig?.status === "draft" && part.ok) r.milestone_ideas = gigMilestoneIdeas(db, part.nos, limit(ctx, "gig_milestones"));
       // Step 58: the very object a freelancer gets, so the attorney's preview cannot drift from it
       r.preview = gigDocView(db, part);
     }
@@ -10888,6 +10910,10 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
     }
     const ctx: Ctx = { req, deps, body, url, ip };
     const key = `${req.method} ${path}`;
+    // The limits kept in Settings (roles, role names, time rules, triggers, firm roles, milestones). A document is
+    // not saved while one of the document limits is missing: saving would keep more than the Team allows.
+    const lim = await loadLimits(ctx);
+    if (EDIT_ROUTES.has(key) && !(lim.roles && lim.role_chars && lim.time_rules && lim.triggers)) return json(ctx, { ok: false, reason: "limit_not_set" });
     // Read-only documents after a downgrade (step 9b): edits stop; viewing, exporting, assigning, archiving and
     // deleting still work. The check runs only while usage_limits_enforced is on (inside dela_pb_locked).
     if (EDIT_ROUTES.has(key) && uuid(body.id) && await rpc<boolean>(ctx, "dela_pb_locked", { p_pb: uuid(body.id) })) return json(ctx, { ok: false, reason: "document_read_only" });

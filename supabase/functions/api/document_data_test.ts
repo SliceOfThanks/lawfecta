@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import "../../../tests/lib/doc_limits.ts"; // the limits from the Decision Sheet, for the checks that read the model alone
 import { blocks, carryPeople, checkDoc, docRefs, docToCsv, docToDocx, docToHtml, docToMarkdown, gigPart, keepSources, normalizeDoc, peopleIn, removeRole, renameRole, roleUses, rolesOnly, sameDoc, stepPoints,
   syncOldFields, timeRuleSentence, triggerSentence, withoutMirrors, type CheckContext, type DocBody, type DocMeta } from "./lib/documents/model.ts";
 import { buildPacket } from "./lib/documents/reviewer.ts";
