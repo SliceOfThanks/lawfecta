@@ -52,7 +52,7 @@ import { keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, TABLE_MAX_ROWS, w
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
-  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, type GigMilestoneIdea } from "./lib/documents/model.ts";
+  carryPeople, docRefs, withoutMirrors, ROLES_CEILING, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, DOC_GUIDE_SYSTEM, draftCard, draftProblem, FIXED_CHOICES, focusPrompt, focusTarget, GUIDE_WRITE_NOW, isVague, partAfter, partNow, patchLabel, pickedSection, readFocus, readGuide,
@@ -5560,10 +5560,36 @@ async function gigStepNos(ctx: Ctx, gigId: string): Promise<number[] | null> {
   const v = await rpc<number[] | null>(ctx, "dela_gig_step_nos", { p_gig: gigId }).catch(() => null);
   return Array.isArray(v) && v.length ? v : null;
 }
-function gigDocView(db: DocBody, part: GigPart) {
+// Plan sections W and X: the related documents and links a hand-off shows. A link never grants access: a document of
+// the Library can be opened only when the firm attached it to the gig ("Reference documents", gig_references), and
+// then it opens as that reference. One that is not attached is named by its title only to a freelancer hired on the
+// gig (whose own copy of the document already lists it), and is left out for everyone else. "all" is the firm's own
+// preview: every entry, each saying whether it is shared. An address is sent only for an entry that is not a
+// Library document.
+type GigLink = { kind: string; title: string; code: string; url: string; doc: string; open: boolean; shared: boolean | null };
+function gigRelated(db: DocBody, refs: Array<Record<string, any>>, see: "all" | "titles" | "shared"): GigLink[] {
+  const by = new Map(refs.map((r) => [String(r.id), r]));
+  return handoffLinks(db).map((l): GigLink | null => {
+    if (!l.doc) return { kind: l.kind, title: l.label, code: "", url: l.url, doc: "", open: false, shared: null };
+    const ref = by.get(l.doc);
+    if (ref) return { kind: l.kind, title: stripMarks(String(ref.title ?? l.label)), code: String(ref.doc_id ?? ""), url: "", doc: l.doc, open: true, shared: true };
+    if (see === "shared") return null;
+    return { kind: l.kind, title: l.label, code: "", url: "", doc: see === "all" ? l.doc : "", open: false, shared: false };
+  }).filter((x): x is GigLink => !!x);
+}
+// What "the trigger" is, for a rule that counts from it. Another document of the firm is never named here.
+const gigTriggerWords = (db: DocBody) => {
+  const parts = [...new Set(db.triggers.map((g) => (g.kind === "event" ? stripMarks(g.text).replace(/[.\s]+$/, "") : "another document of the firm is finished")).filter(Boolean))];
+  const all = parts.join("; or ");
+  return all ? all.charAt(0).toUpperCase() + all.slice(1) + "." : stripMarks(db.trigger);
+};
+function gigDocView(db: DocBody, part: GigPart, related: GigLink[] = []) {
+  // The time rules that reach the chosen steps and the document-wide ones, as sentences (never a calendar date)
+  const rules = part.ok ? handoffTimeRules(db, part.nos) : [];
   return { schema: 2, gig_view: true, type: db.type, title: db.title, purpose: part.purpose, before_you_start: part.before_you_start,
+    time_rules: rules, no_deadlines: db.no_deadlines, related, ...(rules.some((r) => r.from_trigger) ? { trigger: gigTriggerWords(db) } : {}),
     steps: part.steps.map((st, i) => ({ no: part.nos[i], text: st.text, role: st.role, system: st.system, menu_path: st.menu_path, minutes: st.minutes, attorney_decides: st.attorney_decides, stage: st.stage, handoff: st.handoff, target_time: st.target_time, images: st.images, ...(st.source_url ? { source_url: st.source_url } : {}), ...(st.source_label ? { source_label: st.source_label } : {}) })),
-    before_images: part.before_images, timing: part.timing, quality_check: part.quality_check, done_when: part.done_when,
+    before_images: part.before_images, timing: part.ok ? gigTimingFor(db, part.nos) : part.timing, quality_check: part.quality_check, done_when: part.done_when,
     part: { nos: part.nos, of: part.of, whole: part.whole, before: part.whole ? "" : part.before, after: part.whole ? "" : part.after } };
 }
 const inputKind = (l: string) => /\b(access|log ?in|login|account|permission|invite)\b/i.test(l) ? "access" : /\btemplate\b/i.test(l) ? "template" : /\b(file|form|copy|document|folder|pdf)\b/i.test(l) ? "file" : "information";
@@ -5658,14 +5684,16 @@ async function gigGet(ctx: Ctx) {
   if (r?.ok && r.playbook && isDoc(r.playbook)) {
     const db = normalizeDoc(r.playbook);
     const part = gigPart(db, await gigStepNos(ctx, id));
-    if (s.side === "freelancer") r.playbook = gigDocView(db, part);
+    // The documents the firm attached to this gig, under the rule that already decides who reads them
+    const shared = ((await rpc(ctx, "dela_gig_references", { p_person: s.person_id, p_side: s.side, p_gig: id }).catch(() => [])) ?? []) as Array<Record<string, any>>;
+    if (s.side === "freelancer") r.playbook = gigDocView(db, part, gigRelated(db, shared, r.access === "hired" ? "titles" : "shared"));
     else {
       r.gig_part = { steps: part.steps.length, of: db.steps.length, checkpoints: part.checkpoints.length, images: part.images, nos: part.nos, eligible: part.eligible, whole: part.whole,
         prereqs: gigPrereqs(db, part.whole ? null : part.nos).map((x) => ({ no: x.no, text: x.text })) };
       // Plan section P: what "done" looks like for each suggested milestone, while the gig is a draft
       if (r.gig?.status === "draft" && part.ok) r.milestone_ideas = gigMilestoneIdeas(db, part.nos, normalizeMilestones(Array.from({ length: 100 }, () => ({ title: "x" }))).length);
       // Step 58: the very object a freelancer gets, so the attorney's preview cannot drift from it
-      r.preview = gigDocView(db, part);
+      r.preview = gigDocView(db, part, gigRelated(db, shared, "all"));
     }
   }
   if (r?.ok) r.handoff = await rpc(ctx, "dela_gig_handoff", { p_person: s.person_id, p_side: s.side, p_gig: id }).catch(() => null);
@@ -7866,10 +7894,9 @@ async function engagementExport(ctx: Ctx) {
   const pb = await rpc<Record<string, any>>(ctx, "dela_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: v.agreement.gig_id });
   if (!pb?.playbook) return json(ctx, { ok: false, reason: "export_not_available" });
   if (isDoc(pb.playbook)) {
-    const db = rolesOnly(normalizeDoc(pb.playbook)); // step 119h: a freelancer's copy names roles only
-    // Step 56: when the gig hands over only some steps, the copy holds only those
-    const nos = await gigStepNos(ctx, v.agreement.gig_id);
-    if (nos) { const part = gigPart(db, nos); if (part.ok) db.steps = part.steps; }
+    // Step 119h: a freelancer's copy names roles only. Step 56: when the gig hands over only some steps, the copy
+    // holds only those, with the time rules that go with them.
+    const db = freelancerCopy(normalizeDoc(pb.playbook), await gigStepNos(ctx, v.agreement.gig_id));
     const dm: DocMeta = { version: 1, date: await today(ctx), status: "approved", firm: "", doc_id: "", last_reviewed: "", next_review: "", changes: [] };
     // Images under the same rule as the gig: a freelancer's copy has them only while the engagement is open
     const imgs: ExportImages = new Map();
@@ -10587,7 +10614,8 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "recording_transcribe") return await recTranscribe(ctx, j);
   if (j.kind === "recording_stage1") return await recStage1(ctx, j);
   if (j.kind === "recordings_daily") return await recDaily(ctx);
-  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); return { ok: true }; }
+  // Step 119h (W): with the daily document job, the reminder to check a document's time rules again
+  if (j.kind === "playbooks_daily") { await rpc(ctx, "dela_pb_daily", {}); await rpc(ctx, "dela_time_rule_recheck_daily", {}); return { ok: true }; }
   if (j.kind === "email_delivery_check") return await deliveryCheck(ctx, j.payload ?? {});
   if (j.kind === "profiles_daily") { await rpc(ctx, "dela_profiles_daily", {}); return { ok: true }; }
   if (j.kind === "bd_profile_push") return await bdProfilePush(ctx, j.payload ?? {});
