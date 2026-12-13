@@ -23,6 +23,47 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-13 · Version step 119h · Build and improve playbooks by talking with Dela AI, on a new document page
+For: attorneys
+Where: Live (www.lawfecta.co). On for all attorneys since 2026-12-13.
+
+Summary: Dela AI is now a real conversation. It asks short questions to fill the gaps in a playbook, and you can skip the questions at any time. The page for an open document is rebuilt around that: the document in the middle, an outline at the left, and Ask Dela AI at the right with a chat, an independent review with a score, a checklist and a way to hand the work to a freelancer. Roles, deadlines, triggers and related documents are now structured, so a document is easier to follow and easier to delegate.
+
+What is new:
+- A conversation that builds your playbook. In Ask Dela AI (https://www.lawfecta.co/dela?tab=delegate), describe the process you want to write down. Dela AI reads what you gave it and asks one short question at a time about what is missing, for example the tools you use or who does each step. Click "Generate playbook now" at any time to get the playbook with what Dela AI has so far, or "Skip the questions" to stop the questions. This shows for accounts that have the new workspace layout.
+- A new page for an open document. Go to the Library (https://www.lawfecta.co/dela?tab=library) and click any document. The header has three rows. Row 1: "← Library" at the left, and "Editor help", "Comments" and "More options" at the right. Row 2: the title with a pencil to rename it, then the type, the area, the status, "All changes saved" and "Document details"; at the right, "Outline", "Ask Dela AI", "Full screen" and "Save". Row 3 is a banner that says what stage the document is in and what to do next, with the button for it.
+- The stages are explained on the page. A firm of one sees three stages: "Build", "Approve", "Delegate". A firm whose Library has another Administrator or Editor sees four, with "Team review" second, and the button "Send for review". Click a stage to read what it means and what to do next. If something blocks approval, the banner says how many issues there are and takes you to them.
+- An approved document opens locked. The approved version stays in use and cannot be changed by accident. To change it, click "Edit" at the right of the title row. That opens a new draft; the approved version stays in use until the draft is approved.
+- The outline. "Outline" opens a list of the document's sections at the left. Click a section to jump to it. The outline and Ask Dela AI stay open until you turn them off, and your choice is remembered in your browser.
+- A formatting bar. Click in any text box and use the bar above the document: bold, italic, underline, "Highlight" (yellow, pink or green, or no highlight), headings, lists, tables, links, "Image" and "Video", and undo and redo. Highlights also show in the freelancer's copy and in exports.
+- Ask Dela AI beside the document. The card at the right has four tabs: "Chat", "AI review", "Checklist" and "Delegate". Click "Pop out" to turn the card into a floating window you can move and resize, "Minimize" to fold it away, and "Dock" to put it back. The message box grows as you type.
+- Work on one step or one section with Dela AI. Click the small "✦" on a step, or "✦ Ask Dela AI" beside a section heading. The chat opens about that part, and Dela AI asks one short question. It then shows a draft with "Add to playbook" and "Change it". "Add to playbook" changes only that part and saves a version, with "Undo". You can always type in the document yourself instead.
+- What uses a Dela AI action. Dela AI's short questions do not use your plan's Dela AI actions. Writing a change does. A draft that changes nothing is never counted.
+- "Can someone new follow this?" An independent reviewer reads the document the way a new person would and gives a score out of 100 with a word beside it: "Ready", "Nearly ready", "Needs work" or "Not ready". Click "How the score works" beside the score to read how it is worked out. The score stays in view while you edit. The small arrow on the card folds it to one line.
+- The "AI review" tab. It shows the result, then "What to fix" grouped by how serious each item is. Open an item to read what the document says, what a new person would ask and what to add. Each item has "Work on this with Dela AI", "Go to section" and "Does not apply". Under "How Dela AI reviews this document" you choose "Who will follow this document?", so the review reads it as that person would, and turn "Review after every save" on or off. With it off, the score updates when you click "Run review".
+- The "Checklist" tab. One line at the top says whether the document can be approved. Under it, what must be fixed before approval and what is optional, each with a button to go to the place and one to work on it with Dela AI. The buttons at the bottom say what each does.
+- Roles as one list. In the "Roles" section each role is a pill with an "x". "+ Add role" opens a picker built from Lawfecta's member categories, with a search box and "Type your own role". Every other place uses this list: a step's role, "Escalate to", "Who does what", time rules and the "Delegate" tab.
+- People in your firm. If your firm has team members, the "who" boxes also list them by name under "People in your firm". Names show only inside your firm. A freelancer's copy, a Flex Gig draft and exports show the role only.
+- "Who does what". The chart of who does each step now uses plain words: who does the work, who signs off, who gives input and who is told. Changing a cell no longer moves the page.
+- Steps and decisions are tidier. Each step has one small toolbar ("Details", "Add image" and a "..." menu to move, duplicate or delete it). A step nobody has confirmed shows one quiet line, "Not confirmed yet", with an "!" mark; click it to confirm the step or change it. Each decision under "Decision points and escalation" is its own numbered card with "If", "Then" and "Escalate to", and "The attorney decides this" inside the card.
+- Time rules in place of dates. Under "Timing", add rules that read as a sentence: after what, within how long, do what, and who. Tick "Hard deadline" for court and statutory deadlines and say where the rule comes from. No calendar dates, so the document stays good for years. "Check this rule again every" sets a reminder to re-check the rules. Dela AI never invents a legal deadline: a rule it proposes waits for a person to confirm it.
+- Triggers. Under "Trigger", list what starts the work. A trigger can be a sentence ("Something happens") or "Another document is finished", where you pick a document from your Library and the step in it that starts this one.
+- Related documents and links. Three groups: "Comes before", "Comes next" and "Used with this". Add a document by searching your Library by title. No link to find or type. When one document says another comes next, the other shows this one as coming before. A web link can be added with a name.
+- Hand part of a document to a freelancer. On an approved SOP or Workflow, click "Post a Flex Gig" in the banner (or in "More options"). In the "Delegate" tab choose "The whole document" or "Only part of it", tick steps by hand or pick everything one role does, then click "Continue to the Flex Gig draft". The gig draft opens with the chosen steps, a description and suggested milestones filled in. Nothing is posted until you review it. Editors and Administrators of the Library can do this.
+- Phones and dark mode. On a phone the document comes first, with "Outline" and "Ask Dela AI" as two buttons at the bottom that open full screen. The page is readable in dark mode.
+
+Things to know:
+- These pages are for attorneys. Freelancers see the read-only copy of a document they are given, as before.
+- Only an approved SOP or Workflow can become a Flex Gig. Policies and Playbooks cannot.
+- The review and the checklist help you write a clear document. They do not confirm that a document is legally correct.
+- A review uses Dela AI actions from your plan, unless you use your own AI key. With "Review after every save" on, a review runs each time you save.
+- Never enter sensitive data in Dela AI: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to your firm's own storage instead. The notice sits where you type.
+- A firm's Library roles are unchanged: Administrator, Editor, Commenter and Viewer.
+- On a phone the formatting bar takes three rows. A shorter bar is planned.
+- Some Help Center articles still describe the earlier header and button names. They are being updated.
+
+Help Center (https://www.lawfecta.co/dela?tab=help): "Build a playbook with Dela AI, one question at a time"; "Work on a document with the outline and Ask Dela AI beside it"; "How a document moves from draft to delegated: Build, Review, Approve, Delegate"; "Check whether someone new could follow a document"; "How the independent review score is worked out"; "Which document type should I use: SOP, workflow, playbook or policy?"
+
 ## 2026-12-12 · Version step 119f · A simpler document page that also works in dark mode, with the review score in view
 For: attorneys
 Where: Live (www.lawfecta.co). Behind switches that are on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.
