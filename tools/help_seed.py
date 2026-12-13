@@ -39,7 +39,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
          "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
          # Wave 42 adds no article: pictures and several-part drafts in the chat beside a document, and optional menu paths (step 125)
-         "42": ROOT / "supabase" / "migrations" / "0411_help_step125.sql"}
+         "42": ROOT / "supabase" / "migrations" / "0411_help_step125.sql",
+         "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql"}
 SHOTS = ROOT / "tools" / "help_shots.mjs"
 CODE = [ROOT / "app" / "dela-app.js", ROOT / "shared" / "dela-core.js", ROOT / "app" / "dela-claim.js", ROOT / "app" / "dela-refer.js", ROOT / "widgets" / "DELA-ClaimButton.php"]
 REQUIRED = ["What this guide covers", "What it is", "Why you would use it", "How to use it", "The goal", "Use it to full capacity"]
