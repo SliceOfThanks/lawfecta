@@ -74,7 +74,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 7. Find: the card "Ask Dela AI" at the right.
    Do: click the tab "AI review".
    Expect: a small heading "Result" with a label under it. If the label reads "Not reviewed yet", write that down, write SKIPPED for the rest of this step and do NOT click "Run review".
-   Otherwise expect: under "Result" a grey line that starts "Version"; a heading that starts "What to fix (" with a number; under it a row of four counts named "Blocking", "Important", "Check with a person" and "Improvement"; and, when the number is 1 or more, at least one finding row with a dark red button "Work on this with Dela AI" on it. Lower down are two folded lines, "Review settings" and "About this review".
+   Otherwise expect: under "Result" a grey line that starts "Version"; a heading that starts "What to fix (" with a number; under it a row of four counts named "Blocking", "Important", "Check with a person" and "Improvement"; and, when the number is 1 or more, at least one finding row with a dark red button "Work on this with Dela AI" on it. Lower down are two folded lines, "How Dela AI reviews this document" and "About this review".
    Do: write down the number in "What to fix (...)". Do NOT click "Work on this with Dela AI" here.
 
 8. Find: the card "Ask Dela AI" at the right.
@@ -193,7 +193,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 
 25. Find: the card "Outline" at the left.
     Do: click the line "Purpose". In the document, double-click one word in the text under the heading "Purpose", so that the word is selected. Write down the word.
-    Expect: the bar above the document now shows, from the left: a small dropdown that reads "Text", then "B", "I", "U", "Highlight", "• List", "1. List", "Link" and "Unlink". There is only ONE such bar on the page.
+    Expect: the bar above the document shows, in this order: "B", "I", "U", "Highlight", then "Heading", "• List", "1. List", "Table", then "Link", "Image", "Video", and at the right end "Undo" and "Redo". No button stands alone on a row, and the buttons did not move when you clicked in the text. There is only ONE such bar on the page.
     Do: click "B" in that bar.
     Expect: the word is bold. The other words are not.
     Do: with the word still selected (double-click it again if it is not), click "B" again.

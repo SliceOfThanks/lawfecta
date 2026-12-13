@@ -289,7 +289,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await p.unroute("**/documents/review", slow);
     fc = await card();
     ok(fc.folded && /^Score \d+\/100 · /.test(fc.words), "after the review the card is still folded, with the score: " + fc.words);
-    // A change that is saved is reviewed by itself ("Automatic review"): the card is painted again, still folded
+    // A change that is saved is reviewed by itself ("Review after every save"): the card is painted again, still folded
     await dela(p).locator("#ew-tab-chat").click();
     if (await dela(p).locator("#dp-new-draft").count()) await dela(p).locator("#dp-new-draft").click();
     await dela(p).locator(".dp-page .dp-t.rich").first().click(); await p.keyboard.press("End"); await p.keyboard.type(" Keep the file.");

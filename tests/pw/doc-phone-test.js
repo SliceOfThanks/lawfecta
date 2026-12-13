@@ -133,8 +133,9 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(await fits(p) && st.bar && st.bar.r <= st.vw && st.bar.l >= 0, "on a phone the page is not wider than the screen, with the formatting bar showing: " + JSON.stringify(st.bar));
     // Fixed stays fixed (Stacey 2026-12-13): the bar was one row that scrolled sideways inside itself, and looked cut
     // off ("Table" read "Tab"). It wraps onto as many rows as it needs, with every button whole.
+    // Since the fix of 2026-12-13 (F1) the bar is four groups that wrap whole: three rows on a phone, still at the top of the screen.
     st = await toolbar(p);
-    ok(st.rows === 2 && !st.out.length && st.inner === st.own && st.minH >= 36 && st.h <= 96 && st.sticky && await fits(p), "on a phone the formatting bar is two rows with every button whole and at least 36 pixels tall, and nothing scrolls sideways: " + JSON.stringify(st));
+    ok(st.rows === 3 && !st.out.length && st.inner === st.own && st.minH >= 36 && st.h <= 128 && st.sticky && await fits(p), "on a phone the formatting bar is three rows of whole groups with every button whole and at least 36 pixels tall, and nothing scrolls sideways: " + JSON.stringify(st));
     await p.evaluate(() => window.scrollTo(0, 700));
     await p.waitForTimeout(300);
     st = await layout(p);
@@ -145,11 +146,11 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     await p.waitForTimeout(400);
     st = await toolbar(p);
     ok(await fits(p) && !st.out.length && st.inner === st.own && st.minH >= 36 && st.tools >= 6, "with the cursor in the text, the full formatting bar wraps too: every tool is inside the bar and the screen: " + JSON.stringify(st));
-    const tall = st.h > 96;
+    const tall = st.h > 128;
     await p.evaluate(() => window.scrollTo(0, 700));
     await p.waitForTimeout(300);
     st = await layout(p);
-    ok(st.y > 300 && (tall ? st.bar.b < 0 : st.bar.t >= 0 && st.bar.t <= 4) && await fits(p), "scrolled down, a formatting bar taller than 96 pixels goes up with the page and does not cover the text: " + JSON.stringify([tall, st.bar]));
+    ok(st.y > 300 && (tall ? st.bar.b < 0 : st.bar.t >= 0 && st.bar.t <= 4) && await fits(p), "scrolled down, a formatting bar taller than 128 pixels goes up with the page and does not cover the text: " + JSON.stringify([tall, st.bar]));
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(300);
     await inShadow(p, (r) => { if (r.activeElement) r.activeElement.blur(); });
@@ -169,8 +170,9 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
     ok(st.row2Text.startsWith("Draft Saved") && st.row2.h <= 44 && st.head.h <= 120, "row 2 of the header: the status and \"Saved\" (and the area when the document has one): " + JSON.stringify([st.row2Text, st.head]));
     ok(st.stage === "Step 1 of 4: Build" && !st.stages && !st.pill && !st.full, "the stage is one short line, \"Step 1 of 4: Build\", with no \"Build stage\" pill and no \"Full screen\": " + st.stage);
     ok(st.note === "Draft, not approved. Not in use yet." && st.noteH <= 40, "the draft notice is one small line: " + st.note + " (" + st.noteH + " pixels)");
-    // (the formatting bar is two rows on a phone since 2026-12-13, so the heading starts about 40 pixels lower than before)
-    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.8 && st.h1.t < st.dock.t - 20, "the document's first heading starts in view, under the line that says what to do next and above the bar at the bottom: " + JSON.stringify([st.h1, st.dock, st.vh]));
+    // (the formatting bar is three rows of whole groups on a phone since the fix of 2026-12-13 (F1), so the heading
+    // starts about 40 pixels lower than before: on the first screen, at the height of the bar at the bottom)
+    ok(st.h1.t > 0 && st.h1.t < st.vh * 0.85 && st.h1.t < st.dock.b, "the document's first heading starts on the first screen, under the line that says what to do next: " + JSON.stringify([st.h1, st.dock, st.vh]));
     await p.screenshot({ path: path.join(SHOTS, "119h-phone-document.png") });
 
     // ---------- "Ask Dela AI": a sheet that covers the screen ----------
@@ -512,7 +514,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       ok(!st.off.length && st.sw <= st.vw, "at " + w + ": every dropdown ends inside the screen, and the page does not scroll sideways: " + JSON.stringify(st.off));
       // The formatting bar at this width: wrapped, every button whole, with and without the cursor in the text
       let tbs = await toolbar(p);
-      ok(tbs.rows >= 2 && !tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.h <= 96 && tbs.sticky && tbs.sw === tbs.vw, "at " + w + ": the formatting bar wraps onto " + tbs.rows + " rows, every button inside the bar and the screen, and nothing scrolls sideways: " + JSON.stringify(tbs));
+      ok(tbs.rows >= 2 && !tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.h <= 128 && tbs.sticky && tbs.sw === tbs.vw, "at " + w + ": the formatting bar wraps onto " + tbs.rows + " rows, every button inside the bar and the screen, and nothing scrolls sideways: " + JSON.stringify(tbs));
       if (process.env.SHOTS) for (const dark of [false, true]) {
         await p.emulateMedia({ colorScheme: dark ? "dark" : "light" }); await p.waitForTimeout(200);
         await p.evaluate(() => window.scrollTo(0, 0));
@@ -523,7 +525,7 @@ const BODY = (title) => ({ schema: 2, type: "sop", title, lifecycle: "INT", owne
       await dela(p).locator(".dp-page .dp-sec .dp-t.rich").first().click();
       await p.waitForTimeout(400);
       tbs = await toolbar(p);
-      ok(!tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.sw === tbs.vw && tbs.sticky === (tbs.h <= 96), "at " + w + ": with the cursor in the text every tool is whole too, and a bar taller than 96 pixels does not stay over the text: " + JSON.stringify(tbs));
+      ok(!tbs.out.length && tbs.inner === tbs.own && tbs.minH >= 36 && tbs.sw === tbs.vw && tbs.sticky === (tbs.h <= 128), "at " + w + ": with the cursor in the text every tool is whole too, and a bar taller than 128 pixels does not stay over the text: " + JSON.stringify(tbs));
       await inShadow(p, (r) => { if (r.activeElement) r.activeElement.blur(); });
       await p.waitForTimeout(300);
       // A dropdown that the page draws later gets the same cut: "A step is done" on a new time rule

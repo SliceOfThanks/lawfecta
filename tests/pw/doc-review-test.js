@@ -1,6 +1,6 @@
 // Browser test of step 119h, parts M, G, H and I (the document page beside "Ask Dela AI"):
-// M  the score stays on the card while typing, while a review runs, and after a saved change with "Automatic review" off
-// G  the "AI review" tab in four parts: "Result", "What to fix (n)", "Review settings", "About this review"
+// M  the score stays on the card while typing, while a review runs, and after a saved change with "Review after every save" off
+// G  the "AI review" tab in four parts: "Result", "What to fix (n)", "How Dela AI reviews this document", "About this review"
 // H  an empty chat has its message box near the top with starter buttons; after one message the box is at the bottom
 // I  "Work on this with Dela AI" opens "Chat" with the finding ready
 // Real widgets, api and database; the AI is the stand-in in tests/pw/server.ts.
@@ -98,8 +98,8 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
 
       // ---------- H: the empty chat, before anything else is on the page ----------
       await openDoc();
-      // "Automatic review" is on: the document has no review yet, so one runs by itself
-      ok(await until(async () => (await runs()) === 1, 30000), "with \"Automatic review\" on, the first review runs by itself when the document is opened");
+      // "Review after every save" is on: the document has no review yet, so one runs by itself
+      ok(await until(async () => (await runs()) === 1, 30000), "with \"Review after every save\" on, the first review runs by itself when the document is opened");
       await dela(p).locator("#ew-score #rv-num").waitFor({ timeout: 30000 });
       await openDoc();
       // The page is scrolled a little, so the card has its full height beside the document
@@ -132,14 +132,14 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
           labs: [].map.call(r.querySelectorAll("#rv-result .rv-item.open .rv-lab"), (x) => x.textContent), openText: (r.querySelector("#rv-result .rv-item.open .rv-more") || { innerText: "" }).innerText, all: (r.querySelector("#rv-work-all") || {}).textContent || "",
           body: r.querySelector("#ew-askbody").innerText, waiting: !!r.querySelector("#ew-waiting-h"), sg: r.querySelectorAll("#ew-askbody [id^='sg-item-']").length, old: [].some.call(r.querySelectorAll("#ew-askbody button"), (b) => b.textContent === "Ask Dela AI to help fix this") };
       });
-      ok(st.heads.join("|") === "Result|What to fix (2)|Review settings|About this review", "the tab has four headed parts in this order: " + st.heads.join("|"));
-      ok(!st.settingsOpen && !st.switchSeen && !st.aboutOpen && !st.aboutSeen, "\"Review settings\" and \"About this review\" are closed until clicked");
+      ok(st.heads.join("|") === "Result|What to fix (2)|How Dela AI reviews this document|About this review", "the tab has four headed parts in this order: " + st.heads.join("|"));
+      ok(!st.settingsOpen && !st.switchSeen && !st.aboutOpen && !st.aboutSeen, "\"How Dela AI reviews this document\" and \"About this review\" are closed until clicked");
       ok(!st.title && !st.intro, "the title \"Can someone new follow this?\" and its intro sentence are not repeated on the tab");
       ok(st.badge === st.cardBand && /^Version \d+ · .*\d/.test(st.when) && st.sum.includes("cannot tell who approves") && st.resNum === st.cardNum && st.nums === 1, "\"Result\" shows the same words as the score card, the score, the version with its date, and a short summary: " + JSON.stringify([st.badge, st.resNum, st.when, st.sum]));
       ok(st.counts.join("|") === "1 Blocking|1 Important|0 Check with a person|0 Improvement", "four small counters: " + st.counts.join("|"));
       ok(st.groups.join(" / ") === "Blocking (1): Approval owner not named / Important (1): Template not reachable", "the findings are grouped by kind, blocking first: " + st.groups.join(" / "));
       ok(st.items.length === 2 && st.items[0].open && st.items[0].exp === "true" && st.items[0].more && !st.items[1].open && st.items[1].exp === "false" && !st.items[1].more, "the first blocking finding is open when the tab opens, and the rest are closed");
-      ok(st.items[0].row.includes("Approval owner not named") && st.items[0].row.includes("Steps, step 1") && st.items[1].row.includes("Template not reachable") && st.items[1].row.includes("The whole document"), "each finding is a short row with its title and its section: " + st.items.map((x) => x.row).join(" / "));
+      ok(st.items[0].row.includes("Approval owner not named") && st.items[0].row.includes("Steps, step 1") && st.items[1].row.includes("Template not reachable") && !st.items[1].row.includes("The whole document"), "a closed finding is one line with its title, and the open one also names its section: " + st.items.map((x) => x.row).join(" / "));
       ok(st.labs.join("|") === "What the document says|A new person would ask|What to add" && st.openText.includes("Search the party names") && st.openText.includes("Who approves this, and may I go on before approval?") && st.openText.includes("Name the approving role and the stop rule."), "an open finding has three labeled lines: " + st.labs.join("|"));
       ok(st.items.every((x) => x.work === "Work on this with Dela AI") && st.all === "Work through these with Dela AI" && !st.old, "every finding has the main button \"Work on this with Dela AI\", also on the closed row, and the top has \"Work through these with Dela AI\"");
       ok(!st.body.includes("No suggestions waiting") && !st.waiting && st.sg === 0 && !st.body.includes("Suggested edits"), "with no text change waiting there is no \"No suggestions waiting\" box");
@@ -154,7 +154,7 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
       await dela(p).locator("#rv-settings summary").click();
       await dela(p).locator("#rv-about summary").click();
       st = await inShadow(p, (r) => ({ set: r.querySelector("#rv-settings").innerText.replace(/\s+/g, " "), sw: r.querySelector("#rv-auto").checked, run: r.querySelector("#rv-run").textContent, about: [].map.call(r.querySelectorAll("#rv-about li"), (x) => x.textContent) }));
-      ok(st.sw && st.set.includes("Automatic review") && st.set.includes("Reviews the document each time it is saved.") && st.set.includes("Written for") && st.run === "Run review again", "\"Review settings\" holds the \"Automatic review\" switch with its one line, \"Written for\" and the run button: " + st.set);
+      ok(st.sw && st.set.includes("Review after every save") && st.set.includes("On: Dela AI reviews the document each time you save it, so the score is always current.") && st.set.includes("Who will follow this document?") && st.set.includes("Reviews the saved version now.") && st.run === "Run review again", "\"How Dela AI reviews this document\" holds \"Who will follow this document?\", the \"Review after every save\" switch with what it does, and the run button: " + st.set);
       ok(st.about.length >= 5 && st.about.some((x) => x.startsWith("Never given: your firm profile")) && st.about.some((x) => x.includes("It changes nothing and it approves nothing.")), "\"About this review\" is a short bullet list of what the reviewer sees and does not see (" + st.about.length + " lines)");
       await dela(p).locator("#rv-settings summary").click(); await dela(p).locator("#rv-about summary").click();
       ok(await inShadow(p, (r) => !r.querySelector("#rv-settings").open && !r.querySelector("#rv-about").open), "a second click closes them again");
@@ -189,17 +189,17 @@ const TA = '#ew-ask textarea[aria-label="Message about this document"]';
       await p.unroute("**/documents/review", slow);
       c = await card();
       ok(/^\d{1,3}\/100$/.test(c.num) && !c.old && !c.say && !c.run && c.link === "See what to fix (2)" && (await tabN()) === 2, "the new score shows with no note, and the tab's number follows the new review: " + JSON.stringify(c));
-      // "Automatic review" off, and the saved document changed
+      // "Review after every save" off, and the saved document changed
       await sql("update person_review_auto set auto = false where person_id = " + ME + "; select 1");
       await openDoc();
       const ver = (await sql("select current_version v from playbooks where id = '" + doc + "'"))[0].v;
       await type(" Saved with the automatic review off.");
-      ok(await until(async () => (await card()).say !== "", 5000), "with \"Automatic review\" off the card also says the changes are not saved");
+      ok(await until(async () => (await card()).say !== "", 5000), "with \"Review after every save\" off the card also says the changes are not saved");
       const r2 = await runs();
       await dela(p).locator("#dp-save").click();
       ok(await until(async () => (await card()).say.startsWith("From version"), 15000), "after the save the card says which version the score is from");
       c = await card();
-      ok(c.num === before.num && c.old && c.say === "From version " + ver + ". The document changed since." && c.run === "Run review again" && (await runs()) === r2, "with \"Automatic review\" off and a saved change, the old score stays with \"From version " + ver + ". The document changed since.\" and the button \"Run review again\": " + JSON.stringify(c));
+      ok(c.num === before.num && c.old && c.say === "From version " + ver + ". The document changed since." && c.run === "Run review again" && (await runs()) === r2, "with \"Review after every save\" off and a saved change, the old score stays with \"From version " + ver + ". The document changed since.\" and the button \"Run review again\": " + JSON.stringify(c));
       await dela(p).locator("#ew-tab-review").click();
       st = await inShadow(p, (r) => ({ heads: [].map.call(r.querySelectorAll("#review-card .rv-h"), (x) => x.textContent).join("|"), say: (r.querySelector("#rv-say") || {}).textContent || "", top: (r.querySelector("#rv-run-top") || {}).textContent || "", num: (r.querySelector("#rv-res-num") || {}).textContent || "" }));
       ok(st.say === "From version " + ver + ". The document changed since." && st.top === "Run review again" && st.num === before.num && st.heads.startsWith("Result|What to fix (2)|") && (await tabN()) === 2 && c.link === "See what to fix (2)", "under \"Result\" the old score stays with the same line and \"Run review again\", and the three numbers still match: " + JSON.stringify(st));
