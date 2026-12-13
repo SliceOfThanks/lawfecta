@@ -3,7 +3,7 @@ slug: editor-workspace
 title: Work on a document with the outline and Ask Dela AI beside it
 audience: attorney
 wave: 19
-revised: 24, 27, 28, 30
+revised: 24, 27, 28, 30, 32
 kind: article
 switch: editor_workspace
 screen: library
@@ -29,7 +29,7 @@ A layout for an open document in your Library. The document is in the middle. **
 4. In **Ask Dela AI**, at the right of the page, the card **Can someone new follow this?** is at the top. If the document has no review yet, click **Run review** in it to have the document checked. After a review it shows the result, and **See what to fix** opens the list. Under the card, the tab **Chat** is open. In an empty chat the message box is near the top, with buttons under it to start: **Make this more specific**, **Find what is missing**, **Add a section** and, when the review found something, **Fix what the review found**. Click one, or type a question or a change you want and click **Send**. Dela AI proposes changes as suggestions. Nothing changes until you accept one.
 5. When a suggested edit waits, the outline marks its section with **Suggested edit**. Click that section. Under the section's text is a pink card headed **Dela AI suggested edit**, or **Suggested edit from** and a person's name. It shows a note that says what would change. Click **Show the change** in the card to see the wording **Now, in this document** at the left and the wording **Proposed** at the right.
 6. In that card, click **Accept** to put the proposed wording into the document, or **Reject** to leave the document as it is. Accepting saves a new draft version. It approves nothing.
-7. Click the tab **AI review** to see the review as someone new, in four parts: **Result**, **What to fix**, **Review settings** and **About this review**. The last two are closed until you click them. When text changes wait for your decision, they are listed at the top of the tab under "Changes waiting for your OK", with their number. The number on the tab counts the things to fix that are still open.
+7. Click the tab **AI review** to see the review as someone new, in four parts: **Result**, **What to fix**, **How Dela AI reviews this document** and **About this review**. The last two are closed until you click them. When text changes wait for your decision, they are listed at the top of the tab under "Changes waiting for your OK", with their number. The number on the tab counts the things to fix that are still open.
 8. Click the tab **Checklist**. One line at the top says whether the document can be approved, for example "2 things to fix before approval." or "Ready to approve." Under **Fix before approval** and **Suggestions (optional)**, each row has **Work on this with Dela AI**, which opens the chat with the item ready, and **Go to it** when the item is about one place in the document. **About this checklist** says what the checks look at. Under **Next step** are **Send for review** and **Approve this document**, each with a line that says what it does. A number on the tab says how many items block approval.
 9. Click **Outline** or **Ask Dela AI** in the line above the document to hide that part. Click it again to bring it back. This gives four ways to see the page: both, outline only, Ask Dela AI only, or the document alone.
 10. Click **Full screen** to hide Dela AI's menus and give the document the whole screen. Click **Exit full screen**, or press Esc, to go back.
