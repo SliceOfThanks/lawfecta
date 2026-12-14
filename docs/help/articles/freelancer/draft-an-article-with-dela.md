@@ -3,7 +3,7 @@ slug: draft-an-article-with-dela
 title: Draft a community article with Dela AI
 audience: freelancer
 wave: 7
-revised: 13
+revised: 13, 55
 kind: article
 switch: fl_writing_help
 screen: ""
@@ -14,7 +14,7 @@ summary: Give Dela AI a topic and a few points of your own. It drafts a title an
 How to turn your own points into a community article, how to publish it, and what Dela AI will not write.
 
 ## What it is
-**✦ Draft an article with Dela AI** sits in the **Your articles** card on your Profile page. You give a topic and a few points. Dela AI drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
+**✦ Draft an article with Dela AI** sits in the **Your articles** card in the **Articles** tab of your Profile page. You give a topic and a few points. Dela AI drafts a title and an article about how the work is done, from your points and your profile. You check it, change it and publish it yourself.
 
 ## Why you would use it
 - Published articles show on your profile under Articles, where attorneys see what you know.
@@ -22,7 +22,7 @@ How to turn your own points into a community article, how to publish it, and wha
 - The article stays yours: Dela AI adds no facts you did not give.
 
 ## How to use it
-1. Open **Profile** and scroll down to the **Your articles** card.
+1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile) and click the **Articles** tab in the row of tabs at the top of the page. The **Your articles** card is in that tab.
 2. Click **✦ Draft an article with Dela AI**.
 3. Type a **Topic**, for example how you keep a discovery calendar from slipping.
 4. Under **Your points**, type two to five points in your own words.
