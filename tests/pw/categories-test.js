@@ -232,7 +232,43 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await p.reload();
     t = await waitFor(p, "Lawfecta categories", 15000);
     ok(!t.includes("1. Your main category") && t.includes("What you support"), "switch skills_layout off: the older Services & skills layout");
+    // AI review 108: the older layout, which every member keeps until the switch is on for everyone, has the same practice
+    // area limit: at the most practice areas one more is refused with a message, and the pill does not look picked
+    await dela(p).locator("#prof-areas > summary").click();
+    await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).click();
+    t = await waitFor(p, "You can pick up to " + PA.length + " practice areas. Remove one first.");
+    ok(await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).getAttribute("aria-pressed") !== "true" && (await dela(p).locator("#prof-areas > summary").innerText()).startsWith("Practice areas (" + PA.length + " selected)"), "the older layout refuses a practice area past the limit with a message, and the pill does not look picked");
     await sql("update feature_switches set state = 'everyone' where key = 'skills_layout'; select 1");
+    // Fixed (41fc8f85; AI review 108): a link on Home into a folded box opens that box on the Profile page and puts the
+    // cursor on a control a person can see inside it (prof.focusIn). Tech tools are still to do for this freelancer.
+    const nudgesWas = (await sql("select state from feature_switches where key = 'onboarding_nudges'"))[0];
+    await sql("update feature_switches set state = 'off' where key = 'onboarding_nudges'; select 1");
+    try {
+      await p.goto(`${BASE}/page/DELA-App?uid=${FL3}&plan=&tab=home`);
+      await waitFor(p, "Complete your profile", 15000);
+      // The card shows the first few steps; "View all N remaining details" shows the rest
+      const allSteps = dela(p).getByRole("button", { name: /^View all \d+ remaining details$/ });
+      if (await allSteps.count()) await allSteps.click();
+      const homeTools = dela(p).getByRole("button", { name: /^Tech tools you use/ });
+      ok(await homeTools.count() === 1, "Home lists tech tools as a step to do, with a link: " + (await homeTools.count() === 1 ? "" : (await text(p)).slice(0, 1500)));
+      await homeTools.click();
+      let homeJump = "";
+      for (let i = 0; i < 40 && homeJump !== "open:in:seen"; i++) {
+        await p.waitForTimeout(100);
+        homeJump = await dela(p).evaluate((host) => {
+          const r = host.shadowRoot, d = r.querySelector("#pf-tools"), a = r.activeElement;
+          if (!d) return "no Tech tools box";
+          let hid = false;
+          for (let n = a && a.parentNode; n && n !== d; n = n.parentNode) if (n.tagName === "DETAILS" && !n.open && a.tagName !== "SUMMARY") hid = true;
+          const box = a ? a.getBoundingClientRect() : null;
+          const seen = !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
+          return (d.open ? "open" : "closed") + ":" + (a && d.contains(a) && !hid ? "in" : "out:" + (a ? a.tagName + "#" + a.id : "none")) + ":" + (seen ? "seen" : "not seen");
+        });
+      }
+      ok(homeJump === "open:in:seen", "the Home link for tech tools opens the Profile page with the Tech tools box open and the cursor on a control you can see inside it: " + homeJump);
+    } finally {
+      if (nudgesWas) await sql(`update feature_switches set state = '${nudgesWas.state}' where key = 'onboarding_nudges'; select 1`);
+    }
     await s.ctx.close();
 
     // ---------- Attorney: Talent ----------
