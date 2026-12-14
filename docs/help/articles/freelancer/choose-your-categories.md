@@ -62,6 +62,7 @@ Your main category is filled in, your specialties and their tasks are picked, an
 - Removing a specialty also removes its tasks. The page says, for example, "Removed Family Law and its 2 tasks."
 - Specialties and tasks together count toward the limit. When you reach it, the page says "You can pick up to" the limit "specialties and tasks. Remove one first."
 - Picks you made before this layout that sit outside your main category stay in **Your picks**, shown with their full path, with this note: "Picks shown with their full path are outside your main category." Your listing shows only your main category, so remove them or switch your main category.
+- Your profile form and your public page always match. If your listing's top category is changed on the website, the next time you open your Profile your main category shows that category, and a note at the top of the form says "Updated from your public page: Main category".
 - Your profile is public. Do not type client names or case details in **Task skills**.
 
 ## If something goes wrong

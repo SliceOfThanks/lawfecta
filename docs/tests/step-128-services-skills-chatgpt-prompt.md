@@ -5,7 +5,7 @@ Run this check alone. While it runs, nobody else uses www.lawfecta.co with the o
 Login (I log in for you; ask me when the group starts):
 - the owner: stacey@lawfecta.com (it has an Attorney workspace and a Freelancer workspace; the whole check uses this one account and its Freelancer workspace)
 
-What was prepared: nothing. The new layout is on for the Lawfecta Team only, so the owner account sees it. On 2026-12-14 the owner's freelancer profile in Dela AI had no main category and no picks saved, but the page may show picks loaded from the owner's directory listing. Steps 3 to 14 change things and then reload the page without saving, so nothing is kept. Steps 15 to 19 save one small change, check it after a reload, and then remove it and save again, so the profile ends as it started. Write down everything the steps ask you to write down: you need it to put the profile back.
+What was prepared: nothing. The new layout is on for the Lawfecta Team only, so the owner account sees it. On 2026-12-14 the owner's freelancer profile in Dela AI had no main category and no picks saved. The page may show the profession and picks of the owner's directory listing (a main category the page takes from the listing shows as chosen). Steps 3 to 14 change things and then reload the page without saving, so nothing is kept. Every save of this profile also updates the owner's real directory listing, so steps 15 to 18 save only a practice area, a tech tool and a task skill, never a main category, a specialty or a task, then remove them and save again, so the profile and the listing end as they started. Write down everything the steps ask you to write down: you need it to put the profile back.
 
 Made-up details for this check (never type anything else): the task skill "Test skill please remove".
 
@@ -127,10 +127,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Do: click the third line of "Profile sections" again ("Categories & skills" or "Services & skills").
     Expect: every box is folded again. Open "Your picks", "Tech tools" and "Task skills (optional)" by clicking their headings. The main category line, "Your picks", "Practice areas", the tech tools and "Task skills" are exactly as you wrote them down in step 2. If anything differs, write FAIL with what differs.
 
-15. Make one small change in each box and save.
-    Find: the box "1. Your main category". Click its heading to open it if it is folded.
-    Do: if no pill is filled, click "Paralegal Services". Work in whichever main category is filled now.
-    Do: open the box "2. Specialties in ..." if it is folded (click its heading), then click the first pill that is NOT filled and shows " ›". Write down its name (SPECIALTY). Then in "3. Tasks", in the group headed with SPECIALTY, click the first task pill. Write down its name (TASK).
+15. Make one small change and save. Do not change the main category, the specialties or the tasks in this step: a save also updates the owner's real directory listing.
     Do: click the heading "Practice areas" to open it if it is folded, then click the first pill that is NOT filled. Write down its name (AREA). Expect the badge to go up by 1, and the mark to be the green "✓".
     Do: click the heading "Tech tools" to open it if it is folded. Under "Tech tools you use", click the group heading "Billing and accounting" to open it, then click the first tool button in it that is outlined (not filled). Write down its name (TOOL). Expect "1 chosen" (or one more than before) next to "Billing and accounting".
     Do: click the heading "Task skills (optional)" to open it if it is folded. Click at the very end of the words in the box under "Task skills (optional)". If the box has words, type a comma and a space first. Then type: Test skill please remove
@@ -141,13 +138,11 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 16. Reload and check the change was kept.
     Go to: https://www.lawfecta.co/dela?tab=profile
     Do: click the third line of "Profile sections" ("Categories & skills" or "Services & skills").
-    Expect: every box is folded. The line under "1. Your main category" names the main category from step 15, the line under "2. Specialties in ..." includes SPECIALTY, the line under "3. Tasks" includes TASK, and "Task skills (optional)" shows the green "✓" with a line that includes "Test skill please remove".
-    Do: open "2. Specialties in ...", "3. Tasks", "Your picks", "Practice areas" and "Tech tools" by clicking their headings.
-    Expect: SPECIALTY is filled in the specialties box. In "3. Tasks", the SPECIALTY group shows TASK filled, with "1 of ..." picked. "Your picks" has the chips SPECIALTY and "SPECIALTY › TASK". AREA is filled in "Practice areas". The "Billing and accounting" group is open with TOOL filled. "Task skills (optional)" ends with "Test skill please remove".
+    Expect: every box is folded. The line under "1. Your main category" is as you wrote it down in step 2 a), and "Task skills (optional)" shows the green "✓" with a line that includes "Test skill please remove".
+    Do: open "Practice areas" and "Tech tools" by clicking their headings.
+    Expect: AREA is filled in "Practice areas". In "Billing and accounting", TOOL is filled (open the group by clicking its heading if it is folded). "Task skills (optional)" ends with "Test skill please remove".
 
 17. Put the profile back: remove each change.
-    Do: in the specialties box (still open from step 16), click SPECIALTY (it is filled).
-    Expect: the message "Removed SPECIALTY and its 1 task." (with the real name), and the SPECIALTY group is gone from "3. Tasks".
     Do: click AREA in "Practice areas" so it is no longer filled. Click TOOL in "Billing and accounting" so it is outlined again. Click the heading "Task skills (optional)" to open it, then in its box delete "Test skill please remove" (and the comma and space you typed before it, if any), so the words are exactly as in step 2 e).
     Do: click the dark red button you wrote down in step 15.
     Expect: the message "Profile saved".
@@ -155,6 +150,6 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 18. Reload and compare with step 2.
     Go to: https://www.lawfecta.co/dela?tab=profile
     Do: click the third line of "Profile sections". Open "Your picks", "Tech tools" and "Task skills (optional)" by clicking their headings.
-    Expect: "Your picks", "Practice areas", the tech tools, the tick box and "Task skills" are exactly as you wrote them down in step 2. The boxes with the red "!" are the same as you wrote down in step 3, except these, which may differ when step 2 a) was "Not chosen yet": "1. Your main category", "2. Specialties in ..." and "3. Tasks" (a main category now stays chosen, so its specialties box shows, with the red "!" when no specialty is picked). The main category is as in step 2, except: if step 2 a) was "none", "Paralegal Services" now stays filled (a main category cannot be taken away once saved). Write down any other difference as FAIL.
+    Expect: "1. Your main category", "Your picks", "Practice areas", the tech tools, the tick box and "Task skills" are exactly as you wrote them down in step 2, and the boxes with the red "!" are the same as you wrote down in step 3. Write down any difference as FAIL.
 
 19. Sign out (the round button with your initials at the far right of the top bar, then "Sign out").
