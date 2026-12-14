@@ -2,7 +2,14 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+## Newest (2026-12-14): step 127, headings in the Library (released RELEASE_SHA; on for the Lawfecta Team and the test accounts)
+- Done: editors group playbooks under a heading as one ordered process (checkboxes to choose, drag and drop or the handle's "Move to" choices to arrange, rename, fold, move and remove headings; "Step N of M" with previous and next links on the playbook page). Switch library_headings, setting library.heading_max_steps 50. Migrations 0460 and 0461 (help wave 49).
+- Testing: waiting on Stacey's check. One ChatGPT check, docs/tests/step-127-library-headings-chatgpt-prompt.md (test attorney login only), and four drag checks by hand, docs/tests/step-127-library-headings-by-hand.md. Save her report with dela_release_attach_report.
+- Waiting on Stacey: the check, then her word to open library_headings to every attorney; her view on the limit of 50 playbooks under one heading.
+- Needs real use: PILOT_CHECKS 127-1 to 127-3 (a firm's real process under a heading, a team member following Previous and Next, two editors at once).
+- Next possible step (brief first, Stacey's choice): delegate a whole heading as one gig, so a freelancer gets the process in order, step 1 to the last.
+
+## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 - Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
 - Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (test attorney login).
 - Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
