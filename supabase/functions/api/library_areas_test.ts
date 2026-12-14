@@ -7,6 +7,7 @@ import { sessionHash } from "./lib/crypto.ts";
 import { AREA_KEYS, areaKey, changeTime, DEFAULT_AREAS, LIFECYCLE_AREA } from "./lib/library/areas.ts";
 import { PLAIN_GROUPS } from "./lib/documents/cards.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const ENV: Record<string, string> = { BD_SHARED_SECRET: "x".repeat(40), DELA_ORIGINS: "https://lawfecta.com" };
 const deps: Deps = { rpc, env: (k) => ENV[k] ?? "", fetch: (() => { throw new Error("no outside calls"); }) as typeof fetch };
@@ -18,8 +19,9 @@ async function call(method: string, path: string, session: string, body?: unknow
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 async function member(n: number): Promise<{ token: string; id: string }> {
-  const bd = 8_600_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Areas " + n, `la${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
@@ -204,7 +206,7 @@ Deno.test("an agency owner uses the areas from the freelancer side; the attorney
   const hiring = (await pool.query("select state from feature_switches where key = 'agency_hiring'")).rows[0].state;
   await pool.query("update feature_switches set state = 'everyone' where key = 'agency_hiring'");
   try {
-    const bd = 8_600_000 + RUN * 10 + 7;
+    const bd = BD + 7;
     const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, 'Areas agency', 'la7@test.invalid') returning id", [bd])).rows[0].id;
     await pool.query("select dela_ensure_side($1, 'freelancer', 'fl_business', 'staff_grant')", [id]);
     await pool.query("select dela_ensure_side($1, 'attorney', 'att_pro', 'staff_grant')", [id]);

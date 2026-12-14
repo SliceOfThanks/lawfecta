@@ -7,8 +7,10 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 const deps: Deps = { rpc, env: (k) => ({ DELA_ORIGINS: "https://lawfecta.com", STRIPE_SECRET_KEY: "sk_test_" + "y".repeat(24) } as Record<string, string>)[k] ?? "", // rules-ok: a made-up key; Stripe must never be asked
   fetch: (() => { throw new Error("a test member must never reach an outside service"); }) as typeof fetch };
 async function call(method: string, path: string, session: string, body?: unknown) {
@@ -21,7 +23,7 @@ const mail = (k: string) => `tm${RUN}+${k}@test.invalid`;
 type M = { id: string; bd: number; token: string };
 // A person arrives as at a first sign-in: the row, then the workspace on the website's (free) plan
 async function arrive(k: number, email: string, side: "attorney" | "freelancer"): Promise<M> {
-  const bd = 8_800_000 + RUN * 10 + k;
+  const bd = BD + k;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Test Member " + k, email])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'bd')", [id, side, side === "attorney" ? "att_free" : "fl_free"]);
   const token = "ds_test_" + crypto.randomUUID();

@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 import { normalizeDoc, sameDoc, sectionNames, type DocBody } from "./lib/documents/model.ts";
 import { applyPatch, ASK_PART, buildDraft, CHOOSE_FOR_ME, CONFIRM_TIME, FIXED_CHOICES, focusTarget, isVague, partAfter, partNow, readFocus, readGuide, stepIntent, undoPatch, wantsSkip, workSections, type Patch } from "./lib/documents/guide.ts";
 
@@ -197,9 +198,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `guide${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

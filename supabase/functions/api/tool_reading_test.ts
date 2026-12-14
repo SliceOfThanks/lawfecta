@@ -16,9 +16,11 @@ import { guessHelpHomes, helpLinks, readPage, siteOf, topicPages } from "./lib/t
 import { gigTools, readToolNote, toolNotesText, toolPrompt } from "./lib/tools/note.ts";
 import { pickStarters } from "./lib/guide/guide.ts";
 import { pool } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 import { rpc } from "../../../tests/lib/pg_rpc.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 const LAWFECTA = "sk-lawfecta" + "B".repeat(40); // rules-ok: a made-up test key
 const MEMBER_KEY = "sk-proj-member" + "c".repeat(40); // rules-ok: a made-up test key
 const ENC = "tool-reading-test-encryption-secret-0123456789";
@@ -117,7 +119,7 @@ async function worker(times = 3) {
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function member(n: number, plan: string, name: string, test = false) {
-  const bd = 8_970_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `tr${RUN}n${n}@test.invalid`;
   if (test) await pool.query("insert into test_members (email, plan_code, expires_at, note) values ($1, $2, now() + interval '1 day', 'tool reading test')", [email, plan]);

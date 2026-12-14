@@ -5,6 +5,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { b64url, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const LAWFECTA = "sk-lawfecta" + "M".repeat(40); // rules-ok: a made-up test key
 const BASE = "https://dela.test/functions/v1/api";
@@ -38,8 +39,9 @@ async function mcp(token: string, method: string, params?: unknown, notify = fal
 const tool = async (token: string, name: string, args: Record<string, unknown> = {}) => (await mcp(token, "tools/call", { name, arguments: args })).body.result;
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 async function member(n: number, plan: string) {
-  const bd = 6_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Mcp " + n, `m${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

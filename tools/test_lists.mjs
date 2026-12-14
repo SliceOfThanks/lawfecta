@@ -44,6 +44,7 @@ export function testFiles(root = ROOT) {
   return [
     ...list("supabase/functions/api", (n) => n.endsWith("_test.ts")),
     ...list("tests/php", (n) => n.endsWith("_test.ts")),
+    ...list("tests/lib", (n) => n.endsWith("_test.ts")),
     ...list("tests/pw", (n) => n.endsWith("-test.js")),
     ...list("tests", (n) => n.endsWith("_test.mjs")),
   ];

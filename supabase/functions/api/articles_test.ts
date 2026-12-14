@@ -14,6 +14,7 @@ import { videoInfo } from "./lib/documents/marks.ts";
 // A real 1 by 1 PNG
 const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 let siteDown = false, createNoId = false;
 // The website's topic list for Community Article (BD Post Categories); step 117 changes it as Stacey did
@@ -22,7 +23,7 @@ let cats = "Practice Tips, Tools";
 let createGate: Promise<void> | null = null;
 let savedSettings: Array<{ key: string; value: unknown }> = [];
 const removed: string[] = [];
-let nextPost = 900_000_000 + (Date.now() % 1000000) * 100;
+let nextPost = 900_000_000 + (Date.now() % 1000000) * 100; // rules-ok: website post numbers, not member numbers
 const sent: Array<{ method: string; path: string; form: Record<string, string> }> = [];
 const posts: Array<Record<string, string>> = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -65,9 +66,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_980_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `ar${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -120,9 +122,9 @@ Deno.test("setup: a freelancer on Plus with an article written on the website, a
   fl = await member(1, "fl_plus", "Fran Lance"); other = await member(2, "fl_plus", "Otto Other"); free = await member(3, "fl_free", "Fred Free"); att = await member(4, "att_pro", "Ann Attorney");
   await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', $2, '{}', 100, now())", [fl.id, { first_name: "Fran", last_name: "Lance", headline: "Docketing" }]);
   await pool.query("update feature_switches set state = 'off' where key = 'client_details_allowed'");
-  posts.push({ post_id: String(60_000_000 + RUN), user_id: String(fl.bd), data_id: "15", post_status: "1", post_title: "Old article from the website", post_content: "<h2>Part one</h2><p>Written on the <b>website</b>. Call 555-123-4567.</p><img src=\"/images/old.jpg\" alt=\"Old\">", post_category: "Tools", post_live_date: "20261101120000" });
+  posts.push({ post_id: String(60_000_000 + RUN), user_id: String(fl.bd), data_id: "15", post_status: "1", post_title: "Old article from the website", post_content: "<h2>Part one</h2><p>Written on the <b>website</b>. Call 555-123-4567.</p><img src=\"/images/old.jpg\" alt=\"Old\">", post_category: "Tools", post_live_date: "20261101120000" }); // rules-ok: a website post number, not a member number
   // Hidden on the website (or waiting for the Team's review): it comes in held
-  posts.push({ post_id: String(60_000_000 + RUN + 1), user_id: String(fl.bd), data_id: "15", post_status: "0", post_title: "Waiting for review", post_content: "<p>Not live.</p>", post_category: "", post_live_date: "20261102120000" });
+  posts.push({ post_id: String(60_000_000 + RUN + 1), user_id: String(fl.bd), data_id: "15", post_status: "0", post_title: "Waiting for review", post_content: "<p>Not live.</p>", post_category: "", post_live_date: "20261102120000" }); // rules-ok: a website post number, not a member number
 });
 
 Deno.test("who may write: off until the switch is on, freelancers only, a plan that may write articles", async () => {

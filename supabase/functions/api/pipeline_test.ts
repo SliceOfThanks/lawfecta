@@ -8,10 +8,12 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { claimPick, handle, type Deps } from "./app.ts";
 import { b64url, sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const BASE = "https://dela.test/functions/v1/api";
 const RUN = Date.now() % 1000000;
-const W = (n: number) => 8_500_000 + RUN * 10 + n;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
+const W = (n: number) => BD + n;
 // The website: three listings on claim plans, one on a paid plan, one the key may not read
 let site: "ok" | "down" = "ok";
 const listing = (bd: number): Record<string, string> | null => ({

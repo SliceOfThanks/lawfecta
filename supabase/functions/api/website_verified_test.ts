@@ -8,11 +8,13 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, websiteVerifiedPick, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const RUN = Date.now() % 100000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 const WORKER = "test-worker-secret-webver-0123456789abcdef";
 const KEY = "site-test-key";
-const BASE = 9_500_000 + RUN * 10;
+const BASE = BD;
 let site: "ok" | "forbidden" | "nofilter" = "ok";
 let marked: Array<Record<string, unknown>> = [];
 const calls: Array<{ method: string; path: string; query: string }> = [];

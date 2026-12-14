@@ -11,6 +11,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const LAWFECTA = "sk-lawfecta" + "E".repeat(40); // rules-ok: a made-up test key
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -31,9 +32,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number; email: string };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_400_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `ag${bd}@test.invalid`;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, email])).id;

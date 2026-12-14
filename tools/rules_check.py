@@ -38,6 +38,9 @@ SECRETS = [
 ]
 KEY_WORDS = re.compile(r"plainKey|ciphertext|AI_KEY_ENCRYPTION_SECRET|OPENAI_API_KEY|ANTHROPIC_API_KEY")
 EM_DASH = "—"
+# Test people get their website member numbers from tests/lib/bd_ids.ts, a block per file. A base plus the clock
+# (8_970_000 + RUN * 10 + n) let two files make the same person (GitHub Tests run 49342795432, 2026-12-14).
+CLOCK_MEMBER_NUMBER = re.compile(r"\b\d[\d_]{5,}\s*\+\s*\(?\s*(RUN\b|Date\.now\(\))|\bRUN\s*\*\s*10\b")
 SKIP_DIRS = {".git", "node_modules", "shots", "docs/specs"}
 TEXT_EXT = {".php", ".js", ".mjs", ".ts", ".sql", ".md", ".json", ".yml", ".yaml", ".py", ".sh", ".html", ".css", ".toml", ".txt"}
 
@@ -176,6 +179,12 @@ def check(files):
                 m = re.search(r"\bjson\(\s*(ctx|c|\{)", line)
                 if m and re.search(r"plainKey|ciphertext", line[m.start():]):
                     add(f, n, "no-key-in-response", "AI keys (plain or sealed) are never sent back in a response.")
+
+        # Test people: website member numbers come from one sequence, a block per test file (tests/lib/bd_ids.ts)
+        if is_test(f) and f.endswith((".ts", ".js", ".mjs")) and f != "tests/lib/bd_ids.ts":
+            for n, line in enumerate(lines, 1):
+                if "rules-ok:" not in line and CLOCK_MEMBER_NUMBER.search(line):
+                    add(f, n, "test-member-numbers", "A test person's website number comes from memberBlock() in tests/lib/bd_ids.ts (BD + n), not from a base plus the clock: two test files could make the same person.")
 
         # Secrets never go in GitHub
         for n, line in enumerate(lines, 1):

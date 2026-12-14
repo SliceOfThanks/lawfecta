@@ -11,6 +11,7 @@ import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 import { aiEdited, blocks, carryPeople, docText, docToHtml, docToMarkdown, eachText, namesToRoles, normalizeDoc, withoutMirrors, type DocMeta } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, SWIM_CEILING, swimlanePrompt, swimlaneSvg, swimlaneTable, SWIMLANE_SYSTEM, type Swimlane } from "./lib/documents/swimlane.ts";
 
@@ -189,11 +190,12 @@ async function call(method: string, path: string, session: string, body?: unknow
 // deno-lint-ignore no-explicit-any
 const one = async (q: string, a: unknown[] = []): Promise<any> => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 // Member numbers: a block of this file's own (2_600_000_000 to 2_610_000_009), far from every other test file's, so two
 // files on one database never make the same number. RUN from the clock keeps repeat runs on one database apart.
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 2_600_000_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `swim${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

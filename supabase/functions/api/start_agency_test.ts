@@ -11,8 +11,10 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { readAgencyStart, teamEmails } from "./lib/profiles/start.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 const LAWFECTA = "sk-lawfecta" + "A".repeat(40); // rules-ok: a made-up test key
 const asked: string[] = [];
 let aiDown = false;
@@ -48,7 +50,7 @@ async function session(id: string, side: string) {
   return token;
 }
 async function member(n: number, plan: string, name: string) {
-  const bd = 8_970_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const email = `sg${RUN}n${n}@test.invalid`;
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, email])).id;

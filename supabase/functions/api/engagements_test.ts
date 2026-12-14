@@ -8,6 +8,7 @@ import { keyAllowed, stripeForm, stripeSignatureHeader, verifyStripeSignature, a
 import { buildBody, feeLines, proposeMilestones, rubricFor, scoreFindings, termsText } from "./lib/engagements/agreement.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const LAWFECTA = "sk-lawfecta" + "E".repeat(40); // rules-ok: a made-up test key
 const STRIPE_TEST = "sk_test_" + "x".repeat(24); // rules-ok: a made-up test key
@@ -134,9 +135,10 @@ const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).row
 const paid = (id: string, pi: string, pm = "pm_card_1") => hook({ id: "evt_" + crypto.randomUUID(), type: "payment_intent.succeeded", livemode: false, data: { object: { id: pi, customer: "cus_1", payment_method: pm, metadata: { payment_id: id } } } });
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 7_600_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Eng " + k])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

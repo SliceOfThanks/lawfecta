@@ -11,6 +11,7 @@ import { handle, type Deps, checkLink } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const LAWFECTA = "sk-lawfecta" + "D".repeat(40); // rules-ok: a made-up test key
 const WORKER = "test-worker-secret-security-0123";
@@ -46,9 +47,10 @@ const runJob = async (kind: string) => { await pool.query("select dela_job_enque
 const days = (iso: string) => (new Date(iso).getTime() - Date.now()) / 86400000;
 const txt = (t: string) => new TextEncoder().encode(t);
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string): Promise<M> {
-  const bd = 8_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Sec " + k, `sec${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

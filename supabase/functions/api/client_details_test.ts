@@ -9,6 +9,7 @@ import { clientDetails, reminderKinds } from "./lib/ai/clientcheck.ts";
 import { blockedKinds } from "./lib/confidential/rules.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const LAWFECTA_OPENAI = "sk-lawfecta" + "L".repeat(40); // rules-ok: a made-up test key
 const objects = new Map<string, Uint8Array>();
@@ -54,8 +55,9 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 async function member(n: number, plan: string, staff = false): Promise<{ token: string; id: string }> {
-  const bd = 8_000_000 + RUN * 10 + n;
+  const bd = BD + n;
   const id = (await pool.query("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Member " + n, `cd${n}@test.invalid`])).rows[0].id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, plan.startsWith("att") ? "attorney" : "freelancer", plan]);
   await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);

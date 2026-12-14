@@ -132,5 +132,17 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + '"; // name-ok: the old name, shown once so people find it\n'}), [])
 
 
+    def test_test_member_numbers(self):
+        # GitHub Tests run 49342795432 (2026-12-14): two files took 8_970_000 + RUN * 10 + n and made the same person
+        api = "supabase/functions/api/x_test.ts"
+        for bad in ("  const bd = 8_970_000 + RUN * 10 + n;\n", "  const bd = 7_000_000 + (Date.now() % 1000000);\n", "const NEW0 = 9_600_000 + RUN;\n"):
+            self.assertEqual(self.rules({api: bad}), ["test-member-numbers"], bad)
+        self.assertEqual(self.rules({"tests/pw/x-test.js": "const bd = 8_970_000 + RUN * 10 + 1;\n"}), ["test-member-numbers"])
+        ok = "const BD = await memberBlock();\n  const bd = BD + n;\nconst post = 900_000_000 + RUN; // rules-ok: a website post number\nconst p = String(RUN * 100 + 1);\n"
+        self.assertEqual(self.rules({api: ok}), [])
+        # Code that is not a test is not this rule's business
+        self.assertEqual(self.rules({"supabase/functions/api/lib/x.ts": "const n = 8_970_000 + RUN * 10;\n"}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

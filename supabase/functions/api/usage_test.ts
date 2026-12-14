@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const env: Record<string, string> = { DELA_ORIGINS: "https://lawfecta.com", BD_API_KEY: "bd_test_key" }; // rules-ok: a made-up test key
 const bdPlans = new Map<number, number>();
@@ -35,9 +36,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, source = "staff_grant"): Promise<M> {
-  const bd = 9_300_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Usage " + k, `us${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, $4)", [id, side, plan, source]);

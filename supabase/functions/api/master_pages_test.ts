@@ -8,6 +8,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 const WORKER = "test-worker-secret-master-0123456789abcdef";
 let site: "ok" | "refuse" = "ok", topicsRefused = false;
@@ -45,9 +46,10 @@ const worker = () => handle(new Request("http://localhost/functions/v1/api/worke
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(n: number, plan: string): Promise<M> {
-  const bd = 8_300_000 + RUN * 10 + n;
+  const bd = BD + n;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name) values ($1, $2) returning id", [bd, "Master " + n])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
@@ -64,7 +66,7 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
 const SW = ["talent_search", "profiles", "community", "master_pages", "hide_last_names"];
 let was: Array<{ key: string; state: string }> = [], siteUrl: unknown = null;
 let att: M, nurse: M, family: M, away: M, plain: M;
-const CLAIM = 8_399_999_000 + RUN;
+const CLAIM = BD + 10_000; // a claim listing's website number
 const mineOnly = (rows: Array<Record<string, any>>) => rows.filter((x) => [nurse.id, family.id, away.id, plain.id].includes(x.person_id));
 const titles = (rows: Array<Record<string, any>>) => mineOnly(rows).map((x) => x.title);
 

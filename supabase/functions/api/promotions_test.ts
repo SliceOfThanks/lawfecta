@@ -8,10 +8,11 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
 import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 
 let siteDown = false, loseCreateAnswer = false;
 let createGate: Promise<void> | null = null;
-let nextPost = 910_000_000 + (Date.now() % 1000000) * 100;
+let nextPost = 910_000_000 + (Date.now() % 1000000) * 100; // rules-ok: website post numbers, not member numbers
 const sent: Array<{ method: string; path: string; form: Record<string, string> }> = [];
 const posts: Array<Record<string, string>> = [];
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -48,9 +49,10 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
-  const bd = 8_970_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `pr${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);

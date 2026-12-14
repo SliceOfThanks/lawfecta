@@ -2,6 +2,9 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-14): test fix, test people never share a website member number (branch claude/brave-goodall-6snsn1)
+GitHub Tests sometimes failed at random with "people_bd_member_id_key" (run 49342795432, library_invites_test.ts): test files made people numbered base + RUN * 10 + n, and the ranges of different files overlapped. Now every test file takes its own block of 100,000 numbers from one sequence in the test database (tests/lib/bd_ids.ts, memberBlock(), from 1,000,000,000 up; real members and the SQL tests stay far below). tools/rules_check.py rule test-member-numbers stops a base plus the clock coming back; tests/lib/bd_ids_test.ts and tests/rules_test.py test it. Test code only: nothing for members changes, no release, nothing for Stacey to do. Every step branch should merge this branch (it is built on the site's 1cd34495), and a new test file uses `const BD = await memberBlock();` and `BD + n`.
+
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
 Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
 

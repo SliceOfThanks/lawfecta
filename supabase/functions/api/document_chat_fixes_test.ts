@@ -9,6 +9,7 @@ import { handle, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import type { Storage } from "./lib/files/storage.ts";
 import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+import { memberBlock } from "../../../tests/lib/bd_ids.ts";
 import { checkDoc, normalizeDoc, noHelpHomePaths, sameDoc, stepsWithoutPath, type DocBody } from "./lib/documents/model.ts";
 import { applyPatch, buildDraft, draftCard, draftProblem, isMulti, namedTarget, partAfter, partNow, readAlso, readFocus, repairPrompt, undoPatch, weakensReview, type MultiPatch } from "./lib/documents/guide.ts";
 import { buildPacket, onlyAboutPath, readReview, RUBRIC_VERSION, CRITERIA } from "./lib/documents/reviewer.ts";
@@ -259,10 +260,11 @@ async function call(method: string, path: string, session: string, body?: unknow
 }
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const RUN = Date.now() % 1000000;
+const BD = await memberBlock(); // this file's own website member numbers (tests/lib/bd_ids.ts)
 type M = { token: string; id: string; bd: number };
 async function member(k: number, plan: string, name: string): Promise<M> {
   // Fix (AI review of step 125, tests 6): a block of member numbers of its own, apart from every other test file's
-  const bd = 9_100_000_000 + RUN * 10 + k;
+  const bd = BD + k;
   const side = plan.startsWith("att") ? "attorney" : "freelancer";
   const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, name, `fixes${bd}@test.invalid`])).id;
   await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
