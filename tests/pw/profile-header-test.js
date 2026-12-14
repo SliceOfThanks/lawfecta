@@ -105,13 +105,13 @@ function expectCount(o) {
   return done + " of " + (REQUIRED.length + 2) + " complete";
 }
 const activeInfo = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; if (!a) return null;
-  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner") }; });
+  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner") }; });
 // Clicks a button and gives back where the focus landed once the page has scrolled there
 async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout') order by key");
+  const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs') order by key");
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
   try {
     DAYS = Number((await sql("select value::text v from settings where key = 'profile.availability_reconfirm_days'"))[0].v);
@@ -241,6 +241,25 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     a = await activeInfo(p);
     ok(a && a.inServices, "\"Add services\" opens Services & skills and focuses a box there: " + JSON.stringify(a));
     await s.ctx.close();
+
+    // ---------- Step 129's tabs on (switch profile_tabs): the header stays above the tabs, "Add services" opens the Services tab ----------
+    const hasTabs = (await sql("select count(*)::int n from feature_switches where key = 'profile_tabs'"))[0].n > 0;
+    if (hasTabs) {
+      await sql("update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1");
+      s = await open(browser, FL);
+      p = s.page;
+      b = await banner(p);
+      const order = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot; const hd = r.querySelector("#pf-hdr"), tb = r.querySelector(".pf-tabs"); return { hd: !!hd, tb: !!tb, before: !!(hd && tb && (hd.compareDocumentPosition(tb) & Node.DOCUMENT_POSITION_FOLLOWING)) }; });
+      ok(order.hd && order.tb && order.before, "with profile_tabs on, the new header sits above the tab bar: " + JSON.stringify(order));
+      ok(b.state === "incomplete" && b.go === "Add services", "with profile_tabs on, the banner still says \"Add services\": " + JSON.stringify([b.state, b.go]));
+      await $(p, "#pfb-go").click();
+      await p.waitForTimeout(500);
+      a = await activeInfo(p);
+      const sel = await $(p, "#pf-tab-services").getAttribute("aria-selected");
+      ok(a && a.inSvc && sel === "true", "with profile_tabs on, \"Add services\" opens the Services tab and focuses a box there: " + JSON.stringify([a, sel]));
+      await s.ctx.close();
+      await sql("update feature_switches set state = 'off' where key = 'profile_tabs'; select 1");
+    } else console.log("profile_tabs switch not in this database: tabs check skipped");
 
     // ---------- Edit on Headline and LinkedIn profile address: their own sections ----------
     await setState({ missing: ["headline", "linkedin"], check: null, confirmedDaysAgo: 1 });
