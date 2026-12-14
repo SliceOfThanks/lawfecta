@@ -71,7 +71,7 @@ Deno.test("Fix step 102: a help center's home page is never a menu path", () => 
   assert(!helpHomePath("In the Help Center, click Templates, then Use"));
   const b = disclosure();
   b.steps[2].menu_path = "Open Docusign Support Center.";
-  assertEquals(noHelpHomePaths(b).steps[2].menu_path, "[Add the menu path in your system]");
+  assertEquals(noHelpHomePaths(b).steps[2].menu_path, "", "step 125: a menu path is optional, so the box is left empty, never a placeholder");
 });
 
 Deno.test("Fix step 102: the newcomer check reads numbered steps", () => {
@@ -174,7 +174,7 @@ Deno.test("Fix step 104: an AI edit of a saved playbook keeps its title, its att
   ai.steps[0].menu_path = "Open the Clio Help Center.";
   const next = aiEdited(before, ai, []);
   assertEquals(next.title, "Preliminary disclosure", "check 44: the AI renamed the playbook");
-  assertEquals(next.steps[0].menu_path, "[Add the menu path in your system]");
+  assertEquals(next.steps[0].menu_path, "", "step 125: left empty, never a placeholder");
   assert(next.steps[2].attorney_decides, "\"Review the packet and release it\" stays an attorney decision");
 });
 

@@ -526,7 +526,6 @@ function notVerb(text: string): boolean {
 }
 const NOT_VERB = /^(the|a|an|this|that|these|our|your|their|it|if|when|after|before|once|client|clients|attorney|paralegal|staff|we|you|they|he|she|there|all|each|every|step|note|in|on|for|to)\b/i;
 export const RULE_WORDS = /\b(rule|rules of|statute|code §|§|frcp|local rule|court rule|filing deadline|deadline to file|days (after|before|from) (service|filing|entry|judgment)|statute of limitations|limitations period)\b/i;
-const MENU_PLACEHOLDER = "[Add the menu path in your system]";
 // Step 102: every way DELA words a missing path ("[Add the Clio Manage menu path in your system]", "[Add the OneDrive save path ...]")
 const PATH_PLACEHOLDER = /\[(add|check)\b[^\]]*\b(path|menu|button)\b[^\]]*\]/i;
 // Any placeholder DELA leaves: "[Add where this lives]", "[Add ...]", "[Check this]"
@@ -558,9 +557,16 @@ export function helpHomePath(p: string): boolean {
   const s = String(p ?? "").trim();
   return !!s && /\b(support|help)\s*(center|centre|site|page|home)\b/i.test(s) && !/[>›→]|\bclick\b|\bthen\b|\bselect\b|\bchoose\b/i.test(s);
 }
+// Step 125: a menu path is optional (Stacey 2026-12-13), so a help home page is taken out and the box left empty,
+// never filled with a placeholder that then counts as open work
 export function noHelpHomePaths(b: DocBody): DocBody {
-  for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = MENU_PLACEHOLDER;
+  for (const st of b.steps) if (helpHomePath(st.menu_path)) st.menu_path = "";
   return b;
+}
+// Step 125: the steps that name a system but give no menu path. Optional: they lower the review score a little and
+// show as an optional item, never as a blocker
+export function stepsWithoutPath(b: DocBody): number[] {
+  return b.steps.map((st, i) => (st.system.trim() && !st.menu_path.trim() ? i + 1 : 0)).filter(Boolean);
 }
 
 export type CheckItem = { id: string; label: string; status: "pass" | "attention" | "blocking"; detail: string; fix: "code" | "ai" | "split" | "image" | ""; steps?: number[]; images?: string[] };
@@ -634,7 +640,11 @@ export function checkDoc(b0: DocBody, c: CheckContext): { items: CheckItem[]; bl
     // Step 102: any "[Add ... path ...]" wording counts, not only the one exact placeholder (check 44: "[Add the Clio Manage
     // menu path in your system]" passed), and a help center's home page is not a path
     const noPath = b.steps.map((st, i) => (PATH_PLACEHOLDER.test(st.menu_path) || PATH_PLACEHOLDER.test(st.text) || helpHomePath(st.menu_path) ? i + 1 : 0)).filter(Boolean);
-    add("menu_paths", "Exact menu paths in your systems", noPath.length > 0, "Add the menu path for steps " + noPath.join(", ") + ". Dela AI never invents one.", "", "attention", noPath);
+    // Step 125: menu paths are optional (Stacey 2026-12-13): a step in a system with no path is an optional item, so
+    // the panel says so, and nothing about a path ever blocks approval
+    const blank = stepsWithoutPath(b).filter((n) => !noPath.includes(n));
+    const allNo = [...noPath, ...blank].sort((x, y) => x - y);
+    add("menu_paths", "Menu paths in your systems (optional)", allNo.length > 0, "Optional: add the menu path for " + (allNo.length === 1 ? "step " : "steps ") + allNo.join(", ") + " so someone new can find the screen. A step without one still works; the review score is a little lower. Dela AI never invents a path.", "", "attention", allNo);
     // Step 102: what each step hands on, where the next step belongs to someone else (an SOP; a workflow has its own check)
     if (b.type === "sop") {
       const noHand = b.steps.map((st, i) => (i < b.steps.length - 1 && st.role && b.steps[i + 1].role && st.role !== b.steps[i + 1].role && !st.handoff.trim() ? i + 1 : 0)).filter(Boolean);

@@ -3,7 +3,7 @@ slug: independent-review-score
 title: How the independent review score is worked out
 audience: attorney
 wave: 27
-revised: 28, 30
+revised: 28, 30, 42
 kind: article
 switch: independent_review_score
 screen: library
@@ -66,12 +66,14 @@ A number you can explain: every point comes from an area the reviewer checked ag
 - "Steps and order" has the largest weight. A document with clear, complete steps starts well.
 - An area covered in part counts half. Finishing a half-covered area is often the quickest way to raise the number.
 - Read the words beside the number before the number itself, then click **See what to fix**. The findings tell you whether anything blocks a new person.
+- Menu paths are optional. A menu path is the clicks and buttons inside a system, for example "Clio Manage > Matters > Dates". A step that names a system but has no menu path lowers the "Resources" area a little: at most it is covered in part, and the finding is an improvement, never a blocking or important one. On the **Checklist** tab it shows under **Suggestions (optional)** as "Menu paths in your systems (optional)". To add one, open **Details** on the step and fill in "Menu path and buttons (optional)", or tell Dela AI the path in the chat.
 
 ## Rules and common mistakes
 - Never enter sensitive data: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords.
 - A blocking gap counts whatever the number says. A document can score high and still say "Needs essential information", for example when it does not say who approves the work.
 - The score approves nothing. "Ready for attorney review" is not an approval either. Read the document yourself, then approve it in the usual way.
 - The score measures whether the written instructions are complete for a newcomer. It does not check that the document is legally correct.
+- A missing menu path never blocks approval. Dela AI never invents one: when you did not give a path, the box stays empty.
 - The last number stays on the card when the document changes. The card then reads "You have unsaved changes. The score updates when you save." or, after a save without a new review, "From version 3. The document changed since." (with the number of the version that was reviewed). Until the next review the number is from that earlier version. Click **Run review again** in the card.
 - No number shows when the review could not be completed.
 

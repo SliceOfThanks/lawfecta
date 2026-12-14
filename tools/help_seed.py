@@ -38,6 +38,8 @@ SEEDS = {"2": ROOT / "supabase" / "migrations" / "0179_help_seed.sql", "3": ROOT
          "40": ROOT / "supabase" / "migrations" / "0370_help_step_122.sql",
          # Wave 41 adds no article: the tools card of Ask Dela AI was renamed and gained a toggle and a picker (step 122d)
          "41": ROOT / "supabase" / "migrations" / "0381_help_step_122d.sql",
+         # Wave 42 adds no article: pictures and several-part drafts in the chat beside a document, and optional menu paths (step 125)
+         "42": ROOT / "supabase" / "migrations" / "0411_help_step125.sql",
          "45": ROOT / "supabase" / "migrations" / "0396_help_promotion_editor.sql",
          # Wave 48: a Workflow's "Start and end points" links it to what starts it and what comes next (step 126)
          "48": ROOT / "supabase" / "migrations" / "0441_help_workflow_links.sql"}

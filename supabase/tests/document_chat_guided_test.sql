@@ -111,25 +111,27 @@ begin
   perform dela_doc_chat_draft_add(jsonb_build_object('person_id', ed, 'chat_id', chat, 'request_id', 'q6', 'patch', '{"a": 2}'::jsonb, 'before', '{}'::jsonb, 'replaces', d2));
   perform t_ok(dela_doc_chat_draft(ed, d2)->>'status' = 'replaced', 'the draft that was changed is closed');
 
-  -- Free questions: the limits of the conversation in Ask Dela AI, and one count for the month over both kinds of chat
+  -- Free questions. Step 125 (Stacey 2026-12-13): the chat beside a document has no limit of its own; questions are
+  -- free until the month's limit is used, one count for the month over both kinds of chat
   update settings set value = '2' where key = 'ai.conversation.free_questions_per_chat';
   update settings set value = '3' where key = 'ai.conversation.free_questions_per_month';
-  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat) = 2, 'two free questions are left in a new chat');
+  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat) = 3, 'the month''s three free questions are left in a new chat');
   perform t_ok(dela_doc_chat_free_claim(ed, 'attorney', chat, 'f1') and dela_doc_chat_free_claim(ed, 'attorney', chat, 'f1'), 'a question is claimed, and the same request keeps its claim');
   perform t_ok((select count(*) from ai_free_questions where chat_id = chat) = 1, 'once');
   perform t_ok(not dela_doc_chat_free_claim(own, 'attorney', chat, 'f2'), 'nobody claims in someone else''s chat');
-  perform t_ok(dela_doc_chat_free_claim(ed, 'attorney', chat, 'f2') and not dela_doc_chat_free_claim(ed, 'attorney', chat, 'f3'), 'the limit for one chat holds');
-  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat) = 0, 'none is left in this chat');
-  -- "Start over" opens a new chat: its own count starts again, the month's does not
+  perform t_ok(dela_doc_chat_free_claim(ed, 'attorney', chat, 'f2') and dela_doc_chat_free_claim(ed, 'attorney', chat, 'f3'), 'the per-chat setting (2) no longer stops questions in this chat');
+  perform t_ok(not dela_doc_chat_free_claim(ed, 'attorney', chat, 'f4') and dela_doc_chat_free_left(ed, 'attorney', chat) = 0, 'the limit for the month holds');
+  -- "Start over" opens a new chat: the month's count goes on
   perform t_ok((dela_doc_chat_close(ed, pb)->>'ok')::boolean and (dela_doc_chat_close(ed, pb)->>'duplicate')::boolean, 'a chat is closed once');
   perform t_ok(dela_doc_chat_draft(ed, (dela_doc_chat_draft_add(jsonb_build_object('person_id', ed, 'chat_id', chat, 'request_id', 'q7', 'patch', '{"a": 1}'::jsonb, 'before', '{}'::jsonb))->>'draft_id')::uuid) is null, 'a closed chat takes no draft');
   perform t_ok(dela_doc_chat_add(ed, chat, 'user', 'late', '{}', 'q8') is null and not dela_doc_chat_free_claim(ed, 'attorney', chat, 'f9'), 'and no message or free question');
   chat2 := (dela_doc_chat_open(ed, 'attorney', pb)->>'chat_id')::uuid;
   perform t_ok(chat2 <> chat and dela_doc_chat_get(ed, pb, 10)->'messages' = '[]'::jsonb, 'the next chat starts empty');
-  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat2) = 1, 'one free question is left this month');
-  perform t_ok(dela_doc_chat_free_claim(ed, 'attorney', chat2, 'f1') and not dela_doc_chat_free_claim(ed, 'attorney', chat2, 'f2'), 'the limit for the month holds over chats');
-  update settings set value = '0' where key = 'ai.conversation.free_questions_per_chat';
-  perform t_ok(dela_doc_chat_free_left(own, 'attorney', (dela_doc_chat_open(own, 'attorney', pb)->>'chat_id')::uuid) = 0 and not dela_doc_chat_free_claim(own, 'attorney', (dela_doc_chat_open(own, 'attorney', pb)->>'chat_id')::uuid, 'z1'), 'a limit of 0 gives no free question');
+  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat2) = 0 and not dela_doc_chat_free_claim(ed, 'attorney', chat2, 'f1'), 'a new chat does not start the month again');
+  update settings set value = '4' where key = 'ai.conversation.free_questions_per_month';
+  perform t_ok(dela_doc_chat_free_left(ed, 'attorney', chat2) = 1 and dela_doc_chat_free_claim(ed, 'attorney', chat2, 'f1') and not dela_doc_chat_free_claim(ed, 'attorney', chat2, 'f2'), 'the limit for the month holds over chats');
+  update settings set value = '0' where key = 'ai.conversation.free_questions_per_month';
+  perform t_ok(dela_doc_chat_free_left(own, 'attorney', (dela_doc_chat_open(own, 'attorney', pb)->>'chat_id')::uuid) = 0 and not dela_doc_chat_free_claim(own, 'attorney', (dela_doc_chat_open(own, 'attorney', pb)->>'chat_id')::uuid, 'z1'), 'a month limit of 0 gives no free question');
   update settings set value = '8' where key = 'ai.conversation.free_questions_per_chat';
   update settings set value = '60' where key = 'ai.conversation.free_questions_per_month';
 
