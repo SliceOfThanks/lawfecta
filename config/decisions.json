@@ -2728,6 +2728,11 @@
       "key": "playbook_container",
       "label": "Library headings hold the whole process (\"How we handle it\", one document in several); checklists always used with an SOP or Workflow (step 131)",
       "gate": "Stacey reviews it on the site (step 131)"
+      },
+      {
+      "key": "workflow_links",
+      "label": "Library: a workflow's \"Start and end points\" lists what starts it (\"Starts when\", including another document being finished), \"Finished when\" and \"Next after this is done\", and the links show on both documents (step 126)",
+      "gate": "Stacey checks it on the site with the Lawfecta Team, then opens it to everyone"
     }
   ]
 }

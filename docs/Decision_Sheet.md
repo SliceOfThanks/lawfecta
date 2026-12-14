@@ -438,3 +438,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |
 | Ask Dela AI beside a document: "Add a picture" in the chat (step 125) | Stacey 2026-12-13: release when tests pass |
 | Library headings hold the whole process ("How we handle it", one document in several); checklists always used with an SOP or Workflow (step 131) | Stacey reviews it on the site (step 131) |
+| Library: a workflow's "Start and end points" lists what starts it ("Starts when", including another document being finished), "Finished when" and "Next after this is done", and the links show on both documents (step 126) | Stacey checks it on the site with the Lawfecta Team, then opens it to everyone |
