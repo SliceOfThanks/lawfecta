@@ -9,6 +9,15 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs real use: PILOT_CHECKS 126-1 to 126-4.
 
 ## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+
+## Newest (2026-12-14): step 126, the swimlane chart, is LIVE for the Lawfecta Team (code 48e5ca4a, api 243, release record 33; swimlane_editor on "staff")
+- Built on claude/sweet-lamport-qdu7n9: Dela AI draws the chart of a Workflow, the attorney changes it by chat or by hand, it folds, exports and downloads.
+- Testing: Stacey's one Claude check, docs/tests/step-126-swimlane-claude-prompt.md. Her first run (2026-12-13, owner login) stopped at step 5: the owner's Attorney workspace is Free at 3 of 3 documents. Step 126b lets swimlane_editor at "staff" reach the test accounts (migration 0392), and the check now runs as the test attorney (Attorney Pro).
+- Later fix (seen in that run): the Library shows "3 of 3" but still opens the draft form and lets the member submit, then shows the limit. It should say so before the form.
+- Needs real use: PILOT_CHECKS 126-1 to 126-6 (the real AI's chart and chat changes, PDF and Word exports, the PNG, own-key charges).
+- Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
+
+## Newest (2026-12-14): step 125 is LIVE (code 23ec8a53 with step 112b, api 242, release record 32; doc_chat_pictures on for everyone)
 - Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
 - Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (test attorney login).
 - Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).

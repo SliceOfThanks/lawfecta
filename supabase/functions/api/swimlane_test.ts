@@ -204,7 +204,7 @@ async function member(k: number, plan: string, name: string): Promise<M> {
 }
 const credits = async (m: M) => Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where feature_key = 'ai.runs' and person_id in ($1, dela_quota_subject($1, 'attorney', 'ai.runs'))", [m.id])).n);
 const setTo = (key: string, v: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(v)]);
-const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "document_editor_v2", "swimlane_editor", "client_details_allowed", "byok"];
+const SWITCHES = ["document_standard", "playbook_library", "ai_generation", "document_editor_v2", "help_center", "swimlane_editor", "client_details_allowed", "byok"];
 const SETTINGS = ["ai.credits.swimlane_create", "ai.credits.swimlane_change", "swimlane.max_lanes", "swimlane.max_stages", "swimlane.max_boxes", "swimlane.max_arrows", "swimlane.box_chars", "verify.freelancer_linkedin"];
 const AI_CHART = { ...CHART, lanes: [...CHART.lanes, { id: "l3", name: "Paralegal" }], boxes: [...CHART.boxes, { id: "b5", lane: "l3", stage: "s3", text: "File the signed letter", kind: "task", attorney: false }] };
 
@@ -268,6 +268,38 @@ Deno.test("api: info gives the costs and limits from the settings", async () => 
   await setTo("ai.credits.swimlane_create", 2); await setTo("swimlane.max_lanes", 12);
   // A freelancer with no agency is not a client of the Library
   assertEquals((await call("GET", "/documents/swimlane/info", fl.token)).status, 403);
+});
+
+// 0392: while the switch is at "staff" (the Lawfecta Team), the listed test accounts get the editor too, as the tool
+// picker does (step 122d), so Stacey can check the chart as the test attorney. An ordinary member does not.
+Deno.test("api: at \"staff\" the editor, its switch on the page and its Help Center guide reach the listed test accounts only", async () => {
+  await pool.query("update feature_switches set state = 'staff' where key = 'swimlane_editor'");
+  await pool.query("insert into test_accounts (bd_member_id, note) values ($1, 'swimlane test')", [att.bd]);
+  try {
+    const info = (await call("GET", "/documents/swimlane/info", att.token)).body;
+    assertEquals([info.ok, info.on], [true, true], JSON.stringify(info));
+    const me = (await call("GET", "/me", att.token)).body.me;
+    assertEquals(me.switches.swimlane_editor, true, "the page shows the editor to a test account");
+    swimAnswer = JSON.stringify({ reply: "I added a lane.", chart: AI_CHART });
+    const r = (await swim(att, { id: WF, mode: "change", chart: CHART, message: "Add a lane for the test account check" })).body;
+    assertEquals([r.ok, r.chart?.lanes?.length], [true, 3], JSON.stringify(r).slice(0, 300));
+    const guide = (await call("GET", "/help/article?slug=swimlane-chart", att.token)).body;
+    assertEquals([guide.ok, guide.article?.slug], [true, "swimlane-chart"], JSON.stringify(guide).slice(0, 200));
+    // An ordinary member of the same firm: not listed, not on the Team
+    const vInfo = (await call("GET", "/documents/swimlane/info", viewer.token)).body;
+    assertEquals([vInfo.ok, vInfo.on], [true, false]);
+    assertEquals((await swim(viewer, { id: WF, mode: "create" })).body.reason, "swimlane_off");
+    assert((await call("GET", "/me", viewer.token)).body.me.switches.swimlane_editor !== true);
+    const vGuide = (await call("GET", "/help/article?slug=swimlane-chart", viewer.token)).body;
+    assertEquals([vGuide.ok, vGuide.reason], [false, "not_found"], "the guide stays hidden");
+    // Off reaches nobody, the test accounts included
+    await pool.query("update feature_switches set state = 'off' where key = 'swimlane_editor'");
+    assertEquals((await call("GET", "/documents/swimlane/info", att.token)).body.on, false);
+    assert((await call("GET", "/me", att.token)).body.me.switches.swimlane_editor !== true);
+  } finally {
+    await pool.query("delete from test_accounts where note = 'swimlane test'");
+    await pool.query("update feature_switches set state = 'everyone' where key = 'swimlane_editor'");
+  }
 });
 
 Deno.test("api: refusals, each before Dela AI is asked", async () => {
