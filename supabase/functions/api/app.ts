@@ -1545,12 +1545,16 @@ async function libraryHeadingItems(ctx: Ctx) {
   }));
 }
 
-// "Take out of heading" for the playbooks chosen with the checkboxes
+// "Take out of heading" for the playbooks chosen with the checkboxes. Step 131 (playbook_container on): with heading_id,
+// out of that one playbook only (a document under several playbooks stays in the others); without it, out of every
+// heading, as before.
 async function libraryHeadingTakeOut(ctx: Ctx) {
   const s = await client(ctx);
   const ids = idList(ctx.body.playbooks);
   if (!ids || !ids.length) return json(ctx, { ok: false, reason: "bad_request" });
-  return json(ctx, await rpc(ctx, "dela_lib_heading_take_out", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_playbooks: ids }));
+  const heading = ctx.body.heading_id === undefined || ctx.body.heading_id === null ? null : need(uuid(ctx.body.heading_id));
+  return json(ctx, await rpc(ctx, "dela_lib_heading_take_out", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_playbooks: ids,
+    ...(heading ? { p_heading: heading } : {}) }));
 }
 
 // The order of the firm's headings
@@ -5967,7 +5971,10 @@ async function gigDraft(ctx: Ctx) {
   const suggest = ctx.body.suggest_milestones === true && ideas.length > 0;
   // Step 131: the milestones grouped from the always-used checklist are the gig's milestones (titles only, as "Use these
   // milestones" saves them)
-  const msList = ckGroups ? normalizeMilestones(ckGroups.map((m) => ({ title: m.title })), msMax) : suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), msMax) : [];
+  // The gig's milestones without the checklist (the suggested ideas, or none): what it keeps when the checklist is not
+  // attached after all
+  const msPlain = suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), msMax) : [];
+  const msList = ckGroups ? normalizeMilestones(ckGroups.map((m) => ({ title: m.title })), msMax) : msPlain;
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_create", { p_person: s.person_id, p: { playbook_id: pbId, request_id: requestId, public: pub,
     budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: msList,
     kind: ctx.body.kind === "monthly" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "recurring_engagements", p_person: s.person_id }) ? "monthly" : "one_off" } });
@@ -5990,6 +5997,13 @@ async function gigDraft(ctx: Ctx) {
   if (r?.ok && always) {
     const gid = String(r.id ?? r.gig_id);
     let cl = (await rpc<Record<string, any> | null>(ctx, "dela_ck_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: gid }).catch(() => null))?.checklist ?? null;
+    // The milestones grouped from the checklist were saved with the gig; when the items cannot be placed under them, or
+    // the checklist was not attached after all (it changed in the meantime, or the attach failed and was logged), the
+    // gig goes back to the milestones it would have had without the checklist, so it never keeps milestones from a
+    // checklist it does not have
+    const plain = async () => {
+      if (ckGroups) await rpc(ctx, "dela_gig_save", { p_person: s.person_id, p_gig: gid, p: { milestones: msPlain }, p_version: null }).catch(() => null);
+    };
     if (cl?.auto_attached) {
       if (!r.duplicate && ckGroups) {
         const place = new Map<string, number>();
@@ -5997,10 +6011,14 @@ async function gigDraft(ctx: Ctx) {
         const grouping = ckItems.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? ckGroups!.length - 1 }));
         const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gid, p_items: grouping, p_expected: cl.updated_at });
         if (up?.ok) { cl = up.checklist; r.milestones_from_checklist = true; r.milestones = ckGroups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids })); }
-        else msError = "ai_failed";
+        else { await plain(); msError = "ai_failed"; }
       }
       r.checklist = cl;
       if (!r.duplicate && msError) { r.milestones_error = milestonesErrorText(msError); r.milestones_error_code = msError; }
+    } else if (!r.duplicate) {
+      await plain();
+      r.milestones_error = milestonesErrorText("not_attached");
+      r.milestones_error_code = "not_attached";
     }
   }
   return json(ctx, r?.ok ? { ...r, source, ...(suggest ? { milestone_ideas: ideas } : {}),

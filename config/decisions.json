@@ -2201,6 +2201,15 @@
           "note": "Each of the five boxes (Guiding principles, Hard limits, Escalation, Scripts and templates, Examples). A longer box is refused with a plain message."
         },
         {
+          "key": "library.owner_role_max_chars",
+          "label": "Longest owner role on a Library heading",
+          "value": 60,
+          "unit": "characters",
+          "status": "O",
+          "source": "Claude (step 131, acceleration mode)",
+          "note": "The role that owns a playbook (for example \"Intake paralegal\"). A longer one is refused with a plain message."
+        },
+        {
           "key": "documents.time_rules.recheck_months",
           "label": "Choices for \"Check this rule again every\" under Timing",
           "value": [

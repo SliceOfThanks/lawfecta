@@ -22,11 +22,11 @@ export function guidanceIn(x: unknown): { ok: true; guidance: Partial<Record<Gui
   return { ok: true, guidance: out };
 }
 
-// The owner role as typed: one line, inner runs of spaces made one. undefined or null keeps what is saved. The
-// database refuses one over 60 characters with a plain reason.
+// The owner role as typed: one line, inner runs of spaces made one. undefined or null keeps what is saved. Nothing is
+// cut here: the database refuses one longer than the setting library.owner_role_max_chars with a plain reason.
 export function ownerRoleIn(x: unknown): string | null {
   if (x === undefined || x === null) return null;
-  return typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  return typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "";
 }
 
 // Added to the gig draft's instructions when the document always uses a checklist: the same rules as "Suggest
@@ -49,14 +49,16 @@ export function gigChecklistPrompt(items: ScopeItem[]): string {
 }
 
 // Why the freelancer's items were not grouped, in plain words for the card. The checklist stays attached in every case
-// and no milestone is invented; the card's "Suggest milestones from the checklist" tries again.
-export type MilestonesError = "ai_off" | "no_ai" | "ai_failed" | "bad_answer" | "no_freelancer_items";
+// but not_attached (the checklist did not come along after all: the gig keeps the milestones it would have had without
+// it), and no milestone is invented; the card's "Suggest milestones from the checklist" tries again.
+export type MilestonesError = "ai_off" | "no_ai" | "ai_failed" | "bad_answer" | "no_freelancer_items" | "not_attached";
 export function milestonesErrorText(code: MilestonesError): string {
   switch (code) {
     case "ai_off": return "Dela AI drafting is off for your account, so the checklist items are not grouped into milestones yet.";
     case "no_ai": return "You drafted this gig without Dela AI, so the checklist items are not grouped into milestones yet.";
     case "no_freelancer_items": return "Every item of this checklist stays with the firm, so there are no freelancer items to group into milestones.";
     case "bad_answer": return "Dela AI's answer did not group the checklist items, so no milestones were added.";
+    case "not_attached": return "The checklist this document always uses could not be attached this time, so no milestones came from it. You can add a checklist to this gig yourself.";
     default: return "Dela AI could not group the checklist items into milestones this time, so no milestones were added.";
   }
 }
