@@ -36,7 +36,7 @@ Members open the page and do not know if they are visible or what to fix; the ol
 New: "Your Profile status banner" (docs/help/articles/freelancer/profile-status-banner.md), freelancers, every plan, switch profile_header, screen profile. The article "Become match-ready" step 1 names the old badge; its new wording is in the release hand-off, for the day the switch goes to Everyone.
 
 ## Settings and switches it uses
-- Switch profile_header (migration 0520), off by default; released to the Lawfecta Team (access list) for admin testing; Everyone after Stacey's check.
+- Switch profile_header (migration 0520), off by default; released to the Lawfecta Team only (state "staff", not the access list, which also holds about 50 member accounts) for admin testing; Everyone after Stacey's check.
 - profile.availability_reconfirm_days (read through the profile's state, st.availability_days) in "How matching works".
 - No price, fee or limit.
 
@@ -44,7 +44,7 @@ New: "Your Profile status banner" (docs/help/articles/freelancer/profile-status-
 1. Only the header, or the whole page in the mock-up (left menu with Work availability, Meeting hours, LinkedIn check and Documents)? Answer: the header only, as asked. The menu and tabs belong to steps 128 and 129 in other chats.
 2. Where do the availability buttons go? Answer: to the existing "Your availability" choices just below the banner, focused; they never confirm by themselves (PDF page 2).
 3. What do the rows list? Answer: every readiness step the account really has (each required profile item, the LinkedIn check, availability), not-done first. The count is the same as the "Matching & verification" tab's card.
-4. When is the checklist open? Answer: open on a first visit while steps are left, folded when match-ready, then the member's own choice (kept in the browser).
+4. When is the checklist open? Answer: open on a first visit while steps are left, folded when match-ready, then the member's own choice (kept in the browser). Later visits with no choice made start folded, like the mock-up's default view (AI review issue 95, step 130b: the help article now says so).
 5. What does "Help" open? Answer: the new Help Center article in a new tab; the button shows only when the Help Center is on for the member.
 6. What does "Account" in the breadcrumb open? Answer: Settings, the account area of DELA.
 7. Agency workspace label? Answer: this page always edits the member's own freelancer profile (the agency profile has its own page), so the line under the title says "Your freelancer profile. Save each section as you go." for agency owners too (PDF page 5: label the active identity).

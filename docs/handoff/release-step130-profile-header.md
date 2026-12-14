@@ -5,7 +5,7 @@ Written 2026-12-14. This document lists every change to make in the outside know
 It stands on its own. Every name, number and step below was checked against the released feature.
 Categories and sections are named exactly as the help articles in this project name them.
 
-IMPORTANT: the feature is switched on for the Lawfecta Team only (switch profile_header on "Access list").
+IMPORTANT: the feature is switched on for the Lawfecta Team only (switch profile_header on "Staff").
 Add the new article to the outside knowledge base on the day the switch goes to "Everyone", not before,
 and make the revision in section 4 on that same day.
 
@@ -14,7 +14,7 @@ and make the revision in section 4 on that same day.
 - Version: step 130 (release commit RELEASE_SHA)
 - Where: Live (www.lawfecta.co)
 - For: freelancers and agency owners (their own freelancer profile)
-- Switch: profile_header, on "Access list" (the owner and the Lawfecta Team's access list) for admin testing
+- Switch: profile_header, on "Staff" (the Lawfecta Team only, not the access list) for admin testing
 - In short: at the top of the Profile page, freelancers see at once whether attorneys can find them in Talent ("Hidden from Talent" or "Visible in Talent"), how many steps are complete, and one button for the next step. "View checklist" opens every step inside the banner, with "Edit", "View status" or "Update availability" on each row and "How matching works" at the bottom.
 - Page: https://www.lawfecta.co/dela?tab=profile (Freelancer workspace)
 
@@ -74,10 +74,10 @@ Just below sits the status banner. It has:
 The banner title says **Visible in Talent**, the sentence says "Attorneys can find and invite you." and the progress bar is full.
 
 ## Use it to full capacity
-- Confirm your availability every 14 days to stay in Talent. When it runs out, the banner says "Confirm you're taking new work." and the date you last confirmed it.
+- Confirm your availability every 14 days to stay in Talent. When it runs out, the banner says "Confirm you're taking new work.", the date you last confirmed it and the day it ran out.
 - Click **Preview profile** after a change to see your profile the way attorneys see it.
 - Opening and closing the checklist keeps what you have typed in the form below, so you can check a step halfway through an edit.
-- The checklist opens by itself on your first visit while steps are left, and starts folded once you are match-ready. After that it stays open or folded the way you last left it.
+- The checklist opens by itself the first time you visit while steps are left. Otherwise it starts folded. Once you click **View checklist** or **Hide checklist**, it opens or stays folded that way each time you come back.
 - **Help** opens this guide in a new tab.
 
 ## Rules and common mistakes

@@ -5436,15 +5436,16 @@
     return profEl;
   }
 
-  function loadProfile() {
+  // onFail (step 130b): the Profile header's "Retry" keeps the page and its typed work when the reading fails again
+  function loadProfile(onFail) {
     return api.get("/profile").then(function (r) {
-      if (!r.ok) { D.clear(profEl); profEl.appendChild(h("p", { class: "notice", text: D.errorText(r.reason) })); return; }
+      if (!r.ok) { if (onFail) { onFail(D.errorText(r.reason)); return; } D.clear(profEl); profEl.appendChild(h("p", { class: "notice", text: D.errorText(r.reason) })); return; }
       // Buttons such as the LinkedIn check, availability or a license reload the page's data; changes typed
       // into the form and not saved yet stay as they are (Stacey's Step 3 test, 2026-11-05)
       prof.data = r;
       if (!prof.dirty || !prof.body) { prof.body = JSON.parse(JSON.stringify(r.body)); prof.dirty = false; }
       drawProfile();
-    }).catch(function (e) { D.clear(profEl); profEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
+    }).catch(function (e) { if (onFail) { onFail(D.errorText(e.message)); return; } D.clear(profEl); profEl.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); });
   }
 
   // help: what to enter, behind a "?" (hover on a computer, tap on a phone) (Stacey 2026-11-05)
@@ -5700,14 +5701,17 @@
     if (!st || !st.readiness) {
       ban.setAttribute("data-state", "checking");
       ban.className = "pfb pfb-checking";
+      var sayEl = h("p", { id: "pfb-say", role: "status", text: "We could not check your status." });
       ban.appendChild(h("div", { class: "pfb-main" }, h("span", { class: "pfb-ic" }, icon("alert")),
-        h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: "Checking status" }), h("p", { id: "pfb-say", text: "We could not check your status." })),
-        h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function (e) { e.currentTarget.disabled = true; loadProfile(); } }, "Retry")));
+        h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: "Checking status" }), sayEl),
+        h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function (e) {
+          var btn = e.currentTarget; btn.disabled = true;
+          loadProfile(function () { btn.disabled = false; sayEl.textContent = "We could not check your status. Try again in a minute."; });
+        } }, "Retry")));
       return wrap;
     }
     var steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
-    var keys = (prof.data.required || []).slice();
-    steps.forEach(function (s, i) { if (s.group === "profile") s.jump = PFB_SEC[keys[i]] || s.jump; s.key = s.group === "profile" ? keys[i] : s.group; });
+    steps.forEach(function (s) { if (s.group === "profile") s.jump = PFB_SEC[s.key] || s.jump; else s.key = s.group; });
     var ver = st.verification, li = prof.data.linkedin || {};
     var profLeft = steps.filter(function (s) { return s.group === "profile" && !s.done; });
     var checkStep = steps.filter(function (s) { return s.group === "check"; })[0], availStep = steps.filter(function (s) { return s.group === "avail"; })[0];
@@ -5719,7 +5723,7 @@
     else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
     else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
     else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
-    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? ", valid until " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
+    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? "; it ran out on " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
     else if (checkStep && !checkStep.done) { k = "pending"; say = "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
     else if (st.readiness === "match_ready") { k = "ready"; title = "Visible in Talent"; say = "Attorneys can find and invite you."; go = "Preview profile"; }
     else { k = "pending"; say = (READY_WORDS.freelancer || {})[st.readiness] || "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
@@ -5779,7 +5783,7 @@
   function readinessSteps(st) {
     var req = prof.data.required || [], miss = st.missing || [], att = me.side === "attorney", labels = prof.data.labels || {};
     var all = miss.indexOf("everything") >= 0;
-    var steps = req.map(function (k) { return { group: "profile", label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
+    var steps = req.map(function (k) { return { group: "profile", key: k, label: (labels[k] || k).replace(" (or tick none)", ""), done: !all && miss.indexOf(k) < 0, jump: secFor(k) || "sec-profile", doWord: "Add it" }; });
     var ver = st.verification;
     if (ver !== "not_required") steps.push({ group: "check", label: att ? "Bar license verified by the Lawfecta Team" : "LinkedIn check passed by the Lawfecta Team", done: ver === "verified", jump: "sec-verify",
       doWord: ver === "pending" ? "" : att ? "Start the license check" : "Start the LinkedIn check",

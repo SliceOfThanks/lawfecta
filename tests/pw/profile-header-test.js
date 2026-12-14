@@ -12,7 +12,7 @@ const BASE = "http://127.0.0.1:8787";
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = process.env.SHOTS || path.join(ROOT, "shots");
 fs.mkdirSync(SHOTS, { recursive: true });
-const FL = 2530, ATT = 2531;
+const FL = 2530, ATT = 2531, AG = 2532;
 let passed = 0;
 const failed = [];
 // A failed check is reported and the run goes on to the next state, so one run lists every difference; the run fails at the end
@@ -113,6 +113,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
   const browser = await chromium.launch();
   const before = await sql("select key, state from feature_switches where key in ('profile_header', 'help_center', 'profiles', 'freelancer_verification', 'attorney_verification', 'bd_profile_sync', 'profile_two_way', 'new_layout', 'profile_tabs') order by key");
   const liSetting = await sql("select value::text v from settings where key = 'verify.freelancer_linkedin'");
+  const reqSetting = await sql("select value::text v from settings where key = 'profile.required.freelancer'");
   try {
     DAYS = Number((await sql("select value::text v from settings where key = 'profile.availability_reconfirm_days'"))[0].v);
     if (!(DAYS > 0)) throw new Error("FAILED: the setting profile.availability_reconfirm_days is missing");
@@ -122,10 +123,11 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
       update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'attorney_verification');
       update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs');
       update settings set value = 'true' where key = 'verify.freelancer_linkedin';
-      insert into people (bd_member_id, display_name, email) values (${FL}, 'Hana Header', 'hana@login.invalid'), (${ATT}, 'Abe Attorney', 'abe@login.invalid') on conflict do nothing;
+      insert into people (bd_member_id, display_name, email) values (${FL}, 'Hana Header', 'hana@login.invalid'), (${ATT}, 'Abe Attorney', 'abe@login.invalid'), (${AG}, 'Ada Agency', 'ada@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = ${AG}), 'freelancer', 'fl_business', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = ${FL}), 'freelancer', 'fl_plus', 'staff_grant');
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_plus', 'staff_grant');
-      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${FL}, ${ATT}]) x where not exists (select 1 from access_list a where a.bd_member_id = x and a.channel = 'access' and a.revoked_at is null);
+      insert into access_list (bd_member_id, channel) select x, 'access' from unnest(array[${FL}, ${ATT}, ${AG}]) x where not exists (select 1 from access_list a where a.bd_member_id = x and a.channel = 'access' and a.revoked_at is null);
       insert into member_profiles (person_id, side, body, missing, score, availability, availability_confirmed_at) values (${PID}, 'freelancer',
         '{"first_name":"Hana","last_name":"Header","headline":"Saved headline","summary":"I support solo attorneys with e-filing.","practice_areas":["Family law"],"services":[{"title":"E-filing","price_from_cents":15000}],"experience":"Six years of family law support.","software":["Clio"],"timezone":"Central","capacity_hours_week":20,"linkedin":"https://www.linkedin.com/in/hana-header","acknowledged":true}',
         '{}', 100, 'available', now()) on conflict (person_id, side) do nothing; select 1`);
@@ -147,6 +149,14 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     p = s.page;
     t = await waitFor(p, "Profile and verification");
     ok(await $(p, "#pf-banner").count() === 0 && await $(p, "#pf-hdr").count() === 0, "attorney workspace: no banner and no new header with the switch on");
+    await s.ctx.close();
+
+    // ---------- An agency owner (Freelancer Business) editing their own freelancer profile: the same header ----------
+    s = await open(browser, AG);
+    p = s.page;
+    const agB = await banner(p).catch(() => null);
+    const agHd = await p.evaluate(() => { const r = document.querySelector(".dela-host").shadowRoot, q = (x) => r.querySelector(x); return { title: q("#pfb-title") && q("#pfb-title").textContent.trim(), who: q("#pfb-who") && q("#pfb-who").textContent.trim(), crumb: !!q("#pfb-account"), live: !!q("#pf-hdr #prof-live") }; });
+    ok(agB && agB.state && agB.h && agHd.title === "Edit profile" && agHd.who === "Your freelancer profile. Save each section as you go." && agHd.crumb && agHd.live, "agency owner (Freelancer Business): \"Edit profile\", the identity line, the breadcrumb, \"Preview profile\" and the banner: " + JSON.stringify([agHd, agB && agB.state]));
     await s.ctx.close();
 
     // ---------- Incomplete (also: the header, the open checklist on a first visit, the rows, Edit, the typed headline) ----------
@@ -304,6 +314,19 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
       ok(a && want(a), "\"Edit\" on the " + key + " row puts the cursor in its own box: " + JSON.stringify(a));
     }
     await s.ctx.close();
+    // The rows know their item by name: with LinkedIn first in the required list, every link still lands in the right box
+    const reordered = ["linkedin"].concat(REQUIRED.filter((k) => k !== "linkedin"));
+    await sql(`update settings set value = '${JSON.stringify(reordered)}' where key = 'profile.required.freelancer'; select 1`);
+    s = await open(browser, FL);
+    p = s.page;
+    b = await banner(p);
+    ok(b.rows[0] && /^Edit: LinkedIn/.test(b.rows[0].act || "") && b.go === "Continue setup", "with LinkedIn first in the required list, the first row is LinkedIn: " + JSON.stringify(b.rows.slice(0, 2).map((r) => r.act)));
+    a = await focusAfter(p, $(p, "#pfb-go"));
+    ok(a && a.pf === "linkedin", "\"Continue setup\" goes to LinkedIn, now the first missing item: " + JSON.stringify(a));
+    a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
+    ok(a && a.pf === "headline", "with the other order, \"Edit: Headline\" still puts the cursor in Headline: " + JSON.stringify(a));
+    await s.ctx.close();
+    await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer'; select 1`);
 
     // ---------- Priority: missing items come before a rejected check and "Not taking new work" ----------
     await setState({ missing: ["summary"], check: "not_verified", reason: "The name does not match.", avail: "unavailable", confirmedDaysAgo: 1 });
@@ -388,6 +411,14 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
       a = await activeInfo(p);
       ok(a && a.inAvail && a.tag === "BUTTON" && req.length === 0, "\"Confirm availability\" only focuses the choices and sends nothing (" + label + "): " + JSON.stringify([a, req]));
       ok(b.rows.some((r) => !r.done && r.group === "avail" && /^Update availability: /.test(r.act || "")), "the availability row says \"Update availability\" (" + label + ")");
+      if (st.confirmedDaysAgo) ok(/^Confirm you're taking new work\. Last confirmed .+; it ran out on .+\.$/.test(b.say || "") && !/valid until/.test(b.say || ""), "a confirmation that ran out names the day it ran out (" + label + "): " + b.say);
+      if (label === "never confirmed") {
+        // The member confirms: the banner moves on without a reload, and the count goes up by one
+        await $(p, "#sec-availability").locator("button").filter({ hasText: "Available for new work" }).first().click();
+        await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "stale"; }, null, { timeout: 8000 }).catch(() => {});
+        const after = await readBanner(p);
+        ok(after.state === "ready" && after.h === "Visible in Talent" && after.count === (REQUIRED.length + 2) + " of " + (REQUIRED.length + 2) + " complete" && req.length === 1, "choosing \"Available for new work\" saves once and the banner says \"Visible in Talent\" with every step done: " + JSON.stringify([after.state, after.count, req]));
+      }
       await s.ctx.close();
     }
 
@@ -446,6 +477,13 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     b = await banner(p);
     ok(b.state === "ready" && b.toggle.expanded === "true" && b.listHidden === false, "a member who kept it open finds it open when ready");
     await s.ctx.close();
+    await setState(inc);
+    s = await open(browser, FL, { storage: { dela_pf_check_seen: "1" } });
+    p = s.page;
+    b = await banner(p);
+    ok(b.state === "incomplete" && b.toggle.expanded === "false" && b.listHidden === true, "a later visit with no choice made starts folded, even with steps left (as the help article says)");
+    await s.ctx.close();
+    await setState(rdy);
 
     // ---------- Paused (first, even with missing items) ----------
     // The Help page is drawn in the new layout only (helpView), so new_layout and help_center are on for this part
@@ -484,6 +522,16 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.state === "checking" && b.h === "Checking status" && b.say === "We could not check your status." && b.go === "Retry", "with no state from the server: " + JSON.stringify([b.state, b.h, b.say, b.go]));
     ok(b.count === null && b.toggle === null && !(await text(p)).match(/\b0 of \d+ complete/) && !(await text(p)).includes("Visible in Talent"), "no count, no checklist button and no guessed visibility");
     ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner").classList.contains("pfb-checking")), "the \"Checking status\" banner has its own class (pfb-checking), so its icon takes its colour");
+    // A real outage: the reading fails outright. The banner stays, "Retry" turns itself back on and says why.
+    const isProfile = (u) => u.pathname.endsWith("/api/profile");
+    const fail = (route) => (route.request().method() === "GET" ? route.abort() : route.continue());
+    await p.route(isProfile, fail);
+    await $(p, "#pfb-go").click();
+    await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-go"); return e && !e.disabled; }, null, { timeout: 8000 }).catch(() => {});
+    b = await readBanner(p);
+    const goOn = await p.evaluate(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pfb-go"); return !!e && !e.disabled; });
+    ok(b.state === "checking" && b.go === "Retry" && goOn && b.say === "We could not check your status. Try again in a minute.", "when the reading fails outright, the banner stays, \"Retry\" works again and says to try again: " + JSON.stringify([b.state, b.go, goOn, b.say]));
+    await p.unroute(isProfile, fail);
     broken = false;
     await $(p, "#pfb-go").click();
     await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "checking"; }, null, { timeout: 8000 }).catch(() => {});
@@ -518,6 +566,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     // Leave the switches as the earlier suites had them, for the suites after this one
     for (const r of before) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`).catch(() => {});
     if (liSetting[0]) await sql(`update settings set value = '${liSetting[0].v.replace(/'/g, "''")}' where key = 'verify.freelancer_linkedin'; select 1`).catch(() => {});
+    if (reqSetting[0]) await sql(`update settings set value = '${reqSetting[0].v.replace(/'/g, "''")}' where key = 'profile.required.freelancer'; select 1`).catch(() => {});
     await browser.close();
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

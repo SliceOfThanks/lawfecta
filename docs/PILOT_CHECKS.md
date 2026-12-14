@@ -507,7 +507,7 @@ How to read the "State" column:
 | 126-5 | "⤓ Download picture" gives a clear PNG that pastes well into an email or a slide | Stacey downloads one and pastes it into an email | Not yet | |
 | 126-6 | On a member's own OpenAI or Anthropic key, drawing and chat changes use no Dela AI actions | A member with their own key draws a chart; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
 
-## Step 130: the freelancer Profile header and status banner (switch profile_header on "Access list" for the admin test; check file docs/tests/step-130-profile-header-chatgpt-prompt.md)
+## Step 130: the freelancer Profile header and status banner (switch profile_header on "staff" for the admin test; check file docs/tests/step-130-profile-header-chatgpt-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|

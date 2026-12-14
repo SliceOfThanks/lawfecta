@@ -48,10 +48,10 @@ Just below sits the status banner. It has:
 The banner title says **Visible in Talent**, the sentence says "Attorneys can find and invite you." and the progress bar is full.
 
 ## Use it to full capacity
-- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in Talent. When it runs out, the banner says "Confirm you're taking new work." and the date you last confirmed it.
+- Confirm your availability every {num:profile.availability_reconfirm_days} days to stay in Talent. When it runs out, the banner says "Confirm you're taking new work.", the date you last confirmed it and the day it ran out.
 - Click **Preview profile** after a change to see your profile the way attorneys see it.
 - Opening and closing the checklist keeps what you have typed in the form below, so you can check a step halfway through an edit.
-- The checklist opens by itself on your first visit while steps are left, and starts folded once you are match-ready. After that it stays open or folded the way you last left it.
+- The checklist opens by itself the first time you visit while steps are left. Otherwise it starts folded. Once you click **View checklist** or **Hide checklist**, it opens or stays folded that way each time you come back.
 - **Help** opens this guide in a new tab.
 
 ## Rules and common mistakes

@@ -37,7 +37,7 @@ What is new:
 - No surprise confirmations. "Confirm availability" and "Update availability" only take you to the three availability buttons. Your availability is saved only when you click "Available for new work", "Some hours only" or "Not taking new work".
 
 Things to know:
-- The checklist opens by itself on your first visit while steps are left, and starts folded once attorneys can find you. After that it stays open or folded the way you last left it, in that browser.
+- The checklist opens by itself the first time you visit while steps are left. Otherwise it starts folded. Once you click "View checklist" or "Hide checklist", it opens or stays folded that way each time you come back in that browser.
 - The number of steps is your own account's list, so it can differ between freelancers.
 - The "Matching & verification" tab still has the full card with the same steps.
 - Attorneys' "Profile and verification" page did not change. The page attorneys see when they open your profile did not change.
