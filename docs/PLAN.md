@@ -9,6 +9,9 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Needs real use: PILOT_CHECKS 131-1 to 131-3 (Dela AI's milestone grouping on real checklists, the Team work run started on assignment, one document in several playbooks staying in order).
 - Next: when the switch opens to everyone, revise "Which document type should I use", "Find your way around the Library", "Group playbooks under a heading" and the step 109c checklist articles, with a hand-off for the outside knowledge base. Then (Stacey's choice, brief first) delegate a whole playbook as one gig.
 
+## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)
+Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and reviews are tabs next to "Meeting schedule"; "Profile documents" is the last item of the left menu. Release for admin testing (switch on "Lawfecta Team only"). Waiting on Stacey: the check file docs/tests/step-129-profile-tabs-chatgpt-prompt.md, then the switch to "Everyone" and, at the same moment, help wave 70 (migration 0545) applied by Claude. Needs real use: PILOT_CHECKS 129-1 and 129-2.
+
 ## Newest (2026-12-14): step 127, headings in the Library (released RELEASE_SHA; on for the Lawfecta Team and the test accounts)
 - Done: editors group playbooks under a heading as one ordered process (checkboxes to choose, drag and drop or the handle's "Move to" choices to arrange, rename, fold, move and remove headings; "Step N of M" with previous and next links on the playbook page). Switch library_headings, setting library.heading_max_steps 50. Migrations 0460 and 0461 (help wave 49).
 - Testing: waiting on Stacey's check. One ChatGPT check, docs/tests/step-127-library-headings-chatgpt-prompt.md (test attorney login only), and four drag checks by hand, docs/tests/step-127-library-headings-by-hand.md. Save her report with dela_release_attach_report.

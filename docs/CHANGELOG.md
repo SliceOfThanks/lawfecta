@@ -59,6 +59,30 @@ Things to know:
 
 Help Center: "What a playbook holds" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). It shows for members the switch reaches.
 
+## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
+For: freelancers (and agency owners)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: The freelancer and agency Profile page had articles, promotions, reviews and profile documents stacked at the bottom of a long page, and services sat inside a long form. Now each has its own place. Services, Articles, Promotions and Reviews are tabs in the row at the top of the Profile page, next to "Meeting schedule", and "Profile documents" is an item in the left menu, right under "Contact details (optional)". The page is shorter and each part is one click away.
+
+What is new:
+- A row of tabs at the top of the Profile page (https://www.lawfecta.co/dela?tab=profile): "Public profile", "Matching & verification", "Meeting schedule" (when meetings are on), "Services", "Articles" and "Promotions" (when your plan includes them) and "Reviews". Click a tab to open it. While you work, the page keeps you on the tab you were using.
+- The "Services" tab holds the card "Your services": each service with its price, "Add a service" to add one, and the button "Save services and update my directory listing" (it reads "Save services" when your directory listing is updated from your other workspace). It saves your whole profile and says so in a grey line under the button. "Unsaved changes" shows next to the button until you save. Attorneys see your services and prices on your profile and in the Services directory.
+- On the "Public profile" tab, the left menu item "Services & skills" is now "Skills & tools". Your task skills and tech tools stay there.
+- "Profile documents" is the last item in the left menu, right under "Contact details (optional)". Click it to add or remove the documents attorneys can see, such as a resume or work samples. It saves on its own, with no need to press the form's Save button.
+- The "Articles" tab holds the card "Your articles", with "Write an article on the Lawfecta website", "Manage my articles" and "See my articles on my profile". If the Lawfecta Team prepared articles for your claimed listing, they show at the top of this tab under "Prepared for your listing".
+- The "Promotions" tab holds the card "Your promotions", with your current promotions, "Add a promotion" and "See my promotions on my profile". Promotions the Lawfecta Team prepared for your claimed listing show at the top of this tab.
+- The "Reviews" tab holds the card "Your reviews": the reviews you have, and "Ask a past client for a review", where you type their name and work email and click "Send the request".
+- Every link that used to point to these parts still works: "Add it" on the readiness list and the Home card "Complete your profile" open the "Services" tab, and closing the article editor brings you back to the "Articles" tab.
+
+Things to know:
+- The attorney Profile page did not change.
+- "I have added all of these" in "Prepared for your listing" clears what was prepared for you in both the "Articles" and the "Promotions" tab. A grey line under the button says so.
+- The "Articles" and "Promotions" tabs show only when your account has articles or promotions. The "Reviews" tab shows when reviews are on.
+- Nothing about what attorneys see changed: your public profile and your directory listing show the same services, articles, promotions and reviews as before.
+
+Help Center: "Your profile and how attorneys see it", "Services and prices that win work", "Write a community article in Dela AI", "Add a promotion to your profile", "Ask past clients for reviews" and "Freelancer quick start: your first week". These updated articles appear in Dela AI's Help Center the day the feature opens to all members.
+
 ## 2026-12-14 · Version RELEASE_SHA · Headings in the Library: group playbooks into one process, in order
 For: attorneys, and agencies that hire freelancers (they use the same Library)
 Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.

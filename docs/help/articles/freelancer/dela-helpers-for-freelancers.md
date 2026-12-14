@@ -3,6 +3,7 @@ slug: dela-helpers-for-freelancers
 title: Dela AI helpers for freelancers
 audience: freelancer
 wave: 10
+revised: 70
 kind: article
 switch: fl_writing_help
 screen: ""
@@ -33,7 +34,7 @@ Dela AI helps you in the places where you already work. Each helper is a button 
 - **✦ Help me write a review** turns your ratings and notes into a review you can change.
 
 **For community articles**
-- **✦ Draft an article with Dela AI** sits in the **Your articles** card on your profile. It drafts a title and an article from your topic and your own points.
+- **✦ Draft an article with Dela AI** sits in the **Your articles** card in the **Articles** tab of your Profile page. It drafts a title and an article from your topic and your own points.
 
 **For questions about Dela AI**
 - **Ask Dela AI how something works** is the box at the top of the Help page. Ask in your own words and Dela AI answers from the Lawfecta guides.
@@ -57,7 +58,7 @@ Use a helper when you know what you want to say and want it written faster and m
 5. **A conversation.** Open **Inbox**, then open the conversation. Click **✦ AI tools** and choose **Draft a reply**, **Suggest next steps** or **Summarize conversation**. A drafted reply goes in the message box for you to change. It is not sent until you send it.
 6. **An agreement.** When the attorney chooses your proposal, open the agreement from **Work**. Click **✦ Check this for me** and read what Dela AI found before you sign.
 7. **A review.** When the work is done and you are asked for a review, choose your ratings, type a few notes in **Your review**, then click **✦ Help me write a review**.
-8. **An article.** Open **Profile** and scroll down to the **Your articles** card. Click **✦ Draft an article with Dela AI**, give a topic and at least two points of your own, and let Dela AI write. Use **Copy title** and **Copy article** to take the draft to the Lawfecta website.
+8. **An article.** Open **Profile** and click the **Articles** tab at the top of the page. The **Your articles** card is in that tab. Click **✦ Draft an article with Dela AI**, give a topic and at least two points of your own, and let Dela AI write. Use **Copy title** and **Copy article** to take the draft to the Lawfecta website.
 9. **A question.** Open **Help**. In the **Ask Dela AI how something works** card at the top, type your question and click **Ask**.
 
 ## The goal
