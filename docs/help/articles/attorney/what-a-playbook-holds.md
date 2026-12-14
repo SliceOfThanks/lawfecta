@@ -2,7 +2,7 @@
 slug: what-a-playbook-holds
 title: What a playbook holds
 audience: attorney
-wave: 60
+wave: 63
 kind: article
 switch: playbook_container
 screen: library
