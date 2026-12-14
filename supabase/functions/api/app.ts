@@ -2016,6 +2016,8 @@ async function pbGet(ctx: Ctx) {
     if (team && peopleIn(body).length) cc.members = ((team.active_ids ?? []) as unknown[]).map(String);
     // The role limits from Settings, for the Roles pills (the screen never types its own number)
     r.max_roles = ctx.limits?.roles ?? null; r.max_role_chars = ctx.limits?.role_chars ?? null;
+    // The most triggers one document keeps (documents.triggers.max): the page stops offering "+ Add a trigger" there
+    r.max_triggers = ctx.limits?.triggers ?? null;
     try { r.time_rules_recheck_choices = (JSON.parse(await setting(ctx, "documents.time_rules.recheck_months", "[]")) as unknown[]).map(Number).filter((x) => Number.isInteger(x) && x > 0); } catch { r.time_rules_recheck_choices = []; }
     r.body = body;
     r.check = checkDoc(body, cc);

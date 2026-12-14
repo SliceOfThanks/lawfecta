@@ -81,7 +81,7 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
 
 (async () => {
   const browser = await chromium.launch();
-  let s, p;
+  let s, p, tgMaxBefore = null;
   const keys = "('document_standard', 'playbook_library', 'document_editor_v2', 'editor_workspace', 'workflow_links')";
   const before = await sql("select key, state from feature_switches where key in " + keys);
   try {
@@ -203,6 +203,23 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     sv = await save(A, 6);
     ok(sv.body.triggers.length === 0 && sv.body.start_point === "", "with every trigger removed, \"Starts when\" is empty: " + JSON.stringify(sv.body.triggers));
 
+    // ---------- The trigger limit (documents.triggers.max) ----------
+    // At the limit the page says so instead of offering "+ Add a trigger", so no trigger is dropped on save. The
+    // number comes from the setting: 2 here, put back at the end.
+    tgMaxBefore = (await sql(`select value::text v from settings where key = 'documents.triggers.max'`))[0].v;
+    await sql(`update settings set value = '2'::jsonb where key = 'documents.triggers.max'; select 1`);
+    const fullBody = WF(A.title, { start_point: "A consult is booked.; or A retainer is signed.", triggers: [{ id: "g1", kind: "event", text: "A consult is booked." }, { id: "g2", kind: "event", text: "A retainer is signed." }] });
+    const fv = (await saved(A.id)).version + 1;
+    await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${A.id}', ${fv}, '${JSON.stringify(fullBody).replace(/'/g, "''")}', '${me.att}'); update playbooks set current_version = ${fv} where id = '${A.id}'; select 1`);
+    await reopen(A);
+    f = await flow(p);
+    const full = await inShadow(p, (r) => { const x = r.querySelector("#dp-triggers .tg-full"); return x ? x.innerText.trim() : ""; });
+    ok(f.triggers.length === 2 && !f.addTrigger && full === "This workflow has the most triggers it can have (2). Remove one to add another.", "at the limit there is no \"+ Add a trigger\", and the page says why: " + full);
+    await dela(p).locator("#dp-triggers .dl-x").first().click(); await dela(p).locator("#dp-triggers .dl-x").first().click(); await p.waitForTimeout(200);
+    f = await flow(p);
+    ok(f.triggers.length === 1 && f.addTrigger && !(await inShadow(p, (r) => !!r.querySelector("#dp-triggers .tg-full"))), "with one removed, \"+ Add a trigger\" is back");
+    await sql(`update settings set value = '${tgMaxBefore}'::jsonb where key = 'documents.triggers.max'; select 1`); tgMaxBefore = null;
+
     // ---------- The reading view ----------
     await sql(`update playbooks set status = 'archived' where id = '${D.id}'; select 1`);
     await sql(`update playbooks set status = 'archived' where id = '${A.id}'; select 1`);
@@ -215,11 +232,17 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     const ro = await inShadow(p, (r) => r.querySelector(".dp-page").classList.contains("ro"));
     ok(ro && f.controls === 0 && f.triggers.length === 2 && f.triggers[1].text === "When " + C.title + " (" + C.code + ") is completed." && f.next.length === 1 && f.next[0].doc === B.id, "in the reading view the triggers and the next document read as text and links, with nothing to change: " + JSON.stringify(f));
     await shot("03-reading");
+    // An archived next document stays listed, with no link, as "No longer available"
+    await sql(`update playbooks set status = 'archived' where id = '${B.id}'; select 1`);
+    await reopen(A);
+    const gone = await inShadow(p, (r) => [].map.call(r.querySelectorAll("#dp-next .dl-row"), (x) => ({ text: [].map.call(x.querySelectorAll(".dl-title, .badge"), (y) => y.textContent.trim()).join(" "), link: !!x.querySelector("a") })));
+    ok(gone.length === 1 && gone[0].text === B.title + " No longer available" && !gone[0].link, "an archived next document reads \"No longer available\", with no link: " + JSON.stringify(gone));
     console.log("\nALL " + passed + " CHECKS PASSED");
   } catch (e) {
     console.error(e.message || e);
     process.exitCode = 1;
   } finally {
+    if (tgMaxBefore) await sql(`update settings set value = '${tgMaxBefore}'::jsonb where key = 'documents.triggers.max'; select 1`).catch(() => {});
     await sql(before.map((b) => "update feature_switches set state = '" + b.state + "' where key = '" + b.key + "'; ").join("") + "select 1").catch(() => {});
     if (s) await s.ctx.close().catch(() => {});
     await browser.close();

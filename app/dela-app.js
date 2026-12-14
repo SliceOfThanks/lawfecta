@@ -22485,7 +22485,11 @@
       return h("div", { class: "tg-card" + (gone || missing ? " bad" : ""), "data-kind": "document", "data-id": g.id, "data-doc": g.doc }, body,
         ro ? null : dlRemove("Remove trigger " + n, function () { d.triggers.splice(d.triggers.indexOf(g), 1); changed(); toAdd(); }));
     };
+    // The most triggers a document keeps (documents.triggers.max, sent by the server as max_triggers). At the limit the
+    // page says so instead of offering "+ Add a trigger", so nothing added is dropped on save.
+    var tgMax = Number(lib.pb && lib.pb.max_triggers) > 0 ? Number(lib.pb.max_triggers) : 0;
     var adder = function () {
+      if (!open && tgMax && d.triggers.length >= tgMax) return h("p", { class: "small muted tg-full", text: "This " + (wf ? "workflow" : "document") + " has the most triggers it can have (" + tgMax + "). Remove one to add another." });
       if (!open) return h("button", { class: "ghost small dp-row-add tg-add", type: "button", onclick: function () { open = "choose"; still(draw); dlFocus(box.querySelector(".tg-choose button")); } }, "+ Add a trigger");
       if (open === "choose") return h("div", { class: "dl-choose tg-choose", role: "group", "aria-label": "Add a trigger" },
         h("button", { class: "ghost small", type: "button", onclick: function () {

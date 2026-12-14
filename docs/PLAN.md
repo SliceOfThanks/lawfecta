@@ -14,6 +14,11 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 
 ## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 
+## Newest (2026-12-14): step 126d, the trigger limit on the page, BUILT, waiting for Stacey's release approval
+- Bug: the page let you add more triggers than documents.triggers.max (20) and the save silently kept only the first 20. Now the api sends max_triggers with the document (pbGet) and the page shows "This workflow has the most triggers it can have (20). Remove one to add another." in place of "+ Add a trigger".
+- Browser checks added to tests/pw/workflow-links-test.js (32 checks): the limit (fails before the fix), and an archived next document reading "No longer available" with no link. Still to add: a removed stage in a trigger and "Create" from the next-document search.
+- Release needs code plus an api deploy (no migration). The api deploy waits for Stacey's word.
+
 ## Newest (2026-12-14): step 126c DROPPED by Stacey, never released (see STATUS.md)
 - The review found the change would lose saved link names and still leak in other places. The real exposure is only the title of a document in the trash, shown to a non-administrator of the same Library. Stacey dropped it. Nobody may merge 55c643c9 into a release.
 - If 126c ever comes back: write it as new commits (do not re-merge 55c643c9). Step 124 (claude/relaxed-curie-jhwpun) reverted its merge of 55c643c9, so once 124 is live git treats 55c643c9 as merged and reverted; my own branch reverted it too (d4a5768e). After the rebuild, compare app.ts and lib/documents/model.ts with the live code by hand.
@@ -21,7 +26,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 ## Newest (2026-12-14): step 126, Workflow links, LIVE (code 70dad75c, api 244, release record 34; switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).
-- Before "everyone" (AI review 83): hide a linked document's saved title from a Library reader who cannot open it (workflows and SOPs), and add browser tests for an archived next document, a removed stage, "Create" from the next search and the trigger limit.
+- Before "everyone" (AI review 83): the hidden-title change was dropped (126c). The trigger limit is 126d. Browser tests still to add: a removed stage and "Create" from the next search.
 - Needs real use: PILOT_CHECKS 126-1 to 126-4.
 
 ## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
