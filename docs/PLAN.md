@@ -3,7 +3,7 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 ## Newest (2026-12-14): step 128, the freelancer "Services & skills" in order (switch skills_layout)
-- Built and tested on claude/sleepy-mayer-rfbgji: main category, then specialties, then tasks, as pill buttons; practice areas, tools and skills in boxes. Release for admin testing after steps 126 and 129 are on the site (switch "staff"), then Stacey runs docs/tests/step-128-services-skills-chatgpt-prompt.md and says when to turn it on for everyone.
+- Built and tested on claude/sleepy-mayer-rfbgji: main category, then specialties, then tasks, as pill buttons; practice areas, tools and skills in boxes. Every box folds and starts folded, with a red "!" or a green tick (Stacey's second message). AI review 86's step 128 items are fixed. Release for admin testing after steps 126 and 129 are on the site (switch "staff"), then Stacey runs docs/tests/step-128-services-skills-chatgpt-prompt.md and says when to turn it on for everyone.
 - Next after her check: help pictures for choose-your-categories (tools/help_shots.mjs) once the switch is on; the switch to "everyone".
 
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
