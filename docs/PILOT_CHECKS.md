@@ -506,6 +506,7 @@ How to read the "State" column:
 | 126-4 | The Word export has a readable "Swimlane chart" table: one row for each lane, one column for each stage, each cell listing its boxes, "(attorney decides)" on the attorney's boxes | Stacey opens the downloaded .docx in Word and in Google Docs | Not yet | The agent check can only see that the file downloads |
 | 126-5 | "⤓ Download picture" gives a clear PNG that pastes well into an email or a slide | Stacey downloads one and pastes it into an email | Not yet | |
 | 126-6 | On a member's own OpenAI or Anthropic key, drawing and chat changes use no Dela AI actions | A member with their own key draws a chart; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
+| 126-7 | A test account (the test attorney) sees the new "Swimlane chart" section, with "✦ Draw it with Dela AI", from the moment it signs in, while the switch is on "staff" | Stacey's Claude check as stacey+test-attorney@lawfecta.com passes step 6 and steps 8 to 32 | Not yet | Step 126b put the test-account rule only in the /me answer; step 126d puts it in the sign-in answer too (swimlane_test.ts checks both). The account must sign out and in again once |
 
 ## Step 127: headings in the Library (released 2026-12-14, RELEASE_SHA; on for the Lawfecta Team and the test accounts)
 
