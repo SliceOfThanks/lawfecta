@@ -901,6 +901,12 @@ D.openTab = function (getUrl, onFail, opts) {
     ".ew-grid.tab>.ew-outline{grid-area:doc;justify-self:start;align-self:start;position:sticky;top:12px;width:min(260px,100%);max-height:calc(100vh - 24px);z-index:6;border-color:var(--line);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.2)}" +
     ".ew-grid.a .dp-grid,.ew-grid.a .dp-grid.panel,.ew-grid.narrow .dp-grid,.ew-grid.narrow .dp-grid.panel{grid-template-columns:minmax(0,1fr)}.ew-grid.a .dp-side,.ew-grid.narrow .dp-side{position:static;max-height:none;overflow:visible}.ew-grid.a .dp-main .ck-jump,.ew-grid.narrow .dp-main .ck-jump{display:block}" +
     // A closed dropdown on the document page is never wider than its column (the words of its open list are cut in app/dela-app.js, ewSelFit)
+    // Step 125: the document page uses the full width (Stacey 2026-12-13: it stopped at 1120px), the folded step
+    // facts, pictures in the chat, drafts that change several parts and the "Work on ... next" buttons
+    ".dela .wrap.ew-doc,.dela.nl .wrap.ew-doc{max-width:none}.dp-facts-b{font:inherit;font-size:12.5px;background:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;cursor:pointer;color:var(--ink)}.dp-facts-b:hover{background:var(--soft)}.dp-facts-c{display:inline-block;width:10px}" +
+    ".dp-facts{flex-basis:100%;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:6px 0 0;padding:8px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;font-size:13px}.dp-facts dt{font-weight:700;margin:0}.dp-facts dd{margin:0;overflow-wrap:anywhere}" +
+    ".gc-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.gc-pic{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--soft)}.gc-pic-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 2px;background:var(--card)}.gc-pic-th{width:28px;height:28px;object-fit:cover;border-radius:999px}" +
+    ".gc-part{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0}.gc-part-h{font-weight:700;margin:0 0 4px}.gc-also{margin-top:8px}.gc-also-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.gc-left-q{margin-left:6px}.ew-picrow{display:flex}.ew-picrow .gc-pic-b{margin-top:6px}.gc-left-tip{margin-top:6px;font-size:13px}" +
     ".dela.ew-docpage select{max-width:100%;min-width:0}.dela.ew-docpage .ew-grid.narrow select{text-overflow:ellipsis}" +
     ".ew-grid.tab .ew-toolbar{max-width:100%;min-width:0}.ew-grid.tab .ew-toolbar .dp-fmt-row{flex-wrap:wrap}" +
     D.darkCss(".ew-grid.tab>.ew-ask{box-shadow:none}.ew-grid.tab>.ew-outline{box-shadow:0 8px 24px rgba(0,0,0,.55)}") +
@@ -1927,19 +1933,18 @@ D.openTab = function (getUrl, onFail, opts) {
       },
       promotions: function () {
         var c = card("Promotions");
-        // The member's own links to the website's Promotion pages (step 112), only while editing their own page
-        if (promoSelf && (o.promotionsWrite || o.promotionsManage)) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
-          o.promotionsWrite ? h("a", { class: "btn small blue", id: "tp-promotion-write", href: o.promotionsWrite, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
-          o.promotionsManage ? h("a", { class: "btn small ghost", id: "tp-promotion-manage", href: o.promotionsManage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null,
-          h("span", { class: "small muted", text: "Opens in a new tab. New promotions show here within the hour." })));
-        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions on the Lawfecta website comes with the " + o.promotionsMinPlan + " membership or higher on the website. " }),
+        // Step 112b: the member's own promotions are added, changed and removed in DELA, only while editing their own page
+        if (promoSelf && o.promotionAdd) c.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px" },
+          h("button", { class: "blue small", type: "button", id: "tp-promotion-add", onclick: function () { o.promotionAdd(null); } }, "Add a promotion")));
+        else if (promoSelf && o.promotionsMinPlan) c.appendChild(h("p", { id: "tp-promotion-plan" }, h("span", { class: "small", text: "Adding promotions comes with the " + o.promotionsMinPlan + " membership or higher on the Lawfecta website. " }),
           h("a", { class: "btn small ghost", id: "tp-promotion-upgrade", href: o.promotionsUpgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website")));
         if (x.promotions_ok === false && !promos.length) { none(c, "The promotions could not be read from the website just now."); return; }
         if (!promos.length) { none(c, self ? "You have no current promotions. Attorneys do not see this tab until you add one." : x.name + " has no current promotions."); return; }
         c.appendChild(h("p", { class: "small muted", text: "Offers this member posted on Lawfecta. The price and scope of a job are confirmed in the proposal and the agreement." }));
         promos.forEach(function (pr) {
           c.appendChild(h("div", { class: "tp-item" }, h("h3", { style: "margin:0" }, pr.title, pr.example ? " " : null, exMark(pr.example)), D.lineList(pr.text).map(function (l) { return h("p", { class: "small", style: "margin:4px 0 0", text: l }); }),
-            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given")));
+            h("p", { class: "small", style: "margin:6px 0 0" }, pr.code ? h("span", null, "Code: ", h("b", { text: pr.code }), pr.ends ? " | " : "") : null, pr.ends ? "Ends " + D.date(pr.ends) : "No end date given"),
+            promoSelf && pr.id ? h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" }, o.promotionAdd ? h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { o.promotionAdd(pr); } }, "Edit") : null, o.promotionRemove ? o.promotionRemove(pr) : null) : null));
         });
       }
     };

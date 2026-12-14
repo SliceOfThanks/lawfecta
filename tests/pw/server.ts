@@ -103,6 +103,13 @@ function guideAnswer(user: string): unknown {
   const now = c.includes("Write the draft now"), changing = c.includes("wants this draft"), add = /asked to add a step (after|before) this step/.exec(c), split = c.includes("asked to split this step");
   const item = (/fix this (?:finding of the review|item of the checklist): "([^"]+)"/.exec(c) ?? [])[1] ?? "";
   if (c.includes("cannot change it")) return { kind: "answer", reply: "The paralegal runs the search, and the attorney decides." };
+  // Step 125 (doc-chat-fixes-test.js): "Smith.ai ..." changes the first two steps at once, and names step 3 to look at next
+  if (said.includes("Smith.ai")) {
+    const d = json("as JSON:\n") as Record<string, any>, sts = (Array.isArray(d.steps) ? d.steps : []) as Record<string, any>[];
+    const fix = (st: Record<string, any>) => ({ ...st, text: String(st.text ?? "").replace(/[.\s]+$/, "") + ", by the Smith.ai receptionist." });
+    return { kind: "draft", reply: "I suggest changing two parts.", draft: { parts: sts.slice(0, 2).map((st) => ({ step_id: st.id, action: "replace", step: fix(st) })), note: "The receptionist does the work" },
+      also: sts[2] ? [{ part: (d.type === "workflow" ? "Stage" : "Step") + " 3", why: "The receptionist may do this one too." }] : [] };
+  }
   if (c.includes("Speak first.")) {
     if (add) return { kind: "question", reply: "A new step goes " + add[1] + " " + label + ".", question: "What happens at this point?", choices: ["The paralegal tells the attorney", "The result is saved"] };
     if (item) return { kind: "question", reply: "This is about: " + item.slice(0, 80), question: "Who approves this?", choices: ["The attorney", "The office manager"] };
@@ -435,8 +442,8 @@ const deps = {
       ...(made.some((x) => x.post_id === "3") ? [] : [{ ...SAMPLE3, user_id: uid }]),
       { post_id: "1", data_id: "7", user_id: uid, post_status: "1", post_title: "New client discount", post_content: "<p>10% off the first fixed-fee project.</p>", post_promo: "FIRST10", post_expire_date: "20991231" },
       { post_id: "2", data_id: "14", user_id: uid, post_status: "1", post_title: "A blog article", post_content: "", post_promo: "", post_expire_date: "" }]
-      // Step 112 (promotions-card-test.js): member 2702 has no promotion
-      .filter((x) => !(uid === "2702" && x.data_id === "7")) }); }
+      // Step 112 (promotions-card-test.js): member 2702 has no promotion of the samples (the ones it adds in DELA show)
+      .filter((x) => !(uid === "2702" && x.post_id === "1")) }); }
     // Step 83: the article post type's settings, where the Blog's topics come from
     if (u.includes("/api/v2/data_categories/get/8")) return Response.json({ status: "success", message: [{ data_id: "8", data_name: "Event", feature_categories: "Category 1, Webinars, Meetups" }] });
     if (u.includes("/api/v2/data_categories/get/15")) return Response.json({ status: "success", message: [{ data_id: "15", data_name: "Community Article", feature_categories: "Category 1, Family Law Tips, Trial Prep" }] });

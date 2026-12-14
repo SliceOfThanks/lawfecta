@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+- Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
+- Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (test attorney login).
+- Needs real use: PILOT_CHECKS 125-1 to 125-3 (the real AI writing a several-part draft, reading a picture on both providers, the Helpwise path).
+- Next: whatever Stacey's check finds; then the open items of step 122d and 124.
+
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
 - Waiting on real use: lines 122d-1 to 122d-4 in docs/PILOT_CHECKS.md.
 - Waiting on Stacey's words: opening dela_training and tool_web_search to members.
@@ -104,8 +110,11 @@ Listing photo shows by itself, Get started fills from the listing, tools out of 
 
 ## Newest (2026-12-09): the new Library. Step 109a (areas, status views, one search, New playbook page) RELEASED behind library_areas (a4e3964). Step 109b (DELA suggests the area, source files, search inside files) RELEASED behind library_sources (0e488d4, api 207, migrations 0235 and 0237). Both switches on "Access list". Step 109c (checklists, runs, gig checklists and milestones from a checklist) built, in its review fix round, not released. After 109c: ONE ChatGPT check for the whole new Library. Needs work later: older tests that leave switches on, an index for dela_lib_search. Waiting on Stacey: the Decision Sheet numbers named in STATUS (109b), and whether the "only Stacey pushes to Live" rule in CLAUDE.md is rewritten.
 
-## Newest (2026-12-10): step 112, promotions on the Profile and a Promotions tab (built and tested, not released)
-Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the website connector's report of the Promotion add and list pages. Then release (code, api, migrations 0290 and 0291), switch fl_promotions to "Access list", and a check file for the owner account. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
+## Newest (2026-12-12): step 112b, promotions written inside DELA (the form replaces the website links of step 112)
+Waiting on Stacey: her approval to release (built and tested on commit e54851c7, GitHub Tests passed; nothing on the site yet). After release: the check file docs/tests/step-112b-promotion-editor-chatgpt-prompt.md, then fl_promotions to Everyone. The step 112 check file is retired.
+
+## Newest (2026-12-11): step 112, promotions on the Profile and a Promotions tab, RELEASED (dccc4b5, api 221, migrations 0290 and 0291; switch fl_promotions on Access list)
+Brief docs/briefs/step-112-promotions-on-profile.md. Freelancers and agencies get "Your promotions" on the Profile and a Promotions tab on their profile page. Waiting on Stacey: the check file docs/tests/step-112-promotions-chatgpt-prompt.md, then fl_promotions to Everyone. Needs real use: PILOT_CHECKS 112p-1 to 112p-3.
 
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).

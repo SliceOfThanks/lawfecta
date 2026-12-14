@@ -408,8 +408,9 @@ How to read the "State" column:
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
-| 112p-1 | "Add a promotion on the Lawfecta website" opens the website's own Promotion form for a Pro or Business member, and the website accepts it | A member saves a promotion there and it is listed under "Manage my promotions" | Not yet | The two website addresses come from Stacey's website connector. |
-| 112p-2 | A promotion added on the website shows on the member's profile under Promotions | The Promotions tab shows it within the hour, and attorneys see the tab | Not yet | |
+| 112p-1 | "Add a promotion" in DELA saves a Promotion post on the website for a Pro or Business member (step 112b; the website links of step 112 are gone) | A member saves a promotion in DELA's form and it shows on their profile and on the website's promotions page | Not yet | Check file: docs/tests/step-112b-promotion-editor-chatgpt-prompt.md. The website's API field names (post_promo, post_expire_date) are taken from the posts it lists; only a real save proves the website shows the code and end date. |
+| 112p-2 | A promotion added in DELA shows on the member's profile under Promotions at once | The Promotions tab shows it, and attorneys see the tab | Not yet | |
+| 112p-4 | "Edit" changes the same post and "Remove" takes it off the profile and the website | The website keeps one post; a removed one is hidden there | Not yet | |
 | 112p-3 | A freelancer with no promotion: attorneys see no Promotions tab | An attorney opens that freelancer in Talent and sees no Promotions tab | Not yet | |
 
 ## Fix: support chat off the phone menu (2026-12-09)
@@ -474,6 +475,14 @@ How to read the "State" column:
 | 122d-2 | The pills on the tools card show each tool with "Help center attached", "No help center" or "Help site cannot be read", and the X takes a tool off the playbook and Dela AI stops using it in steps | Stacey in a real chat | Not yet | The real AI must follow the line that names the removed tools |
 | 122d-3 | The tool picker (search, the list by category, "Add tool") with the real firm's tools and the real tech catalog | Stacey, once the switch tool_picker reaches her | Not yet | The catalog group shows only while the tech_catalog switch reaches the member |
 | 122d-4 | A help site that cannot be read (Clio) shows under "Cannot be read automatically" with no link box | Stacey in a real chat with Clio Grow or Clio Manage | Not yet | Open question: give the Dela AI action back when "Find it for me" found the site and the site then turned the reader away |
+
+## Step 125: Ask Dela AI beside a document, seven fixes (built 2026-12-13, release when tests pass)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 125-1 | With the real AI, one plain answer that changes several parts (Stacey's Smith.ai answer: the attorney approves, the Smith.ai receptionist does the work and every step without attorney oversight) gives one draft that changes the process owner, the roles and each step's role, and "Add to playbook" adds all of them, "Undo" takes all of them back | Stacey's step 125 check file (owner login) on the workflow "New lead intake and consult booking", then a real attorney's document | Not seen yet | Before step 125 the chat answered "I did not prepare a draft: nothing would change in that part." |
+| 125-2 | The real AI reads a picture sent in the chat and describes what it shows, on Lawfecta's key, on a member's own OpenAI key and on a member's own Anthropic key, and can place it on a step in a draft | The check file (Lawfecta's key); a member with their own key of each kind sends one screenshot | Not seen yet | Never falls back to Lawfecta's key |
+| 125-3 | A path typed in the chat ("access the right helpwise inbox > create email > select saved reply for new consult > update email, date and time and location > send") lands in the step's "Menu path and buttons (optional)", Dela AI says what it checked and lists other parts under "This may also affect:" | The check file, the same workflow, the Helpwise step | Not seen yet | Before step 125 the chat answered "I could not write that change." |
 
 ## Step 126: the swimlane chart editor on Workflow documents (switch swimlane_editor on "staff" for the admin test; check file docs/tests/step-126-swimlane-claude-prompt.md)
 

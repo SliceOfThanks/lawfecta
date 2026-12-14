@@ -49,6 +49,58 @@ Things to know:
 
 Help Center: "Draw and change a swimlane chart" (Dela AI's Help Center, Library, shown once the feature is on for you)
 
+## 2026-12-13 · Version step 125 (commit TBD) · Ask Dela AI beside a document: several changes in one draft, pictures, and optional menu paths
+For: attorneys
+Where: Live (www.lawfecta.co), for every attorney
+
+Summary: The chat beside a document in your Library now does what you ask more often. When one answer changes several parts of a document, Dela AI writes one draft that changes all of them, and it tells you which other parts your answer may affect. You can show Dela AI a picture of a screen, menu paths are optional, the details under each step fold away, and the page uses the full width of your screen.
+
+What is new:
+- One draft for several parts. Tell Dela AI something that touches more than one part, for example "the attorney approves, the receptionist service does every step without attorney oversight". Dela AI writes one draft that changes each part involved: the process owner, the roles and each step's role. The draft card says how many parts it changes, shows each part with its new wording and "Show what it replaces", and "Add to playbook" adds all of them as one new draft version. "Undo" takes all of them back. Why it helps: before, the chat could answer "I did not prepare a draft: nothing would change in that part." even when you had said what should change. Page: your Library (https://www.lawfecta.co/dela?tab=library), open a document, "Ask Dela AI" at the right, tab "Chat".
+- Dela AI tries again by itself. When a draft Dela AI wrote cannot be used, it is told why and writes it once more, at no cost. You see a message only if the second try also fails. Why it helps: before, a clear answer such as an exact path could end in "I could not write that change."
+- Paths you give are checked and placed. Type the clicks for a step in your own words, for example "open the right inbox > create email > select the saved reply > send". Dela AI checks the order and the buttons, puts the clicks in that step's menu path, and says what it checked.
+- "This may also affect:". Under a draft, Dela AI can list up to 3 other parts your answer affects, each with one line on why. Click the button "Work on Step 4 next" (or the part it names) and the chat moves to that part, with Dela AI starting on it, as when you click that part's ✦ button. Nothing changes in the document until you add a draft.
+- Pictures in the chat. Click "Picture" under the message box, next to "Send", and choose a PNG or JPG file. The "Review image" window opens: blur anything private, write a caption, tick "This image contains no client information, passwords or account numbers." and click "Save image". The picture shows above the message box with an "x" to remove it. Send it with your message, or alone. Up to 3 pictures in one message. Dela AI reads the picture to understand a screen or a process, and can put it on a step in a draft. The picture goes into the document only when you add that draft.
+- Free questions, explained. When Dela AI needs one more fact, it asks a short question, and those questions are free up to 60 a month. There is no longer a limit of 8 in one chat. When 10 or fewer are left, a line above the chat says how many, with a "?" that explains it. When they are used, Dela AI writes a draft from what you told it and lists what it assumed. Why it helps: the old line "No free questions left in this chat" was unclear, and it made Dela AI stop asking in the middle of a chat.
+- Menu paths are optional. The box under a step now reads "Menu path and buttons (optional)". Dela AI never invents a path and no longer fills an unknown one with "[Add the menu path in your system]": it leaves the box empty. A step that names a system but has no menu path lowers the review score a little and shows on the "Checklist" tab under "Suggestions (optional)" as "Menu paths in your systems (optional)". It never blocks approval.
+- Step info folds away. Under each step, the role, system, menu path, handoff, target time, linked SOP and rule are folded into one button, "Step info (3)" ("Stage info (3)" in a workflow), with the number of facts. Click it to see them as a short list with labels, and again to fold them. "Attorney decides" and "Not confirmed" stay in sight. Why it helps: the row of small pills under each step was hard to read.
+- Full width. The document page now uses the whole width of your screen, with the outline and the chat open or closed.
+
+Things to know:
+- Never put sensitive data in a picture: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Dela AI's client information check runs on every picture. A picture it thinks may show client information is not added to your message until you blur it and add it again.
+- A draft you add uses 1 Dela AI action, as before. Questions from Dela AI and the second try do not use one.
+- With your own OpenAI or Anthropic key, pictures go to your key. Dela AI never switches to Lawfecta's key.
+- Only someone who can edit the document sees "Picture" and can add a draft. A draft that removes an attorney review point can be added only by the Library administrator.
+- A draft approves nothing. The document stays a draft until it is approved in the usual way.
+- No plan, limit, fee or price changed.
+
+Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "How the independent review score is worked out" (https://www.lawfecta.co/dela?tab=help), both revised.
+
+
+## 2026-12-13 · Version step 112b · Add, change and remove promotions inside Dela AI
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: You now write your promotions in Dela AI itself. A short form takes the title, the offer, an optional code and the end date, and Dela AI puts the promotion on your Lawfecta profile and the Lawfecta website for you. You can change or remove it the same way. You never leave Dela AI, and a new promotion shows on your profile at once. This replaces the website buttons in the entry of 2026-12-11 (step 112 promotions).
+
+What is new:
+- "Add a promotion": on your Profile page (https://www.lawfecta.co/dela?tab=profile), stay on the "Public profile" tab and scroll to the bottom, to the card "Your promotions". Click "Add a promotion". A form opens at the right of the page with four boxes: "Title", "What attorneys get", "Code (optional)" and "End date". Click "Save promotion". The promotion shows at once under "My promotions" in the card, on your profile under the "Promotions" tab, and to attorneys.
+- "Edit": next to each current promotion under "My promotions". The form opens with the promotion in it; change what you need and click "Save changes". The same promotion is changed; no copy is made.
+- "Remove": next to each promotion. The page asks "Remove this promotion? It comes off your profile and the Lawfecta website." Click "Yes, remove". It comes off your profile at once.
+- The same buttons are on your profile's "Promotions" tab while you edit your profile: "Add a promotion", and "Edit" and "Remove" under each of your promotions. Attorneys, and "Preview as attorney", never see these buttons.
+- The card's list shows each promotion with "Current" or "Ended", its code and its end date.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button. You can remove a promotion on any membership.
+- Every promotion needs an end date, up to 365 days from today. You can have up to 5 current promotions at a time. Ended and removed promotions do not count.
+- The code uses letters, numbers and dashes, and is saved in capitals.
+- Phone numbers, email addresses and links are taken out when you save, and you are told. Sensitive data stops the save. A promotion is public, so leave out client names and confidential client information.
+- An ended promotion can be removed but not edited. Add a new one instead.
+- If the Lawfecta Team takes a promotion down, it leaves your list and only the Team can put it back.
+- If the Lawfecta website does not answer, nothing is saved and you are asked to try again. Clicking again never makes a second copy.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 ## 2026-12-13 · Version step 122d · The tools card in Ask Dela AI: pick your tools, see what is attached, and the page stays put
 For: attorneys
 Where: Live (www.lawfecta.co), on for every attorney. "Find it for me" inside the card stays with the Lawfecta Team only for now.
@@ -237,6 +289,28 @@ Things to know:
 
 Help Center: "Work on a document with the outline and Ask Dela AI beside it" and "Build a playbook with Dela AI, one question at a time" (both revised; Help, https://www.lawfecta.co/dela?tab=help). Each shows in Dela AI's Help Center once its switch is on.
 
+## 2026-12-11 · Version step 112 (promotions) · Add promotions from your Profile page, and a Promotions tab on your profile
+For: freelancers and agencies
+Where: Live (www.lawfecta.co). On for the test accounts and the Lawfecta Team first; members get it when the Lawfecta Team turns it on for everyone.
+
+Summary: Freelancers and agencies can now add and manage their promotions straight from their Profile page in DELA, and their profile has its own Promotions tab. Before, there was no way to reach promotions from DELA, and promotions sat at the bottom of the Services tab.
+
+What is new:
+- A "Your promotions" card on your Profile page (https://www.lawfecta.co/dela?tab=profile): stay on the "Public profile" tab and scroll to the bottom, past "Profile documents". The card has three buttons. "Add a promotion on the Lawfecta website" opens the website's promotion form in a new tab, where you give the title, the text, a code if you have one, and the end date. "Manage my promotions" opens the website's list of your promotions, to change or remove one. "See my promotions on my profile" opens your profile on its Promotions tab.
+- A "Promotions" tab on your profile, right after "Services". It shows each current promotion with its code and end date. It counts your promotions, for example "Promotions (1)".
+- Attorneys see the Promotions tab only when you have a current promotion. You always see it on your own profile, with the buttons to add and manage promotions, so you can add your first one. With no promotion, the tab says "You have no current promotions. Attorneys do not see this tab until you add one."
+- Click "Preview as attorney" at the top of your profile to see the page as an attorney does.
+- A promotion ends by itself on its end date, and leaves your profile that day.
+
+Things to know:
+- Adding promotions comes with the Pro membership or higher on the Lawfecta website. On Free or Plus, the card says so and has an "Upgrade on the Lawfecta website" button.
+- A new promotion shows on your profile usually within the hour, because DELA reads the website about once an hour.
+- Do not put phone numbers, email addresses, links, client names or confidential client information in a promotion. Attorneys reach you through Lawfecta.
+- A promotion is an offer, not an agreement. The price and scope of a job are still agreed in the proposal and the agreement.
+- Attorneys still find promotions on the Promotions page under Talent, and on your Overview under "Current promotion". Nothing changed for attorneys except the new tab.
+- The platform fee does not change: 5% on every plan.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
 ## 2026-12-11 · Version steps 118a, 119a, 119b and 121 · A real conversation with Dela AI, a document workspace, and an independent review
 For: attorneys
 Where: Live (www.lawfecta.co). All three parts are behind switches that are off for members and on for the Lawfecta Team only, for testing. Members see no change until each switch is turned on.

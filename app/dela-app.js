@@ -6430,26 +6430,151 @@
     }
     return card;
   }
-  // Step 112 (Stacey 2026-12-10): "Your promotions" on the profile editor. A promotion is a post on the Lawfecta website
-  // (DELA links to the website's own pages, as for articles); it shows on the profile under Promotions. Same plan rule
-  // on the server (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  // Step 112 (Stacey 2026-12-10) and 112b (Stacey 2026-12-11: "all on platform post types need to be built into /dela"):
+  // "Your promotions" on the profile editor. A promotion is written here, in DELA's promotion form, and DELA saves it to
+  // the Lawfecta website; the website's member pages are never opened. Same plan rule on the server
+  // (dela_promotion_links): Pro and Business may add one, the others see the plan that does.
+  function promoErr(x) {
+    var r = x && x.reason;
+    if (r === "promotion_title_needed") return "Give the promotion a title.";
+    if (r === "promotion_text_needed") return "Say what the offer is in \"What attorneys get\".";
+    if (r === "promotion_title_too_long") return "The title is too long: up to " + x.max + " characters.";
+    if (r === "promotion_text_too_long") return "The text is too long: up to " + x.max + " characters.";
+    if (r === "promotion_code_too_long") return "The code is too long: up to " + x.max + " characters.";
+    if (r === "promotion_code_bad") return "Use only letters, numbers and dashes in the code, for example FIRST10.";
+    if (r === "promotion_end_needed") return "Choose the end date.";
+    if (r === "promotion_end_past") return "The end date has passed. Choose today or a later day.";
+    if (r === "promotion_end_too_far") return "Choose an end date within " + x.max_days + " days from today.";
+    if (r === "too_many_promotions") return "You already have the most current promotions allowed. Remove one first, or wait for one to end.";
+    if (r === "promotions_plan_needed") return "Adding promotions comes with the " + (x.min_plan || "Pro") + " membership or higher on the Lawfecta website.";
+    if (r === "feature_off") return "Promotions are not on for your account yet.";
+    if (r === "website_failed") return "The Lawfecta website did not answer, so nothing was saved. Try again in a few minutes.";
+    if (r === "publish_busy") return "Still saving the last click. Wait a moment.";
+    if (r === "promotion_saving") return "Another promotion of yours is being saved right now, maybe in another tab. Wait a moment and try again.";
+    if (r === "promotion_ended") return "This promotion has ended, so it cannot be changed. Remove it and add a new one.";
+    if (r === "not_found") return "That promotion is no longer on your list. Close this and open your promotions again.";
+    if (r === "held_by_team") return "The Lawfecta Team took this promotion down on the website. Only the Team can put it back up.";
+    if (r === "sensitive_data") return x.message || D.errorText("sensitive_data");
+    return D.errorText(r || "failed");
+  }
+  // The promotion form, in a side panel: a new promotion (pr empty) or a change to one of the member's own
+  function openPromotionForm(pr, done) {
+    // The limits come from the settings, read from the server before the form opens
+    if (!promoLimits) {
+      api.get("/promotions/mine").then(function (x) {
+        if (x && x.ok && x.limits) { promoLimits = x.limits; openPromotionForm(pr, done); }
+        else D.toast(app, promoErr(x || {}));
+      }).catch(function (e) { D.toast(app, D.errorText(e.message)); });
+      return;
+    }
+    pr = pr || {};
+    var lim = promoLimits;
+    var today = new Date(), iso = function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    var last = new Date(today.getTime() + lim.max_days * 86400000);
+    var title = h("input", { type: "text", id: "pm-title", maxlength: String(lim.title_max), style: "width:100%", value: pr.title || "", placeholder: "For example: 10% off your first discovery project" });
+    var text = h("textarea", { id: "pm-text", rows: 4, maxlength: String(lim.text_max), style: "width:100%", placeholder: "Who it is for and what they get. No phone numbers, email addresses, links or client names." });
+    text.value = pr.text || "";
+    var code = h("input", { type: "text", id: "pm-code", maxlength: String(lim.code_max), style: "width:100%;text-transform:uppercase", value: pr.code || "", placeholder: "For example: FIRST10" });
+    var ends = h("input", { type: "date", id: "pm-ends", min: iso(today), max: iso(last), value: pr.ends && pr.ends >= iso(today) ? pr.ends : "" });
+    var msg = h("p", { class: "small", role: "status", id: "pm-msg", style: "margin:8px 0 0" });
+    var save = h("button", { class: "blue", type: "button", id: "pm-save" }, pr.id ? "Save changes" : "Save promotion");
+    var rid = newId(), confirmNoClient = false, sure = h("div", { id: "pm-sure", hidden: true, style: "margin-top:8px" });
+    var field = function (label, forId, input, hint) { return h("div", { style: "margin-top:10px" }, h("label", { for: forId, style: "font-weight:600" }, label), hint ? h("div", { class: "small muted", text: hint }) : null, input); };
+    var el = h("div", { class: "drawer", role: "dialog", "aria-label": pr.id ? "Change promotion" : "Add a promotion", id: "pm-form", style: "width:min(560px,calc(100% - 24px))" },
+      h("h2", { text: pr.id ? "Change promotion" : "Add a promotion" }),
+      h("p", { class: "small muted", text: "Attorneys see it on your profile under Promotions and on the Promotions page until its end date. The price and scope of a job are still agreed in the proposal. Never include sensitive data, contact details or confidential client information." }),
+      field("Title", "pm-title", title, "Say the offer in a few words. Up to " + lim.title_max + " characters."),
+      field("What attorneys get", "pm-text", text, "Up to " + lim.text_max + " characters."),
+      field("Code (optional)", "pm-code", code, "Letters, numbers and dashes."),
+      field("End date", "pm-ends", ends, "The promotion leaves your profile after this day. Up to " + lim.max_days + " days from today."),
+      sure, h("div", { class: "row", style: "gap:8px;margin-top:14px;flex-wrap:wrap" }, save, h("button", { class: "ghost", type: "button", id: "pm-cancel", onclick: closeDrawer }, "Cancel")), msg);
+    var go = function () {
+      save.disabled = true; msg.textContent = "Saving to the Lawfecta website...";
+      var body = { id: pr.id || "", title: title.value, text: text.value, code: code.value, ends: ends.value, today: D.today(), request_id: rid };
+      if (confirmNoClient) body.confirm_no_client_info = true;
+      // The "no client information" answer covers this one save only
+      confirmNoClient = false;
+      api.post("/promotions/save", body).then(function (y) {
+        save.disabled = false;
+        if (!y.ok) {
+          if (y.reason === "looks_like_client_info") {
+            D.clear(sure); sure.hidden = false;
+            sure.appendChild(h("p", { class: "notice", text: "This may include client details. A promotion is public. Take out client names, case details and anything confidential." }));
+            sure.appendChild(h("button", { class: "ghost small", type: "button", id: "pm-sure-yes", onclick: function () { confirmNoClient = true; sure.hidden = true; go(); } }, "It has no client information, save it"));
+            msg.textContent = ""; return;
+          }
+          msg.textContent = promoErr(y);
+          // A failed save may be tried again as a new request; a busy one waits for the first
+          if (y.reason !== "publish_busy") rid = newId();
+          return;
+        }
+        closeDrawer();
+        D.toast(app, (pr.id ? "Promotion changed." : "Promotion saved.") + " It shows on your profile under Promotions." + (y.removed ? " Contact details were taken out: " + y.removed.words + "." : ""));
+        if (done) done();
+      // A lost answer keeps the same request id: if the website saved it, trying again says so and makes no copy
+      }).catch(function (e) { save.disabled = false; msg.textContent = D.errorText(e.message); });
+    };
+    save.addEventListener("click", go);
+    // Any change to the boxes needs a fresh "no client information" answer
+    [title, text, code, ends].forEach(function (b) { b.addEventListener("input", function () { confirmNoClient = false; sure.hidden = true; }); });
+    showDrawer(el, true);
+    title.focus();
+  }
+  // Remove asks on the page itself, not in a browser pop-up. The promotion is hidden on the website.
+  function promotionRemoveBtn(pr, done) {
+    var wrap = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center" });
+    var del = h("button", { class: "ghost small", type: "button", "aria-label": "Remove " + pr.title }, "Remove");
+    var sure = h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;display:none" }), m = h("span", { class: "small", role: "status" });
+    var yes = h("button", { class: "small", type: "button", "aria-label": "Yes, remove " + pr.title, style: "background:var(--bad,#b42318);color:#fff" }, "Yes, remove");
+    sure.appendChild(h("span", { class: "small", text: "Remove this promotion? It comes off your profile and the Lawfecta website." })); sure.appendChild(yes);
+    sure.appendChild(h("button", { class: "ghost small", type: "button", onclick: function () { sure.style.display = "none"; del.style.display = ""; } }, "Keep it"));
+    del.addEventListener("click", function () { del.style.display = "none"; sure.style.display = "inline-flex"; yes.focus(); });
+    yes.addEventListener("click", function () {
+      yes.disabled = true; m.textContent = "Removing...";
+      api.post("/promotions/remove", { id: pr.id }).then(function (y) {
+        yes.disabled = false;
+        if (!y.ok) { m.textContent = promoErr(y); return; }
+        D.toast(app, "Promotion removed. It no longer shows on your profile.");
+        if (done) done();
+      }).catch(function (e) { yes.disabled = false; m.textContent = D.errorText(e.message); });
+    });
+    wrap.appendChild(del); wrap.appendChild(sure); wrap.appendChild(m);
+    return wrap;
+  }
+  var promoLimits = null;
   function promotionsEditCard(r) {
-    var card = h("div", { class: "card" }, h("h2", { text: "Your promotions" }),
-      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Current promotions show on your profile under Promotions, usually within the hour, and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
+    var card = h("div", { class: "card", id: "pf-promotions" }, h("h2", { text: "Your promotions" }),
+      h("p", { class: "small muted", text: "Post an offer for attorneys, such as a discount on a first project. Your current promotions show on your profile under Promotions and leave it on their end date. The price and scope of a job are still agreed in the proposal. Do not include contact details or confidential client information." }));
     var see = h("button", { class: "ghost small", type: "button", id: "pf-promotions-see", onclick: function () { prof.live = true; prof.preview = false; talentTab = "promotions"; if (tab === "profile") draw(); else goTab("profile"); window.scrollTo(0, 0); } }, "See my promotions on my profile");
-    if (r.promotions_write || r.promotions_manage) {
+    var list = h("div", { id: "pf-promo-list", style: "margin-top:10px" }, h("p", { class: "small muted", role: "status", text: "Loading your promotions..." }));
+    var load, paint = function (x) {
+      D.clear(list);
+      if (!x.ok) { list.appendChild(h("p", { class: "notice bad", text: promoErr(x) })); return; }
+      if (x.limits) promoLimits = x.limits;
+      if (x.website_ok === false) list.appendChild(h("p", { class: "small muted", text: "The Lawfecta website did not answer just now, so your promotions could not be read. Try again in a few minutes." }));
+      else if (!x.promotions.length) list.appendChild(h("p", { class: "small muted", id: "pf-promo-none", text: x.promotions_can_write ? "You have no promotions yet. Click \"Add a promotion\" to post your first one." : "You have no promotions." }));
+      else {
+        list.appendChild(h("h3", { style: "margin:4px 0", text: "My promotions" }));
+        x.promotions.forEach(function (pr) {
+          var acts = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" });
+          if (x.promotions_can_write && !pr.ended) acts.appendChild(h("button", { class: "ghost small", type: "button", "aria-label": "Edit " + pr.title, onclick: function () { openPromotionForm(pr, load); } }, "Edit"));
+          acts.appendChild(promotionRemoveBtn(pr, load));
+          list.appendChild(h("div", { class: "tp-item" }, h("div", { class: "grow" }, h("b", { text: pr.title }), " ", h("span", { class: "badge " + (pr.ended ? "held" : "ok"), text: pr.ended ? "Ended" : "Current" }),
+            h("div", { class: "small muted", text: (pr.code ? "Code " + pr.code + ". " : "") + (pr.ends ? (pr.ended ? "Ended " : "Ends ") + D.date(pr.ends) : "No end date") })), acts));
+        });
+      }
+    };
+    load = function () { api.get("/promotions/mine").then(paint).catch(function (e) { D.clear(list); list.appendChild(h("p", { class: "notice bad", text: D.errorText(e.message) })); }); };
+    if (r.promotions_can_write) {
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" },
-        r.promotions_write ? h("a", { class: "btn small blue", id: "pf-promotions-write", href: r.promotions_write, target: "_blank", rel: "noopener" }, "Add a promotion on the Lawfecta website") : null,
-        r.promotions_manage ? h("a", { class: "btn small ghost", id: "pf-promotions-manage", href: r.promotions_manage, target: "_blank", rel: "noopener" }, "Manage my promotions") : null, see));
-      card.appendChild(h("p", { class: "small muted", style: "margin:6px 0 0", text: "The website opens in a new tab. \"Back to Dela AI\" at the top brings you back." }));
+        h("button", { class: "blue small", type: "button", id: "pf-promotions-add", onclick: function () { openPromotionForm(null, load); } }, "Add a promotion"), see));
     } else if (r.promotions_min_plan) {
-      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions on the Lawfecta website comes with the " + r.promotions_min_plan + " membership or higher on the website." }));
+      card.appendChild(h("p", { class: "small", id: "pf-promotions-plan", text: "Adding promotions comes with the " + r.promotions_min_plan + " membership or higher on the Lawfecta website." }));
       card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
         h("a", { class: "btn small blue", id: "pf-promotions-upgrade", href: r.promotions_upgrade || "/account/upgrade", target: "_blank", rel: "noopener" }, "Upgrade on the Lawfecta website"), see));
-    } else {
-      card.appendChild(h("p", { class: "small muted", id: "pf-promotions-soon", text: "Adding a promotion from here is being set up. Your current promotions already show on your profile." }));
-      card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
-    }
+    } else card.appendChild(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, see));
+    card.appendChild(list);
+    load();
     return card;
   }
   // Step 108: "Draft an article with DELA". A topic and a few points become a title and an article in two boxes the
@@ -9702,13 +9827,14 @@
     ta.style.height = Math.min(want, most) + "px";
     ta.style.overflowY = want > most ? "auto" : "hidden";
   }
-  function ewComposer(chips, ta, mic, status, btn) {
-    if (!ewOn()) return h("div", { class: "composer" }, chips, aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, mic, h("span", { class: "grow" }), status, btn));
+  function ewComposer(chips, ta, mic, status, btn, pic) {
+    if (!ewOn()) return h("div", { class: "composer" }, chips, aiNotice(), ta, h("div", { class: "row", style: "margin-top:8px" }, pic || null, mic, h("span", { class: "grow" }), status, btn));
     ta.classList.add("ew-ta"); ta.rows = 1; ta.setAttribute("style", "");
     ta.addEventListener("input", function () { ewTaFit(ta); });
     // The box is measured once it is on the page (a draft that was being typed makes it as tall as its lines)
     setTimeout(function () { ewTaFit(ta); }, 0);
-    return h("div", { class: "composer ew-composer" }, chips, aiNoticeShort(), h("div", { class: "ew-sendrow" }, ta, mic, btn), status);
+    // Step 125: "Picture" sits on its own line under the box, so the box keeps its width in the narrow chat beside the document
+    return h("div", { class: "composer ew-composer" }, chips, aiNoticeShort(), h("div", { class: "ew-sendrow" }, ta, mic, btn), pic ? h("div", { class: "ew-picrow" }, pic) : null, status);
   }
   // "Ask Dela AI" says the month's Dela AI actions are used up: the same words as everywhere, with "AI settings" and
   // "upgrade your plan" as links to the Settings and Subscription pages. With a draft waiting it also says what still works.
@@ -9811,7 +9937,7 @@
   var GC_TITLE = "Work on this with Dela AI";
   function gcState() {
     var id = lib.pb.playbook.id;
-    if (!lib.gc || lib.gc.id !== id) lib.gc = { id: id, loaded: false, loading: false, msgs: [], focus: null, left: null, canEdit: true, busy: false, acting: false, change: "", typed: "", todo: null, noticed: false, say: "", askNew: false, old: {}, req: null, reqFor: "", attempt: 0, paint: null, box: null };
+    if (!lib.gc || lib.gc.id !== id) lib.gc = { id: id, loaded: false, loading: false, msgs: [], focus: null, left: null, canEdit: true, busy: false, acting: false, change: "", typed: "", todo: null, noticed: false, say: "", askNew: false, old: {}, req: null, reqFor: "", attempt: 0, paint: null, box: null, pics: [], picsOn: false, picsMax: 0, picBusy: false };
     return lib.gc;
   }
   function gcShort(t) { t = fmtPlain(t).split("\n").join(" ").trim(); return t.length > 80 ? t.slice(0, 80) : t; }
@@ -9899,7 +10025,9 @@
     var chips = h("div", { class: "dp-tags gc-chips" });
     if (st.attorney_decides) chips.appendChild(h("span", { class: "badge bad", text: "Attorney decides" }));
     [st.role, st.system, st.menu_path ? "Where: " + st.menu_path : "", st.handoff ? "Handoff: " + st.handoff : "", st.target_time ? "Target: " + st.target_time : ""].forEach(function (t) { if (t) chips.appendChild(h("span", { class: "dp-tag", text: t })); });
-    return h("div", { class: "gc-step" }, h("p", { class: "gc-step-t", text: (n ? n + ". " : "") + fmtPlain(st.stage ? st.stage + ": " + st.text : st.text) }), chips);
+    // Step 125: a picture a draft puts on the step shows as a small thumbnail
+    var pics = (st.images || []).length ? h("div", { class: "gc-pics" }, st.images.map(function (im) { var t = h("img", { class: "gc-pic", alt: im.caption || "Picture" }); fillImg(t, im.id); return t; })) : null;
+    return h("div", { class: "gc-step" }, h("p", { class: "gc-step-t", text: (n ? n + ". " : "") + fmtPlain(st.stage ? st.stage + ": " + st.text : st.text) }), chips, pics);
   }
   var GC_FIELD = { saved_in: "Saved in", quality_reviewer_role: "Reviewed by", exceptions_role: "Approved by", rules_must: "What must happen", rules_must_not: "What must not happen", start_point: "Starts when", end_point: "Finished when", process_owner_role: "Process owner" };
   // A draft's wording (or what it replaces), in a form a person reads: a section's fields, or steps
@@ -9942,17 +10070,41 @@
     var ai = chat.ai || {};
     var mic = ai.voice_on && navigator.mediaDevices && window.MediaRecorder ? h("button", { class: "mic small", type: "button", onclick: function () { toggleMic(mic, ta, status, auto); } }, "● Talk") : null;
     var btn = h("button", { class: "blue", type: "button" }, "Send");
+    // Step 125: "Picture" beside "Talk": a PNG or JPG goes through the same review window and client information check
+    // as a picture in a step, then rides with the next message. Dela AI sees it and may put it on a step in a draft.
+    var picBtn = h("button", { class: "mic small gc-pic-b", type: "button", id: "gc-pic", "aria-label": "Add a picture", title: "Add a picture (PNG or JPG). Dela AI sees it, and can put it on a step.", onclick: function () {
+      if (g.busy || g.picBusy) return;
+      if (g.pics.length >= g.picsMax) { g.say = "Add at most " + g.picsMax + " pictures to one message."; paint(); return; }
+      var inp = h("input", { type: "file", accept: "image/png,image/jpeg" });
+      inp.addEventListener("change", function () {
+        var file = inp.files && inp.files[0];
+        if (!file) return;
+        if (["image/png", "image/jpeg"].indexOf(file.type) < 0) { g.say = "Use a PNG or JPG picture."; paint(); return; }
+        // The review window: draw, blur, caption and the client information check, as for a picture in a step
+        reviewImage({ file: file, caption: "", chat: true, onSaving: function () { g.picBusy = true; paint(); }, onFail: function () { g.picBusy = false; paint(); }, onSaved: function (pid, cap, st) {
+          g.picBusy = false;
+          // Step 125 (AI review, data 1): a held picture is removed for good, never left in storage
+          if (st && st.held) { gcDropPics([pid]); g.say = "Dela AI's check thinks this picture may show client information, so it was not added to your message. The picture was deleted. Blur it and add it again."; paint(); return; }
+          g.pics.push({ id: pid, caption: cap || "" }); g.say = ""; paint();
+        } });
+      });
+      inp.click();
+    } }, icon("image"), document.createTextNode(" Picture"));
     var starters = h("div", { class: "ew-starters gc-starters", id: "ew-starters", role: "group", "aria-label": "Ways to start" });
     var paint = function () { if (g.paint) g.paint(); };
     var lastMsg = function () { return g.msgs[g.msgs.length - 1] || null; };
+    // Step 125 (AI review, data 1): a picture that is not kept is removed for good; nothing to show if it fails
+    var gcDropPics = function (ids) { if (ids.length) api.post("/playbooks/chat/pictures/drop", { playbook_id: id, image_ids: ids }).catch(function () { /* removed later by hand if needed */ }); };
 
     function send(o) {
       o = o || {};
       if (g.busy || !g.loaded) return;
       var fromBox = o.text === undefined && !o.start, text = o.start ? "" : String(fromBox ? ta.value : o.text).trim();
+      var pics = !o.start && fromBox ? g.pics.slice() : [];
+      if (!text && pics.length) text = pics.length > 1 ? "Look at these pictures." : "Look at this picture.";
       if (!o.start && !text) return;
       var focus = g.focus, change = g.change;
-      var what = JSON.stringify([text, !!o.start, gcWire(focus), o.action || "", change]);
+      var what = JSON.stringify([text, !!o.start, gcWire(focus), o.action || "", change, pics.map(function (x) { return x.id; })]);
       if (g.reqFor !== what) { g.req = newId(); g.reqFor = what; g.attempt = 0; }
       g.busy = true; g.say = ""; g.sayCredits = false; paint();
       gcSaved(focus).then(function () {
@@ -9962,16 +10114,18 @@
         if (o.skip) p.skip = true;
         if (o.action) { p.action = o.action; p.where = o.where || "after"; }
         if (change) p.draft_id = change;
+        if (pics.length) p.image_ids = pics.map(function (x) { return x.id; });
         return api.post("/playbooks/chat", p);
       }).then(function (r) {
         g.busy = false;
         if (!r || r.ok === false) { fail(r || {}, o, text); return; }
         g.req = null; g.reqFor = ""; g.attempt = 0;
-        g.msgs.push({ role: "user", content: text });
+        g.msgs.push({ role: "user", content: text, images: r.images || null });
+        if (pics.length) g.pics = g.pics.filter(function (x) { return !pics.some(function (y) { return y.id === x.id; }); });
         // The line about the free questions is said once in a chat, quietly
         var note = r.notice_code === "free_questions_used" && !g.noticed ? r.notice || "" : "";
         if (note) g.noticed = true;
-        g.msgs.push({ role: "assistant", kind: r.kind, reply: r.reply || "", question: r.question || null, draft: r.draft || null, notice: note });
+        g.msgs.push({ role: "assistant", kind: r.kind, reply: r.reply || "", question: r.question || null, draft: r.draft || null, notice: note, also: r.also || [] });
         if (r.draft && change) { g.msgs.forEach(function (m) { if (m.draft && m.draft.id === change && m.draft.status === "open") m.draft.status = "replaced"; }); g.change = ""; }
         g.focus = r.focus && r.focus.kind !== "document" ? r.focus : null;
         g.left = r.questions_left;
@@ -10030,12 +10184,26 @@
       var mark = { applied: ["Added", "ready"], undone: ["Undone", "off"], replaced: ["Replaced", "off"], stale: ["Out of date", "held"] }[st];
       el.appendChild(h("div", { class: "gc-card-h" }, h("b", { class: "gc-note", text: c.note || "Draft" }), mark ? h("span", { class: "badge gc-st " + mark[1], text: mark[0] }) : null));
       // Which part it is for, when the chip above the message box does not already say so
-      if (t.label && !(g.focus && (g.focus.step ? g.focus.step === t.step : g.focus.section && g.focus.section === t.section))) el.appendChild(h("p", { class: "small muted gc-for", text: t.label }));
+      var multi = (c.parts || []).length > 0;
+      if (!multi && t.label && !(g.focus && (g.focus.step ? g.focus.step === t.step : g.focus.section && g.focus.section === t.section))) el.appendChild(h("p", { class: "small muted gc-for", text: t.label }));
+      if (multi) el.appendChild(h("p", { class: "small muted gc-for", text: "Changes " + c.parts.length + " parts. They are added together and undone together." }));
       if (st === "replaced") return el;
-      el.appendChild(gcWording(c.after, "gc-new"));
+      // Step 125: a draft that changes several parts shows each part with its new wording and what it replaces
+      if (multi) c.parts.forEach(function (pt, i) {
+        var part = h("div", { class: "gc-part", "data-part": String(i) }, h("p", { class: "gc-part-h", text: (pt.target && pt.target.label) || "Part " + (i + 1) }), gcWording(pt.after, "gc-new"));
+        var was = gcWording(pt.before, "gc-was");
+        if (was.firstChild) {
+          var k = c.id + ":" + i, s2 = h("summary", { class: "gc-old-s", text: g.old[k] ? "Hide what it replaces" : "Show what it replaces" });
+          var d2 = h("details", { class: "gc-old", open: !!g.old[k] }, s2, was);
+          d2.addEventListener("toggle", function () { g.old[k] = d2.open; s2.textContent = d2.open ? "Hide what it replaces" : "Show what it replaces"; });
+          part.appendChild(d2);
+        }
+        el.appendChild(part);
+      });
+      else el.appendChild(gcWording(c.after, "gc-new"));
       if ((c.assumed || []).length) el.appendChild(h("div", { class: "gc-assumed" }, h("span", { class: "badge held", text: "Dela AI's suggestion" }), h("ul", null, c.assumed.map(function (x) { return h("li", { text: x }); }))));
       if ((c.confirm || []).length) el.appendChild(h("div", { class: "gc-confirm" }, h("b", { text: "Confirm:" }), h("ul", null, c.confirm.map(function (x) { return h("li", { text: x }); }))));
-      var before = gcWording(c.before, "gc-was");
+      var before = multi ? h("div") : gcWording(c.before, "gc-was");
       if (before.firstChild) {
         var sum = h("summary", { class: "gc-old-s", text: g.old[c.id] ? "Hide what it replaces" : "Show what it replaces" });
         var det = h("details", { class: "gc-old", open: !!g.old[c.id] }, sum, before);
@@ -10055,15 +10223,20 @@
       } else if (st === "stale" || st === "expired") {
         // The same part, written again from the document as it is now
         acts.appendChild(h("button", { class: "ghost small ai-btn gc-again", type: "button", disabled: g.acting || g.busy, onclick: function () {
-          g.focus = t.kind === "step" ? { kind: "step", step: t.step, label: t.label } : { kind: "section", section: t.section, label: t.label }; g.change = "";
-          send({ text: "Write that draft again for this part as it is now.", skip: true });
+          g.focus = t.kind === "multi" ? null : t.kind === "step" ? { kind: "step", step: t.step, label: t.label } : { kind: "section", section: t.section, label: t.label }; g.change = "";
+          send({ text: t.kind === "multi" ? "Write that draft again for these parts as they are now: " + t.label + "." : "Write that draft again for this part as it is now.", skip: true });
         } }, "Ask Dela AI again"));
       }
       if (acts.firstChild) el.appendChild(acts);
       return el;
     }
     function turn(m, last) {
-      if (m.role === "user") return m.content ? h("div", { class: "msg user", text: m.content }) : null;
+      if (m.role === "user") {
+        if (!m.content) return null;
+        var um = h("div", { class: "msg user" }, h("span", { text: m.content }));
+        if ((m.images || []).length) um.appendChild(h("div", { class: "gc-pics" }, m.images.map(function (im) { var t2 = h("img", { class: "gc-pic", alt: im.caption || "Picture" }); fillImg(t2, im.id); return t2; })));
+        return um;
+      }
       var box = h("div", { class: "msg assistant gc-turn" });
       if (m.reply) box.appendChild(h("p", { class: "gc-reply", text: m.reply }));
       var q = m.question && m.question.text ? m.question : null;
@@ -10080,6 +10253,17 @@
         }
       }
       if (m.draft) box.appendChild(card(m.draft));
+      // Step 125: other parts the answer affects, to work on next (the same as that part's ✦ button)
+      if ((m.also || []).length && mayEdit()) {
+        var nx = h("div", { class: "gc-also", role: "group", "aria-label": "Other parts to work on" }, h("p", { class: "small muted gc-also-h", text: "This may also affect:" }));
+        m.also.forEach(function (a) {
+          var f = a.focus || {}, name = f.step ? (function () { var i = gcStepAt(f.step); return i < 0 ? "" : (d.type === "workflow" ? "Stage " : "Step ") + (i + 1); })() : String(f.label || "").replace(/^Section: /, "");
+          if (!name) return;
+          nx.appendChild(h("div", { class: "gc-also-row" }, h("button", { class: "ghost small ai-btn gc-also-b", type: "button", disabled: g.busy, onclick: function () { gcOpen(f.step ? gcStepFocus(gcStepAt(f.step)) : f); } }, "Work on " + name + " next"),
+            a.why ? h("span", { class: "small muted", text: a.why }) : null));
+        });
+        if (nx.childNodes.length > 1) box.appendChild(nx);
+      }
       if (m.notice) box.appendChild(h("p", { class: "small muted gc-notice", text: m.notice }));
       if (!box.firstChild) box.appendChild(h("p", { class: "gc-reply", text: "(no answer)" }));
       return box;
@@ -10118,13 +10302,19 @@
       var inHead = area.id === "ew-askbody" && lib.ewSlot ? lib.ewSlot : null, newTo = inHead || top;
       if (inHead) D.clear(inHead);
       if (shown.length) {
-        var left = typeof g.left === "number" && g.left <= 3 && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") : "No free questions") + " left in this chat" : "";
-        top.appendChild(h("span", { class: "small muted grow", id: "gc-left", text: left }));
+        // Step 125 (Stacey 2026-12-13: "what does No free questions left in this chat mean?"): the count is for the month,
+        // shown only when 10 or fewer are left, with a tip that says what it means
+        var left = typeof g.left === "number" && g.left <= g.leftShow && mayEdit() ? (g.left > 0 ? g.left + (g.left === 1 ? " free question" : " free questions") + " from Dela AI left this month." : "Free questions for this month are used. Dela AI now writes a draft from what you told it.") : "";
+        top.appendChild(h("span", { class: "small muted grow", id: "gc-left" }, h("span", { text: left }), left ? h("button", { class: "help-q gc-left-q", type: "button", "aria-label": "What free questions mean", title: "What free questions mean", onclick: function (e) {
+          e.preventDefault(); var tip = top.querySelector("#gc-left-tip"); if (tip) { tip.remove(); return; }
+          top.querySelector("#gc-left").appendChild(h("span", { class: "small gc-left-tip", id: "gc-left-tip", role: "note", text: " When Dela AI needs one more fact, it asks a short question. Those questions are free, up to a number each month. A draft you add to the document uses 1 Dela AI action. When the free questions are used, Dela AI writes a draft from what you told it instead of asking, and lists what it assumed." }));
+        } }, "?") : null));
         if (g.askNew) {
           newTo.appendChild(h("span", { class: "small", text: "Clear this chat?" }));
           newTo.appendChild(h("button", { class: "linkish gc-new-yes", type: "button", onclick: function () {
             g.askNew = false;
-            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
+            var unsent = g.pics.map(function (x) { return x.id; });
+            api.post("/playbooks/chat/clear", { id: id }).then(okOr).then(function () { if (unsent.length) gcDropPics(unsent); g.pics = []; g.msgs = []; g.focus = null; g.change = ""; g.say = ""; g.sayCredits = false; g.noticed = false; g.old = {}; g.left = null; paint(); }).catch(pbFail);
           } }, "Clear it"));
           newTo.appendChild(h("button", { class: "linkish gc-new-no", type: "button", onclick: function () { g.askNew = false; paint(); } }, "Keep it"));
         } else newTo.appendChild(h("button", { class: "linkish gc-new", type: "button", id: "gc-new", disabled: g.busy || g.acting, onclick: function () { g.askNew = true; paint(); } }, "New chat"));
@@ -10137,7 +10327,16 @@
         h("button", { class: "gc-x", type: "button", "aria-label": "Back to the whole document", title: "Back to the whole document", onclick: function () { g.focus = null; g.change = ""; paint(); } }, "x")));
       if (g.change) chips.appendChild(h("span", { class: "gc-chip gc-chg", id: "gc-chg" }, h("span", { class: "gc-chip-t", text: "Changing the draft" }),
         h("button", { class: "gc-x", type: "button", "aria-label": "Stop changing the draft", title: "Stop changing the draft", onclick: function () { g.change = ""; paint(); } }, "x")));
+      // The pictures that go with the next message, each with an "x"
+      g.pics.forEach(function (pc, i) {
+        var th = h("img", { class: "gc-pic-th", alt: pc.caption || "Picture " + (i + 1) }); fillImg(th, pc.id);
+        chips.appendChild(h("span", { class: "gc-chip gc-pic-chip", "data-pic": pc.id }, th, h("span", { class: "gc-chip-t", text: pc.caption || "Picture " + (i + 1) }),
+          h("button", { class: "gc-x", type: "button", "aria-label": "Remove this picture", title: "Remove this picture", onclick: function () { gcDropPics([pc.id]); g.pics.splice(i, 1); paint(); } }, "x")));
+      });
+      if (g.picBusy) chips.appendChild(h("span", { class: "small muted", id: "gc-pic-wait", role: "status", text: "Adding the picture..." }));
       chips.style.display = chips.firstChild ? "" : "none";
+      picBtn.style.display = g.picsOn && mayEdit() && g.picsMax > 0 ? "" : "none";
+      picBtn.disabled = g.busy || g.picBusy;
       ta.placeholder = g.change ? "Say what to change in the draft" : "";
       ewTaFit(ta);
       D.clear(starters);
@@ -10166,7 +10365,7 @@
     btn.addEventListener("click", function () { send(); });
     area.appendChild(top);
     area.appendChild(list);
-    area.appendChild(ewComposer(chips, ta, mic, status, btn));
+    area.appendChild(ewComposer(chips, ta, mic, status, btn, picBtn));
     area.appendChild(starters);
     draw();
     if (!g.loaded && !g.loading) {
@@ -10174,8 +10373,8 @@
       api.get("/playbooks/chat?id=" + id).then(function (r) {
         g.loading = false; g.loaded = true;
         if (r && r.ok && r.guided) {
-          g.msgs = (r.messages || []).map(function (m) { return { role: m.role, content: m.content || "", kind: m.kind, reply: m.role === "assistant" ? m.reply || "" : "", question: m.question || null, draft: m.draft || null, focus: m.focus || null }; });
-          g.left = r.questions_left; g.canEdit = r.can_edit !== false; g.onLawfecta = r.lawfecta_key === true;
+          g.msgs = (r.messages || []).map(function (m) { return { role: m.role, content: m.content || "", kind: m.kind, reply: m.role === "assistant" ? m.reply || "" : "", question: m.question || null, draft: m.draft || null, focus: m.focus || null, images: m.images || null, also: m.also || [] }; });
+          g.left = r.questions_left; g.canEdit = r.can_edit !== false; g.onLawfecta = r.lawfecta_key === true; g.picsOn = r.pictures === true; g.picsMax = Number(r.pictures_max) || 0; g.leftShow = typeof r.questions_show === "number" ? r.questions_show : -1;
           // The chat goes on where it was: about the part its last message was about
           var lm = g.msgs[g.msgs.length - 1];
           if (!g.focus && !g.todo && lm && lm.focus && lm.focus.kind !== "document") g.focus = lm.focus;
@@ -15113,7 +15312,7 @@
       D.profilePage(el, x, {
         own: own, self: self, dirty: !!prof.dirty, idx: idx, tab: talentTab, onTab: function (t) { talentTab = t; }, nameNote: !own,
         editBtn: editBtn, editPart: editPart, photoEdit: photoEdit, sizeText: mbText, articlesWrite: x.articles_write, articlesManage: x.articles_manage, articleEditor: artEditorOn() ? function (id) { openArticleEditor(id); } : null, articleManage: manageArticles, articlesMinPlan: x.articles_min_plan, articlesUpgrade: x.articles_upgrade,
-        promotionsOwn: !!x.promotions_own, promotionsWrite: x.promotions_write, promotionsManage: x.promotions_manage, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
+        promotionsOwn: !!x.promotions_own, promotionAdd: x.promotions_can_write ? function (pr) { openPromotionForm(pr || null, function () { draw(); }); } : null, promotionRemove: function (pr) { return promotionRemoveBtn(pr, function () { draw(); }); }, promotionsMinPlan: x.promotions_min_plan, promotionsUpgrade: x.promotions_upgrade,
         acts: { invite: inviteBtn, bookmark: !own && canHire() ? bookmarkButton(x.person_id, x.name) : null, call: callBtn, msg: msgBtn },
         portfolioSelf: function (c) {
           var manage = function () { prof.live = false; prof.preview = false; goProfile("sec-docs"); };
@@ -21161,16 +21360,30 @@
         D.clear(tags);
         var showBasis = ro && st.basis && BASIS[st.basis] && (st.basis === "proposed" || st.basis === "unknown");
         if (st.attorney_decides) tags.appendChild(h("span", { class: "badge bad", text: "Attorney decides" }));
-        if (st.role) tags.appendChild(h("span", { class: "dp-tag", text: roleWho(st.role, st.person) }));
-        if (st.system) tags.appendChild(h("span", { class: "dp-tag", text: st.system }));
-        if (st.menu_path) tags.appendChild(h("span", { class: "dp-tag", text: "Where: " + st.menu_path }));
-        if (st.handoff) tags.appendChild(h("span", { class: "dp-tag", text: "Handoff: " + st.handoff }));
-        if (wf && st.target_time) tags.appendChild(h("span", { class: "dp-tag", text: "Target: " + st.target_time }));
-        if (wf && st.linked_sop) tags.appendChild(h("span", { class: "dp-tag", text: "SOP: " + st.linked_sop }));
-        if (st.rule && (st.rule.name || st.rule.link)) tags.appendChild(h("span", { class: "dp-tag", text: "Rule: " + (st.rule.name || st.rule.link) }));
         if (showBasis) tags.appendChild(h("span", { class: "badge basis-tag " + BASIS[st.basis][1], text: BASIS[st.basis][0] }));
+        // Step 125 (Stacey 2026-12-13: the pills were messy): who, where and when fold into one toggle, a short list
+        // with labels when opened. "Attorney decides", "Not confirmed" and the help page link stay in sight.
+        var facts = [];
+        if (st.role) facts.push(["Role", roleWho(st.role, st.person)]);
+        if (st.system) facts.push(["System", st.system]);
+        if (st.menu_path) facts.push(["Where", st.menu_path]);
+        if (st.handoff) facts.push(["Handoff", st.handoff]);
+        if (wf && st.target_time) facts.push(["Target", st.target_time]);
+        if (wf && st.linked_sop) facts.push(["SOP", st.linked_sop]);
+        if (st.rule && (st.rule.name || st.rule.link)) facts.push(["Rule", st.rule.name || st.rule.link]);
         // Step 96b-2: a step that follows a tool's help page links to it
         if (st.source_url || st.source_label) tags.appendChild(sourceTag(st, word + " " + n));
+        if (facts.length) {
+          s.factsOpen = s.factsOpen || {};
+          var fo = !!s.factsOpen[i];
+          tags.appendChild(h("button", { class: "dp-facts-b", type: "button", "aria-expanded": fo ? "true" : "false", "aria-label": (fo ? "Hide" : "Show") + " the role, system and other facts of " + word + " " + n,
+            onclick: function () { s.factsOpen[i] = !s.factsOpen[i]; fillTags(); } }, h("span", { class: "dp-facts-c", "aria-hidden": "true", text: fo ? "▾" : "▸" }), " " + Word + " info (" + facts.length + ")"));
+          if (fo) {
+            var dl = h("dl", { class: "dp-facts" });
+            facts.forEach(function (f) { dl.appendChild(h("dt", { text: f[0] })); dl.appendChild(h("dd", { text: f[1] })); });
+            tags.appendChild(dl);
+          }
+        }
       };
       fillTags();
       // Step 119i: the Library document this step uses ("Uses: <title>"), under the step in the same place for a reader
@@ -21277,7 +21490,7 @@
         var nj = h("input", { type: "checkbox", checked: !!st.not_judgment, "aria-label": "Not a judgment step, " + word + " " + n });
         nj.addEventListener("change", function () { st.not_judgment = nj.checked; });
         var wide = function (x) { if (x) x.classList.add("wide"); return x; };
-        var menuIn = tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "[Add the menu path in your system]" });
+        var menuIn = tIn(st, "menu_path", "Menu path for " + word + " " + n, { ph: "Optional, for example: Clio Manage > Matters > Dates" });
         menuIn.addEventListener("input", fillFills);
         // Step 119i: "Uses", a document of the firm's Library this step uses (the same search as "Related documents and
         // links"). It is a reference: it gives nobody access to that document.
@@ -21304,7 +21517,7 @@
         if (ewOn()) usesDraw(false);
         return h("div", { class: "dp-details", role: "group", "aria-label": "Details of " + word + " " + n },
           field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for " + word + " " + n, {})),
-          wide(field("Menu path and buttons", menuIn)),
+          wide(field("Menu path and buttons (optional)", menuIn)),
           ewOn() ? wide(field("Uses", usesF, "A document from your Library this " + word + " uses, for example a template. It shows under the " + word + " as \"Uses\". It does not give anyone access to that document.")) : null,
           wf ? wide(field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + n, {}))) : wide(field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, " + word + " " + n, { ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))),
           wf ? field("Target time", tIn(st, "target_time", "Target time " + n, {})) : null, wf ? field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + n, { ph: "For example INT-01" })) : null,
@@ -24555,7 +24768,7 @@
       if (i === 0 && !anyImg && !ro && imagesOn(d)) c.appendChild(h("p", { class: "small muted img-tip", text: "Tip: Take a screenshot, click a step, and paste it here." }));
       var role = h("select", { "aria-label": "Responsible role for step " + (i + 1), disabled: ro }, [h("option", { value: "", text: "Choose" })].concat((d.roles || []).map(function (r) { return h("option", { value: r, text: r, selected: st.role === r }); })));
       role.addEventListener("change", function () { st.role = role.value; });
-      c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for step " + (i + 1), { ro: ro })), field("Menu path and buttons", tIn(st, "menu_path", "Menu path for step " + (i + 1), { ro: ro, ph: "[Add the menu path in your system]" }))));
+      c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field(wf ? "Lane (role)" : "Role", role), field("System", tIn(st, "system", "System for step " + (i + 1), { ro: ro })), field("Menu path and buttons (optional)", tIn(st, "menu_path", "Menu path for step " + (i + 1), { ro: ro, ph: "[Add the menu path in your system]" }))));
       if (wf) c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Handoff (what passes, where, how the next person is told)", tIn(st, "handoff", "Handoff " + (i + 1), { ro: ro })), field("Target time", tIn(st, "target_time", "Target time " + (i + 1), { ro: ro })), field("Linked SOP", tIn(st, "linked_sop", "Linked SOP " + (i + 1), { ro: ro, ph: "For example INT-01" }))));
       else c.appendChild(h("div", { class: "row", style: "flex-wrap:wrap" }, field("Hands on to (what this step produces, who gets it next, where)", tIn(st, "handoff", "Hands on to, step " + (i + 1), { ro: ro, ph: "For example: the unsigned draft, saved to the matter folder, for the Attorney's review" }))));
       var ad = h("input", { type: "checkbox", checked: !!st.attorney_decides, disabled: ro, "aria-label": "Attorney decides, step " + (i + 1) });
@@ -25292,12 +25505,14 @@
         if (!blob) { ready(); return; }
         if (blob.size > cfg.max_mb * 1048576) { ready(); D.toast(app, "This image is over " + cfg.max_mb + " MB. Try a smaller screenshot.", true); return; }
         m.close();
-        D.toast(app, o.inline ? "Saving the image. It appears in the text in a few seconds." : "Saving the image. It appears under the step in a few seconds.");
+        if (o.onSaving) o.onSaving();
+        // Step 125: a picture for the chat says where it goes, and a held one is not added to the message
+        D.toast(app, o.chat ? "Adding the picture to your message." : o.inline ? "Saving the image. It appears in the text in a few seconds." : "Saving the image. It appears under the step in a few seconds.");
         uploadDocImage(blob, jpeg ? "Screenshot.jpg" : "Screenshot.png", caption, flags.length, Object.keys(blurred).length, o.progress, !!o.inline).then(function (r) {
-          if (r.held) D.toast(app, "Saved. Dela AI's check thinks this image may show client information, so the document is blocked until you blur it or confirm it shows none.", true);
-          else D.toast(app, "Image saved");
+          if (r.held && !o.chat) D.toast(app, "Saved. Dela AI's check thinks this image may show client information, so the document is blocked until you blur it or confirm it shows none.", true);
+          else if (!r.held) D.toast(app, o.chat ? "Picture added. Send your message to share it with Dela AI." : "Image saved");
           o.onSaved(r.id, caption, { confirmed: !r.held, held: !!r.held });
-        }).catch(function (e) { D.toast(app, imgErrText(e), true); });
+        }).catch(function (e) { if (o.onFail) o.onFail(e); D.toast(app, imgErrText(e), true); });
       }, jpeg ? "image/jpeg" : "image/png", 0.9);
     });
   }

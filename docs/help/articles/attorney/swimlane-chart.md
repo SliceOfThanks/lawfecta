@@ -2,7 +2,7 @@
 slug: swimlane-chart
 title: Draw and change a swimlane chart
 audience: attorney
-wave: 45
+wave: 47
 kind: article
 switch: swimlane_editor
 screen: library
