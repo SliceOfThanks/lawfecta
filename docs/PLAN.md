@@ -16,6 +16,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 
 ## Newest (2026-12-14): step 126c PAUSED, not released (see STATUS.md)
 - The review found the change would lose saved link names and still leak in other places. The real exposure is only the title of a document in the trash, shown to a non-administrator of the same Library. Waiting on Stacey: drop it (recommended) or rework it. Nobody may merge 55c643c9 into a release.
+- If 126c is rebuilt: write it as new commits (do not re-merge 55c643c9). Step 124 (claude/relaxed-curie-jhwpun) reverted its merge of 55c643c9, so once 124 is live git treats 55c643c9 as merged and reverted; my own branch reverted it too (d4a5768e). After the rebuild, compare app.ts and lib/documents/model.ts with the live code by hand.
 
 ## Newest (2026-12-14): step 126, Workflow links, LIVE (code 70dad75c, api 244, release record 34; switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
