@@ -61,6 +61,21 @@ export async function ghFile(f: typeof fetch, repo: string, commit: string, path
   } catch (e) { return { ok: false, status: 0, error: "github unreachable " + String((e as Error)?.message ?? e).slice(0, 60) }; }
 }
 
+// Step 132: does the version "head" contain the version "base" (the one live)? GitHub's compare page answers
+// ahead or identical when it does, behind or diverged when it does not. One commit listed is enough: only the counts
+// are read. A 404 means GitHub does not know one of the two (not pushed, or a private repository without a key).
+export const COMPARE_STATUS = ["ahead", "identical", "behind", "diverged"];
+export async function ghCompare(f: typeof fetch, repo: string, base: string, head: string, token: string): Promise<{ ok: true; status: string; ahead_by: number; behind_by: number } | { ok: false; status: number; error: string }> {
+  try {
+    const r = await f(`https://api.github.com/repos/${repo}/compare/${base}...${head}?per_page=1`, { headers: { ...gh(token), accept: "application/vnd.github+json" } });
+    if (!r.ok) { await r.body?.cancel(); return { ok: false, status: r.status, error: "github " + r.status + " for the compare" }; }
+    const j = await r.json().catch(() => ({})) as { status?: unknown; ahead_by?: unknown; behind_by?: unknown };
+    const status = String(j.status ?? "");
+    if (!COMPARE_STATUS.includes(status)) return { ok: false, status: 200, error: "github gave no compare status" };
+    return { ok: true, status, ahead_by: Math.max(0, Math.trunc(Number(j.ahead_by) || 0)), behind_by: Math.max(0, Math.trunc(Number(j.behind_by) || 0)) };
+  } catch (e) { return { ok: false, status: 0, error: "github unreachable " + String((e as Error)?.message ?? e).slice(0, 60) }; }
+}
+
 const enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 const root = (base: string) => base.replace(/\/+$/, "") + "/storage/v1";
 

@@ -14,6 +14,11 @@ Plain steps for Stacey, and the rules Claude follows. Never paste a password, to
 
 Things no button can undo: money that moved, emails already sent. Those are fixed with new records (a refund, a correction notice).
 
+## A release that would take live work off the site (step 132)
+- Dela AI refuses to switch the site to a version that does not contain the version live now. This stops two chats that release close together from undoing each other's work (it happened on 2026-12-13).
+- Claude reads the answer when releasing: "checking" (ask again in a minute), "drops_live" (bring the live version into the branch first, then release again) or "could_not_check" (GitHub did not know the version).
+- Going back to an older version on purpose is still possible: Claude uses the "go back" command with the reason in a sentence. Release Control, Activity shows it as an override, and you get an alert.
+
 ## Release Control (the first tab of the Staging admin area)
 - Staging and Live health, the next version's steps, version history with Go back, activity, and Live setup, in one place.
 - Push or go back: release password, then a 6 digit code by email and text (when set up). Five wrong passwords or codes lock pushing for 30 minutes and alert the owners.

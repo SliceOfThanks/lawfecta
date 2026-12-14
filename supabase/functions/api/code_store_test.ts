@@ -32,6 +32,8 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
     if (githubDown) return new Response("down", { status: 503 });
     const authed = h.authorization === "Bearer good-token";
     if (isPrivate && !authed) return new Response("{}", { status: 404 });
+    // Step 132: every version here holds the one before it
+    if (url.pathname.includes("/compare/")) return Response.json({ status: "ahead", ahead_by: 1, behind_by: 0 });
     if (url.pathname.includes("/git/trees/")) {
       const tree = await Promise.all(Object.entries(REPO).map(async ([path, body]) => ({ path, type: "blob", sha: await gitSha(bytes(body)) })));
       return Response.json({ tree: [...tree, { path: "app", type: "tree", sha: "x" }], truncated: false });
@@ -53,7 +55,7 @@ const deps: Deps = { rpc, env: (k) => ({ DELA_WORKER_SECRET: WORKER, DELA_ORIGIN
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 async function work(times = 3) {
   for (let i = 0; i < times; i++) {
-    await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed') and kind in ('code_pull', 'code_seal')");
+    await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed') and kind in ('code_pull', 'code_seal', 'code_check')");
     await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
   }
 }
@@ -188,6 +190,9 @@ Deno.test("step 94b: every change of a switch, a setting or the live version wri
   const C5 = (RUN + "e".repeat(40)).slice(0, 40);
   await pool.query("update settings set value = '\"jsdelivr\"' where key = 'code.source'");
   const rel = await lines("release_version", "code_version");
+  // Step 132: C5 was never pulled, so the release asks GitHub first and is made once the answer is in
+  assertEquals((await one("select dela_code_release($1, 'step 94b: the Activity list') r", [C5])).r.reason, "checking");
+  await work();
   assertEquals((await one("select dela_code_release($1, 'step 94b: the Activity list') r", [C5])).r.ok, true);
   let after = await lines("release_version", "code_version");
   assertEquals(after.length, rel.length + 1, "one line for a release");
@@ -199,6 +204,6 @@ Deno.test("step 94b: every change of a switch, a setting or the live version wri
 
 Deno.test("teardown", async () => {
   for (const w of was) await pool.query("update settings set value = $1::jsonb where key = $2", [JSON.stringify(w.value), w.key]);
-  await pool.query("update jobs set status = 'canceled' where kind in ('code_pull', 'code_seal') and status in ('queued', 'delayed')");
+  await pool.query("update jobs set status = 'canceled' where kind in ('code_pull', 'code_seal', 'code_check') and status in ('queued', 'delayed')");
   await pool.end();
 });

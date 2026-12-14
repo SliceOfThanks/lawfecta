@@ -2,6 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
+## Newest (2026-12-14): step 132, a release must contain the code already live (built and tested, waits for Stacey's word to release)
+- Built on claude/funny-maxwell-e1nkj8 with the live 48e5ca4 merged in: dela_code_release refuses a version that misses the live code; dela_code_go_back with a reason for a deliberate rollback. Migration 0531, api function change.
+- Testing: GitHub Tests, the AI review (base 48e5ca4). No agent check: nothing members see changes.
+- Needs real use: PILOT_CHECKS 132-1 to 132-3.
+- Left out on purpose (Stacey 2026-12-14, the simpler version): a lock on hand edits of code_version, and the ancestry check in tools/promote.mjs.
+
 ## Newest (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
 - Built on claude/intelligent-gates-ylk9cq (on top of step 122d): several-part drafts, a free retry, "Work on ... next", pictures in the chat, free questions by the month, optional menu paths, "Step info (N)", full width. Migrations 0410 and 0411 (help wave 42).
 - Testing: GitHub Tests, the AI review, then Stacey's one check file docs/tests/step-125-check.md (test attorney login).

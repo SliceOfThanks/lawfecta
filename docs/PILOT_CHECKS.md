@@ -494,3 +494,11 @@ How to read the "State" column:
 | 126-4 | The Word export has a readable "Swimlane chart" table: one row for each lane, one column for each stage, each cell listing its boxes, "(attorney decides)" on the attorney's boxes | Stacey opens the downloaded .docx in Word and in Google Docs | Not yet | The agent check can only see that the file downloads |
 | 126-5 | "⤓ Download picture" gives a clear PNG that pastes well into an email or a slide | Stacey downloads one and pastes it into an email | Not yet | |
 | 126-6 | On a member's own OpenAI or Anthropic key, drawing and chat changes use no Dela AI actions | A member with their own key draws a chart; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
+
+## Step 132: a release must contain the code already live (no switch; the guard is always on)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 132-1 | The first real release after step 132 passes the check against the site's real GitHub repository | `code_ancestry` on the site shows the new commit as "ahead" of the commit it replaced, and Release Control, Activity shows the release line | Not yet | Claude reads it during the release |
+| 132-2 | A branch that misses the live commit is refused on the site, and nothing changes | A chat's `dela_code_release` answers "drops_live" with the live commit named, and `code_version` stays the same | Not yet | Seen only when it happens for real; tested with a stand-in GitHub in release_guard_test.ts |
+| 132-3 | The GitHub compare answers from the Supabase worker without a rate limit | Each release's check is recorded within a minute | Not yet | Without the secret GITHUB_CODE_TOKEN the worker asks GitHub without a key (60 asks an hour from Supabase's shared address) |

@@ -1,0 +1,54 @@
+# Feature brief: a release must contain the code already live
+
+Step: 132   Spec references: CLAUDE.md "Staging first, and only Stacey pushes to Live"; AI review 2026-12-14 (GitHub issue 84, Security); docs/briefs/step-94-code-store.md
+Status: questions answered (acceleration mode; Stacey chose the simpler version on 2026-12-14), approved to build
+
+## Who
+Whoever releases a version to the site: a Claude chat through the Supabase connector, and Stacey when she asks for a release. Nobody else sees it. Members, attorneys and freelancers see no change.
+
+## What
+A release switches the site to one exact commit with `dela_code_release(commit, note)`. From now on that switch is refused when the new commit does not contain the commit the site runs now (the setting `code_version`). "Done" means: a version built from an older copy of the code can no longer go live and take released work off the site.
+
+Deliberately going back to an older version stays possible with a separate command, `dela_code_go_back(commit, note)`. It needs a written reason, writes an "override" line in Release Control, Activity, and sends the owner an alert.
+
+## Where
+- Database (Supabase, Lawfecta AI project): `dela_code_release`, the new `dela_code_go_back`, `dela_code_check` and the table `code_ancestry`; `dela_code_pull` now also asks for the check.
+- Server function `api`, the worker: a new job `code_check` asks GitHub's compare page (`api.github.com/repos/<code.repo>/compare/<live>...<new>`) and records the answer.
+- Admin area: Release Control, Activity shows the override line. No new screen.
+
+## When
+- `dela_code_pull(commit)` queues the check against the commit live at that moment. It runs within a minute, while the copy is made.
+- `dela_code_release(commit, note)` reads the recorded answer for the commit live at that moment. If the site moved on since the check (another release in between), it queues a new check and answers "checking"; asking again a minute later gives the real answer.
+
+## Why
+On 2026-12-13 the step 112b chat released 2c500088 ten minutes after step 125 released 163f1831. 2c500088 did not contain step 125 (GitHub: "diverged", 13 ahead, 20 behind), so the pages lost step 125 while the api function kept it. The only guard was a written note ("ANY LATER RELEASE MUST CONTAIN ..."). Several chats release in parallel; a written note does not stop a race. Members must never lose a feature that was announced to them.
+
+## How it could go wrong
+- GitHub does not answer (down, rate limit): the job is tried again. A 404 (unknown commit, private repository without a key) is recorded as "unknown" and the release is refused with "could_not_check". The way out is `dela_code_go_back` with a reason. Refusing is the safe side.
+- Two chats release at once: each check is tied to the live commit it was made against, so a check made before the other release does not count after it.
+- A deliberate rollback is blocked: that is what `dela_code_go_back` is for. A short or empty reason is refused.
+- The live value is not a commit (a fresh database says "main"): there is nothing to protect, so no check.
+- Releasing the commit that is already live: still answers ok and changes nothing.
+- Someone edits the `code_version` setting by hand. This bypasses the guard. Stacey chose the simpler version, so there is no lock on hand edits. The trigger from step 94b still writes an Activity line for every hand edit, and docs/SESSION_HANDOFF.md section 5 no longer tells anyone to edit it by hand.
+- tools/promote.mjs (the old two-project push) is left unchanged, as Stacey chose.
+
+## Help article
+None for members: nothing they see changes. The release steps for Claude chats are in docs/SESSION_HANDOFF.md section 5 and docs/RUNBOOK.md. No agent test prompt: there is no screen to check.
+
+## Settings and switches it uses
+- `code_version` (read), `code.repo` (the GitHub repository), the Supabase secret `GITHUB_CODE_TOKEN` when the repository is private.
+- No switch: the guard is the fix for a security finding, and `dela_code_go_back` is the way past it. No business number.
+
+## Questions to make it better
+Answered by Claude in acceleration mode, with Stacey's choice of 2026-12-14 ("Build a simpler version": the refusal and the "go back" door, no lock on hand edits, no change to the old push tool).
+1. When GitHub cannot answer, refuse or allow? Refuse ("could_not_check"). Allowing would bring back the hole on the worst day. The override exists for the rare case.
+2. Should the override need Stacey's release password? No. It needs a written reason, writes an "override" line in Release Control, Activity, and alerts the owner. A password would slow down an emergency rollback.
+3. Should a release that only adds to the live code (status "ahead") or is the same code ("identical") pass? Yes, both.
+4. Should the check also run inside the release itself? It cannot: the database's web calls answer later, not inside the same call. So the answer is recorded by the worker, and the release reads it.
+5. Lock hand edits of `code_version`? Not in this version (Stacey's choice). The Activity line for every hand edit stays.
+
+## Success looks like
+- supabase/functions/api/release_guard_test.ts passes. It covers: the 2026-12-13 case (diverged) refused and the site unchanged; "behind" refused; "ahead" and "identical" released; the site moving on after the check gives "checking" and then the real answer; GitHub down tried again; 404 refused as "could_not_check"; `dela_code_go_back` without a reason refused, with a reason it switches, writes the override line and alerts the owner; releasing the live commit again is a quiet ok.
+- The test fails on the code before this step.
+- GitHub Tests green; rules check clean.
+- After release: `code_ancestry` shows the release commit as "ahead" of the commit it replaced.

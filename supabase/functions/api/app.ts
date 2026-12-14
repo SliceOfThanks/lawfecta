@@ -37,7 +37,7 @@ import type { Storage } from "./lib/files/storage.ts";
 import { completeness, emptyBody, fileName, normalize, removesReview, toCsv, toDocx, toHtml, toMarkdown, dayIn, type Body, type ExportMeta } from "./lib/playbooks/model.ts";
 import { limited } from "./lib/http.ts";
 import { AGENCY_START_SYSTEM, agencyStartPrompt, ATTORNEY_START_SYSTEM, attorneyStartPrompt, cleanTools, FIRM_SIZES, toolCategory, readAgencyStart, readAttorneyStart, readStart, START_SYSTEM, startPrompt, STATE_CODES, systemsFor, teamEmails, toolNameFromUrl, experienceFromNotes, toolsDropped, toolsOutOfExperience } from "./lib/profiles/start.ts";
-import { ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
+import { ghCompare, ghFile, ghTree, gitSha, ownBase, plan as codePlan, putCode, removeCode, typeOf, type Todo } from "./lib/code/store.ts";
 import { keyAllowed, keyMode, stripe, stripeV2, noAnswer, findCharge, findTransfer, findRefund, findReversal, checkoutParams, verifyStripeSignature, accountStatus, accountStatusV2, recipientAccount, onboardingLink, ACCOUNT_V2_INCLUDE, STRIPE_V2_VERSION } from "./lib/payments/stripe.ts";
 import { checkUrl, deliver, denoResolve, newSecret, type Resolver } from "./lib/webhooks/deliver.ts";
 import { safeGet, type FetchLimits } from "./lib/tools/fetch.ts";
@@ -8801,6 +8801,23 @@ async function codePull(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: b
   await rpc(ctx, "dela_code_end", { p_commit: commit, p_ok: true, p_problem: "" });
   return { ok: true };
 }
+// Step 132: the job "code_check" asks GitHub whether a version contains the version that was live when the check was
+// asked for, and keeps the answer. dela_code_release reads it. A busy GitHub is tried again; one that does not know the
+// commit gives "unknown", which the release refuses (docs/briefs/step-132-release-guard.md).
+async function codeCheck(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: boolean; retry?: boolean; error?: string }> {
+  const commit = String(payload?.commit ?? ""), live = String(payload?.live ?? "");
+  if (!/^[0-9a-f]{40}$/.test(commit) || !/^[0-9a-f]{40}$/.test(live)) return { ok: true };
+  const repo = await setting(ctx, "code.repo", "");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return { ok: false, error: "code.repo is not a GitHub repository" };
+  const c = await ghCompare(f(ctx), repo, live, commit, ctx.deps.env("GITHUB_CODE_TOKEN"));
+  if (!c.ok) {
+    if (c.status === 0 || c.status === 429 || c.status >= 500 || (c.status === 403 && !ctx.deps.env("GITHUB_CODE_TOKEN"))) return { ok: false, retry: true, error: c.error };
+    await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: "unknown", p_ahead: 0, p_behind: 0 });
+    return { ok: true };
+  }
+  await rpc(ctx, "dela_code_ancestry", { p_commit: commit, p_live: live, p_status: c.status, p_ahead: c.ahead_by, p_behind: c.behind_by });
+  return { ok: true };
+}
 async function codeSeal(ctx: Ctx, payload: Record<string, any>): Promise<{ ok: boolean; retry?: boolean; error?: string }> {
   const commit = String(payload?.commit ?? "");
   const row = await rpc<Record<string, any> | null>(ctx, "dela_code_row", { p_commit: commit });
@@ -11311,6 +11328,7 @@ async function runJob(ctx: Ctx, j: Record<string, any>): Promise<{ ok: boolean; 
   if (j.kind === "health_check") return await healthCheck(ctx, j.payload ?? {});
   if (j.kind === "code_pull") return await codePull(ctx, j.payload ?? {});
   if (j.kind === "code_seal") return await codeSeal(ctx, j.payload ?? {});
+  if (j.kind === "code_check") return await codeCheck(ctx, j.payload ?? {});
   if (j.kind === "claim_create") { await claimCreate(ctx, String(j.payload?.batch_id ?? ""), Number(j.payload?.turn) || 0, Number(j.payload?.busy) || 0); return { ok: true }; }
   if (j.kind === "posts_sync") { const r = await postsSync(ctx); return r?.ok ? { ok: true } : { ok: true, error: "not_all_read" }; }
   if (j.kind === "website_verified") return await websiteVerifiedJob(ctx);
