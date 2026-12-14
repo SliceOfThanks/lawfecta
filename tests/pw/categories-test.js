@@ -77,7 +77,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     // ---------- Freelancer: pick categories on the Profile page ----------
     s = await open(browser, "DELA-App", FL3, "&tab=profile"); p = s.page;
     t = await waitFor(p, "1. Your main category", 15000);
-    t = await waitFor(p, "None picked yet.", 10000);
+    t = await waitFor(p, "Pick your main category to see its specialties.", 10000);
     ok(t.includes("Attorneys find you by what you pick here.") && t.includes("Pick your main category to see its specialties."), "the Profile page explains what the categories are for, and asks for the main category first (step 128)");
     // Step 20: what match-ready means, and one progress bar toward it (this freelancer has filled in nothing yet)
     const bar = await p.evaluate(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelector("#ready-card [role=progressbar]"); return b ? b.getAttribute("aria-valuenow") + " | " + b.getAttribute("aria-valuetext") : ""; });
@@ -91,11 +91,19 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await p.waitForTimeout(700);
     ok(await p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return !!a && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(a.tagName) && !a.closest("#ready-card"); }), "a step that is not done has a link that jumps to where it is filled in");
     // Step 128: one main category (radio pills), then its specialties, then the tasks of each picked specialty
+    // Every box starts folded; its heading shows "!" while something is still to do there (Stacey 2026-12-14)
+    const fold0 = await dela(p).evaluate((host) => [...host.shadowRoot.querySelectorAll("#pf-sec-services details.fold")].map((d) => d.id + ":" + (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-")).join(" "));
+    ok(fold0 === "cat-main:closed:! cat-picks:closed:- prof-areas:closed:! pf-tools:closed:! pf-skills:closed:-", "every box starts folded, and the main category shows it needs doing: " + fold0);
+    ok((await dela(p).locator("#cat-main > summary").innerText()).includes("Needs your attention.") || (await dela(p).locator("#cat-main .sr").textContent()) === " Needs your attention.", "the mark is read out to screen readers too");
+    await dela(p).locator("#cat-main > summary").click();
+    await dela(p).locator("#cat-picks > summary").click();
     const radios128 = dela(p).getByRole("radiogroup", { name: "Main category", exact: true }).getByRole("radio");
     ok(await radios128.count() === 2 && await dela(p).getByRole("radio", { checked: true }).count() === 0, "the main category is one choice among the website's top categories, none chosen yet");
     await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
     t = await waitFor(p, "2. Specialties in Paralegal Services");
-    ok(await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).getAttribute("aria-checked") === "true" && t.includes("Pick a specialty above to see its tasks here."), "choosing the main category shows its specialties, and tasks wait for a specialty");
+    ok(await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).getAttribute("aria-checked") === "true" && t.includes("Pick a specialty first"), "choosing the main category shows its specialties, and tasks wait for a specialty");
+    const fold1 = await dela(p).evaluate((host) => ["cat-main", "cat-specs", "cat-tasks"].map((id) => { const d = host.shadowRoot.querySelector("#" + id); return id + ":" + (d.open ? "open" : "closed") + ":" + (d.querySelector(".fold-ic").textContent || "-"); }).join(" "));
+    ok(fold1 === "cat-main:open:✓ cat-specs:open:! cat-tasks:closed:-", "the main category is marked done, its specialties open next and are marked to do: " + fold1);
     ok(await dela(p).getByRole("button", { name: "Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Medical Malpractice Review", exact: true }).count() === 0, "only the main category's specialties are offered");
     await label(p, "Find a specialty or task").fill("discov");
     await dela(p).locator(".cat-suggest li").first().waitFor({ timeout: 5000 });
@@ -161,7 +169,10 @@ const SEARCH = "Search roles, specialties, tasks and software";
     // A pick made before step 128 outside the main category stays, shown with its full path and a note
     await sql(`update member_profiles set body = jsonb_set(body, '{categories}', '["s308", "s327", "s275"]') where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3}); select 1`);
     await p.reload();
-    t = await waitFor(p, "Picks shown with their full path are outside your main category.", 15000);
+    t = await waitFor(p, "1 pick is outside your main category", 15000);
+    ok(await dela(p).locator("#cat-picks").evaluate((d) => !d.open && d.classList.contains("needs")), "after a reload the boxes are folded again, and Your picks is marked to do");
+    await dela(p).locator("#cat-picks > summary").click();
+    t = await waitFor(p, "Picks shown with their full path are outside your main category.");
     ok(t.includes("Legal Nurse & Medical Records › Medical Malpractice Review › Medical Chronology Creation") && t.includes("2. Specialties in Paralegal Services"), "an older pick outside the main category is kept, named in full, and the main category stays");
     // With the switch off, members keep the older picker (step 128 is for the Lawfecta Team first)
     await sql("update feature_switches set state = 'off' where key = 'skills_layout'; select 1");
