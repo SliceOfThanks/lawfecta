@@ -34,7 +34,9 @@ GROUP 1. Log in as stacey+test-freelancer2@lawfecta.com (Freelancer Free)
    Expect: the Profile page, with "Profile" pink in the menu on the left. Near the top, under the heading "Your profile", is a row with "Public profile" chosen.
 
 2. The card for a member whose plan does not include promotions.
-   Find: scroll to the bottom of the page. Below the cards "Profile documents" and "Your articles" is a card titled "Your promotions".
+   Find: under "Public profile", the box "Profile sections" on the left side of the page. Its last two lines are "Articles" and "Promotions".
+   Do: click "Promotions" in "Profile sections".
+   Expect: the page moves down to the bottom, to a card titled "Your promotions" (below "Your articles").
    Expect: the card starts "Post an offer for attorneys, such as a discount on a first project." It has the line "Adding promotions comes with the Pro membership or higher on the Lawfecta website." and two buttons: "Upgrade on the Lawfecta website" and "See my promotions on my profile". Below them: "You have no promotions." There is NO button "Add a promotion". Do not click "Upgrade on the Lawfecta website".
 
 3. The empty Promotions tab while editing.
@@ -55,7 +57,8 @@ GROUP 2. Log in as stacey+test-freelancer@lawfecta.com (Freelancer Pro)
    Expect: the Profile page, with "Public profile" chosen near the top.
 
 7. The card for a Pro member.
-   Find: scroll to the bottom of the page, to the card titled "Your promotions" (below "Your articles").
+   Find: under "Public profile", the box "Profile sections" on the left side of the page.
+   Do: click "Promotions", the last line in "Profile sections". The page moves down to the card titled "Your promotions" (below "Your articles").
    Expect: two buttons: "Add a promotion" (dark red) and "See my promotions on my profile". Below them either "You have no promotions yet. Click "Add a promotion" to post your first one." or a list headed "My promotions". There is no line about upgrading, and no button that names the Lawfecta website. Write down what the list shows.
 
 8. The form checks what is missing.

@@ -3,7 +3,7 @@ slug: add-a-promotion
 title: Add a promotion to your profile
 audience: freelancer
 wave: 22
-revised: 30
+revised: 65
 kind: article
 switch: fl_promotions
 screen: ""
@@ -22,7 +22,7 @@ A promotion is an offer you post for attorneys, with a title, a short text, an o
 - A promotion ends by itself on its end date, so you never leave an old offer up.
 
 ## How to use it
-1. Open **Profile**. Stay on the **Public profile** tab and scroll to the bottom of the page, past **Profile documents**, to the **Your promotions** card.
+1. Open **Profile**. On the **Public profile** tab, click **Promotions** in **Profile sections** on the left. The page moves down to the **Your promotions** card, at the bottom of the page.
 2. Click **Add a promotion**. A form opens at the side of the page.
 3. Fill in **Title**, **What attorneys get**, **Code (optional)** and **End date**.
 4. Click **Save promotion**. It shows at once in the card under "My promotions" and on your profile under **Promotions**.
