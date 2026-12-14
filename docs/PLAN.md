@@ -23,6 +23,8 @@ Last updated 2026-11-06. The one-page picture (built, in progress, next, before 
 - Next: Stacey's check results; then open swimlane_editor to members when she says; later, pin the lane column on narrow screens.
 
 ## Newest (2026-12-14): step 125 is LIVE (code 23ec8a53 with step 112b, api 242, release record 32; doc_chat_pictures on for everyone)
+## Earlier (2026-12-13, night): step 125, seven fixes to Ask Dela AI beside a document (built, release when tests pass)
+
 ## Newest (2026-12-14): step 126, Workflow links, releasing after GitHub Tests pass (switch workflow_links "staff")
 - Built and released from claude/zen-knuth-1afyny: "Starts when" (triggers, including another document being finished), "Finished when", "Next after this is done", the line with arrows, links on both documents, exports. Contains steps 125 and 112b.
 - Testing: Stacey's check file docs/tests/step-126-workflow-links-chatgpt-prompt.md (owner login, CLS-01 to CLS-03). Then she sets workflow_links to "everyone" in the admin area (PLANS AND SETTINGS, Switches).

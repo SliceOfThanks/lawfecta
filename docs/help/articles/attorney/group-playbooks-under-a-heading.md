@@ -48,7 +48,7 @@ Each process your firm runs has its own heading, its playbooks are numbered in t
 
 ## Rules and common mistakes
 - **One heading at a time.** Adding a playbook to a heading takes it out of the heading it was under.
-- **Up to 50 playbooks under one heading.** Make a second heading for a longer process.
+- **Up to {num:library.heading_max_steps} playbooks under one heading.** Make a second heading for a longer process.
 - **A heading needs a name** of up to 80 characters. The description is optional, up to 280 characters.
 - **Only editors and administrators change headings.** Viewers and commenters see the headings and the numbers, without handles or checkboxes. See [Who can see and edit your Library](help:library-roles).
 - **Removing a heading deletes nothing.** Its playbooks stay in the Library, under **Not under a heading**.

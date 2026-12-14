@@ -65,3 +65,8 @@ Acceleration mode: Claude answered with its recommended choice. Stacey can ask f
 - Drafts and Needs your review keep the numbers and say how many steps are elsewhere.
 - A reader sees headings and numbers without handles, checkboxes or "New heading".
 - With the switch off the Library is unchanged.
+
+## Review follow-up (AI review issue 90, 2026-12-14)
+- A heading name or description with sensitive data (an ID number, an account number, a password) is refused with a plain reason, and nothing is saved. Everyone in the Library reads headings and the log keeps them.
+- The Help Center article reads the step limit from the setting library.heading_max_steps instead of writing the number.
+- The 80 characters for a heading name and 280 for a description stay fixed in code: they are field sizes, like every other title box in Dela AI, not business numbers.

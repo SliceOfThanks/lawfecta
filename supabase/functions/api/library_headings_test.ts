@@ -91,6 +91,12 @@ Deno.test("an editor makes a heading, once, and the list carries it", async () =
   assertEquals(r.body.reason, "bad_area");
   r = await call("POST", "/library/headings", own.token, { org_id: org, title: "   ", request_id: "e1" });
   assertEquals(r.body.reason, "title_needed");
+  // Sensitive data in a heading name or description is refused, and nothing is saved
+  r = await call("POST", "/library/headings", ed.token, { org_id: org, title: "Intake for SSN 123-45-6789", request_id: "s1" });
+  assertEquals(r.body.reason, "sensitive_data");
+  r = await call("POST", "/library/headings", ed.token, { org_id: org, title: "Intake", description: "password: hunter22", request_id: "s2" });
+  assertEquals(r.body.reason, "sensitive_data");
+  assertEquals((await pool.query("select count(*)::int n from library_headings where org_id = $1", [org])).rows[0].n, 0);
   const body = { org_id: org, title: " New  client intake ", description: "Run these in order", area_key: "client_intake", request_id: "rq-" + RUN };
   r = await call("POST", "/library/headings", ed.token, body);
   assert(r.body.ok && r.body.changed, JSON.stringify(r.body));
