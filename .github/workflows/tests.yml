@@ -64,6 +64,7 @@ jobs:
           SHOTS=shots node tests/pw/recorder-test.js
           SHOTS=shots node tests/pw/connector-test.js
           SHOTS=shots node tests/pw/profiles-test.js
+          SHOTS=shots node tests/pw/profile-header-test.js
           SHOTS=shots node tests/pw/gigs-test.js
           SHOTS=shots node tests/pw/meetings-test.js
           SHOTS=shots node tests/pw/engagements-test.js

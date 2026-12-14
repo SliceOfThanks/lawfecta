@@ -5506,7 +5506,10 @@
     profEl.className = "pf" + (all ? " pf-all" : "");
     // Step 67: what DELA took out of the profile on the last save stays on the page until the next one
     if (prof.removedNote) profEl.appendChild(h("div", { class: "notice bad", id: "pf-removed", role: "alert", text: prof.removedNote }));
-    profEl.appendChild(h("div", { class: "pf-head" }, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: att ? "Profile and verification" : "Your profile" }),
+    // Step 130 (Stacey's mock-up, 2026-12-14): "Edit profile" with one status banner and its checklist (switch profile_header)
+    var newHead = !att && !!(me.switches || {}).profile_header;
+    if (newHead) profEl.appendChild(profileHeader(r.state));
+    if (!newHead) profEl.appendChild(h("div", { class: "pf-head" }, h("div", { class: "grow" }, h("h1", { style: "margin:0", text: att ? "Profile and verification" : "Your profile" }),
       h("p", { class: "muted", style: "margin:2px 0 0", text: att ? "This is your Attorney profile. It is used for verification, agreements and Dela AI's own work. Save each section as you go." : "Edit what attorneys see. Save each section as you go." })),
       att ? null : h("button", { class: "ghost", type: "button", id: "prof-live", onclick: openLiveProfile }, icon("eye"), " Preview profile")));
     // The readiness line: one state for each of the three parts, and the full list one click away
@@ -5515,7 +5518,7 @@
     var states = [partDone("profile") ? "Profile details complete" : "Profile details incomplete",
       partDone("check") === null ? "" : st.verification === "verified" ? vWord + " passed" : st.verification === "pending" ? vWord + " in progress" : vWord + " not started",
       partDone("avail") === null ? "" : partDone("avail") ? "Availability confirmed" : "Availability unconfirmed"].filter(Boolean);
-    profEl.appendChild(h("div", { class: "pf-ready", id: "pf-ready" },
+    if (!newHead) profEl.appendChild(h("div", { class: "pf-ready", id: "pf-ready" },
       h("span", { class: "badge " + (ready ? "ready" : ""), text: att ? (ready ? "Ready to post and hire" : "Not ready to post and hire yet") : ready ? "Visible in Talent" : st.readiness === "restricted" ? "Paused" : "Not yet visible in Talent" }),
       h("span", { class: "pf-states", text: states.join(" · ") }),
       h("button", { class: "linkish", type: "button", id: "pf-reqs", onclick: function () { var c = profEl.querySelector("#ready-card"); if (c) { prof.reveal(c); var sb = c.querySelector("#ready-steps"); if (sb) sb.open = true; c.scrollIntoView({ behavior: "smooth", block: "start" }); var b = c.querySelector("button, summary"); if (b) b.focus({ preventScroll: true }); } } }, "View requirements")));
@@ -5599,6 +5602,113 @@
       if (target) prof.reveal(target);
       if (target) setTimeout(function () { if (target.tagName === "DETAILS") target.open = true; target.scrollIntoView({ block: "start" }); var f = target.querySelector("input, select, textarea, button, summary"); if (f) f.focus({ preventScroll: true }); }, 60);
     }
+  }
+
+  // Step 130 (Stacey's mock-up and handoff, 2026-12-14): the top of the freelancer Profile while editing. A breadcrumb,
+  // "Edit profile", "Preview profile" and "Help", then one banner: whether attorneys can find the member in Talent, the
+  // progress, one main button for the most useful next step, and the checklist folded inside it. Everything comes from
+  // the server's state (readinessSteps), never from the mock-up's example rows. The availability buttons only open the
+  // "Your availability" choices below; nothing here saves or confirms anything.
+  var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work" };
+  function pfbJump(id) {
+    var el = app.querySelector("#" + id) || app.querySelector("#sec-profile");
+    if (!el) return;
+    if (prof.reveal) prof.reveal(el);
+    if (el.tagName === "DETAILS") el.open = true;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    // The box itself first, so the field help "?" before it is not where the cursor lands
+    var seen = function (sel) { return Array.prototype.filter.call(el.querySelectorAll(sel), function (x) { return x.getClientRects().length > 0 && !x.disabled; })[0]; };
+    // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
+    var hd = el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]");
+    if (hd && el.classList.contains("pf-sec")) hd.setAttribute("tabindex", "-1");
+    var f = seen("input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea") || (hd && el.classList.contains("pf-sec") ? hd : seen("button, summary"));
+    if (f) f.focus({ preventScroll: true });
+  }
+  function profileHeader(st) {
+    var wrap = h("div", { class: "pfb-head", id: "pf-hdr" });
+    var crumbs = h("nav", { class: "pfb-crumbs", "aria-label": "Breadcrumb" },
+      h("button", { class: "linkish", type: "button", id: "pfb-account", onclick: function () { goTab("ai"); } }, "Account"),
+      h("span", { "aria-hidden": "true", text: " / " }), h("span", { "aria-current": "page", text: "Profile" }));
+    var btns = h("div", { class: "pfb-btns" }, h("button", { class: "ghost", type: "button", id: "prof-live", onclick: openLiveProfile }, icon("eye"), " Preview profile"),
+      helpOn() ? h("a", { class: "pfb-help", id: "pfb-help", href: location.pathname + "?tab=help&article=profile-status-banner", target: "_blank", rel: "noopener", title: "Opens the guide to this page in a new tab" }, icon("help"), " Help") : null);
+    wrap.appendChild(crumbs);
+    wrap.appendChild(h("div", { class: "pfb-top" }, h("div", { class: "grow" }, h("h1", { id: "pfb-title", text: "Edit profile" }),
+      h("p", { class: "muted", id: "pfb-who", text: "Your freelancer profile. Save each section as you go." })), btns));
+    var ban = h("section", { class: "pfb", id: "pf-banner", "aria-labelledby": "pfb-h" });
+    wrap.appendChild(ban);
+    // No state from the server: say so and offer Retry. Never a guessed visibility or a false zero.
+    if (!st || !st.readiness) {
+      ban.setAttribute("data-state", "checking");
+      ban.appendChild(h("div", { class: "pfb-main" }, h("span", { class: "pfb-ic" }, icon("alert")),
+        h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: "Checking status" }), h("p", { id: "pfb-say", text: "We could not check your status." })),
+        h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function (e) { e.currentTarget.disabled = true; loadProfile(); } }, "Retry")));
+      return wrap;
+    }
+    var steps = readinessSteps(st), done = steps.filter(function (s) { return s.done; }).length, total = steps.length;
+    var keys = (prof.data.required || []).slice();
+    steps.forEach(function (s, i) { if (s.group === "profile") s.jump = PFB_SEC[keys[i]] || s.jump; s.key = s.group === "profile" ? keys[i] : s.group; });
+    var ver = st.verification, li = prof.data.linkedin || {};
+    var profLeft = steps.filter(function (s) { return s.group === "profile" && !s.done; });
+    var checkStep = steps.filter(function (s) { return s.group === "check"; })[0], availStep = steps.filter(function (s) { return s.group === "avail"; })[0];
+    var fresh = !!st.availability_confirmed_at && (!st.availability_due_at || new Date(st.availability_due_at).getTime() > Date.now());
+    // One state, first match wins, so the main button is always something the member can do now
+    var k, title = "Hidden from Talent", say, go, goTo;
+    if (st.readiness === "restricted") { k = "paused"; title = "Matching paused"; say = (READY_WORDS.freelancer || {}).restricted; go = "Contact support"; }
+    else if (profLeft.length) { k = "incomplete"; say = "Finish your profile so attorneys can find you."; var svc = ["services", "software", "categories"].indexOf(profLeft[0].key) >= 0; go = svc ? "Add services" : "Continue setup"; goTo = profLeft[0].jump; }
+    else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
+    else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
+    else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
+    else if (availStep && !availStep.done) { k = "stale"; say = "Confirm you're taking new work." + (st.availability_confirmed_at ? " Last confirmed " + D.date(st.availability_confirmed_at) + (st.availability_due_at && !fresh ? ", valid until " + D.date(st.availability_due_at) : "") + "." : ""); go = "Confirm availability"; goTo = "sec-availability"; }
+    else if (checkStep && !checkStep.done) { k = "pending"; say = "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
+    else if (st.readiness === "match_ready") { k = "ready"; title = "Visible in Talent"; say = "Attorneys can find and invite you."; go = "Preview profile"; }
+    else { k = "pending"; say = (READY_WORDS.freelancer || {})[st.readiness] || "The Lawfecta Team is reviewing your information."; go = "View status"; goTo = "sec-verify"; }
+    ban.setAttribute("data-state", k);
+    ban.className = "pfb pfb-" + k;
+    var goBtn = h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function () {
+      if (k === "paused") { if (hcHere()) supportChat(); else goTab("help"); return; }
+      if (k === "ready") { openLiveProfile(); return; }
+      pfbJump(goTo);
+    } }, go, k === "ready" || k === "paused" ? null : h("span", { "aria-hidden": "true", text: " →" }));
+    var pct = total ? Math.round(done * 100 / total) : 0, countText = done + " of " + total + " complete";
+    var listId = "pf-checklist";
+    var keep = null; try { keep = localStorage.getItem("dela_pf_check"); } catch (e) { keep = null; }
+    var seen = null; try { seen = localStorage.getItem("dela_pf_check_seen"); localStorage.setItem("dela_pf_check_seen", "1"); } catch (e) { seen = "1"; }
+    if (prof.checkOpen === undefined) prof.checkOpen = keep === "1" ? true : keep === "0" ? false : k !== "ready" && done < total && !seen;
+    var toggle = h("button", { class: "linkish pfb-toggle", type: "button", id: "pfb-toggle", "aria-controls": listId });
+    ban.appendChild(h("div", { class: "pfb-main" },
+      h("span", { class: "pfb-ic" }, icon(k === "ready" ? "eye" : k === "paused" ? "alert" : "eyeoff")),
+      h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: title }), h("p", { id: "pfb-say", text: say }),
+        h("div", { class: "pfb-prog" },
+          h("div", { class: "bar pfb-bar", id: "pfb-bar", role: "progressbar", "aria-label": "Progress to match-ready", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-valuetext": countText }, h("span", { style: "width:" + pct + "%" })),
+          h("span", { class: "pfb-count", id: "pfb-count", text: countText }), h("span", { class: "pfb-sep", "aria-hidden": "true" }), toggle)),
+      goBtn));
+    // The checklist: every step the account really has, what needs attention first
+    var list = h("div", { class: "pfb-list", id: listId });
+    var order = steps.filter(function (s) { return !s.done; }).concat(steps.filter(function (s) { return s.done; }));
+    var focusKey = { incomplete: profLeft.length ? profLeft[0].key : "", verify_fix: "check", verify_start: "check", pending: "check", unavailable: "avail", stale: "avail" }[k];
+    list.appendChild(h("ul", { class: "pfb-rows" }, order.map(function (s) {
+      var word = s.group === "profile" ? "Edit" : s.group === "avail" ? "Update availability" : ver === "pending" || ver === "verified" ? "View status" : ver === "rejected" || ver === "expired" ? "Review details" : "Start the LinkedIn check";
+      var attn = !s.done && s.key === focusKey;
+      return h("li", { class: "pfb-row" + (s.done ? " pfb-done" : " pfb-attn") + (attn ? " pfb-now" : ""), "data-group": s.group },
+        h("span", { class: "pfb-mark", "aria-hidden": "true" }, s.done ? icon("check") : s.group === "avail" ? icon("clock") : icon("alert")),
+        h("span", { class: "grow" }, h("b", { text: s.label }), h("span", { class: "sr", text: s.done ? " Done" : " Needs attention" }),
+          !s.done && s.note ? h("span", { class: "small muted pfb-note", text: s.note }) : null),
+        h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { pfbJump(s.jump); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
+    })));
+    list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { text: "How matching works" })),
+      h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed in the last " + (st.availability_days || 14) + " days that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
+    ban.appendChild(list);
+    var paint = function () {
+      toggle.textContent = prof.checkOpen ? "Hide checklist " : "View checklist ";
+      toggle.appendChild(h("span", { "aria-hidden": "true", text: prof.checkOpen ? "⌃" : "⌄" }));
+      toggle.setAttribute("aria-expanded", prof.checkOpen ? "true" : "false");
+      list.hidden = !prof.checkOpen;
+      ban.classList.toggle("open", !!prof.checkOpen);
+    };
+    // Only the banner changes: typed work, the chosen section and the scroll stay as they are
+    toggle.addEventListener("click", function () { prof.checkOpen = !prof.checkOpen; try { localStorage.setItem("dela_pf_check", prof.checkOpen ? "1" : "0"); } catch (e) { /* no storage */ } paint(); });
+    paint();
+    return wrap;
   }
 
   // Step 20 (Stacey 2026-11-13): what "match-ready" means, said in three parts, with one progress bar toward it.
