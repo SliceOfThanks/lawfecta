@@ -7,6 +7,7 @@ import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/car
 import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
+import { headingNote, headingTitle, idList } from "./lib/library/headings.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -1391,6 +1392,11 @@ async function library(ctx: Ctx) {
       // An agency's Library (the freelancer side) has no "Attorney only" items: nobody there could tick them
       list.agency = await isAgencyLib(ctx, org);
     }
+    // Step 127: with library_headings on as well, the firm's headings, each with its steps in order
+    if (await headingsOn(ctx, s.person_id)) {
+      list.headings_on = true;
+      list.headings = (await rpc(ctx, "dela_lib_headings", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
 }
@@ -1438,6 +1444,58 @@ async function fileAreaSet(ctx: Ctx) {
   const key = areaKey(ctx.body.key);
   if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
   return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
+}
+
+// ---------- Step 127: headings in the Library (docs/briefs/step-127-library-headings.md) ----------
+async function headingsOn(ctx: Ctx, person: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_headings", p_person: person }).catch(() => false) === true;
+}
+
+// Make a heading (no id) or rename it. request_id makes a double click save once; expected guards a rename.
+async function libraryHeadingSave(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const id = ctx.body.id === undefined || ctx.body.id === null ? null : need(uuid(ctx.body.id));
+  const area = areaKey(ctx.body.area_key);
+  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_save", {
+    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
+    p_area: area, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
+  }));
+}
+
+// Remove a heading: its playbooks stay, no longer under a heading
+async function libraryHeadingRemove(ctx: Ctx) {
+  const s = await client(ctx);
+  return json(ctx, await rpc(ctx, "dela_lib_heading_remove", {
+    p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_id: need(uuid(ctx.body.id)), p_expected: changeTime(ctx.body.expected),
+  }));
+}
+
+// The steps of one heading, in order (after a drag, "Move up", "Move down" or "Add to a heading")
+async function libraryHeadingItems(ctx: Ctx) {
+  const s = await client(ctx);
+  const items = idList(ctx.body.items);
+  if (!items) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_items_set", {
+    p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_id: need(uuid(ctx.body.id)), p_items: items, p_expected: changeTime(ctx.body.expected),
+  }));
+}
+
+// "Take out of heading" for the playbooks chosen with the checkboxes
+async function libraryHeadingTakeOut(ctx: Ctx) {
+  const s = await client(ctx);
+  const ids = idList(ctx.body.playbooks);
+  if (!ids || !ids.length) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_take_out", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_playbooks: ids }));
+}
+
+// The order of the firm's headings
+async function libraryHeadingOrder(ctx: Ctx) {
+  const s = await client(ctx);
+  const ids = idList(ctx.body.ids);
+  if (!ids || !ids.length) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_order", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_ids: ids }));
 }
 
 // ---------- Step 109b: DELA suggests the area, source files by area, one search (docs/briefs/step-109b-library-ai-area-sources.md) ----------
@@ -11787,6 +11845,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /gigs/checklist/update": return await gigChecklistUpdate(ctx);
       case "POST /gigs/checklist/remove": return await gigChecklistRemove(ctx);
       case "POST /gigs/checklist/suggest-milestones": return await gigChecklistSuggest(ctx);
+      case "POST /library/headings": return await libraryHeadingSave(ctx);
+      case "POST /library/headings/remove": return await libraryHeadingRemove(ctx);
+      case "POST /library/headings/items": return await libraryHeadingItems(ctx);
+      case "POST /library/headings/take-out": return await libraryHeadingTakeOut(ctx);
+      case "POST /library/headings/order": return await libraryHeadingOrder(ctx);
       case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
