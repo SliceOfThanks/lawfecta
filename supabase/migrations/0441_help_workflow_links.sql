@@ -44,12 +44,12 @@ When anything is linked, a line at the top of the section shows the order, for e
 
 ## Rules and common mistakes
 - A Workflow can have up to {num:documents.triggers.max} triggers.
-- You can only link documents in your own firm''s Library. A document someone cannot open is never named to them.
+- You can only link documents in your own firm''s Library, and the search lists only documents you can open.
 - A document that was archived or deleted shows "No longer available". Remove the link, or pick another document.
 - If a stage, step or item you chose was removed from the other document, the trigger says it no longer exists. Pick another one in the **Starts when** box.
 - Two documents can name each other, for example A comes before B and B comes before A. Nothing breaks, but check that the order is the one you mean.
 - Links only record the order. Finishing one Workflow does not start the next one for you, and no one is notified.
-- When a freelancer you hired gets a copy of a Workflow, **Starts when** in the copy never names your other documents. A trigger that names one reads "Another document of the firm is finished."
+- When a freelancer you hired gets a copy of a Workflow, the copy never names your other documents. A trigger that names one reads "Another document of the firm is finished.", and the documents under **Next after this is done** are left out.
 - Never put sensitive data in a document. See [What never goes in Dela AI](help:sensitive-data).
 
 ## If something goes wrong

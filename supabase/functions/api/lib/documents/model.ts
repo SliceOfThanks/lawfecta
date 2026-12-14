@@ -946,6 +946,9 @@ export const OTHER_DOC_TRIGGER = "Another document of the firm is finished.";
 export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
   const db = rolesOnly(normalizeDoc(b0));
   db.time_rules_recheck_months = null;
+  // Fix (AI review of step 126): a Workflow's "Next after this is done" names the firm's other documents; the copy keeps
+  // only what the firm typed itself (a web link or plain words), never a link to one of its Library documents
+  if (db.type === "workflow") db.related_links = db.related_links.filter((l) => !(l.kind === "next" && l.doc));
   if (db.triggers.some((g) => g.kind === "document")) {
     let told = false;
     db.triggers = db.triggers.flatMap((g): Trigger[] => {

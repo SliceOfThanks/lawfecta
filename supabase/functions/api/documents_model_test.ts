@@ -401,6 +401,24 @@ Deno.test("step 126: a freelancer's copy of a Workflow names no document of the 
   assertEquals(freelancerCopy(syncOldFields(null, normalizeDoc(raw2), raw2).body, null).start_point, OTHER_DOC_TRIGGER);
 });
 
+// Fix (AI review of step 126, must fix): "Next after this is done" in a Workflow's export named the firm's other
+// documents, and the freelancer's copy kept those links
+Deno.test("Fix step 126: a freelancer's copy of a Workflow leaves out the firm's documents under Next after this is done", async () => {
+  const { freelancerCopy, syncOldFields } = await import("./lib/documents/model.ts");
+  const NEXT = "55555555-5555-4555-8555-555555555555";
+  const raw = wf126({ triggers: [{ kind: "event", text: "An inquiry" }], related_links: [{ label: "Secret billing workflow", url: "", kind: "next", doc: NEXT }, { label: "Call the client back", url: "", kind: "next" }, { label: "Fee schedule", url: "https://example.org/fees", kind: "with" }] });
+  const wf = syncOldFields(null, normalizeDoc(raw), raw).body;
+  assert(docToMarkdown(wf, META).includes("Next after this is done: Secret billing workflow; Call the client back"), "the firm's own file names both");
+  const fc = freelancerCopy(wf, null);
+  assert(!fc.related_links.some((l) => l.doc), JSON.stringify(fc.related_links));
+  const md = docToMarkdown(fc, META);
+  assert(!md.includes("Secret billing workflow") && !md.includes(NEXT), md);
+  assert(md.includes("Next after this is done: Call the client back"), "what the firm typed itself stays");
+  // An SOP's copy is as it was
+  const sop = normalizeDoc({ ...goodSop(), related_links: [{ label: "Archive the file", url: "", kind: "next", doc: NEXT }] });
+  assertEquals(freelancerCopy(sop, null).related_links.map((l) => l.doc), [NEXT]);
+});
+
 Deno.test("step 126: what the AI reads leaves out a Workflow's trigger list that only repeats Starts when", async () => {
   const { withoutMirrors } = await import("./lib/documents/model.ts");
   const plain = normalizeDoc(wf126({ start_point: "An inquiry", triggers: [{ id: "gabc", kind: "event", text: "An inquiry" }] }));

@@ -59,7 +59,16 @@ const flow = (page) => inShadow(page, (r) => {
   };
 });
 const options = (page) => inShadow(page, (r) => [].map.call(r.querySelectorAll(".dk .dk-opt"), (x) => ({ text: x.innerText.replace(/\s+/g, " ").trim(), doc: x.getAttribute("data-doc") })));
-async function search(page, words) { await dela(page).locator(".dk .dk-in").fill(words); await page.waitForTimeout(900); return options(page); }
+// Type into the open picker and wait for the list that answers those words: until "want" holds (or 10 seconds), and
+// never less than the picker's own pause after typing
+async function search(page, words, want) {
+  await dela(page).locator(".dk .dk-in").fill(words);
+  await page.waitForTimeout(400);
+  const end = Date.now() + 10000;
+  let op = await options(page);
+  while (Date.now() < end && !(want ? want(op) : op.length)) { await page.waitForTimeout(200); op = await options(page); }
+  return op;
+}
 
 const ATT = 7126, OTHER = 7127;
 const STAGE = (id, stage, text, extra = {}) => ({ id, stage, text, role: "Paralegal", raci: {}, handoff: "", target_time: "", basis: "said", ...extra });
@@ -122,14 +131,14 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     ok((await inShadow(p, (r) => [].map.call(r.querySelectorAll(".tg-choose button"), (b) => b.textContent))).join("|") === "Something happens|Another document is finished|Cancel", "\"+ Add a trigger\" offers \"Something happens\" and \"Another document is finished\"");
     await btn(p, "Another document is finished").click();
     await dela(p).locator(".dk .dk-in").waitFor();
-    let op = await search(p, "elsewhere");
+    let op = await search(p, "elsewhere", (o) => o.some((x) => x.text.startsWith("Create")));
     ok(!op.some((o) => o.doc === X.id) && !op.some((o) => o.text.includes("Elsewhere hidden")), "a document of another firm is never offered: " + JSON.stringify(op));
-    op = await search(p, "");
+    op = await search(p, "", (o) => [B, C, D].every((d) => o.some((x) => x.doc === d.id)));
     ok(!op.some((o) => o.doc === A.id) && [B, C, D].every((d) => op.some((o) => o.doc === d.id)), "the list holds this firm's other documents of every type, never the open one");
-    op = await search(p, "ngagement letter " + tag);
+    op = await search(p, "ngagement letter " + tag, (o) => o.length === 1 && o[0].doc === C.id);
     ok(op.length === 1 && op[0].doc === C.id, "typing part of a title finds the SOP");
     await dela(p).locator('.dk-opt[data-doc="' + C.id + '"]').evaluate((el) => el.click());
-    await p.waitForTimeout(600);
+    await dela(p).locator('#dp-triggers .tg-card[data-doc="' + C.id + '"] select:not([disabled])').waitFor();
     f = await flow(p);
     ok(f.triggers.length === 2 && f.triggers[1].kind === "document" && f.triggers[1].doc === C.id && f.triggers[1].text === "When " + C.title + " (" + C.code + ") is completed." && f.triggers[1].value === "", "the SOP is the second trigger, the whole document by default: " + JSON.stringify(f.triggers[1]));
     ok(f.chain === C.title + " → then " + A.title && f.chainBold === A.title, "the chain line shows the SOP, then this workflow in bold: " + f.chain);
@@ -145,17 +154,17 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     // ---------- Next after this is done ----------
     await btn(p, "+ Add the next document").click();
     await dela(p).locator(".dk .dk-in").waitFor();
-    op = await search(p, "atter opening " + tag);
+    op = await search(p, "atter opening " + tag, (o) => o.length === 1 && o[0].doc === B.id);
     ok(op.length === 1 && op[0].doc === B.id && op[0].text.includes("Workflow"), "the next document is found by part of its title: " + JSON.stringify(op));
     await dela(p).locator('.dk-opt[data-doc="' + B.id + '"]').evaluate((el) => el.click());
-    await p.waitForTimeout(300);
+    await dela(p).locator('#dp-next .dl-row[data-doc="' + B.id + '"]').waitFor();
     f = await flow(p);
     ok(f.next.length === 1 && f.next[0].doc === B.id && f.next[0].text.includes(B.title) && f.next[0].text.includes(B.code) && f.next[0].remove && f.next[0].href.includes("pb=" + B.id) && f.next[0].target === "_blank", "one click adds it as a row that opens it in a new tab: " + JSON.stringify(f.next));
     ok(f.chain === C.title + " → then " + A.title + " → then " + B.title, "the chain line now runs to the next document: " + f.chain);
     // The same document again
     await btn(p, "+ Add the next document").click();
     await dela(p).locator(".dk .dk-in").waitFor();
-    await search(p, "atter opening " + tag);
+    await search(p, "atter opening " + tag, (o) => o.some((x) => x.doc === B.id));
     await dela(p).locator('.dk-opt[data-doc="' + B.id + '"]').evaluate((el) => el.click());
     await waitFor(p, "That document is already under \"Next after this is done\".");
     ok((await flow(p)).next.length === 1, "the same document is not added twice");
@@ -202,6 +211,7 @@ const SOP = (title, more = {}) => ({ schema: 2, type: "sop", title, lifecycle: "
     await sql(`insert into playbook_versions (playbook_id, version, body, created_by) values ('${A.id}', ${v}, '${JSON.stringify(aBody).replace(/'/g, "''")}', '${me.att}'); update playbooks set current_version = ${v} where id = '${A.id}'; select 1`);
     await reopen(A);
     f = await flow(p);
+    ok(!f.next.some((x) => x.doc === D.id) && !f.chain.includes(D.title), "an archived workflow that starts after this one is no longer named: " + f.chain);
     const ro = await inShadow(p, (r) => r.querySelector(".dp-page").classList.contains("ro"));
     ok(ro && f.controls === 0 && f.triggers.length === 2 && f.triggers[1].text === "When " + C.title + " (" + C.code + ") is completed." && f.next.length === 1 && f.next[0].doc === B.id, "in the reading view the triggers and the next document read as text and links, with nothing to change: " + JSON.stringify(f));
     await shot("03-reading");
