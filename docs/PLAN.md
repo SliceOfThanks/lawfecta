@@ -39,8 +39,7 @@ Brief docs/briefs/step-129-profile-tabs.md. Services, articles, promotions and r
 - Done: "Generate with Dela AI" on a new checklist opened from an SOP, and headings inside a checklist. Migrations 0640 and 0641 (help wave 46).
 - Testing: GitHub Tests passed; Stacey's one check file docs/tests/step-124-checklist-generate-chatgpt-prompt.md (owner login).
 - Checked on the site: Stacey's check passed on 2026-12-14 (test attorney, all 5 steps of docs/tests/step-124b-checklist-save-chatgpt-prompt.md).
-- Waiting on Stacey: her word to release fix 124c.
-- Needs work: fix 124c (the "Linked checklist" card is missing on a phone) is built and tested on the branch, not released; waiting on Stacey's word and its place in the release order.
+- 2027 roadmap (Stacey 2026-12-14): fix 124c (the "Linked checklist" card is missing on a phone) is built and tested on the branch and is not to be released in 2026. See docs/ROADMAP.md.
 - Needs real use: PILOT_CHECKS 124-1 to 124-4.
 - Next from the AI review (issue 93): the tests left out (a member's own AI key, headings in gig, milestone, Word and web exports, a checklist with headings while the switch is off, no AI actions left, the agency route).
 ## Newest (2026-12-13, late): step 122d, the tools card, is LIVE (code 45c67cda, api 240, release record 30; tool_picker on for everyone)
