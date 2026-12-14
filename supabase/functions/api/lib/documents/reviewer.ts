@@ -6,7 +6,8 @@
 // Nothing here imports the firm-aware rules, the member's profile, the firm's tools, a chat or an earlier review.
 import { rolesOnly, type DocBody } from "./model.ts";
 
-export const RUBRIC_VERSION = "1";
+// Step 125: "2" adds the optional menu path rule, so a review under the old rubric is never reused
+export const RUBRIC_VERSION = "2";
 export const INSTRUCTION_VERSION = "1";
 
 export const CRITERIA = ["outcome", "trigger", "roles", "sequence", "exceptions", "timing", "quality", "resources"] as const;
@@ -128,6 +129,7 @@ Assess each of these eight criteria once, by its key:
 - "timing": the firm's own time targets and what to do when one will be missed.
 - "quality": how the person can tell the work is acceptable and finished.
 - "resources": whether the templates, files and systems the work needs are named and usable from the packet.
+A menu path (the clicks and buttons inside a system) is optional. A step that names a system but gives no menu path is at most one "improvement" finding under "resources" for the whole document; it may make "resources" "partial", never "missing", and it is never "blocking" or "important" on its own.
 For each criterion give "assessment": "sufficient", "partial", "missing", "contradictory" or "not_applicable" (only when the criterion truly does not apply to this kind of document, with the reason). Never reward length and never mark down a short document whose instructions are enough.
 Then list findings, most serious first, at most 12, no duplicates. Each finding has:
 - "criterion": one of the eight keys.
@@ -174,12 +176,24 @@ export function readReview(j: unknown, p: Packet): Review | null {
     if (!okShape || !grounded || dupe.has(sig)) { dropped++; continue; }
     dupe.add(sig);
     if (findings.length >= 12) continue;
-    findings.push({ id: "f" + (findings.length + 1), criterion: criterion as Criterion, section, quote: absent ? "" : quote, absent, severity: severity as typeof SEVERITIES[number], title, impact: clip(x.impact, 300), question, recommendation: clip(x.recommendation, 300) });
+    // Step 125: a missing menu path is optional (Stacey 2026-12-13), so it is never more than an improvement, whatever
+    // the reviewer wrote, and only one such finding is kept
+    const pathOnly = onlyAboutPath(title + " " + question + " " + clip(x.recommendation, 300));
+    if (pathOnly && findings.some((g) => g.severity === "improvement" && onlyAboutPath(g.title + " " + g.question + " " + g.recommendation))) { dropped++; continue; }
+    const sev = pathOnly && (severity === "blocking" || severity === "important") ? "improvement" : severity;
+    findings.push({ id: "f" + (findings.length + 1), criterion: criterion as Criterion, section, quote: absent ? "" : quote, absent, severity: sev as typeof SEVERITIES[number], title, impact: clip(x.impact, 300), question, recommendation: clip(x.recommendation, 300) });
   }
   const order = { blocking: 0, important: 1, verify: 2, improvement: 3 } as Record<string, number>;
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   findings.forEach((f, i) => { f.id = "f" + (i + 1); });
   return { summary: clip(o.summary, 400), criteria: CRITERIA.map((k) => seen.get(k)!), findings, dropped };
+}
+
+// Step 125: a finding about a missing menu path, click path or button names and nothing else
+const PATH_WORDS = /\b(menu paths?|click paths?|navigation paths?|menu (items?|options?|locations?)|which (menu|buttons?|screen)|button (names?|labels?)|where to click|exact clicks?)\b/i;
+const OTHER_GAP = /\b(access|login|permission|template|deadline|approv\w*|sign[- ]?off|who |owner|escalat\w*|role|when to|trigger|done|finished|quality|review)\b/i;
+export function onlyAboutPath(t: string): boolean {
+  return PATH_WORDS.test(t) && !OTHER_GAP.test(t.replace(PATH_WORDS, ""));
 }
 
 // The overall result, worked out here and never taken from the model. A blocking finding always shows, whatever else

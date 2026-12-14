@@ -1745,7 +1745,7 @@
           "unit": "questions",
           "status": "R",
           "source": "Claude 2026-12-11 (step 118a), waiting for Stacey",
-          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count."
+          "note": "Only a short answer that ends with a question about the document is free. After that each answer counts as one Dela AI action. 0 makes every answer count. Not used by the chat beside a document since step 125 (Stacey 2026-12-13: questions there are free until the month's limit is used)."
         },
         {
           "key": "ai.conversation.free_questions_per_month",
@@ -1773,6 +1773,51 @@
           "status": "R",
           "source": "Claude 2026-12-12 (step 119h, the guiding chat), waiting for Stacey",
           "note": "More messages let Dela AI remember more of the chat and make each answer cost more to produce. 0 gives it no earlier messages. The free questions in this chat use the three settings of the conversation in Ask Dela AI (ai.conversation.*)."
+        },
+        {
+          "key": "documents.chat.max_parts",
+          "label": "Parts of a document (steps or sections) one draft from Dela AI may change",
+          "value": 4,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "A plain answer such as \"the receptionist does every step and the attorney approves\" changes the owner, the roles and the steps. All parts are added as one version and undone together."
+        },
+        {
+          "key": "documents.chat.also_max",
+          "label": "Other parts Dela AI may suggest working on next after a draft",
+          "value": 3,
+          "unit": "parts",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Shown under the draft as \"Work on ... next\" buttons. A button opens the chat on that part, and Dela AI speaks first. 0 shows none."
+        },
+        {
+          "key": "documents.chat.images_per_message",
+          "label": "Pictures a member may attach to one message in the chat beside a document",
+          "value": 3,
+          "unit": "pictures",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Each picture goes through the same upload and client information check as a picture in a step. Pictures make an answer cost more to produce."
+        },
+        {
+          "key": "documents.chat.free_left_show",
+          "label": "The chat beside a document says how many free questions are left once this many or fewer are left this month",
+          "value": 10,
+          "unit": "questions",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Above this number the chat says nothing about free questions. At 0 it says Dela AI now writes a draft from what the member told it."
+        },
+        {
+          "key": "documents.chat.pictures_free",
+          "label": "A message with pictures may be a free question from Dela AI",
+          "value": false,
+          "unit": "yes or no",
+          "status": "R",
+          "source": "Claude 2026-12-13 (step 125), acceleration mode",
+          "note": "Off: when a message has pictures, a short question from Dela AI uses 1 Dela AI action on Lawfecta's key, because a picture costs much more to read. A draft that cannot be used stays free either way."
         },
         {
           "key": "ai.training.max_chars",
@@ -2149,7 +2194,10 @@
         {
           "key": "documents.time_rules.recheck_months",
           "label": "Choices for \"Check this rule again every\" under Timing",
-          "value": [6, 12],
+          "value": [
+            6,
+            12
+          ],
           "unit": "months",
           "status": "R",
           "source": "Plan of 2026-12-12 (section W), waiting for Stacey's yes",
@@ -2584,6 +2632,11 @@
       "key": "dela_training",
       "label": "Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b)",
       "gate": "Stacey checks it on the site, then opens it to everyone"
+    },
+    {
+      "key": "doc_chat_pictures",
+      "label": "Ask Dela AI beside a document: \"Add a picture\" in the chat (step 125)",
+      "gate": "Stacey 2026-12-13: release when tests pass"
     }
   ]
 }

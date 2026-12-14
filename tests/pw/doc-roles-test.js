@@ -66,6 +66,10 @@ async function waitFor(page, words, ms) {
 }
 const click = (page, name) => dela(page).getByRole("button", { name: name, exact: true }).first().click();
 const inShadow = (page, fn, arg) => page.evaluate(([f, a]) => (new Function("r", "a", "return (" + f + ")(r, a)"))(document.querySelector(".dela-host").shadowRoot, a), [fn.toString(), arg]);
+// Step 125: a step's role, system and other facts fold into "Step info (N)". This opens it and reads them the way the
+// old tags read: the role and the system alone, the rest as "Label: value", plus any tag still shown
+const facts = (page, sel) => inShadow(page, (r, s) => { const c = r.querySelector(s); if (!c) return []; const b = c.querySelector(".dp-tags .dp-facts-b"); if (b && b.getAttribute("aria-expanded") !== "true") b.click();
+  return [...c.querySelectorAll(".dp-tags .dp-tag")].map((x) => x.textContent).concat([...c.querySelectorAll(".dp-tags .dp-facts dt")].map((dt) => (dt.textContent === "Role" || dt.textContent === "System" ? "" : dt.textContent + ": ") + dt.nextElementSibling.textContent)); }, sel);
 async function makeMember(bd, side, plan) {
   await sql(`insert into people (bd_member_id, display_name, email) values (${bd}, 'Member ${bd}', '${bd}@test.invalid') on conflict (bd_member_id) do nothing;
     select dela_ensure_side((select id from people where bd_member_id = ${bd}), '${side}', '${plan}', 'staff_grant');
@@ -406,7 +410,7 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
       "a step's \"Role\" under \"Details\" is the same dropdown, with \"People in your firm\" and \"+ Add new role\": " + sel.options.join(" | "));
     await pick(p, "Responsible role for step 1", "Attorney");
     body = await kept();
-    ok(body.steps[0].role === "Attorney" && !body.steps[0].person && await inShadow(p, (r, a) => [].some.call(r.querySelectorAll(a + " .dp-tags .dp-tag"), (x) => x.textContent === "Attorney"), S1), "choosing a role saves it on the step, with no person, and the step's tag follows at once");
+    ok(body.steps[0].role === "Attorney" && !body.steps[0].person && (await facts(p, S1)).includes("Attorney"), "choosing a role saves it on the step, with no person, and the step's tag follows at once");
     at = await addFrom("Responsible role for step 1", S1, "Intake clerk");
     sel = await selectState(p, "Responsible role for step 1");
     body = await kept();
@@ -418,7 +422,7 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     body = await kept();
     ok(sel.value === "Maria Lopez · Supervising attorney" && body.steps[0].person === MARIA && body.steps[0].role === "Supervising attorney", "picking a person for a step saves \"person\" (the id) beside the role: " + sel.value);
     await dela(p).locator(S1 + " .dp-details").getByRole("button", { name: "Done", exact: true }).click();
-    ok(await inShadow(p, (r, a) => [].some.call(r.querySelectorAll(a + " .dp-tags .dp-tag"), (x) => x.textContent === "Maria Lopez · Supervising attorney"), S1), "inside the firm the step's tag reads \"Maria Lopez · Supervising attorney\"");
+    ok((await facts(p, S1)).includes("Maria Lopez · Supervising attorney"), "inside the firm the step's tag reads \"Maria Lopez · Supervising attorney\"");
     await shot("roles-step-details-picker", S1);
     // A decision card
     if (!(await dela(p).locator("#dp-rows-decisions .dp-dec").count())) await dela(p).locator("#dp-rows-decisions .dp-row-add").first().click();
@@ -545,11 +549,12 @@ const pill = (page, name) => dela(page).locator('#role-line .role-pill[data-role
     const read = await inShadow(p, (r) => { const l = r.querySelector("#role-line"), pills = [].slice.call(l.querySelectorAll(".role-pill"));
       return { ro: !!r.querySelector(".dp-page.ro"), pills: pills.map((x) => x.textContent), allRo: pills.every((x) => x.classList.contains("ro")), buttons: l.querySelectorAll("button, input, select").length, note: !!l.querySelector(".role-note"),
         bg: pills.length ? getComputedStyle(pills[0]).backgroundColor : "", ink: pills.length ? getComputedStyle(pills[0]).color : "", sentence: [].some.call(r.querySelectorAll(".dp-page p.dp-t"), (x) => x.textContent === pills.map((y) => y.textContent).join(", ")),
-        step: [].map.call(r.querySelectorAll('.dp-step[data-i="0"] .dp-tags .dp-tag'), (x) => x.textContent), dec: (r.querySelector('#dp-rows-decisions .dp-dec[data-i="0"] .dp-dec-read') || {}).textContent || "",
+        dec: (r.querySelector('#dp-rows-decisions .dp-dec[data-i="0"] .dp-dec-read') || {}).textContent || "",
         who: [].map.call(r.querySelectorAll(".tr-read .tr-marks .dp-tag"), (x) => x.textContent), selects: r.querySelectorAll(".dp-page select").length }; });
     ok(read.ro && read.pills.length === TREE.max_roles && read.allRo && read.buttons === 0 && !read.note && !read.sentence && read.selects === 0, "someone who reads sees one quiet pill per role, with nothing to click and no comma sentence: " + read.pills.slice(0, 4).join(" | "));
     ok(read.dec.includes("Escalate to: Sam Reed · Risk partner."), "a decision reads \"Escalate to: Sam Reed · Risk partner.\" inside the firm: " + read.dec);
     ok(read.who.includes("Sam Reed · Docketing clerk"), "a time rule's mark reads \"Sam Reed · Docketing clerk\": " + read.who.join(" | "));
+    read.step = await facts(p, '.dp-step[data-i="0"]');
     ok(read.step.includes("Supervising attorney") && !read.step.some((x) => x.includes("Maria")), "a step whose person left the team reads as the role alone: " + read.step.join(" | "));
     await shot("roles-read-pills", ".dp-sec:has(#role-line)");
     console.log("\nALL " + passed + " DOCUMENT ROLE CHECKS PASSED");
