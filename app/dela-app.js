@@ -21994,7 +21994,9 @@
     var box = h("div", { class: "tg", id: "dp-triggers" }), P = lib.pb.playbook, open = null, draft = null;
     d.triggers = d.triggers || [];
     var still = function (fn) { var back = dpHold(function () { return box; }); fn(); back(); };
-    var sync = function () { d.trigger = d.triggers.map(tgSentence).filter(Boolean).join("; or ").slice(0, 600); };
+    // Step 126: a Workflow's list is its "Starts when", and its sentence is kept in start_point (an SOP's in trigger)
+    var wf = d.type === "workflow", tf = wf ? "start_point" : "trigger";
+    var sync = function () { d[tf] = d.triggers.map(tgSentence).filter(Boolean).join("; or ").slice(0, 600); };
     var changed = function () { sync(); still(function () { draw(); if (dlAgain) dlAgain(); }); dpTouch(); };
     var freshId = function () { var id; do { id = "g" + Math.random().toString(36).slice(2, 10); } while (d.triggers.some(function (g) { return g.id === id; })); return id; };
     var toAdd = function () { dlFocus(box.querySelector(".tg-add")); };
@@ -22008,7 +22010,7 @@
       }).catch(function () { /* the list stays as it is */ });
     };
     var eventCard = function (g, n, isDraft) {
-      var t = dpText(g, "text", "Trigger " + n, { ro: ro, ph: "What starts this work", onInput: function () { if (isDraft && d.triggers.indexOf(g) < 0) { d.triggers.push(g); draft = null; } sync(); } });
+      var t = dpText(g, "text", "Trigger " + n, { ro: ro, ph: wf ? "What starts this workflow" : "What starts this work", onInput: function () { if (isDraft && d.triggers.indexOf(g) < 0) { d.triggers.push(g); draft = null; } sync(); } });
       return h("div", { class: "tg-card", "data-kind": "event", "data-id": g.id }, h("div", { class: "tg-b" }, t),
         ro || isDraft ? null : dlRemove("Remove trigger " + n, function () { d.triggers.splice(d.triggers.indexOf(g), 1); changed(); toAdd(); }));
     };
@@ -22066,7 +22068,7 @@
     };
     function draw() {
       D.clear(box);
-      if (!ro) box.appendChild(h("p", { class: "small muted tg-hint", text: "What starts this work. Any one of these starts it." }));
+      if (!ro) box.appendChild(h("p", { class: "small muted tg-hint", text: wf ? "What starts this workflow: something that happens, or another document in your Library that is finished. Any one of these starts it." : "What starts this work. Any one of these starts it." }));
       var shown = d.triggers.filter(function (g) { return !ro || g.kind === "document" || g.text; });
       // Nothing yet: one empty box to type what happens, as before. It joins the list when something is typed.
       if (!ro && !d.triggers.length && !draft && !open) draft = { id: freshId(), kind: "event", text: "", doc: "", step: "", title: "", code: "", step_no: null, step_text: "" };
@@ -22074,9 +22076,118 @@
       if (!ro && draft) { var dc = eventCard(draft, shown.length + 1, true); dc.classList.add("draft"); box.appendChild(dc); }
       if (ro && !shown.length) box.appendChild(h("p", { class: "dp-t dp-empty" }));
       if (!ro) box.appendChild(adder());
-      if (!ro && gcEdit && !open) box.appendChild(gcAddWith("trigger", "trigger", "Trigger"));
+      if (!ro && gcEdit && !open) box.appendChild(wf ? gcAddWith("trigger", "start_end", "Start and end points") : gcAddWith("trigger", "trigger", "Trigger"));
     }
     draw();
+    return box;
+  }
+
+  // ---------- Step 126: a Workflow's "Start and end points" links it to what starts it and what comes next ----------
+  function wlOn() { return !!(me.switches || {}).workflow_links; }
+  // The documents that name this Workflow as the one to follow them ("Comes next" on their side), less those this
+  // Workflow already names as a trigger
+  function wlAfter(d) {
+    var rel = dlRel(), out = [], seen = {};
+    (d.triggers || []).forEach(function (g) { if (g.kind === "document" && g.doc) seen[g.doc] = 1; });
+    (rel.before || []).forEach(function (x) {
+      if (x.via !== "their_next" || seen[x.id]) return;
+      seen[x.id] = 1; if (!rel.refs[x.id]) dlKnow(x);
+      out.push({ id: x.id, title: x.title || "A document" });
+    });
+    return out;
+  }
+  // The documents that start when this Workflow (or one of its stages) is done, or that name it as coming before them,
+  // less those this Workflow already names as next
+  function wlTheirNext(d) {
+    var rel = dlRel(), out = [], seen = {};
+    (d.related_links || []).forEach(function (l) { if (l.doc && l.kind === "next") seen[l.doc] = 1; });
+    (rel.starts || []).forEach(function (x) {
+      if (seen[x.id]) return;
+      seen[x.id] = 1; if (!rel.refs[x.id]) dlKnow(x);
+      out.push({ id: x.id, title: x.title || "A document", why: x.step_missing ? " starts when a stage of this workflow that no longer exists is done" : x.step && x.step_no ? " starts when stage " + x.step_no + " of this workflow is done" : " starts when this is done" });
+    });
+    (rel.next || []).forEach(function (x) {
+      if (x.via !== "their_before" || seen[x.id]) return;
+      seen[x.id] = 1; if (!rel.refs[x.id]) dlKnow(x);
+      out.push({ id: x.id, title: x.title || "A document", why: " comes after this" });
+    });
+    return out;
+  }
+  // "Next after this is done": the Library documents to follow when this Workflow is finished (related links of the
+  // kind "next", the same as "Comes next" on an SOP), then the ones that say so from their side
+  function dpNextDocs(d, ro, redraw) {
+    var box = h("div", { class: "dl wl-next", id: "dp-next" }), P = lib.pb.playbook, open = false;
+    d.related_links = d.related_links || [];
+    var still = function (fn) { var back = dpHold(function () { return box; }); fn(); back(); };
+    var changed = function () { still(draw); if (redraw) redraw(); dpTouch(); };
+    var toAdd = function () { dlFocus(box.querySelector(".wl-add")); };
+    function draw() {
+      D.clear(box);
+      if (!ro) box.appendChild(h("p", { class: "small muted dl-hint", text: "Optional. The document to follow when this workflow is done, for example the next workflow or a checklist. It shows on that document too." }));
+      var ul = h("ul", { class: "dl-rows" });
+      d.related_links.forEach(function (l, i) {
+        if (l.kind !== "next") return;
+        var web = /^https:\/\//i.test(l.url || "");
+        var main = l.doc ? dlDoc(l.doc, l.label) : h("span", { class: "dl-link" }, web ? h("a", { class: "dl-title", href: l.url, target: "_blank", rel: "noopener noreferrer", text: l.label }) : h("span", { class: "dl-title", text: l.label }));
+        ul.appendChild(h("li", { class: "dl-row", "data-doc": l.doc || null }, main, ro ? null : h("span", { class: "dl-acts" },
+          dlRemove("Remove \"" + l.label + "\" from Next after this is done", function () { d.related_links.splice(i, 1); open = false; changed(); toAdd(); }))));
+      });
+      wlTheirNext(d).forEach(function (x) {
+        ul.appendChild(h("li", { class: "dl-row dl-theirs", "data-doc": x.id }, dlDoc(x.id, x.title), h("span", { class: "wl-why", text: x.why }), h("span", { class: "dl-from", text: "Set in " + x.title }))); 
+      });
+      if (ul.children.length) box.appendChild(ul);
+      else if (ro) box.appendChild(h("p", { class: "dp-t dp-empty", text: "None." }));
+      if (ro) return;
+      if (!open) { box.appendChild(h("button", { class: "ghost small dp-row-add wl-add", type: "button", onclick: function () { open = true; still(draw); } }, "+ Add the next document")); return; }
+      var pk = docPicker({ org: P.org_id, exclude: P.id, label: "Search your Library for the document that comes next", onCancel: function () { open = false; still(draw); toAdd(); }, onPick: function (x) {
+        if (d.related_links.some(function (l) { return l.doc === x.id && l.kind === "next"; })) { D.toast(app, "That document is already under \"Next after this is done\"."); return; }
+        dlKnow(x);
+        d.related_links.push({ label: x.title || "Untitled document", url: "", kind: "next", doc: x.id });
+        open = false; changed(); toAdd();
+        if (x.created) { loadUsage(true); D.toast(app, "Draft created and linked. Open it to fill it in."); }
+      } });
+      box.appendChild(pk);
+      setTimeout(pk.focusIn, 0);
+    }
+    draw();
+    return box;
+  }
+  // The whole section: the chain line, "Starts when" (the triggers, then the documents that name this one as next),
+  // "Finished when" and "Next after this is done"
+  function dpFlow(d, ro) {
+    var box = h("div", { class: "wl", id: "dp-flow" }), top = h("div", { class: "wl-top" }), after = h("div", { class: "wl-after" });
+    var chain = function () {
+      D.clear(top);
+      var b = [], n = [], seen = {};
+      (d.triggers || []).forEach(function (g) { if (g.kind === "document" && g.doc && !dlGone(g.doc) && !seen[g.doc]) { seen[g.doc] = 1; b.push({ id: g.doc, title: (dlRel().refs[g.doc] || {}).title || g.title }); } });
+      wlAfter(d).forEach(function (x) { b.push(x); });
+      seen = {};
+      (d.related_links || []).forEach(function (l) { if (l.kind === "next" && l.doc && !dlGone(l.doc) && !seen[l.doc]) { seen[l.doc] = 1; n.push({ id: l.doc, title: (dlRel().refs[l.doc] || {}).title || l.label }); } });
+      wlTheirNext(d).forEach(function (x) { n.push(x); });
+      if (!b.length && !n.length) return;
+      var p = h("p", { class: "dl-chain", id: "dl-chain" });
+      var put = function (list) { list.forEach(function (x, i) { if (i) p.appendChild(document.createTextNode(", ")); p.appendChild(h("a", { href: docHref(x.id), target: "_blank", rel: "noopener", text: x.title || "A document" })); }); };
+      var arrow = function () { p.appendChild(h("span", { class: "dl-arrow", "aria-hidden": "true", text: " → " })); p.appendChild(h("span", { class: "sr", text: "then " })); };
+      if (b.length) { put(b); arrow(); }
+      p.appendChild(h("b", { text: d.title || "This workflow" }));
+      if (n.length) { arrow(); put(n); }
+      top.appendChild(p);
+    };
+    var afterRows = function () {
+      D.clear(after);
+      var list = wlAfter(d);
+      if (!list.length) return;
+      after.appendChild(h("ul", { class: "dl-rows wl-after-rows", "aria-label": "Documents this workflow comes after" }, list.map(function (x) {
+        return h("li", { class: "dl-row dl-theirs", "data-doc": x.id }, h("span", { class: "wl-why", text: "Comes after " }), dlDoc(x.id, x.title), h("span", { class: "dl-from", text: "Set in " + x.title }));
+      })));
+    };
+    var again = function () { if (!box.isConnected) return; var back = dpHold(function () { return box; }); chain(); afterRows(); back(); };
+    chain(); afterRows();
+    box.appendChild(top);
+    box.appendChild(dpPair("Starts when", h("div", { class: "wl-col" }, dpTriggers(d, ro), after)));
+    box.appendChild(dpPair("Finished when", dpText(d, "end_point", "Finished when", { ro: ro, ph: "What ends it" })));
+    box.appendChild(dpPair("Next after this is done", dpNextDocs(d, ro, again)));
+    dlAgain = again;
     return box;
   }
 
@@ -22109,7 +22220,7 @@
       page.appendChild(dpSec("Related documents and links", [dpRelated(d, ro)]));
     } else if (d.type === "workflow") {
       page.appendChild(dpSec("Name and process owner", [dpPair("Process owner (one role)", dpText(d, "process_owner_role", "Process owner", { ro: ro, ph: "A role" })), roles()]));
-      page.appendChild(dpSec("Start and end points", [dpPair("Starts when", dpText(d, "start_point", "Starts when", { ro: ro, ph: "What starts it" })), dpPair("Finished when", dpText(d, "end_point", "Finished when", { ro: ro, ph: "What ends it" }))]));
+      page.appendChild(dpSec("Start and end points", wlOn() ? [dpFlow(d, ro)] : [dpPair("Starts when", dpText(d, "start_point", "Starts when", { ro: ro, ph: "What starts it" })), dpPair("Finished when", dpText(d, "end_point", "Finished when", { ro: ro, ph: "What ends it" }))]));
       slDpPage(page, d, ro);
       page.appendChild(dpSec("Stages, handoffs, target times and linked SOPs", [dpSteps(d, ro)], "dp-steps-sec"));
       page.appendChild(dpSec("Decision points", [dpDecisions(d, ro)]));

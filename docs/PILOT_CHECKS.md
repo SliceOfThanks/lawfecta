@@ -485,6 +485,15 @@ How to read the "State" column:
 | 125-2 | The real AI reads a picture sent in the chat and describes what it shows, on Lawfecta's key, on a member's own OpenAI key and on a member's own Anthropic key, and can place it on a step in a draft | The check file (Lawfecta's key); a member with their own key of each kind sends one screenshot | Not seen yet | Never falls back to Lawfecta's key |
 | 125-3 | A path typed in the chat ("access the right helpwise inbox > create email > select saved reply for new consult > update email, date and time and location > send") lands in the step's "Menu path and buttons (optional)", Dela AI says what it checked and lists other parts under "This may also affect:" | The check file, the same workflow, the Helpwise step | Not seen yet | Before step 125 the chat answered "I could not write that change." |
 
+## Step 126: Workflow links, what starts a workflow and what comes next (2026-12-14, Live for the Lawfecta Team first)
+
+| # | What must be seen working | How we will know | State | Notes |
+|---|---|---|---|---|
+| 126-1 | A real firm links its workflows into a chain (a trigger on another document, a next document) and the line with arrows and the rows on the other documents read right to the team | Stacey or a pilot attorney builds a chain of three real workflows and reads each one | Not yet | The check file uses the owner's three drafts CLS-01 to CLS-03 and removes the links again. |
+| 126-2 | A trigger on one stage of a long workflow keeps pointing at the right stage after that workflow's stages are moved, added or removed | A pilot attorney reorders stages of a linked workflow and opens the workflow that starts from it | Not yet | Tests cover a removed stage ("no longer exists"); real editing over weeks is not proven. |
+| 126-3 | A freelancer's copy of a linked workflow shows "Another document of the firm is finished." and no next documents, and still reads clearly to the freelancer | The first delegation of a linked workflow to a hired freelancer | Not yet | Proven by tests only. |
+| 126-4 | Word, PDF and Markdown exports of a linked workflow list every trigger and the "Next after this is done:" line | Stacey exports a linked workflow once in each format | Not yet | |
+
 ## Step 126: the swimlane chart editor on Workflow documents (switch swimlane_editor on "staff" for the admin test; check file docs/tests/step-126-swimlane-claude-prompt.md)
 
 | # | What must be seen working | How we will know | State | Notes |
