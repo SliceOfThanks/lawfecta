@@ -18,14 +18,14 @@ HOW TO WORK (read this first; it saves time and credits)
 9. Never type real client information. Use only the made-up details in the steps.
 10. Report one line per step: the step number, PASS or FAIL, and a few words. Add a screenshot only to FAIL lines. At the end, list every FAIL, every message that was confusing, and anything that took longer than 60 seconds. Then put the whole report (every step line, the FAIL list and the notes) in a plain text file named Dela-AI-test-report.txt and give me a link to download it.
 
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co, in Chrome. This check looks at the new section "Swimlane chart" on a Workflow document in the Library: Dela AI draws the chart, one change by chat, changes by hand (drag, add, edit, connect, delete, undo), folding the section, the chart after a reload, the picture download and the exports. Then it deletes its test document. The check uses one login. Type only the made-up details in the steps.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co, in Chrome. This check looks at the new section "Swimlane chart" on a Workflow document in the Library: Dela AI draws the chart, one change by chat, changes by hand (drag, add, edit, connect, delete, undo), folding the section, the chart after a reload, the picture download and the exports. It keeps its test document in the Library for the next check. The check uses one login. Type only the made-up details in the steps.
 
 Run this check alone. Do not open www.lawfecta.co in another tab or window of this Chrome until it is finished. If the page ever shows a different account than the test attorney's, stop and tell me.
 
 Login (I log in for you; ask me when the group starts):
 - the test attorney: stacey+test-attorney@lawfecta.com (an Attorney Pro account, with room for more documents)
 
-What was prepared: nothing. This check uses one Workflow document of its own, "TEST 126 Intake to signed engagement". The last check left one in the Library: step 2 opens it if it is there, or makes a new one if not. Step 36 deletes it at the end; I allow that delete, because it is test data. It touches no other document.
+What was prepared: nothing. This check uses one Workflow document of its own, "TEST 126 Intake to signed engagement". The last check left one in the Library, with no chart yet: step 2 opens it if it is there, or makes a new one if not. The check never deletes it: it stays in the Library for the next check. It touches no other document.
 
 FOR CLAUDE IN CHROME (read this too)
 A. A step marked (POP-UP) clicks a button that opens a browser "OK / Cancel" pop-up, which your browser cancels by itself. Just before you click it, run this in the page so the page answers OK on its own: window.confirm = () => true; window.prompt = () => "Test"
@@ -35,7 +35,7 @@ C. To drag, press the mouse button on the item, move to the place named in the s
 D. Dela AI may take up to 60 seconds to answer in the chart and in its chat. Making the document in step 5 takes up to 2 minutes.
 
 Rules for this check:
-- Never click any of these: "Approve", "Approve this document", "Send for review", "Post a Flex Gig", "Run review", "Run review again", "Archive", "Change type", "🖼 Add image", "Delete" (the one beside "Archive"), "Step checklist", and any line that starts "Create" in a search list. "Delete draft" is clicked only in step 36.
+- Never click any of these: "Approve", "Approve this document", "Send for review", "Post a Flex Gig", "Run review", "Run review again", "Archive", "Change type", "🖼 Add image", "Delete draft", "Delete" (the one beside "Archive"), "Step checklist", and any line that starts "Create" in a search list.
 - Dela AI is asked to write only in steps 5, 9 and 12. (Step 32 c sends a message that must be refused before it reaches Dela AI.) Do not click any other button that carries a "✦".
 - If a step says to write SKIPPED or BLOCKED, write that for the step and go on.
 
@@ -77,6 +77,7 @@ PART A: MAKE THE TEST WORKFLOW
 PART B: THE SECTION AND THE FIRST CHART
 
 6. Find: the heading "Swimlane chart", about a third of the way down the document, under the section "Start and end points" and above the section "Stages, handoffs, target times and linked SOPs".
+   If the heading's line says "(... lanes, ... boxes)" with numbers instead of "(not drawn yet)", an earlier run of this check left a chart there. Then write "chart left from an earlier run" for this step and check only that the two rows of buttons below are there, write SKIPPED for step 8, and do step 9 as a (POP-UP) step: when you click "✦ Draw it with Dela AI", the page asks "Replace the chart with a new one from Dela AI? You can undo this." and answers OK.
    Expect: on the heading's line, the words "(not drawn yet)" in grey, and at the right end of the line a small button "▾ Hide". Under the heading, a grey line "Draw the lanes and stages of this workflow. Dela AI can draw it for you, and you can change it by chat or by hand."
    Expect also, under that line, two rows of buttons:
    - Row 1: a dark red "✦ Draw it with Dela AI", the grey words "Uses 2 Dela AI actions (none on your own AI key)." (or "Uses your own AI key."), then "Use my stages" and the grey word "Free".
@@ -205,7 +206,7 @@ PART E: MY OWN STAGES, THE PICTURE, FOLDING AND RELOAD
 
 31. Do: look at the top of the page and wait until it says "All changes saved". Then click "▾ Hide", at the right end of the heading line "Swimlane chart".
     Expect: the section folds. Only the heading line stays, with "(N lanes, M boxes)" (one lane more than N) and the button now reads "Show".
-    Do: reload the page (press F5). If the Library list opens instead of the document, go to the link you wrote down in step 5.
+    Do: reload the page (press F5). If the Library list opens instead of the document, go to the link you wrote down in step 2 or step 5.
     Expect: the document opens again, and the section "Swimlane chart" is still folded, with the same "(... lanes, ... boxes)".
     Do: click "Show".
     Expect: the section opens and the chart is the same as before the reload: the lane "Test reviewer" with "Check the intake form for gaps", the orange diamond "Form complete?" and the arrow "checked". The chat box is empty now (its messages are not kept after a reload).
@@ -237,18 +238,13 @@ PART G: EXPORTS
     Expect: under it a picture of the chart: lane names at the left, numbered stage names across the top, boxes, the orange diamond "Form complete?" and arrows. It is a drawing, not a table of words. If the print page has a heading "Swimlane chart pictures", write that down (it should not be there: no picture was attached).
     Do: close that tab and go back to the document's tab.
 
-PART H: CLEAN UP
+PART H: FINISH
 
-36. Do: click "More options", then click "Details" in the menu (the line just above the heading "Export").
-    Expect: a panel headed "Details" opens beside or under the document.
-    Find: the bottom of that panel: two buttons, "Archive" and a red "Delete draft".
-    Do: (POP-UP) click "Delete draft". You have my permission to delete this one draft: it is test data made for this check. The page asks "Delete this draft for good? It was never approved, so it is removed at once with its versions and comments. This cannot be undone." and answers OK.
-    Expect: a small box at the bottom of the screen says "Draft deleted", and the Library opens.
-
-37. Go to: https://www.lawfecta.co/dela?tab=library
+36. The test document stays in the Library for the next check. Do not click "Delete draft" or "Archive".
+    Go to: https://www.lawfecta.co/dela?tab=library
     Find: the button "Drafts" above the list of playbooks (if there is one), and click it.
-    Expect: "TEST 126 Intake to signed engagement" is not in the list.
+    Expect: "TEST 126 Intake to signed engagement" is in the list.
 
-38. Sign out (rule 7 of HOW TO WORK).
+37. Sign out (rule 7 of HOW TO WORK).
 
 At the end, also tell me: how long each Dela AI answer took (steps 9 and 12), whether the chart in step 9 made sense for an intake workflow, and anything on the chart that was hard to read or hard to click.
