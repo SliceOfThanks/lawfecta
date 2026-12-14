@@ -5459,7 +5459,8 @@
         return h("div", { class: "cat-step", id: id, role: "group", "aria-labelledby": id + "-h" }, head, hint ? h("p", { class: "small muted", text: hint }) : null);
       }
       function pill(c, on, onClick, label, extra) {
-        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", label || c.name);
+        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? h("span", { "aria-hidden": "true", text: "✓ " }) : "", label || c.name,
+          !on && extra === " has-tasks" ? h("span", { "aria-hidden": "true", class: "cat-more", text: " ›" }) : "");
       }
       function draw() {
         D.clear(blocks);
