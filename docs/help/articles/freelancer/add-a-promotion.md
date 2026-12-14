@@ -28,7 +28,7 @@ A promotion is an offer you post for attorneys, with a title, a short text, an o
 4. Click **Save promotion**. It shows at once in the card under "My promotions" and on your profile under **Promotions**.
 5. To change a promotion, click **Edit** next to it, make the change and click **Save changes**.
 6. To take a promotion down, click **Remove** next to it, then **Yes, remove**.
-7. Click **See my promotions on my profile** to open your profile as attorneys see it, on its **Promotions** tab. You can also add, edit and remove promotions there. Click **Preview as attorney** at the top to see the page as an attorney does.
+7. Click **See my promotions on my profile** to open your profile on its **Promotions** tab. You can also add, edit and remove promotions there. Click **Preview as attorney** at the top to see the page as an attorney does.
 
 ## The goal
 A current offer that attorneys see on your profile and on the Promotions page, ending on the date you chose.

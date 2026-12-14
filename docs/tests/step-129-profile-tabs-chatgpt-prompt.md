@@ -39,7 +39,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Find: the light bar across the top of the page. On its right, to the left of the "Inbox" button, are two small buttons side by side: "Attorney" and "Freelancer".
    Do: click "Freelancer" and wait 5 seconds. (If the Freelancer workspace is already open, nothing changes.)
    Go to: https://www.lawfecta.co/dela?tab=profile
-   Expect: the page heading reads "Your profile". Under the card "Your availability", near the top of the page, is a row of tabs. From left to right they read: "Public profile", "Matching & verification", "Meeting schedule", "Services", "Articles", "Promotions", "Reviews". Write down the tabs you see, in order.
+   Expect: the page heading reads "Your profile". (If the page has the newer header, the heading reads "Edit profile" instead, with the small grey words "Account / Profile" just above it. Both are right; write down which one you see.) Under the card "Your availability", near the top of the page, is a row of tabs. From left to right they read: "Public profile", "Matching & verification", "Meeting schedule", "Services", "Articles", "Promotions", "Reviews". Write down the tabs you see, in order.
 
 2. Find: the row of tabs near the top of the page, under the card "Your availability".
    Do: click the tab "Public profile" if it is not underlined. Then scroll to the very bottom of the page.
@@ -88,7 +88,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
 12. Do: click the tab "Articles" in the row of tabs near the top of the page.
     Expect: a card titled "Your articles". It starts "Write community articles" and has the outlined button "See my articles on my profile". It also has one of these: the dark red button "Write an article", or the dark red button "Write an article on the Lawfecta website", or a line that starts "Writing community articles on the Lawfecta website comes with the" with "Upgrade on the Lawfecta website". Write down which. Do not click the dark red button.
     Do: click "See my articles on my profile".
-    Expect: your profile opens as attorneys see it, on its "Articles" tab.
+    Expect: your own profile page opens on its "Articles" tab. The box at its top reads "Editing your profile", with the buttons "Edit profile" (pressed) and "Preview as attorney". This is right: the button opens your profile ready to edit, and "Preview as attorney" shows it exactly as attorneys see it. Do not click either button.
 
 13. Go to: https://www.lawfecta.co/dela?tab=profile
     Do: click the tab "Promotions" in the row of tabs near the top of the page.
@@ -103,9 +103,20 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
     Do: press the End key.
     Expect: "Reviews" is now underlined and the card "Your reviews" shows.
 
-16. A link elsewhere on the page still opens the right place.
-    Do: click the tab "Services" in the row of tabs near the top of the page. Then, near the top of the page, in the line with the badge (for example "Visible in Talent"), click the underlined link "View requirements".
+16. A link at the top of the page opens the right place.
+    Do: click the tab "Services" in the row of tabs near the top of the page.
+    Find: the top of the page, above the card "Your availability". You see one of these two (both are right):
+    (a) a line with a badge (for example "Visible in Talent" or "Not yet visible in Talent") and, at the right of that line, the underlined link "View requirements"; or
+    (b) a white box with a title such as "Hidden from Talent" or "Visible in Talent", and under the title a line with words such as "6 of 9 complete" followed by the underlined link "View checklist" (it reads "Hide checklist" when the list under it is already open).
+    Write down which one you see, (a) or (b).
+    If you see (a):
+    Do: click "View requirements".
     Expect: the tab "Matching & verification" opens and the page scrolls to its card that starts "Match-ready:", with the list of steps open.
+    If you see (b):
+    Do: click "View checklist" (or "Hide checklist") in that white box.
+    Expect: the list of steps inside the white box opens (or closes). The page still shows the tab "Services" with the card "Your services".
+    Do: click the same link again, so the list is back as it was. Then click the tab "Matching & verification" in the row of tabs near the top of the page.
+    Expect: the card that starts "Match-ready:" shows.
 
 17. The Attorney workspace did not change.
     Find: the light bar across the top of the page. On its right are the two small buttons "Attorney" and "Freelancer".
