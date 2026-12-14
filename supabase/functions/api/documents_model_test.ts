@@ -505,3 +505,11 @@ Deno.test("Fix step 126c: a reader who cannot open a linked document never sees 
   // A reader who may open both sees the document as it was saved
   assertEquals(refsSeen(b, new Map([[open, "Intake"], [secret, "Partner merger plan"]])), b);
 });
+
+Deno.test("Fix step 126c: a part of a body with the steps alone (a chat card) reads as no links and no triggers", async () => {
+  const { refsSeen, docRefs } = await import("./lib/documents/model.ts");
+  const part = { steps: [{ id: "s1", text: "Check the trust balance.", uses: { doc: "77777777-7777-4777-8777-777777777777", title: "Intake" } }] } as any;
+  assertEquals(docRefs(part), ["77777777-7777-4777-8777-777777777777"]);
+  assertEquals(refsSeen(part, new Map()), part, "nothing to hide outside the steps, which usesSeen covers");
+  assertEquals(docRefs({} as any), []);
+});
