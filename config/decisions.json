@@ -2192,6 +2192,15 @@
           "note": "A longer item is flagged by the quality check and blocks approval until it is shortened."
         },
         {
+          "key": "library.guidance_max_chars",
+          "label": "Longest box in \"How we handle it\" on a Library heading",
+          "value": 4000,
+          "unit": "characters",
+          "status": "O",
+          "source": "Claude (step 130, acceleration mode)",
+          "note": "Each of the five boxes (Guiding principles, Hard limits, Escalation, Scripts and templates, Examples). A longer box is refused with a plain message."
+        },
+        {
           "key": "documents.time_rules.recheck_months",
           "label": "Choices for \"Check this rule again every\" under Timing",
           "value": [
@@ -2700,6 +2709,11 @@
       "key": "doc_chat_pictures",
       "label": "Ask Dela AI beside a document: \"Add a picture\" in the chat (step 125)",
       "gate": "Stacey 2026-12-13: release when tests pass"
+    },
+    {
+      "key": "playbook_container",
+      "label": "Library headings hold the whole process (\"How we handle it\", one document in several); checklists always used with an SOP or Workflow (step 130)",
+      "gate": "Stacey reviews it on the site (step 130)"
     }
   ]
 }
