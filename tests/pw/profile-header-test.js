@@ -583,6 +583,21 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     b = await readBanner(p);
     ok(b.state === "ready" && b.h === "Visible in Talent", "\"Retry\" reads the status again: " + b.state);
     await s.ctx.close();
+    // A sign-in that ended: "Retry" gets a 401 answer. The whole page then says so and offers "Refresh", so the member is
+    // told what to do instead of being asked to try again in a minute (AI review issue 106)
+    broken = true;
+    s = await open(browser, FL, { profileEdit: (j) => { if (broken) delete j.state; } });
+    p = s.page;
+    b = await banner(p);
+    const ended = (route) => (route.request().method() === "GET" ? route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "signed_out" }) }) : route.continue());
+    await p.route(isProfile, ended);
+    await $(p, "#pfb-go").click();
+    await dela(p).getByRole("button", { name: "Refresh", exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
+    const endTxt = await text(p);
+    ok(endTxt.includes("Your sign in ended") && endTxt.includes("Refresh the page to keep going") && await dela(p).getByRole("button", { name: "Refresh", exact: true }).count() === 1, "when the sign-in has ended, \"Retry\" leads to the page \"Your sign in ended\" with its \"Refresh\" button: " + endTxt.slice(0, 200));
+    await p.unroute(isProfile, ended);
+    broken = false;
+    await s.ctx.close();
     // Typed work survives a status that could not be read and the Retry after it
     broken = false;
     s = await open(browser, FL, { profileEdit: (j) => { if (broken) delete j.state; } });

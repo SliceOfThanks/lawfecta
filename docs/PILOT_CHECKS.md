@@ -514,13 +514,13 @@ How to read the "State" column:
 | 128-6 | A freelancer whose listing's top category is changed on the website opens the Profile and sees it as the main category, with the note "Updated from your public page: Main category" | Change one test freelancer's listing profession with the BD connector, then open that account's Profile | Not yet | AI review 94: the website's profession now comes into Dela AI (switch skills_layout on only) |
 | 128-7 | A freelancer who removes every pick and saves: the listing keeps its services (as before step 128, a save with no picks never clears them) | Ask the BD connector to read back a test freelancer's listing after such a save; tell Stacey if members expect the services to go | Not yet | Known limit, older than step 128; the step 128 check file avoids saving picks on the owner's real listing for this reason |
 
-## Step 130: the freelancer Profile header and status banner (switch profile_header on "staff" for the admin test; check file docs/tests/step-130-profile-header-chatgpt-prompt.md)
+## Step 130: the freelancer Profile header and status banner (switch profile_header on "staff" for the admin test; released with step 128 as one version; check file docs/tests/step-128-130-profile-chatgpt-prompt.md, for both steps)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|
 | 130-1 | On a real freelancer account the banner's title, sentence, count and main button agree with the "Matching & verification" card (same "N of M" and the same reason) | Stacey's check file with the owner's Freelancer workspace, then a real freelancer once the switch is on for everyone | Not yet | The owner's Freelancer workspace had 2 of 14 complete on 2026-12-14 (10 profile items, LinkedIn check not started, availability never confirmed). |
 | 130-2 | After a real member confirms availability or the Lawfecta Team passes a LinkedIn check, the banner changes to the next step (and to "Visible in Talent" when everything is done) without the member doing anything else | A freelancer confirms availability; the banner updates on the same page | Not yet | The page reads the profile again after every availability choice; a check passed by the Team shows on the next page load. |
-| 130-3 | "Help" opens the article "Your Profile status banner" for a member with the Help Center on | Step 12 of the check file | Not yet | The Help Center is on "Access list" too. |
+| 130-3 | "Help" opens the article "Your Profile status banner" for a member with the Help Center on | Step 13 of the check file | Not yet | The Help Center is on "Access list" too. |
 | 130-4 | A paused freelancer sees "Matching paused" and "Contact support" opens the support chat | The first real pause by the Lawfecta Team | Not yet | Covered by the browser test only. |
 
 ## Step 127: headings in the Library (released 2026-12-14, RELEASE_SHA; on for the Lawfecta Team and the test accounts)

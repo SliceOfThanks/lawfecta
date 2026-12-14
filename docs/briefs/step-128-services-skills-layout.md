@@ -82,7 +82,7 @@ No existing article is revised: an article has one switch, so text that depends 
    Answer (Claude, acceleration mode): the Lawfecta Team (switch skills_layout on for admins and staff), so Stacey checks it with the owner account; then everyone after her check.
 
 ## Success looks like
-One ChatGPT check (docs/tests/step-128-services-skills-chatgpt-prompt.md), the owner account in its Freelancer workspace:
+One ChatGPT check (docs/tests/step-128-services-skills-chatgpt-prompt.md; for the release with step 130 it is replaced by docs/tests/step-128-130-profile-chatgpt-prompt.md), the owner account in its Freelancer workspace:
 - The boxes read in order: the line, "What you do", "1. Your main category", "2. Specialties in ...", "3. Tasks", "Your picks", "What you work with", "Practice areas", "Tech tools you use", "Task skills".
 - One main category is filled with "✓ "; clicking it again does nothing.
 - Picking a specialty shows its task group under "3. Tasks"; picking tasks updates the counts and "Your picks".
