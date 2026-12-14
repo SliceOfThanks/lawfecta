@@ -57,10 +57,14 @@ async function profileOf(bd) { return (await sql(`select m.body from member_prof
 
 const FL = 12701, AG = 12702, ATT = 12703, FL2 = 12704, PRE = 12705;
 const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "profile_documents", "file_uploads", "meetings", "reviews", "agency_team"];
+// Every other switch this test changes, so the finally block always puts them back for the browser tests that run after it
+const ALSO = ["article_editor", "new_layout", "guided_onboarding", "onboarding_nudges", "ai_generation", "fl_ask_page"];
+// Waits until the database shows what a click saved, instead of a fixed wait
+async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; }
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")})`);
+  const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.concat(ALSO).map((k) => `'${k}'`).join(", ")})`);
   try {
     await sql(`update feature_switches set state = 'everyone' where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")}); update feature_switches set state = 'off' where key = 'article_editor';
       insert into people (bd_member_id, display_name, email) values (${FL}, 'Tia Tabs', 'tia@login.invalid'), (${AG}, 'Abby Agency', 'abby@login.invalid'), (${ATT}, 'Theo Tabs', 'theo@login.invalid') on conflict do nothing;
@@ -142,6 +146,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     // ---------- Services: added on the Services tab, saved with "Save services", kept after a reload ----------
     await pickTab(p, "services");
     t = await waitFor(p, "Your services");
+    ok(await inside(p, "#pf-svc", "#pf-svc-notice") && (await dela(p).locator("#pf-svc-notice").textContent()).includes("Do not include confidential client information, client names or case details."), "the Services tab says not to type client information, as the form does");
     ok(await shown(p, "#pf-svc-save") && (await dela(p).locator("#pf-svc-save").innerText()).startsWith("Save services"), "the Services tab has its own Save services button: " + (await dela(p).locator("#pf-svc-save").innerText()));
     {
       const btn = await dela(p).locator("#pf-svc-save").innerText(), line = await sr(p, "return [...r.querySelectorAll('#pf-svc p.small.muted')].map((x) => x.textContent).join(' | ')");
@@ -182,7 +187,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await pickTab(p, "services");
     await label(p, "Service 1 name").fill("Discovery calendar setup and checks");
     await dela(p).locator("#pf-svc-save").click();
-    await p.waitForTimeout(1200);
+    await until(async () => ((await profileOf(FL)).services || [])[0]?.title === "Discovery calendar setup and checks");
     body = await profileOf(FL);
     ok(body.headline === "Litigation support for solo attorneys" && body.services[0].title === "Discovery calendar setup and checks", "Save services saves the whole profile: the headline typed in Basics and the service");
     ok(!(await sr(p, "const m = r.querySelector('#pf-svc-msg'); return !!m && /not|could/i.test(m.textContent)")), "no error under Save services");
@@ -192,7 +197,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await dela(p).locator("#pf-svc").getByRole("button", { name: "Remove", exact: true }).click();
     ok(await label(p, "Service 1 name").count() === 0, "Remove takes the service off the Services tab");
     await dela(p).locator("#pf-svc-save").click();
-    await p.waitForTimeout(1200);
+    await until(async () => ((await profileOf(FL)).services || []).length === 0);
     body = await profileOf(FL);
     ok((body.services || []).length === 0, "Save services saves the removal");
     await p.reload();
@@ -225,10 +230,27 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await p.waitForTimeout(300);
     ok(await selected(p) === "pf-tab-services" && await shown(p, "#pf-svc"), "the Home row for services lands on the Services tab, with Your services showing");
     await s.ctx.close();
+
+    // ---------- The Help page note (a freelancer without the Ask page, newer layout) names the place that exists ----------
+    await sql(`update feature_switches set state = 'everyone' where key = 'ai_generation'; update feature_switches set state = 'off' where key = 'fl_ask_page'; select 1`);
+    s = await open(browser, FL2, "", "tab=ask");
+    p = s.page;
+    await dela(p).locator("#hc-moved").waitFor({ state: "visible", timeout: 15000 });
+    ok((await dela(p).locator("#hc-moved").textContent()).includes("\u2726 Draft an article with Dela AI\" in the \"Articles\" tab of your Profile."), "with the tabs on, the Help page note sends a freelancer to the Articles tab");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'off' where key = 'profile_tabs'; select 1`);
+    s = await open(browser, FL2, "", "tab=ask");
+    p = s.page;
+    await dela(p).locator("#hc-moved").waitFor({ state: "visible", timeout: 15000 });
+    const oldNote = await dela(p).locator("#hc-moved").textContent();
+    ok(oldNote.includes("\u2726 Draft an article with Dela AI\" under \"Your articles\" on your Profile.") && !oldNote.includes("Articles\" tab"), "with the tabs off, the note keeps the old place, under Your articles");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1`);
     for (const r of homeSw) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`);
 
     // ---------- The most services a profile may have: Add a service adds no box past it ----------
-    const max = 12; // FORM_LIMITS.services_max in supabase/functions/api/lib/limits.ts, sent to the page as me.limits
+    // FORM_LIMITS.services_max in supabase/functions/api/lib/limits.ts, sent to the page as me.limits; read from there, never typed here
+    const max = Number(/services_max:\s*(\d+)/.exec(require("fs").readFileSync(path.join(ROOT, "supabase/functions/api/lib/limits.ts"), "utf8"))[1]);
     await sql(`update member_profiles set body = body || jsonb_build_object('services', (select jsonb_agg(jsonb_build_object('title', 'Service ' || i, 'for_whom', '', 'price_from_cents', null, 'price_to_cents', null, 'unit', 'fixed')) from generate_series(1, ${max}) i))
       where person_id = (select id from people where bd_member_id = ${FL2}) and side = 'freelancer'; select 1`);
     s = await open(browser, FL2, "", "tab=profile");
@@ -267,7 +289,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     ok(art.includes("Prepared article title") && art.includes("in the Public profile tab.") && pub.includes("in the Articles tab."), "the article card names Public profile, and the Public profile card names Articles");
     await pickTab(p, "articles");
     await dela(p).locator("#sec-prepared-articles #prepared-done").click();
-    await p.waitForTimeout(1200);
+    await until(async () => (await sql(`select posts_done_at is not null d from claims where bd_member_id = ${PRE}`))[0].d);
     ok((await sql(`select posts_done_at is not null d from claims where bd_member_id = ${PRE}`))[0].d, "the button marks the prepared items as added");
     await p.reload();
     await waitFor(p, "PROFILE SECTIONS");
