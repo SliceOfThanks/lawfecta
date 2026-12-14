@@ -402,21 +402,54 @@ Deno.test("step 126: a freelancer's copy of a Workflow names no document of the 
 });
 
 // Fix (AI review of step 126, must fix): "Next after this is done" in a Workflow's export named the firm's other
-// documents, and the freelancer's copy kept those links
-Deno.test("Fix step 126: a freelancer's copy of a Workflow leaves out the firm's documents under Next after this is done", async () => {
+// documents, and the freelancer's copy kept those links. Fix (AI review 83): every link of a Workflow to a Library
+// document is left out of the copy, whatever its kind, and the gig page names none that the firm did not attach.
+Deno.test("Fix step 126: a freelancer's copy and gig page of a Workflow leave out the firm's other documents", async () => {
   const { freelancerCopy, syncOldFields } = await import("./lib/documents/model.ts");
-  const NEXT = "55555555-5555-4555-8555-555555555555";
-  const raw = wf126({ triggers: [{ kind: "event", text: "An inquiry" }], related_links: [{ label: "Secret billing workflow", url: "", kind: "next", doc: NEXT }, { label: "Call the client back", url: "", kind: "next" }, { label: "Fee schedule", url: "https://example.org/fees", kind: "with" }] });
+  const { gigRelated } = await import("./app.ts");
+  const NEXT = "55555555-5555-4555-8555-555555555555", WITH = "66666666-6666-4666-8666-666666666666", REF = "77777777-7777-4777-8777-777777777777";
+  const raw = wf126({ triggers: [{ kind: "event", text: "An inquiry" }], related_links: [{ label: "Secret billing workflow", url: "", kind: "next", doc: NEXT }, { label: "Call the client back", url: "", kind: "next" }, { label: "Fee schedule", url: "https://example.org/fees", kind: "with" }, { label: "Hidden pay policy", url: "", kind: "with", doc: WITH }, { label: "Shared letters playbook", url: "", kind: "next", doc: REF }] });
   const wf = syncOldFields(null, normalizeDoc(raw), raw).body;
-  assert(docToMarkdown(wf, META).includes("Next after this is done: Secret billing workflow; Call the client back"), "the firm's own file names both");
+  assert(docToMarkdown(wf, META).includes("Next after this is done: Secret billing workflow; Call the client back"), "the firm's own file names them");
   const fc = freelancerCopy(wf, null);
   assert(!fc.related_links.some((l) => l.doc), JSON.stringify(fc.related_links));
   const md = docToMarkdown(fc, META);
-  assert(!md.includes("Secret billing workflow") && !md.includes(NEXT), md);
+  for (const no of ["Secret billing workflow", "Hidden pay policy", NEXT, WITH]) assert(!md.includes(no), no + " in " + md);
   assert(md.includes("Next after this is done: Call the client back"), "what the firm typed itself stays");
-  // An SOP's copy is as it was
+  // The gig page: a hired or invited freelancer sees only the firm's own words, web links and the attached document
+  const refs = [{ id: REF, title: "Shared letters playbook", doc_id: "PB-01" }];
+  for (const see of ["titles", "shared"] as const) {
+    const g = gigRelated(wf, refs, see);
+    assertEquals(g.map((x) => x.title), ["Call the client back", "Shared letters playbook", "Fee schedule"], see + ": " + JSON.stringify(g));
+    assert(!JSON.stringify(g).includes(NEXT) && !JSON.stringify(g).includes(WITH), see);
+  }
+  assertEquals(gigRelated(wf, refs, "all").length, 5, "the firm's own preview lists every link, saying what is shared");
+  // An SOP's copy and gig page are as they were: a hired freelancer reads the title of a document not shared
   const sop = normalizeDoc({ ...goodSop(), related_links: [{ label: "Archive the file", url: "", kind: "next", doc: NEXT }] });
   assertEquals(freelancerCopy(sop, null).related_links.map((l) => l.doc), [NEXT]);
+  assertEquals(gigRelated(sop, [], "titles").map((x) => x.title), ["Archive the file"]);
+});
+
+// Fix (AI review 83, must fix): a Workflow whose saved list disagreed with its typed "Starts when" words (an SOP's
+// triggers kept through "Change type") had the typed words replaced by the old list on the next save
+Deno.test("Fix step 126: a Workflow's typed Starts when words win over a leftover trigger list that names no document", async () => {
+  const { syncOldFields } = await import("./lib/documents/model.ts");
+  const raw = wf126({ start_point: "The client signs the engagement letter.", triggers: [{ id: "gold", kind: "event", text: "A new SOP request comes in." }] });
+  const b = normalizeDoc(raw);
+  assertEquals(b.triggers.map((g) => [g.id, g.kind, g.text]), [["gold", "event", "The client signs the engagement letter."]]);
+  const saved = syncOldFields(null, b, raw).body;
+  assertEquals([saved.start_point, saved.triggers.length], ["The client signs the engagement letter.", 1]);
+  // Saved again from that version, with nothing changed: still the typed words
+  const again = syncOldFields(saved, normalizeDoc(JSON.parse(JSON.stringify(saved))), saved);
+  assertEquals([again.body.start_point, again.kept], ["The client signs the engagement letter.", []]);
+  // A list that says the same as the words (spaces aside) stays as it is, with every trigger
+  const two = normalizeDoc(wf126({ start_point: "A consult is booked.;  or a referral arrives.", triggers: [{ id: "g1", kind: "event", text: "A consult is booked." }, { id: "g2", kind: "event", text: "a referral arrives." }] }));
+  assertEquals(two.triggers.map((g) => g.id), ["g1", "g2"]);
+  // A list that names another document is the news, as before: its words are written from it on save
+  const doc = normalizeDoc(wf126({ start_point: "Typed long ago.", triggers: [{ id: "g3", kind: "document", doc: "88888888-8888-4888-8888-888888888888", title: "Intake", code: "INT-01" }] }));
+  assertEquals(doc.triggers.map((g) => g.kind), ["document"]);
+  // A Workflow saved before step 126 (no list) still turns its words into its first trigger
+  assertEquals(normalizeDoc(wf126({ start_point: "An inquiry comes in.", triggers: undefined })).triggers.map((g) => g.text), ["An inquiry comes in."]);
 });
 
 Deno.test("step 126: what the AI reads leaves out a Workflow's trigger list that only repeats Starts when", async () => {

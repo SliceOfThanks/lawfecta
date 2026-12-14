@@ -85,7 +85,7 @@ When anything is linked, a line at the top of the section shows the order, for e
 - If a stage, step or item you chose was removed from the other document, the trigger says it no longer exists. Pick another one in the **Starts when** box.
 - Two documents can name each other, for example A comes before B and B comes before A. Nothing breaks, but check that the order is the one you mean.
 - Links only record the order. Finishing one Workflow does not start the next one for you, and no one is notified.
-- When a freelancer you hired gets a copy of a Workflow, the copy never names your other documents. A trigger that names one reads "Another document of the firm is finished.", and the documents under **Next after this is done** are left out.
+- When a freelancer you hired gets a copy of a Workflow, the copy never names your other documents. A trigger that names one reads "Another document of the firm is finished.", and the documents under **Next after this is done** are left out. The gig page leaves them out too, unless you attach that document to the gig under "Reference documents".
 - Never put sensitive data in a document. See "What never goes in Dela AI (sensitive data)".
 
 ## If something goes wrong

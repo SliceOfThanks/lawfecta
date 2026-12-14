@@ -5995,13 +5995,15 @@ async function gigStepNos(ctx: Ctx, gigId: string): Promise<number[] | null> {
 // preview: every entry, each saying whether it is shared. An address is sent only for an entry that is not a
 // Library document.
 type GigLink = { kind: string; title: string; code: string; url: string; doc: string; open: boolean; shared: boolean | null };
-function gigRelated(db: DocBody, refs: Array<Record<string, any>>, see: "all" | "titles" | "shared"): GigLink[] {
+export function gigRelated(db: DocBody, refs: Array<Record<string, any>>, see: "all" | "titles" | "shared"): GigLink[] {
   const by = new Map(refs.map((r) => [String(r.id), r]));
   return handoffLinks(db).map((l): GigLink | null => {
     if (!l.doc) return { kind: l.kind, title: l.label, code: "", url: l.url, doc: "", open: false, shared: null };
     const ref = by.get(l.doc);
     if (ref) return { kind: l.kind, title: stripMarks(String(ref.title ?? l.label)), code: String(ref.doc_id ?? ""), url: "", doc: l.doc, open: true, shared: true };
-    if (see === "shared") return null;
+    // Step 126 (AI review 83): a Workflow's links to the firm's other documents are not named to a freelancer, hired
+    // or not, unless the firm attached that document to the gig; the firm's own preview still lists them
+    if (see === "shared" || (db.type === "workflow" && see !== "all")) return null;
     return { kind: l.kind, title: l.label, code: "", url: "", doc: see === "all" ? l.doc : "", open: false, shared: false };
   }).filter((x): x is GigLink => !!x);
 }

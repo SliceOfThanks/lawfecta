@@ -76,7 +76,7 @@ Log in as the owner: go to https://www.lawfecta.co/login, then stop and ask me t
    Expect: five choices: "The whole document is completed", then four lines that start "Step 1: Open the matter in Clio", "Step 2: Check the matter trust balance", "Step 3: Draft the closing letter" and "Step 4: Send the closing letter".
    Do: choose the line that starts "Step 2: Check the matter trust balance".
    Expect: the line in the box now reads "When step 2, Check the matter trust balance in Clio and confirm whether any trust funds remain, of Closing a matter (CLS-03) is done." (the words after "When" up to the comma before "of" are in bold).
-   Expect also: a line appears at the top of the section "Start and end points", above "Starts when": "Closing a matter → Closing a matter", the last two words in bold.
+   Expect also: a line in a grey box appears at the top of the section "Start and end points", above "Starts when": "Closing a matter → Closing a matter", the last two words in bold.
 
 6. Find: the same box from steps 4 and 5 (the one that names CLS-03).
    Do: click the small "✕" at its right once.
@@ -97,7 +97,7 @@ Log in as the owner: go to https://www.lawfecta.co/login, then stop and ask me t
    Do: click "+ Add the next document". Type CLS-03 in the search box that opens and wait 3 seconds.
    Expect: the list shows "Closing a matter" with "SOP", "CLS-03" and "Draft".
    Do: click "Closing a matter" (the one with "CLS-03").
-   Expect: the search box closes. Under "Next after this is done" there is a row: "SOP", then "Closing a matter" underlined, then "CLS-03", then a label "Draft", and a small "✕" at the right of the row. The button "+ Add the next document" is under the row.
+   Expect: the search box closes. Under "Next after this is done" there is a row: "SOP", then "Closing a matter" in bold, then "CLS-03", then a label "Draft", and a small "✕" at the right of the row. The button "+ Add the next document" is under the row.
    Expect also: the line at the top of the section now reads "Matter closing after final payment → Closing a matter → Closing a matter", with the middle "Closing a matter" in bold.
 
 9. Find: the button "+ Add the next document", under the row from step 8.
@@ -113,12 +113,12 @@ Log in as the owner: go to https://www.lawfecta.co/login, then stop and ask me t
     Expect: the section still shows the box with the sentence "A matter is ready to be closed...", the box "When Matter closing after final payment (CLS-01) is completed.", the sentence under "Finished when", the row "SOP Closing a matter CLS-03 Draft" under "Next after this is done", and the line "Matter closing after final payment → Closing a matter → Closing a matter" at the top of the section.
 
 11. Find: the row under "Next after this is done".
-    Do: click the underlined words "Closing a matter" in that row.
+    Do: click the bold words "Closing a matter" in that row.
     Expect: a new browser tab opens with the SOP "Closing a matter". Click "Document details" under its title: the line "Type, ID and version" starts with "SOP" and shows "CLS-03". Click "Document details" again to close it.
 
 12. Stay in the new tab with the SOP CLS-03.
     Find: the card "Outline" at the left (click the outlined button "Outline" at the right of the title if there is no such card). Click its last line, "Related documents and links".
-    Expect: the document scrolls to the section "Related documents and links", the last section. At its top is a line "Closing a matter → Closing a matter", the second "Closing a matter" in bold. Under it a small heading "Comes before" with the grey hint "The document that leads into this one." and one row: "Workflow", then "Closing a matter" underlined, then "CLS-02", a label "Draft", and the grey words "From Closing a matter". That row has no "✕".
+    Expect: the document scrolls to the section "Related documents and links", the last section. At its top, in a grey box, is a line "Closing a matter → Closing a matter", the second "Closing a matter" in bold. Under it a small heading "Comes before" with the grey hint "The document that leads into this one." and one row: "Workflow", then "Closing a matter" in bold, then "CLS-02", a label "Draft", and the grey words "From Closing a matter". That row has no "✕".
     Expect also: the headings "Comes next" and "Used with this" are below. Under "Used with this" is the row "Closing letter template", which was there before this check.
     Do: write down anything else you see under "Comes before". Do not change anything on this SOP. Close this tab and go back to the tab with the Workflow CLS-02.
 

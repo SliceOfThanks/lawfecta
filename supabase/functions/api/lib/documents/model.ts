@@ -284,6 +284,17 @@ const triggersFromOld = (trigger: string, id = ""): Trigger[] => (trigger ? read
 // reads: "start_point" on a Workflow, "trigger" on every other type.
 export const triggerField = (type: DocType): "trigger" | "start_point" => (type === "workflow" ? "start_point" : "trigger");
 
+// Fix (AI review 83): a Workflow's list is used only when it says the same as its "Starts when" words, or names another
+// document (those words are then written from it). A list that disagrees and names no document is left over from
+// before (an SOP's triggers kept through "Change type", or words a browser without the list or Dela AI wrote): the
+// typed words win and become the first trigger, so they are never replaced without a word.
+const sameWords = (a: string, b: string) => { const c = (x: string) => x.replace(/\s+/g, " ").trim().slice(0, 560); return c(a) === c(b); };
+function wfTriggers(list: unknown, words: string): Trigger[] {
+  if (!Array.isArray(list) || !list.length) return triggersFromOld(words);
+  const t = readTriggers(list);
+  if (!t.length || !words || t.some((g) => g.kind === "document") || sameWords(oldTrigger({ triggers: t } as DocBody), words)) return t.length ? t : triggersFromOld(words);
+  return triggersFromOld(words, t[0].id);
+}
 export function normalizeDoc(raw: unknown): DocBody {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
   const type: DocType = DOC_TYPES.includes(b.type) ? b.type : "sop";
@@ -333,7 +344,7 @@ export function normalizeDoc(raw: unknown): DocBody {
     decisions, timing, timing_rule,
     // Step 119h: a list that is there is read as it is (an empty one too); a document without one reads the older field
     // Step 126: a Workflow saved before then has an empty list beside its "Starts when" words: the words are its trigger
-    role_categories: cats, triggers: Array.isArray(b.triggers) && (type !== "workflow" || b.triggers.length) ? readTriggers(b.triggers) : triggersFromOld(type === "workflow" ? s(b.start_point, 600) : trigger),
+    role_categories: cats, triggers: type === "workflow" ? wfTriggers(b.triggers, s(b.start_point, 600)) : Array.isArray(b.triggers) ? readTriggers(b.triggers) : triggersFromOld(trigger),
     time_rules: Array.isArray(b.time_rules) ? readTimeRules(b.time_rules) : b.no_deadlines === true ? [] : rulesFromOld(timing, timing_rule),
     no_deadlines: b.no_deadlines === true, time_rules_recheck_months: Number.isInteger(months) && months > 0 && months <= 120 ? months : null,
     ...(ownerP ? { owner_person: ownerP } : {}), ...(reviewerP ? { quality_reviewer_person: reviewerP } : {}),
@@ -958,7 +969,9 @@ export function freelancerCopy(b0: DocBody, nos: number[] | null): DocBody {
   db.time_rules_recheck_months = null;
   // Fix (AI review of step 126): a Workflow's "Next after this is done" names the firm's other documents; the copy keeps
   // only what the firm typed itself (a web link or plain words), never a link to one of its Library documents
-  if (db.type === "workflow") db.related_links = db.related_links.filter((l) => !(l.kind === "next" && l.doc));
+  // Fix (AI review 83): every link of a Workflow to a Library document is left out, whatever its kind (a link of another
+  // kind can stay in the body from before "Change type"); the gig page leaves them out too (gigRelated)
+  if (db.type === "workflow") db.related_links = db.related_links.filter((l) => !l.doc);
   if (db.triggers.some((g) => g.kind === "document")) {
     let told = false;
     db.triggers = db.triggers.flatMap((g): Trigger[] => {

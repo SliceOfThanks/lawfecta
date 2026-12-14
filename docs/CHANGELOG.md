@@ -45,7 +45,7 @@ Things to know:
 - You can only link documents in your own firm's Library, and the search lists only documents you can open.
 - An archived or deleted document shows "No longer available". If a stage or step you chose was removed, the trigger says it no longer exists, so you can pick another.
 - Links only record the order. Finishing one workflow does not start the next one, and no one is notified.
-- A freelancer's copy of a workflow never names your firm's other documents: a trigger that names one reads "Another document of the firm is finished.", and the documents under "Next after this is done" are left out.
+- A freelancer's copy of a workflow never names your firm's other documents: a trigger that names one reads "Another document of the firm is finished.", and the documents under "Next after this is done" are left out. The gig page leaves them out too, unless the firm attaches that document to the gig under "Reference documents".
 - SOPs are unchanged: they keep their "Trigger" section and "Related documents and links".
 
 Help Center: "Workflow links: what starts a workflow and what comes next" (Help, Library). It shows only while the feature is on for you.
