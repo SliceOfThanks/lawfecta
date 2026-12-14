@@ -7,6 +7,7 @@ import { PLAIN_GROUPS, purposeLine, suggestStructure } from "./lib/documents/car
 import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
+import { headingNote, headingTitle, idList } from "./lib/library/headings.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -393,6 +394,9 @@ async function me(ctx: Ctx) {
   const toolReading = s.side === "attorney" ? await readingOn(ctx, s.person_id) : false;
   // Step 101: a trial that came with claiming a listing, so Home and Subscription can say when it ends
   const claimTrial = s.side ? await rpc<Record<string, unknown> | null>(ctx, "dela_claim_trial_of", { p_person: s.person_id, p_side: s.side }).catch(() => null) : null;
+  // Step 126: the page shows the swimlane editor by switches.swimlane_editor; at "staff" it reaches the test accounts too
+  const sw = m?.switches as Record<string, boolean> | undefined;
+  if (s.side && sw && !sw.swimlane_editor && await swimOn(ctx, s)) sw.swimlane_editor = true;
   return json(ctx, { me: { ...m, claim_trial: claimTrial, tool_reading: toolReading, start: await startAt(ctx, s.person_id, s.side), ...await nudgeAt(ctx, s.person_id, s.side), hire_gate: hireGate?.on ? hireGate : null, key_ask: keyAsk?.show === true, notice: await pageNotice(ctx, m), pause: pause?.pause, playbooks_draft: drafts ?? 0, agency_client: agencyClient, appearance, home, account: await accountLinks(ctx), limits: FORM_LIMITS } });
 }
 
@@ -1391,6 +1395,12 @@ async function library(ctx: Ctx) {
       // An agency's Library (the freelancer side) has no "Attorney only" items: nobody there could tick them
       list.agency = await isAgencyLib(ctx, org);
     }
+    // Step 127: with library_headings on as well, the firm's headings, each with its steps in order
+    // Only where this side may hold this Library (attorney firms, and agencies that hire); never a freelancer's own Library
+    if (await headingsOn(ctx, s.person_id) && await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false) === true) {
+      list.headings_on = true;
+      list.headings = (await rpc(ctx, "dela_lib_headings", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+    }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
 }
@@ -1438,6 +1448,61 @@ async function fileAreaSet(ctx: Ctx) {
   const key = areaKey(ctx.body.key);
   if (key === null) return json(ctx, { ok: false, reason: "bad_area" });
   return json(ctx, await rpc(ctx, "dela_file_area_set", { p_person: s.person_id, p_side: s.side, p_file: id, p_key: key }));
+}
+
+// ---------- Step 127: headings in the Library (docs/briefs/step-127-library-headings.md) ----------
+async function headingsOn(ctx: Ctx, person: string): Promise<boolean> {
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_headings", p_person: person }).catch(() => false) === true;
+}
+
+// Make a heading (no id) or rename it. request_id makes a double click save once; expected guards a rename.
+async function libraryHeadingSave(ctx: Ctx) {
+  const s = await client(ctx);
+  const org = need(uuid(ctx.body.org_id));
+  const id = ctx.body.id === undefined || ctx.body.id === null ? null : need(uuid(ctx.body.id));
+  const area = areaKey(ctx.body.area_key);
+  if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Everyone in the Library reads a heading and the log keeps it: sensitive data is refused, never saved (the page says why)
+  const title = headingTitle(ctx.body.title), note = headingNote(ctx.body.description);
+  if (scrubSensitive(title).removed || scrubSensitive(note).removed) return json(ctx, { ok: false, reason: "sensitive_data" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_save", {
+    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: title, p_description: note,
+    p_area: area, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
+  }));
+}
+
+// Remove a heading: its playbooks stay, no longer under a heading
+async function libraryHeadingRemove(ctx: Ctx) {
+  const s = await client(ctx);
+  return json(ctx, await rpc(ctx, "dela_lib_heading_remove", {
+    p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_id: need(uuid(ctx.body.id)), p_expected: changeTime(ctx.body.expected),
+  }));
+}
+
+// The steps of one heading, in order (after a drag, "Move up", "Move down" or "Add to a heading")
+async function libraryHeadingItems(ctx: Ctx) {
+  const s = await client(ctx);
+  const items = idList(ctx.body.items);
+  if (!items) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_items_set", {
+    p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_id: need(uuid(ctx.body.id)), p_items: items, p_expected: changeTime(ctx.body.expected),
+  }));
+}
+
+// "Take out of heading" for the playbooks chosen with the checkboxes
+async function libraryHeadingTakeOut(ctx: Ctx) {
+  const s = await client(ctx);
+  const ids = idList(ctx.body.playbooks);
+  if (!ids || !ids.length) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_take_out", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_playbooks: ids }));
+}
+
+// The order of the firm's headings
+async function libraryHeadingOrder(ctx: Ctx) {
+  const s = await client(ctx);
+  const ids = idList(ctx.body.ids);
+  if (!ids || !ids.length) return json(ctx, { ok: false, reason: "bad_request" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_order", { p_person: s.person_id, p_side: s.side, p_org: need(uuid(ctx.body.org_id)), p_ids: ids }));
 }
 
 // ---------- Step 109b: DELA suggests the area, source files by area, one search (docs/briefs/step-109b-library-ai-area-sources.md) ----------
@@ -3643,7 +3708,8 @@ async function swimSettings(ctx: Ctx) {
   for (const [k, key, dflt] of SWIM_LIMIT_KEYS) limits[k] = await num(key, dflt, false);
   return { credits: { create: await num("ai.credits.swimlane_create", "2", true), change: await num("ai.credits.swimlane_change", "1", true) }, limits };
 }
-const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_switch_on", { p_key: "swimlane_editor", p_person: s.person_id }).catch(() => false) === true;
+// Who the editor reaches: the switch, and while it is at "staff" the listed test accounts too (dela_swimlane_on, 0392)
+const swimOn = async (ctx: Ctx, s: Session) => await rpc<boolean>(ctx, "dela_swimlane_on", { p_person: s.person_id }).catch(() => false) === true;
 // A member's save of a Workflow (POST /playbooks/save and /playbooks/working), for its chart. Fixes from the AI review of
 // step 126: a body with no "swimlane" key (an older page, a rollback) keeps the chart the document has, and null removes
 // it (the page's Delete); a new or changed chart is kept only when swimlane_editor reaches the person saving (else the
@@ -11850,6 +11916,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /gigs/checklist/update": return await gigChecklistUpdate(ctx);
       case "POST /gigs/checklist/remove": return await gigChecklistRemove(ctx);
       case "POST /gigs/checklist/suggest-milestones": return await gigChecklistSuggest(ctx);
+      case "POST /library/headings": return await libraryHeadingSave(ctx);
+      case "POST /library/headings/remove": return await libraryHeadingRemove(ctx);
+      case "POST /library/headings/items": return await libraryHeadingItems(ctx);
+      case "POST /library/headings/take-out": return await libraryHeadingTakeOut(ctx);
+      case "POST /library/headings/order": return await libraryHeadingOrder(ctx);
       case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);

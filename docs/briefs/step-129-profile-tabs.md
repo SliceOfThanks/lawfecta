@@ -27,7 +27,7 @@ Done looks like: each of these parts opens with one click on a tab or a menu ite
 ## Where
 - DELA screen: Profile (www.lawfecta.co/dela?tab=profile), freelancer and agency side only.
 - Links that open a part of the profile (Home, the readiness checklist, "View requirements", the article editor's way back, "Manage" on the live profile's documents) must open the tab or menu item the part now sits in.
-- Help Center articles (help wave 60).
+- Help Center articles (help wave 70).
 
 ## When
 Any time a freelancer opens their Profile. No deadlines or reminders. The prepared items stay until the freelancer clicks "I have added these", as before.
@@ -52,7 +52,7 @@ For the member: the page is shorter, each part is one click away, and services, 
 - Older help pictures (tools/help_shots.mjs) show the old layout until the pictures are taken again from the test site.
 
 ## Help article
-No new article. Revised in help wave 60 (migration supabase/migrations/0501_help_profile_tabs.sql), each tied to its existing switch:
+No new article. Revised in help wave 70 (migration supabase/migrations/0545_help_profile_tabs.sql), each tied to its existing switch:
 - "Services and prices that win work" (freelancer/services-and-prices.md): the "Services" tab, "Your services", "Save services", and "Skills & tools".
 - "Write a community article in Dela AI" (freelancer/write-a-community-article.md): the "Articles" tab.
 - "Draft a community article with Dela AI" (freelancer/draft-an-article-with-dela.md): the "Articles" tab.

@@ -48,6 +48,96 @@ Things to know:
 
 Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
 
+## 2026-12-14 · Version step 129 · Freelancer and agency Profile page: Services, Articles, Promotions and Reviews in their own tabs
+For: freelancers (and agency owners)
+Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+
+Summary: The freelancer and agency Profile page had articles, promotions, reviews and profile documents stacked at the bottom of a long page, and services sat inside a long form. Now each has its own place. Services, Articles, Promotions and Reviews are tabs in the row at the top of the Profile page, next to "Meeting schedule", and "Profile documents" is an item in the left menu, right under "Contact details (optional)". The page is shorter and each part is one click away.
+
+What is new:
+- A row of tabs at the top of the Profile page (https://www.lawfecta.co/dela?tab=profile): "Public profile", "Matching & verification", "Meeting schedule" (when meetings are on), "Services", "Articles" and "Promotions" (when your plan includes them) and "Reviews". Click a tab to open it. While you work, the page keeps you on the tab you were using.
+- The "Services" tab holds the card "Your services": each service with its price, "Add a service" to add one, and the button "Save services and update my directory listing" (it reads "Save services" when your directory listing is updated from your other workspace). It saves your whole profile and says so in a grey line under the button. "Unsaved changes" shows next to the button until you save. Attorneys see your services and prices on your profile and in the Services directory.
+- On the "Public profile" tab, the left menu item "Services & skills" is now "Skills & tools". Your task skills and tech tools stay there.
+- "Profile documents" is the last item in the left menu, right under "Contact details (optional)". Click it to add or remove the documents attorneys can see, such as a resume or work samples. It saves on its own, with no need to press the form's Save button.
+- The "Articles" tab holds the card "Your articles", with "Write an article on the Lawfecta website", "Manage my articles" and "See my articles on my profile". If the Lawfecta Team prepared articles for your claimed listing, they show at the top of this tab under "Prepared for your listing".
+- The "Promotions" tab holds the card "Your promotions", with your current promotions, "Add a promotion" and "See my promotions on my profile". Promotions the Lawfecta Team prepared for your claimed listing show at the top of this tab.
+- The "Reviews" tab holds the card "Your reviews": the reviews you have, and "Ask a past client for a review", where you type their name and work email and click "Send the request".
+- Every link that used to point to these parts still works: "Add it" on the readiness list and the Home card "Complete your profile" open the "Services" tab, and closing the article editor brings you back to the "Articles" tab.
+
+Things to know:
+- The attorney Profile page did not change.
+- "I have added all of these" in "Prepared for your listing" clears what was prepared for you in both the "Articles" and the "Promotions" tab. A grey line under the button says so.
+- The "Articles" and "Promotions" tabs show only when your account has articles or promotions. The "Reviews" tab shows when reviews are on.
+- Nothing about what attorneys see changed: your public profile and your directory listing show the same services, articles, promotions and reviews as before.
+
+Help Center: "Your profile and how attorneys see it", "Services and prices that win work", "Write a community article in Dela AI", "Add a promotion to your profile", "Ask past clients for reviews" and "Freelancer quick start: your first week". These updated articles appear in Dela AI's Help Center the day the feature opens to all members.
+
+## 2026-12-14 · Version RELEASE_SHA · Headings in the Library: group playbooks into one process, in order
+For: attorneys, and agencies that hire freelancers (they use the same Library)
+Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.
+
+Summary: In your Library you can now put several playbooks under one heading, in the order the work is done, for example a heading "New client intake" with the intake checklist as step 1, the conflict check SOP as step 2 and the matter opening SOP as step 3. Everyone in the Library sees the heading and the step numbers, so they know these playbooks are one process and where to start. You choose the playbooks with checkboxes and arrange them by dragging, or with buttons if you prefer.
+
+What is new:
+- Make a heading. Open your Library (https://www.lawfecta.co/dela?tab=library), stay on the "Playbooks" tab, and click an area on the left under "Browse by area" if you want the heading in that area. To the right of the area's name, above the list, click "New heading". Type a name in "Heading name" (for example New client intake) and, if it helps, a line in "Short description (optional)" (for example Run these in order). Click "Create heading". The heading shows above the list. Why it helps: a process that takes several playbooks reads as one, instead of being spread through the list in alphabetical order.
+- Choose playbooks with checkboxes. Click "Select", beside "New heading". A checkbox shows in front of each playbook, and a bar above the list says how many are selected, for example "3 selected". Tick the playbooks for the process, click "Add to a heading" in that bar, choose the heading (or "A new heading" and type its name), and click the button under the choices, for example "Add 3 playbooks". They go to the end of the heading in the order they were on the screen, numbered 1, 2, 3. Click "Done selecting" when you are finished. A checkbox beside a heading's name ticks every step of that heading at once, and "Clear" unticks them all.
+- Numbered steps. The playbooks under a heading are numbered in order, and the heading shows how many steps it has, for example "3 steps". A heading can hold policies, SOPs, workflows and checklists together. Playbooks that are not under a heading are listed under "Not under a heading", below the headings.
+- Arrange by dragging. Each playbook has a handle with six dots at its left. Drag it up or down and drop it where it belongs: on the top half of a playbook to put it before that one, on the bottom half to put it after. Drag it onto another heading to move it there, or onto "Not under a heading" to take it out. The numbers change at once.
+- Arrange without dragging. Click the handle with six dots (or reach it with the Tab key and press Enter). Buttons open under the playbook: "Move up", "Move down", "Move to" and the name of another heading, "Take out of heading", and "Close". Why it helps: it works on a keyboard and for anyone who finds dragging hard.
+- Take several out at once. Click "Select", tick the playbooks, and click "Take out of heading" in the bar.
+- Rename, order and remove headings. Click the handle with six dots to the left of a heading's name. Choose "Rename heading" (then change the name and click "Save heading"), "Move heading up", "Move heading down" or "Remove heading". You can also drag a heading's handle onto another heading to change the order of headings. "Remove heading" asks you first, on the page: "Remove the heading "New client intake"? Its playbooks stay in the Library, no longer under a heading." Click "Remove heading" to confirm or "Keep it" to stop.
+- Fold a heading. Click a heading's name to hide its playbooks, and click it again to show them.
+- See where you are in the process. Open a playbook that is under a heading. The line under its title says, for example, "Step 2 of 3 in New client intake", with the links "Previous step:" and "Next step:" followed by the names of those playbooks. Click one to open it. Why it helps: new staff and freelancers move through the process in the right order without going back to the list.
+- The numbers stay in every view. Under "Ready to use", "Drafts" or "Needs your review", a heading shows only the steps in that view, with their numbers kept, and a line such as "Showing 2 of 3 steps. The others are in another status or area." In one area, a heading shows the steps that belong to that area. Under "All areas" it shows all its steps.
+
+Things to know:
+- A playbook sits under one heading at a time. Adding it to a heading takes it out of the heading it was under.
+- Up to 50 playbooks under one heading. For a longer process, make a second heading.
+- A heading needs a name of up to 80 characters. The description is optional, up to 280 characters.
+- Only the Library's editors, approvers and administrators can make and change headings. Viewers and commenters see the headings and the step numbers, without handles, checkboxes or "New heading".
+- Removing a heading deletes nothing. Its playbooks stay in the Library, under "Not under a heading".
+- Putting a playbook under a heading does not change the playbook: no new version, and its area and status stay as they are.
+- If two people change the same heading at the same moment, the second sees "Someone changed this heading a moment ago. The list now shows the saved order. Make your change again if you still want it." Nothing is lost.
+- Freelancer libraries do not have headings.
+- Never upload sensitive data to the Library: SSNs or ITINs, government ID numbers, financial account numbers, health information, biometric data, or logins and passwords. Link to them in your firm's own storage instead.
+- No plan, limit, fee or price changed.
+
+Help Center: "Group playbooks under a heading" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). "Find your way around the Library" now links to it.
+
+## 2026-12-14 · Version step 112c · Jump to your promotions and articles from the profile menu
+For: freelancers and agencies
+Where: Live (www.lawfecta.co), on for everyone.
+
+Summary: Your promotions and articles were easy to miss at the very bottom of the Profile page. "Profile sections", the menu on the left of your Profile page, now ends with "Articles" and "Promotions". One click takes you straight to the card.
+
+What is new:
+- On your Profile page (https://www.lawfecta.co/dela?tab=profile), on the "Public profile" tab, look at "Profile sections" on the left. Below "Contact details (optional)" are two new lines: "Articles" and "Promotions".
+- Click "Promotions" to go to the "Your promotions" card, where you add a promotion and edit or remove the ones you have.
+- Click "Articles" to go to the "Your articles" card.
+- Nothing else on the page moves, and the profile form stays on the section you had open.
+
+Things to know:
+- "Promotions" shows on the freelancer side only. Adding promotions comes with the Pro membership or higher on the Lawfecta website; on Free or Plus the card shows how to upgrade.
+- Attorneys do not see these lines.
+
+Help Center: "Add a promotion to your profile" (open Help at https://www.lawfecta.co/dela?tab=help and search for the title).
+
+## 2026-12-14 · Version step 126b · Swimlane charts ready for Lawfecta's test accounts
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
+
+Summary: The swimlane chart on Workflow documents, released earlier today for the Lawfecta Team, now also reaches Lawfecta's own test accounts, so the team can check it as a real member would see it. Members see no change yet.
+
+What is new:
+- Lawfecta's test accounts can use the "Swimlane chart" section of a Workflow document (Library, https://www.lawfecta.co/dela?tab=library): "✦ Draw it with Dela AI", "Use my stages", "Change the chart with Dela AI" and the editor on the page, all as described in the step 126 entry.
+- The Help Center article "Draw and change a swimlane chart" shows to those accounts as well.
+
+Things to know:
+- Members do not see the chart or the article until Lawfecta opens the feature to them.
+- Nothing else changed.
+
+Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
+
 ## 2026-12-14 · Version step 107b · A smoother sign-up for new freelancers
 For: freelancers
 Where: Live (www.lawfecta.co), for every freelancer. No switch.
@@ -98,7 +188,7 @@ Help Center: "Workflow links: what starts a workflow and what comes next" (Help,
 
 ## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
 For: attorneys
-Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
+Where: Live (www.lawfecta.co), released 2026-12-14 as commit 48e5ca4a, for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
 
 Summary: Every Workflow document in your Library has a "Swimlane chart" section. Until now you could only attach a picture drawn in another program. Now Dela AI draws the chart from your workflow in under a minute. You change it by chatting with Dela AI or by dragging boxes on the page. The chart saves with the document, folds away when you do not need it, and shows in every export.
 

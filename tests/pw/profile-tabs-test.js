@@ -55,12 +55,16 @@ const selected = (page) => sr(page, "const b = r.querySelector('.pf-tabs [role=t
 async function pickTab(page, key) { await dela(page).locator("#pf-tab-" + key).click(); await page.waitForTimeout(100); }
 async function profileOf(bd) { return (await sql(`select m.body from member_profiles m join people x on x.id = m.person_id where x.bd_member_id = ${bd} and m.side = 'freelancer'`))[0].body; }
 
-const FL = 12701, AG = 12702, ATT = 12703;
+const FL = 12701, AG = 12702, ATT = 12703, FL2 = 12704, PRE = 12705;
 const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "profile_documents", "file_uploads", "meetings", "reviews", "agency_team"];
+// Every other switch this test changes, so the finally block always puts them back for the browser tests that run after it
+const ALSO = ["article_editor", "new_layout", "guided_onboarding", "onboarding_nudges", "ai_generation", "fl_ask_page"];
+// Waits until the database shows what a click saved, instead of a fixed wait
+async function until(fn, ms = 10000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return false; }
 
 (async () => {
   const browser = await chromium.launch();
-  const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")})`);
+  const before = await sql(`select key, state from feature_switches where key in (${SWITCHES.concat(ALSO).map((k) => `'${k}'`).join(", ")})`);
   try {
     await sql(`update feature_switches set state = 'everyone' where key in (${SWITCHES.map((k) => `'${k}'`).join(", ")}); update feature_switches set state = 'off' where key = 'article_editor';
       insert into people (bd_member_id, display_name, email) values (${FL}, 'Tia Tabs', 'tia@login.invalid'), (${AG}, 'Abby Agency', 'abby@login.invalid'), (${ATT}, 'Theo Tabs', 'theo@login.invalid') on conflict do nothing;
@@ -72,6 +76,19 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
       select dela_profile_refresh((select id from people where bd_member_id = ${FL}), 'freelancer');
       select dela_profile_refresh((select id from people where bd_member_id = ${AG}), 'freelancer');
       insert into access_list (bd_member_id, channel) values (${FL}, 'access'), (${AG}, 'access'), (${ATT}, 'access') on conflict do nothing; select 1`);
+    // A Free freelancer with no services yet (Home, then the services limit), and one whose claimed listing came with
+    // a promotion and an article the Lawfecta Team prepared (claims and claim_prepared, read by dela_claim_posts_of)
+    await sql(`insert into people (bd_member_id, display_name, email) values (${FL2}, 'Fern Free', 'fern2@login.invalid'), (${PRE}, 'Pru Prepared', 'pru@login.invalid') on conflict do nothing;
+      select dela_ensure_side((select id from people where bd_member_id = ${FL2}), 'freelancer', 'fl_free', 'staff_grant');
+      select dela_ensure_side((select id from people where bd_member_id = ${PRE}), 'freelancer', 'fl_pro', 'staff_grant');
+      insert into member_profiles (person_id, side, body, missing, score) select id, 'freelancer', '{"first_name":"Fern","last_name":"Free","headline":"Free headline"}', '{services}', 90 from people where bd_member_id = ${FL2} on conflict (person_id, side) do update set body = excluded.body, missing = excluded.missing;
+      insert into member_profiles (person_id, side, body, missing, score) select id, 'freelancer', '{"first_name":"Pru","last_name":"Prepared","headline":"Prepared headline"}', '{}', 0 from people where bd_member_id = ${PRE} on conflict (person_id, side) do update set body = excluded.body;
+      select dela_profile_refresh((select id from people where bd_member_id = ${FL2}), 'freelancer');
+      select dela_profile_refresh((select id from people where bd_member_id = ${PRE}), 'freelancer');
+      insert into access_list (bd_member_id, channel) values (${FL2}, 'access'), (${PRE}, 'access') on conflict do nothing;
+      insert into claims (bd_member_id, person_id, kind, side, via, request_id, free_plan) select ${PRE}, id, 'freelancer', 'freelancer', 'link', 'tabs-prep', 'fl_free' from people where bd_member_id = ${PRE} and not exists (select 1 from claims where bd_member_id = ${PRE});
+      insert into claim_prepared (bd_member_id, body, status, approved_at) values (${PRE}, '{"promotions":[{"title":"Prepared promotion title","text":"Ten percent off a first chronology.","code":"FIRST10"}],"articles":[{"title":"Prepared article title","text":"How I keep a discovery calendar."}]}', 'approved', now())
+        on conflict (bd_member_id) do update set body = excluded.body, status = 'approved'; select 1`);
 
     // ---------- A Pro freelancer: the tabs, in order ----------
     let s = await open(browser, FL, "", "tab=profile");
@@ -111,6 +128,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     let nav = await navItems(p);
     ok(nav[nav.length - 1] === "pf-nav-docs=Profile documents" && nav[nav.length - 2].startsWith("pf-nav-contact="), "Profile documents is the last menu item, right after Contact details: " + nav.join(" | "));
     ok(nav.includes("pf-nav-services=Skills & tools") && !nav.some((x) => x.includes("Services & skills")), "the menu says \"Skills & tools\", not \"Services & skills\"");
+    ok(!(await sr(p, "return !!r.querySelector('#pf-nav-articles, #pf-nav-promotions')")), "with the tabs on, the menu has no Articles or Promotions jump (step 112c): they are tabs");
     await dela(p).locator("#pf-nav-services").click();
     ok(await shown(p, "#pf-sec-services") && !(await inside(p, "#pf-sec-services", "[aria-label='Service 1 name']")) && await sr(p, "return ![...r.querySelectorAll('#pf-sec-services button')].some((b) => b.textContent === 'Add a service')"), "Skills & tools has no services editor any more");
     ok(await label(p, "Task skills").isVisible(), "Skills & tools still has the skills");
@@ -129,10 +147,21 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     // ---------- Services: added on the Services tab, saved with "Save services", kept after a reload ----------
     await pickTab(p, "services");
     t = await waitFor(p, "Your services");
-    ok(await shown(p, "#pf-svc-save") && (await dela(p).locator("#pf-svc-save").innerText()) === "Save services", "the Services tab has its own Save services button");
+    ok(await inside(p, "#pf-svc", "#pf-svc-notice") && (await dela(p).locator("#pf-svc-notice").textContent()).includes("Do not include confidential client information, client names or case details."), "the Services tab says not to type client information, as the form does");
+    ok(await shown(p, "#pf-svc-save") && (await dela(p).locator("#pf-svc-save").innerText()).startsWith("Save services"), "the Services tab has its own Save services button: " + (await dela(p).locator("#pf-svc-save").innerText()));
+    {
+      const btn = await dela(p).locator("#pf-svc-save").innerText(), line = await sr(p, "return [...r.querySelectorAll('#pf-svc p.small.muted')].map((x) => x.textContent).join(' | ')");
+      ok(btn === "Save services" ? line.includes("Saves your whole profile, including any other unsaved changes.") && !line.includes("directory listing") : btn === "Save services and update my directory listing" && line.includes("and updates your directory listing."), "the button and the grey line under it agree about the directory listing: " + btn + " / " + line);
+    }
+    ok((await dela(p).locator("#pf-unsaved-svc").textContent()) === "", "nothing is marked unsaved on the Services tab before a change");
     ok(!t.includes("PROFILE SECTIONS"), "the Services tab does not show the form");
     await dela(p).locator("#pf-svc").getByRole("button", { name: "Add a service", exact: true }).click();
     await label(p, "Service 1 name").fill("Discovery calendar setup");
+    // An edit on the Services tab is marked unsaved there and beside the form's Save button on Public profile
+    await pickTab(p, "public");
+    ok((await dela(p).locator("#pf-unsaved").textContent()) === "Unsaved changes", "a service typed on the Services tab shows Unsaved changes on Public profile too");
+    await pickTab(p, "services");
+    ok((await dela(p).locator("#pf-unsaved-svc").textContent()) === "Unsaved changes" && await shown(p, "#pf-unsaved-svc"), "and beside Save services");
     await label(p, "Service 1 for whom").fill("Solo litigation attorneys");
     await label(p, "Service 1 price from").fill("120");
     await label(p, "Service 1 price to").fill("300");
@@ -140,6 +169,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await dela(p).locator("#pf-svc-save").click();
     await p.waitForFunction(() => { const r = document.querySelector(".dela-host").shadowRoot, m = r.querySelector("#pf-svc-msg"); return !m || m.textContent !== "Saving..."; }, null, { timeout: 10000 });
     await p.waitForTimeout(800);
+    ok((await dela(p).locator("#pf-unsaved-svc").textContent()) === "" && (await dela(p).locator("#pf-unsaved").textContent()) === "", "after Save services nothing is marked unsaved");
     let body = await profileOf(FL);
     const sv = (body.services || [])[0] || {};
     ok((body.services || []).length === 1 && sv.title === "Discovery calendar setup" && sv.for_whom === "Solo litigation attorneys" && sv.price_from_cents === 12000 && sv.price_to_cents === 30000 && sv.unit === "hour", "Save services saved the service, in cents: " + JSON.stringify(body.services));
@@ -158,7 +188,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await pickTab(p, "services");
     await label(p, "Service 1 name").fill("Discovery calendar setup and checks");
     await dela(p).locator("#pf-svc-save").click();
-    await p.waitForTimeout(1200);
+    await until(async () => ((await profileOf(FL)).services || [])[0]?.title === "Discovery calendar setup and checks");
     body = await profileOf(FL);
     ok(body.headline === "Litigation support for solo attorneys" && body.services[0].title === "Discovery calendar setup and checks", "Save services saves the whole profile: the headline typed in Basics and the service");
     ok(!(await sr(p, "const m = r.querySelector('#pf-svc-msg'); return !!m && /not|could/i.test(m.textContent)")), "no error under Save services");
@@ -168,7 +198,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     await dela(p).locator("#pf-svc").getByRole("button", { name: "Remove", exact: true }).click();
     ok(await label(p, "Service 1 name").count() === 0, "Remove takes the service off the Services tab");
     await dela(p).locator("#pf-svc-save").click();
-    await p.waitForTimeout(1200);
+    await until(async () => ((await profileOf(FL)).services || []).length === 0);
     body = await profileOf(FL);
     ok((body.services || []).length === 0, "Save services saves the removal");
     await p.reload();
@@ -186,6 +216,87 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     }
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "profile-tabs-services.png"), fullPage: true });
     await s.ctx.close();
+
+    // ---------- Home: the missing services row opens the Services tab ----------
+    // Home's "Complete your profile" card is part of the newer Home (switch new_layout), without the guided start or the one-next-thing card
+    const homeSw = await sql(`select key, state from feature_switches where key in ('new_layout', 'guided_onboarding', 'onboarding_nudges')`);
+    await sql(`update feature_switches set state = 'everyone' where key = 'new_layout'; update feature_switches set state = 'off' where key in ('guided_onboarding', 'onboarding_nudges'); select 1`);
+    s = await open(browser, FL2, "", "tab=home");
+    p = s.page;
+    await waitFor(p, "Complete your profile");
+    const svcRow = dela(p).getByRole("button", { name: /At least one service/ });
+    ok(await svcRow.count() >= 1, "Home lists the missing services as a row of their own");
+    await svcRow.first().click();
+    await dela(p).locator("#pf-svc").waitFor({ state: "visible", timeout: 10000 });
+    await p.waitForTimeout(300);
+    ok(await selected(p) === "pf-tab-services" && await shown(p, "#pf-svc"), "the Home row for services lands on the Services tab, with Your services showing");
+    await s.ctx.close();
+
+    // ---------- The Help page note (a freelancer without the Ask page, newer layout) names the place that exists ----------
+    await sql(`update feature_switches set state = 'everyone' where key = 'ai_generation'; update feature_switches set state = 'off' where key = 'fl_ask_page'; select 1`);
+    s = await open(browser, FL2, "", "tab=ask");
+    p = s.page;
+    await dela(p).locator("#hc-moved").waitFor({ state: "visible", timeout: 15000 });
+    ok((await dela(p).locator("#hc-moved").textContent()).includes("\u2726 Draft an article with Dela AI\" in the \"Articles\" tab of your Profile."), "with the tabs on, the Help page note sends a freelancer to the Articles tab");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'off' where key = 'profile_tabs'; select 1`);
+    s = await open(browser, FL2, "", "tab=ask");
+    p = s.page;
+    await dela(p).locator("#hc-moved").waitFor({ state: "visible", timeout: 15000 });
+    const oldNote = await dela(p).locator("#hc-moved").textContent();
+    ok(oldNote.includes("\u2726 Draft an article with Dela AI\" under \"Your articles\" on your Profile.") && !oldNote.includes("Articles\" tab"), "with the tabs off, the note keeps the old place, under Your articles");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1`);
+    for (const r of homeSw) await sql(`update feature_switches set state = '${r.state}' where key = '${r.key}'; select 1`);
+
+    // ---------- The most services a profile may have: Add a service adds no box past it ----------
+    // FORM_LIMITS.services_max in supabase/functions/api/lib/limits.ts, sent to the page as me.limits; read from there, never typed here
+    const max = Number(/services_max:\s*(\d+)/.exec(require("fs").readFileSync(path.join(ROOT, "supabase/functions/api/lib/limits.ts"), "utf8"))[1]);
+    await sql(`update member_profiles set body = body || jsonb_build_object('services', (select jsonb_agg(jsonb_build_object('title', 'Service ' || i, 'for_whom', '', 'price_from_cents', null, 'price_to_cents', null, 'unit', 'fixed')) from generate_series(1, ${max}) i))
+      where person_id = (select id from people where bd_member_id = ${FL2}) and side = 'freelancer'; select 1`);
+    s = await open(browser, FL2, "", "tab=profile");
+    p = s.page;
+    await waitFor(p, "PROFILE SECTIONS");
+    await pickTab(p, "services");
+    await waitFor(p, "Your services");
+    const nBoxes = () => sr(p, "return r.querySelectorAll('#pf-svc input[aria-label$=\" name\"]').length");
+    ok(await nBoxes() === max, "a Free freelancer at the limit has " + max + " services on the tab");
+    await dela(p).locator("#pf-svc").getByRole("button", { name: "Add a service", exact: true }).click();
+    await p.waitForTimeout(200);
+    ok(await nBoxes() === max && await label(p, "Service " + (max + 1) + " name").count() === 0, "Add a service adds no box past the limit");
+    ok((await dela(p).locator("#pf-unsaved-svc").textContent()) === "", "and nothing is marked unsaved");
+    await s.ctx.close();
+
+    // ---------- Prepared items for a claimed listing: each in its own tab, one button clears them all ----------
+    const prep = async () => sql(`update claims set posts_done_at = null where bd_member_id = ${PRE}; select 1`);
+    await prep();
+    s = await open(browser, PRE, "", "tab=profile");
+    p = s.page;
+    await waitFor(p, "PROFILE SECTIONS");
+    const txt = (sel) => sr(p, `const e = r.querySelector(${JSON.stringify(sel)}); return e ? e.textContent : "";`);
+    ok(await inside(p, "#pf-panel-articles", "#sec-prepared-articles") && await inside(p, "#pf-panel-promotions", "#sec-prepared-promotions") && !(await sr(p, "return !!r.querySelector('#sec-prepared')")), "prepared items: the article on the Articles tab, the promotion on the Promotions tab, nothing on Public profile");
+    const pa = await txt("#sec-prepared-articles"), pr = await txt("#sec-prepared-promotions");
+    ok(pa.includes("Prepared article title") && !pa.includes("Prepared promotion title") && pr.includes("Prepared promotion title") && !pr.includes("Prepared article title"), "each card holds only its own kind");
+    ok(await txt("#sec-prepared-articles #prepared-done") === "I have added all of these" && await txt("#sec-prepared-promotions #prepared-done") === "I have added all of these", "both buttons read I have added all of these");
+    ok(pa.includes("also clears what was prepared for you in the Promotions tab.") && pr.includes("also clears what was prepared for you in the Articles tab."), "each card names the other tab");
+    ok((await dela(p).locator("#pf-panel-articles > *").first().getAttribute("id")) === "sec-prepared-articles" && (await dela(p).locator("#pf-panel-promotions > *").first().getAttribute("id")) === "sec-prepared-promotions", "the prepared cards are at the top of their tabs");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'off' where key = 'fl_promotions'; select 1`);
+    s = await open(browser, PRE, "", "tab=profile");
+    p = s.page;
+    await waitFor(p, "PROFILE SECTIONS");
+    const pub = await txt("#sec-prepared"), art = await txt("#sec-prepared-articles");
+    ok(await inside(p, "#pf-panel-public", "#sec-prepared") && pub.includes("Prepared promotion title") && !pub.includes("Prepared article title"), "promotions off: the promotion falls back to Prepared for your listing on Public profile");
+    ok(art.includes("Prepared article title") && art.includes("in the Public profile tab.") && pub.includes("in the Articles tab."), "the article card names Public profile, and the Public profile card names Articles");
+    await pickTab(p, "articles");
+    await dela(p).locator("#sec-prepared-articles #prepared-done").click();
+    await until(async () => (await sql(`select posts_done_at is not null d from claims where bd_member_id = ${PRE}`))[0].d);
+    ok((await sql(`select posts_done_at is not null d from claims where bd_member_id = ${PRE}`))[0].d, "the button marks the prepared items as added");
+    await p.reload();
+    await waitFor(p, "PROFILE SECTIONS");
+    ok(!(await sr(p, "return !!r.querySelector('#sec-prepared, #sec-prepared-articles, #sec-prepared-promotions')")), "after a reload no prepared card shows anywhere");
+    await s.ctx.close();
+    await sql(`update feature_switches set state = 'everyone' where key = 'fl_promotions'; select 1`);
 
     // ---------- An agency owner (Business): the same tabs ----------
     s = await open(browser, AG, "", "tab=agency");
@@ -234,7 +345,7 @@ const SWITCHES = ["profile_tabs", "profiles", "community", "fl_promotions", "pro
     ok(await inside(p, "#pf-panel-public", "#sec-articles") && await inside(p, "#pf-panel-public", "#sec-promotions") && await inside(p, "#pf-panel-public", "#sec-docs"), "switch off: the articles, promotions and documents cards are at the bottom of Public profile again");
     ok(await sr(p, "return [...r.querySelectorAll('#pf-panel-public h2')].some((x) => x.textContent === 'Your reviews')"), "switch off: Your reviews is on Public profile again");
     nav = await navItems(p);
-    ok(nav.includes("pf-nav-services=Services & skills") && nav[nav.length - 1].startsWith("pf-nav-contact="), "switch off: the menu says Services & skills and ends with Contact details: " + nav.join(" | "));
+    ok(nav.includes("pf-nav-services=Services & skills") && nav.slice(-3).join(" | ").startsWith("pf-nav-contact=") && nav[nav.length - 2] === "pf-nav-articles=Articles" && nav[nav.length - 1] === "pf-nav-promotions=Promotions", "switch off: the menu says Services & skills, then Contact details and step 112c's Articles and Promotions jumps: " + nav.join(" | "));
     ok(await inside(p, "#pf-sec-services", "[aria-label='Service 1 name']") || await sr(p, "return [...r.querySelectorAll('#pf-sec-services button')].some((b) => b.textContent === 'Add a service')"), "switch off: the services editor is back in Services & skills");
     await s.ctx.close();
     await sql(`update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1`);
