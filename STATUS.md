@@ -21,6 +21,11 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-14: step 107b tools fix merged with the site's 2c50008 (merge 2a84db3); local API list 971 and the profiles, start and no-website-dashboard suites pass. Releasing on Stacey's word (2026-12-13).
 
+## Step 126c, 2026-12-14: fix, the sign-in answer carries the swimlane rule for the test accounts. RELEASING to www.lawfecta.co on top of 8baffcba (step 127)
+- Why: Stacey's second Claude check (release record 36, test attorney) failed at step 6: the old picture-only section showed. The page reads its switches from the sign-in answer (POST /bootstrap, boot.me), and step 126b had added the test-account rule only to GET /me.
+- What changed: app.ts has one helper, swimFlag, used by both the sign-in answer and /me. No migration. swimlane_test.ts signs in through /bootstrap and checks the flag (it failed before the fix).
+- The check file now reuses the leftover draft "TEST 126 Intake to signed engagement" (INT-05) if it is there, asks the test attorney to sign out and in again, and says Stacey allows deleting that one draft.
+
 ## Step 126b, 2026-12-14: the swimlane chart reaches the four test accounts while it is for the Lawfecta Team. LIVE on www.lawfecta.co (code 0cd53947 on top of 7a279300, step 107b)
 - THE SITE NOW RUNS 0cd539478fe09c9b545ee039b806931e61bfd27d: api function 246, migration 0392_swimlane_test_accounts, health "ok", release record 36, GitHub Tests run 49211652171. Released 2026-12-14 13:25 UTC (the api went out at 05:46; the session restarted before the pages switched, which was harmless because the page code is the same as 7a279300). A LATER RELEASE FROM ANY CHAT MUST CONTAIN 0cd53947. Checked: dela_swimlane_on is true for the test attorney and false for an ordinary member; the article shows to the test attorney.
 - Why: Stacey's first Claude check (release record 33) stopped at step 5, because her own Attorney workspace is Free at 3 of 3 documents. She chose to rerun it as the test attorney (Attorney Pro).
