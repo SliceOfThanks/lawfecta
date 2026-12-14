@@ -1,6 +1,6 @@
 # Feature brief: the playbook holds the whole process, and checklists that always come along
 
-Step: 128   Spec references: step 109c (checklists, docs/briefs/step-109c-library-checklists.md), step 127 (Library headings, docs/briefs/step-127-library-headings.md), Stacey 2026-12-14 in the chat "Playbooks, SOPs, workflows, and checklists"
+Step: 131   Spec references: step 109c (checklists, docs/briefs/step-109c-library-checklists.md), step 127 (Library headings, docs/briefs/step-127-library-headings.md), Stacey 2026-12-14 in the chat "Playbooks, SOPs, workflows, and checklists"
 Status: questions answered by Stacey (2026-12-14) and by Claude (acceleration mode), building
 
 ## Who
@@ -69,13 +69,13 @@ All routes need the switch playbook_container for the new parts and keep their o
 ## Help article
 - New: "What a playbook holds" (docs/help/articles/attorney/what-a-playbook-holds.md), audience attorney, every plan, switch playbook_container, screen library.
 - Revised (shown with the switch on): the Library guide, "Which document type should I use", "Group playbooks under a heading" (step 127), the checklist articles of step 109c (write and link, add to a gig).
-- Help wave 60, migration 0471.
+- Help wave 63, migration 0471.
 
 ## Settings and switches it uses
 - Switch playbook_container (migration 0470, config/decisions.json), created off, set to "staff" at release.
 - Setting library.guidance_max_chars = 4000 (open, proposed by Claude).
 - Existing: library.heading_max_steps (50), library.checklist_max_items, ai.credits for the gig draft.
-- Migrations 0470 to 0479 reserved for this step; help wave 60.
+- Migrations 0470 to 0479 reserved for this step; help wave 63.
 
 ## Questions to make it better
 Stacey answered 1 to 4 on 2026-12-14. Claude answered 5 to 10 in acceleration mode; Stacey can ask for a change.
