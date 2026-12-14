@@ -3,6 +3,9 @@
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
 
+## Newest (2026-12-14): attorney pricing widget for the step 123 numbers, prompt ready, not sent
+Saved documents Free 10, Plus, Pro and Business Unlimited; Document exports Free 0 (Stacey 2026-12-12, step 123). Waiting on Stacey: send docs/handoff/bd-attorney-pricing-widget-step-123-prompt.md to her website connector on the day she OKs the step 123 release, then paste the report back so Claude checks it.
+
 ## Newest (2026-12-09): step 111, hidden test accounts (migration 0240, database only)
 Brief docs/briefs/step-111-hidden-test-accounts.md. Test accounts are left out of Talent and every recommendation for members, and see only each other and the admins there. Done 2026-12-09: the four test accounts (stacey+test-attorney, stacey+test-freelancer, stacey+test-freelancer2, stacey+test-agency @lawfecta.com, members 2396 to 2399) signed in with their plans; check files may name them. Next: a short ChatGPT check that uses them (Talent between test accounts, Work for the test freelancer).
 
