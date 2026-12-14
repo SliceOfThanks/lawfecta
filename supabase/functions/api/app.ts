@@ -4561,17 +4561,29 @@ function mainCategory(c: CategoryTops, top: string, picks: string[]): { category
   if (!main) return { category_top: "", categories: picks };
   return { category_top: main, categories: [...picks.filter((k) => c.topOf.get(k) === main), ...picks.filter((k) => c.topOf.get(k) !== main)] };
 }
+// What the website said about a member's listing profession, kept a short while so opening the Profile again does not
+// ask the website each time (AI review 86): the member number, the main category found ("" for none) and when
+const mainTopSeen = new Map<number, { top: string; at: number }>();
+const MAIN_TOP_KEEP_MS = 30 * 60_000, MAIN_TOP_WAIT_MS = 3000; // rules-ok: a cache time and a wait, not a business number
+// Tests forget what was kept, to see the website asked again
+export function mainTopForget() { mainTopSeen.clear(); }
 // GET /profile, step 128: a freelancer with no main category saved gets one in the answer (not saved; their next save
 // keeps it): the first pick's top, else the profession of their website listing when it is a valid main category
 async function mainCategoryShown(ctx: Ctx, s: Session, body: ReturnType<typeof normalizeProfile>): Promise<string> {
   if (s.side !== "freelancer") return "";
   if (body.category_top) return body.category_top;
   if (body.categories.length) return mainCategory(await categoryTops(ctx), "", body.categories).category_top;
-  // No picks: the website is asked only now, and any failure leaves it empty
+  // No picks: the website is asked only now, at most once in MAIN_TOP_KEEP_MS for a member, and a failure or a website
+  // slower than MAIN_TOP_WAIT_MS leaves it empty (and is remembered too, so a slow website is not asked on every load)
   if (!s.bd_member_id) return "";
-  const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), s.bd_member_id);
-  const pid = m.ok ? String((m.data as Record<string, unknown>).profession_id ?? "").trim() : "";
-  return /^[0-9]{1,9}$/.test(pid) && (await categoryTops(ctx)).tops.has("p" + pid) ? "p" + pid : "";
+  const seen = mainTopSeen.get(s.bd_member_id);
+  if (seen && Date.now() - seen.at < MAIN_TOP_KEEP_MS) return seen.top;
+  const m = await withTimeout(bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), s.bd_member_id), MAIN_TOP_WAIT_MS).catch(() => null);
+  const pid = m?.ok ? String((m.data as Record<string, unknown>).profession_id ?? "").trim() : "";
+  const top = /^[0-9]{1,9}$/.test(pid) && (await categoryTops(ctx)).tops.has("p" + pid) ? "p" + pid : "";
+  if (mainTopSeen.size > 5000) mainTopSeen.clear();
+  mainTopSeen.set(s.bd_member_id, { top, at: Date.now() });
+  return top;
 }
 
 async function profileSave(ctx: Ctx) {
@@ -5686,6 +5698,9 @@ async function bdProfilePush(ctx: Ctx, p: Record<string, any>) {
   // when the page or DELA's list cannot be read, the categories are held back (AI review issue 52).
   if (side === "freelancer" && pb.categories.length && !catsHold) {
     const c = await rpc<Record<string, any>>(ctx, "dela_categories_bd", { p_keys: pb.categories });
+    // Step 128 (AI review 86): the listing shows the main category, even when every pick sits under another one
+    const mainTop = pb.category_top;
+    if (c && /^p[0-9]{1,9}$/.test(mainTop)) c.profession_id = mainTop.slice(1);
     const match = twoWay && await setting(ctx, "bd.categories_match", "false") === "true";
     if (match && c?.profession_id) {
       const m = await bdMember(f(ctx), await setting(ctx, "site.url", ""), ctx.deps.env("BD_API_KEY"), Number(x.bd_member_id));

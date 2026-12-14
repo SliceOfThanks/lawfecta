@@ -3,7 +3,7 @@
 // The real handler and the local test database, with a stand-in for the website's API. Run after tools/dbtest.sh:
 //   deno test -A supabase/functions/api/categories_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
-import { handle, type Deps } from "./app.ts";
+import { handle, mainTopForget, type Deps } from "./app.ts";
 import { sessionHash } from "./lib/crypto.ts";
 import { normalize } from "./lib/profiles/model.ts";
 import type { Storage } from "./lib/files/storage.ts";
@@ -31,10 +31,12 @@ let billing: "none" | "some" | "refuse" = "none";
 // Step 128: website listings of a few members (others are not found, as before) and the listing updates sent
 const listings: Record<number, Record<string, string>> = {};
 const updates: Array<Record<string, string>> = [];
+let listingWait = 0; // a slow website: milliseconds before it answers a listing read
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   calls.push(url.pathname + url.search);
   if (url.hostname !== "bd.test") return new Response("{}", { status: 404 });
+  if (url.pathname.startsWith("/api/v2/user/get/") && listingWait) await new Promise((r) => setTimeout(r, listingWait));
   if (url.pathname.startsWith("/api/v2/user/get/") && listings[Number(url.pathname.split("/").pop())]) {
     return Response.json({ status: "success", message: [{ user_id: url.pathname.split("/").pop(), ...listings[Number(url.pathname.split("/").pop())] }] });
   }
@@ -673,6 +675,19 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
     assert(put, "the worker updated the listing");
     assertEquals([put.profession_id, put.services], ["39", "275,327"], "the listing's profession is the main category");
     assert(!("category_top" in put), "the main category is not a listing box of its own");
+    // AI review 86: a main category with no picks under it still is the listing's profession, not an older pick's top
+    const cur2 = (await call("GET", "/profile", fMain.token)).body;
+    const r2 = (await call("POST", "/profile/save", fMain.token, { body: { ...cur2.body, category_top: "p39", categories: ["s327"] }, version: cur2.version, directory: true })).body;
+    assertEquals(r2.ok, true, JSON.stringify(r2));
+    assertEquals(await savedOf(fMain), { t: "p39", c: ["s327"] }, "the main category is kept with a pick only elsewhere");
+    updates.length = 0;
+    for (let i = 0; i < 3 && !updates.some((u) => u.user_id === String(fMain.bd)); i++) {
+      await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed')");
+      await handle(new Request("http://localhost/functions/v1/api/worker", { method: "POST", headers: { "x-dela-worker": WORKER } }), deps);
+    }
+    const put2 = updates.find((u) => u.user_id === String(fMain.bd));
+    assert(put2, "the worker updated the listing again");
+    assertEquals([put2.profession_id, put2.services], ["39", "327"], "the listing shows the main category the member chose");
   } finally {
     await pool.query("update feature_switches set state = 'off' where key = 'bd_profile_sync'");
     await pool.query("update settings set value = 'false' where key = 'bd.push_categories'");
@@ -704,18 +719,37 @@ Deno.test("step 128: the profile shows a main category when none is saved: the f
   listings[fList.bd] = { profession_id: "39" };
   assertEquals(await shown(fList), "p39", "the listing's profession");
   assertEquals((await savedOf(fList)).t, null, "shown, not saved");
+  // AI review 86: opening the Profile again does not ask the website again for a while
+  before = gets(fList);
+  listings[fList.bd] = { profession_id: "40" };
+  assertEquals(await shown(fList), "p39", "the answer kept from the first look");
+  assertEquals(await shown(fList), "p39");
+  assertEquals(gets(fList), before, "the website is not asked on every load");
+  mainTopForget();
+  assertEquals(await shown(fList), "p40", "asked again once the kept answer is forgotten");
+  // A website that hangs: the page still opens, without a main category, within the wait
+  mainTopForget(); listingWait = 4500;
+  const t0 = Date.now();
+  try {
+    assertEquals(await shown(fList), "", "a slow website leaves the main category empty");
+    assert(Date.now() - t0 < 4200, "the page does not wait for the slow website (" + (Date.now() - t0) + " ms)");
+  } finally { listingWait = 0; }
+  // Let the slow answer arrive before the test ends, so no timer is left running
+  await new Promise((r) => setTimeout(r, Math.max(0, 4700 - (Date.now() - t0))));
+  assertEquals(await shown(fList), "", "the slow answer is kept too, so a slow website is not asked on every load");
+  mainTopForget();
   listings[fList.bd] = { profession_id: "49" };
   assertEquals(await shown(fList), "", "a profession with nothing under it");
-  listings[fList.bd] = { profession_id: "77" };
+  listings[fList.bd] = { profession_id: "77" }; mainTopForget();
   assertEquals(await shown(fList), "", "a profession the copy does not have");
-  listings[fList.bd] = { profession_id: "" };
+  listings[fList.bd] = { profession_id: "" }; mainTopForget();
   assertEquals(await shown(fList), "");
-  delete listings[fList.bd];
+  delete listings[fList.bd]; mainTopForget();
   assertEquals(await shown(fList), "", "the website does not find the member");
-  site = "refuse";
+  site = "refuse"; mainTopForget();
   try { assertEquals((await call("GET", "/profile", fList.token)).body.ok, true, "a website refusal does not stop the page"); } finally { site = "ok"; }
   // The member saves the page as shown: the main category is kept
-  listings[fList.bd] = { profession_id: "39" };
+  listings[fList.bd] = { profession_id: "39" }; mainTopForget();
   const cur = (await call("GET", "/profile", fList.token)).body;
   assertEquals((await call("POST", "/profile/save", fList.token, { body: cur.body, version: cur.version, directory: false })).body.ok, true);
   assertEquals(await savedOf(fList), { t: "p39", c: [] });

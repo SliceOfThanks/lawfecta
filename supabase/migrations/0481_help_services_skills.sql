@@ -14,7 +14,14 @@ The **Services & skills** section of your profile (called **Categories & skills*
 
 Under them, **Your picks** lists everything you picked, with how many you have used of the limit.
 
-**What you work with**, each in its own box: **Practice areas** (the areas of law of the firms you support), **Tech tools you use**, and **Task skills** for anything your picks do not cover.
+**What you work with**, each in its own box: **Practice areas** (the areas of law of the firms you support), **Tech tools**, and **Task skills** for anything your picks do not cover.
+
+Every box starts folded, so the section stays short. Its heading shows how it stands:
+- A red **!** means something in that box still needs doing, for example "None picked yet" under a box you must fill in. The box also has a red border.
+- A green **✓** means the box is done.
+- No mark means the box is optional and empty, or there is nothing to do there yet.
+
+Under each heading, a count (such as "2 picked") and a short line say what you picked, so you can check the section without opening anything. Click a box''s heading to open it, and click it again to fold it. When you finish one step, the next box opens for you.
 
 ## Why you would use it
 - Attorneys search Talent by specialty and task. Each specialty and task you pick is one more way they find you.
@@ -24,12 +31,12 @@ Under them, **Your picks** lists everything you picked, with how many you have u
 ## How to use it
 1. Open **Profile** (https://www.lawfecta.co/dela?tab=profile). If you also have an Attorney workspace, click **Freelancer** at the top right of the page first. Stay on the **Public profile** tab.
 2. In the **Profile sections** menu on the left, click **Services & skills**. When your Profile page has a **Services** tab, this line reads **Categories & skills**; it is the same section.
-3. In the box **1. Your main category**, click the category you mainly work in. The one you chose is filled in and starts with "✓". You can choose only one.
-4. In the box under it, named "2. Specialties in" and your main category, click every specialty you work in. A specialty with "›" after its name has tasks. When your main category has more than 20 specialties, type a few letters in the box **Show specialties that have...** to show fewer of them.
+3. Click the heading **1. Your main category** to open the box, then click the category you mainly work in. The one you chose is filled in and starts with "✓". You can choose only one.
+4. The box under it, named "2. Specialties in" and your main category, opens by itself. Click every specialty you work in. A specialty with "›" after its name has tasks. When your main category has more than 20 specialties, type a few letters in the box **Show specialties that have...** to show fewer of them.
 5. To find a specialty or task by name, type a few letters in **Find a specialty or task** and click a line in the list. It searches only inside your main category. A task you pick this way also marks its specialty as picked.
-6. In the box **3. Tasks**, each specialty you picked has its own group, with how many of its tasks you picked. Click every task you do.
-7. Check **Your picks**. Click "×" on a pick to remove it.
-8. Under **What you work with**, click the areas of law you support in **Practice areas** (type in **Find a practice area** to find one). Open a group in **Tech tools you use** and click the tools you use, or tick **I do not use specific legal tech tools**. Add anything else in **Task skills**, separated by commas.
+6. The box **3. Tasks** opens by itself when you pick a specialty that has tasks (click its heading if it is folded). Each specialty you picked has its own group, with how many of its tasks you picked. Click every task you do.
+7. Click the heading **Your picks** to open it and check your picks. Click "×" on a pick to remove it.
+8. Under **What you work with**, open each box with a red **!** first. Click **Practice areas** and click the areas of law you support (type in **Find a practice area** to find one). Click **Tech tools**, open a group under **Tech tools you use** and click the tools you use, or tick **I do not use specific legal tech tools**. Click **Task skills (optional)** to add anything else, separated by commas.
 9. Click **Save and update my directory listing** at the bottom of the form (it reads **Save** when your directory listing is updated from your other workspace). A message says "Profile saved".
 
 ## The goal
@@ -50,6 +57,7 @@ Your main category is filled in, your specialties and their tasks are picked, an
 - Your profile is public. Do not type client names or case details in **Task skills**.
 
 ## If something goes wrong
+- **A box still shows a red "!":** open it and read the line under its heading. It says what is missing, for example "None picked yet" or "1 pick is outside your main category".
 - **"Pick your main category to see its specialties.":** no main category is chosen yet. Click one in **1. Your main category**.
 - **"Pick a specialty above to see its tasks here.":** you have not picked a specialty that has tasks yet. Pick one in the specialties box.
 - **The search finds nothing:** it searches only inside your main category. If the specialty belongs to another category, switch your main category first.

@@ -60,7 +60,7 @@ const SEARCH = "Search roles, specialties, tasks and software";
     // The suites after this one share the database: remember what this suite changes and put it back at the end
     before = (await sql("select (select jsonb_object_agg(key, state) from feature_switches where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout')) sw, (select value from settings where key = 'verify.freelancer_linkedin') li"))[0];
     // Step 18 part 3: the ready-made pictures are offered once the folder's web address is set
-    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
+    await sql("update feature_switches set state = 'everyone' where key in ('flex_gigs', 'profiles', 'talent_search', 'new_layout', 'gig_chat', 'meetings', 'skills_layout', 'reviews'); update settings set value = 'false' where key = 'verify.freelancer_linkedin'; select 1");
     await sql(`insert into people (bd_member_id, display_name, email) values (${ATT}, 'Cara Category', '${ATT}@test.invalid'), (${FL}, 'Nia Nurse', '${FL}@test.invalid'),
         (${FL2}, 'Fern Family', '${FL2}@test.invalid'), (${FL3}, 'Pat Picker', '${FL3}@test.invalid'), (${TEAM}, 'Theo Team', '${TEAM}@test.invalid') on conflict (bd_member_id) do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${ATT}), 'attorney', 'att_pro', 'staff_grant');
@@ -174,6 +174,26 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await dela(p).locator("#cat-picks > summary").click();
     t = await waitFor(p, "Picks shown with their full path are outside your main category.");
     ok(t.includes("Legal Nurse & Medical Records › Medical Malpractice Review › Medical Chronology Creation") && t.includes("2. Specialties in Paralegal Services"), "an older pick outside the main category is kept, named in full, and the main category stays");
+    // AI review 86: the limits. At the most picks (the setting profile.categories_max), one more is refused with a message
+    // and nothing changes; at the most practice areas (the form limit), the same
+    const maxWas = (await sql("select value::text v from settings where key = 'profile.categories_max'"))[0].v;
+    const PA = ["Bankruptcy", "Business and corporate", "Civil litigation", "Criminal defense", "Employment and labor", "Estate planning and probate", "Family law", "Immigration", "Insurance defense", "Intellectual property", "Landlord and tenant", "Personal injury", "Real estate", "Tax", "Social Security disability"];
+    await sql(`update settings set value = '3' where key = 'profile.categories_max'; update member_profiles set body = jsonb_set(body, '{practice_areas}', '${JSON.stringify(PA)}') where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3}); select 1`);
+    try {
+      await p.reload();
+      await waitFor(p, "3 of 3", 15000);
+      await dela(p).locator("#cat-specs > summary").click();
+      await dela(p).getByRole("button", { name: "Civil Litigation", exact: true }).click();
+      t = await waitFor(p, "You can pick up to 3 specialties and tasks. Remove one first.");
+      ok(await dela(p).getByRole("button", { name: "Civil Litigation", exact: true }).getAttribute("aria-pressed") !== "true" && await dela(p).locator("#cat-picks-n").innerText() === "3 of 3" && !(await dela(p).locator("#cat-tasks").evaluate((d) => d.innerText)).includes("Relativity"), "at the most picks, one more is refused with a message and nothing is added");
+      await dela(p).locator("#prof-areas > summary").click();
+      ok((await dela(p).locator("#prof-areas-n").innerText()) === PA.length + " picked", "the practice areas box counts the picks");
+      await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).click();
+      t = await waitFor(p, "You can pick up to " + PA.length + " practice areas. Remove one first.");
+      ok(await dela(p).locator("#prof-areas").getByRole("button", { name: "Consumer protection", exact: true }).getAttribute("aria-pressed") !== "true" && (await dela(p).locator("#prof-areas-n").innerText()) === PA.length + " picked", "at the most practice areas, one more is refused with a message and does not look picked");
+    } finally {
+      await sql(`update settings set value = '${maxWas}' where key = 'profile.categories_max'; select 1`);
+    }
     // With the switch off, members keep the older picker (step 128 is for the Lawfecta Team first)
     await sql("update feature_switches set state = 'off' where key = 'skills_layout'; select 1");
     await p.reload();
