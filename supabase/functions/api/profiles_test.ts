@@ -1057,8 +1057,13 @@ Deno.test("step 128: the main category follows the public page both ways, only w
     // and the page's profession is not taken into a main category the older picker cannot show
     bdEdits.profession_id = "910";
     cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals(saved.t, "", "the save keeps no main category with the switch off");
     assert(!cur.listing_pulled.includes("Main category"), String(cur.listing_pulled));
-    assertEquals(cur.body.category_top, saved.t, "left as saved");
+    assertEquals(cur.body.category_top, "", "the page's profession (910, not the first pick's 911) is not taken in");
+    // The switch on again: a main category remembered as "" is no match, so an empty main category is filled from the page
+    await pool.query("update feature_switches set state = 'everyone' where key = 'skills_layout'");
+    cur = (await call("GET", "/profile", fl.token)).body;
+    assertEquals([cur.body.category_top, cur.listing_pulled], ["p910", ["Main category"]]);
   } finally {
     if (matchWas !== undefined) await pool.query("update settings set value = $1 where key = 'bd.categories_match'", [matchWas]);
     for (const k of Object.keys(bdEdits)) delete bdEdits[k];

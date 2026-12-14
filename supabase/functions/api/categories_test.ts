@@ -680,6 +680,14 @@ Deno.test("step 128: a save keeps a real main category, cleans a wrong one, fill
     assertEquals(await saveCats(fMain, "", ["s275", "s327", "s267"]), { t: "p39", c: ["s275", "s267", "s327"] }, "the main category's picks first, each group in its order");
     assertEquals(await saveCats(fMain, "p49", ["s327", "s275"]), { t: "p40", c: ["s327", "s275"] }, "a refused top with picks becomes the first pick's top");
     assertEquals(await saveCats(fMain, "p40", ["s275", "s309", "s267", "s327"]), { t: "p40", c: ["s309", "s327", "s275", "s267"] });
+    // AI review 94: DELA's list cannot be read during a save: the main category saved before is kept, not the one sent
+    const curF = (await call("GET", "/profile", fMain.token)).body;
+    await pool.query("alter function dela_categories() rename to dela_categories_gone");
+    try {
+      const rf = (await call("POST", "/profile/save", fMain.token, { body: { ...curF.body, category_top: "p49", categories: [] }, version: curF.version, directory: false })).body;
+      assertEquals(rf.ok, true, JSON.stringify(rf));
+    } finally { await pool.query("alter function dela_categories_gone() rename to dela_categories"); }
+    assertEquals(await savedOf(fMain), { t: "p40", c: [] }, "the saved main category is kept, not the one sent");
     // The website listing gets the main category as its profession, from the first pick
     await pool.query("update feature_switches set state = 'everyone' where key = 'bd_profile_sync'");
     await pool.query("update settings set value = 'true' where key = 'bd.push_categories'");
@@ -812,21 +820,23 @@ Deno.test("step 128: with the switch off, no main category is shown, chosen or s
     let cur = (await call("GET", "/profile", fOff.token)).body;
     assertEquals(cur.body.category_top, "", "no main category on the older picker");
     assertEquals(calls.filter((c) => c === "/api/v2/user/get/" + fOff.bd).length, before, "the website is not asked for one");
-    // A save keeps the picks in their order and leaves the main category as sent; the listing's profession is the first pick's top
+    // A save keeps the picks in their order and keeps no main category; the listing's profession is the first pick's top
     let r = (await call("POST", "/profile/save", fOff.token, { body: { ...cur.body, category_top: "p39", categories: ["s327", "s275"] }, version: cur.version, directory: true })).body;
     assertEquals(r.ok, true, JSON.stringify(r));
-    assertEquals(await savedOf(fOff), { t: "p39", c: ["s327", "s275"] }, "the picks are not reordered");
+    assertEquals(await savedOf(fOff), { t: "", c: ["s327", "s275"] }, "the picks are not reordered, and no main category is kept");
     const put = await listingPut(fOff);
     assert(put, "the worker updated the listing");
     assertEquals([put.profession_id, put.services], ["40", "327,275"], "the first pick's top and the picks in their order, as before step 128");
-    // A main category with no picks is not sent as the profession
+    // A main category chosen while the switch was on, then no picks: it is not sent as the profession, and the save drops it
+    await pool.query("update member_profiles set body = body || '{\"category_top\": \"p39\"}' where person_id = $1 and side = 'freelancer'", [fOff.id]);
     cur = (await call("GET", "/profile", fOff.token)).body;
-    assertEquals(cur.body.category_top, "p39", "left as saved");
+    assertEquals(cur.body.category_top, "p39", "shown as stored; the older picker does not show it");
     r = (await call("POST", "/profile/save", fOff.token, { body: { ...cur.body, categories: [], city: "Boise" }, version: cur.version, directory: true })).body;
     assertEquals(r.ok, true, JSON.stringify(r));
     const put2 = await listingPut(fOff);
     assert(put2, "the save is sent");
     assert(!("profession_id" in put2), "no profession from a main category the member cannot see: " + JSON.stringify(put2));
+    assertEquals(await savedOf(fOff), { t: "", c: [] });
   } finally {
     await restore();
     await pool.query("update settings set value = $1 where key = 'bd.push_categories'", [pushWas ?? "false"]);

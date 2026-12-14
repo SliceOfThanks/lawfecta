@@ -4380,9 +4380,11 @@ async function listingNow(ctx: Ctx, bdMemberId: number, map: BdMap, side = "", w
     out.categories = cats;
     // Step 128 (AI review 94): with the switch skills_layout on, the listing's profession as a main category, so a
     // profession changed on the website comes into DELA like its categories ("" when it is not a valid main category)
+    // When DELA's list cannot be read the box is left out, so a short failure never looks like a change on the website
     if (withTop) {
       const pid = String((m.data as Record<string, unknown>).profession_id ?? "").trim();
-      out.category_top = /^[0-9]{1,9}$/.test(pid) && (await categoryTops(ctx)).tops.has("p" + pid) ? "p" + pid : "";
+      const c = await categoryTops(ctx);
+      if (c.ok) out.category_top = /^[0-9]{1,9}$/.test(pid) && c.tops.has("p" + pid) ? "p" + pid : "";
     }
   }
   return out;
@@ -4421,7 +4423,8 @@ async function listingPull(ctx: Ctx, s: Awaited<ReturnType<typeof memberSide>>, 
     // Step 128: nor does a listing with no valid main category empty the one chosen in DELA
     if (k === "category_top" && !now[k]) continue;
     // Never matched before: only an empty box is filled. Matched before: a box the website changed since is taken.
-    const matched = !!snap && (k === "categories" ? Array.isArray(snap[k]) : k === "category_top" ? typeof snap[k] === "string" : true);
+    // (a main category remembered as "" is not a match: the listing had none that DELA knows)
+    const matched = !!snap && (k === "categories" ? Array.isArray(snap[k]) : k === "category_top" ? typeof snap[k] === "string" && snap[k] !== "" : true);
     if (k === "categories" && !matched) {
       // Categories never matched before: the page's categories are added to the form's, so neither place loses one
       const max = Number(await setting(ctx, "profile.categories_max", "25")) || 25;
@@ -4679,10 +4682,15 @@ async function profileSave(ctx: Ctx) {
   if (body.avatar && !(await avatarSet(ctx)).files.includes(body.avatar)) body.avatar = "";
   body.categories = s.side === "freelancer" && body.categories.length ? (await rpc<string[]>(ctx, "dela_categories_clean", { p_keys: body.categories })) ?? [] : [];
   // Step 128: the freelancer's main category, and the picks under it first, so the listing's profession_id (taken from
-  // the first pick) is the main category. With the switch off the picks keep their order and the main category is
-  // not changed (the older picker sends back what it was given).
-  if (s.side === "freelancer") {
-    if ((body.category_top || body.categories.length) && await skillsLayoutOn(ctx, s.person_id)) Object.assign(body, mainCategory(await categoryTops(ctx), body.category_top, body.categories));
+  // the first pick) is the main category. With the switch off the picks keep their order and no main category is kept,
+  // as before step 128 (the switch on again fills it from the first pick or the listing).
+  if (s.side === "freelancer" && await skillsLayoutOn(ctx, s.person_id)) {
+    if (body.category_top || body.categories.length) {
+      const c = await categoryTops(ctx);
+      // DELA's list could not be read: the main category saved before is kept, never one only the request names
+      if (!c.ok) body.category_top = normalizeProfile((await rpc<Record<string, any>>(ctx, "dela_profile_get", { p_person: s.person_id, p_side: s.side }).catch(() => null))?.body).category_top;
+      Object.assign(body, mainCategory(c, body.category_top, body.categories));
+    }
   } else body.category_top = "";
   const imgMax = Number(await setting(ctx, "profile.images_max", "6")) || 6;
   if (richImages(body.summary, body.experience, body.education).length > imgMax) return json(ctx, { ok: false, reason: "too_many_images", max: imgMax });
