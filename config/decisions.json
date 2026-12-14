@@ -2364,6 +2364,15 @@
           "status": "R",
           "source": "Claude 2026-12-13 (step 126 brief), waiting for Stacey",
           "note": "A longer text is cut to this length when it is typed or when Dela AI draws the chart."
+        },
+        {
+          "key": "library.heading_max_steps",
+          "label": "Most documents under one Library heading",
+          "value": 50,
+          "unit": "documents",
+          "status": "O",
+          "source": "Claude 2026-12-14 (step 127 brief, acceleration mode)",
+          "note": "A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved."
         }
       ]
     },
@@ -2634,6 +2643,11 @@
       "key": "library_areas",
       "label": "The new Library: browse by area and status, one search, Library areas (step 109a)",
       "gate": "Stacey reviews it on the test site (step 109a)"
+    },
+    {
+      "key": "library_headings",
+      "label": "Headings in the Library: group documents into one ordered process (step 127)",
+      "gate": "Stacey reviews it on the site (step 127)"
     },
     {
       "key": "library_sources",
