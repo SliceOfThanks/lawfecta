@@ -1,4 +1,4 @@
-// Browser test of step 112 (docs/briefs/step-112-library-headings.md): headings in the Library.
+// Browser test of step 127 (docs/briefs/step-127-library-headings.md): headings in the Library.
 // Switch off: the list looks as before. Switch on: "Select" and "New heading" for editors, a new heading made from the
 // panel, playbooks chosen with checkboxes and added in on-screen order, numbered steps, "Move up" and "Move to" from a
 // row's handle (keyboard path), drag and drop between rows and onto "Not under a heading", heading options (rename,
@@ -53,7 +53,7 @@ const steps = (page, hid) => page.evaluate((hid) => [].map.call(document.querySe
   (r) => ((r.querySelector(".lib2-num") || {}).textContent || "-") + " " + r.querySelector(".lib2-title").textContent), hid);
 const loose = (page) => page.evaluate(() => [].map.call(document.querySelector(".dela-host").shadowRoot.querySelectorAll(".lib2-loose .lib2-title"), (x) => x.textContent));
 const saved = async (hid) => (await sql(`select coalesce(string_agg(p.title, '|' order by i.position), '') t from library_heading_items i join playbooks p on p.id = i.playbook_id where i.heading_id = '${hid}'`))[0].t;
-const ATT = 4630, ED = 4631, RD = 4632;
+const ATT = 4640, ED = 4641, RD = 4642;
 const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle: "INT", roles: ["Attorney"], steps: [{ text: "Open the database." }], purpose: "Keep it consistent." }).replace(/'/g, "''");
 
 (async () => {

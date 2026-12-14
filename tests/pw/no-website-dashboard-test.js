@@ -22,7 +22,7 @@ async function run(label, head) {
   await page.route(SITE + "/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     seen.push(path);
-    const body = path === "/dela" ? "<h1>DELA</h1>"
+    const body = path === "/dela" ? "<h1>Dela AI</h1>"
       : path.toLowerCase().startsWith("/account") ? "<h1>Website page " + path + "</h1>"
       : "<p>You are logged in. <a id='dash' href='/account/home'>Go to your dashboard</a> <a id='bare' href='/account/'>Account</a>" +
         " <a id='abs' href='" + SITE + "/Account/Home?x=1'>Home</a> <a id='up' href='/account/upgrade'>Upgrade</a>" +
@@ -33,7 +33,7 @@ async function run(label, head) {
   for (const p of ["/account/home", "/account/home/", "/account", "/ACCOUNT/HOME?tab=1"]) {
     await page.goto(SITE + p);
     await page.waitForURL(SITE + "/dela");
-    check((await page.textContent("h1")) === "DELA", label + ": opening " + p + " lands on /dela");
+    check((await page.textContent("h1")) === "Dela AI", label + ": opening " + p + " lands on /dela");
   }
   await page.goto(SITE + "/login");
   await page.goto(SITE + "/account/home");
@@ -97,12 +97,12 @@ async function upgradePage(label, head) {
   check(await page.evaluate(() => getComputedStyle(document.body).visibility) === "visible", label + ": the page is shown");
   const w = await page.evaluate(() => [document.getElementById("content").getBoundingClientRect().width, document.querySelector(".row").getBoundingClientRect().width]);
   check(Math.abs(w[0] - w[1]) < 2, label + ": the upgrade box fills the width (" + w.join(" of ") + ")");
-  check((await page.getAttribute("#dela-back a", "href")) === "/dela", label + ": a Back to DELA link is above the upgrade box");
+  check((await page.getAttribute("#dela-back a", "href")) === "/dela", label + ": a Back to Dela AI link is above the upgrade box");
   await page.click("text=Pro");
   await page.click("#go");
   await page.waitForSelector("text=Checkout for plan");
   check(posts.length === 1 && posts[0] === "/account/upgrade plan=8", label + ": Continue with Upgrade sends the chosen plan to the website (" + posts.join(", ") + ")");
-  check(page.url() === SITE + "/account/upgrade", label + ": and the member stays on the website's upgrade step, not sent to DELA");
+  check(page.url() === SITE + "/account/upgrade", label + ": and the member stays on the website's upgrade step, not sent to Dela AI");
 
   await page.goto(SITE + "/account/favorite-members");
   await page.waitForSelector("h1");

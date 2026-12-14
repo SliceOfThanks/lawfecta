@@ -98,16 +98,16 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     // ---------- At "Lawfecta Team": a test account gets the path, another attorney does not ----------
     s = await open(browser, B, "&tab=home"); p = s.page;
     t = await waitFor(p, "Complete your profile");
-    ok(!t.includes("Tell DELA about your firm") && (await dela(p).locator("#home-start").count()) === 0, "with the switch at the Team, an attorney who is not a test account sees Home as before");
+    ok(!t.includes("Tell Dela AI about your firm") && (await dela(p).locator("#home-start").count()) === 0, "with the switch at the Team, an attorney who is not a test account sees Home as before");
     await p.goto(`${BASE}/page/DELA-App?uid=${B}&plan=&tab=start`);
     t = await text(p);
-    ok(!t.includes("Tell DELA about your firm"), "and the address of the path shows nothing of it");
+    ok(!t.includes("Tell Dela AI about your firm"), "and the address of the path shows nothing of it");
     await s.ctx.close();
 
     // ---------- Screen 1: the test account lands on "Get started" ----------
     s = await open(browser, A, "&tab=home"); p = s.page;
-    t = await waitFor(p, "Tell DELA about your firm");
-    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What DELA sets up for you") && t.includes("Your bar license is checked later: before you post a gig, write to a freelancer or book a call."), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
+    t = await waitFor(p, "Tell Dela AI about your firm");
+    ok(t.includes("Get started") && t.includes("Step 1 of 5") && t.includes("What Dela AI sets up for you") && t.includes("Your bar license is checked later: before you post a gig, write to a freelancer or book a call."), "a new attorney lands on \"Get started\", screen 1 of 5, and is told the license comes later");
     ok((await val(p, "#st-first")) === "Member" && (await val(p, "#st-last")) === String(A), "the name comes from the account");
     const names = await sr(p, "return [...r.querySelectorAll('#st-steps button')].map((b) => b.getAttribute('aria-label'))");
     ok(names.length === 5 && names[1].includes("Your practice") && names[2].includes("What does your firm run on?") && names[3].includes("What would you like off your desk?") && names[4].includes("Your first document is ready"), "the five screens are named as planned: " + names.join(" | "));
@@ -124,12 +124,12 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     ok((await focusId(p)) === "st-h" && t.includes("Your practice"), "after the draft the attorney is on screen 2, with the keyboard on its title");
 
     // ---------- Screen 2: the practice, as tags; the firm size as buttons ----------
-    ok((await tags(p, "st-areas")).join() === "Family law" && (await tags(p, "st-juris")).join() === "TX,Federal courts", "practice areas and states are tags DELA filled in, only from DELA's lists");
-    ok((await pressed(p, "#st-size-2-5")) === "true" && (await val(p, "#st-headline")) === "Family law for Texas parents", "the firm size DELA read is chosen, and the one line is written");
-    ok((await text(p)).includes("Which counties do you practice in?"), "DELA says what it could not tell");
+    ok((await tags(p, "st-areas")).join() === "Family law" && (await tags(p, "st-juris")).join() === "TX,Federal courts", "practice areas and states are tags Dela AI filled in, only from Dela AI's lists");
+    ok((await pressed(p, "#st-size-2-5")) === "true" && (await val(p, "#st-headline")) === "Family law for Texas parents", "the firm size Dela AI read is chosen, and the one line is written");
+    ok((await text(p)).includes("Which counties do you practice in?"), "Dela AI says what it could not tell");
     await saved(p);
     let row = (await sql(`select body from member_profiles where person_id = ${person(A)} and side = 'attorney'`))[0].body;
-    ok(row.firm_name === "Rivera Family Law" && row.city === "Austin" && row.state === "TX" && row.first_name === "Member", "the firm name, city and state DELA read are saved on the profile: " + JSON.stringify(row).slice(0, 200));
+    ok(row.firm_name === "Rivera Family Law" && row.city === "Austin" && row.state === "TX" && row.first_name === "Member", "the firm name, city and state Dela AI read are saved on the profile: " + JSON.stringify(row).slice(0, 200));
     await dela(p).locator("#st-areas-add").selectOption("Immigration");
     await dela(p).getByRole("button", { name: "Remove Federal courts" }).click();
     await dela(p).locator("#st-size-6-20").click();
@@ -143,13 +143,13 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     // ---------- Screen 3: what the firm runs on ----------
     await dela(p).locator("#st-next").click();
     t = await waitFor(p, "Step 3 of 5");
-    ok((await tags(p, "st-tools-chosen")).join() === "Clio,LawPay" && (await pressed(p, "[data-tool='Clio']")) === "true" && t.includes("DELA also saw CaseTool Pro"), "the tools DELA found are chosen; one not in the catalog is named with a way to add it");
+    ok((await tags(p, "st-tools-chosen")).join() === "Clio,LawPay" && (await pressed(p, "[data-tool='Clio']")) === "true" && t.includes("Dela AI also saw CaseTool Pro"), "the tools Dela AI found are chosen; one not in the catalog is named with a way to add it");
     await dela(p).locator("#st-tool-q").fill("docus");
     ok((await sr(p, "return [...r.querySelectorAll('[data-tool]')].map((b) => b.dataset.tool)")).join() === "DocuSign", "the search box narrows the list");
     await dela(p).locator("[data-tool='DocuSign']").click();
     ok((await pressed(p, "[data-tool='DocuSign']")) === "true" && (await tags(p, "st-tools-chosen")).includes("DocuSign") && (await focusId(p)) === "", "a tap adds a tool");
     await dela(p).locator("#st-tool-q").fill("zzz");
-    ok((await text(p)).includes("No tool in DELA's list has that name."), "a name not in the list says to paste its website");
+    ok((await text(p)).includes("No tool in Dela AI's list has that name."), "a name not in the list says to paste its website");
     await dela(p).locator("#st-tool-q").fill("");
     await dela(p).locator("#st-tool-url").fill("http://www.casetool.example");
     await dela(p).locator("#st-tool-add").click();
@@ -167,7 +167,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     await dela(p).locator("#st-tool-add").click();
     await p.waitForFunction(() => document.querySelector(".dela-host").shadowRoot.querySelector("#st-tool-status").textContent.includes("CaseTool Pro added."));
     const chosen1 = (await tags(p, "st-tools-chosen")).join();
-    ok(chosen1 === "Clio,LawPay,DocuSign,CaseTool Pro" && !(await text(p)).includes("DELA also saw"), "the pasted product is added by its website and name: " + chosen1);
+    ok(chosen1 === "Clio,LawPay,DocuSign,CaseTool Pro" && !(await text(p)).includes("Dela AI also saw"), "the pasted product is added by its website and name: " + chosen1);
     await dela(p).getByRole("button", { name: "Remove LawPay" }).click();
     ok((await pressed(p, "[data-tool='LawPay']")) === "false" && (await focusId(p)) === "st-tool-q", "a tool is removed with its own button; the keyboard goes to the search box");
     await saved(p);
@@ -179,7 +179,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     t = await waitFor(p, "Step 3 of 5");
     ok(t.includes("What does your firm run on?"), "leaving at screen 3 and coming back opens screen 3");
     // The firm's list is saved on Continue; until then the taps are kept on the profile, and a pasted one is named again
-    ok((await tags(p, "st-tools-chosen")).join() === "Clio,DocuSign" && t.includes("DELA also saw CaseTool Pro"), "the taps were kept; the pasted tool is named again with a way to add it: " + (await tags(p, "st-tools-chosen")).join());
+    ok((await tags(p, "st-tools-chosen")).join() === "Clio,DocuSign" && t.includes("Dela AI also saw CaseTool Pro"), "the taps were kept; the pasted tool is named again with a way to add it: " + (await tags(p, "st-tools-chosen")).join());
     await dela(p).locator("[data-tool='LawPay']").click();
     await dela(p).locator("#st-tool-url").fill("https://www.casetool.example");
     await dela(p).locator("#st-tool-name").fill("CaseTool Pro");
@@ -195,7 +195,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
 
     // ---------- Screen 4: one task off the desk ----------
     const cards = await sr(p, "return [...r.querySelectorAll('#st-tasks .dw-start')].map((b) => b.querySelector('b').textContent)");
-    ok(cards.length === 3 && t.includes("Free: this first document does not use your monthly DELA actions."), "three tasks for this practice, and the first document is free: " + cards.join(" | "));
+    ok(cards.length === 3 && t.includes("Free: this first document does not use your monthly Dela AI actions."), "three tasks for this practice, and the first document is free: " + cards.join(" | "));
     await dela(p).locator("#st-next").click();
     ok((await sr(p, "return r.querySelector('#st-doc-status').textContent")).includes("Pick one of the three tasks"), "\"Write my first document\" without a task says what to do");
     await dela(p).locator("#st-task-1").click();
@@ -207,7 +207,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     ok(t.includes("Your first document is ready") && t.includes("A draft in your Library.") && t.includes("Open it") && t.includes("Find someone to do this") && t.includes("Do this later"), "the first document is ready, with its three buttons: " + t.slice(t.indexOf("Step 5"), t.indexOf("Step 5") + 600).replace(/\n/g, " | "));
     ok(t.includes("Checked before you post a gig, write to a freelancer or book a call.") && t.includes("Firm basics") && t.includes("Firm details for paid work") && t.includes("Asked at your first agreement.") && t.includes("CaseTool Pro"), "the license is not asked here; the firm's tools are listed");
     row = (await sql(`select sp.doc_id is not null d, pb.title, (select count(*)::int from quota_reservations q where q.person_id = ${person(A)}) q from start_progress sp join playbooks pb on pb.id = sp.doc_id where sp.person_id = ${person(A)} and sp.side = 'attorney'`))[0];
-    ok(row.d && t.includes(row.title) && row.q === 0, "the document is in the Library, and no DELA action was used: " + JSON.stringify(row));
+    ok(row.d && t.includes(row.title) && row.q === 0, "the document is in the Library, and no Dela AI action was used: " + JSON.stringify(row));
     await axe(p, "the attorney's screen 5");
     await p.screenshot({ path: path.join(SHOTS, "96b-5-first-document.png"), fullPage: true });
     // "Find someone to do this" opens the document with Delegate
@@ -323,10 +323,10 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
 
     // ---------- An attorney whose profile is complete is offered it from Home; a skipped screen is named ----------
     s = await open(browser, OLD, "&tab=home"); p = s.page;
-    t = await waitFor(p, "Set up your firm with DELA", 10000);
-    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let DELA set up my firm"), "Home offers the path once, as a card, and does not open it by itself");
+    t = await waitFor(p, "Set up your firm with Dela AI", 10000);
+    ok((await dela(p).locator("#start").count()) === 0 && t.includes("Let Dela AI set up my firm"), "Home offers the path once, as a card, and does not open it by itself");
     await dela(p).locator("#home-start").click();
-    await waitFor(p, "Tell DELA about your firm");
+    await waitFor(p, "Tell Dela AI about your firm");
     ok((await val(p, "#st-firm")) === "Older Law", "what the profile already has is kept");
     await dela(p).locator("#st-skip-draft").click();
     await waitFor(p, "Step 2 of 5");
@@ -357,7 +357,7 @@ const gigFor = async (bd, title, req) => (await sql(`insert into gigs (org_id, c
     // ---------- A freelancer never gets the attorney's path ----------
     s = await open(browser, FLX, "&tab=start"); p = s.page;
     t = await text(p);
-    ok(!t.includes("What does your firm run on?") && !t.includes("Tell DELA about your firm"), "a freelancer does not get the attorney's screens");
+    ok(!t.includes("What does your firm run on?") && !t.includes("Tell Dela AI about your firm"), "a freelancer does not get the attorney's screens");
     await s.ctx.close();
 
     // ---------- The counts in the admin area ----------

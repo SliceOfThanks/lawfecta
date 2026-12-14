@@ -7,7 +7,7 @@ kind: article
 switch: playbook_library
 screen: library
 sort: 4
-summary: The Library holds your firm's processes as Policies, Workflows, SOPs and Playbooks. Approved documents become gigs, team work and training for DELA.
+summary: The Library holds your firm's processes as Policies, Workflows, SOPs and Playbooks. Approved documents become gigs, team work and training for Dela AI.
 ---
 ## What this guide covers
 What the Library is, the four document types and when to use each, and how the Library page is laid out.
@@ -38,7 +38,7 @@ Your repeat work is written down as approved documents, ready to delegate.
 - Your plan sets how many documents you can keep; archived and deleted ones do not count. See [Plans and limits](help:plans-and-limits).
 
 ## Rules and common mistakes
-- Never put sensitive data in a document (see [What never goes in DELA](help:sensitive-data)). DELA removes Social Security and ID numbers on every save.
+- Never put sensitive data in a document (see [What never goes in Dela AI](help:sensitive-data)). Dela AI removes Social Security and ID numbers on every save.
 
 ## If something goes wrong
 - **You cannot create a document:** you may have reached your plan's document limit. Archive one you no longer need, or upgrade.

@@ -1,4 +1,4 @@
-// Step 112: headings in the Library (docs/briefs/step-112-library-headings.md). Pure helpers for the server; the
+// Step 127: headings in the Library (docs/briefs/step-127-library-headings.md). Pure helpers for the server; the
 // database (migration 0241) checks every change: who may make it, the firm, the order and the last change time.
 
 // A heading's name as a request sends it: trimmed, inner runs of spaces made one. The database refuses an empty name

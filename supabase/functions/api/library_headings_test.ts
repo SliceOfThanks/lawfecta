@@ -1,4 +1,4 @@
-// Step 112: headings in the Library (docs/briefs/step-112-library-headings.md). GET /library with the switch
+// Step 127: headings in the Library (docs/briefs/step-127-library-headings.md). GET /library with the switch
 // library_headings on and off, POST /library/headings, /library/headings/items, /library/headings/take-out,
 // /library/headings/order and /library/headings/remove.
 // Run: deno test -A supabase/functions/api/library_headings_test.ts   (after tools/dbtest.sh)

@@ -126,14 +126,14 @@ Deno.test("the review: only when clicked, checked in code, one per approved vers
   assertEquals(r.ok, true, JSON.stringify(r));
   review = r.review.id;
   const sent = prompts.find((p) => p.includes("find specific groups of steps"))!;
-  assert(sent.includes("5. Decide whether the matter needs a second attorney. [attorney_decides]") && sent.includes("- Clio (the firm already uses it)") && !sent.includes("Zapier"), "the tools DELA may name");
+  assert(sent.includes("5. Decide whether the matter needs a second attorney. [attorney_decides]") && sent.includes("- Clio (the firm already uses it)") && !sent.includes("Zapier"), "the tools Dela AI may name");
   const recs = r.review.recommendations;
   assertEquals(recs.map((x: any) => [x.id, x.kind, x.steps, x.hours_month]), [["r1", "delegate", [1, 2, 3], 3.5], ["r2", "automate", [3], 1.5], ["r3", "delegate", [4], 1.5]]);
   assertEquals([r.review.time.estimated, recs[1].tool, recs[1].in_firm, recs[1].partner], [false, "Clio", true, false]);
   assertEquals((await call("POST", "/automate/review", att.token, { playbook_id: pb })).body.duplicate, true);
   assertEquals(aiCalls, 1, "one review per approved version, never charged twice");
   const est = (await call("POST", "/automate/review", att.token, { playbook_id: pb, frequency: "", minutes: null })).body;
-  assertEquals([est.review.time.estimated, est.review.time.frequency, est.review.time.minutes, est.review.recommendations[0].hours_month], [true, "weekly", 90, 2.5], "empty boxes: DELA's estimate");
+  assertEquals([est.review.time.estimated, est.review.time.frequency, est.review.time.minutes, est.review.recommendations[0].hours_month], [true, "weekly", 90, 2.5], "empty boxes: Dela AI's estimate");
   assertEquals((await call("POST", "/automate/dismiss", att.token, { playbook_id: pb })).body.ok, true);
   assertEquals((await call("GET", "/automate?playbook=" + pb, att.token)).body.dismissed, true);
   assertEquals((await call("GET", "/automate?playbook=" + pb, mgr.token)).body.dismissed, false, "dismissing is per person");

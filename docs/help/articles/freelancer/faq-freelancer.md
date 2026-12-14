@@ -23,13 +23,13 @@ Find the answer in seconds.
 3. **Do I need a paid plan?** Only to accept a job. See [Start free, subscribe when hired](help:free-until-hired).
 4. **Why is my payout waiting?** See [Why a payout is waiting](help:payout-holds).
 5. **Why was text removed from my profile?** See [Why contact details are removed](help:contact-details-rule).
-6. **My work did not pass DELA's check.** Read each point, fix it and submit again, or ask for a human review. See [Deliver work and get paid](help:deliver-a-milestone).
+6. **My work did not pass Dela AI's check.** Read each point, fix it and submit again, or ask for a human review. See [Deliver work and get paid](help:deliver-a-milestone).
 
 ## The goal
 Your question is answered, or you know which guide to read.
 
 ## Use it to full capacity
-- For anything not listed here, type your question under "Ask DELA how something works" at the top of the Help Center; it answers from these guides.
+- For anything not listed here, type your question under "Ask Dela AI how something works" at the top of the Help Center; it answers from these guides.
 
 ## Rules and common mistakes
 - If a guide does not answer it, contact the Lawfecta Team from **Help**.

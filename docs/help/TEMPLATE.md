@@ -1,6 +1,6 @@
 # Help article template
 
-Every DELA help article uses these sections, in this order. The first six are required; a check in GitHub Tests refuses an article that misses one.
+Every Dela AI help article uses these sections, in this order. The first six are required; a check in GitHub Tests refuses an article that misses one.
 
 ```
 ---
@@ -9,7 +9,7 @@ title: Post a gig
 audience: attorney               (everyone, attorney, freelancer, agency_owner, agency_member)
 plans: all                       (all, or a list such as plus, pro, business)
 switch: null                     (the feature switch key, for example agency_bench; null if always on)
-screen: projects                 (the DELA page this article belongs to; its "Learn more" link opens here)
+screen: projects                 (the Dela AI page this article belongs to; its "Learn more" link opens here)
 last_checked: 2026-11-29 release 1b52cbc
 ---
 

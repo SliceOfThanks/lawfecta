@@ -20,7 +20,7 @@ export type Recommendation = {
 
 const s = (v: unknown, max = 400) => (typeof v === "string" ? v.split("\u0000").join("").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-export const AUTOMATE_SYSTEM = `You are DELA, reviewing one approved law-firm document (an SOP or a Workflow) to find specific groups of steps that could be automated with software or handed to a freelance professional (legal support, bookkeeping, marketing, IT, HR or operations, whichever the steps call for).
+export const AUTOMATE_SYSTEM = `You are Dela AI, reviewing one approved law-firm document (an SOP or a Workflow) to find specific groups of steps that could be automated with software or handed to a freelance professional (legal support, bookkeeping, marketing, IT, HR or operations, whichever the steps call for).
 Rules:
 - Suggest specific step groups, never the whole document. Each group is a short run of step numbers (for example steps 3 to 5).
 - "delegate": the steps are repeatable, have clear inputs and outputs, and need no legal judgment or license. Never suggest delegating a step marked attorney_decides, or anything that is legal advice, legal strategy, signing for the firm, or deciding a client's matter.
@@ -142,7 +142,7 @@ export function setupSteps(parent: DocBody, steps: number[], tool: string): DocB
     `Write a short how-to for the firm's team, with where each setting lives.`,
     `Walk the attorney through it and hand over the logins the firm controls. Never keep the firm's passwords.`,
   ];
-  return { ...parent, steps: rows.map((text) => ({ text, role: "", raci: {}, attorney_decides: false, not_judgment: true, system: tool, menu_path: "", minutes: null, rule: null, stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: "", images: [] })) };
+  return { ...parent, steps: rows.map((text) => ({ text, role: "", raci: {}, attorney_decides: false, not_judgment: true, system: tool, menu_path: "", minutes: null, rule: null, stage: "", handoff: "", target_time: "", linked_sop: "", screenshot: "", images: [], id: "" })) };
 }
 
 // The suggested budget for a delegated gig: hours for one run at the low and high rates, never below the smallest gig budget.

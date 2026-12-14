@@ -213,7 +213,7 @@ Deno.test("setup", async () => {
   ag2 = await hire(fl2, 40000, "b");
 });
 
-Deno.test("agreement: DELA drafts version 1 from the facts; only the two parties see it; fees from settings (5% each side on every plan)", async () => {
+Deno.test("agreement: Dela AI drafts version 1 from the facts; only the two parties see it; fees from settings (5% each side on every plan)", async () => {
   const r = (await call("GET", "/agreements/get?id=" + ag, fl.token)).body;
   assertEquals(r.ok, true, JSON.stringify(r));
   assertEquals(r.current.version, 1);
@@ -344,7 +344,7 @@ Deno.test("paying: Checkout once for two clicks; Stripe's events are signed, han
   assert(refused, "the ledger is append-only");
 });
 
-Deno.test("delivery: start, submit, DELA's check scores in code, a failed check can go to a person", async () => {
+Deno.test("delivery: start, submit, Dela AI's check scores in code, a failed check can go to a person", async () => {
   const m1 = ms[0].id;
   assertEquals((await call("POST", "/milestones/start", other.token, { id: m1 })).body.reason, "not_found");
   assertEquals((await call("POST", "/milestones/start", fl.token, { id: m1 })).body.ok, true);
@@ -362,7 +362,7 @@ Deno.test("delivery: start, submit, DELA's check scores in code, a failed check 
   assertEquals([admin.stripe_account?.payout_interval, admin.stripe_account?.available_cents], ["daily", -10500]);
   assertEquals((await call("GET", "/admin/payments", fl.token)).status, 403);
   assertEquals((await call("POST", "/admin/submissions/decide", team.token, { id: failed.id, pass: true })).body.data.reason, "say_why");
-  assertEquals((await call("POST", "/admin/submissions/decide", team.token, { id: failed.id, pass: true, note: "The petition is there; DELA missed it." })).body.data.ok, true);
+  assertEquals((await call("POST", "/admin/submissions/decide", team.token, { id: failed.id, pass: true, note: "The petition is there; Dela AI missed it." })).body.data.ok, true);
   assertEquals((await one("select status from milestone_submissions where id = $1", [failed.id])).status, "with_attorney");
   ms[0].sub = failed.id;
 });

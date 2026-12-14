@@ -7,16 +7,16 @@ kind: article
 switch: member_webhooks
 screen: ""
 sort: 22
-summary: Webhooks send a signed notice to your own system when something happens in DELA, so you can connect DELA to the tools you already use.
+summary: Webhooks send a signed notice to your own system when something happens in Dela AI, so you can connect Dela AI to the tools you already use.
 ---
 ## What this guide covers
-What a webhook is, how to add one, and how DELA delivers it.
+What a webhook is, how to add one, and how Dela AI delivers it.
 
 ## What it is
-A **webhook** is an https address in your own system (or a tool like Zapier) that DELA calls when something happens, for example a new proposal or an accepted milestone. Each call is signed with a DELA-Signature header so you can check it came from DELA.
+A **webhook** is an https address in your own system (or a tool like Zapier) that Dela AI calls when something happens, for example a new proposal or an accepted milestone. Each call is signed with a DELA-Signature header so you can check it came from Dela AI.
 
 ## Why you would use it
-Connect DELA to your practice management, accounting or task tools without copying things by hand.
+Connect Dela AI to your practice management, accounting or task tools without copying things by hand.
 
 ## How to use it
 1. Open **Settings** and find **Advanced: webhooks**.
@@ -25,7 +25,7 @@ Connect DELA to your practice management, accounting or task tools without copyi
 3. Check the DELA-Signature header in your system.
 
 ## The goal
-Your other tools update themselves when things change in DELA.
+Your other tools update themselves when things change in Dela AI.
 
 ## Use it to full capacity
 - Higher plans allow more webhook addresses.
@@ -38,4 +38,4 @@ Your other tools update themselves when things change in DELA.
 - **An address paused:** fix your system, then turn the address back on in the same card.
 
 ## Related
-- [Use DELA from ChatGPT or Claude](help:dela-in-chatgpt-claude)
+- [Use Dela AI from ChatGPT or Claude](help:dela-in-chatgpt-claude)

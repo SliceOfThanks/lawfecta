@@ -1,4 +1,4 @@
--- Step 112 tests: headings in the Library (make, rename, steps in order, move between headings, take out, remove,
+-- Step 127 tests: headings in the Library (make, rename, steps in order, move between headings, take out, remove,
 -- the order of headings, who may do it, double clicks and stale pages). Run with tools/dbtest.sh.
 -- Everything runs inside a block that is rolled back at the end, so the switch and the data are as they were found.
 \set ON_ERROR_STOP 1
@@ -11,7 +11,7 @@ end $$;
 do $$
 declare
   own uuid; ed uuid; vw uuid; other uuid; org uuid; org2 uuid; r jsonb; h1 uuid; h2 uuid; t1 timestamptz; t2 timestamptz;
-  p1 uuid; p2 uuid; p3 uuid; p4 uuid; px uuid; pdel uuid; ag uuid; org3 uuid; n int;
+  p1 uuid; p2 uuid; p3 uuid; p4 uuid; p5 uuid; px uuid; pdel uuid; ag uuid; org3 uuid; n int;
 begin
   begin
     perform t_ok((select state from feature_switches where key = 'library_headings') = 'off', 'the switch starts off');
@@ -93,6 +93,7 @@ begin
     perform t_ok((r->>'changed')::boolean, 'steps added to the second heading');
     perform t_ok((select heading_id from library_heading_items where playbook_id = p3) = h2, 'a playbook sits under one heading at a time');
     perform t_ok((select count(*) from library_heading_items where heading_id = h1) = 2, 'it left the first heading');
+    perform t_ok((select string_agg(position::text, ',' order by position) from library_heading_items where heading_id = h1) = '1,2', 'the first heading''s steps are numbered again');
     perform t_ok((select updated_at from library_headings where id = h1) > t1, 'the first heading changed too, so an older page of it is refused');
     perform t_ok(dela_lib_heading_items_set(own, 'attorney', org, h1, array[p2, p1, p3], t1)->>'reason' = 'stale', 'an older page cannot pull it back by mistake');
 
@@ -112,8 +113,11 @@ begin
 
     -- ---------- The order of headings ----------
     perform t_ok(dela_lib_heading_order(own, 'attorney', org, array[h2, h1, h2])->>'reason' = 'bad_request', 'the same heading twice is refused');
+    t1 := (select updated_at from library_headings where id = h1);
     r := dela_lib_heading_order(own, 'attorney', org, array[h2, h1]);
     perform t_ok((r->>'changed')::boolean and (r->'headings'->0->>'id')::uuid = h2, 'Matter opening first now');
+    perform t_ok((select updated_at from library_headings where id = h1) = t1, 'moving headings does not refuse an open change to one of them');
+    perform t_ok((select string_agg(sort::text, ',' order by sort) from library_headings where org_id = org and removed_at is null) = '0,1', 'the headings are numbered without gaps');
     perform t_ok(not (dela_lib_heading_order(own, 'attorney', org, array[h2, h1])->>'changed')::boolean, 'the same order again saves nothing');
     perform t_ok(dela_lib_heading_order(other, 'attorney', org2, array[h1])->>'reason' = 'not_found', 'another firm''s heading cannot be ordered');
 
@@ -126,6 +130,11 @@ begin
     update playbooks set status = 'trash' where id = p3;
     perform t_ok((select jsonb_array_length(e->'items') from jsonb_array_elements(dela_lib_headings(vw, 'attorney', org)) e where (e->>'id')::uuid = h2) = 0, 'a reader does not see a trashed step');
     perform t_ok((select jsonb_array_length(e->'items') from jsonb_array_elements(dela_lib_headings(own, 'attorney', org)) e where (e->>'id')::uuid = h2) = 1, 'the administrator does');
+    -- An editor's save of what they see keeps the trashed step, so it is still there when the playbook is restored (review 2026-12-14)
+    t2 := (select updated_at from library_headings where id = h2);
+    perform t_ok(not (dela_lib_heading_items_set(ed, 'attorney', org, h2, '{}'::uuid[], t2)->>'changed')::boolean, 'an editor''s save keeps the trashed step');
+    perform t_ok(exists (select 1 from library_heading_items where heading_id = h2 and playbook_id = p3), 'it is still under its heading');
+    perform t_ok(dela_lib_heading_items_set(ed, 'attorney', org, h1, array[p1, p3], (select updated_at from library_headings where id = h1))->>'reason' = 'not_found', 'an editor cannot place a playbook from the Trash');
     update playbooks set status = 'draft' where id = p3;
 
     -- ---------- Limit ----------
@@ -133,6 +142,13 @@ begin
     t1 := (select updated_at from library_headings where id = h1);
     perform t_ok(dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p2], t1)->>'reason' = 'too_many_steps', 'more steps than the setting allows is refused');
     update settings set value = '50' where key = 'library.heading_max_steps';
+
+    -- ---------- A draft under a heading can still be deleted for good (review 2026-12-14) ----------
+    insert into playbooks (org_id, title, request_id, created_by, area_key) values (org, 'Short draft', 'lh-5', own, 'client_intake') returning id into p5;
+    perform t_ok((dela_lib_heading_items_set(own, 'attorney', org, h1, array[p1, p5], (select updated_at from library_headings where id = h1))->>'changed')::boolean, 'a draft goes under a heading');
+    perform dela_pb_draft_purge(p5);
+    perform t_ok(not exists (select 1 from playbooks where id = p5), 'the draft is deleted for good');
+    perform t_ok(not exists (select 1 from library_heading_items where playbook_id = p5), 'and it left its heading');
 
     -- ---------- Remove a heading ----------
     t2 := (select updated_at from library_headings where id = h2);

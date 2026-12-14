@@ -2,7 +2,7 @@
 slug: group-playbooks-under-a-heading
 title: Group playbooks under a heading
 audience: attorney
-wave: 9
+wave: 49
 kind: article
 switch: library_headings
 screen: library
@@ -52,7 +52,7 @@ Each process your firm runs has its own heading, its playbooks are numbered in t
 - **A heading needs a name** of up to 80 characters. The description is optional, up to 280 characters.
 - **Only editors and administrators change headings.** Viewers and commenters see the headings and the numbers, without handles or checkboxes. See [Who can see and edit your Library](help:library-roles).
 - **Removing a heading deletes nothing.** Its playbooks stay in the Library, under **Not under a heading**.
-- **Never upload sensitive data.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm's own storage. Link to them instead. See [What never goes in DELA](help:sensitive-data).
+- **Never upload sensitive data.** Social Security numbers or ITINs, government ID numbers, financial account numbers, health information, biometric data, and logins and passwords stay in your firm's own storage. Link to them instead. See [What never goes in Dela AI](help:sensitive-data).
 
 ## If something goes wrong
 - **You do not see "Select" or "New heading":** only editors and administrators of this Library have them. Ask your Library administrator to change your role.

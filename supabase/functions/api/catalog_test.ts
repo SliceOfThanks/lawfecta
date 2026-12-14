@@ -119,7 +119,7 @@ Deno.test("only the Lawfecta Team uploads; preview, confirm, replace, history", 
   assertEquals(bad.reason, "catalog_problems");
 });
 
-Deno.test("pause stops DELA recommending a tool; the AI gets the catalog only when asked about software", async () => {
+Deno.test("pause stops Dela AI recommending a tool; the AI gets the catalog only when asked about software", async () => {
   assertEquals((await call("POST", "/admin/catalog/pause", team.token, { tool_id: "clio-manage", pause: true, reason: "Checking prices" })).body.data.status, "paused");
   assertEquals((await call("POST", "/admin/catalog/pause", team.token, { tool_id: "clio-manage", pause: true })).body.data.duplicate, true);
   const active = (await rpc("dela_catalog_active", {})) as Array<Record<string, unknown>>;
