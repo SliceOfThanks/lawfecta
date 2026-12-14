@@ -23,6 +23,31 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 128 · Categories & skills on the freelancer Profile: main category, then specialties, then tasks, in folded boxes
+For: freelancers (and agency owners, in their Freelancer workspace)
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+
+Summary: The "Services & skills" section of the freelancer Profile was long and hard to follow. It now reads as clear steps: choose your main category, then the specialties in it, then the tasks in each specialty. Every box starts folded and shows at a glance what is done and what still needs doing, so the section is short and calm.
+
+What is new:
+- Your main category, and you can change it. Open Profile (https://www.lawfecta.co/dela?tab=profile) in your Freelancer workspace, then click "Services & skills" in the "Profile sections" menu on the left (it reads "Categories & skills" when your Profile page has a "Services" tab). The first box, "1. Your main category", shows one pill button for each category, such as Paralegal Services or Virtual Assistant & Admin Support. You picked one when you signed up, and now you can change it here. Why it helps: your directory listing has one top category, and this is it.
+- Specialties, then tasks. The box "2. Specialties in" your main category shows only that category's specialties. A specialty with "›" after its name has tasks. Pick one and the box "3. Tasks" opens with a group for that specialty, saying how many of its tasks you picked. Why it helps: you only see what belongs to your category, step by step, instead of one long list.
+- Search inside your category. Type a few letters in "Find a specialty or task" and click a line to add it. Picking a task this way also marks its specialty. Categories with more than 20 specialties also get "Show specialties that have..." to narrow the pills.
+- Every box folds, and marks tell you what to do. Each box starts folded and shows only its heading. A red "!" (with a pink-red border) means something in that box still needs doing; a green "✓" means it is done; no mark means it is optional or there is nothing to do yet. Under each heading, a count and a short line say what you picked, for example "Family Law" or "None picked yet". Click a heading to open the box and click it again to fold it. When you finish a step, the next box opens for you.
+- "Your picks" in one place. Open "Your picks" to see everything you picked, with how many you have used of the limit. Click "×" on a pick to remove it.
+- What you work with. "Practice areas", "Tech tools" and "Task skills (optional)" each have their own folded box under the heading "WHAT YOU WORK WITH".
+- Safe changes. Changing your main category when you already have picks asks first on the page: "Switch to" the new category, or "Keep" the old one. Removing a specialty also removes its tasks and says so, for example "Removed Family Law and its 2 tasks." Nothing changes on your listing until you save.
+- Your listing follows your main category. When you save with "Save and update my directory listing", your listing's top category is your main category.
+- Services moved. Your services with prices are on the Profile page's "Services" tab, not in this section.
+
+Things to know:
+- You can pick up to 25 specialties and tasks in all (specialties and tasks count together). At the limit, the page says "You can pick up to 25 specialties and tasks. Remove one first." and adds nothing. You can pick up to 15 practice areas.
+- You have one main category. Picks you made before this change that sit under another category stay in "Your picks", shown with their full path, and "Your picks" shows a red "!" until you remove them or switch your main category.
+- The search only looks inside your main category. To pick from another category, switch your main category first.
+- Attorneys' Profile pages did not change.
+
+Help Center: Choose your main category, specialties and tasks (https://www.lawfecta.co/dela?tab=help)
+
 ## 2026-12-14 · Version step 126 (workflow links) · Workflow links: what starts a workflow and what comes next
 For: attorneys (and agency owners who keep a Library)
 Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
