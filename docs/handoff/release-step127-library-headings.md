@@ -1,4 +1,4 @@
-# Release hand-off: headings in the Library, version RELEASE_SHA
+# Release hand-off: headings in the Library, version 8baffcba
 
 Written 2026-12-14. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
@@ -7,7 +7,7 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: headings in the Library (step 127): group playbooks into one ordered process
-- Version: RELEASE_SHA
+- Version: 8baffcba
 - Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now
 - For: attorneys, and agencies that hire freelancers (they use the same Library). Freelancer libraries do not have headings.
 - Switch: library_headings ("Headings in the Library: group documents into one ordered process (step 127)"), on for the Lawfecta Team and the test accounts. The new article shows in Dela AI's Help Center only for people the switch reaches. In the outside knowledge base, publish it when Stacey opens the switch to every attorney, or now as a draft.

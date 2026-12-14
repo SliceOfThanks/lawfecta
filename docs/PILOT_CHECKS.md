@@ -505,7 +505,7 @@ How to read the "State" column:
 | 126-5 | "⤓ Download picture" gives a clear PNG that pastes well into an email or a slide | Stacey downloads one and pastes it into an email | Not yet | |
 | 126-6 | On a member's own OpenAI or Anthropic key, drawing and chat changes use no Dela AI actions | A member with their own key draws a chart; the meter does not move | Not yet | Needs a real key; cannot be in the check file |
 
-## Step 127: headings in the Library (released 2026-12-14, RELEASE_SHA; on for the Lawfecta Team and the test accounts)
+## Step 127: headings in the Library (released 2026-12-14, 8baffcba; on for the Lawfecta Team and the test accounts)
 
 | # | What must be seen working | How we will know | State | Notes |
 |---|---|---|---|---|

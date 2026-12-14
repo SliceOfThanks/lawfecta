@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version RELEASE_SHA · Headings in the Library: group playbooks into one process, in order
+## 2026-12-14 · Version 8baffcba · Headings in the Library: group playbooks into one process, in order
 For: attorneys, and agencies that hire freelancers (they use the same Library)
 Where: Live (www.lawfecta.co), for the Lawfecta Team and the test accounts only for now (switch library_headings). Other members get it when the switch is opened to them.
 
