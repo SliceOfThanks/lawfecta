@@ -1,7 +1,7 @@
 # Feature brief: Articles and Promotions in the profile menu
 
 Step: 112c   Spec references: step 112b (docs/briefs/step-112b-promotion-editor.md)
-Status: approved to build (Stacey 2026-12-14 approved the plan after seeing the mock-up docs/images/mockups/step-112b-4-proposal-promotions-in-the-menu.png)
+Status: approved to build (Stacey 2026-12-14 approved the plan after seeing the mock-up https://github.com/SliceOfThanks/lawfecta/blob/4761b2ef577f9a1940717c1d16dbe29fc31258cf/docs/images/mockups/step-112b-4-proposal-promotions-in-the-menu.png)
 
 ## Who
 Freelancers and agencies, every plan. Attorneys do not get these items.

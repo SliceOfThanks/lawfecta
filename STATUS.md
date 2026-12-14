@@ -37,7 +37,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 
 ## Step 112c, 2026-12-14: "Articles" and "Promotions" in Profile sections, BUILT AND TESTED, release in progress (branch claude/cool-brown-xl1x9t)
-- Stacey 2026-12-14 could not find the promotions card at the bottom of the Profile page; she approved the plan after the mock-up docs/images/mockups/step-112b-4-proposal-promotions-in-the-menu.png.
+- Stacey 2026-12-14 could not find the promotions card at the bottom of the Profile page; she approved the plan after the mock-up https://github.com/SliceOfThanks/lawfecta/blob/4761b2ef577f9a1940717c1d16dbe29fc31258cf/docs/images/mockups/step-112b-4-proposal-promotions-in-the-menu.png.
 - app/dela-app.js: Profile sections ends with "Articles" (articles card on) and "Promotions" (fl_promotions on), freelancer side only; a click scrolls to the card and focuses its heading. No server change, no new switch.
 - Help: add-a-promotion step 1 (wave 65, migration 0525_help_profile_menu_links.sql; the article left wave 30, so 0336 no longer carries it). Brief docs/briefs/step-112c-profile-menu-links.md, hand-off docs/handoff/release-step112c-profile-menu-links.md. The step 112b check file now uses the menu item.
 
