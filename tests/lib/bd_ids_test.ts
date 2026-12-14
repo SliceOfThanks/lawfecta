@@ -13,7 +13,9 @@ Deno.test("each call gives a block that no other call gives, and the blocks neve
 });
 
 Deno.test("the test range is clear of real website members and of the SQL tests' people", async () => {
-  assert(FIRST > 100_000_000, "real website members have small numbers, such as 2396 to 2399");
+  assert(FIRST >= 100_000_000, "real website members have small numbers, such as 2396 to 2399, and the SQL tests stay below 100_000_000");
+  assert(String(LAST - 1).length <= 9, "Dela AI accepts website member numbers of at most 9 digits");
+  assert(998000113 < FIRST || 998000113 >= LAST, "supabase/tests/one_profile_test.sql uses 998000113");
   // The SQL tests in supabase/tests run first on the same database; none of their people sits in a block
   const b = await memberBlock();
   const r = (await pool.query("select count(*)::int n from people where bd_member_id between $1 and $2", [b, b + BLOCK_SIZE - 1])).rows[0];

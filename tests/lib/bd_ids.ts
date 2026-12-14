@@ -9,13 +9,14 @@
 //   const BD = await memberBlock();      // BD .. BD + BLOCK_SIZE - 1 belong to this file alone
 //   const bd = BD + n;                   // a second kind of number in the same file: BD + 10_000 + n, and so on
 //
-// The numbers start at 1_000_000_000: far above real website members (a few thousand, such as 2396 to 2399) and above
-// the numbers the SQL tests in supabase/tests use (all below 1_000_000_000).
+// The numbers run from 200_000_000 to 899_999_999: far above real website members (a few thousand, such as 2396 to
+// 2399), clear of the numbers the SQL tests in supabase/tests use (below 100_000_000, and 998000113), and never more
+// than 9 digits, the most Dela AI accepts as a website member number (app.ts checks /^[0-9]{1,9}$/).
 import { pool } from "./pg_rpc.ts";
 
-export const FIRST = 1_000_000_000;
+export const FIRST = 200_000_000;
 export const BLOCK_SIZE = 100_000;
-export const LAST = 2_000_000_000; // the blocks stay below this; the column is a bigint, the limit only keeps the range known
+export const LAST = 900_000_000; // the blocks stay below this, so every number has 9 digits
 
 let seqReady: Promise<void> | null = null;
 
