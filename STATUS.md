@@ -11,6 +11,12 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-14: step 107b tools fix merged with the site's 2c50008 (merge 2a84db3); local API list 971 and the profiles, start and no-website-dashboard suites pass. Releasing on Stacey's word (2026-12-13).
 
+## Step 126b, 2026-12-14: the swimlane chart reaches the four test accounts while it is for the Lawfecta Team. RELEASING to www.lawfecta.co on top of 7a279300 (step 107b)
+- Why: Stacey's first Claude check (release record 33) stopped at step 5, because her own Attorney workspace is Free at 3 of 3 documents. She chose to rerun it as the test attorney (Attorney Pro).
+- What changed: migration 0392_swimlane_test_accounts.sql adds dela_swimlane_on (swimlane_editor's switch, and at "staff" the listed test accounts too, as the tool picker does in 0380) and dela_help_switch_on; dela_help_visible and dela_help_get use it, so the article "Draw and change a swimlane chart" shows to whoever has the editor. app.ts: swimOn calls dela_swimlane_on; /me turns switches.swimlane_editor on for them. Nothing changes for members.
+- Tests: swimlane_test.ts has a new test (test account at "staff" gets the editor, the chat and the article; an ordinary member and "off" get nothing). Local: 41 SQL, 1024 API tests passed.
+- The check file docs/tests/step-126-swimlane-claude-prompt.md now logs in as stacey+test-attorney@lawfecta.com.
+
 ## Step 112, 2026-12-10: promotions on the Profile and a Promotions tab, BUILT AND TESTED, NOT on the site (branch claude/cool-brown-xl1x9t)
 ## Step 126, 2026-12-14: Workflow links ("Starts when" with document triggers, "Finished when", "Next after this is done"). RELEASING to www.lawfecta.co after GitHub Tests pass (switch workflow_links "staff")
 - Site: code_version RELEASE_SHA, api function RELEASE_API, migrations 0440_workflow_links (switch workflow_links, off) and 0441_help_workflow_links (help wave 48, article link-workflows), health "ok", release record RELEASE_REC. GitHub Tests passed on that commit (RELEASE_RUN). It contains steps 125 and 112b (the site's 23ec8a53, merged in 32b57891). ANY LATER RELEASE FROM ANY CHAT MUST CONTAIN STEP 126.

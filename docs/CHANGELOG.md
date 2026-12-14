@@ -23,6 +23,22 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
+## 2026-12-14 · Version step 126b · Swimlane charts ready for Lawfecta's test accounts
+For: attorneys
+Where: Live (www.lawfecta.co), for the Lawfecta Team and Lawfecta's test accounts only for now.
+
+Summary: The swimlane chart on Workflow documents, released earlier today for the Lawfecta Team, now also reaches Lawfecta's own test accounts, so the team can check it as a real member would see it. Members see no change yet.
+
+What is new:
+- Lawfecta's test accounts can use the "Swimlane chart" section of a Workflow document (Library, https://www.lawfecta.co/dela?tab=library): "✦ Draw it with Dela AI", "Use my stages", "Change the chart with Dela AI" and the editor on the page, all as described in the step 126 entry.
+- The Help Center article "Draw and change a swimlane chart" shows to those accounts as well.
+
+Things to know:
+- Members do not see the chart or the article until Lawfecta opens the feature to them.
+- Nothing else changed.
+
+Help Center: "Draw and change a swimlane chart" (shown only where the chart is on).
+
 ## 2026-12-14 · Version step 107b · A smoother sign-up for new freelancers
 For: freelancers
 Where: Live (www.lawfecta.co), for every freelancer. No switch.
