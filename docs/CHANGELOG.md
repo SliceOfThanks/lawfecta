@@ -55,6 +55,33 @@ Things to know:
 
 Help Center: "Group playbooks under a heading" (new; open Help at https://www.lawfecta.co/dela?tab=help and search for the title). "Find your way around the Library" now links to it.
 
+## 2026-12-14 · Version step 126 (workflow links) · Workflow links: what starts a workflow and what comes next
+For: attorneys (and agency owners who keep a Library)
+Where: Live (www.lawfecta.co). It shows first for the Lawfecta Team, then for everyone once Stacey has checked it.
+
+Summary: Every Workflow in your Library can now point at the documents around it. You can say that a workflow starts when another document (or one stage or step of it) is finished, and pick the document to follow when it is done. The links show on both documents, so your processes read as one chain.
+
+What is new:
+- "Start and end points" has three parts. Open a Workflow in your Library (https://www.lawfecta.co/dela?tab=library) and scroll to "Start and end points", the second section under "Name and process owner". It now has "Starts when", "Finished when" and "Next after this is done". Why it helps: before, a workflow only had two typed sentences, so nothing tied it to the work before or after it.
+- "Starts when" is a list of triggers. Type what happens in the box, for example "The client signs the engagement letter." Click "+ Add a trigger" to add more: choose "Something happens" to type another sentence, or "Another document is finished" to pick a document from your Library (a Workflow, SOP, checklist, Playbook or Policy). Any one trigger starts the workflow.
+- Start at one stage or step of another document. A trigger that names a document has a box "Starts when". Leave it on "The whole document is completed", or choose one stage, step or item of that document, for example "Stage 3: Send the engagement letter". The trigger then reads "When stage 3, Send the engagement letter, of New client intake (INT-01) is done."
+- "Next after this is done" (optional). Click "+ Add the next document", type part of a title or an ID and click the document. It shows as a row with its type, title, ID and "Approved" or "Draft". Click the title to open it in a new tab. Add as many as you need. Picking one that is already there shows "That document is already under "Next after this is done"." and adds nothing.
+- A line that shows the order. When anything is linked, a line at the top of the section reads like "New client intake → Open the matter → First invoice", with this workflow in bold. Each name opens that document.
+- The links show on the other document. If you pick an SOP or a Policy as what comes next, it lists your workflow under "Related documents and links", "Comes before". A document whose trigger is this workflow lists it under "This document starts". On the workflow, rows set in other documents show under "Starts when" ("Comes after" and the title) and under "Next after this is done" ("starts when this is done"), each with "Set in" and the document where the link was made.
+- Remove a link safely. Click "✕" at the right of a trigger or a row. It turns into "Remove?". Click it again within a few seconds to remove the link. If you wait, nothing is removed.
+- Exports. Word, PDF and Markdown exports list each trigger under "Starts when" and add a line "Next after this is done:" with the documents.
+- Nothing is lost. A workflow written before this change keeps its sentence: it is now the first trigger under "Starts when".
+
+Things to know:
+- A workflow can have up to 20 triggers.
+- You can only link documents in your own firm's Library, and the search lists only documents you can open.
+- An archived or deleted document shows "No longer available". If a stage or step you chose was removed, the trigger says it no longer exists, so you can pick another.
+- Links only record the order. Finishing one workflow does not start the next one, and no one is notified.
+- A freelancer's copy of a workflow never names your firm's other documents: a trigger that names one reads "Another document of the firm is finished.", and the documents under "Next after this is done" are left out. The gig page leaves them out too, unless the firm attaches that document to the gig under "Reference documents".
+- SOPs are unchanged: they keep their "Trigger" section and "Related documents and links".
+
+Help Center: "Workflow links: what starts a workflow and what comes next" (Help, Library). It shows only while the feature is on for you.
+
 ## 2026-12-13 · Version step 126 · Swimlane charts on Workflow documents: Dela AI draws them, you change them by chat or by hand
 For: attorneys
 Where: Live (www.lawfecta.co), for the Lawfecta Team only for now. Members see it when Lawfecta opens it.
@@ -152,6 +179,7 @@ What is new:
 
 Things to know:
 - Choosing a tool from the list uses no Dela AI action.
+- When the firm's owner or a manager picks a listed tool, it is also added to the firm's tools, where Dela AI reads its help pages. The card says so.
 - For the Lawfecta Team only for now: "Find it for me" uses 1 Dela AI action when Dela AI finds the tool's help site, also when that site then does not let Dela AI read it. A search that finds nothing uses none. The line under the button says so.
 - Only the firm's owner or a manager can add a tool to the firm's tools or add its help center. Anyone can still name a tool for a playbook.
 - A card shows up to 8 tools.

@@ -53,7 +53,7 @@ import { highlightsOnly, keepImages, outsideMedia, stripMarks, TABLE_MAX_COLS, T
 import { ART_REF, WEB_REF, articleCheck, articleClean, articleFromHtml, articleHtml, articleText, plainLine, websiteWords } from "./lib/articles/marks.ts";
 import { stripImage } from "./lib/articles/strip.ts";
 import { keepUnshown, sameDoc, sectionNames, aiEdited, keepSources, blocks as docBlocks, noHelpHomePaths, placedImages, looksLikeJudgment, attorneyRoles, carryImages, imageIds, imageSize, stepsTakeImages, withoutImages, type ExportImages, type ImageFacts, changeSummary, checkDoc, classifyLegacy, codeFix, DEFAULT_ROLES, docFileName, docText, docToCsv, docToDocx, docToHtml, docToMarkdown, DOC_TYPES, PROCESS_TYPES, CHECKLIST_CEILING, ATTORNEY_ONLY, readItems, eachText, fromLegacy, gigPart, gigPrereqs, type GigPart, guessKind, guessLifecycle, isDoc, LIFECYCLE, looksHighRisk, namesToRoles, normalizeDoc, scrubClientData, scrubCredentials, scrubSensitive, SOLO_ROLES, STARTERS, SYSTEM_GROUPS, TYPE_INFO, KPI_EXAMPLES, type CheckContext, type DocBody, type DocMeta, type DocType, type RoleKind,
-  carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
+  carryPeople, docRefs, docMentions, usesOut, usesSeen, withoutMirrors, setDocLimits, peopleIn, rolesOnly, stepPoints, syncOldFields, triggersText, triggerField, gigMilestoneIdeas, gigTimingFor, stepDoers, handoffTimeRules, handoffLinks, freelancerCopy, type GigMilestoneIdea } from "./lib/documents/model.ts";
 import { normalizeSwimlane, readSwimlaneAnswer, SWIMLANE_SYSTEM, swimlanePrompt, swimOver, type SwimLimits } from "./lib/documents/swimlane.ts";
 import { fillPrompt, NEWCOMER_FILL_SYSTEM, NEWCOMER_SYSTEM, newcomerInput, readNewcomer, type NewcomerFinding } from "./lib/documents/newcomer.ts";
 import { AUDIENCES, buildPacket, INSTRUCTION_VERSION, packetDigest, readReview as readIndependent, reviewerInput, REVIEWER_SYSTEM, reviewScore, reviewStatus, scoreBand, RUBRIC_VERSION } from "./lib/documents/reviewer.ts";
@@ -2997,7 +2997,7 @@ async function docSettleRefs(ctx: Ctx, person: string, body0: DocBody, before: D
   if (dropped) notices.push("Dela AI took off a link to a document that is not in this Library, or that you cannot open.");
   if (dropped || JSON.stringify(triggers) !== JSON.stringify(body.triggers) || JSON.stringify(related_links) !== JSON.stringify(body.related_links) || JSON.stringify(steps) !== JSON.stringify(body.steps)) {
     body = normalizeDoc({ ...body, related_links, triggers, steps });
-    if (body.triggers.length) body.trigger = triggersText(body);
+    if (body.triggers.length) body[triggerField(body.type)] = triggersText(body);
     body = normalizeDoc(body);
   }
   let members: string[] | undefined;
@@ -6143,13 +6143,15 @@ async function gigStepNos(ctx: Ctx, gigId: string): Promise<number[] | null> {
 // preview: every entry, each saying whether it is shared. An address is sent only for an entry that is not a
 // Library document.
 type GigLink = { kind: string; title: string; code: string; url: string; doc: string; open: boolean; shared: boolean | null };
-function gigRelated(db: DocBody, refs: Array<Record<string, any>>, see: "all" | "titles" | "shared"): GigLink[] {
+export function gigRelated(db: DocBody, refs: Array<Record<string, any>>, see: "all" | "titles" | "shared"): GigLink[] {
   const by = new Map(refs.map((r) => [String(r.id), r]));
   return handoffLinks(db).map((l): GigLink | null => {
     if (!l.doc) return { kind: l.kind, title: l.label, code: "", url: l.url, doc: "", open: false, shared: null };
     const ref = by.get(l.doc);
     if (ref) return { kind: l.kind, title: stripMarks(String(ref.title ?? l.label)), code: String(ref.doc_id ?? ""), url: "", doc: l.doc, open: true, shared: true };
-    if (see === "shared") return null;
+    // Step 126 (AI review 83): a Workflow's links to the firm's other documents are not named to a freelancer, hired
+    // or not, unless the firm attached that document to the gig; the firm's own preview still lists them
+    if (see === "shared" || (db.type === "workflow" && see !== "all")) return null;
     return { kind: l.kind, title: l.label, code: "", url: "", doc: see === "all" ? l.doc : "", open: false, shared: false };
   }).filter((x): x is GigLink => !!x);
 }
