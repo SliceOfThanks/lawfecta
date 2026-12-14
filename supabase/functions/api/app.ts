@@ -74,6 +74,9 @@ import { entryInput, inputText, ruleInput, stateName, trainingContext } from "./
 const stateWord = (code: string) => (code === "US" || !code ? "" : stateName(code));
 
 export const VERSION = "api-0.9.0";
+// Step 132 (AI review, issue 103): the commit this server code was deployed from, read from the address it was loaded
+// from (jsDelivr, pinned to a commit). Empty when it was deployed from files (tools/deploy_function.sh).
+const OWN_COMMIT = /@([0-9a-f]{40})\//.exec(import.meta.url)?.[1] ?? "";
 
 export type Deps = {
   rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -11286,6 +11289,11 @@ async function catalogSheetJob(ctx: Ctx): Promise<{ ok: boolean; error?: string 
 
 // ---------- Worker (called every minute by cron) ----------
 
+// The server's own commit; DELA_API_COMMIT stands in for the address in tests
+function ownCommit(ctx: Ctx): string {
+  const v = ctx.deps.env("DELA_API_COMMIT");
+  return /^[0-9a-f]{40}$/.test(v) ? v : OWN_COMMIT;
+}
 async function worker(ctx: Ctx) {
   const secret = ctx.req.headers.get("x-dela-worker") ?? "";
   const ok = await rpc<boolean>(ctx, "dela_worker_ok", { p_secret: secret });
@@ -11299,6 +11307,9 @@ async function worker(ctx: Ctx) {
   await rpc(ctx, "dela_claim_trials_end", {}).catch(() => null);
   await rpc(ctx, "dela_ref_expire", {}).catch(() => null);
   await rpc(ctx, "dela_health_due", {}).catch(() => null);
+  // Step 132: the server code must contain the version the pages run; a server deployed from an older copy is reported
+  const own = ownCommit(ctx);
+  if (own) await rpc(ctx, "dela_code_server_check", { p_commit: own }).catch(() => null);
   if (await rpc<string>(ctx, "dela_setting_text", { p_key: "environment", p_default: "staging" }) === "staging") {
     await rpc(ctx, "dela_release_expire", {});
     await checkLive(ctx);
@@ -11807,7 +11818,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
         // Watched every 5 minutes by the uptime monitor. 503 when the database or the background worker is not working.
         const hh = await rpc<Record<string, any>>(ctx, "dela_health", {});
         const healthy = !!hh?.worker_ok;
-        return json(ctx, { ok: healthy, version: VERSION, environment: hh?.environment, code_version: hh?.code_version, worker_ok: hh?.worker_ok, paused: hh?.paused }, healthy ? 200 : 503);
+        return json(ctx, { ok: healthy, version: VERSION, environment: hh?.environment, code_version: hh?.code_version, api_commit: ownCommit(ctx), worker_ok: hh?.worker_ok, paused: hh?.paused }, healthy ? 200 : 503);
       }
       case "POST /bootstrap": return await bootstrapWithBase(ctx);
       case "GET /me": return await me(ctx);

@@ -131,6 +131,24 @@ class RulesTest(unittest.TestCase):
         # A line may keep the old word when it says why
         self.assertEqual(self.rules({"app/x.js": 'var t = "' + old + '"; // name-ok: the old name, shown once so people find it\n'}), [])
 
+    def test_release_order(self):
+        good = ("# Guide\n## 5. How to release to the site\n2. Pull.\n3. Check: `select dela_code_ready('<sha>')` until ok.\n"
+                "4. Then `apply_migration` with a DO block that runs `perform dela_code_migrate('<sha>', r.content);`.\n"
+                "6. Switch: `select dela_code_release('<sha>', '<note>')`. Never change `code_version` by hand.\n## 6. Local tests\n")
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": good}), [])
+        # The check after the migration (the order before issue 101), a migration step without the stop or with a plain
+        # execute (before issue 103), a hand switch
+        late = good.replace("3. Check: `select dela_code_ready('<sha>')` until ok.\n", "").replace("6. Switch:", "5. `select dela_code_ready('<sha>')`.\n6. Switch:")
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": late}), ["release-order"])
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": good.replace("perform dela_code_migrate('<sha>', r.content);", "a check")}), ["release-order"])
+        plain = good.replace("perform dela_code_migrate('<sha>', r.content);", "perform dela_code_ready_or_stop('<sha>'); execute r.content;")
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": plain}), ["release-order"])
+        hand = good.replace("Never change `code_version` by hand.", "Or `update settings set value = to_jsonb('<sha>'::text) where key = 'code_version'`.")
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": hand}), ["release-order"])
+        self.assertEqual(self.rules({"docs/SESSION_HANDOFF.md": "# Guide\n## 6. Local tests\n"}), ["release-order"])
+        # Other files may say anything
+        self.assertEqual(self.rules({"docs/other.md": hand}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

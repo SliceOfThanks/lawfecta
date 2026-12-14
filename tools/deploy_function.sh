@@ -8,8 +8,8 @@
 # Needs: the Supabase tool logged in once on this Mac (Stacey: "npx -y supabase@3.1.0 login" in Terminal).
 #        Its login is kept by the tool on this Mac. It is never written into this repository.
 #
-# It refuses to run unless this folder is exactly the commit named, the function's files are unchanged, and GitHub
-# "Tests" passed for that commit.
+# It refuses to run unless this folder is exactly the commit named, the function's files are unchanged, GitHub
+# "Tests" passed for that commit, and the commit contains the version the pages run (step 132, AI review issue 103).
 set -e
 cd "$(dirname "$0")/.."
 
@@ -30,6 +30,20 @@ if [ -n "$CHANGED" ]; then echo "The function's files differ from the commit:"; 
 
 TESTS="$(gh run list --workflow Tests --commit "$SHA" --json conclusion -q '.[0].conclusion')"
 if [ "$TESTS" != "success" ]; then echo "GitHub Tests did not pass for $SHA (result: ${TESTS:-none yet})."; exit 2; fi
+
+# The server code must contain the version the pages run now, the same rule as dela_code_release
+LIVE="$(curl -s -m 20 "https://$PROJECT.supabase.co/functions/v1/api/health" | node -e 'let s = ""; process.stdin.on("data", (d) => { s += d; }).on("end", () => { try { process.stdout.write(String(JSON.parse(s).code_version || "")); } catch { } })')"
+case "$LIVE" in
+  ????????????????????????????????????????) ;;
+  *) echo "Could not read the version the pages run from the health page (got: ${LIVE:-nothing}). Nothing was deployed."; exit 2 ;;
+esac
+if [ "$LIVE" != "$SHA" ]; then
+  COMPARE="$(gh api "repos/SliceOfThanks/lawfecta/compare/$LIVE...$SHA" --jq .status 2>/dev/null || true)"
+  if [ "$COMPARE" != "ahead" ] && [ "$COMPARE" != "identical" ]; then
+    echo "$SHA does not contain $LIVE, the version the pages run (GitHub: ${COMPARE:-no answer}). Nothing was deployed. Merge $LIVE into the branch and release the merge."
+    exit 2
+  fi
+fi
 
 echo "Releasing the function api at $SHA to project $PROJECT ..."
 npx -y "$TOOL" functions deploy api --remote="$PROJECT" --no-verify-jwt --use-api

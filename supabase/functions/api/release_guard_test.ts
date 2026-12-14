@@ -30,22 +30,24 @@ const ANSWER: Record<string, Answer> = {
   [WAS]: { status: "diverged", ahead_by: 5, behind_by: 6 },
   [SPLIT]: { status: "diverged", ahead_by: 4, behind_by: 3 },
 };
-let githubDown = false, token = "";
+let githubDown = false, githubThrows = false, token = "", apiCommit = "";
 const asked: string[] = [];
 const fakeFetch = (async (input: string | URL | Request) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   if (url.hostname !== "api.github.com") return new Response("{}", { status: 404 });
+  if (githubThrows) throw new TypeError("network down");
   if (githubDown) return new Response("down", { status: 503 });
   const m = url.pathname.match(/^\/repos\/owner\/repo\/compare\/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$/);
   if (!m) return new Response("{}", { status: 404 });
   asked.push(m[1].slice(0, 7) + "..." + m[2].slice(0, 7));
-  const a = ANSWER[m[2]];
+  // An answer for this exact pair (live...new) first, else the answer for the new commit
+  const a = ANSWER[m[1] + "..." + m[2]] ?? ANSWER[m[2]];
   if (a === undefined) return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
   if (a === "empty") return Response.json({});
   if (typeof a === "number") return new Response(JSON.stringify({ message: "no" }), { status: a });
   return Response.json({ ...a, commits: [], files: [] });
 }) as typeof fetch;
-const deps: Deps = { rpc, env: (k) => ({ DELA_WORKER_SECRET: WORKER, DELA_ORIGINS: "https://lawfecta.com", GITHUB_CODE_TOKEN: token } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
+const deps: Deps = { rpc, env: (k) => ({ DELA_WORKER_SECRET: WORKER, DELA_ORIGINS: "https://lawfecta.com", GITHUB_CODE_TOKEN: token, DELA_API_COMMIT: apiCommit } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
 const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
 const live = async () => (await one("select value #>> '{}' v from settings where key = 'code_version'")).v as string;
 // Releases and the go back are called the way a chat calls them: plain SQL
@@ -54,6 +56,11 @@ const goBack = async (c: string, note: string) => (await one("select dela_code_g
 const check = async (c: string) => (await one("select dela_code_check($1) r", [c])).r as Record<string, any>;
 const ready = async (c: string) => (await one("select dela_code_ready($1) r", [c])).r as Record<string, any>;
 const kept = async (c: string, l: string) => await one("select status, ahead_by, behind_by, problem from code_ancestry where commit = $1 and live = $2", [c, l]);
+const by = async (c: string, l: string) => (await one("select answered_by from code_ancestry where commit = $1 and live = $2", [c, l])).answered_by as string;
+const byHand = async (c: string, st: string, a: number | null, b: number | null, note: string) =>
+  (await one("select dela_code_check_by_hand($1, $2, $3, $4, $5) r", [c, st, a, b, note])).r as Record<string, any>;
+// The check gave up (a server older than step 132 does not know the job): the case a check by hand is for
+const giveUp = async (c: string) => { await check(c); await pool.query("update jobs set status = 'dead' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [c]); };
 async function work(times = 2) {
   for (let i = 0; i < times; i++) {
     await pool.query("update jobs set run_at = now() where status in ('queued', 'delayed') and kind = 'code_check'");
@@ -132,6 +139,16 @@ Deno.test("an answer counts only for the live commit it was made against: after 
   let r = await release(SAME);
   assertEquals([r.ok, r.reason], [false, "checking"], "the old answer was about LIVE, not about AHEAD");
   assertEquals(await live(), AHEAD);
+  // GitHub is asked against AHEAD, the version live now, and its answer for that pair decides (AI review, issue 103)
+  ANSWER[AHEAD + "..." + SAME] = { status: "diverged", ahead_by: 1, behind_by: 2 };
+  const before = asked.length;
+  await work();
+  const pairs = asked.slice(before);
+  assert(pairs.includes(AHEAD.slice(0, 7) + "..." + SAME.slice(0, 7)) && !pairs.includes(LIVE.slice(0, 7) + "..." + SAME.slice(0, 7)), pairs.join(", "));
+  assertEquals((await kept(SAME, AHEAD)).status, "diverged");
+  assertEquals((await release(SAME)).reason, "drops_live", "the answer about LIVE (identical) does not count");
+  delete ANSWER[AHEAD + "..." + SAME];
+  await check(SAME);
   await work();
   assertEquals((await kept(SAME, AHEAD)).status, "identical");
   r = await release(SAME);
@@ -198,6 +215,14 @@ Deno.test("GitHub busy is tried again; an answer that cannot be used is refused 
     assertEquals(job.status, "delayed", "the job waits for another try, it is not dropped");
     await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [ODD]);
   }
+  // GitHub not reachable at all (a network error): tried again, never kept as an answer (AI review, issue 103)
+  githubThrows = true;
+  await check(ODD);
+  await work(1);
+  assertEquals(await kept(ODD, AHEAD), undefined);
+  assertEquals((await one("select status from jobs where kind = 'code_check' and payload->>'commit' = $1 order by created_at desc limit 1", [ODD])).status, "delayed");
+  await pool.query("update jobs set status = 'canceled' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [ODD]);
+  githubThrows = false;
   // A refused key and an empty answer: unknown, with the reason
   for (const [answer, key, words] of [[401, "bad-token", "GITHUB_CODE_TOKEN"], ["empty", "", "no compare status"]] as const) {
     ANSWER[ODD] = answer; token = key;
@@ -228,6 +253,14 @@ Deno.test("GitHub busy is tried again; an answer that cannot be used is refused 
   await check(GONE);
   // Asked again and not answered yet: it waits for the new answer, it does not repeat the old one (AI review, issue 102)
   assertEquals((await release(GONE)).reason, "checking");
+  // ... and if that new check gets stuck, the release says so (AI review, issue 103)
+  await pool.query("update jobs set created_at = now() - interval '30 minutes' where kind = 'code_check' and payload->>'commit' = $1 and status not in ('queued', 'delayed')", [GONE]);
+  await pool.query("update code_ancestry set checked_at = now() - interval '20 minutes' where commit = $1 and live = $2", [GONE, AHEAD]);
+  await pool.query("update jobs set created_at = now() - interval '11 minutes' where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [GONE]);
+  const late = await release(GONE);
+  assertEquals(late.reason, "could_not_check");
+  assert(late.say.includes("10 minutes"), late.say);
+  await pool.query("update jobs set created_at = now() where kind = 'code_check' and payload->>'commit' = $1 and status in ('queued', 'delayed')", [GONE]);
   await work();
   r = await release(GONE);
   assertEquals(r.ok, true, JSON.stringify(r));
@@ -244,6 +277,7 @@ Deno.test("a check that never gets an answer ends in a plain refusal after relea
   const r = await release(STUCK);
   assertEquals(r.reason, "could_not_check");
   assert(r.say.includes("10 minutes") && r.say.includes("code.repo"), r.say);
+  await assertRejects(() => pool.query("select dela_code_ready_or_stop($1)", [STUCK]), Error, "could_not_check");
   // Asking again, as the message says, starts the wait again (AI review, issue 101)
   await check(STUCK);
   assertEquals((await release(STUCK)).reason, "checking", "the newest check counts, not the old stuck one");
@@ -314,12 +348,18 @@ Deno.test("going back on purpose: only to an older version, with a written reaso
   assertEquals([(await one("select count(*)::int n from audit_log where action = 'release_version'")).n, (await one("select count(*)::int n from notifications where person_id = $1", [owner])).n], [lines, alerts]);
 });
 
-Deno.test("an emergency go back with no check made: allowed to a version that was live before, and the line says not checked", async () => {
-  // WAS was live once (a short commit in a line added afterwards, as migration 0172 wrote them), then the site moved on
-  await pool.query("insert into audit_log (actor_type, action, object_type, object_id, detail) values ('system', 'release_version', 'setting', 'code_version', jsonb_build_object('to', $1::text, 'added_afterwards', true))", [WAS.slice(0, 7)]);
+Deno.test("an emergency go back with no check made: allowed to a version a real release put live before; a hand change or a short commit is no proof", async () => {
   await setLive(AHEAD);
+  const insertLine = (d: Record<string, unknown>) => pool.query("insert into audit_log (actor_type, action, object_type, object_id, detail) values ('system', 'release_version', 'setting', 'code_version', $1::jsonb)", [JSON.stringify(d)]);
+  // WAS in a line added afterwards (the short commit migration 0172 wrote) and in a change made by hand: not proof (AI review, issue 103)
+  await insertLine({ to: WAS.slice(0, 7), added_afterwards: true });
+  await insertLine({ from: AHEAD, to: WAS, how: "direct" });
   assertEquals(await kept(WAS, AHEAD), undefined, "no check was made");
-  const r = await goBack(WAS, "step 133 broke the sign in page, back to the version before it");
+  const note = "step 133 broke the sign in page, back to the version before it";
+  assertEquals((await goBack(WAS, note)).reason, "not_older");
+  // A real release took the site from WAS to the next version: WAS was live before
+  await insertLine({ from: WAS, to: AHEAD, note: "an earlier release" });
+  const r = await goBack(WAS, note);
   assertEquals([r.ok, r.code_version], [true, WAS], JSON.stringify(r));
   const line = await lastLine();
   assertEquals([line.from, line.to, line.override, line.drops], [AHEAD, WAS, true, "not checked"]);
@@ -327,13 +367,9 @@ Deno.test("an emergency go back with no check made: allowed to a version that wa
 
 Deno.test("when the server cannot ask GitHub, the releasing chat's own answer, recorded by hand, decides, with a line in Activity and an alert", async () => {
   const HAND = (RUN + "ab").padEnd(40, "1"), SPLIT2 = (RUN + "ac").padEnd(40, "2");
-  const byHand = async (c: string, st: string, a: number | null, b: number | null, note: string) =>
-    (await one("select dela_code_check_by_hand($1, $2, $3, $4, $5) r", [c, st, a, b, note])).r as Record<string, any>;
-  const by = async (c: string, l: string) => (await one("select answered_by from code_ancestry where commit = $1 and live = $2", [c, l])).answered_by;
   await setLive(AHEAD);
   // A server older than step 132 (after a go back past it) does not know the job: the check gives up
-  await check(HAND);
-  await pool.query("update jobs set status = 'dead' where kind = 'code_check' and payload->>'commit' = $1", [HAND]);
+  await giveUp(HAND);
   assertEquals((await release(HAND)).reason, "could_not_check");
   const note = "the server runs a version older than step 132; gh api compare said ahead by 4";
   // Only GitHub's own words and numbers, with a reason
@@ -358,6 +394,7 @@ Deno.test("when the server cannot ask GitHub, the releasing chat's own answer, r
   assertEquals(rel.ok, true, JSON.stringify(rel));
   assertEquals(await live(), HAND);
   // An answer by hand that says the live code is missing is refused like GitHub's own
+  await giveUp(SPLIT2);
   const d = await byHand(SPLIT2, "diverged", 2, 5, "gh api compare from the releasing chat said diverged");
   assertEquals([d.ok, d.reason], [false, "drops_live"]);
   assertEquals((await release(SPLIT2)).reason, "drops_live");
@@ -367,6 +404,159 @@ Deno.test("when the server cannot ask GitHub, the releasing chat's own answer, r
   await check(SPLIT2);
   await work();
   assertEquals([(await kept(SPLIT2, HAND)).status, await by(SPLIT2, HAND)], ["diverged", "worker"]);
+});
+
+Deno.test("a check by hand never replaces an answer GitHub gave, waits for a check still running, and never opens the way back", async () => {
+  const REAL = (RUN + "ae").padEnd(40, "3"), WAIT = (RUN + "af").padEnd(40, "4"), BACKH = (RUN + "b0").padEnd(40, "5");
+  const note = "the server could not ask GitHub; gh api compare said ahead by 1";
+  await setLive(AHEAD);
+  // GitHub said diverged through the server: a different answer by hand is refused and changes nothing (AI review, issue 103)
+  ANSWER[REAL] = { status: "diverged", ahead_by: 2, behind_by: 3 };
+  await check(REAL); await work();
+  let r = await byHand(REAL, "ahead", 1, 0, note);
+  assertEquals([r.ok, r.reason, r.status], [false, "not_needed", "diverged"], JSON.stringify(r));
+  assert(r.say.includes("through the server"), r.say);
+  assertEquals([(await kept(REAL, AHEAD)).status, await by(REAL, AHEAD)], ["diverged", "worker"]);
+  assertEquals((await release(REAL)).reason, "drops_live");
+  assertEquals(await live(), AHEAD);
+  // Not asked yet: ask the server first
+  r = await byHand(WAIT, "ahead", 1, 0, note);
+  assertEquals(r.reason, "not_needed");
+  assert(r.say.includes("Ask the server first"), r.say);
+  // Asked and not answered yet: wait for it
+  await check(WAIT);
+  r = await byHand(WAIT, "ahead", 1, 0, note);
+  assertEquals(r.reason, "not_needed");
+  assert(r.say.includes("still asking"), r.say);
+  // GitHub refused the server (no usable answer), then the server asks again: still wait for that answer
+  ANSWER[WAIT] = 401;
+  await work();
+  assertEquals((await kept(WAIT, AHEAD)).status, "unknown");
+  await check(WAIT);
+  assertEquals((await byHand(WAIT, "ahead", 1, 0, note)).reason, "not_needed");
+  assertEquals(await kept(WAIT, AHEAD).then((k) => k.status), "unknown");
+  // That check ends without an answer too: now the answer by hand is taken
+  await work();
+  r = await byHand(WAIT, "ahead", 1, 0, note);
+  assertEquals([r.ok, r.status], [true, "ahead"], JSON.stringify(r));
+  assertEquals(await by(WAIT, AHEAD), "by_hand");
+  // A second answer by hand does not replace the first
+  r = await byHand(WAIT, "diverged", 1, 1, note);
+  assertEquals(r.reason, "not_needed");
+  assert(r.say.includes("recorded by hand"), r.say);
+  // A later unknown from GitHub does not replace a real answer either
+  await check(WAIT); await work();
+  assertEquals([(await kept(WAIT, AHEAD)).status, await by(WAIT, AHEAD)], ["ahead", "by_hand"]);
+  // When GitHub can answer and says the answer by hand was wrong, its answer counts and the owner is told
+  ANSWER[WAIT] = { status: "diverged", ahead_by: 1, behind_by: 6 };
+  await check(WAIT); await work();
+  assertEquals([(await kept(WAIT, AHEAD)).status, await by(WAIT, AHEAD)], ["diverged", "worker"]);
+  const told = await one("select count(*)::int n from notifications where person_id = $1 and title like '%disagrees%' and body like $2", [owner, "%" + WAIT.slice(0, 7) + "%"]);
+  assert(told.n >= 1, "the owner is told GitHub disagrees with the check by hand");
+  assertEquals((await release(WAIT)).reason, "drops_live");
+  // A check by hand that says older ("behind") never opens the way back: only GitHub's own answer does
+  await giveUp(BACKH);
+  r = await byHand(BACKH, "behind", 0, 3, "gh api compare said behind by 3; the server could not ask GitHub");
+  assertEquals(r.reason, "drops_live");
+  r = await goBack(BACKH, "going back to the older copy on purpose after a broken release");
+  assertEquals([r.ok, r.reason], [false, "not_older"], JSON.stringify(r));
+  assertEquals(await live(), AHEAD);
+});
+
+Deno.test("a release's migration stops before any change unless the version may go live; a refused switch puts back only what it replaced", async () => {
+  const MIG = (RUN + "b1").padEnd(40, "6");
+  const val = async (q: string) => (await one(q)).v as string;
+  await setLive(AHEAD);
+  await pool.query("create or replace function dela_t132_probe() returns text language sql as $$ select 'live'::text $$");
+  await pool.query("create or replace function dela_t132_probe2(p int) returns text language sql as $$ select 'live'::text $$");
+  const sql = "create or replace function dela_t132_probe() returns text language sql as $f$ select 'new'::text $f$;\n" +
+    "CREATE OR REPLACE FUNCTION public.dela_t132_probe2(p int) returns text language sql as $f$ select 'new'::text $f$;\n" +
+    "create or replace function dela_t132_probe3() returns text language sql as $f$ select 'added'::text $f$;";
+  try {
+    // Not checked yet: an error, nothing applied, and the message says what to run
+    const err = await pool.query("select dela_code_migrate($1, $2)", [MIG, sql]).then(() => "", (e: Error) => e.message);
+    assert(err.includes("checking") && err.includes("Nothing was applied") && err.includes("dela_code_ready('" + MIG + "')"), err);
+    assertEquals(await val("select dela_t132_probe() v"), "live");
+    assertEquals((await one("select count(*)::int n from code_function_backups where commit = $1", [MIG])).n, 0);
+    // A version that does not contain the live one: the same stop
+    ANSWER[MIG] = { status: "diverged", ahead_by: 1, behind_by: 1 };
+    assertEquals((await ready(MIG)).reason, "checking");
+    await work();
+    await assertRejects(() => pool.query("select dela_code_migrate($1, $2)", [MIG, sql]), Error, "drops_live");
+    assertEquals(await val("select dela_t132_probe() v"), "live");
+    // Once it may go live: the migration runs, and the definitions it replaced are kept
+    ANSWER[MIG] = { status: "ahead", ahead_by: 1, behind_by: 0 };
+    await check(MIG); await work();
+    assertEquals((await ready(MIG)).ok, true);
+    const m = (await one("select dela_code_migrate($1, $2) r", [MIG, sql])).r;
+    assertEquals([m.ok, m.kept], [true, 2], JSON.stringify(m));
+    assertEquals([await val("select dela_t132_probe() v"), await val("select dela_t132_probe2(1) v"), await val("select dela_t132_probe3() v")], ["new", "new", "added"]);
+    // Run again (a retry): the definitions kept stay those from before the first try, and the function the first try
+    // added is not taken for one that was there before
+    assertEquals((await one("select dela_code_migrate($1, $2) r", [MIG, sql])).r.kept, 0);
+    assertEquals((await one("select count(*)::int n from code_function_backups where commit = $1", [MIG])).n, 2);
+    assert((await one("select definition from code_function_backups where commit = $1 and name = 'dela_t132_probe'", [MIG])).definition.includes("'live'"));
+    // Another release changes probe2 before the undo: the undo leaves it and names it
+    await pool.query("create or replace function dela_t132_probe2(p int) returns text language sql as $$ select 'newer'::text $$");
+    const u = (await one("select dela_code_restore_functions($1) r", [MIG])).r;
+    assertEquals([u.ok, u.put_back], [true, 1], JSON.stringify(u));
+    assertEquals(u.left_as_they_are, ["dela_t132_probe2(p integer)"]);
+    assertEquals([await val("select dela_t132_probe() v"), await val("select dela_t132_probe2(1) v")], ["live", "newer"]);
+    const line = (await one("select detail from audit_log where action = 'release_functions_restored' order by id desc limit 1")).detail;
+    assertEquals([line.commit, line.put_back], [MIG, 1]);
+    // Run twice, the undo changes nothing more
+    const again = (await one("select dela_code_restore_functions($1) r", [MIG])).r;
+    assertEquals([again.put_back, again.left_as_they_are], [0, ["dela_t132_probe2(p integer)"]]);
+    // A version that is live is never undone
+    assertEquals((await one("select dela_code_restore_functions($1) r", [AHEAD])).r.reason, "is_live");
+    assertEquals((await one("select dela_code_restore_functions('nope') r")).r.reason, "bad_commit");
+  } finally {
+    await pool.query("drop function if exists dela_t132_probe(); drop function if exists dela_t132_probe2(int); drop function if exists dela_t132_probe3()");
+  }
+});
+
+Deno.test("the server checks that its code is not from a copy that split off from the version the pages run, and tells the owner once", async () => {
+  const API_OLD = (RUN + "b2").padEnd(40, "7"), API_NEW = (RUN + "b3").padEnd(40, "8"), API_BEFORE = (RUN + "b4").padEnd(40, "9");
+  // Matched by the alert's own key, which holds the full commit (the text shows only 7 characters)
+  const told = async (c: string) => (await one("select count(*)::int n from notifications where person_id = $1 and title like '%server code is missing%' and dedupe_key like $2", [owner, "code_server_check:" + c + ":%"])).n as number;
+  await setLive(AHEAD);
+  try {
+    // The health page says which commit the server code came from
+    apiCommit = API_OLD;
+    const h = await (await handle(new Request("http://localhost/functions/v1/api/health"), deps)).json();
+    assertEquals([h.api_commit, h.code_version], [API_OLD, AHEAD]);
+    // A server deployed from a copy that split off: asked once, then the owner is told, once
+    ANSWER[API_OLD] = { status: "diverged", ahead_by: 1, behind_by: 4 };
+    await work(); await work();
+    assertEquals((await kept(API_OLD, AHEAD)).status, "diverged");
+    const first = await told(API_OLD);
+    assert(first > 0, "the owner is told");
+    const jobs = (await one("select count(*)::int n from jobs where kind = 'code_check' and payload->>'commit' = $1", [API_OLD])).n;
+    await work();
+    assertEquals(await told(API_OLD), first, "told once");
+    assertEquals((await one("select count(*)::int n from jobs where kind = 'code_check' and payload->>'commit' = $1", [API_OLD])).n, jobs, "asked once");
+    // An older server after a release that changed only the pages ("behind"): normal, nothing to tell
+    apiCommit = API_BEFORE;
+    ANSWER[API_BEFORE] = { status: "behind", ahead_by: 0, behind_by: 2 };
+    await work(); await work();
+    assertEquals((await kept(API_BEFORE, AHEAD)).status, "behind");
+    assertEquals(await told(API_BEFORE), 0);
+    // A server that contains the live version (deployed before the switch): nothing to tell
+    apiCommit = API_NEW;
+    ANSWER[API_NEW] = { status: "ahead", ahead_by: 2, behind_by: 0 };
+    await work(); await work();
+    assertEquals((await kept(API_NEW, AHEAD)).status, "ahead");
+    assertEquals(await told(API_NEW), 0);
+    // The same commit as the pages: nothing to check
+    apiCommit = AHEAD;
+    await work();
+    assertEquals(await kept(AHEAD, AHEAD), undefined);
+  } finally {
+    apiCommit = "";
+  }
+  // Deployed from files (no commit in its address): no check, and the health page says so with an empty value
+  const h = await (await handle(new Request("http://localhost/functions/v1/api/health"), deps)).json();
+  assertEquals(h.api_commit, "");
 });
 
 Deno.test("teardown", async () => {

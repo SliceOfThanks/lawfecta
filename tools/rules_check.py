@@ -212,6 +212,28 @@ def check(files):
                 if EM_DASH in line:
                     add(f, n, "plain-writing", "No em dashes in anything Stacey or members read.")
 
+        # Step 132 (AI review issues 101 to 103): the release guide keeps one order, check first. dela_code_ready comes
+        # before the migration step, the migration step runs through dela_code_migrate (it stops unless the version may go
+        # live, and keeps what it replaces for the undo), and nothing tells a chat to change code_version by hand.
+        if f == "docs/SESSION_HANDOFF.md":
+            sec = text.split("## 5. How to release to the site", 1)
+            if len(sec) < 2:
+                add(f, 1, "release-order", "Section 5, \"How to release to the site\", is missing.")
+            else:
+                start = text.count("\n", 0, len(sec[0])) + 1
+                body = sec[1].split("\n## ", 1)[0]
+                steps = body.split("\n")
+                ready = next((i for i, l in enumerate(steps) if "dela_code_ready('" in l), None)
+                migrate = next((i for i, l in enumerate(steps) if "apply_migration" in l), None)
+                if ready is None or migrate is None or ready > migrate:
+                    add(f, start, "release-order", "Section 5 must run select dela_code_ready('<sha>') before the step that applies a migration.")
+                if migrate is not None and ("perform dela_code_migrate('" not in steps[migrate] or "execute r.content" in steps[migrate]):
+                    add(f, start + migrate, "release-order", "The migration step must run the file with perform dela_code_migrate('<sha>', r.content), never with a plain execute.")
+                for i, l in enumerate(steps):
+                    low = l.lower()
+                    if "code_version" in low and ("update settings" in low or "edit `code_version`" in low and "never" not in low):
+                        add(f, start + i, "release-order", "Section 5 may not tell anyone to change code_version by hand: switch with dela_code_release.")
+
         # The name people read is "Dela AI" (step 120, Stacey 2026-12-11); the old word stays only in names in code
         for n, line in name_on_screen.old_name_lines(f, text)[:5]:
             add(f, n, "name-dela-ai", "People read this text. Write \"Dela AI\", not the old name alone (python3 tools/name_on_screen.py fixes it; \"name-ok:\" and the reason keeps a line).")
