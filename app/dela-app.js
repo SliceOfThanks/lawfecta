@@ -8220,7 +8220,7 @@
         }
         [name, desc].forEach(function (inp) { inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok(); } }); });
         box.appendChild(h("div", { class: "lib2-hbtns" },
-          h("button", { type: "button", class: "lib2-primary", id: "lib2-hpanel-ok", onclick: ok }, kind === "add" ? "Add " + many : kind === "rename" ? "Save " + W : "Create " + W),
+          h("button", { type: "button", class: "lib2-primary", id: "lib2-hpanel-ok", onclick: ok }, kind === "add" ? "Add " + many : kind === "rename" ? (pc ? "Save playbook" : "Save heading") : pc ? "Create playbook" : "Create heading"),
           h("button", { type: "button", class: "lib2-btn", id: "lib2-hpanel-cancel", onclick: function () { ar.hpanel = null; ar.hpanelErr = null; content(); focusSel(kind === "add" ? "#lib2-sel-add" : pc ? "#lib2-new-pb" : "#lib2-new-heading"); } }, "Cancel")));
         return box;
       }
