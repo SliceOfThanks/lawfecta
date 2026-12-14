@@ -21079,6 +21079,588 @@
     if (!ro && imagesOn(d)) slot.wire(wrap);
     return wrap;
   }
+  // ---------- Step 126: the swimlane chart on a Workflow document (switch swimlane_editor) ----------
+  // body.swimlane is { v, lanes, stages, boxes, arrows, made_by } (the contract in the step 126 brief). The editor draws
+  // it as an SVG, changes it by hand or through Dela AI (POST /documents/swimlane, which never saves), and the page
+  // keeps it with the document's own autosave. What must outlive a redraw of the page (undo, selection, the chat) is
+  // kept here by document, never in the page.
+  var slState = {};
+  var slInfoData = null, slInfoAt = 0, slInfoP = null;
+  var SL_W = { LW: 150, SH: 44, CW: 196, BW: 164, BH: 54, GAP: 26, PAD: 16, MINROW: 104 };
+  var SL_NS = "http://www.w3.org/2000/svg";
+  var SL_ERR = { swimlane_off: "The swimlane chart editor is not on for your account yet.", not_found: "This document was not found. Open it again from the Library.",
+    not_a_workflow: "Only a Workflow document has a swimlane chart.", not_allowed: "Only someone who can edit this document can change its chart.",
+    message_needed: "Type what to change first.", no_chart: "There is no chart yet. Click \"✦ Draw it with Dela AI\" or \"Use my stages\" first.",
+    nothing_to_draw: "Give the document a title or add a stage first, so Dela AI has something to draw.",
+    ai_failed: "Dela AI could not finish the chart this time. Try again in a minute.",
+    // Built from the limits in settings when they are known
+    swimlane_too_big: function (x) {
+      var one = { lanes: " lanes", stages: " stages", boxes: " boxes", arrows: " arrows", box_chars: " characters in one box" }, k = x && x.limit, most = x && x.most;
+      if (one[k] && typeof most === "number") return "This chart is over the limit: a chart holds at most " + most + one[k] + ". Make it smaller and try again.";
+      var n = ["lanes", "stages", "boxes", "arrows"].map(function (k) { return slLim(k); });
+      if (n.some(function (x) { return x === Infinity; })) return "This chart is over the size limit. Remove some lanes, stages, boxes or arrows and try again.";
+      return "This chart is over the limit: a chart holds at most " + n[0] + " lanes, " + n[1] + " stages, " + n[2] + " boxes and " + n[3] + " arrows.";
+    } };
+  function slErr(r, x) { var m = SL_ERR[r]; return typeof m === "function" ? m(x) : m; }
+  function slOn() { return !!(me && (me.switches || {}).swimlane_editor); }
+  // The costs and limits come from settings (GET /documents/swimlane/info), read again after a minute
+  function slInfo() {
+    if (slInfoP && Date.now() - slInfoAt < 60000) return slInfoP;
+    slInfoAt = Date.now();
+    slInfoP = api.get("/documents/swimlane/info").then(function (x) { if (x && x.ok) slInfoData = x; return slInfoData; }).catch(function () { return slInfoData; });
+    return slInfoP;
+  }
+  // A limit from settings; not told yet means no limit in the browser (the server still applies it)
+  function slLim(k) { var v = slInfoData && slInfoData.limits && slInfoData.limits[k]; return typeof v === "number" && v > 0 ? v : Infinity; }
+  function slCost(k, each) {
+    if (!slInfoData) return "";
+    if (slInfoData.own_key) return "Uses your own AI key.";
+    // The number from settings, 0 included; with no number the line names no number rather than guess one
+    var n = (slInfoData.credits || {})[k], lead = each ? "Each change uses " : "Uses ";
+    if (typeof n !== "number" || n < 0) return lead + "Dela AI actions (none on your own AI key).";
+    if (n === 0) return lead + "no Dela AI actions.";
+    return lead + n + " Dela AI action" + (n === 1 ? "" : "s") + " (none on your own AI key).";
+  }
+  function slEmpty() { return { v: 1, lanes: [], stages: [], boxes: [], arrows: [], made_by: "you" }; }
+  function slChart(d) { var c = d.swimlane; return c && Array.isArray(c.lanes) && c.lanes.length ? c : null; }
+  function slCount(c) { return c ? "(" + c.lanes.length + " lane" + (c.lanes.length === 1 ? "" : "s") + ", " + c.boxes.length + " box" + (c.boxes.length === 1 ? "" : "es") + ")" : "(not drawn yet)"; }
+  function slStateOf(pid) { return slState[pid] || (slState[pid] = { undo: [], redo: [], sel: null, mode: null, from: null, msgs: [], busy: false, pics: undefined }); }
+  function slOpenKey(pid) { return "dela-sl-open:" + pid; }
+  function slIsOpen(pid) { try { return localStorage.getItem(slOpenKey(pid)) !== "0"; } catch (e) { return true; } }
+  function slNid(c, p) { var all = {}; ["lanes", "stages", "boxes", "arrows"].forEach(function (k) { (c[k] || []).forEach(function (x) { all[x.id] = 1; }); }); var id; do { id = p + Math.random().toString(36).slice(2, 8); } while (all[id]); return id; }
+  function slCut(t, n) { t = String(t || "").split("\n")[0].split("  ").join(" ").trim(); return t.length > n ? t.slice(0, n).trim() : t; }
+  // "Use my stages": free, in the browser, from the document's stages. One lane per role and one column per stage name,
+  // in the order they first appear; an arrow from each stage to the next; "Attorney decides" makes a decision box.
+  function slFromStages(d) {
+    var c = slEmpty(), prev = null, max = slLim("box_chars");
+    (d.steps || []).forEach(function (st, i) {
+      var role = slCut(st.role, 60) || "No role set", sname = slCut(st.stage, 60) || "Stage " + (i + 1);
+      var lane = c.lanes.filter(function (l) { return l.name === role; })[0]; if (!lane) { lane = { id: slNid(c, "l"), name: role }; c.lanes.push(lane); }
+      var stage = c.stages.filter(function (s) { return s.name === sname; })[0]; if (!stage) { stage = { id: slNid(c, "s"), name: sname }; c.stages.push(stage); }
+      var b = { id: slNid(c, "b"), lane: lane.id, stage: stage.id, text: slCut(fmtPlain(st.text), max) || sname, kind: st.attorney_decides ? "decision" : "task", attorney: !!st.attorney_decides };
+      c.boxes.push(b);
+      if (prev) c.arrows.push({ id: slNid(c, "a"), from: prev, to: b.id, label: "" });
+      prev = b.id;
+    });
+    return c;
+  }
+  // The section, for both editors. opts: { head(title, kids) -> the section element and its heading, pics() -> the
+  // attached pictures (or null), save() after a change }. Null when there is nothing to show.
+  function slSection(d, ro, opts) {
+    var pid = lib.pb.playbook.id, on = slOn(), chart = slChart(d);
+    // No chart and nothing to draw one with: the section stays exactly as it was before step 126 (the caller draws it)
+    if (!chart && (ro || !on)) return null;
+    var pics = opts.pics();
+    var st = slStateOf(pid), n = ((d.section_images || {}).chart || []).length;
+    var open = slIsOpen(pid);
+    var body = h("div", { class: "sl-body", id: "sl-body-" + pid, hidden: !open });
+    var sum = h("span", { class: "sl-sum small muted", id: "sl-sum", text: slCount(chart) });
+    var tog = h("button", { class: "ghost small sl-tog", type: "button", id: "sl-toggle", "aria-expanded": open ? "true" : "false", "aria-controls": "sl-body-" + pid }, h("span", { class: "sl-chev", "aria-hidden": "true", text: "▾" }), h("span", { text: open ? "Hide" : "Show" }));
+    tog.addEventListener("click", function () {
+      var now = body.hidden; body.hidden = !now; tog.setAttribute("aria-expanded", now ? "true" : "false"); tog.lastChild.textContent = now ? "Hide" : "Show";
+      sec.classList.toggle("sl-closed", !now);
+      try { localStorage.setItem(slOpenKey(pid), now ? "1" : "0"); } catch (e) { /* no storage */ }
+    });
+    var made = opts.head("Swimlane chart", [body]), sec = made.sec;
+    sec.classList.add("sl-sec"); if (!open) sec.classList.add("sl-closed");
+    sec.setAttribute("id", "sl-sec");
+    var hd = made.head, row = h("div", { class: "sl-head" });
+    hd.parentNode.insertBefore(row, hd); row.appendChild(hd); row.appendChild(sum); row.appendChild(tog);
+    var edit = !ro && on && can(3);
+    body.appendChild(slEditor(d, !edit, st, sum, opts.save));
+    if (pics && (n || !ro)) {
+      if (st.pics === undefined) st.pics = !!(n && !chart);
+      var fold = h("details", { class: "sl-pics", open: st.pics ? true : null }, h("summary", { class: "small", text: "Attached pictures (" + n + ")" }),
+        !ro ? h("p", { class: "small muted", text: "Prefer your own chart from Visio or Lucidchart? Attach it here." }) : null, pics);
+      fold.addEventListener("toggle", function () { st.pics = fold.open; });
+      body.appendChild(fold);
+    }
+    return sec;
+  }
+  function slSvg(name, attrs, parent) { var e = document.createElementNS(SL_NS, name); Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]); }); if (parent) parent.appendChild(e); return e; }
+  function slWrap(text, max) { var words = String(text || "").split(" "), lines = [], cur = ""; words.forEach(function (w) { if (!w) return; if ((cur + " " + w).trim().length > max) { if (cur) lines.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }); if (cur) lines.push(cur); if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = lines[2].slice(0, Math.max(1, max - 3)) + "..."; } return lines; }
+  function slKind(b) { return b.kind === "decision" ? "Decision" : b.kind === "start" ? "Start" : b.kind === "end" ? "End" : "Step"; }
+  // The editor (or, read-only, the chart and the list)
+  function slEditor(d, ro, st, sum, save) {
+    var W = SL_W, pid = lib.pb.playbook.id, L = null;
+    var wrap = h("div", { class: "sl-ed" + (ro ? " ro" : "") });
+    var c0 = slChart(d);
+    var lead = h("p", { class: "small muted sl-lead", text: ro ? "How work moves through this workflow, lane by lane." : "Draw the lanes and stages of this workflow. Dela AI can draw it for you, and you can change it by chat or by hand." });
+    wrap.appendChild(lead);
+    var madeBy = h("p", { class: "small sl-made", hidden: true }, D.aiLabel(), h("span", { text: " Drawn by Dela AI. Check that the lanes match who really does the work." }));
+    wrap.appendChild(madeBy);
+    var chart = function () { return d.swimlane && Array.isArray(d.swimlane.lanes) ? d.swimlane : slEmpty(); };
+    var byId = function (k, id) { return chart()[k].filter(function (x) { return x.id === id; })[0] || null; };
+    var btn = function (id, label, title) { return h("button", { class: "ghost small sl-b", type: "button", id: id, title: title || null }, label); };
+    var B = {};
+    var costCreate = h("span", { class: "small muted sl-cost", id: "sl-cost-create" }), costChange = h("span", { class: "sl-cost", id: "sl-cost-change" });
+    if (!ro) {
+      B.draw = h("button", { class: "blue small sl-b sl-ai", type: "button", id: "sl-draw" }, "✦ Draw it with Dela AI");
+      B.fromStages = btn("sl-from-stages", "Use my stages");
+      wrap.appendChild(h("div", { class: "sl-bar", id: "sl-aibar" }, B.draw, costCreate, h("span", { class: "sl-sep" }), B.fromStages, h("span", { class: "small muted", text: "Free" })));
+      B.addLane = btn("sl-add-lane", "+ Lane"); B.addStage = btn("sl-add-stage", "+ Stage"); B.addBox = btn("sl-add-box", "+ Box"); B.addDec = btn("sl-add-dec", "◇ Decision"); B.connect = btn("sl-connect", "→ Connect");
+      B.edit = btn("sl-edit", "✎ Edit"); B.att = btn("sl-att", "⚖ Attorney decides"); B.del = btn("sl-del", "🗑 Delete");
+      B.undo = btn("sl-undo", "↶ Undo", "Undo (Ctrl+Z)"); B.redo = btn("sl-redo", "↷ Redo", "Redo (Ctrl+Y)");
+      B.png = btn("sl-png", "⤓ Download picture");
+      wrap.appendChild(h("div", { class: "sl-bar", id: "sl-tools", role: "toolbar", "aria-label": "Chart tools" }, B.addLane, B.addStage, B.addBox, B.addDec, B.connect, h("span", { class: "sl-sep" }), B.edit, B.att, B.del, h("span", { class: "sl-sep" }), B.undo, B.redo, h("span", { class: "sl-sep" }), B.png));
+    }
+    var svg = slSvg("svg", { role: "img", "aria-label": "Swimlane chart", class: "sl-svg" });
+    var canvas = h("div", { class: "sl-canvas", id: "sl-canvas", tabindex: ro ? null : "-1" }); canvas.appendChild(svg);
+    wrap.appendChild(canvas);
+    if (ro) wrap.appendChild(h("div", { class: "sl-bar" }, B.png = btn("sl-png", "⤓ Download picture")));
+    var hint = h("p", { class: "small muted sl-hint", id: "sl-hint", hidden: ro });
+    wrap.appendChild(hint);
+    var list = h("div", { id: "sl-list" });
+    var asList = h("details", { class: "sl-aslist" }, h("summary", { class: "small muted", text: "Chart as a list" }), list);
+    wrap.appendChild(asList);
+    var msgs = h("div", { class: "sl-msgs", id: "sl-msgs", "aria-live": "polite" });
+    var chatIn = h("input", { type: "text", id: "sl-chat-in", maxlength: "600", "aria-label": "Ask Dela AI to change the chart", placeholder: "For example: Move \"Run conflict check\" to the Intake specialist lane" });
+    var send = h("button", { class: "blue small", type: "submit", id: "sl-send" }, "Send");
+    if (!ro) {
+      var form = h("form", { class: "sl-form" }, chatIn, send);
+      form.addEventListener("submit", function (e) { e.preventDefault(); chatSend(); });
+      // Typing to Dela AI is not a change to the document, so the page's own autosave does not hear it
+      ["input", "change", "keyup"].forEach(function (k) { form.addEventListener(k, function (e) { e.stopPropagation(); }); });
+      wrap.appendChild(h("div", { class: "sl-chat", id: "sl-chat" }, h("h3", { class: "sl-chat-h", text: "Change the chart with Dela AI" }), msgs, form, h("p", { class: "small muted sl-cost-line" }, costChange), aiNoticeShort()));
+    }
+    function costs() { costCreate.textContent = slCost("create"); costChange.textContent = slCost("change", true); }
+    // Nothing changes the chart until the limits from settings are known, nor while Dela AI works on it
+    var infoFailed = false;
+    function locked() { return st.busy || !slInfoData; }
+    function wait() { if (st.busy) D.toast(app, "Wait until Dela AI has finished with the chart.", true); }
+    costs(); slInfo().then(function () { infoFailed = !slInfoData; costs(); tools(); paintMsgs(); });
+
+    // ---- Changes: every change keeps the chart before it (30 steps back), then the document saves as usual ----
+    function snap() { return JSON.stringify(d.swimlane || null); }
+    function put(json) { var v = JSON.parse(json); d.swimlane = v && v.lanes && v.lanes.length ? v : null; }
+    function keep(before) { st.undo.push(before); if (st.undo.length > 30) st.undo.shift(); st.redo = []; }
+    function change(fn, by) {
+      if (locked()) { wait(); draw(); return; }
+      var before = snap();
+      if (!d.swimlane || !Array.isArray(d.swimlane.lanes)) d.swimlane = slEmpty();
+      fn(d.swimlane);
+      d.swimlane.made_by = by || "you";
+      // No lanes left: the chart is gone. Null, never undefined or delete, so the saved body keeps "swimlane": null
+      // and the server removes the chart (a body without the key keeps the saved chart)
+      if (!d.swimlane.lanes.length) d.swimlane = null;
+      if (snap() === before) { draw(); return; }
+      keep(before); draw(); save();
+    }
+    function undo() { if (locked() || !st.undo.length) return; st.redo.push(snap()); put(st.undo.pop()); st.sel = null; draw(); save(); }
+    function redo() { if (locked() || !st.redo.length) return; st.undo.push(snap()); put(st.redo.pop()); st.sel = null; draw(); save(); }
+    function tooMany(k, word, n) { var m = slLim(k); if (n < m) return false; D.toast(app, "A chart holds at most " + m + " " + word + ".", true); return true; }
+
+    // ---- Layout: the lane names down the left, the stage names across the top, boxes stacked in their cell ----
+    function cell(c, l, s) { return c.boxes.filter(function (b) { return b.lane === l && b.stage === s; }); }
+    function layout(c) {
+      var rows = {}, y = W.SH;
+      c.lanes.forEach(function (l) {
+        var most = 1; c.stages.forEach(function (s) { most = Math.max(most, cell(c, l.id, s.id).length); });
+        var hh = Math.max(W.MINROW, W.PAD * 2 + most * W.BH + (most - 1) * W.GAP);
+        rows[l.id] = { y: y, h: hh }; y += hh;
+      });
+      var cols = {}; c.stages.forEach(function (s, i) { cols[s.id] = { x: W.LW + i * W.CW }; });
+      var pos = {};
+      c.lanes.forEach(function (l) { c.stages.forEach(function (s) {
+        var bs = cell(c, l.id, s.id), r = rows[l.id], cc = cols[s.id], total = bs.length * W.BH + (bs.length - 1) * W.GAP, top = r.y + (r.h - total) / 2;
+        bs.forEach(function (b, i) { pos[b.id] = { x: cc.x + (W.CW - W.BW) / 2, y: top + i * (W.BH + W.GAP), w: W.BW, h: W.BH }; });
+      }); });
+      return { rows: rows, cols: cols, pos: pos, W: W.LW + Math.max(1, c.stages.length) * W.CW + 40, H: y + 4 };
+    }
+    function arrowPath(c, a) {
+      var p = L.pos[a.from], q = L.pos[a.to]; if (!p || !q) return null;
+      var fb = byId("boxes", a.from), tb = byId("boxes", a.to);
+      var ci = c.stages.map(function (s) { return s.id; }).indexOf(fb.stage), cj = c.stages.map(function (s) { return s.id; }).indexOf(tb.stage);
+      if (cj > ci) { var x1 = p.x + p.w, y1 = p.y + p.h / 2, x2 = q.x, y2 = q.y + q.h / 2, mx = x1 + (x2 - x1) / 2; return { d: "M" + x1 + " " + y1 + " H" + mx + " V" + y2 + " H" + (x2 - 2), lx: x1 + 6, ly: y1 - 6 }; }
+      if (cj === ci) { var cx = p.x + p.w / 2, down = q.y > p.y, ya = down ? p.y + p.h : p.y, yb = down ? q.y : q.y + q.h; return { d: "M" + cx + " " + ya + " V" + (yb + (down ? -2 : 2)), lx: cx + 8, ly: ya + (down ? 14 : -6) }; }
+      var bx1 = p.x + p.w / 2, by1 = p.y + p.h, bx2 = q.x + q.w / 2, by2 = q.y + q.h, low = Math.max(by1, by2) + 14;
+      return { d: "M" + bx1 + " " + by1 + " V" + low + " H" + bx2 + " V" + (by2 + 2), lx: (bx1 + bx2) / 2, ly: low - 4 };
+    }
+    function text(parent, x, y, words, attrs) { var a = { x: x, y: y }; Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; }); var t = slSvg("text", a, parent); t.textContent = words; return t; }
+
+    function draw() {
+      var c = chart(), act = dwRoot().activeElement, inSvg = !!(act && svg.contains(act)), focusBox = inSvg && act.getAttribute ? act.getAttribute("data-box") : null;
+      if (st.sel && !byId(st.sel.t === "box" ? "boxes" : "arrows", st.sel.id)) st.sel = null;
+      L = layout(c);
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.setAttribute("width", L.W); svg.setAttribute("height", L.H); svg.setAttribute("viewBox", "0 0 " + L.W + " " + L.H);
+      var defs = slSvg("defs", {}, svg);
+      [["sl-ah", "#475569"], ["sl-ahs", "#2563eb"]].forEach(function (m) { var mk = slSvg("marker", { id: m[0], viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, defs); slSvg("path", { d: "M0 0 L10 5 L0 10 z", fill: m[1] }, mk); });
+      slSvg("rect", { x: 0, y: 0, width: L.W, height: L.H, fill: "#fff" }, svg);
+      if (!c.lanes.length) {
+        svg.setAttribute("width", 640); svg.setAttribute("height", 70); svg.setAttribute("viewBox", "0 0 640 70");
+        text(svg, 24, 40, ro ? "No chart yet." : "No chart yet. Click \"✦ Draw it with Dela AI\", \"Use my stages\" or \"+ Lane\" to start.", { fill: "#64748b", "font-size": 14 });
+        finish(c); return;
+      }
+      c.stages.forEach(function (s, i) {
+        var cc = L.cols[s.id], g = slSvg("g", { class: "sl-hdr", "data-stage": s.id, tabindex: ro ? -1 : 0, role: ro ? null : "button", "aria-label": "Stage " + (i + 1) + ": " + s.name }, svg);
+        slSvg("rect", { x: cc.x, y: 0, width: W.CW, height: W.SH, fill: "#f1f5f9", stroke: "#e2e8f0" }, g);
+        text(g, cc.x + W.CW / 2, 27, (i + 1) + "  " + slCut(s.name, 24), { "text-anchor": "middle", "font-size": 13, "font-weight": 600, fill: "#0f172a" });
+        if (!ro) {
+          var x = text(g, cc.x + W.CW - 14, 27, "×", { "font-size": 13, fill: "#94a3b8", cursor: "pointer", class: "sl-rm", "data-rm-stage": s.id });
+          x.addEventListener("pointerdown", function (e) { e.stopPropagation(); removeStage(s.id); });
+          g.addEventListener("dblclick", function () { nameEdit("stages", s.id); });
+          g.addEventListener("pointerdown", function (e) { dragHeader(e, "stage", s.id); });
+        }
+      });
+      slSvg("rect", { x: 0, y: 0, width: W.LW, height: W.SH, fill: "#f1f5f9", stroke: "#e2e8f0" }, svg);
+      c.lanes.forEach(function (l, i) {
+        var r = L.rows[l.id];
+        slSvg("rect", { x: W.LW, y: r.y, width: c.stages.length * W.CW, height: r.h, fill: i % 2 ? "#fbfcfe" : "#fff", stroke: "#e2e8f0" }, svg);
+        c.stages.forEach(function (s) {
+          var cc = L.cols[s.id], cl = slSvg("rect", { x: cc.x, y: r.y, width: W.CW, height: r.h, fill: "transparent", stroke: "#eef2f7", class: "sl-cell", "data-lane": l.id, "data-stage": s.id }, svg);
+          if (ro) return;
+          cl.addEventListener("dblclick", function () { addBoxAt(l.id, s.id, "task"); });
+          cl.addEventListener("click", function () { if (st.mode === "box" || st.mode === "decision") addBoxAt(l.id, s.id, st.mode === "decision" ? "decision" : "task"); else if (st.sel) { st.sel = null; draw(); } });
+        });
+        var g = slSvg("g", { class: "sl-hdr", "data-lane": l.id, tabindex: ro ? -1 : 0, "aria-label": "Lane: " + l.name }, svg);
+        slSvg("rect", { x: 0, y: r.y, width: W.LW, height: r.h, fill: "#f8fafc", stroke: "#e2e8f0" }, g);
+        if (!ro) text(g, 10, r.y + r.h / 2 + 4, "⋮⋮", { "font-size": 13, fill: "#94a3b8", class: "sl-grip" });
+        slWrap(l.name, 15).forEach(function (line, k, arr) { text(g, 28, r.y + r.h / 2 + 5 + (k - (arr.length - 1) / 2) * 16, line, { "font-size": 13, "font-weight": 600, fill: "#0f172a" }); });
+        if (!ro) {
+          var x = text(g, W.LW - 16, r.y + 18, "×", { "font-size": 13, fill: "#94a3b8", cursor: "pointer", class: "sl-rm", "data-rm-lane": l.id });
+          x.addEventListener("pointerdown", function (e) { e.stopPropagation(); removeLane(l.id); });
+          g.addEventListener("dblclick", function () { nameEdit("lanes", l.id); });
+          g.addEventListener("pointerdown", function (e) { dragHeader(e, "lane", l.id); });
+        }
+      });
+      c.arrows.forEach(function (a) {
+        var ap = arrowPath(c, a); if (!ap) return;
+        var on = st.sel && st.sel.t === "arrow" && st.sel.id === a.id;
+        var g = slSvg("g", { class: "sl-arrow", "data-arrow": a.id }, svg);
+        slSvg("path", { d: ap.d, fill: "none", stroke: "transparent", "stroke-width": 12, cursor: ro ? "default" : "pointer" }, g);
+        slSvg("path", { d: ap.d, fill: "none", stroke: on ? "#2563eb" : "#475569", "stroke-width": on ? 2.5 : 1.6, "marker-end": on ? "url(#sl-ahs)" : "url(#sl-ah)" }, g);
+        if (a.label) text(g, ap.lx, ap.ly, a.label, { "font-size": 12, fill: "#334155", "paint-order": "stroke", stroke: "#fff", "stroke-width": 4, class: "sl-label" });
+        if (ro) return;
+        g.addEventListener("pointerdown", function (e) { e.stopPropagation(); st.sel = { t: "arrow", id: a.id }; draw(); });
+        g.addEventListener("dblclick", function () { editArrow(a.id); });
+      });
+      c.boxes.forEach(function (b) {
+        var p = L.pos[b.id]; if (!p) return;
+        var on = st.sel && st.sel.t === "box" && st.sel.id === b.id, from = st.from === b.id;
+        var g = slSvg("g", { class: "sl-box", "data-box": b.id, tabindex: ro ? -1 : 0, role: ro ? "img" : "button", "aria-label": slKind(b) + ": " + b.text + (b.attorney ? " (attorney decides)" : "") }, svg);
+        var stroke = on || from ? "#2563eb" : b.attorney ? "#b45309" : "#94a3b8", sw = on || from ? 2.5 : 1.4, fill = b.attorney ? "#fff7ed" : "#fff";
+        if (b.kind === "decision") slSvg("path", { d: "M" + (p.x + p.w / 2) + " " + (p.y - 6) + " L" + (p.x + p.w + 4) + " " + (p.y + p.h / 2) + " L" + (p.x + p.w / 2) + " " + (p.y + p.h + 6) + " L" + (p.x - 4) + " " + (p.y + p.h / 2) + " Z", fill: fill, stroke: stroke, "stroke-width": sw }, g);
+        else if (b.kind === "start" || b.kind === "end") slSvg("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: p.h / 2, fill: b.kind === "start" ? "#ecfdf5" : "#f1f5f9", stroke: stroke, "stroke-width": sw }, g);
+        else slSvg("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 8, fill: fill, stroke: stroke, "stroke-width": sw }, g);
+        var lines = slWrap(b.text, b.kind === "decision" ? 18 : 22);
+        lines.forEach(function (line, k) { text(g, p.x + p.w / 2, p.y + p.h / 2 + 5 + (k - (lines.length - 1) / 2) * 15, line, { "text-anchor": "middle", "font-size": 12.5, fill: "#0f172a" }); });
+        if (b.attorney) text(g, p.x + p.w - 4, p.y + 13, "⚖", { "text-anchor": "end", "font-size": 11 });
+        if (ro) return;
+        if (on) { var dot = slSvg("circle", { cx: p.x + p.w + 8, cy: p.y + p.h / 2, r: 6, fill: "#2563eb", stroke: "#fff", "stroke-width": 2, cursor: "crosshair", class: "sl-dot", "data-dot": b.id }, g); dot.addEventListener("pointerdown", function (e) { e.stopPropagation(); dragConnect(e, b.id); }); }
+        g.addEventListener("pointerdown", function (e) { dragBox(e, b.id); });
+        g.addEventListener("dblclick", function () { editBox(b.id); });
+        g.addEventListener("focus", function () { if (!(st.sel && st.sel.id === b.id) && !st.mode) { st.sel = { t: "box", id: b.id }; tools(); } });
+      });
+      finish(c);
+      // The keyboard stays on the chart: on the same box, or on the chart when that box is gone
+      var again = focusBox ? svg.querySelector('[data-box="' + focusBox + '"]') : null;
+      if (again) again.focus(); else if (inSvg && !ro) { try { canvas.focus({ preventScroll: true }); } catch (e) { canvas.focus(); } }
+    }
+    function finish(c) {
+      tools();
+      sum.textContent = slCount(c.lanes.length ? c : null);
+      madeBy.hidden = !(c.lanes.length && c.made_by === "dela");
+      D.clear(list);
+      c.lanes.forEach(function (l) {
+        var items = []; c.stages.forEach(function (s) { cell(c, l.id, s.id).forEach(function (b) { items.push(s.name + ": " + b.text + (b.attorney ? " (attorney decides)" : "")); }); });
+        list.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: l.name + ": " }), items.join("; ") || "nothing yet"));
+      });
+      var ar = c.arrows.map(function (a) { var f = byId("boxes", a.from), t = byId("boxes", a.to); return f && t ? f.text + " to " + t.text + (a.label ? " (" + a.label + ")" : "") : ""; }).filter(Boolean);
+      if (ar.length) list.appendChild(h("p", { class: "small", style: "margin:4px 0" }, h("b", { text: "Arrows: " }), ar.join("; ")));
+      if (!c.lanes.length) list.appendChild(h("p", { class: "small muted", style: "margin:4px 0", text: "Not drawn yet." }));
+    }
+    function tools() {
+      if (ro) return;
+      var c = chart(), sel = st.sel, box = sel && sel.t === "box" ? byId("boxes", sel.id) : null, lk = locked();
+      B.edit.disabled = lk || !sel; B.del.disabled = lk || !sel; B.att.disabled = lk || !box; B.att.setAttribute("aria-pressed", box && box.attorney ? "true" : "false");
+      B.undo.disabled = lk || !st.undo.length; B.redo.disabled = lk || !st.redo.length;
+      B.addBox.setAttribute("aria-pressed", st.mode === "box" ? "true" : "false"); B.addDec.setAttribute("aria-pressed", st.mode === "decision" ? "true" : "false"); B.connect.setAttribute("aria-pressed", st.mode === "connect" ? "true" : "false");
+      B.addLane.disabled = lk; B.addStage.disabled = lk || !c.lanes.length; B.addBox.disabled = lk || !c.lanes.length || !c.stages.length; B.addDec.disabled = B.addBox.disabled; B.connect.disabled = lk || c.boxes.length < 2;
+      B.png.disabled = !c.lanes.length; B.draw.disabled = lk; B.fromStages.disabled = lk; send.disabled = lk;
+      hint.textContent = st.busy ? "Dela AI is working on the chart. The tools come back when it has finished."
+        : !slInfoData ? (infoFailed ? "The chart tools could not load. Reload the page to try again." : "Loading the chart tools...")
+        : st.mode === "box" || st.mode === "decision" ? "Click a cell (a lane and a stage) to put the new " + (st.mode === "box" ? "box" : "decision") + " there. Press Escape to stop."
+        : st.mode === "connect" ? (st.from ? "Now click the box the arrow goes to." : "Click the box the arrow starts from.")
+        : "Drag a box to another lane or stage. Double-click a box or a lane or stage name to edit it. Drag from a box's blue dot to another box to connect them. Drag a lane or stage name to reorder. Changes save with the document.";
+    }
+
+    // ---- Pointer work. Nothing redraws until the drop. ----
+    function pt(e) { var r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function cellAt(q) {
+      var c = chart(), lane = null, stage = null;
+      c.lanes.forEach(function (l) { var r = L.rows[l.id]; if (q.y >= r.y && q.y < r.y + r.h) lane = l.id; });
+      c.stages.forEach(function (s) { var cc = L.cols[s.id]; if (q.x >= cc.x && q.x < cc.x + W.CW) stage = s.id; });
+      return lane && stage ? { lane: lane, stage: stage } : null;
+    }
+    function boxAt(q) { var hit = null; chart().boxes.forEach(function (b) { var p = L.pos[b.id]; if (p && q.x >= p.x - 4 && q.x <= p.x + p.w + 4 && q.y >= p.y - 6 && q.y <= p.y + p.h + 6) hit = b.id; }); return hit; }
+    function dragBox(e, id) {
+      e.stopPropagation();
+      if (locked()) return;
+      if (st.mode === "connect") { if (!st.from) { st.from = id; st.sel = { t: "box", id: id }; draw(); } else if (st.from !== id) { var f = st.from; st.from = null; addArrow(f, id); } return; }
+      if (e.button !== undefined && e.button !== 0) return;
+      if (!(st.sel && st.sel.t === "box" && st.sel.id === id)) { st.sel = { t: "box", id: id }; draw(); }
+      var start = pt(e), g = svg.querySelector('[data-box="' + id + '"]'), moved = false, ghost = null, target = null;
+      function move(ev) {
+        var q = pt(ev), dx = q.x - start.x, dy = q.y - start.y;
+        if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return; moved = true;
+        g.setAttribute("transform", "translate(" + dx + "," + dy + ")"); g.style.opacity = ".85";
+        if (ghost) { ghost.remove(); ghost = null; }
+        target = cellAt(q);
+        if (target) { var r = L.rows[target.lane], cc = L.cols[target.stage]; ghost = slSvg("rect", { x: cc.x + 3, y: r.y + 3, width: W.CW - 6, height: r.h - 6, rx: 8, fill: "rgba(37,99,235,.07)", stroke: "#2563eb", "stroke-dasharray": "5 4", class: "sl-ghost" }); svg.insertBefore(ghost, g); }
+      }
+      function up() {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+        if (ghost) ghost.remove();
+        var b = byId("boxes", id);
+        if (moved && b && target && (target.lane !== b.lane || target.stage !== b.stage)) change(function (c) { var bb = c.boxes.filter(function (x) { return x.id === id; })[0]; bb.lane = target.lane; bb.stage = target.stage; c.boxes.splice(c.boxes.indexOf(bb), 1); c.boxes.push(bb); });
+        else if (moved) draw();
+      }
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    }
+    function dragConnect(e, fromId) {
+      if (locked()) return;
+      var p = L.pos[fromId], line = slSvg("path", { d: "", stroke: "#2563eb", "stroke-width": 2, "stroke-dasharray": "5 4", fill: "none", "marker-end": "url(#sl-ahs)" }, svg);
+      function move(ev) { var q = pt(ev); line.setAttribute("d", "M" + (p.x + p.w + 8) + " " + (p.y + p.h / 2) + " L" + q.x + " " + q.y); }
+      function up(ev) { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); line.remove(); var to = boxAt(pt(ev)); if (to && to !== fromId) addArrow(fromId, to); }
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    }
+    function dragHeader(e, kind, id) {
+      if (locked()) return;
+      if (e.target && e.target.getAttribute && e.target.getAttribute("class") === "sl-rm") return;
+      var start = pt(e), moved = false, mark = null, at = -1, key = kind === "lane" ? "lanes" : "stages", c = chart(), arr = c[key];
+      var g = svg.querySelector(kind === "lane" ? '[data-lane="' + id + '"].sl-hdr' : '[data-stage="' + id + '"].sl-hdr');
+      function move(ev) {
+        var q = pt(ev); if (!moved && Math.abs(q.x - start.x) + Math.abs(q.y - start.y) < 6) return; moved = true;
+        g.setAttribute("transform", kind === "lane" ? "translate(0," + (q.y - start.y) + ")" : "translate(" + (q.x - start.x) + ",0)"); g.style.opacity = ".8";
+        at = 0; arr.forEach(function (x, i) { var mid = kind === "lane" ? L.rows[x.id].y + L.rows[x.id].h / 2 : L.cols[x.id].x + W.CW / 2; if ((kind === "lane" ? q.y : q.x) > mid) at = i + 1; });
+        if (mark) mark.remove();
+        if (kind === "lane") { var yy = at < arr.length ? L.rows[arr[at].id].y : L.H - 4; mark = slSvg("rect", { x: 0, y: yy - 2, width: L.W, height: 4, fill: "#2563eb" }, svg); }
+        else { var xx = at < arr.length ? L.cols[arr[at].id].x : W.LW + arr.length * W.CW; mark = slSvg("rect", { x: xx - 2, y: 0, width: 4, height: L.H, fill: "#2563eb" }, svg); }
+      }
+      function up() {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); if (mark) mark.remove();
+        var from = arr.map(function (x) { return x.id; }).indexOf(id);
+        if (moved && at >= 0 && at !== from && at !== from + 1) change(function (cc) { var a2 = cc[key], it = a2.splice(from, 1)[0]; a2.splice(at > from ? at - 1 : at, 0, it); });
+        else if (moved) draw();
+      }
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    }
+    svg.addEventListener("pointerdown", function (e) { if (!ro && e.target === svg && st.sel) { st.sel = null; draw(); } });
+
+    // ---- Commands ----
+    function addArrow(f, t) {
+      var c = chart();
+      if (c.arrows.some(function (a) { return a.from === f && a.to === t; })) { draw(); return; }
+      if (tooMany("arrows", "arrows", c.arrows.length)) { draw(); return; }
+      var id = slNid(c, "a");
+      change(function (cc) { cc.arrows.push({ id: id, from: f, to: t, label: "" }); st.sel = { t: "arrow", id: id }; });
+    }
+    function addBoxAt(lane, stage, kind) {
+      if (locked()) { wait(); return; }
+      var c = chart(); if (tooMany("boxes", "boxes", c.boxes.length)) return;
+      var b = { id: slNid(c, "b"), lane: lane, stage: stage, text: kind === "decision" ? "New decision?" : "New step", kind: kind, attorney: false };
+      st.mode = null;
+      change(function (cc) { cc.boxes.push(b); st.sel = { t: "box", id: b.id }; });
+      editBox(b.id);
+    }
+    function removeWith(key, field, id, word) {
+      if (locked()) { wait(); return; }
+      var c = chart(), n = c.boxes.filter(function (b) { return b[field] === id; }).length;
+      if (n && !confirm("Remove this " + word + " and its " + n + " box" + (n === 1 ? "" : "es") + "? You can undo this.")) return;
+      change(function (cc) {
+        var gone = cc.boxes.filter(function (b) { return b[field] === id; }).map(function (b) { return b.id; });
+        cc.boxes = cc.boxes.filter(function (b) { return b[field] !== id; });
+        cc.arrows = cc.arrows.filter(function (a) { return gone.indexOf(a.from) < 0 && gone.indexOf(a.to) < 0; });
+        cc[key] = cc[key].filter(function (x) { return x.id !== id; });
+      });
+    }
+    function removeLane(id) { removeWith("lanes", "lane", id, "lane"); }
+    function removeStage(id) { removeWith("stages", "stage", id, "stage"); }
+    function delSel() {
+      var s = st.sel; if (!s || locked()) return; st.sel = null;
+      change(function (cc) { if (s.t === "arrow") cc.arrows = cc.arrows.filter(function (a) { return a.id !== s.id; }); else { cc.boxes = cc.boxes.filter(function (b) { return b.id !== s.id; }); cc.arrows = cc.arrows.filter(function (a) { return a.from !== s.id && a.to !== s.id; }); } });
+    }
+    function editBox(id) {
+      var p = L.pos[id], b = byId("boxes", id); if (!p || !b) return;
+      inline(p.x - 4, p.y - 2, p.w + 8, p.h + 4, b.text, slLim("box_chars"), "Text of this box", function (v) { change(function () { var bb = byId("boxes", id); if (bb) bb.text = v; }); });
+    }
+    function editArrow(id) {
+      var a = byId("arrows", id), ap = a && arrowPath(chart(), a); if (!ap) return;
+      inline(ap.lx - 10, ap.ly - 20, 140, 30, a.label, 40, "Label of this arrow", function (v) { change(function () { var aa = byId("arrows", id); if (aa) aa.label = v; }); }, true);
+    }
+    function nameEdit(key, id) {
+      var x = byId(key, id); if (!x) return;
+      if (key === "lanes") { var r = L.rows[id]; inline(24, r.y + r.h / 2 - 18, W.LW - 40, 36, x.name, 60, "Name of this lane", function (v) { change(function () { var y = byId(key, id); if (y) y.name = v; }); }); }
+      else { var cc = L.cols[id]; inline(cc.x + 10, 6, W.CW - 30, 32, x.name, 60, "Name of this stage", function (v) { change(function () { var y = byId(key, id); if (y) y.name = v; }); }); }
+    }
+    function inline(x, y, w, hh, value, max, label, done, allowEmpty) {
+      if (locked()) { wait(); return; }
+      var was = canvas.querySelector(".sl-inline"); if (was) was.blur();
+      var ta = h("textarea", { class: "sl-inline", maxlength: max === Infinity ? null : String(max), "aria-label": label, style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + hh + "px" });
+      ta.value = value || "";
+      canvas.appendChild(ta); ta.focus(); ta.select();
+      var fin = false;
+      function end(keepIt) { if (fin) return; fin = true; var v = ta.value.split("\n").join(" ").split("  ").join(" ").trim().slice(0, max); ta.remove(); if (keepIt && (v || allowEmpty) && v !== value) done(v); }
+      ta.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); end(true); } else if (e.key === "Escape") { e.preventDefault(); end(false); } });
+      ["input", "change", "keyup"].forEach(function (k) { ta.addEventListener(k, function (e) { e.stopPropagation(); }); });
+      ta.addEventListener("blur", function () { end(true); });
+    }
+    function addLane() {
+      var c = chart(); if (tooMany("lanes", "lanes", c.lanes.length)) return;
+      var id = slNid(c, "l");
+      change(function (cc) { cc.lanes.push({ id: id, name: "New role" }); if (!cc.stages.length) cc.stages.push({ id: slNid(cc, "s"), name: "Stage 1" }); });
+      nameEdit("lanes", id);
+    }
+    function addStage() {
+      var c = chart(); if (tooMany("stages", "stages", c.stages.length)) return;
+      var id = slNid(c, "s");
+      change(function (cc) { cc.stages.push({ id: id, name: "Stage " + (cc.stages.length + 1) }); });
+      nameEdit("stages", id);
+    }
+    function fits(c) {
+      var over = [["lanes", "lanes"], ["stages", "stages"], ["boxes", "boxes"], ["arrows", "arrows"]].filter(function (k) { return c[k[0]].length > slLim(k[0]); })[0];
+      if (over) { D.toast(app, "A chart holds at most " + slLim(over[0]) + " " + over[1] + ". This one would have " + c[over[0]].length + ".", true); return false; }
+      return true;
+    }
+    function say(m) { st.msgs.push(m); if (st.msgs.length > 40) st.msgs.shift(); paintMsgs(); }
+    function paintMsgs() {
+      if (ro) return;
+      D.clear(msgs);
+      st.msgs.forEach(function (m) {
+        var el = h("div", { class: "sl-msg " + (m.who === "you" ? "you" : m.bad ? "ai bad" : "ai") }, m.who === "you" ? null : h("b", { text: "Dela AI: " }), h("span", { text: m.text }));
+        if (m.back !== undefined) {
+          var u = h("button", { class: "ghost small sl-undo-this", type: "button", disabled: m.used || locked() ? true : null }, "↶ Undo this");
+          u.addEventListener("click", function () {
+            if (m.used || locked()) return;
+            if (snap() !== m.after && !confirm("Put the chart back as it was before this change? Changes made since then go too. You can undo this.")) return;
+            m.used = true; var before = snap(); keep(before); put(m.back); st.sel = null; draw(); save(); paintMsgs();
+          });
+          el.appendChild(u);
+        }
+        msgs.appendChild(el);
+      });
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+    function fromStages() {
+      if (locked()) return;
+      if (!(d.steps || []).length) { D.toast(app, "Add at least one stage first.", true); return; }
+      var c = slFromStages(d);
+      if (!fits(c)) return;
+      if (chart().boxes.length && !confirm("Replace the chart with one drawn from your stages? You can undo this.")) return;
+      var before = snap();
+      st.sel = null;
+      change(function (cc) { cc.lanes = c.lanes; cc.stages = c.stages; cc.boxes = c.boxes; cc.arrows = c.arrows; });
+      var n = (d.steps || []).length;
+      say({ who: "ai", text: "Drew the chart from your " + n + " stage" + (n === 1 ? "" : "s") + ": one lane for each role, one column for each stage. No Dela AI actions used.", back: before, after: snap() });
+    }
+    function docCopy() { var x = JSON.parse(JSON.stringify(d)); delete x._id; return x; }
+    function busy(on, words) {
+      st.busy = on; var b = canvas.querySelector(".sl-busy"); if (b) b.remove();
+      if (on) canvas.appendChild(h("div", { class: "sl-busy", role: "status", text: words }));
+      tools(); paintMsgs();
+    }
+    function ask(mode, message, sure) {
+      var before = snap();
+      busy(true, mode === "create" ? "Dela AI is drawing your chart..." : "Dela AI is changing your chart...");
+      var body = { id: pid, mode: mode, doc: docCopy(), confirm_no_client_info: sure === true };
+      if (mode === "change") { body.message = message; body.chart = d.swimlane; }
+      return api.post("/documents/swimlane", body).then(function (x) {
+        busy(false);
+        if (x && x.reason === "looks_like_client_info") {
+          if (confirm(ciNote(x, "This may include client information (" + kindsText(x.kinds) + "). Use placeholders instead. Click OK only if it is not client information."))) return ask(mode, message, true);
+          return;
+        }
+        if (!x || !x.ok) throw x || {};
+        if (snap() !== before) { say({ who: "ai", bad: true, text: "The chart changed while Dela AI was working, so its answer was not used. Try again." }); return; }
+        keep(before); put(JSON.stringify(x.chart)); if (d.swimlane) d.swimlane.made_by = "dela";
+        st.sel = null; st.mode = null; st.from = null; draw(); save();
+        say({ who: "ai", text: x.reply || (mode === "create" ? "Drew the chart." : "Changed the chart."), back: before, after: snap() });
+        // The page was drawn again while Dela AI worked: draw it once more so the new chart shows
+        if (!wrap.isConnected && lib.pb && lib.pb.playbook.id === pid) { if (dpOn()) dpRedraw(); else drawDocument(); }
+      }).catch(function (e) {
+        busy(false);
+        var r = e && (e.reason || e.message);
+        say({ who: "ai", bad: true, text: slErr(r, e) || HELPER_ERR[r] || D.errorText(r) });
+      });
+    }
+    function chatSend() {
+      var t = chatIn.value.trim(); if (!t || locked()) return;
+      if (!chart().lanes.length) { say({ who: "ai", bad: true, text: slErr("no_chart") }); return; }
+      chatIn.value = ""; say({ who: "you", text: t });
+      ask("change", t);
+    }
+    function png() {
+      if (!chart().lanes.length) return;
+      var clone = svg.cloneNode(true); clone.setAttribute("xmlns", SL_NS);
+      [].forEach.call(clone.querySelectorAll(".sl-dot,.sl-rm,.sl-grip,.sl-ghost"), function (x) { x.remove(); });
+      var data = new XMLSerializer().serializeToString(clone), img = new Image(), w = +svg.getAttribute("width"), hh = +svg.getAttribute("height");
+      img.onload = function () {
+        var cv = document.createElement("canvas"); cv.width = w * 2; cv.height = hh * 2;
+        var cx = cv.getContext("2d"); cx.scale(2, 2); cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, hh); cx.drawImage(img, 0, 0);
+        var nm = slCut(d.title, 60).split("/").join("-"), a = document.createElement("a"); a.download = (nm ? nm + " " : "") + "swimlane chart.png"; a.href = cv.toDataURL("image/png");
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data);
+    }
+    B.png.addEventListener("click", png);
+    if (!ro) {
+      B.addLane.addEventListener("click", addLane); B.addStage.addEventListener("click", addStage);
+      B.addBox.addEventListener("click", function () { st.mode = st.mode === "box" ? null : "box"; st.from = null; tools(); });
+      B.addDec.addEventListener("click", function () { st.mode = st.mode === "decision" ? null : "decision"; st.from = null; tools(); });
+      B.connect.addEventListener("click", function () { st.mode = st.mode === "connect" ? null : "connect"; st.from = null; draw(); });
+      B.edit.addEventListener("click", function () { var s = st.sel; if (!s) return; if (s.t === "box") editBox(s.id); else editArrow(s.id); });
+      B.att.addEventListener("click", function () { var s = st.sel; if (s && s.t === "box") change(function () { var b = byId("boxes", s.id); if (b) b.attorney = !b.attorney; }); });
+      B.del.addEventListener("click", delSel); B.undo.addEventListener("click", undo); B.redo.addEventListener("click", redo);
+      B.fromStages.addEventListener("click", fromStages);
+      B.draw.addEventListener("click", function () {
+        if (locked()) return;
+        if (chart().boxes.length && !confirm("Replace the chart with a new one from Dela AI? You can undo this.")) return;
+        ask("create");
+      });
+      wrap.addEventListener("keydown", function (e) {
+        var tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" && e.key === "Enter") return;
+        if (locked()) return;
+        var k = String(e.key || "").toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+        if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
+        if (e.key === "Escape" && (st.mode || st.from)) { st.mode = null; st.from = null; draw(); return; }
+        // After a click the chart is drawn again and the keyboard can land on its frame: keys there count too
+        if (!svg.contains(e.target) && e.target !== canvas) return;
+        var hdrL = e.target.getAttribute("data-lane"), hdrS = e.target.getAttribute && e.target.classList.contains("sl-hdr") ? e.target.getAttribute("data-stage") : null;
+        if (e.key === "Enter" && (hdrL || hdrS)) { e.preventDefault(); nameEdit(hdrL ? "lanes" : "stages", hdrL || hdrS); return; }
+        if (!st.sel) return;
+        if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); delSel(); return; }
+        if (st.sel.t !== "box") return;
+        var b = byId("boxes", st.sel.id); if (!b) return;
+        if (e.key === "Enter") { e.preventDefault(); editBox(b.id); return; }
+        var c = chart(), li = c.lanes.map(function (l) { return l.id; }).indexOf(b.lane), si = c.stages.map(function (s) { return s.id; }).indexOf(b.stage);
+        var dd = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]; if (!dd) return;
+        e.preventDefault(); var nl = c.lanes[li + dd[0]], ns = c.stages[si + dd[1]]; if (!nl || !ns) return;
+        var id = b.id;
+        change(function () { var bb = byId("boxes", id); bb.lane = nl.id; bb.stage = ns.id; });
+        var g = svg.querySelector('[data-box="' + id + '"]'); if (g) g.focus();
+      });
+    }
+    draw(); paintMsgs();
+    if (st.busy) busy(true, "Dela AI is working on your chart...");
+    return wrap;
+  }
+  // The two places a Workflow document shows its chart: the document page (autosave) and the older editor (Save button).
+  // With nothing for the editor to do there, both draw the attached pictures exactly as before step 126.
+  function slDpPage(page, d, ro) {
+    var sl = slSection(d, ro, { head: function (t, kids) { var x = dpSec(t, kids); return { sec: x, head: x.querySelector(".dp-h") }; }, pics: function () { return dpImages(d, "chart", "Swimlane chart", ro); }, save: dpTouch });
+    if (sl) { page.appendChild(sl); return; }
+    var chart = dpImages(d, "chart", "Swimlane chart", ro);
+    if (chart) page.appendChild(dpSec("Swimlane chart", [ro ? null : h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
+  }
+  function slDocEditor(box, d, ro) {
+    var sl = slSection(d, ro, { head: function (t, kids) { var x = sec(t, kids); return { sec: x, head: x.querySelector(".doc-h") }; }, pics: function () { return sectionImages(d, "chart", "Swimlane chart", ro); }, save: function () { /* the older editor keeps it with its Save button */ } });
+    if (sl) { box.appendChild(sl); return; }
+    var chart = sectionImages(d, "chart", "Swimlane chart", ro);
+    if (chart) box.appendChild(sec("Swimlane chart", [h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
+  }
   // The steps: numbered blocks. Text in place, what is set as small tags, the rest behind "Details".
   function dpSteps(d, ro) {
     var wf = d.type === "workflow", word = wf ? "stage" : "step", Word = wf ? "Stage" : "Step";
@@ -21898,8 +22480,7 @@
     } else if (d.type === "workflow") {
       page.appendChild(dpSec("Name and process owner", [dpPair("Process owner (one role)", dpText(d, "process_owner_role", "Process owner", { ro: ro, ph: "A role" })), roles()]));
       page.appendChild(dpSec("Start and end points", [dpPair("Starts when", dpText(d, "start_point", "Starts when", { ro: ro, ph: "What starts it" })), dpPair("Finished when", dpText(d, "end_point", "Finished when", { ro: ro, ph: "What ends it" }))]));
-      var chart = dpImages(d, "chart", "Swimlane chart", ro);
-      if (chart) page.appendChild(dpSec("Swimlane chart", [ro ? null : h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
+      slDpPage(page, d, ro);
       page.appendChild(dpSec("Stages, handoffs, target times and linked SOPs", [dpSteps(d, ro)], "dp-steps-sec"));
       page.appendChild(dpSec("Decision points", [dpDecisions(d, ro)]));
     } else if (d.type === "playbook") {
@@ -24109,8 +24690,7 @@
     } else if (d.type === "workflow") {
       box.appendChild(sec("Name and process owner", [field("Process owner (one role)", tIn(d, "process_owner_role", "Process owner", { ro: ro })), rolesLine(d, ro)]));
       box.appendChild(sec("Start and end points", [field("Starts when", tIn(d, "start_point", "Starts when", { ro: ro })), field("Finished when", tIn(d, "end_point", "Finished when", { ro: ro }))]));
-      var chart = sectionImages(d, "chart", "Swimlane chart", ro);
-      if (chart) box.appendChild(sec("Swimlane chart", [h("p", { class: "small muted", text: "Attach the chart of lanes and stages you drew elsewhere (for example in Visio or Lucidchart)." }), chart]));
+      slDocEditor(box, d, ro);
       box.appendChild(sec("Stages, handoffs, target times and linked SOPs", [stepsEditor(d, ro)]));
       box.appendChild(sec("Decision points", [decisionsEditor(d, ro)]));
     } else if (d.type === "playbook") {
