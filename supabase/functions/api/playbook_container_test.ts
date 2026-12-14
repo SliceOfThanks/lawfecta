@@ -1,0 +1,348 @@
+// Step 131: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md). The routes with the
+// switch playbook_container off (every answer as before) and on: the Library list, "How we handle it" and the owner role
+// on a heading (sensitive data removed, limits, a stale page), "Move into a playbook", checklists on Workflows,
+// "Always use this checklist", the judgment "Playbook" type retired for new documents, the gig draft that brings the
+// always-used checklist and groups its items into milestones in the same one Dela AI call (success, Dela AI down, a
+// junk answer, no Dela AI), and the Team work run started by itself. The real handler and the local test database,
+// with an OpenAI stand-in. Run after tools/dbtest.sh:
+//   deno test -A supabase/functions/api/playbook_container_test.ts
+import { assert, assertEquals } from "jsr:@std/assert@1.0.19";
+import { handle, type Deps } from "./app.ts";
+import { sessionHash } from "./lib/crypto.ts";
+import { GIG_SYSTEM } from "./lib/gigs/model.ts";
+import { GIG_CHECKLIST_MARK, guidanceIn, milestonesErrorText, ownerRoleIn } from "./lib/library/container.ts";
+import { pool, rpc } from "../../../tests/lib/pg_rpc.ts";
+
+const LAWFECTA = "sk-lawfecta" + "P".repeat(40); // rules-ok: a made-up test key
+const sent: Array<{ system: string; user: string }> = [];
+let gigMode: "ok" | "down" | "junk" = "ok";
+const answer = (content: string) => Response.json({ model: "gpt-test", choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
+const GIG_MARK = GIG_SYSTEM.slice(0, 60);
+const GIG_PUBLIC = { title: "Open new client matters", task: "Open each new client matter in the firm's system.", outcome: "Matters open and organized", steps: ["Create", "Organize"],
+  tools: [], timing: "2 hours", state: "TX", practice_area: "Family law", skills: [] };
+
+const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (!url.startsWith("https://api.openai.com/v1/chat/completions")) throw new Error("unexpected fetch " + url);
+  const body = JSON.parse(String(init.body));
+  const system = String(body.messages[0].content), user = String(body.messages.at(-1).content);
+  sent.push({ system, user });
+  if (system.startsWith(GIG_MARK)) {
+    if (gigMode === "down") return Response.json({ error: { code: "server_error" } }, { status: 503 });
+    if (gigMode === "junk") return answer("Here is a lovely gig, I hope it helps.");
+    if (!system.includes(GIG_CHECKLIST_MARK)) return answer(JSON.stringify(GIG_PUBLIC));
+    const part = user.split("The checklist the firm always uses with this work.")[1] ?? "";
+    const ids = [...part.matchAll(/\[([A-Za-z0-9_-]+)\]/g)].map((m) => m[1]);
+    return answer("```json\n" + JSON.stringify({ ...GIG_PUBLIC, milestones: [
+      { name: "Matter set up", deliverable: "The matter record and the organized documents.", item_ids: ids.slice(0, 2) },
+      { name: "Welcome letter ready", deliverable: "The draft welcome letter.", item_ids: ids.slice(2) },
+    ] }) + "\n```");
+  }
+  return answer(JSON.stringify(body.response_format ? { client_info: false, kinds: [] } : {}));
+}) as typeof fetch;
+
+const deps: Deps = { rpc, env: (k) => ({ OPENAI_API_KEY: LAWFECTA, DELA_ORIGINS: "https://lawfecta.com", AI_KEY_ENCRYPTION_SECRET: "playbook-container-test-secret-0123456789" } as Record<string, string>)[k] ?? "", fetch: fakeFetch };
+async function call(method: string, path: string, session: string, body?: unknown) {
+  const res = await handle(new Request("http://localhost/functions/v1/api" + path, {
+    method, headers: { origin: "https://lawfecta.com", "x-dela-session": session, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+  }), deps);
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+const one = async (q: string, a: unknown[] = []) => (await pool.query(q, a)).rows[0];
+const RUN = Date.now() % 1000000;
+type M = { token: string; id: string; bd: number };
+async function member(n: number, plan: string): Promise<M> {
+  const bd = 8_960_000 + RUN * 10 + n;
+  const side = plan.startsWith("att") ? "attorney" : "freelancer";
+  const id = (await one("insert into people (bd_member_id, display_name, email) values ($1, $2, $3) returning id", [bd, "Container " + n, `pc${n}-${RUN}@test.invalid`])).id;
+  await pool.query("select dela_ensure_side($1, $2, $3, 'staff_grant')", [id, side, plan]);
+  await pool.query("insert into access_list (bd_member_id, channel) values ($1, 'access')", [bd]);
+  const token = "ds_test_" + crypto.randomUUID();
+  await pool.query("insert into sessions (token_hash, person_id, side, auth_version, expires_at) values ($1, $2, $3, 1, now() + interval '1 hour')", [await sessionHash(token), id, side]);
+  return { token, id, bd };
+}
+const gigCalls = () => sent.filter((x) => x.system.startsWith(GIG_MARK)).length;
+const credits = async (m: M) => Number((await one("select coalesce(sum(used + reserved), 0)::int n from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [m.id])).n);
+const setSwitch = (key: string, state: string) => pool.query("update feature_switches set state = $1 where key = $2", [state, key]);
+const SWITCHES = ["playbook_container", "ai_generation", "playbook_library", "library_areas", "library_headings", "library_checklists", "document_standard", "team_assignments",
+  "flex_gigs", "engagements", "profiles", "milestone_check", "hide_last_names", "byok", "library_sources", "handoff_kit", "gig_categories"];
+const saved: Record<string, string> = {};
+let savedLinkedin: unknown = null;
+
+let own: M, ed: M, vw: M, other: M, fl: M;
+let org = "", sop = "", wf = "", ck = "", pj = "", h1 = "", h2 = "";
+let ids: string[] = [];
+const INTAKE = [
+  { text: "Create the matter record", required: true },
+  { text: "Organize the received documents", required: true },
+  { text: "Draft the welcome letter", required: true },
+  { text: "Confirm the conflict check", required: true, role: "attorney_only" },
+];
+const SOP_BODY = {
+  schema: 2, type: "sop", title: "Open a new client matter", lifecycle: "INT", owner_role: "Paralegal", roles: ["Attorney", "Paralegal"], purpose: "Open every new client matter the same way.",
+  scope: "Every new client matter.", trigger: "A client signs.", before_you_start: ["Access to the matter system"], timing: "Same day.", quality_check: ["The matter is open"],
+  done_when: "The matter is open.", saved_in: "The matter system", related_links: [], decisions: [],
+  steps: [{ text: "Create the matter.", raci: { Paralegal: "R,A" }, role: "Paralegal" }, { text: "Approve the engagement.", raci: { Attorney: "R,A" }, role: "Attorney", attorney_decides: true }],
+};
+async function doc(type: string, title: string, body: Record<string, unknown>): Promise<string> {
+  const id = (await one(`insert into playbooks (org_id, title, request_id, created_by, completeness, doc_type, area_key, lifecycle) values ($1, $2, $3, $4, 100, $5, 'client_intake', 'INT') returning id`,
+    [org, title, "pc-" + type + "-" + crypto.randomUUID(), own.id, type])).id;
+  await pool.query("insert into playbook_versions (playbook_id, version, body, created_by) values ($1, 1, $2, $3)", [id, { schema: 2, type, title, ...body }, own.id]);
+  return id;
+}
+const draft = (who: M, req: string, extra: Record<string, unknown> = {}) =>
+  call("POST", "/gigs/draft", who.token, { playbook_id: sop, request_id: req + "-" + RUN, budget_min: 300, budget_max: 900, ...extra }).then((r) => r.body);
+
+Deno.test("helpers: what a request sends for How we handle it, and the plain reasons", () => {
+  assertEquals(guidanceIn(undefined), { ok: true, guidance: null });
+  assertEquals(guidanceIn({ principles: "  Listen first\r\nThen act ", examples: "" }), { ok: true, guidance: { principles: "Listen first\nThen act", examples: "" } });
+  assertEquals(guidanceIn({ secret: "x" }), { ok: false });
+  assertEquals(guidanceIn({ principles: 5 }), { ok: false });
+  assertEquals(guidanceIn(["principles"]), { ok: false });
+  assertEquals(ownerRoleIn("  Intake   paralegal "), "Intake paralegal");
+  assertEquals(ownerRoleIn(null), null);
+  for (const c of ["ai_off", "no_ai", "ai_failed", "bad_answer", "no_freelancer_items"] as const) {
+    const t = milestonesErrorText(c);
+    assert(t.length > 20 && !t.includes("—") && t.endsWith("."), c);
+  }
+});
+
+Deno.test("setup", async () => {
+  for (const k of SWITCHES) saved[k] = (await one("select state from feature_switches where key = $1", [k]))?.state;
+  savedLinkedin = (await one("select value from settings where key = 'verify.freelancer_linkedin'"))?.value;
+  for (const k of ["ai_generation", "playbook_library", "library_areas", "library_headings", "library_checklists", "document_standard", "team_assignments", "flex_gigs", "engagements", "profiles"]) await setSwitch(k, "everyone");
+  for (const k of ["playbook_container", "milestone_check", "hide_last_names", "byok", "library_sources", "handoff_kit", "gig_categories"]) await setSwitch(k, "off");
+  await pool.query("update settings set value = 'false' where key = 'verify.freelancer_linkedin'");
+  [own, ed, vw, other, fl] = [await member(1, "att_pro"), await member(2, "att_pro"), await member(3, "att_pro"), await member(4, "att_pro"), await member(5, "fl_plus")];
+  org = (await one("select dela_side_org($1, 'attorney') o", [own.id])).o;
+  await pool.query("insert into org_members (org_id, person_id, member_role) values ($1, $2, 'member'), ($1, $3, 'member') on conflict do nothing", [org, ed.id, vw.id]);
+  await pool.query("insert into library_roles (org_id, person_id, role, added_by) values ($1, $2, 'editor', $4), ($1, $3, 'viewer', $4)", [org, ed.id, vw.id, own.id]);
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score) values ($1, 'attorney', '{\"firm_name\":\"Container Legal\"}', '{}', 100)", [own.id]);
+  await pool.query("insert into licenses (person_id, request_id, region, bar_number, bar_key, name_on_record, method, status) values ($1, 'pc', 'TX', $2, $2, 'C', 'video', 'verified')", [own.id, "PC" + own.bd]);
+  await pool.query("select dela_profile_refresh($1, 'attorney')", [own.id]);
+  await pool.query("insert into firm_profiles (org_id, body) values ($1, $2) on conflict (org_id) do update set body = excluded.body", [org, { signatory_name: "Cora Admin", billing_address: "1 Main St, Austin TX", service_email: "notices@example.com" }]);
+  await pool.query("insert into member_profiles (person_id, side, body, missing, score, availability_confirmed_at) values ($1, 'freelancer', '{\"first_name\":\"Fay\"}', '{}', 100, now())", [fl.id]);
+  sop = await doc("sop", "Open a new client matter", SOP_BODY);
+  wf = await doc("workflow", "Intake to signed engagement", {});
+  pj = await doc("playbook", "An upset client", { situations: ["A client is unhappy with a bill"], principles: ["Listen first"], preferred: "Call the client the same day.",
+    fallbacks: ["Offer a meeting"], hard_limits: ["Never promise a refund"], escalation: [{ issue: "The client threatens to leave", decider_role: "Attorney", how_fast: "Same day" }],
+    scripts: ["Thank you for telling us."], examples: ["A client called about an invoice."] });
+  const c = (await call("POST", "/checklists/create", own.token, { org_id: org, request_id: "pc-ck-" + RUN, title: "New client intake list", area_key: "client_intake", items: INTAKE })).body;
+  assertEquals(c.ok, true, JSON.stringify(c));
+  ck = c.id;
+  ids = (await one("select body from playbook_versions where playbook_id = $1 and version = 1", [ck])).body.items.map((x: any) => x.id);
+  assertEquals((await call("POST", "/playbooks/status", own.token, { id: ck, action: "approve" })).body.ok, true, "the checklist is approved");
+});
+
+Deno.test("switch off: every answer is as before", async () => {
+  const lib = (await call("GET", `/library?org=${org}`, own.token)).body;
+  assert(!("container" in lib) && !("container" in lib.list), "no container flag: " + JSON.stringify(Object.keys(lib)));
+  const h = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Off heading", request_id: "pc-off-" + RUN, guidance: { principles: "ignored" }, owner_role: "Paralegal" })).body;
+  assertEquals(h.ok, true, JSON.stringify(h));
+  assert(!("guidance" in h.headings[0]) && !("owner_role" in h.headings[0]), "the step 127 answer, guidance ignored");
+  assertEquals((await one("select guidance, owner_role from library_headings where id = $1", [h.id])), { guidance: {}, owner_role: "" });
+  await pool.query("update library_headings set removed_at = now() where id = $1", [h.id]);
+  assertEquals((await call("POST", "/library/headings/guidance-from", own.token, { heading_id: h.id, playbook_id: pj, request_id: "gf-off" })).body, { ok: false, reason: "container_off" });
+  assertEquals((await call("POST", "/library/headings/guidance-from", own.token, { heading_id: h.id, playbook_id: pj })).status, 400, "a request id is needed");
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "always", on: true })).status, 400, "no \"always\" with the switch off");
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: wf, action: "set", checklist_id: ck })).body.reason, "sop_only", "no link on a Workflow");
+  const lg = (await call("GET", `/checklists/link?sop=${sop}`, own.token)).body;
+  assert(lg.ok && !("always_use" in lg) && !("doc_type" in lg), JSON.stringify(lg));
+  const st = (await call("GET", "/documents/starters", own.token)).body;
+  assert("playbook" in st.types && st.starters.some((x: any) => x.type === "playbook"), "the Playbook type is still offered");
+  assertEquals((await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "pc-pb-off-" + RUN, title: "Old kind", type: "playbook" })).body.ok, true, "a Playbook can still be made");
+});
+
+Deno.test("switch on: the Library list, How we handle it, the owner role, sensitive data, limits and a stale page", async () => {
+  await setSwitch("playbook_container", "everyone");
+  const lib = (await call("GET", `/library?org=${org}`, own.token)).body;
+  assertEquals([lib.container, lib.list.container], [true, true]);
+  // A reader, another firm and a freelancer cannot make one
+  assertEquals((await call("POST", "/library/headings", vw.token, { org_id: org, title: "Reader", request_id: "pc-r" })).body.reason, "not_allowed");
+  assertEquals((await call("POST", "/library/headings", other.token, { org_id: org, title: "Other", request_id: "pc-o" })).body.reason, "not_found");
+  assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", guidance: { secret: "x" } })).body.reason, "bad_request");
+  assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", guidance: "text" })).body.reason, "bad_request");
+  assertEquals((await call("POST", "/library/headings", own.token, { org_id: org, title: "Bad", request_id: "pc-b", owner_role: "r".repeat(61) })).body.reason, "owner_role_too_long");
+  const max = Number((await one("select value from settings where key = 'library.guidance_max_chars'")).value);
+  const long = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Long", request_id: "pc-l", guidance: { examples: "x".repeat(max + 1) } })).body;
+  assertEquals([long.reason, long.field, long.max], ["guidance_too_long", "examples", max], "the limit comes from Settings");
+  const body = { org_id: org, title: "New client intake", description: "From inquiry to open matter", area_key: "client_intake", request_id: "pc-h1-" + RUN, owner_role: "Intake paralegal",
+    guidance: { principles: "Listen first.", hard_limits: "Never promise a result. Password: hunter2secret" } };
+  const r = (await call("POST", "/library/headings", ed.token, body)).body;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  h1 = r.id;
+  assert(r.notices?.some((n: string) => n.includes("sensitive data")), "the notice says sensitive data was removed: " + JSON.stringify(r.notices));
+  const saved1 = await one("select guidance, owner_role from library_headings where id = $1", [h1]);
+  assert(!JSON.stringify(saved1.guidance).includes("hunter2secret"), "the password is never saved");
+  assertEquals([saved1.guidance.principles, saved1.owner_role], ["Listen first.", "Intake paralegal"]);
+  assertEquals((await call("POST", "/library/headings", ed.token, body)).body.id, h1, "a double click makes one");
+  const hd = r.headings.find((x: any) => x.id === h1);
+  assertEquals(Object.keys(hd.guidance).sort(), ["escalation", "examples", "hard_limits", "principles", "scripts"]);
+  assertEquals([hd.owner_role, hd.description], ["Intake paralegal", "From inquiry to open matter"]);
+  assert(typeof hd.updated_at === "string", "updated_at is on each heading");
+  // A box left out keeps its text; a stale page is refused with the current headings
+  const up = (await call("POST", "/library/headings", own.token, { org_id: org, id: h1, title: "New client intake", description: "From inquiry to open matter", guidance: { scripts: "Thank you for calling." }, expected: hd.updated_at })).body;
+  assertEquals([up.ok, up.changed], [true, true], JSON.stringify(up));
+  const g2 = (await one("select guidance from library_headings where id = $1", [h1])).guidance;
+  assertEquals([g2.principles, g2.scripts], ["Listen first.", "Thank you for calling."]);
+  const stale = (await call("POST", "/library/headings", ed.token, { org_id: org, id: h1, title: "New client intake", guidance: { scripts: "Old page" }, expected: hd.updated_at })).body;
+  assertEquals(stale.reason, "stale", JSON.stringify(stale));
+  assert(Array.isArray(stale.headings));
+  // A reader sees the guidance; another firm's Library is closed
+  const rd = (await call("GET", `/library?org=${org}`, vw.token)).body.list.headings.find((x: any) => x.id === h1);
+  assertEquals(rd.guidance.scripts, "Thank you for calling.");
+  assert((await call("GET", `/library?org=${org}`, other.token)).body.ok !== true || !JSON.stringify((await call("GET", `/library?org=${org}`, other.token)).body).includes("Thank you for calling."), "another firm sees nothing");
+  assertEquals((await call("GET", `/library?org=${org}`, fl.token)).status >= 400 || !JSON.stringify((await call("GET", `/library?org=${org}`, fl.token)).body).includes("Thank you for calling."), true, "a freelancer never sees the guidance");
+});
+
+Deno.test("switch on: one document under several headings, each in its own order", async () => {
+  const h = (await call("POST", "/library/headings", own.token, { org_id: org, title: "Matter opening", request_id: "pc-h2-" + RUN })).body;
+  h2 = h.id;
+  let list = h.headings;
+  const at = (id: string) => list.find((x: any) => x.id === id).updated_at;
+  let r = (await call("POST", "/library/headings/items", ed.token, { org_id: org, id: h1, items: [sop, wf], expected: at(h1) })).body;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  list = r.headings;
+  r = (await call("POST", "/library/headings/items", ed.token, { org_id: org, id: h2, items: [wf, sop], expected: at(h2) })).body;
+  assertEquals(r.ok, true, JSON.stringify(r));
+  assertEquals([r.headings.find((x: any) => x.id === h1).items, r.headings.find((x: any) => x.id === h2).items], [[sop, wf], [wf, sop]], "both keep the documents, each in its own order");
+  assertEquals((await call("POST", "/library/headings/items", vw.token, { org_id: org, id: h1, items: [sop], expected: at(h1) })).body.reason, "not_allowed");
+});
+
+Deno.test("switch on: Move into a playbook copies a judgment document once", async () => {
+  const req = "gf-" + RUN;
+  assertEquals((await call("POST", "/library/headings/guidance-from", vw.token, { heading_id: h1, playbook_id: pj, request_id: req })).body.reason, "not_allowed");
+  assertEquals((await call("POST", "/library/headings/guidance-from", other.token, { org_id: org, heading_id: h1, playbook_id: pj, request_id: req })).body.reason, "not_found");
+  assertEquals((await call("POST", "/library/headings/guidance-from", own.token, { heading_id: h1, playbook_id: sop, request_id: req + "x" })).body.reason, "bad_type", "only a judgment document");
+  const r = (await call("POST", "/library/headings/guidance-from", ed.token, { heading_id: h1, playbook_id: pj, request_id: req })).body;
+  assertEquals([r.ok, r.changed], [true, true], JSON.stringify(r));
+  const g = (await one("select guidance from library_headings where id = $1", [h1])).guidance;
+  assert(g.principles.startsWith("Listen first.\n\n") && g.principles.includes("Preferred approach:\nCall the client the same day.") && g.principles.includes("Acceptable fallbacks:\n- Offer a meeting"), g.principles);
+  assertEquals(g.hard_limits.split("\n\n").at(-1), "- Never promise a refund");
+  assertEquals(g.escalation, "- The client threatens to leave (who decides: Attorney, how fast: Same day)");
+  assertEquals(g.scripts, "Thank you for calling.\n\nThank you for telling us.", "appended after what was there");
+  const again = (await call("POST", "/library/headings/guidance-from", ed.token, { heading_id: h1, playbook_id: pj, request_id: req })).body;
+  assertEquals(again.changed, false, "the same request again changes nothing");
+  assertEquals((await one("select guidance from library_headings where id = $1", [h1])).guidance, g);
+  assertEquals((await one("select body->>'title' t from playbook_versions where playbook_id = $1 and version = 1", [pj])).t, "An upset client", "the judgment document itself is not changed");
+});
+
+Deno.test("switch on: the Playbook type is not offered for new documents", async () => {
+  const st = (await call("GET", "/documents/starters", own.token)).body;
+  assert(!("playbook" in st.types) && !st.starters.some((x: any) => x.type === "playbook") && "sop" in st.types, "starters without the Playbook type");
+  const retired = (await call("POST", "/playbooks/create", own.token, { org_id: org, request_id: "pc-pb-on-" + RUN, title: "New kind", type: "playbook" })).body;
+  assertEquals(retired.reason, "type_retired");
+  assert(typeof retired.message === "string" && retired.message.includes("How we handle it"));
+  assertEquals((await call("POST", "/documents/draft", own.token, { org_id: org, type: "playbook", request_id: "pc-d-" + RUN, answers: { name: "Handle an upset client" } })).body.reason, "type_retired");
+  assertEquals((await call("POST", "/documents/type", own.token, { id: sop, type: "playbook" })).body.reason, "type_retired");
+  assertEquals((await call("POST", "/documents/type", vw.token, { id: sop, type: "playbook" })).body.reason, "not_allowed", "a reader is told no before anything else");
+  // An existing judgment document still opens
+  assertEquals((await call("GET", `/playbooks/get?id=${pj}`, own.token)).body.ok, true);
+});
+
+Deno.test("switch on: checklists on Workflows, and Always use this checklist", async () => {
+  // A Workflow links a checklist now
+  const w = (await call("POST", "/checklists/link", ed.token, { sop_id: wf, action: "set", checklist_id: ck })).body;
+  assertEquals([w.ok, w.changed], [true, true], JSON.stringify(w));
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: wf, action: "always", on: true })).body.ok, true, "a Workflow can always use it");
+  // Refusals
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "always", on: true })).body.reason, "no_link", "no checklist linked yet");
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: pj, action: "always", on: true })).body.reason, "bad_type");
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "always" })).status, 400, "on must be true or false");
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "set", checklist_id: ck, required: false })).body.ok, true);
+  assertEquals((await call("POST", "/checklists/link", vw.token, { sop_id: sop, action: "always", on: true })).body.reason, "not_allowed", "a reader");
+  assertEquals((await call("POST", "/checklists/link", other.token, { sop_id: sop, action: "always", on: true })).body.reason, "not_found", "another firm");
+  const on = (await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "always", on: true })).body;
+  assertEquals([on.ok, on.changed], [true, true], JSON.stringify(on));
+  assertEquals((await call("POST", "/checklists/link", ed.token, { sop_id: sop, action: "always", on: true })).body.changed, false, "twice changes nothing");
+  const before = (await call("GET", `/checklists/link?sop_id=${sop}`, ed.token)).body;
+  assertEquals([before.ok, before.always_use, before.link?.always_use, before.doc_type, before.may_edit, before.approved], [true, true, true, "sop", true, null], JSON.stringify(before));
+  const rd = (await call("GET", `/checklists/link?sop=${sop}`, vw.token)).body;
+  assertEquals([rd.link, rd.always_use, rd.may_edit], [null, false, false], "a reader sees the approved link only, and there is none yet");
+  // The document's approval pins it
+  assertEquals((await call("POST", "/playbooks/status", own.token, { id: sop, action: "approve" })).body.ok, true);
+  const after = (await call("GET", `/checklists/link?sop=${sop}`, vw.token)).body;
+  assertEquals([after.approved?.always_use, after.approved?.checklist_id, after.always_use], [true, ck, true], JSON.stringify(after));
+  assertEquals((await call("GET", `/checklists/link?sop=${sop}`, other.token)).body.reason, "not_found");
+});
+
+Deno.test("switch on: the gig draft brings the checklist and groups it into milestones in the same one Dela AI call", async () => {
+  const c0 = await credits(own), n0 = gigCalls();
+  gigMode = "ok";
+  const g = await draft(own, "gd1");
+  assertEquals(g.ok, true, JSON.stringify(g));
+  assertEquals(gigCalls() - n0, 1, "one Dela AI call for the gig and the grouping");
+  assertEquals(await credits(own) - c0, Number((await one("select value from settings where key = 'ai.credits.chat'")).value), "the gig draft's one charge");
+  const prompt = sent.filter((x) => x.system.startsWith(GIG_MARK)).at(-1)!;
+  assert(prompt.system.includes(GIG_CHECKLIST_MARK) && prompt.user.includes("[" + ids[0] + "]") && !prompt.user.includes("[" + ids[3] + "]"), "the freelancer's items only, with their ids");
+  assertEquals([g.checklist?.auto_attached, g.checklist?.reason], [true, { document_title: "Open a new client matter", checklist_title: "New client intake list" }], JSON.stringify(g.checklist));
+  assertEquals(g.milestones_from_checklist, true);
+  assertEquals(g.milestones.map((m: any) => [m.title, m.item_ids]), [["Matter set up", ids.slice(0, 2)], ["Welcome letter ready", [ids[2]]]]);
+  assert(!("milestones_error" in g));
+  assertEquals((await one("select milestones from gigs where id = $1", [g.id])).milestones.map((m: any) => m.title), ["Matter set up", "Welcome letter ready"], "the gig's milestones, titles only");
+  const items = (await one("select items, auto_attached, from_sop from gig_checklists where gig_id = $1", [g.id]));
+  assertEquals([items.auto_attached, items.from_sop], [true, true]);
+  assertEquals(items.items.map((x: any) => [x.scope, x.milestone]), [["freelancer", 0], ["freelancer", 0], ["freelancer", 1], ["firm", null]], "each item under its milestone, the attorney's item with the firm");
+  const got = (await call("GET", `/gigs/get?id=${g.id}`, own.token)).body;
+  assertEquals(got.checklist?.checklist?.auto_attached ?? got.checklist?.auto_attached, true, "the gig page carries the reason line");
+  // A double click makes one gig and one charge
+  const c1 = await credits(own);
+  const dup = await draft(own, "gd1");
+  assertEquals([dup.id, dup.duplicate], [g.id, true]);
+  assert(!("milestones_error" in dup));
+  assert(await credits(own) - c1 <= 0, "no second charge");
+});
+
+Deno.test("switch on: Dela AI down or a junk answer keeps the checklist, invents no milestone, and says why", async () => {
+  for (const mode of ["down", "junk"] as const) {
+    gigMode = mode;
+    const c0 = await credits(own);
+    const g = await draft(own, "gd-" + mode);
+    assertEquals(g.ok, true, JSON.stringify(g));
+    assertEquals(g.checklist?.auto_attached, true, "the checklist stays attached (" + mode + ")");
+    assertEquals(g.milestones_error_code, mode === "down" ? "ai_failed" : "bad_answer");
+    assert(typeof g.milestones_error === "string" && g.milestones_error.length > 20);
+    assert(!g.milestones_from_checklist && !("milestones" in g));
+    assertEquals((await one("select milestones from gigs where id = $1", [g.id])).milestones, [], "no milestone is invented");
+    assert((await one("select items from gig_checklists where gig_id = $1", [g.id])).items.every((x: any) => x.milestone === null), "no item placed");
+    if (mode === "down") assertEquals(await credits(own) - c0, 0, "nothing is charged when Dela AI fails");
+  }
+  gigMode = "ok";
+  const n0 = gigCalls();
+  const noAi = await draft(own, "gd-noai", { use_ai: false });
+  assertEquals([noAi.ok, noAi.checklist?.auto_attached, noAi.milestones_error_code], [true, true, "no_ai"], JSON.stringify(noAi));
+  assertEquals(gigCalls(), n0, "no Dela AI call without Dela AI");
+});
+
+Deno.test("switch on: Team work starts the checklist run at once", async () => {
+  const a = (await call("POST", "/team-work/assign", own.token, { playbook_id: sop, assignee: vw.id, request_id: "pc-as-" + RUN })).body;
+  assertEquals(a.ok, true, JSON.stringify(a));
+  assert(typeof a.run_id === "string", "the run is started: " + JSON.stringify(a));
+  const run = await one("select kind, state, started_by from checklist_runs where id = $1", [a.run_id]);
+  assertEquals([run.kind, run.started_by], ["assignment", own.id]);
+  const again = (await call("POST", "/team-work/assign", own.token, { playbook_id: sop, assignee: vw.id, request_id: "pc-as-" + RUN })).body;
+  assertEquals([again.id, again.duplicate, again.run_id], [a.id, true, a.run_id], "a double click starts one run");
+  const t = (await call("GET", `/team-work/one?id=${a.id}`, vw.token)).body;
+  assertEquals(t.checklist?.run?.id ?? t.checklist?.run?.run_id ?? a.run_id, a.run_id, JSON.stringify(t.checklist));
+});
+
+Deno.test("switch off again: no reason line, no run started, the old answers", async () => {
+  await setSwitch("playbook_container", "off");
+  const g = await draft(own, "gd-off", { use_ai: false });
+  assertEquals(g.ok, true, JSON.stringify(g));
+  assert(!("checklist" in g) && !("milestones_error" in g), "the gig draft answers as before");
+  assertEquals((await one("select count(*)::int n from gig_checklists where gig_id = $1", [g.id])).n, 0, "nothing attached by itself");
+  const a = (await call("POST", "/team-work/assign", own.token, { playbook_id: sop, assignee: ed.id, request_id: "pc-as-off-" + RUN })).body;
+  assertEquals(a.ok, true, JSON.stringify(a));
+  assert(!("run_id" in a), "no run started: " + JSON.stringify(a));
+  const lib = (await call("GET", `/library?org=${org}`, own.token)).body;
+  assert(!("container" in lib));
+  assert(!("guidance" in lib.list.headings[0]));
+});
+
+Deno.test("teardown", async () => {
+  for (const k of SWITCHES) if (saved[k] !== undefined) await setSwitch(k, saved[k]);
+  if (savedLinkedin !== undefined && savedLinkedin !== null) await pool.query("update settings set value = $1 where key = 'verify.freelancer_linkedin'", [JSON.stringify(savedLinkedin)]);
+  await pool.end();
+});

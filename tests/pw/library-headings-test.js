@@ -59,7 +59,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
 (async () => {
   const browser = await chromium.launch();
   let s, p, t;
-  const KEYS = "('new_layout', 'ask_dela_workspace', 'dela_workspace_v2', 'library_areas', 'library_headings')";
+  const KEYS = "('new_layout', 'ask_dela_workspace', 'dela_workspace_v2', 'library_areas', 'library_headings', 'document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads')";
   const before = await sql(`select key, state from feature_switches where key in ${KEYS}`);
   try {
     await sql("update feature_switches set state = 'everyone' where key in ('document_standard', 'playbook_library', 'profiles', 'approved_view', 'library_workspace', 'file_uploads', 'library_areas')");
@@ -104,6 +104,7 @@ const DOC = (title) => JSON.stringify({ schema: 2, type: "sop", title, lifecycle
     await waitSel(p, "#lib2-hpanel");
     await until(async () => (await active(p)).id === "lib2-hpanel-h");
     ok(true, "the panel's heading has the focus");
+    ok(((await $(p, "#lib2-hnotice").textContent()) || "").includes("Never enter sensitive data"), "the sensitive data notice shows where the heading name is typed");
     await btn(p, "Create heading").click();
     await waitFor(p, "Give the heading a name.");
     ok(true, "a heading needs a name");

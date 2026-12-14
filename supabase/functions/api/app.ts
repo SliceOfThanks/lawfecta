@@ -8,6 +8,7 @@ import { areaKey, changeTime } from "./lib/library/areas.ts";
 import { CK_MILESTONE_SYSTEM, ckMilestonePrompt, groupMilestones, type ScopeItem } from "./lib/library/checklists.ts";
 import { areaPrompt, readArea, taskOf, type AreaInfo, type AreaTask } from "./lib/library/classify.ts";
 import { headingNote, headingTitle, idList } from "./lib/library/headings.ts";
+import { GIG_CHECKLIST_SYSTEM, gigChecklistPrompt, guidanceIn, milestonesErrorText, ownerRoleIn, type MilestonesError } from "./lib/library/container.ts";
 import { b64url, hmacHex, newSessionToken, safeEqual, sessionHash, sha256Hex } from "./lib/crypto.ts";
 import { buildNotice } from "./lib/email.ts";
 import { logoUrl } from "./lib/brand/logo.ts";
@@ -1393,9 +1394,16 @@ async function library(ctx: Ctx) {
       list.agency = await isAgencyLib(ctx, org);
     }
     // Step 127: with library_headings on as well, the firm's headings, each with its steps in order
-    if (await headingsOn(ctx, s.person_id)) {
+    // Only where this side may hold this Library (attorney firms, and agencies that hire); never a freelancer's own Library
+    if (await headingsOn(ctx, s.person_id) && await rpc<boolean>(ctx, "dela_lib_side_ok", { p_side: s.side, p_org: org }).catch(() => false) === true) {
       list.headings_on = true;
       list.headings = (await rpc(ctx, "dela_lib_headings", { p_person: s.person_id, p_side: s.side, p_org: org })) ?? [];
+      // Step 131: with playbook_container on, each heading is a playbook (guidance, owner role; one document may be
+      // under several). The flag is left out while the switch is off, so the answer is as before.
+      if (await containerOn(ctx, s.person_id)) {
+        list.container = true;
+        return json(ctx, { ok: true, libraries: libs, org_id: org, list, container: true });
+      }
     }
   }
   return json(ctx, { ok: true, libraries: libs, org_id: org, list });
@@ -1451,6 +1459,59 @@ async function headingsOn(ctx: Ctx, person: string): Promise<boolean> {
   return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "library_headings", p_person: person }).catch(() => false) === true;
 }
 
+// ---------- Step 131: the playbook holds the whole process (docs/briefs/step-128-playbook-container.md) ----------
+async function containerOn(ctx: Ctx, person: string | null): Promise<boolean> {
+  if (!person) return false;
+  return await rpc<boolean>(ctx, "dela_switch_on", { p_key: "playbook_container", p_person: person }).catch(() => false) === true;
+}
+// The judgment "Playbook" type is no longer offered for new documents (existing ones keep working)
+async function typeRetired(ctx: Ctx, s: Session, type: unknown): Promise<Record<string, unknown> | null> {
+  if (type !== "playbook" || !await containerOn(ctx, s.person_id)) return null;
+  return { ok: false, reason: "type_retired", message: "The Playbook type is no longer offered for new documents. Put guidance for judgment calls in a playbook's \"How we handle it\"." };
+}
+
+// The text of "How we handle it" gets the sensitive data rule of document text (docPrepare): sensitive data is removed,
+// with the same notice, before anything is saved
+const GUIDANCE_SENSITIVE_NOTE = "Dela AI removed sensitive data (a Social Security number, a government ID number, an account number, a password or a login). Sensitive data never goes in Dela AI: link to it in the firm's own storage.";
+async function libraryContainerSave(ctx: Ctx, s: Session, org: string, id: string | null, area: string) {
+  const g = guidanceIn(ctx.body.guidance);
+  if (!g.ok) return json(ctx, { ok: false, reason: "bad_request" });
+  const notices: string[] = [];
+  let guidance: Record<string, string> | null = null;
+  if (g.guidance) {
+    guidance = {};
+    let removed = false;
+    for (const [k, v] of Object.entries(g.guidance)) {
+      const c = scrubSensitive(v as string);
+      if (c.removed) removed = true;
+      guidance[k] = c.text;
+    }
+    if (removed) notices.push(GUIDANCE_SENSITIVE_NOTE);
+  }
+  let owner = ownerRoleIn(ctx.body.owner_role);
+  if (owner) { const c = scrubSensitive(owner); if (c.removed) { owner = c.text; if (!notices.length) notices.push(GUIDANCE_SENSITIVE_NOTE); } }
+  const r = await rpc<Record<string, any>>(ctx, "dela_lib_container_save", {
+    p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
+    p_area: area, p_guidance: guidance, p_owner_role: owner, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
+  });
+  return json(ctx, r?.ok && notices.length ? { ...r, notices } : r);
+}
+
+// POST /library/headings/guidance-from {org_id, heading_id, playbook_id, request_id}: "Move into a playbook". A judgment
+// document's text is added to the playbook's "How we handle it" (appended once); the document itself is not changed.
+async function libraryGuidanceFrom(ctx: Ctx) {
+  const s = await client(ctx);
+  const requestId = str(ctx.body.request_id, 80);
+  if (!requestId) throw new HttpError(400, "bad_request");
+  if (!await containerOn(ctx, s.person_id)) return json(ctx, { ok: false, reason: "container_off" });
+  const heading = need(uuid(ctx.body.heading_id));
+  const playbook = need(uuid(ctx.body.playbook_id));
+  // org_id is optional: the heading's own firm otherwise (the database checks both against the member's role)
+  const org = uuid(ctx.body.org_id) ?? await rpc<string | null>(ctx, "dela_pb_org", { p_id: playbook }).catch(() => null);
+  if (!org) return json(ctx, { ok: false, reason: "not_found" });
+  return json(ctx, await rpc(ctx, "dela_lib_heading_guidance_from", { p_person: s.person_id, p_side: s.side, p_org: org, p_heading: heading, p_playbook: playbook, p_request_id: requestId }));
+}
+
 // Make a heading (no id) or rename it. request_id makes a double click save once; expected guards a rename.
 async function libraryHeadingSave(ctx: Ctx) {
   const s = await client(ctx);
@@ -1458,6 +1519,8 @@ async function libraryHeadingSave(ctx: Ctx) {
   const id = ctx.body.id === undefined || ctx.body.id === null ? null : need(uuid(ctx.body.id));
   const area = areaKey(ctx.body.area_key);
   if (area === null) return json(ctx, { ok: false, reason: "bad_area" });
+  // Step 131: with playbook_container on, the playbook's owner role and "How we handle it" are saved too
+  if (await containerOn(ctx, s.person_id)) return await libraryContainerSave(ctx, s, org, id, area);
   return json(ctx, await rpc(ctx, "dela_lib_heading_save", {
     p_person: s.person_id, p_side: s.side, p_org: org, p_id: id, p_title: headingTitle(ctx.body.title), p_description: headingNote(ctx.body.description),
     p_area: area, p_expected: changeTime(ctx.body.expected), p_request_id: id ? null : str(ctx.body.request_id, 80) || null,
@@ -1784,15 +1847,23 @@ async function checklistPage(ctx: Ctx) {
 }
 
 // GET /checklists/link?sop=: an SOP's linked checklist; POST /checklists/link: add, change, require, use newer, remove
+// Step 131 (playbook_container on): Workflows too (the parameter may also be named sop_id), and the action "always"
+// ("Always use this checklist", {sop_id, action: "always", on: true|false}); the answer gains always_use.
 async function checklistLinkGet(ctx: Ctx) {
   const s = await client(ctx);
-  return json(ctx, await rpc(ctx, "dela_ck_link_get", { p_person: s.person_id, p_side: s.side, p_sop: need(uuid(ctx.url.searchParams.get("sop"))) }));
+  const q = ctx.url.searchParams;
+  return json(ctx, await rpc(ctx, "dela_ck_link_get", { p_person: s.person_id, p_side: s.side, p_sop: need(uuid(q.get("sop") ?? q.get("sop_id"))) }));
 }
 async function checklistLink(ctx: Ctx) {
   const s = await client(ctx);
   const sop = need(uuid(ctx.body.sop_id));
   const action = str(ctx.body.action, 20);
-  if (!["set", "required", "newer", "remove"].includes(action)) throw new HttpError(400, "bad_request");
+  const always = action === "always" && await containerOn(ctx, s.person_id);
+  if (!["set", "required", "newer", "remove"].includes(action) && !always) throw new HttpError(400, "bad_request");
+  if (always) {
+    if (typeof ctx.body.on !== "boolean") throw new HttpError(400, "bad_request");
+    return json(ctx, await rpc(ctx, "dela_ck_link", { p_person: s.person_id, p_side: s.side, p_sop: sop, p_action: "always", p_checklist: null, p_required: ctx.body.on }));
+  }
   const required = typeof ctx.body.required === "boolean" ? ctx.body.required : null;
   if (action === "required" && required === null) throw new HttpError(400, "bad_request");
   const checklist = action === "set" ? need(uuid(ctx.body.checklist_id)) : null;
@@ -2096,6 +2167,9 @@ async function pbCreate(ctx: Ctx) {
   const org = uuid(ctx.body.org_id);
   const requestId = str(ctx.body.request_id, 80);
   if (!org || !requestId) throw new HttpError(400, "bad_request");
+  // Step 131: a new judgment "Playbook" document is refused while playbook_container is on
+  const retired = await typeRetired(ctx, s, ctx.body.type ?? ctx.body.doc_type);
+  if (retired) return json(ctx, retired);
   let body = emptyBody(str(ctx.body.title, 200) || "Untitled playbook");
   let questions: string[] = [];
   let source = "manual";
@@ -2162,6 +2236,8 @@ async function pbSave(ctx: Ctx) {
       if (agencyNo) return json(ctx, agencyNo);
     }
     const before = prev?.ok && isDoc(prev.body) ? normalizeDoc(prev.body) : null;
+    // Step 131: a save never turns a document into the retired judgment "Playbook" type (one already of it stays)
+    if (before && before.type !== "playbook") { const retired = await typeRetired(ctx, s, (ctx.body.body as Record<string, unknown>)?.type); if (retired) return json(ctx, retired); }
     const sw = await swimOnSave(ctx, s, ctx.body.body, before);
     if ("refused" in sw) return json(ctx, sw.refused);
     const saved = await docSave(ctx, s, id, int(ctx.body.base_version) ?? -1, sw.raw, before, str(ctx.body.note, 300)) as Record<string, any>;
@@ -3418,6 +3494,10 @@ async function docDraft(ctx: Ctx) {
   const org = uuid(ctx.body.org_id), requestId = str(ctx.body.request_id, 80);
   if (!org || !requestId) throw new HttpError(400, "bad_request");
   if (!await rpc<boolean>(ctx, "dela_switch_on", { p_key: "document_standard", p_person: s.person_id })) return json(ctx, { ok: false, reason: "documents_off" });
+  // Step 131: with playbook_container on, the judgment "Playbook" type is not offered for new documents (said first,
+  // before the firm profile is asked for; the answer is the same for every firm and reads nothing of the request)
+  const retired = await typeRetired(ctx, s, ctx.body.type);
+  if (retired) return json(ctx, retired);
   const firm = await docFirm(ctx, s);
   if (!firm.saved) return json(ctx, { ok: false, reason: "firm_profile_needed" });
   // Step 109b (library_sources on): the member's place in this Library before anything of the request is read, so
@@ -3526,7 +3606,9 @@ async function docDraft(ctx: Ctx) {
   const fromChat = await linkChat(ctx, s, r.id);
   const extra = src.on ? await afterCreate(ctx, s, String(r.id), !!r.duplicate, src, taskOf(body, stripMarks), requestId) : {};
   // Step 104: the member took DELA's own type suggestion ("Use this"), so the AI does not suggest another one (check 44b)
-  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true ? read.suggested : null, questions: read.questions,
+  // Step 131: Dela AI never suggests the retired "Playbook" type while playbook_container is on
+  const suggested = read.suggested && read.suggested.type !== type && ctx.body.type_agreed !== true && !(read.suggested.type === "playbook" && await containerOn(ctx, s.person_id)) ? read.suggested : null;
+  return json(ctx, { ok: true, id: r.id, from_chat: fromChat, duplicate: !!r.duplicate, check: r.check, suggested_type: suggested, questions: read.questions,
     notices: [...(removed.length ? ["Dela AI removed " + removed.join(", ") + " from what you gave it, and used fictional examples instead."] : []), ...read.notices.slice(0, 4), ...r.notices, ...(r.duplicate ? [] : shotNotes)], ...extra });
 }
 
@@ -3809,6 +3891,8 @@ async function docChangeType(ctx: Ctx) {
   const { cur, body } = await docCurrent(ctx, s, id);
   if (!body) return json(ctx, cur?.ok ? { ok: false, reason: "not_a_document" } : cur);
   if (dela_rank(cur!.role) < 3) return json(ctx, { ok: false, reason: "not_allowed" });
+  // Step 131: no document becomes a judgment "Playbook" while playbook_container is on (one already of that type stays)
+  if (body.type !== "playbook") { const retired = await typeRetired(ctx, s, type); if (retired) return json(ctx, retired); }
   if (body.type === "checklist") return json(ctx, { ok: false, reason: "checklist_type_fixed" });
   await rpc(ctx, "dela_doc_conversion_seen", { p_person: s.person_id, p_id: id });
   if (body.type === type) return json(ctx, { ok: true, duplicate: true });
@@ -5845,10 +5929,25 @@ async function gigDraft(ctx: Ctx) {
   let pub = publicFromPlaybook(body), source = "playbook";
   const extra = str(ctx.body.notes, 1500);
   if (extra) { const w = (await sensitive(ctx, s, extra, "public")); if (w) return json(ctx, w); }
-  if (ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id })) {
-    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM, [{ role: "user", content: gigPrompt(body, extra) + partNote }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
-    if (ai.ok) { const j = readJson(ai.text); if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; } }
-  }
+  // Step 131 (playbook_container on): the checklist the document always uses comes along with the gig (attached by the
+  // database when the gig is made), and Dela AI groups the freelancer's items into milestones in this same call: one
+  // call, the gig draft's one charge (nothing counted on the member's own key, as for every draft). Null otherwise.
+  const always = await rpc<Record<string, any> | null>(ctx, "dela_pc_always_preview", { p_person: s.person_id, p_side: s.side, p_playbook: pbId }).catch(() => null);
+  const ckItems: ScopeItem[] = always ? (always.items as Array<Record<string, any>>).filter((x) => x.scope === "freelancer")
+    .map((x) => ({ id: String(x.id), text: scrubClientData(scrubCredentials(String(x.text)).text).text, required: x.required !== false })) : [];
+  const msMax = limit(ctx, "gig_milestones");
+  let ckGroups: ReturnType<typeof groupMilestones> = null, msError: MilestonesError | null = always && !ckItems.length ? "no_freelancer_items" : null;
+  const aiOn = ctx.body.use_ai !== false && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "ai_generation", p_person: s.person_id });
+  if (aiOn) {
+    const withCk = ckItems.length > 0;
+    const ai = await runAi(ctx, s, `gigdraft:${pbId}:${requestId}`, GIG_SYSTEM + (withCk ? GIG_CHECKLIST_SYSTEM : ""),
+      [{ role: "user", content: gigPrompt(body, extra) + partNote + (withCk ? gigChecklistPrompt(ckItems) : "") }], Number(await setting(ctx, "ai.credits.chat", "1")) || 1);
+    if (ai.ok) {
+      const j = readJson(ai.text);
+      if (j && typeof j === "object") { pub = normalizePublic({ ...pub, ...(j as Record<string, unknown>) }); source = "ai"; }
+      if (withCk) { ckGroups = groupMilestones(j, ckItems, msMax); if (!ckGroups) msError = "bad_answer"; }
+    } else if (withCk) msError = "ai_failed";
+  } else if (ckItems.length) msError = ctx.body.use_ai === false ? "no_ai" : "ai_off";
   // Step 96b-2: the gig's Tools box is filled from the firm's own tools that the work uses, in the firm's spelling, so
   // freelancers who know them are matched first
   if (s.side === "attorney" && await readingOn(ctx, s.person_id)) {
@@ -5866,8 +5965,11 @@ async function gigDraft(ctx: Ctx) {
   }
   // Plan section P: suggested milestones carry titles only (no price, no share, no date)
   const suggest = ctx.body.suggest_milestones === true && ideas.length > 0;
+  // Step 131: the milestones grouped from the always-used checklist are the gig's milestones (titles only, as "Use these
+  // milestones" saves them)
+  const msList = ckGroups ? normalizeMilestones(ckGroups.map((m) => ({ title: m.title })), msMax) : suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), msMax) : [];
   const r = await rpc<Record<string, any>>(ctx, "dela_gig_create", { p_person: s.person_id, p: { playbook_id: pbId, request_id: requestId, public: pub,
-    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: suggest ? normalizeMilestones(ideas.map((m) => ({ title: m.title })), limit(ctx, "gig_milestones")) : [],
+    budget_min_cents: toCents(ctx.body.budget_min), budget_max_cents: toCents(ctx.body.budget_max), deadline: str(ctx.body.deadline, 10), milestones: msList,
     kind: ctx.body.kind === "monthly" && await rpc<boolean>(ctx, "dela_switch_on", { p_key: "recurring_engagements", p_person: s.person_id }) ? "monthly" : "one_off" } });
   // Steps 56 and 57: keep the chosen steps, and start the list of what the freelancer needs from "Before you start"
   if (r?.ok && !r.duplicate && handoffOn && handoff) {
@@ -5882,6 +5984,24 @@ async function gigDraft(ctx: Ctx) {
     const l = await rpc<Record<string, any>>(ctx, "dela_gig_link", { p_person: s.person_id, p_gig: r.id ?? r.gig_id, p_agreement: linked });
     if (!l?.ok) return json(ctx, { ...l, gig_id: r.id ?? r.gig_id });
     r.linked_agreement = linked;
+  }
+  // Step 131: the checklist attached by itself, with each freelancer item under its milestone (saved the way "Use these
+  // milestones" saves it). When the grouping failed the checklist stays attached and no milestone is invented.
+  if (r?.ok && always) {
+    const gid = String(r.id ?? r.gig_id);
+    let cl = (await rpc<Record<string, any> | null>(ctx, "dela_ck_gig_get", { p_person: s.person_id, p_side: s.side, p_gig: gid }).catch(() => null))?.checklist ?? null;
+    if (cl?.auto_attached) {
+      if (!r.duplicate && ckGroups) {
+        const place = new Map<string, number>();
+        ckGroups.forEach((gr, i) => gr.item_ids.forEach((id) => place.set(id, i)));
+        const grouping = ckItems.map((x) => ({ id: x.id, milestone: place.get(x.id) ?? ckGroups!.length - 1 }));
+        const up = await rpc<Record<string, any>>(ctx, "dela_ck_gig_update", { p_person: s.person_id, p_side: s.side, p_gig: gid, p_items: grouping, p_expected: cl.updated_at });
+        if (up?.ok) { cl = up.checklist; r.milestones_from_checklist = true; r.milestones = ckGroups.map((gr) => ({ title: gr.title, due: "", deliverables: gr.deliverables, item_ids: gr.item_ids })); }
+        else msError = "ai_failed";
+      }
+      r.checklist = cl;
+      if (!r.duplicate && msError) { r.milestones_error = milestonesErrorText(msError); r.milestones_error_code = msError; }
+    }
   }
   return json(ctx, r?.ok ? { ...r, source, ...(suggest ? { milestone_ideas: ideas } : {}),
     ...(dropped.length ? { dropped_steps: dropped, notice: (dropped.length === 1 ? "Step " + dropped[0] + " stays" : "Steps " + dropped.join(", ") + " stay") + " with the attorney and " + (dropped.length === 1 ? "is" : "are") + " not part of this gig." } : {}) } : r);
@@ -11850,6 +11970,7 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /library/headings/items": return await libraryHeadingItems(ctx);
       case "POST /library/headings/take-out": return await libraryHeadingTakeOut(ctx);
       case "POST /library/headings/order": return await libraryHeadingOrder(ctx);
+      case "POST /library/headings/guidance-from": return await libraryGuidanceFrom(ctx);
       case "POST /files/area": return await fileAreaSet(ctx);
       case "GET /gigs": return await gigsMine(ctx);
       case "GET /gigs/get": return await gigGet(ctx);
@@ -12167,7 +12288,11 @@ async function handleInner(req: Request, deps: Deps): Promise<Response> {
       case "POST /documents/related/suggest": return await docSuggest(ctx);
       case "POST /documents/firm/role": return await docFirmRoleAdd(ctx);
       case "GET /documents/role-categories": return await docRoleCategories(ctx);
-      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist; return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: STARTERS, kpi_examples: KPI_EXAMPLES }); }
+      case "GET /documents/starters": { const s = await client(ctx); const types: Record<string, unknown> = { ...TYPE_INFO }; if (!await checklistsOn(ctx, s.person_id)) delete types.checklist;
+        // Step 131: with playbook_container on, the judgment "Playbook" type and its starters are not offered
+        const retired = await containerOn(ctx, s.person_id);
+        if (retired) delete types.playbook;
+        return json(ctx, { ok: true, types, lifecycle: LIFECYCLE, starters: retired ? STARTERS.filter((x) => x.type !== "playbook") : STARTERS, kpi_examples: KPI_EXAMPLES }); }
       case "POST /documents/draft": return await docDraft(ctx);
       case "POST /documents/check": return await docCheck(ctx);
       case "POST /documents/fix": return await docFix(ctx);

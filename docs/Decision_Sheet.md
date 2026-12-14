@@ -343,6 +343,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Dela AI actions for one area suggestion. Lawfecta's key only. 0 means the suggestion is free; nothing is reserved or counted. Nothing on the member's own key. | 0 credits | Suggested | Claude 2026-12-09 (step 109b brief, question 1: it rides on a draft the member already pays for) | |
 | Most items in one checklist. A checklist with more items cannot be approved. Dela AI keeps items short: one action each. | 100 items | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
 | Longest checklist item. A longer item is flagged by the quality check and blocks approval until it is shortened. | 200 characters | Confirmed | Stacey 2026-12-08 (Library handoff, step 109c brief) | |
+| Longest box in "How we handle it" on a Library heading. Each of the five boxes (Guiding principles, Hard limits, Escalation, Scripts and templates, Examples). A longer box is refused with a plain message. | 4000 characters | Open | Claude (step 131, acceleration mode) | |
 | Choices for "Check this rule again every" under Timing. The numbers of months offered for a document's time rules. "No reminder" is always offered. A value that is not on this list is not saved. | 6, 12 | Suggested | Plan of 2026-12-12 (section W), waiting for Stacey's yes | |
 | Most roles in one document. A document that already holds this many roles takes no more: the role picker says so and asks to remove one first. | 20 roles | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
 | Longest name of a role. A longer name is cut to this length when it is typed or saved, in a document and in the firm profile. | 60 characters | Suggested | Claude 2026-12-13 (AI review, limits read from settings), waiting for Stacey; the number the code had | |
@@ -361,6 +362,7 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Most boxes in one swimlane chart. Steps and decisions together. "+ Box" and "◇ Decision" stop at this number, and a chart Dela AI draws is cut to it. | 80 boxes | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Most arrows in one swimlane chart. "→ Connect" stops at this number, and a chart Dela AI draws is cut to it. | 120 arrows | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
 | Longest text in one box of a swimlane chart. A longer text is cut to this length when it is typed or when Dela AI draws the chart. | 120 characters | Suggested | Claude 2026-12-13 (step 126 brief), waiting for Stacey | |
+| Most documents under one Library heading. A heading is one process in order. A longer list is refused with a plain message; with the setting missing nothing is saved. | 50 documents | Open | Claude 2026-12-14 (step 127 brief, acceleration mode) | |
 
 ## 17. Community articles
 
@@ -419,6 +421,7 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | The Appearance choice (Match my device, Light, Dark) in the account menu | Phase 4 part D tested |
 | The client information check follows the sensitive data rule (client details allowed where the rule allows them) | Lawyer reviews the privacy policy and data handling |
 | The new Library: browse by area and status, one search, Library areas (step 109a) | Stacey reviews it on the test site (step 109a) |
+| Headings in the Library: group documents into one ordered process (step 127) | Stacey reviews it on the site (step 127) |
 | Library: Dela AI suggests the area, source files by area, search inside files (step 109b; needs library_areas) | Stacey reviews it on the test site (step 109b) |
 | Library: checklists, checklist runs, checklists linked to SOPs and on gigs (step 109c; needs library_areas) | Stacey reviews it on the test site (step 109c) |
 | "Find it for me": Dela AI searches the web for a tool's help center and reads it (step 122c) | Stacey reads the step 122c check report first |
@@ -434,3 +437,4 @@ Every switch starts Off. In the admin area each one can be set to Off, Lawfecta 
 | Show a score out of 100 with the independent review (step 121). Off until the scoring has been compared with real readers | Stacey decides after the pilot |
 | Dela AI uses the Lawfecta Team's training material and state rules for the category a chat is about (step 122b) | Stacey checks it on the site, then opens it to everyone |
 | Ask Dela AI beside a document: "Add a picture" in the chat (step 125) | Stacey 2026-12-13: release when tests pass |
+| Library headings hold the whole process ("How we handle it", one document in several); checklists always used with an SOP or Workflow (step 131) | Stacey reviews it on the site (step 131) |

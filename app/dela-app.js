@@ -7427,7 +7427,8 @@
     description_too_long: "Keep the description to 280 characters.",
     too_many_steps: "That is more playbooks than one heading can hold. Make a second heading for the rest.",
     area_not_enabled: "That area is turned off in Library settings. The heading was not made.",
-    bad_request: "That change could not be saved. Try again."
+    bad_request: "That change could not be saved. Try again.",
+    settings_missing: "Headings cannot be saved right now: a Library setting is missing. The Lawfecta Team has been told."
   };
   function lib2On() { return !!(me && (me.switches || {}).library_areas); }
   // The Files tab: the member's own files, as on the Files page (attorney side, file_uploads)
@@ -8084,6 +8085,8 @@
           box.appendChild(h("label", { for: "lib2-hdesc", class: "lib2-k", text: "Short description (optional)" }));
           box.appendChild(desc);
         }
+        // The sensitive data notice where people type a heading's name (everyone in the Library sees it)
+        var hn = notice(); hn.id = "lib2-hnotice"; box.appendChild(hn);
         if (ar.hpanelErr) box.appendChild(h("p", { class: "lib2-err", id: "lib2-hpanel-err", role: "alert", text: ar.hpanelErr }));
         function fail(reason) { ar.hBusy = false; ar.hpanelErr = headWhy(reason); content(); focusSel("#lib2-hpanel-err"); }
         function ok() {
