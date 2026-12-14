@@ -54,7 +54,7 @@ HOW TO WORK (read this first; it saves time and credits)
    Expect: the page scrolls down to the form, the part named after that row is open (for "Summary", the heading "Summary" in the form), and the typing cursor is in its box (for "Summary", the big text box), not on a small "?" button. Do not type anything.
 
 8. The availability link does not save. Do: scroll to the top and, in the open checklist, click "Update availability →" on the row that starts "Availability confirmed in the last".
-   Expect: the page scrolls to the card "Your availability" just under the banner, and the button "Available for new work" has a focus ring around it. No message box appears at the bottom of the screen (no "Availability saved"). Do NOT click any of the three availability buttons.
+   Expect: the page scrolls so the card "Your availability" (just under the banner) is on the screen, with its three buttons "Available for new work", "Some hours only" and "Not taking new work". No message box appears at the bottom of the screen (no "Availability saved"). Do NOT click any of the three availability buttons.
 
 9. The main button. Do: scroll to the top and click the dark red "Continue setup →" in the banner.
    Expect: the page scrolls to the form part of the first not-done profile item (for this account, "Basics"), the typing cursor is in the "Headline" box (it may still say "Test headline 130 do not save"), and no message box appears.
