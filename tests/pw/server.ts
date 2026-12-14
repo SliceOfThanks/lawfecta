@@ -320,6 +320,15 @@ function fakeAi(u: string, opts: RequestInit): Response | null {
         { name: "Intake packet ready for review", deliverable: "The intake packet for attorney review.", item_ids: ids.slice(2) }].filter((g) => g.item_ids.length);
       return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ milestones: groups }) } }], usage: { prompt_tokens: 60, completion_tokens: 30 } });
     }
+    // Step 126: the swimlane chart. Create draws two lanes and two stages; a change renames the chart's first box
+    if (system.startsWith("You draw the swimlane chart of a law firm workflow")) {
+      const said = String(body?.messages?.at(-1)?.content ?? ""), at = said.indexOf("The chart now:\n");
+      let out: Record<string, unknown>;
+      if (at < 0) out = { reply: "Drew 2 lanes and 2 stages from this workflow. Check that the lanes match who really does the work.", chart: { lanes: [{ id: "l1", name: "Paralegal" }, { id: "l2", name: "Attorney" }], stages: [{ id: "s1", name: "Intake" }, { id: "s2", name: "Decision" }],
+        boxes: [{ id: "b1", lane: "l1", stage: "s1", text: "Log the inquiry", kind: "start", attorney: false }, { id: "b2", lane: "l2", stage: "s2", text: "Accept the matter?", kind: "decision", attorney: true }], arrows: [{ id: "a1", from: "b1", to: "b2", label: "" }] } };
+      else { const c = JSON.parse(said.slice(at + 15).split("\n")[0]), old = c.boxes[0].text; c.boxes[0].text = old + " (checked)"; out = { reply: `Renamed "${old}" to "${c.boxes[0].text}".`, chart: c }; }
+      return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(out) } }], usage: { prompt_tokens: 80, completion_tokens: 60 } });
+    }
     const pb = playbookAnswer(system, JSON.stringify(body?.messages?.at(-1) ?? ""));
     if (pb) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify(pb) } }], usage: { prompt_tokens: 200, completion_tokens: 80 } });
     if (body?.response_format) return Response.json({ model: body.model, choices: [{ message: { content: JSON.stringify({ client_info: JSON.stringify(body.messages).includes("Jane Roe"), kinds: ["client_name"] }) } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
