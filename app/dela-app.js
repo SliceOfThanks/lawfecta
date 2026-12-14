@@ -5350,67 +5350,155 @@
   }
   var LIC_WORDS = { pending: "Waiting for the Lawfecta Team", needs_more: "We need a little more", verified: "Verified", not_verified: "Not verified", expired: "Check out of date" };
 
-  // Step 17: the website categories a freelancer works in, picked by search or by browsing category, then specialty
+  // Step 17: the website categories a freelancer works in.
+  // Step 128 (Stacey 2026-12-14): one main category (the website listing's top level, chosen at sign-up and changed
+  // here), then its specialties, then the tasks under each picked specialty, as pill buttons in that order. Picks
+  // under the main category come first in body.categories, so the listing's top level is the main category.
+  function catMainTop(idx) {
+    var t = prof.body.category_top;
+    if (t && idx.byKey[t] && idx.byKey[t].level === 1) return t;
+    var first = (prof.body.categories || []).filter(function (k) { return idx.byKey[k]; })[0];
+    return first ? idx.byKey[first].top : "";
+  }
   function profileCats() {
     if (!Array.isArray(prof.body.categories)) prof.body.categories = [];
-    var sum = h("summary", { style: "cursor:pointer;font-weight:700", text: "Lawfecta categories (" + prof.body.categories.length + " picked)" });
-    var body = h("div", null, h("p", { class: "small muted", text: "Loading the categories..." }));
-    var wrap = h("details", { id: "prof-cats", style: "margin:8px 0", open: !prof.body.categories.length }, sum,
-      h("p", { class: "small muted", style: "margin:6px 0", text: "Attorneys search Talent by these categories. Pick the specialties, tasks and software you work in. You show up under each one you pick and under the specialty and category above it." }), body);
+    var wrap = h("div", { id: "prof-cats", class: "cat-tree" }, h("p", { class: "small muted", text: "Loading the categories..." }));
     loadCats().then(function (idx) {
-      D.clear(body);
-      if (!idx.ok || !idx.tops.length) { body.appendChild(h("p", { class: "notice", text: "The categories could not be loaded right now. Reload the page to try again." })); return; }
-      var picked = h("div", { class: "cat-picked", "aria-live": "polite" }), leafBox = h("div", { class: "row", style: "flex-wrap:wrap;gap:6px;margin:6px 0" });
-      var topSel = h("select", { "aria-label": "Category to browse" }), subSel = h("select", { "aria-label": "Specialty to browse" });
+      D.clear(wrap);
+      if (!idx.ok || !idx.tops.length) { wrap.appendChild(h("p", { class: "notice", text: "The categories could not be loaded right now. Reload the page to try again." })); return; }
+      // A top level with nothing under it (for example "Attorneys") is not a freelancer's category
+      var tops = idx.tops.filter(function (c) { return (idx.kids[c.key] || []).length; });
+      var ask = null, specFind = "";
+      var blocks = h("div");
+      wrap.appendChild(blocks);
       function mine() { return prof.body.categories.filter(function (k) { return idx.byKey[k]; }); }
-      function toggle(k) {
-        var i = prof.body.categories.indexOf(k);
-        if (i >= 0) prof.body.categories.splice(i, 1);
-        else if (mine().length >= idx.max) { D.toast(app, "You can pick up to " + idx.max + " categories. Remove one first.", true); return; }
-        else prof.body.categories.push(k);
-        prof.dirty = true; drawPicked();
+      function picked(k) { return prof.body.categories.indexOf(k) >= 0; }
+      function kidsPicked(k) { return (idx.kids[k] || []).filter(function (c) { return picked(c.key); }); }
+      function sortMain() {
+        var top = catMainTop(idx);
+        var a = prof.body.categories.filter(function (k) { return idx.byKey[k] && idx.byKey[k].top === top; });
+        prof.body.categories = a.concat(prof.body.categories.filter(function (k) { return a.indexOf(k) < 0; }));
       }
-      function drawPicked() {
-        D.clear(picked);
+      function changed() { prof.dirty = true; sortMain(); draw(); if (typeof wrap.onCatsChange === "function") wrap.onCatsChange(); }
+      function add(k) {
+        if (picked(k)) return true;
+        if (mine().length >= idx.max) { D.toast(app, "You can pick up to " + idx.max + " specialties and tasks. Remove one first.", true); return false; }
+        prof.body.categories.push(k); return true;
+      }
+      function drop(k) { var i = prof.body.categories.indexOf(k); if (i >= 0) prof.body.categories.splice(i, 1); }
+      function setTop(k) { prof.body.category_top = k; ask = null; specFind = ""; changed(); }
+      function block(id, title, count, hint) {
+        var head = h("div", { class: "cat-step-h" }, h("h3", { id: id + "-h", text: title }), count !== null ? h("span", { class: "badge", id: id + "-n", text: count }) : null);
+        return h("div", { class: "cat-step", id: id, role: "group", "aria-labelledby": id + "-h" }, head, hint ? h("p", { class: "small muted", text: hint }) : null);
+      }
+      function pill(c, on, onClick, label, extra) {
+        return h("button", { type: "button", class: "cat-pill" + (on ? " on" : "") + (extra || ""), "aria-pressed": String(on), onclick: onClick }, on ? "✓ " : "", label || c.name);
+      }
+      function draw() {
+        D.clear(blocks);
+        var top = catMainTop(idx), topC = idx.byKey[top];
+        // 1. The main category
+        var b1 = block("cat-main", "1. Your main category", null, "The area you mainly work in. It is the category your directory listing shows. You picked it when you signed up; you can change it here.");
+        var radios = h("div", { class: "cat-pills", role: "radiogroup", "aria-label": "Main category" });
+        tops.forEach(function (c) {
+          var on = c.key === top;
+          radios.appendChild(h("button", { type: "button", role: "radio", "aria-checked": String(on), class: "cat-pill cat-top" + (on ? " on" : ""), onclick: function () {
+            if (c.key === top) return;
+            var under = mine().filter(function (k) { return idx.byKey[k].top === top; });
+            if (top && under.length) { ask = c.key; draw(); var go = blocks.querySelector("#cat-switch-go"); if (go) go.focus(); return; }
+            setTop(c.key);
+          } }, on ? "✓ " : "", c.name));
+        });
+        b1.appendChild(radios);
+        if (ask && idx.byKey[ask]) {
+          var n = mine().filter(function (k) { return idx.byKey[k].top === top; }).length;
+          b1.appendChild(h("div", { class: "notice cat-switch", id: "cat-switch", role: "alert" },
+            h("p", { style: "margin:0 0 8px", text: "Switch your main category to " + idx.byKey[ask].name + "? Your " + n + (n === 1 ? " pick" : " picks") + " under " + topC.name + " will be removed. Nothing changes on your listing until you save." }),
+            h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+              h("button", { type: "button", class: "blue small", id: "cat-switch-go", onclick: function () {
+                mine().filter(function (k) { return idx.byKey[k].top === top; }).forEach(drop);
+                setTop(ask);
+              } }, "Switch to " + idx.byKey[ask].name),
+              h("button", { type: "button", class: "ghost small", onclick: function () { ask = null; draw(); } }, "Keep " + topC.name))));
+        }
+        blocks.appendChild(b1);
+        if (!topC) { blocks.appendChild(h("p", { class: "small muted", id: "cat-pick-first", text: "Pick your main category to see its specialties." })); drawOthers(top); return; }
+        // A search across the specialties and tasks of the main category
+        var inTop = { byKey: idx.byKey, path: idx.path, find: function (w, n) { return idx.find(w, 400).filter(function (c) { return c.level > 1 && c.top === top; }).slice(0, n || 8); } };
+        var sbox = catSearchBox(inTop, { label: "Find a specialty or task", placeholder: "For example: " + ((idx.kids[top] || [])[0] || { name: "discovery" }).name.toLowerCase(), onPick: function (c) {
+          if (picked(c.key)) { D.toast(app, c.name + " is already picked."); return; }
+          if (add(c.key)) { changed(); D.toast(app, "Added " + c.name + "."); }
+        } });
+        // 2. Specialties
+        var subs = idx.kids[top] || [];
+        var nSubs = subs.filter(function (c) { return picked(c.key) || kidsPicked(c.key).length; }).length;
+        var b2 = block("cat-specs", "2. Specialties in " + topC.name, nSubs + " picked", "Pick every specialty you work in. Attorneys find you in Talent under each one.");
+        b2.appendChild(field("Find a specialty or task", sbox.el, "Type a few letters, then pick from the list."));
+        var specBox = h("div", { class: "cat-pills", id: "cat-spec-pills" });
+        function drawSpecs() {
+          D.clear(specBox);
+          var w = specFind.toLowerCase(), shown = 0;
+          subs.forEach(function (c) {
+            var on = picked(c.key) || kidsPicked(c.key).length > 0;
+            if (w && c.name.toLowerCase().indexOf(w) < 0 && !on) return;
+            shown++;
+            specBox.appendChild(pill(c, on, function () {
+              if (on) {
+                var k = kidsPicked(c.key);
+                k.forEach(function (x) { drop(x.key); }); drop(c.key);
+                changed();
+                if (k.length) D.toast(app, "Removed " + c.name + " and its " + k.length + (k.length === 1 ? " task." : " tasks."));
+                return;
+              }
+              if (add(c.key)) changed();
+            }, null, (idx.kids[c.key] || []).length ? " has-tasks" : ""));
+          });
+          if (!shown) specBox.appendChild(h("span", { class: "small muted", text: "No specialty in " + topC.name + " has those words." }));
+        }
+        if (subs.length > 20) {
+          var filt = h("input", { type: "search", "aria-label": "Show specialties that have", placeholder: "Show specialties that have...", style: "width:100%;max-width:360px", value: specFind });
+          filt.addEventListener("input", function () { specFind = filt.value.trim(); drawSpecs(); });
+          b2.appendChild(h("div", { style: "margin:4px 0 6px" }, filt));
+        }
+        drawSpecs();
+        b2.appendChild(specBox);
+        blocks.appendChild(b2);
+        // 3. Tasks under each picked specialty that has any
+        var withTasks = subs.filter(function (c) { return (idx.kids[c.key] || []).length && (picked(c.key) || kidsPicked(c.key).length); });
+        var nTasks = withTasks.reduce(function (s, c) { return s + kidsPicked(c.key).length; }, 0);
+        var b3 = block("cat-tasks", "3. Tasks", nTasks + " picked", withTasks.length ? "Pick the tasks you do in each specialty. Each task you pick is one more way attorneys find you." : null);
+        if (!withTasks.length) b3.appendChild(h("p", { class: "small muted", text: subs.some(function (c) { return (idx.kids[c.key] || []).length; }) ? "Pick a specialty above to see its tasks here." : "The specialties in " + topC.name + " have no tasks to pick." }));
+        withTasks.forEach(function (c) {
+          var kp = kidsPicked(c.key).length;
+          var grp = h("div", { class: "cat-group", role: "group", "aria-label": "Tasks in " + c.name },
+            h("div", { class: "cat-group-h" }, h("b", { text: c.name }), h("span", { class: "small muted", text: kp + " of " + idx.kids[c.key].length + " picked" })));
+          var pills = h("div", { class: "cat-pills" });
+          idx.kids[c.key].forEach(function (x) {
+            var on = picked(x.key);
+            pills.appendChild(pill(x, on, function () { if (on) drop(x.key); else if (!add(x.key)) return; changed(); }));
+          });
+          grp.appendChild(pills);
+          b3.appendChild(grp);
+        });
+        blocks.appendChild(b3);
+        drawOthers(top);
+      }
+      // Your picks: every pick with its place, removable; picks from another category (made before step 128) are named
+      function drawOthers(top) {
         var list = mine();
-        sum.textContent = "Lawfecta categories (" + list.length + " of " + idx.max + " picked)";
-        if (!list.length) picked.appendChild(h("span", { class: "small muted", text: "None picked yet." }));
+        var b4 = block("cat-picks", "Your picks", list.length + " of " + idx.max, null);
+        var box = h("div", { class: "cat-picked", "aria-live": "polite" });
+        if (!list.length) box.appendChild(h("span", { class: "small muted", text: "None picked yet." }));
         list.forEach(function (k) {
-          picked.appendChild(h("span", { class: "cat-chip", title: catPathText(idx, k) }, h("span", { text: idx.path(k).slice(1).join(" › ") }),
-            h("button", { type: "button", "aria-label": "Remove " + idx.byKey[k].name, onclick: function () { toggle(k); } }, "×")));
+          var other = idx.byKey[k].top !== top;
+          box.appendChild(h("span", { class: "cat-chip" + (other ? " other" : ""), title: catPathText(idx, k) }, h("span", { text: idx.path(k).slice(other ? 0 : 1).join(" › ") }),
+            h("button", { type: "button", "aria-label": "Remove " + idx.byKey[k].name, onclick: function () { drop(k); changed(); } }, "×")));
         });
-        drawLeaf();
+        b4.appendChild(box);
+        if (list.some(function (k) { return idx.byKey[k].top !== top; })) b4.appendChild(h("p", { class: "small muted", id: "cat-other-note", text: "Picks shown with their full path are outside your main category. Your directory listing shows only your main category, so remove them or switch your main category." }));
+        blocks.appendChild(b4);
       }
-      function browseTop() {
-        D.clear(subSel); subSel.appendChild(h("option", { value: "", text: topSel.value ? "Choose a specialty" : "Choose a category first" }));
-        (idx.kids[topSel.value] || []).forEach(function (c) { subSel.appendChild(h("option", { value: c.key, text: c.name })); });
-        subSel.disabled = !topSel.value; drawLeaf();
-      }
-      function drawLeaf() {
-        D.clear(leafBox);
-        var s = idx.byKey[subSel.value];
-        if (!s) return;
-        [s].concat(idx.kids[s.key] || []).forEach(function (c) {
-          var on = prof.body.categories.indexOf(c.key) >= 0;
-          leafBox.appendChild(h("button", { class: on ? "blue small" : "ghost small", type: "button", "aria-pressed": String(on), onclick: function () { toggle(c.key); } }, c === s ? "All of " + c.name : c.name));
-        });
-      }
-      topSel.appendChild(h("option", { value: "", text: "Choose a category" }));
-      idx.tops.forEach(function (c) { topSel.appendChild(h("option", { value: c.key, text: c.name })); });
-      topSel.addEventListener("change", browseTop);
-      subSel.addEventListener("change", drawLeaf);
-      var box = catSearchBox(idx, { label: "Find a category", placeholder: "For example: discovery, medical chronology, Clio", onPick: function (c) {
-        if (c.level === 1) { topSel.value = c.key; browseTop(); D.toast(app, "Now choose a specialty under " + c.name + "."); return; }
-        if (prof.body.categories.indexOf(c.key) >= 0) { D.toast(app, c.name + " is already picked."); return; }
-        toggle(c.key);
-      } });
-      body.appendChild(field("Find a category", box.el, "Type a few letters, then pick from the list."));
-      body.appendChild(h("p", { class: "small", style: "margin:10px 0 0;font-weight:700", text: "Or browse" }));
-      body.appendChild(h("div", { class: "cat-browse" }, field("Category", topSel), field("Specialty", subSel)));
-      body.appendChild(leafBox);
-      body.appendChild(h("p", { class: "small", style: "margin:10px 0 0;font-weight:700", text: "Your categories" }));
-      body.appendChild(picked);
-      browseTop(); drawPicked();
+      draw();
     });
     return wrap;
   }
@@ -5991,29 +6079,41 @@
     if (side === "attorney") card.appendChild(textIn("linkedin", "LinkedIn profile address", {}));
     card.appendChild(textIn("booking_link", "Booking link", { help: "A Calendly, TidyCal or similar link, if you use one.", hint: "A page where people book time with you, if you have one." }));
     sec(side === "attorney" ? "practice" : "services");
-    card.appendChild(h("h3", { text: side === "attorney" ? "Your practice" : "What you support" }));
-    var areas = h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" });
+    // Step 128: a freelancer's section reads in order: what you do (main category, specialties, tasks), then what you
+    // work with (practice areas, tech tools, task skills), each in its own box with its count
+    var flx = side === "freelancer";
+    if (flx) {
+      card.appendChild(h("p", { class: "small muted", id: "pf-skills-intro", text: "Attorneys find you by what you pick here. Start with your main category, then its specialties, then the tasks in each. Then add the practice areas, tools and skills you work with." }));
+      card.appendChild(h("h3", { class: "pf-group-h", text: "What you do" }));
+      card.appendChild(profileCats());
+      card.appendChild(h("h3", { class: "pf-group-h", text: "What you work with" }));
+    } else card.appendChild(h("h3", { text: "Your practice" }));
+    var areaCls = function (on) { return flx ? "cat-pill" + (on ? " on" : "") : on ? "blue small" : "ghost small"; };
+    var areas = h("div", { class: flx ? "cat-pills" : "row", style: flx ? "" : "flex-wrap:wrap;gap:6px" });
     // Selected areas first, with a search box, folded until opened (step 8b Part C, R09)
     var allAreas = (r.practice_areas || []).slice().sort(function (x, y) { return (b.practice_areas.indexOf(y) >= 0) - (b.practice_areas.indexOf(x) >= 0); });
     var areaFind = h("input", { type: "search", "aria-label": "Find a practice area", placeholder: "Find a practice area", style: "width:100%;margin-bottom:6px" });
     areaFind.addEventListener("input", function () { var w = areaFind.value.trim().toLowerCase(); Array.prototype.forEach.call(areas.children, function (c) { c.hidden = !!w && c.textContent.toLowerCase().indexOf(w) < 0; }); });
     allAreas.forEach(function (a) {
       var on = b.practice_areas.indexOf(a) >= 0;
-      var chip = h("button", { class: on ? "blue small" : "ghost small", "aria-pressed": String(on) }, a);
+      var chip = h("button", { class: areaCls(on), type: "button", "aria-pressed": String(on) }, a);
       chip.addEventListener("click", function () {
         var i = prof.body.practice_areas.indexOf(a);
         if (i >= 0) prof.body.practice_areas.splice(i, 1); else if (prof.body.practice_areas.length < lim("practice_areas_max")) prof.body.practice_areas.push(a);
+        else { D.toast(app, "You can pick up to " + lim("practice_areas_max") + " practice areas. Remove one first.", true); return; }
         prof.dirty = true;
-        chip.className = i >= 0 ? "ghost small" : "blue small"; chip.setAttribute("aria-pressed", String(i < 0));
-        areaSum.textContent = "Practice areas (" + prof.body.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional");
+        chip.className = areaCls(i < 0); chip.setAttribute("aria-pressed", String(i < 0));
+        areaSum.textContent = flx ? prof.body.practice_areas.length + " picked" : "Practice areas (" + prof.body.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional");
       });
       areas.appendChild(chip);
     });
     var pmiss = (r.state || {}).missing || [];
-    var areaSum = h("summary", { style: "cursor:pointer;font-weight:700", text: "Practice areas (" + b.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional") });
-    card.appendChild(h("details", { id: "prof-areas", style: "margin:8px 0", open: pmiss.indexOf("practice_areas") >= 0 && !b.practice_areas.length },
+    var areaSum = flx ? h("span", { class: "badge", id: "prof-areas-n", text: b.practice_areas.length + " picked" }) : h("summary", { style: "cursor:pointer;font-weight:700", text: "Practice areas (" + b.practice_areas.length + " selected)" + (need("practice_areas") ? "" : ", optional") });
+    if (flx) card.appendChild(h("div", { id: "prof-areas", class: "cat-step", role: "group", "aria-labelledby": "prof-areas-h" },
+      h("div", { class: "cat-step-h" }, h("h3", { id: "prof-areas-h", text: "Practice areas" + (need("practice_areas") ? "" : " (optional)") }), areaSum),
+      h("p", { class: "small muted", text: "The areas of law of the firms you support." }), areaFind, areas));
+    else card.appendChild(h("details", { id: "prof-areas", style: "margin:8px 0", open: pmiss.indexOf("practice_areas") >= 0 && !b.practice_areas.length },
       areaSum, b.practice_areas.length ? h("p", { class: "small muted", style: "margin:6px 0", text: "Selected: " + b.practice_areas.join(", ") }) : null, areaFind, areas));
-    if (side === "freelancer") card.appendChild(profileCats());
     if (side === "attorney") card.appendChild(textIn("jurisdictions", "Where you are licensed or practice", { list: true, required: need("jurisdictions"), placeholder: "TX, Western District of Texas", hint: "Separate them with commas." }));
     // The biography (summary, experience, education) is folded until opened, unless something needed is missing there
     var bioOpen = ["summary", "experience", "education"].some(function (k) { return pmiss.indexOf(k) >= 0; });
@@ -6025,10 +6125,12 @@
     sec(side === "attorney" ? "practice" : "services");
     var none = h("input", { type: "checkbox", checked: !!b.software_none });
     none.addEventListener("change", function () { prof.body.software_none = none.checked; prof.dirty = true; });
-    card.appendChild(toolsPicker(r.tech_tools || [], need("software"), r.tech_groups));
-    card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px" }, none, h("span", { text: "I do not use specific legal tech tools" })));
+    var toolsEl = toolsPicker(r.tech_tools || [], need("software"), r.tech_groups);
+    var noneRow = h("label", { style: "font-weight:400;display:flex;gap:8px" }, none, h("span", { text: "I do not use specific legal tech tools" }));
+    if (side === "freelancer") card.appendChild(h("div", { class: "cat-step", id: "pf-tools" }, toolsEl, noneRow));
+    else { card.appendChild(toolsEl); card.appendChild(noneRow); }
     if (side === "freelancer") {
-      card.appendChild(textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: "Separate them with commas." }));
+      card.appendChild(h("div", { class: "cat-step", id: "pf-skills" }, textIn("skills", "Task skills", { list: true, help: "The tasks you do well, separated by commas.", placeholder: "E-filing, discovery requests, client intake", hint: "Anything your picks above do not cover. Separate them with commas." })));
       card.appendChild(servicesEditor(need("services")));
       sec("work");
       card.appendChild(h("h3", { text: "How you work" }));

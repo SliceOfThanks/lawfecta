@@ -1133,7 +1133,14 @@ D.openTab = function (getUrl, onFail, opts) {
     ".tp-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start}.tp-two .card{margin:0 0 12px}@media (max-width:860px){.tp-two{grid-template-columns:1fr}}" +
     ".tp-lines{margin:0;padding-left:18px}.tp-lines li{margin:6px 0}@media (max-width:720px){.tp-photo{width:56px;height:56px;font-size:22px}}" +
     ".cat-picked{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cat-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--pink);border:1px solid var(--line);font-size:13px}" +
-    ".cat-chip button{border:0;background:transparent;color:var(--ink);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;min-height:0}.cat-browse{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.cat-browse select{width:100%}",
+    ".cat-chip button{border:0;background:transparent;color:var(--ink);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px;min-height:0}.cat-browse{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}.cat-browse select{width:100%}" +
+    // Step 128: the freelancer's Services & skills section: one box per step, pill buttons, the picked ones filled
+    ".pf-group-h{margin:18px 0 4px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.cat-step{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--card)}" +
+    ".cat-step-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cat-step-h h3{margin:0;font-size:15px}.cat-step>p.small{margin:4px 0 8px}.cat-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}" +
+    ".dela button.cat-pill{min-height:32px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:500;cursor:pointer;line-height:1.2}" +
+    ".dela button.cat-pill:hover{border-color:var(--brand)}.dela button.cat-pill.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink,#fff);font-weight:600}.dela button.cat-pill.has-tasks:not(.on)::after{content:' ›';color:var(--muted)}" +
+    ".dela button.cat-pill.cat-top{min-height:38px;padding:7px 14px;font-size:14px}.cat-group{border-top:1px solid var(--line);padding:8px 0 2px;margin-top:6px}.cat-group-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}" +
+    ".cat-switch{margin:8px 0 0}.cat-chip.other{background:transparent;border-style:dashed}",
     ".sw-table thead th{background:var(--head,var(--pink));color:var(--ink)}.sw-band th{background:var(--head,var(--pink));color:var(--ink);padding:12px 10px;border-top:2px solid var(--line)}.sw-name{display:block;font-size:16px;font-weight:700}.sw-about{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}.sw-table tr[hidden]{display:none}",
     "table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:700}",
     ".scroll{overflow-x:auto}",

@@ -76,9 +76,9 @@ const SEARCH = "Search roles, specialties, tasks and software";
 
     // ---------- Freelancer: pick categories on the Profile page ----------
     s = await open(browser, "DELA-App", FL3, "&tab=profile"); p = s.page;
-    t = await waitFor(p, "Lawfecta categories", 15000);
+    t = await waitFor(p, "1. Your main category", 15000);
     t = await waitFor(p, "None picked yet.", 10000);
-    ok(t.includes("Attorneys search Talent by these categories."), "the Profile page explains what the categories are for");
+    ok(t.includes("Attorneys find you by what you pick here.") && t.includes("Pick your main category to see its specialties."), "the Profile page explains what the categories are for, and asks for the main category first (step 128)");
     // Step 20: what match-ready means, and one progress bar toward it (this freelancer has filled in nothing yet)
     const bar = await p.evaluate(() => { const b = document.querySelector(".dela-host").shadowRoot.querySelector("#ready-card [role=progressbar]"); return b ? b.getAttribute("aria-valuenow") + " | " + b.getAttribute("aria-valuetext") : ""; });
     ok(/^Match-ready: 0 of \d+ steps done/m.test(t) && /^0 \| 0 of \d+ steps done$/.test(bar) && t.includes("steps to go."), "the Profile page counts the steps to match-ready on one progress bar: " + bar);
@@ -90,24 +90,52 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await dela(p).locator("#ready-card").getByRole("button", { name: /^Add it: / }).first().click();
     await p.waitForTimeout(700);
     ok(await p.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; return !!a && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(a.tagName) && !a.closest("#ready-card"); }), "a step that is not done has a link that jumps to where it is filled in");
-    await label(p, "Find a category").fill("discov");
+    // Step 128: one main category (radio pills), then its specialties, then the tasks of each picked specialty
+    const radios128 = dela(p).getByRole("radiogroup", { name: "Main category", exact: true }).getByRole("radio");
+    ok(await radios128.count() === 2 && await dela(p).getByRole("radio", { checked: true }).count() === 0, "the main category is one choice among the website's top categories, none chosen yet");
+    await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
+    t = await waitFor(p, "2. Specialties in Paralegal Services");
+    ok(await dela(p).getByRole("radio", { name: "✓ Paralegal Services", exact: true }).getAttribute("aria-checked") === "true" && t.includes("Pick a specialty above to see its tasks here."), "choosing the main category shows its specialties, and tasks wait for a specialty");
+    ok(await dela(p).getByRole("button", { name: "Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "Medical Malpractice Review", exact: true }).count() === 0, "only the main category's specialties are offered");
+    await label(p, "Find a specialty or task").fill("discov");
     await dela(p).locator(".cat-suggest li").first().waitFor({ timeout: 5000 });
     const opt = await dela(p).locator(".cat-suggest li").first().innerText();
-    ok(opt.includes("Discovery Support") && opt.includes("Paralegal Services › Family Law"), "typing suggests a category with its place in the list: " + opt);
-    await label(p, "Find a category").press("ArrowDown");
-    ok(await label(p, "Find a category").getAttribute("aria-activedescendant") !== null, "the arrow keys move through the suggestions");
-    await label(p, "Find a category").press("Enter");
+    ok(opt.includes("Discovery Support") && opt.includes("Paralegal Services › Family Law"), "typing suggests a task with its place in the list: " + opt);
+    await label(p, "Find a specialty or task").press("ArrowDown");
+    ok(await label(p, "Find a specialty or task").getAttribute("aria-activedescendant") !== null, "the arrow keys move through the suggestions");
+    await label(p, "Find a specialty or task").press("Enter");
     t = await waitFor(p, "Family Law › Discovery Support");
-    ok(t.includes("Lawfecta categories (1 of 25 picked)"), "Enter picks it; the count shows the limit");
-    await label(p, "Category to browse").selectOption({ label: "Legal Nurse & Medical Records" });
-    await label(p, "Specialty to browse").selectOption({ label: "Medical Malpractice Review" });
-    await click(p, "Medical Chronology Creation");
-    t = await waitFor(p, "Medical Malpractice Review › Medical Chronology Creation");
-    ok(await dela(p).getByRole("button", { name: "Medical Chronology Creation", exact: true }).getAttribute("aria-pressed") === "true", "browsing: category, then specialty, then a task button that shows it is picked");
-    await click(p, "All of Medical Malpractice Review");
-    await dela(p).getByRole("button", { name: "Remove Medical Malpractice Review", exact: true }).click();
-    t = await waitGone(p, "Remove Medical Malpractice Review");
-    ok(t.includes("2 of 25 picked"), "a picked category can be removed with its ×");
+    ok(t.includes("Your picks\n1 of 25") || (await dela(p).locator("#cat-picks-n").innerText()) === "1 of 25", "Enter picks it; the count shows the limit");
+    ok(await dela(p).getByRole("group", { name: "Tasks in Family Law", exact: true }).count() === 1 && await dela(p).getByRole("button", { name: "✓ Family Law", exact: true }).getAttribute("aria-pressed") === "true", "the task's specialty shows as picked, with its tasks in a group of their own");
+    await label(p, "Find a specialty or task").fill("chronology");
+    await p.waitForTimeout(300);
+    ok(await dela(p).locator(".cat-suggest li").count() === 0 || await dela(p).locator(".cat-suggest").isHidden(), "the search offers nothing outside the main category");
+    await label(p, "Find a specialty or task").fill("");
+    await click(p, "Clio");
+    await waitFor(p, "2 of 2 picked");
+    await click(p, "✓ Family Law");
+    t = await waitFor(p, "Removed Family Law and its 2 tasks.");
+    ok(t.includes("None picked yet."), "removing a specialty removes its tasks, and says so");
+    await click(p, "Family Law");
+    await click(p, "Discovery Support");
+    t = await waitFor(p, "Family Law › Discovery Support");
+    ok((await dela(p).locator("#cat-picks-n").innerText()) === "2 of 25", "a specialty and one of its tasks are two picks");
+    // Changing the main category with picks asks first, on the page (no browser pop-up)
+    await dela(p).getByRole("radio", { name: "Legal Nurse & Medical Records", exact: true }).click();
+    t = await waitFor(p, "Switch your main category to Legal Nurse & Medical Records? Your 2 picks under Paralegal Services will be removed.");
+    await click(p, "Keep Paralegal Services");
+    t = await waitGone(p, "Switch your main category to");
+    ok((await dela(p).locator("#cat-picks-n").innerText()) === "2 of 25" && t.includes("2. Specialties in Paralegal Services"), "Keep leaves the main category and the picks as they were");
+    await dela(p).getByRole("radio", { name: "Legal Nurse & Medical Records", exact: true }).click();
+    await click(p, "Switch to Legal Nurse & Medical Records");
+    t = await waitFor(p, "2. Specialties in Legal Nurse & Medical Records");
+    ok(t.includes("None picked yet."), "Switch changes the main category and removes the old picks");
+    await dela(p).getByRole("radio", { name: "Paralegal Services", exact: true }).click();
+    await waitFor(p, "2. Specialties in Paralegal Services");
+    ok(await dela(p).locator("#cat-switch").count() === 0, "with no picks, the main category changes without a question");
+    await click(p, "Family Law");
+    await click(p, "Discovery Support");
+    await waitFor(p, "Family Law › Discovery Support");
     await p.screenshot({ path: path.join(SHOTS, "categories-profile.png"), fullPage: true });
     // Step 18 part 3: a ready-made picture, from one compact group of choices
     // Michelle's sign-up test (2026-12-04): with no photo at all, the pictures are shown open beside "Upload a photo"
@@ -127,8 +155,14 @@ const SEARCH = "Search roles, specialties, tasks and software";
     await waitFor(p, "Profile saved, with your picture.", 10000);
     ok(await dela(p).locator("#photo-pending").count() === 0, "after saving, the not-saved note is gone");
     const saved = (await sql(`select body->'categories' c from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0];
-    ok(saved && JSON.stringify(saved.c) === JSON.stringify(["s327", "s275"]), "Save keeps the picks in order: " + JSON.stringify(saved && saved.c));
+    ok(saved && JSON.stringify(saved.c) === JSON.stringify(["s308", "s327"]), "Save keeps the picks in order: " + JSON.stringify(saved && saved.c));
+    ok((await sql(`select body->>'category_top' t from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0].t === "p40", "Save keeps the main category (step 128)");
     ok((await sql(`select body->>'avatar' a from member_profiles where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3})`))[0].a === "jimis-avatar-icons-collection-48.png", "Save keeps the chosen picture");
+    // A pick made before step 128 outside the main category stays, shown with its full path and a note
+    await sql(`update member_profiles set body = jsonb_set(body, '{categories}', '["s308", "s327", "s275"]') where side = 'freelancer' and person_id = (select id from people where bd_member_id = ${FL3}); select 1`);
+    await p.reload();
+    t = await waitFor(p, "Picks shown with their full path are outside your main category.", 15000);
+    ok(t.includes("Legal Nurse & Medical Records › Medical Malpractice Review › Medical Chronology Creation") && t.includes("2. Specialties in Paralegal Services"), "an older pick outside the main category is kept, named in full, and the main category stays");
     await s.ctx.close();
 
     // ---------- Attorney: Talent ----------
