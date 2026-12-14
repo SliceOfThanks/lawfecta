@@ -5,6 +5,14 @@ Run this check alone. While it runs, nobody else uses www.lawfecta.co with the o
 Login (I log in for you once; ask me when step 1 says so):
 - owner: stacey@lawfecta.com (has an Attorney workspace and a Freelancer workspace; the whole check uses this one account)
 
+What was prepared: nothing. Both new parts are on for the Lawfecta Team only, so the owner account sees them. Steps 6 to 12 and 18 to 29 change things and then reload the page without saving, so nothing is kept. Every save of this profile also updates the owner's real directory listing, so steps 30 to 32 save only a practice area, a tech tool and a task skill, never a main category, a specialty or a task, then remove them and save again, so the profile and the listing end as they started. Write down everything the steps ask you to write down: you need it to put the profile back.
+
+Made-up details for this check (never type anything else): the headline "Test headline 130 do not save" (it is never saved) and the task skill "Test skill please remove".
+
+How the boxes work (part 2): every box in the "Categories & skills" card starts folded. A folded box shows only its heading line: at the left a mark (a red circle with "!" means something there still needs doing, a green circle with "✓" means it is done, an empty dashed circle means it is optional or there is nothing to do yet), then the box name, sometimes a grey badge with a count, and a small arrow at the far right. Under the heading is a short grey line saying what is picked. Click the heading line to open the box, and click it again to fold it. An open box stays open until the page is reloaded.
+
+Browser pop-ups: in step 12 the browser may ask whether to leave the page with unsaved changes; choose to leave. No other browser OK/Cancel pop-up should open; step 30 says what to do if one does. The question about switching your main category (steps 27 and 28) is part of the page, not a pop-up.
+
 HOW TO WORK (read this first; it saves time and credits)
 1. Do only the numbered steps below, in order. Do not explore, do not open other menus, and do not look for other features.
 2. When a step says "Go to", type that link into the browser's address bar and press Enter. Do not get there by clicking around.
@@ -89,7 +97,11 @@ PART 1: THE NEW TOP OF THE PROFILE PAGE (step 130)
 PART 2: CATEGORIES & SKILLS (step 128)
 
 16. Go to: https://www.lawfecta.co/dela?tab=profile
-   Expect: the page title reads "Edit profile" (from part 1). Near the top of the page is a row of tabs that starts with "Public profile". Click "Public profile" if it is not underlined.
+   Expect: the page title reads "Edit profile" (from part 1). Below the banner and the card "Your availability" is the row of names starting "Public profile"; the chosen name has a dark red line under it.
+   Do: in that row, click "Services".
+   Expect: "Services" is now the chosen name. Under the row is the card "Your services" with the grey line "Attorneys see your services and prices on your profile and in the Services directory." and the outlined button "Add a service". Do not click anything in this card.
+   Do: in the same row, click "Public profile".
+   Expect: the card "Profile sections" is back on the left of the page.
 
 17. Find: the card "Profile sections" on the left side of the page. Its third line reads "Categories & skills" (on some accounts it reads "Services & skills"; it is the same line).
     Do: click that third line.
