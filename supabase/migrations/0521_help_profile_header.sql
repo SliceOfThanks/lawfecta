@@ -22,7 +22,7 @@ Just below sits the status banner. It has:
 ## How to use it
 1. Open **Profile**. Read the banner title at the top of the page. **Visible in Talent** means attorneys can find and invite you. **Hidden from Talent** means a step is still missing.
 2. Click the main button on the right of the banner. It names the first thing you can do:
-   - **Continue setup**: opens the first required profile item that is still empty. When that item is your services or categories, the button says **Add services**.
+   - **Continue setup**: opens the first required profile item that is still empty, with the cursor in its box. When that item is your services, the button says **Add services**.
    - **Start the LinkedIn check**: opens the LinkedIn check, so you can ask the Lawfecta Team to check your LinkedIn profile.
    - **Review details**: your LinkedIn check needs a correction or is out of date. Open it, read the reason, fix it and send it again.
    - **Confirm availability**: your availability is not confirmed yet, or your last confirmation ran out. It opens **Your availability** just below the banner.
@@ -32,7 +32,7 @@ Just below sits the status banner. It has:
    - **Contact support**: the Lawfecta Team paused matching on your account. It opens the support chat, or the Help page when the chat is not available.
    - **Retry**: Dela AI could not load your status. Click it to try again.
 3. To see every step, click **View checklist** in the banner. There is one row for each required profile item, one for "LinkedIn check passed by the Lawfecta Team" and one for "Availability confirmed in the last {num:profile.availability_reconfirm_days} days". Steps that are not done come first, and the one that needs you now is highlighted. Click **Hide checklist** to fold the list again.
-4. Click the link at the end of a row. **Edit** opens that profile item. **Start the LinkedIn check**, **View status** or **Review details** opens the LinkedIn check. **Update availability** opens **Your availability**.
+4. Click the link at the end of a row. **Edit** opens that profile item and puts the cursor in its box. **Start the LinkedIn check**, **View status** or **Review details** opens the LinkedIn check. **Update availability** opens **Your availability**.
 5. In **Your availability**, click **Available for new work**, **Some hours only** or **Not taking new work**. The buttons in the banner only open these choices: your availability is saved when you click one of the three.
 6. At the bottom of the checklist, click **How matching works** to read what match-ready means.
 

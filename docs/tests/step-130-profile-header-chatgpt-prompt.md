@@ -57,7 +57,7 @@ HOW TO WORK (read this first; it saves time and credits)
    Expect: the page scrolls to the card "Your availability" just under the banner, and the button "Available for new work" has a focus ring around it. No message box appears at the bottom of the screen (no "Availability saved"). Do NOT click any of the three availability buttons.
 
 9. The main button. Do: scroll to the top and click the dark red "Continue setup →" in the banner.
-   Expect: the page scrolls to the form part of the first not-done profile item (for this account, "Basics", where "Headline" is), and no message box appears.
+   Expect: the page scrolls to the form part of the first not-done profile item (for this account, "Basics"), the typing cursor is in the "Headline" box (it may still say "Test headline 130 do not save"), and no message box appears.
 
 10. Keyboard. Do: click once on an empty white area inside the banner, then press Tab until "Hide checklist" or "View checklist" has a visible focus ring. Press Enter. Then press Space.
    Expect: Enter folds or opens the list, Space does the opposite, and the focus ring stays on the same words.

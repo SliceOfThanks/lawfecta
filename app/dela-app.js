@@ -5489,7 +5489,8 @@
   function textIn(key, label, opts) {
     opts = opts || {};
     var v = prof.body[key];
-    var el = opts.area ? h("textarea", { rows: opts.rows || 4, style: "width:100%", "aria-label": label }) : h("input", { type: opts.type || "text", style: "width:100%", "aria-label": label, placeholder: opts.placeholder || "" });
+    // data-pf names the item, so the Profile checklist's "Edit" can put the cursor in this box (step 130)
+    var el = opts.area ? h("textarea", { rows: opts.rows || 4, style: "width:100%", "aria-label": label, "data-pf": key }) : h("input", { type: opts.type || "text", style: "width:100%", "aria-label": label, placeholder: opts.placeholder || "", "data-pf": key });
     el.value = Array.isArray(v) ? v.join(", ") : v === null || v === undefined ? "" : String(v);
     el.addEventListener("input", function () {
       var t = el.value;
@@ -5656,19 +5657,31 @@
   // progress, one main button for the most useful next step, and the checklist folded inside it. Everything comes from
   // the server's state (readinessSteps), never from the mock-up's example rows. The availability buttons only open the
   // "Your availability" choices below; nothing here saves or confirms anything.
-  var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work" };
-  function pfbJump(id) {
+  var PFB_SEC = { first_name: "pf-sec-basics", last_name: "pf-sec-basics", headline: "pf-sec-basics", linkedin: "pf-sec-work", categories: "prof-cats" };
+  // The box of each profile item (data-pf, set where the box is drawn), so "Edit: Headline" puts the cursor in Headline
+  var PFB_BOX = { capacity: "[data-pf='capacity_hours_week']", timezone: "#pf-tz" };
+  // A control the member can reach: drawn, not disabled, and not inside a folded <details> (only that one's own summary)
+  function pfbShown(x) {
+    if (!x || x.disabled || !x.getClientRects().length) return false;
+    for (var p = x.parentNode; p; p = p.parentNode) if (p.tagName === "DETAILS" && !p.open && !(x.tagName === "SUMMARY" && x.parentNode === p)) return false;
+    return true;
+  }
+  function pfbJump(id, key) {
     var el = app.querySelector("#" + id) || app.querySelector("#sec-profile");
     if (!el) return;
     if (prof.reveal) prof.reveal(el);
     if (el.tagName === "DETAILS") el.open = true;
     el.scrollIntoView({ behavior: "smooth", block: "start" });
-    // The box itself first, so the field help "?" before it is not where the cursor lands
-    var seen = function (sel) { return Array.prototype.filter.call(el.querySelectorAll(sel), function (x) { return x.getClientRects().length > 0 && !x.disabled; })[0]; };
+    var pick = function (root, sel) { return Array.prototype.filter.call(root.matches(sel) ? [root] : root.querySelectorAll(sel), pfbShown)[0]; };
+    var BOXES = "input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea";
+    // The item's own box first: a typed box or tick box, the first tool group for tech tools, the first service or "Add a service"
+    var own = key ? el.querySelector(PFB_BOX[key] || "[data-pf='" + key + "']") : null;
+    var f = own ? pick(own, BOXES) || pick(own, "summary") || pick(own, "button:not(.help-q)") : null;
+    // Else the section's first box, so the field help "?" before it is not where the cursor lands.
     // A search box loads its list when focused and redraws, so it is skipped; a section with no plain box gets its heading
     var hd = el.querySelector(".pf-sec-h h2, [id^=pf-sec-h-]");
     if (hd && el.classList.contains("pf-sec")) hd.setAttribute("tabindex", "-1");
-    var f = seen("input:not([type=hidden]):not([type=file]):not([type=search]), select, textarea") || (hd && el.classList.contains("pf-sec") ? hd : seen("button, summary"));
+    if (!f) f = pick(el, BOXES) || (hd && el.classList.contains("pf-sec") ? hd : pick(el, "button, summary"));
     if (f) f.focus({ preventScroll: true });
   }
   function profileHeader(st) {
@@ -5686,6 +5699,7 @@
     // No state from the server: say so and offer Retry. Never a guessed visibility or a false zero.
     if (!st || !st.readiness) {
       ban.setAttribute("data-state", "checking");
+      ban.className = "pfb pfb-checking";
       ban.appendChild(h("div", { class: "pfb-main" }, h("span", { class: "pfb-ic" }, icon("alert")),
         h("div", { class: "pfb-txt" }, h("h2", { id: "pfb-h", text: "Checking status" }), h("p", { id: "pfb-say", text: "We could not check your status." })),
         h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function (e) { e.currentTarget.disabled = true; loadProfile(); } }, "Retry")));
@@ -5701,7 +5715,7 @@
     // One state, first match wins, so the main button is always something the member can do now
     var k, title = "Hidden from Talent", say, go, goTo;
     if (st.readiness === "restricted") { k = "paused"; title = "Matching paused"; say = (READY_WORDS.freelancer || {}).restricted; go = "Contact support"; }
-    else if (profLeft.length) { k = "incomplete"; say = "Finish your profile so attorneys can find you."; var svc = ["services", "software", "categories"].indexOf(profLeft[0].key) >= 0; go = svc ? "Add services" : "Continue setup"; goTo = profLeft[0].jump; }
+    else if (profLeft.length) { k = "incomplete"; say = "Finish your profile so attorneys can find you."; go = profLeft[0].key === "services" ? "Add services" : "Continue setup"; goTo = profLeft[0].jump; }
     else if (checkStep && !checkStep.done && (ver === "rejected" || ver === "expired")) { k = "verify_fix"; say = ver === "expired" ? "Your LinkedIn check is out of date. Renew it." : li.reason ? "Your LinkedIn check needs a correction: " + li.reason : "Your LinkedIn check needs a correction."; go = "Review details"; goTo = "sec-verify"; }
     else if (checkStep && !checkStep.done && ver !== "pending") { k = "verify_start"; say = "Ask the Lawfecta Team to check your LinkedIn profile."; go = "Start the LinkedIn check"; goTo = "sec-verify"; }
     else if (availStep && st.availability === "unavailable") { k = "unavailable"; say = "You've chosen not to take new work."; go = "Update availability"; goTo = "sec-availability"; }
@@ -5714,7 +5728,7 @@
     var goBtn = h("button", { class: "blue pfb-go", type: "button", id: "pfb-go", onclick: function () {
       if (k === "paused") { if (hcHere()) supportChat(); else goTab("help"); return; }
       if (k === "ready") { openLiveProfile(); return; }
-      pfbJump(goTo);
+      pfbJump(goTo, k === "incomplete" ? profLeft[0].key : null);
     } }, go, k === "ready" || k === "paused" ? null : h("span", { "aria-hidden": "true", text: " →" }));
     var pct = total ? Math.round(done * 100 / total) : 0, countText = done + " of " + total + " complete";
     var listId = "pf-checklist";
@@ -5736,11 +5750,11 @@
     list.appendChild(h("ul", { class: "pfb-rows" }, order.map(function (s) {
       var word = s.group === "profile" ? "Edit" : s.group === "avail" ? "Update availability" : ver === "pending" || ver === "verified" ? "View status" : ver === "rejected" || ver === "expired" ? "Review details" : "Start the LinkedIn check";
       var attn = !s.done && s.key === focusKey;
-      return h("li", { class: "pfb-row" + (s.done ? " pfb-done" : " pfb-attn") + (attn ? " pfb-now" : ""), "data-group": s.group },
+      return h("li", { class: "pfb-row" + (s.done ? " pfb-done" : " pfb-attn") + (attn ? " pfb-now" : ""), "data-group": s.group, "data-key": s.key },
         h("span", { class: "pfb-mark", "aria-hidden": "true" }, s.done ? icon("check") : s.group === "avail" ? icon("clock") : icon("alert")),
         h("span", { class: "grow" }, h("b", { text: s.label }), h("span", { class: "sr", text: s.done ? " Done" : " Needs attention" }),
           !s.done && s.note ? h("span", { class: "small muted pfb-note", text: s.note }) : null),
-        h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { pfbJump(s.jump); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
+        h("button", { class: "linkish pfb-act", type: "button", "aria-label": word + ": " + s.label, onclick: function () { pfbJump(s.jump, s.group === "profile" ? s.key : null); } }, word, !s.done && s.group !== "profile" ? h("span", { "aria-hidden": "true", text: " →" }) : null));
     })));
     list.appendChild(h("details", { class: "pfb-how", id: "pfb-how" }, h("summary", null, icon("help"), h("span", { text: "How matching works" })),
       h("p", { class: "small", text: "Attorneys find you in Talent, see you in gig matches and can invite you only while you are match-ready. That takes three things: every required profile item is filled, the Lawfecta Team's LinkedIn check has passed, and you confirmed " + (st.availability_days ? "in the last " + st.availability_days + " days " : "recently ") + "that you can take work. Changing your meeting hours never marks you as available for work. If any one lapses, you leave Talent until it is fixed. Work you already have is not affected." })));
@@ -6201,7 +6215,7 @@
       card.appendChild(textIn("capacity_hours_week", "Hours a week you can take on", { type: "number", required: need("capacity"), help: "About how many hours of new work you can take each week. Dela AI uses it for matching." }));
       card.appendChild(textIn("states_excluded", "States you will not work for", { list: true, help: "Two-letter states where you will not take work, for example because of licensing rules. Leave empty if none.", hint: "Leave empty if none. Separate them with commas." }));
       if (need("linkedin")) card.appendChild(textIn("linkedin", "LinkedIn profile address", { required: true, placeholder: "linkedin.com/in/your-name" }));
-      var ack = h("input", { type: "checkbox", checked: !!b.acknowledged });
+      var ack = h("input", { type: "checkbox", checked: !!b.acknowledged, "data-pf": "acknowledged" });
       ack.addEventListener("change", function () { prof.body.acknowledged = ack.checked; prof.dirty = true; });
       card.appendChild(h("label", { style: "font-weight:400;display:flex;gap:8px;margin-top:10px" }, ack, h("span", { text: "I agree to keep attorneys' work confidential, to work only on funded milestones through Lawfecta, and not to take Lawfecta clients off the platform." })));
     }
@@ -6278,7 +6292,7 @@
   // Grouped by kind of tool, each group opens and closes; a group with picked tools starts open (Stacey 2026-11-05)
   function toolsPicker(known, required, groups) {
     groups = groups && groups.length ? groups : [{ name: "Tools", tools: known }];
-    var box = h("div", { class: "tool-groups" });
+    var box = h("div", { class: "tool-groups", "data-pf": "software" });
     groups.forEach(function (g) {
       var count = h("span", { class: "small muted" });
       function recount() { var n = g.tools.filter(function (t) { return prof.body.software.indexOf(t) >= 0; }).length; count.textContent = n ? n + " chosen" : ""; }
@@ -6311,7 +6325,7 @@
   }
 
   function servicesEditor(required) {
-    var box = h("div", null, h("h3", { text: "Services" + (required ? "" : " (optional)") }), h("p", { class: "small muted", text: "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal." }));
+    var box = h("div", { "data-pf": "services" }, h("h3", { text: "Services" + (required ? "" : " (optional)") }), h("p", { class: "small muted", text: "What you do, for whom, and your usual price. Prices are a guide; each job is agreed in its proposal." }));
     var listEl = h("div");
     function drawList() {
       D.clear(listEl);

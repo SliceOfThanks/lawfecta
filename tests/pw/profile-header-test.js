@@ -105,7 +105,7 @@ function expectCount(o) {
   return done + " of " + (REQUIRED.length + 2) + " complete";
 }
 const activeInfo = (page) => page.evaluate(() => { const a = document.querySelector(".dela-host").shadowRoot.activeElement; if (!a) return null;
-  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner") }; });
+  const sec = (id) => !!a.closest("#" + id); return { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label") || "", text: (a.textContent || "").trim().slice(0, 60), inAvail: sec("sec-availability"), inServices: sec("pf-sec-services"), inSvc: sec("pf-svc"), inSummary: sec("pf-sec-summary"), inBasics: sec("pf-sec-basics"), inWork: sec("pf-sec-work"), inVerify: sec("sec-verify"), inBanner: sec("pf-banner"), pf: a.closest("[data-pf]") ? a.closest("[data-pf]").getAttribute("data-pf") : "" }; });
 // Clicks a button and gives back where the focus landed once the page has scrolled there
 async function focusAfter(page, loc) { await loc.click(); await page.waitForTimeout(500); return activeInfo(page); }
 
@@ -120,7 +120,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     // The row comes from migration 0520; on an older database it is added here, off
     await sql(`insert into feature_switches (key, label, gate) values ('profile_header', 'Freelancer Profile: new header with the status banner and checklist (step 130)', 'test') on conflict (key) do nothing;
       update feature_switches set state = 'everyone' where key in ('profiles', 'freelancer_verification', 'attorney_verification');
-      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way');
+      update feature_switches set state = 'off' where key in ('profile_header', 'help_center', 'bd_profile_sync', 'profile_two_way', 'profile_tabs');
       update settings set value = 'true' where key = 'verify.freelancer_linkedin';
       insert into people (bd_member_id, display_name, email) values (${FL}, 'Hana Header', 'hana@login.invalid'), (${ATT}, 'Abe Attorney', 'abe@login.invalid') on conflict do nothing;
       select dela_ensure_side((select id from people where bd_member_id = ${FL}), 'freelancer', 'fl_plus', 'staff_grant');
@@ -240,11 +240,24 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     await p.waitForTimeout(400);
     a = await activeInfo(p);
     ok(a && a.inServices, "\"Add services\" opens Services & skills and focuses a box there: " + JSON.stringify(a));
+    ok(a && a.pf === "services" && a.label !== "Category to browse", "\"Add services\" puts the cursor in the services themselves (the first service or \"Add a service\"), not in \"Lawfecta categories\": " + JSON.stringify(a));
+    await s.ctx.close();
+
+    // ---------- Tech tools first: "Continue setup" (never "Add services"), and the cursor goes to the tools ----------
+    const sw = { missing: ["software"], check: null, confirmedDaysAgo: 1 };
+    await setState(sw);
+    s = await open(browser, FL);
+    p = s.page;
+    b = await banner(p);
+    ok(b.state === "incomplete" && b.go === "Continue setup" && b.count === expectCount(sw), "tech tools first: the button says \"Continue setup\", not \"Add services\": " + JSON.stringify([b.state, b.go, b.count]));
+    a = await focusAfter(p, $(p, "#pfb-go"));
+    ok(a && a.inServices && a.pf === "software" && a.tag === "SUMMARY", "\"Continue setup\" for tech tools puts the cursor on the first tool group: " + JSON.stringify(a));
     await s.ctx.close();
 
     // ---------- Step 129's tabs on (switch profile_tabs): the header stays above the tabs, "Add services" opens the Services tab ----------
     const hasTabs = (await sql("select count(*)::int n from feature_switches where key = 'profile_tabs'"))[0].n > 0;
     if (hasTabs) {
+      await setState(svc);
       await sql("update feature_switches set state = 'everyone' where key = 'profile_tabs'; select 1");
       s = await open(browser, FL);
       p = s.page;
@@ -257,6 +270,17 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
       a = await activeInfo(p);
       const sel = await $(p, "#pf-tab-services").getAttribute("aria-selected");
       ok(a && a.inSvc && sel === "true", "with profile_tabs on, \"Add services\" opens the Services tab and focuses a box there: " + JSON.stringify([a, sel]));
+      ok(a && a.pf === "services", "with profile_tabs on, the cursor is in the services themselves: " + JSON.stringify(a));
+      await s.ctx.close();
+      // Tech tools first with tabs on: they live in "Skills & tools" on the Public profile tab, so the button says "Continue setup"
+      await setState(sw);
+      s = await open(browser, FL);
+      p = s.page;
+      b = await banner(p);
+      ok(b.state === "incomplete" && b.go === "Continue setup", "with profile_tabs on, tech tools first says \"Continue setup\", not \"Add services\": " + JSON.stringify([b.state, b.go]));
+      a = await focusAfter(p, $(p, "#pfb-go"));
+      const selPub = await $(p, "#pf-tab-public").getAttribute("aria-selected");
+      ok(a && a.inServices && a.pf === "software" && selPub === "true", "with profile_tabs on, \"Continue setup\" opens the Public profile tab at the tech tools: " + JSON.stringify([a, selPub]));
       await s.ctx.close();
       await sql("update feature_switches set state = 'off' where key = 'profile_tabs'; select 1");
     } else console.log("profile_tabs switch not in this database: tabs check skipped");
@@ -270,8 +294,15 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(b.state === "incomplete" && b.rows.some((r) => r.act === "Edit: Headline" && !r.done) && liRow && liRow.act === "Edit: LinkedIn profile address", "Headline and LinkedIn profile address need attention: " + JSON.stringify(b.rows.filter((r) => !r.done).map((r) => r.act)));
     a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: "Edit: Headline", exact: true }));
     ok(a && a.inBasics && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"Edit: Headline\" focuses a box in Basics: " + JSON.stringify(a));
+    ok(a && a.pf === "headline" && a.label === "Headline", "\"Edit: Headline\" puts the cursor in the Headline box itself, not in First name: " + JSON.stringify(a));
     a = await focusAfter(p, $(p, "#pf-checklist").getByRole("button", { name: (liRow && liRow.act) || "Edit: LinkedIn profile address", exact: true }));
     ok(a && a.inWork && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tag), "\"" + ((liRow && liRow.act) || "Edit: LinkedIn") + "\" focuses a box in How you work: " + JSON.stringify(a));
+    ok(a && a.pf === "linkedin", "the LinkedIn row's Edit puts the cursor in the LinkedIn box itself, not in Time zone: " + JSON.stringify(a));
+    // Rows already done keep their Edit, and each one lands in its own box too
+    for (const [key, want] of [["last_name", (x) => x.pf === "last_name" && x.label === "Last name"], ["capacity", (x) => x.pf === "capacity_hours_week"], ["acknowledged", (x) => x.pf === "acknowledged" && x.tag === "INPUT"], ["timezone", (x) => x.id === "pf-tz"], ["practice_areas", (x) => x.tag === "SUMMARY"]]) {
+      a = await focusAfter(p, $(p, "#pf-checklist li.pfb-row[data-key=" + key + "] .pfb-act"));
+      ok(a && want(a), "\"Edit\" on the " + key + " row puts the cursor in its own box: " + JSON.stringify(a));
+    }
     await s.ctx.close();
 
     // ---------- Priority: missing items come before a rejected check and "Not taking new work" ----------
@@ -428,8 +459,9 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     ok(await p.evaluate(() => typeof window.HelpCrunch) === "undefined", "(no HelpCrunch chat on this page)");
     await $(p, "#pfb-go").click();
     await $(p, "#pf-banner").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-    t = await waitFor(p, "Ask Dela AI how something works").catch((e) => e.message);
-    ok(await $(p, "#pf-banner").count() === 0 && t.includes("Help Center") && t.includes("Ask Dela AI how something works"), "with no support chat on the page, \"Contact support\" opens the Help page: " + (await $(p, "#pf-banner").count() ? "the Profile is still shown" : t.slice(0, 200).replace(/\n/g, " | ")));
+    // The Help page's own sentence (never the text of a timeout message, which quotes the words it waited for)
+    t = await waitFor(p, "Guides for the freelancer workspace").catch(() => "");
+    ok(await $(p, "#pf-banner").count() === 0 && t.includes("Help Center") && t.includes("Guides for the freelancer workspace"), "with no support chat on the page, \"Contact support\" opens the Help page: " + (await $(p, "#pf-banner").count() ? "the Profile is still shown" : t.slice(0, 200).replace(/\n/g, " | ")));
     await s.ctx.close();
     // With the HelpCrunch chat on the page: a stand-in that records what DELA asks of it
     s = await open(browser, FL, { init: () => { window.__hcCalls = []; window.HelpCrunch = function () { window.__hcCalls.push([].slice.call(arguments).filter((x) => typeof x === "string").join(" ")); }; } });
@@ -451,6 +483,7 @@ async function focusAfter(page, loc) { await loc.click(); await page.waitForTime
     b = await banner(p);
     ok(b.state === "checking" && b.h === "Checking status" && b.say === "We could not check your status." && b.go === "Retry", "with no state from the server: " + JSON.stringify([b.state, b.h, b.say, b.go]));
     ok(b.count === null && b.toggle === null && !(await text(p)).match(/\b0 of \d+ complete/) && !(await text(p)).includes("Visible in Talent"), "no count, no checklist button and no guessed visibility");
+    ok(await p.evaluate(() => document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner").classList.contains("pfb-checking")), "the \"Checking status\" banner has its own class (pfb-checking), so its icon takes its colour");
     broken = false;
     await $(p, "#pfb-go").click();
     await p.waitForFunction(() => { const e = document.querySelector(".dela-host").shadowRoot.querySelector("#pf-banner"); return e && e.getAttribute("data-state") !== "checking"; }, null, { timeout: 8000 }).catch(() => {});
