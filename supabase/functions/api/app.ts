@@ -492,8 +492,8 @@ const today = async (ctx: Ctx) => dayIn(await setting(ctx, "quota.timezone", "Am
 // Lawfecta's own key for a provider
 const lawfectaKey = (ctx: Ctx, p: Provider) => ctx.deps.env(p === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY");
 
-// ---------- Step 131: the main AI and the secondary AI on Lawfecta's key ----------
-// docs/briefs/step-131-ai-model-choice.md. The owner chooses, in the admin area, the model for each provider and which
+// ---------- Step 133: the main AI and the secondary AI on Lawfecta's key ----------
+// docs/briefs/step-133-ai-model-choice.md. The owner chooses, in the admin area, the model for each provider and which
 // provider is the main AI. Every request on Lawfecta's key goes through lawfectaAsk: it runs on the main AI and, when
 // the owner turned the secondary on and the main provider itself failed (down, too busy, out of credit, key refused,
 // model gone), the same request runs once on the other provider. A member's own key never passes through here.
@@ -552,7 +552,7 @@ async function lawfectaAiNote(ctx: Ctx): Promise<string> {
   const who = [plan.main, plan.second].filter((x): x is LfSide => !!x && !!x.key).map((x) => x.provider);
   if (!who.length) who.push(plan.main.provider);
   // The 30 days are OpenAI's terms for Lawfecta's account. Nothing is claimed about how long Anthropic keeps text
-  // until Stacey confirms the terms of Lawfecta's Anthropic account (step 131 brief, question 8).
+  // until Stacey confirms the terms of Lawfecta's Anthropic account (step 133 brief, question 8).
   if (who.length === 1) return who[0] === "openai" ? "They go to OpenAI to run Dela AI, which may keep them up to 30 days for abuse checks." : "They go to Anthropic (Claude) to run Dela AI.";
   return "They go to " + PROVIDER_NAME[who[0]] + " or " + PROVIDER_NAME[who[1]] + " to run Dela AI. OpenAI may keep them up to 30 days for abuse checks.";
 }

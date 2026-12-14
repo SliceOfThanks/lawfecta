@@ -249,7 +249,7 @@ Deno.test("B. the Team adds a PDF, a video with its captions, a recording Dela A
   assertEquals(rec.status, "ready", JSON.stringify(rec));
   const rr = await one("select parts, text_from, cut from tool_team_materials where id = $1", [rec.id]);
   assertEquals([rr.text_from, rr.cut, transcribed], ["transcribed", true, t0 + 1], "words after 90 minutes are not used");
-  // Fix (AI review 96, step 131): speech to text gets Lawfecta's OpenAI key itself, never a stand-in word
+  // Fix (AI review 96, step 133): speech to text gets Lawfecta's OpenAI key itself, never a stand-in word
   assertEquals(transcribeKey, "Bearer " + LAWFECTA, "the recording went to speech to text with Lawfecta's OpenAI key");
   assert(!JSON.stringify(rr.parts).includes("after the limit"));
   // A MOV file without a transcript waits for one

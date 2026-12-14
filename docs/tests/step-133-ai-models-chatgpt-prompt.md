@@ -1,4 +1,4 @@
-You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check covers one release, step 131: the card "AI models" in the admin area. On it the owner sees which AI runs Dela AI, chooses the OpenAI model and the Claude model from lists, says which one is the main AI, and can let the secondary AI step in when the main AI fails. The check also covers mistakes (saving with nothing changed), that testing a model saves nothing, and that everything is put back as it was at the end.
+You are checking Dela AI on the Lawfecta site, www.lawfecta.co. This check covers one release, step 133: the card "AI models" in the admin area. On it the owner sees which AI runs Dela AI, chooses the OpenAI model and the Claude model from lists, says which one is the main AI, and can let the secondary AI step in when the main AI fails. The check also covers mistakes (saving with nothing changed), that testing a model saves nothing, and that everything is put back as it was at the end.
 
 Run this check alone. While it runs, nobody else uses www.lawfecta.co with the owner account, in any other tab or browser.
 
@@ -7,7 +7,7 @@ Login (I log in for you; ask me when the group starts):
 
 What was prepared: nothing. For about ten minutes during this check, Dela AI answers for every member come from Claude instead of OpenAI. Steps 14 to 16 put the choices back exactly as step 1 found them. If the check stops early, tell me, so I can put them back myself.
 
-Made-up details for this check (never type anything else): the reason "Step 131 check" and the question "Make a short checklist for opening a new matter. Use no client details."
+Made-up details for this check (never type anything else): the reason "Step 133 check" and the question "Make a short checklist for opening a new matter. Use no client details."
 
 ---
 
@@ -74,7 +74,7 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Expect: a small box at the bottom of the screen: "Nothing changed."
 
 11. Find: the dropdown box under "Main AI" and the box under "Reason for the change".
-   Do: choose "Claude" in the box under "Main AI". Type Step 131 check in the box under "Reason for the change". Click "Save AI models".
+   Do: choose "Claude" in the box under "Main AI". Type Step 133 check in the box under "Reason for the change". Click "Save AI models".
    Expect: a small box at the bottom of the screen: "Saved. Dela AI uses these choices from the next request." The "Now running." line now starts "Main AI: Claude," and continues "Secondary AI: OpenAI," with the same two models as before, and still "(off)". Write down the new line.
 
 12. Go to: https://www.lawfecta.co/dela?tab=ask
@@ -87,10 +87,10 @@ Log in as the owner (stacey@lawfecta.com). Ask me to log in.
    Expect: the table has a row whose "AI" is "Claude", with "Requests" 2 or more (the test question of step 8 and the answer of step 12). Write down every row of the table.
 
 14. Find: the dropdown box under "If the main AI fails, use the secondary".
-   Do: choose "Yes". Type Step 131 check in the box under "Reason for the change". Click "Save AI models".
+   Do: choose "Yes". Type Step 133 check in the box under "Reason for the change". Click "Save AI models".
    Expect: "Saved. Dela AI uses these choices from the next request." The "Now running." line now ends its second sentence with "(steps in when the main AI fails)." instead of "(off).".
 
-15. Do: choose "No" in the box under "If the main AI fails, use the secondary". Choose "OpenAI" in the box under "Main AI". Type Step 131 check, put back in the box under "Reason for the change". Click "Save AI models". No pop-up appears.
+15. Do: choose "No" in the box under "If the main AI fails, use the secondary". Choose "OpenAI" in the box under "Main AI". Type Step 133 check, put back in the box under "Reason for the change". Click "Save AI models". No pop-up appears.
    Expect: "Saved. Dela AI uses these choices from the next request."
 
 16. Do: press F5 to load the page again, and wait for the card "AI models".

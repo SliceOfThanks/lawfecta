@@ -3500,7 +3500,7 @@
     return card;
   }
 
-  // Step 131: the owner chooses the models that run Dela AI on Lawfecta's key, the main AI and the secondary.
+  // Step 133: the owner chooses the models that run Dela AI on Lawfecta's key, the main AI and the secondary.
   // The lists come from the providers and refresh every day; nothing changes until "Save AI models" is pressed.
   var AI_NAME = { openai: "OpenAI", anthropic: "Claude" };
   var AI_WHY = { model_not_in_list: "That model is not in the provider's list. Press \"Refresh the list now\" and choose again.", no_key: "Lawfecta's key for this provider is not in Supabase secrets.",

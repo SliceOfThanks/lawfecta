@@ -2,12 +2,12 @@
 
 Last updated 2026-11-06. The one-page picture (built, in progress, next, before the MVP, after) is docs/MVP_OVERVIEW.md. Stacey's own checklist, in order, is docs/STACEY_TODO.md. Read this with STATUS.md. It shows what is done, what is being tested, what needs work, what is waiting on Stacey, and what comes next.
 
-## Newest (2026-12-14): step 131, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
-Brief docs/briefs/step-131-ai-model-choice.md.
+## Newest (2026-12-14): step 133, choose the AI models in the admin area (OpenAI and Claude, main and secondary)
+Brief docs/briefs/step-133-ai-model-choice.md.
 - Done: the owner's card "AI models" (admin area, "AI and files"), the model lists that refresh daily, main and secondary AI, every AI job on Lawfecta's key following the main AI, "Test this model", the 7-day table of which model answered.
-- Testing: Stacey's check file docs/tests/step-131-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
+- Testing: Stacey's check file docs/tests/step-133-ai-models-chatgpt-prompt.md (owner login). It moves Dela AI to Claude for about ten minutes and puts it back.
 - Waiting on Stacey: ANTHROPIC_API_KEY in Supabase secrets if the card says it is missing; her choice of main AI and models; what Lawfecta's Anthropic account says about keeping text (the reminder says nothing about it until then); OpenAI's prices for the cost report (Settings, "AI provider prices").
-- Needs real use: PILOT_CHECKS 131-1 to 131-3.
+- Needs real use: PILOT_CHECKS 133-1 to 133-3.
 - Next possible steps (brief first): a cheaper second model for the small background checks; OpenAI's "o" reasoning models in the dropdown; a line in the daily health check when the chosen model is no longer offered.
 
 ## Newest (2026-12-14): step 129, freelancer Profile page in tabs (switch profile_tabs)

@@ -1,4 +1,4 @@
-# Release hand-off: choose the AI models (OpenAI and Claude, main and secondary), version step 131
+# Release hand-off: choose the AI models (OpenAI and Claude, main and secondary), version step 133
 
 Written 2026-12-14. This document lists every change to make in the outside knowledge base
 (the FAQ help center and the HelpCrunch Help Center) so it matches the help articles in Dela AI.
@@ -7,7 +7,7 @@ Categories and sections are named exactly as the help articles in this project n
 
 ## 1. What was released
 - Feature: the "AI models" card in the admin area. The Lawfecta Team owner chooses the OpenAI model and the Claude model from lists, says which is the main AI, and can let the secondary AI step in when the main AI fails.
-- Version: step 131
+- Version: step 133
 - Where: Live (www.lawfecta.co)
 - For: the Lawfecta Team owner. Attorneys and freelancers have nothing new to click.
 - Switch: none. The card is for the owner only. Nothing changes for members until the owner saves a choice: the main AI stays OpenAI and the secondary stays off.

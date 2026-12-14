@@ -23,7 +23,7 @@ Help Center: <the article title and its link>
 
 Entries start below this line.
 
-## 2026-12-14 · Version step 131 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
+## 2026-12-14 · Version step 133 · The Lawfecta Team can choose which AI model runs Dela AI (OpenAI or Claude)
 For: both attorneys and freelancers (nothing to do; the change is in the Lawfecta Team's admin area)
 Where: Live (www.lawfecta.co)
 

@@ -1,4 +1,4 @@
--- Step 131 tests (docs/briefs/step-131-ai-model-choice.md): the list of AI models the owner chooses from.
+-- Step 133 tests (docs/briefs/step-133-ai-model-choice.md): the list of AI models the owner chooses from.
 -- The first fill marks nothing as new; a later release is new for ai.models.new_days; a model a provider stops offering
 -- stays listed, marked; a failed or empty read marks nothing as gone; the chosen model is never changed by a refresh;
 -- a setting takes only a model on the list of the right provider and kind; the card is for owners; the daily job is
@@ -79,11 +79,11 @@ begin
   perform t_ok(dela_admin_set_setting(own, 'ai.default_provider', '"gemini"', 'C', 'test')->>'reason' = 'bad_value', 'the main AI is OpenAI or Claude');
   perform t_ok(dela_admin_set_setting(own, 'ai.secondary_within_seconds', '301', 'C', 'test')->>'reason' = 'bad_value' and (dela_admin_set_setting(own, 'ai.secondary_within_seconds', '300', 'C', 'test')->>'ok')::boolean, 'the wait has the same top limit as the server uses');
   perform t_ok(dela_admin_set_setting(own, 'ai.secondary_within_seconds', '-1', 'C', 'test')->>'reason' = 'bad_value' and dela_admin_set_setting(own, 'ai.models.new_days', '400', 'C', 'test')->>'reason' = 'bad_value', 'the number settings have limits');
-  perform t_ok((dela_admin_set_setting(own, 'ai.model.openai', '"gpt-6-mini"', 'C', 'step 131 sql test')->>'ok')::boolean, 'a model on the list is saved');
-  perform t_ok((dela_admin_set_setting(own, 'ai.default_provider', '"anthropic"', 'C', 'step 131 sql test')->>'ok')::boolean and (dela_admin_set_setting(own, 'ai.secondary_on', 'true', 'C', 'step 131 sql test')->>'ok')::boolean, 'the main AI and the secondary are saved');
+  perform t_ok((dela_admin_set_setting(own, 'ai.model.openai', '"gpt-6-mini"', 'C', 'step 133 sql test')->>'ok')::boolean, 'a model on the list is saved');
+  perform t_ok((dela_admin_set_setting(own, 'ai.default_provider', '"anthropic"', 'C', 'step 133 sql test')->>'ok')::boolean and (dela_admin_set_setting(own, 'ai.secondary_on', 'true', 'C', 'step 133 sql test')->>'ok')::boolean, 'the main AI and the secondary are saved');
   d := dela_admin_ai_models(own);
   perform t_ok(d->>'main' = 'anthropic' and (d->>'secondary_on')::boolean and d->'chosen'->>'openai' = 'gpt-6-mini', 'the card shows the new choices');
-  perform t_ok((select count(*) from settings_history where reason = 'step 131 sql test') = 3, 'every change is in the settings history');
+  perform t_ok((select count(*) from settings_history where reason = 'step 133 sql test') = 3, 'every change is in the settings history');
   -- Other settings still save as before
   perform t_ok((dela_admin_set_setting(own, 'ai.chat_history', '20', 'R', 'test')->>'ok')::boolean, 'a setting that is not about models saves as before');
 

@@ -94,7 +94,7 @@ async function withModel<T>(f: typeof fetch, plainKey: string, want: string, pic
   }
 }
 
-// strict: the model is used as named. Lawfecta's own key runs strict (step 131): the owner chose the model, and a
+// strict: the model is used as named. Lawfecta's own key runs strict (step 133): the owner chose the model, and a
 // model that is gone must show as a failure, never be replaced quietly. A member's own key keeps the substitute.
 async function openaiChat(f: typeof fetch, plainKey: string, model: string, system: string, msgs: ChatMsg[], json: boolean, strict = false): Promise<ChatResult> {
   const run = async (m: string) => {
@@ -172,7 +172,7 @@ async function claudeChat(f: typeof fetch, plainKey: string, model: string, syst
         fallbacks: "default",
       });
     } catch (e) {
-      // Step 131: the owner can choose any model Claude offers, and some do not take the two fields above. The API says
+      // Step 133: the owner can choose any model Claude offers, and some do not take the two fields above. The API says
       // so with a "bad request"; the same request is sent once more without them.
       if (!(e instanceof Anthropic.BadRequestError) || !OPTIONAL_FIELD.some((w) => String(e.message ?? "").toLowerCase().includes(w))) throw e;
       r = await claude(f, plainKey).messages.create(base);
@@ -185,7 +185,7 @@ async function claudeChat(f: typeof fetch, plainKey: string, model: string, syst
   }
 }
 
-// ---------- The models each provider offers (step 131) ----------
+// ---------- The models each provider offers (step 133) ----------
 // For the owner's model list in the admin area. Chat models and, for OpenAI, speech to text models. Dated copies of
 // an OpenAI model (gpt-x-2026-03-17) are left out: the plain name is the one to choose.
 export type ModelInfo = { id: string; name: string; kind: "chat" | "speech"; released_at: string | null };

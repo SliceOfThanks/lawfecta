@@ -1,4 +1,4 @@
--- Step 131: the owner chooses which AI models run Dela AI (docs/briefs/step-131-ai-model-choice.md, Stacey 2026-12-13).
+-- Step 133: the owner chooses which AI models run Dela AI (docs/briefs/step-133-ai-model-choice.md, Stacey 2026-12-13).
 -- A list of the models OpenAI and Claude offer, refreshed once a day and on demand; the model for each provider, the
 -- main AI and a secondary that steps in when the main provider fails, all chosen in the admin area ("AI and files").
 -- Nothing changes on its own: the main AI stays OpenAI with the model already set, and the secondary starts off.
@@ -36,11 +36,11 @@ alter table ai_model_refreshes enable row level security;
 alter table ai_usage add column if not exists fallback boolean not null default false;
 
 insert into settings (key, value, label, section, unit, status, source, note) values
-  ('ai.secondary_on', 'false', 'If the main AI fails, use the secondary AI', 'Platform rules decided by Stacey', '', 'C', 'Stacey 2026-12-13 (step 131: the secondary steps in automatically)',
+  ('ai.secondary_on', 'false', 'If the main AI fails, use the secondary AI', 'Platform rules decided by Stacey', '', 'C', 'Stacey 2026-12-13 (step 133: the secondary steps in automatically)',
    'On Lawfecta''s key only. When the main provider is down, too busy, out of credit or refuses the key, the same request runs once on the other provider. Starts off; the owner turns it on in the admin area, "AI and files", "AI models".'),
-  ('ai.secondary_within_seconds', '40', 'The secondary AI steps in only when the main AI failed within this many seconds', 'Platform rules decided by Stacey', 'seconds', 'O', 'Claude 2026-12-14 (step 131 brief, acceleration mode)',
+  ('ai.secondary_within_seconds', '40', 'The secondary AI steps in only when the main AI failed within this many seconds', 'Platform rules decided by Stacey', 'seconds', 'O', 'Claude 2026-12-14 (step 133 brief, acceleration mode)',
    'Keeps a slow failure from running past the server''s time limit. After this long the member gets the usual message and can try again.'),
-  ('ai.models.new_days', '14', 'Days a newly released model is marked "New" in the model list', 'Platform rules decided by Stacey', 'days', 'O', 'Claude 2026-12-14 (step 131 brief, acceleration mode)',
+  ('ai.models.new_days', '14', 'Days a newly released model is marked "New" in the model list', 'Platform rules decided by Stacey', 'days', 'O', 'Claude 2026-12-14 (step 133 brief, acceleration mode)',
    'Models found by the first refresh are not marked "New": only models that appear later are.')
 on conflict (key) do nothing;
 

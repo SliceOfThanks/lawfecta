@@ -1,4 +1,4 @@
-// Browser test of the admin card "AI models" (step 131, docs/briefs/step-131-ai-model-choice.md).
+// Browser test of the admin card "AI models" (step 133, docs/briefs/step-133-ai-model-choice.md).
 // The owner sees which AI runs Dela AI, refreshes the model lists, tests a model, chooses Claude as the main AI with
 // OpenAI as the secondary, and saves with a reason. A Team member who is not an owner does not get the card.
 // The real admin widget, api and database, with OpenAI and Claude stand-ins (tests/pw/server.ts).
@@ -108,7 +108,7 @@ const KEYS = ["ai.default_provider", "ai.model.openai", "ai.model.anthropic", "a
     ok(now["ai.default_provider"] === '"anthropic"' && now["ai.model.anthropic"] === '"claude-sonnet-5-5"' && now["ai.secondary_on"] === "true" && now["ai.model.openai"] === '"gpt-5.4-mini"', "the choices are saved as settings: " + JSON.stringify(now));
     ok(Number((await sql("select count(*)::int as n from settings_history where reason = 'Browser test: Claude as the main AI' and key in ('ai.default_provider', 'ai.model.anthropic', 'ai.secondary_on')"))[0].n) === 3, "each change is in the settings history with the reason typed");
     ok(t.includes("Which model answered, last 7 days (Lawfecta's key)"), "the card has the table of which model answered");
-    await dela(page).locator("#ai-models").screenshot({ path: path.join(SHOTS, "131-admin-ai-models.png") });
+    await dela(page).locator("#ai-models").screenshot({ path: path.join(SHOTS, "133-admin-ai-models.png") });
 
     // ---------- 5. The test question was recorded ----------
     const used0 = Number((await sql("select count(*)::int as n from ai_usage where provider = 'anthropic' and source = 'lawfecta' and task = 'key_test'"))[0].n);

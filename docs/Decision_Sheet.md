@@ -192,9 +192,9 @@ Attorneys and freelancers have separate plans. Each side pays its own fee, based
 | Booking outside Lawfecta | No | Confirmed | Stacey 2026-10-25 | |
 | Native booking syncs with Google and Outlook. Which plans get it is in the limits table (connected calendars). | Yes | Confirmed | Stacey 2026-10-25 | |
 | AI used on Lawfecta's key | openai | Confirmed | Stacey 2026-10-25 | |
-| If the main AI fails, use the secondary AI. On Lawfecta's key only. Starts off; the owner turns it on in the admin area, AI and files, AI models. | No | Confirmed | Stacey 2026-12-13 (step 131: the secondary steps in automatically) | |
-| The secondary AI steps in only when the main AI failed within this many seconds | 40 seconds | Open | Claude 2026-12-14 (step 131 brief, acceleration mode) | |
-| Days a newly released model is marked "New" in the model list | 14 days | Open | Claude 2026-12-14 (step 131 brief, acceleration mode) | |
+| If the main AI fails, use the secondary AI. On Lawfecta's key only. Starts off; the owner turns it on in the admin area, AI and files, AI models. | No | Confirmed | Stacey 2026-12-13 (step 133: the secondary steps in automatically) | |
+| The secondary AI steps in only when the main AI failed within this many seconds | 40 seconds | Open | Claude 2026-12-14 (step 133 brief, acceleration mode) | |
+| Days a newly released model is marked "New" in the model list | 14 days | Open | Claude 2026-12-14 (step 133 brief, acceleration mode) | |
 | Keys members can bring | openai, anthropic | Confirmed | Stacey 2026-10-25 | |
 | Online meetings | videosdk | Confirmed | Stacey 2026-11-13 (was Vectera, 2026-10-25) | |
 | Recording a meeting | both people consent | Needs a gate | Stacey 2026-10-25; some states require everyone's consent | |

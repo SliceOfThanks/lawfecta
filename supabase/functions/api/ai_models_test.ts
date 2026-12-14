@@ -1,4 +1,4 @@
-// Step 131 API tests: the owner chooses the AI models (OpenAI and Claude), which one is the main AI, and whether the
+// Step 133 API tests: the owner chooses the AI models (OpenAI and Claude), which one is the main AI, and whether the
 // secondary steps in when the main AI fails. The real handler against the local test database, with stand-ins for
 // OpenAI, Claude (Anthropic) and file storage.
 // Run: deno test -A supabase/functions/api/ai_models_test.ts   (after tools/dbtest.sh)
@@ -122,7 +122,7 @@ const personOf = async (token: string) => (await pool.query("select person_id fr
 const used = async (token: string) => (await pool.query("select coalesce(sum(used), 0)::int as u, coalesce(sum(reserved), 0)::int as r from quota_usage where person_id = $1 and feature_key = 'ai.runs'", [await personOf(token)])).rows[0];
 const lastUse = async (token: string, task = "chat") => (await pool.query("select provider, model, ok, error, fallback, source from ai_usage where person_id = $1 and task = $2 order by at desc, id desc limit 1", [await personOf(token), task])).rows[0];
 const chatCalls = (from: number) => calls.slice(from).filter((c) => c.url.endsWith("/chat/completions") || c.url.includes("/v1/messages")).map((c) => (c.url.includes("anthropic") ? "claude:" : "openai:") + c.body.model);
-const REASON = "step 131 test " + RUN;
+const REASON = "step 133 test " + RUN;
 const set = (key: string, value: unknown, session = owner) => call("POST", "/admin/settings", { session, body: { key, value, status: "C", reason: REASON } });
 // Straight in the database, for a state the owner's screen would refuse (a model that has since been retired)
 const force = (key: string, value: unknown) => pool.query("update settings set value = $2::jsonb where key = $1", [key, JSON.stringify(value)]);
