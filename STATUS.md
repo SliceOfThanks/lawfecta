@@ -9,6 +9,7 @@ The plan (done, testing, needs work, waiting on Stacey, next): docs/PLAN.md. Sta
 
 - 2026-12-12: the last ChatGPT test of step 107b passed 16 of 16 (Renata Salcedo, hello+fl107c-1212). One flaw inside a PASS fixed: a tools sentence at the end of an Experience line now moves to Tools you use (toolsOutOfExperience checks each sentence). Next: Michelle signs up with a new email.
 
+- 2026-12-14: step 107b is LIVE on www.lawfecta.co: code_version 7a2793009dc31ac06387f03b771794748999f7c9 (the tools fix merged with the live step 126 workflow links, 70dad75c), api function 245, release record 35, health ok, no migrations. GitHub Tests run 49198146028. Next: Michelle signs up again with a new email.
 - 2026-12-14: step 107b tools fix merged with the site's 2c50008 (merge 2a84db3); local API list 971 and the profiles, start and no-website-dashboard suites pass. Releasing on Stacey's word (2026-12-13).
 
 ## Step 112, 2026-12-10: promotions on the Profile and a Promotions tab, BUILT AND TESTED, NOT on the site (branch claude/cool-brown-xl1x9t)
